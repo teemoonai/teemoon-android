@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/ImageProvenance.swift @ v1.0.1 (the ImageProvenance value type and its
-//        failureReason table only; ProvenanceVerifier.kt is the Sigstore/Rekor half; identityNotThisBuild @ e03c78a5,
-//        the outage's source @ cf8002d5)
+// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.2.0; the ImageProvenance value type and its
+//        failureReason table only; ProvenanceVerifier.kt is the Sigstore/Rekor half; identityNotThisBuild (iOS v1.2.0),
+//        the outage's source (iOS v1.2.0))
 package ai.teemoon.confidential
 
 /** Whether one image digest traces to a pinned near.ai workflow. */

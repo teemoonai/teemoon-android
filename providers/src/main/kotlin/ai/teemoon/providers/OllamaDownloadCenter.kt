@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/OllamaDownloadCenter.swift @ v1.0.1
+// ports: teemoon/Providers/OllamaDownloadCenter.swift (iOS v1.2.0)
 //
 // App-level owner of in-flight Ollama model pulls, so a download survives
 // leaving the download sheet AND survives the app being backgrounded. The pull

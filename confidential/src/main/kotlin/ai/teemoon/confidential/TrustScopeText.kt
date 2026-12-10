@@ -1,5 +1,7 @@
-// ports: teemoon/Confidential/TrustScopeText.swift @ aa84e369 (the approved lines and which result gets which), with
-//        TrustScope.managerRow @ 711e006b; runningRows draws activeRunning as RecipeCardView.swift @ 71f83846
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.0; 1.1.2 final wording: bootRecordMissingBanner — a missing boot record is not a mismatch)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.0; 1.1.2: bootLogLine(.absent) reads broken, wording unchanged: it blocks the send)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.0; the approved lines and which result gets which), with
+//        TrustScope.managerRow (iOS v1.2.0); runningRows draws activeRunning as RecipeCardView.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 /**
@@ -8,9 +10,28 @@ package ai.teemoon.confidential
  * through the review page.
  */
 object TrustScopeText {
+    /**
+     * near.ai rejected the key the attestation and the enclave list were asked with (1.1.2, the maintainer via pm 2026-11-26; iOS does the
+     * same fix in parallel). The session's typed reason is [AttestationFetchFailure.KEY_REJECTED]; these are its words, in one place
+     * so the final text swaps in one edit. None is approved yet.
+     */
+    object KeyRejected {
+        /** The trust sheet's reason line ([ConfidentialSession.e2eeDegradedReason]). */
+        // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
+        const val REASON = "near.ai rejected this key, so teemoon couldn't check its enclaves."
+        /** The send's question: fix key or don't send, no retry. */
+        // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
+        const val ASK_TITLE = "near.ai rejected this key"
+        // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
+        const val ASK_MESSAGE = "near.ai didn't accept the api key saved for this setup, so teemoon couldn't check its enclaves and nothing is sent. fix the key and teemoon checks again."
+        /** The action that opens the setup's key form. */
+        // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
+        const val FIX_KEY = "fix key"
+    }
+
     // (a)
     const val ACTION_LOG_BOUND = "action log bound to this enclave's hardware ✓"
-    /** A3 (the maintainer 2026-11-08; iOS 123d0b28): "signed" or "attested" action log only once (a) binds it. */
+    /** A3 (the maintainer 2026-11-08; iOS): "signed" or "attested" action log only once (a) binds it. */
     fun measuredBindingNote(b: DeployLogBinding?): String =
         if (b == DeployLogBinding.Bound) MeasuredConfig.BINDING_NOTE
         else "parsed live from the inner compose — pinned by the action log and hash-checked on this device. the CPU's boot measurement alone does not cover this file."
@@ -20,7 +41,7 @@ object TrustScopeText {
     /** One line for every binding: even a bound log can pin no recipe. */
     const val NO_ACTION_LOG_DETAIL = "the action log pins no engine + proxy recipe for this enclave, so it can’t be hash-checked on this device — it isn’t pinned by anything you can verify here."
     const val ACTION_LOG_BOUND_DETAIL = "the compose manager's own quote signs this log, inside the same enclave as the model."
-    const val ACTION_LOG_NOT_BOUND = "action log not bound: near.ai didn't send the compose manager's quote, so the log below is what near.ai reports, not proven."
+    const val ACTION_LOG_NOT_BOUND = "near.ai gave no signed record of what runs on this enclave, so the list below is what near.ai reports, not proven."  // Approved by the maintainer 2026-11-26 ("All ok", android session)
     const val ACTION_LOG_NOT_BOUND_SHORT = "action log not bound"
     const val ACTION_LOG_MISMATCH = "action log doesn't match its quote. do not trust."
     fun actionLogMismatchDetail(check: DeployLogBinding.Check): String = when (check) {
@@ -36,6 +57,9 @@ object TrustScopeText {
     const val BOOT_LOG_MEASURED_DETAIL = "replayed from the boot event log (rtmr3)."
     const val BOOT_LOG_ABSENT = "boot event log missing: the compose file matches its hash, but that hash isn't tied to the quote."
     const val BOOT_LOG_MISMATCH = "boot event log doesn't match the quote. do not trust."
+    /** The read enclave sent no boot record (iOS bootRecordMissingBanner, bc242b9a). A missing boot record is not a mismatch: never show
+     *  [NearTrustScope.BOOT_LOG_BROKEN] for it. It still blocks the send (the SDK's rule, 1.1.2), so the line says nothing is sent. */
+    const val BOOT_RECORD_MISSING_BANNER = "near.ai didn't send this enclave's boot record, so teemoon can't check how it started. nothing is sent."  // Approved by the maintainer 2026-11-26 ("Text ok", android session)
     const val OS_IMAGE_IN_QUOTE_SUFFIX = " · in the quote ✓"
 
     // (2)
@@ -79,7 +103,7 @@ object TrustScopeText {
     fun bootLogLine(b: BootLogReplay?): TrustScopeLine? = when (b) {
         null -> null
         BootLogReplay.Matches -> TrustScopeLine(BOOT_LOG_MEASURED, BOOT_LOG_MEASURED_DETAIL, TrustScopeLine.Tone.PROVEN)
-        BootLogReplay.Absent -> TrustScopeLine(BOOT_LOG_ABSENT, null, TrustScopeLine.Tone.CAUTION)
+        BootLogReplay.Absent -> TrustScopeLine(BOOT_LOG_ABSENT, null, TrustScopeLine.Tone.BROKEN)   // it blocks the send (NearTrustScope.severity, 1.1.2)
         is BootLogReplay.Mismatch -> TrustScopeLine(BOOT_LOG_MISMATCH, null, TrustScopeLine.Tone.BROKEN)
     }
 
@@ -129,9 +153,9 @@ object TrustScopeText {
 
     /**
      * The compose manager's row when another one runs: the declared image stays shown but unlinked — its provenance,
-     * project and audit are about an image that isn't running (audit 2026-11-06; iOS TrustScope.managerRow @ 711e006b)
-     * — and it wears the RUNNING digest's own review when the audits have one ([pageFor], by bare digest; iOS 359a99d1),
-     * over the running digest's pill (iOS d667e6c5).
+     * project and audit are about an image that isn't running (audit 2026-11-06; iOS TrustScope.managerRow (iOS v1.2.0))
+     * — and it wears the RUNNING digest's own review when the audits have one ([pageFor], by bare digest; iOS),
+     * over the running digest's pill (iOS).
      */
     /** Another manager runs and the audits have no page for its digest: the declared one's review is never borrowed. */
     fun runningManagerUnreviewed(seat: ComposeManagerSeat?, pageFor: (String) -> String?): Boolean {
@@ -148,7 +172,7 @@ object TrustScopeText {
         if (seat.source != ComposeManagerSeat.Source.DEPLOY_LOG || running == seat.declared) return image
         return image.copy().apply {
             links = emptyList(); auditURL = pageFor(running); projectPointer = null
-            // the pill shows the image the review is about; the declared one is named in the scope line only (iOS d667e6c5)
+            // the pill shows the image the review is about; the declared one is named in the scope line only (iOS)
             digest = "sha256:${running.take(12)}…"; digestFull = "sha256:$running"
         }
     }

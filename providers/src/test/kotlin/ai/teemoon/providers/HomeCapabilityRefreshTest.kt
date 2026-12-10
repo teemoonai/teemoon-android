@@ -1,4 +1,4 @@
-// ports: teemoonTests/HomeCapabilityRefreshTests.swift @ a15f0cec; the recheck @ 77c928f6, unknown kind @ e793e6a3
+// ports: teemoonTests/HomeCapabilityRefreshTests.swift (iOS v1.2.0); the recheck (iOS v1.2.0), unknown kind (iOS v1.2.0)
 //
 // A model on the user's own Ollama machine that reads images got no "· images" marker: the where sheet's probe saved
 // model ids only, and the catalogue store keys cloud servers only. The sheet now reads the machine's capabilities after
@@ -57,7 +57,7 @@ class HomeCapabilityRefreshTest {
         assertTrue(asked[1].contains("studio.local"))
     }
 
-    // The recheck before a refusal (iOS 77c928f6 / 6218fbf5; the maintainer 2026-11-12): a home model whose ability was
+    // The recheck before a refusal (iOS; the maintainer 2026-11-12): a home model whose ability was
     // never read (a setup saved before a15f0cec, a model switched on the same server, a failed /api/show at save) was
     // refused a photo it could read. Before refusing, its own machine is asked about that one model.
 
@@ -98,7 +98,7 @@ class HomeCapabilityRefreshTest {
     }
 
     /**
-     * iOS d9d9db05 (red e793e6a3): on a server whose probe never ran the kind is unknown (null), and the first recheck
+     * iOS (red e793e6a3): on a server whose probe never ran the kind is unknown (null), and the first recheck
      * skipped it — the live fresh-setup run still refused. Unknown is asked; only a machine known not to be Ollama is
      * skipped, and a non-Ollama server just fails the /api/show, so the refusal stands.
      */

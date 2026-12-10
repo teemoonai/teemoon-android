@@ -150,7 +150,7 @@ class StreamRevealTest {
     }
 
     /**
-     * iOS StreamRevealFeedTests @ 0598bce1: the turn's origin can be set after the row starts drawing, so the feed reads
+     * iOS StreamRevealFeedTests (iOS v1.2.0): the turn's origin can be set after the row starts drawing, so the feed reads
      * it at the answer's first character, not before.
      */
     @Test fun anOnDeviceAnswerIsNotHeldAndItsOriginIsReadAtTheFirstCharacter() {

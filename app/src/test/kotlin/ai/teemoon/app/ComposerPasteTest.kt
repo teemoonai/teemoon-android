@@ -121,7 +121,7 @@ class ComposerPasteTest {
         for (u in listOf(page, "HTTP://x", jpegUrl)) assertEquals(u.take(20), false, ComposerPaste.Item(u, null).isImage)
     }
 
-    // IMAGES.md §4c, a data: URL as text (the maintainer 2026-11-08; iOS ec43cc58, ImagePasteTests' Android cases)
+    // IMAGES.md §4c, a data: URL as text (the maintainer 2026-11-08; iOS, ImagePasteTests' Android cases)
 
     private val jpegUrl = "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, 4))
 

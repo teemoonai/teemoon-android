@@ -1,5 +1,5 @@
-// ports: teemoon/Chat/Import/NearImportSource.swift @ 8d0b76c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
-//        teemoon/Chat/Import/ChatImportWriter.swift @ 8952827c (maxImagesPerMessage only: 10, the cloud send cap)
+// ports: teemoon/Chat/Import/NearImportSource.swift (iOS v1.2.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+//        teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.2.0; maxImagesPerMessage only: 10, the cloud send cap)
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.imports.ImportedMessage.Part
@@ -214,7 +214,7 @@ object NearChatImport : ChatImportSource {
             val sources = if (role == ImportedMessage.Role.ASSISTANT) sources(content, ordered.filter { it.responseId == item.responseId }) else emptyList()
             // §3.6: author id and name, and the model, are never read into a message.
             // An image part decodes only below position 10 among the message's image parts: as many as a sent message carries
-            // (the maintainer 2026-11-07; iOS 8952827c, docs/IMAGES.md — was 8 in IMPORT_NEAR.md draft 9).
+            // (the maintainer 2026-11-07; iOS, docs/IMAGES.md — was 8 in IMPORT_NEAR.md draft 9).
             var position = 0
             val parts = content.mapNotNull { part(it, spills) }.map { p ->
                 if (p is Part.Placeholder && p.kind == Part.Kind.IMAGE && position++ >= IMAGES_PER_MESSAGE) p.copy(image = null) else p
@@ -225,8 +225,9 @@ object NearChatImport : ChatImportSource {
     }
 
     /**
-     * §3.5: a text part gives its non-empty text; any other part a placeholder. An image is NEVER fetched or decoded —
-     * its `image_url` is not even read. A file is only a reference in the export (no bytes, no name); a reader stays
+     * §3.5: a text part gives its non-empty text; any other part a placeholder. An image is never fetched or decoded
+     * here: a `data:` `image_url` rides the placeholder to the isolated decoder ([image]), a remote one is dropped
+     * (1.1.1 audit B17). A file is only a reference in the export (no bytes, no name); a reader stays
      * tolerant of a name all the same. A part that is not an object is ignored.
      */
     private fun part(e: JsonElement, spills: Map<Int, Spill>): Part? {

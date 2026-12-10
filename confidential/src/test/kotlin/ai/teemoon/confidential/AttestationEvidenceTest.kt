@@ -1,4 +1,5 @@
-// ports: teemoonTests/AttestationEvidenceTests.swift @ v1.0.1
+// ports: teemoonTests/AttestationEvidenceTests.swift (iOS v1.2.0; dcapEvidenceReflectsTcbStatus dropped in 1.2.0 with dcapEvidence: unrendered,
+//        it read "verified · TCB up to date" over a quote Intel couldn't check; DegradedClaimsTest)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AttestationFixtures.ref
@@ -27,16 +28,6 @@ class AttestationEvidenceTest {
     )
 
     private fun verified(tcb: DcapTcbStatus) = DcapVerification.Verified(tcb, "01", "")
-
-    @Test fun dcapEvidenceReflectsTcbStatus() {
-        assertEquals("verified · TCB up to date", summary(dcap = RecordDcapVerification(gateway = verified(DcapTcbStatus.UP_TO_DATE))).dcapEvidence)
-        assertTrue(summary(dcap = RecordDcapVerification(gateway = verified(DcapTcbStatus.OUT_OF_DATE))).dcapEvidence!!.contains("out of date"))
-        // The specific reason + which quote is now surfaced, not a generic string.
-        val evidence = summary(dcap = RecordDcapVerification(gateway = DcapVerification.Failed("collateral: HTTP 429 from api.trustedservices.intel.com (tcb)"))).dcapEvidence
-        assertTrue(evidence!!.contains("gateway quote"))
-        assertTrue(evidence.contains("HTTP 429"))
-        assertNull(summary(dcap = null).dcapEvidence)
-    }
 
     @Test fun dcapFailureReasonTagsWhichQuote() {
         val rec = RecordDcapVerification(

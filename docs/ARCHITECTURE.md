@@ -8,7 +8,7 @@ is the same map as data.
 ## Modules
 
 ```
-app ──────────┬── chat          Room store, FTS search            (ai.teemoon.chat, .chat.search)
+app ──────────┬── chat          Room store, FTS search, title rules (ai.teemoon.chat, .chat.search; uses inference's ThinkingContentParser)
               ├── providers     places, keys, catalogues, config  (ai.teemoon.providers)
               ├── inference ─┬─ confidential  attestation, E2EE, trust verdicts
               │             └─ providers      (TeemoonHttp: every client carries the cleartext gate)
@@ -57,12 +57,16 @@ File → screen (the names that mislead):
 | `AppSettingsScreens.kt` | the real settings pages (appearance, chats, search, credits) |
 | `PlacesKeysScreens.kt` | places hub, manage, cloud-key picker |
 | `TrustScreen.kt`, `TrustLadderViews.kt`, `TrustPresentation.kt` | the trust sheet: presentation (pure) → screen |
+| `ExpertPresentation.kt`, `ExpertViews.kt` | 1.1.2 (android leads): the expert rung after pm's mock (2A: near.ai's checks, who can read your message, incidents, details), the incident card (3A), the chats list's exposure capsule (4A), the transcript's exposure divider (D1); `TrustUi112Layout` holds the picked gaps |
+| `ChatFilterBar.kt` | 1.2.0 (android leads, the maintainer's pick B 2026-12-01): the chats list's filters over `ChatFilter` (chat module): the top bar's filter button, its menu, the active filter as a token in search (it replaced 4A's chips); `ChatsListEntry` is how the incident sheet and the expert row open the list filtered |
+| `IncidentSheet.kt` | 1.1.2 (android leads, the maintainer's pick "B + lock tweak" 2026-11-27): the near.ai incident's one-time half sheet over a near.ai chat (no band under the title any more). `IncidentSheetSeen` keeps "seen" per incident record (page, status, window) in a settings key; `IncidentSheetRule` reads every everyday record for `TrustSnapshot.incidentSheet` (first unseen, open first) and `incidentLockOrange` (any unseen, or any open); the root (`MainActivity`) presents it and every way out counts as seen |
 | `ChatScreen.kt`, `ChatCards.kt`, `MessageViews.kt`, `ChatViewModel.kt`, `ChatGeneration.kt` | the chat |
 | `AppState.kt` | the process's one state holder: providers, keys, session, catalogues, downloads, engines |
 | `DesignKit.kt`, `Theme.kt`, `IosSheet.kt` | the iOS design system in Compose; sheets that track the finger |
-| `UiTestSeeding.kt` | what an armed debuggable launch may plant (journeys only) |
+| `ThemeEngine.kt`, `Themes.kt`, `ThemeDecor.kt`, `ThemePoster.kt`, `ThemeBlocks.kt`, `ThemeCards.kt`, `JumpCharacter.kt`, `ThemeRow.kt` | 1.2.0 themes (android leads): `ThemeSpec` is values on ten independent axes — palette (light/dark → `TeemoonPalette`, plus `BlockInks`), typography (display, body, block face), shape (radii, outline, corners, flat), background (pattern + art layer), layout (plain / poster), title (plain / sticker / banner), replies (lead, numbers, markers, headings), character, hero art, motion — as data in `Themes.kt`; the engine reads fields only and names no theme (`ThemeAxesTest`). `ThemeDecor.kt`: the title, background and placement drawing; `ThemePoster.kt`: the poster layout and the banner title; `ThemeBlocks.kt`: heavy lettering, banners, the lead line, markers. The trust rules are the engine's (`drawnLayout`/`drawnTitle`/`drawnReplies`/`drawnShape`, `themeDecorAllowed`, `SealStamp`, `BannerCaption`): trust screens mark themselves (`TrustSurface`). `JumpCharacter.kt`: the theme's jump character (`ThemeSpec.character`, data) at the composer's corner — the jump to latest when it would show (badge cue, a reaction from `JumpReactions`), the quick theme switch on a long press (`ThemeSwitcher`, provided by `MainActivity`, saving through `AppSettings.appTheme` as the theme cards do; the long press opens `ThemeRow.kt`'s row: every theme's character pops up from behind the composer in equal slots along its top edge, the slot nearest the finger re-themes live through a colour crossfade, the lift keeps it; drawn over the whole app by `ThemeRowHost` at the root, clipped to what the opaque panel leaves, from the panel and seat `ThemeRowAnchor` holds); a character with mascot slots is the mascot; never hidden by the keyboard (`JumpCharacterGeometry.fit`) |
+| `UiTestSeeding.kt`, `LaunchSeeding.kt` (src/seeding; a no-op `LaunchSeeding` in src/seedingOff for release) | what an armed debuggable launch may plant (journeys only); not compiled into the store build (tools/check_release_seeds.py) |
 
-CompositionLocals: `LocalTeemoonPalette` (DesignKit), `LocalSheetBottomInset`,
+CompositionLocals: `LocalTeemoonPalette` (DesignKit), `LocalTheme`, `LocalOnTrustSurface`, `LocalTrustPresence` (ThemeEngine), `LocalSheetBottomInset`,
 `LocalOnGroupedGround`, `LocalSubtitleShrinksToFit` (IosSheet),
 `LocalRenderRecorder`, `LocalSourcesPresenter` (ChatCards).
 
@@ -132,7 +136,15 @@ Guards: `GenerationEngineTest`, `TurnTextBeforeVerifyTest` and
 `TruncatedPromptWarningTest` together pin the loop — run all three when
 `run()` changes. `SseStreamParserTest` pins framing, `[DONE]`, the reasoning
 keys and first-token timing; `OpenAiTransportE2EETest` pins that a decrypt
-failure kills the stream and never renders ciphertext.
+failure kills the stream and never renders ciphertext. Under near.ai E2EE v3
+(docs/E2EE_V3.md in teemoon-ios) a sealed reply is opened line by line by
+`E2EEReplyOpener` before the parser sees it, and no answer sends a request again
+under v2: `OpenAiTransportE2EEV3Test` and the kit test `E2EEV3ConformanceTest`
+(`conformance/vendor/e2ee-v3.json`) pin both.
+Since E2EE v4 slice 2 a sealed near.ai send goes out as v4 (`E2EEV4.sealChat`, the model named by
+`AttestationRecord.attestedModelName`); no answer sends it again as v3: HTTP 400 `unsupported_encryption_version` fails the
+turn like any 400 (iOS, the maintainer 2026-12-08); replies open only through the v4 openers.
+`OpenAiTransportE2EEV4SendTest` pins it; the v3 suites pin `E2EEVersionMemory.v3Only()`.
 
 ## confidential — attestation, E2EE, the verdict
 
@@ -147,7 +159,7 @@ AttestationService      fetch the record (gateway, model, GPU legs; independent 
  → ProvenanceService → ProvenanceVerifier   GitHub attestation → Sigstore / Rekor
  → ConfidentialSession.attestationState      the one verdict the UI reads
  → TrustVerdict / AttestationSummary / VerificationRun   every trust sentence the app may show
- → E2EE / E2EEStreamCodec                   sealing and the stream decrypt hook
+ → E2EE / E2EEStreamCodec / E2EEV3          sealing under the v3 field AAD, and the strict reply opener (E2EEReplyOpener)
 ```
 
 Invariant to keep by hand: `ConfidentialSession` has four mirrored gate
@@ -172,6 +184,23 @@ Guards: `ConfidentialSessionTest` (three Swift suites in one file),
 (`CryptoKitVectorsTest`, quotes, collateral, sigstore, NRAS).
 `DcapQvlDeviceTest` in `:app` is the only run of the real engine.
 
+`IncidentWarning.kt` is the provider-incident warning (1.1.2): which published incidents match this chat by the
+narrowest scope (image on the path, else model, else provider), and whether they warn everyday (open, or closed until the widened window end
+plus 30 days) or in the expert view only, with `unplaced` per record on an unresolved path. `ConfidentialSession.incidentWarning(audit)` is an
+extension in `ConfidentialSessionIncidentWarning.kt` so the session itself never reads the audits index (the send gate's tripwire). Kit
+`conformance/vendor/incidentwarning.json` (`IncidentWarningKitTest`); the widened window is `IncidentWindow.kt`, shared with the exposure filter.
+
+1.1.2 trust UI (android leads; iOS ports from the commit): `IncidentNotice.kt` is what the screens may show of an incident (the
+summary verbatim, its audits page, the level). An OPEN incident (no `window.to`, or not closed) warns on every view with its own
+"since <day>" phrase and marks chats up to now (the maintainer's rule; audit corrected 459e5e12's hold, 2026-11-26); every view reads
+`ConfidentialSession.incidentNotices`, never the warning itself.
+`IncidentDates` is the one window formatter (the exposure copy delegates). The expert rung is 1.1.1's (restored 2026-11-28,
+private notes: 2A's "near.ai's checks" and NearChecks.kt are gone); its one 1.1.2 addition is the incidents
+card (`app` `ExpertViews.kt` `ExpertIncidentsCard`). `TrustVerdict.everydayLadder` / `everydayFoot` are the 1B everyday rung: the chain without the running-code comparison (a
+failed code check stays), and the one slot under it (a warning review, else the pointer; an incident is the card above the proof, shown once).
+In a chat the incident is a one-time sheet, not a band (`app` `IncidentSheet.kt`); its title uses `IncidentSheetCopy` with
+`IncidentDates.format(…, short = true)` ("6–8 nov"), the same formatter.
+
 ## chat — the store
 
 Room entities and DAO (`ChatModels.kt`, `ChatDao.kt`, `ChatDatabase.kt`),
@@ -179,10 +208,21 @@ Room entities and DAO (`ChatModels.kt`, `ChatDao.kt`, `ChatDatabase.kt`),
 `SearchSql` with the bundled SQLite driver), and importing other apps' chats under `chat.imports` (a top-level-array
 scanner, one source per app — `NearChatImport` — and the source-neutral `ChatImportWriter`; the corpus is
 `conformance/vendor/import/<source>/`). `ChatListSession.kt` holds
-`ChatListSearchMemory` and `TranscriptDeepLink`. Migration failure crashes;
+`ChatListSearchMemory` and `TranscriptDeepLink`. `ChatTitle.kt` is the generated-title rules (1.2.0, iOS; plain objects:
+`ChatTitlePrompt`, `ChatTitleSanitiser`, `ChatTitleTrigger`, `ChatTitleWrite`, `ChatTitleSource`; kit `conformance/vendor/chattitles.json`,
+`ChatTitleKitTest`; the request, the hold and the write are the `app` module's: `ChatTitleRequest.kt`, `ChatTitleWiring.kt`, `ChatTitleRename.kt`, `ChatViewModel.requestTitleIfDue`) over `threads.titleSource` (schema 4, `MIGRATION_3_4`, nullable, no backfill; a title with no source reads as imported);
+the request goes out from `app` (the chat's own place, no new destination). Migration failure crashes;
 any other open failure quarantines to an in-memory store and surfaces
 (`ChatDatabase.open`). Exported schemas under `chat/schemas` are the paper
 trail.
+
+`IncidentExposure.kt` is the incident exposure filter (1.1.2): which messages of a chat may have
+been seen in a published provider:nearai incident, from `isE2EE` rows and the audits index's `incidents` (decoded in
+`confidential` `AuditIndex.Incidents`, no new host). Kit `conformance/vendor/exposure.json` (`ExposureKitTest`). An imported row
+is told by its id's import-key shape (`wasImported`). `IncidentExposureCopy.kt` is the maintainer's approved copy, under a string guard;
+`ExposureFilter.kt` (android leads) is where it is drawn: the chats list's chip and capsules while an incident warns everyday (the chip only with a marked chat), the
+filter reached from the expert view after (Q1), the transcript divider's message, and "delete these chats" behind a confirm
+(`ChatRepository.exposureCandidates` reads only the chats with a sealed message inside a window; no schema change).
 
 ## ondevice — the LiteRT-LM binding
 

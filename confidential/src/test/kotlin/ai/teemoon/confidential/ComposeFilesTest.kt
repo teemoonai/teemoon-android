@@ -1,6 +1,6 @@
 package ai.teemoon.confidential
 
-// (c) over audit's live glm-5-3-flash report, under audit's canonical rule A (2026-11-06; iOS 20e97066/28c43414): the
+// (c) over audit's live glm-5-3-flash report, under audit's canonical rule A (2026-11-06; iOS): the
 // walk (RunningWalkTest) gives expected.json's 4 (commit, file) pairs, newest attributing compose_up first; each is
 // fetched from near.ai's compose-files repo and must hash to the log's file_sha256. Audit's mutations each change the
 // verdict they name: a flipped hash, a repointed commit, a retired service, a past-cap row.
@@ -140,7 +140,7 @@ class ComposeFilesTest {
         assertEquals(ComposeFileFetch.Failed, thrown.fetchComposeFile(c, "prod/d.yaml"))
     }
 
-    /** The chat path's bodies (iOS b3d90fac): the same URL, hash-checked against the pin, kept in memory, asked once. */
+    /** The chat path's bodies (iOS): the same URL, hash-checked against the pin, kept in memory, asked once. */
     @Test fun aBodyIsHashCheckedAndAskedOnce() = runTest {
         var calls = 0
         val svc = ProvenanceService(http = { _, _ -> calls++; ProvenanceResponse(200, emptyMap(), "services:\n  a:\n".toByteArray()) })

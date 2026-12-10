@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/SentBeforeConfirmed.swift @ a27f0621
+// ports: teemoon/Confidential/SentBeforeConfirmed.swift (iOS v1.2.0)
 //
 // MessageEntity.sentBeforeConfirmed: a sealed send that left before its attestation record was confirmed. The reply
 // machine writes it once; only [settle] rewrites it, when that record's verdict settles (reply-machine.json

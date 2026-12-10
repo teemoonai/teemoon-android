@@ -53,7 +53,7 @@ class ThreadDeletedMidTurnTest {
     @org.junit.Test fun deletingAChatMidTurnStopsItAndWritesNothingToIt() = kotlinx.coroutines.test.runTest(dispatcher) {
         val dao = FakeChatDao(); dao.threads += ThreadEntity(id = "t", title = null, timestamp = 0)
         val transport = Late()
-        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _ -> transport })
+        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _, _ -> transport })
         vm.send("a question"); advanceUntilIdle()
         assertTrue(vm.state.value.isStreaming)
         // the chat list's delete: the open view model is told first, then the store deletes the thread

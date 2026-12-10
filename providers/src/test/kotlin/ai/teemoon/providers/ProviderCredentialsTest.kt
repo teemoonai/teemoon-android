@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCredentialTests.swift @ v1.0.4 ("Provider credentials" 8 of 16 — the upsert, heal and
+// ports: teemoonTests/ProviderCredentialTests.swift (iOS v1.2.0; "Provider credentials" 8 of 16 — the upsert, heal and
 //        connect tests exercise ProviderStore, a human row; "Keys are per server" all 8; "Auto-label healing" is ProviderStore's)
 package ai.teemoon.providers
 
@@ -40,7 +40,7 @@ class ProviderCredentialsTest {
         s.credentials.setCredential("sk-secret-2", p.id); s.credentials.setCredential("   ", p.id); assertEquals("", s.credentials.credential(p))
     }
 
-    /** hasCredentialFollowsTheStoredKeyAndTheRequiresFlag (ProviderCredentialTests @ v1.0.4). */
+    /** hasCredentialFollowsTheStoredKeyAndTheRequiresFlag (ProviderCredentialTests (iOS v1.2.0)). */
     @Test fun hasCredentialFollowsTheStoredKeyAndTheRequiresFlag() {
         val s = store(); val p = provider(); s.add(p)
         assertFalse(s.credentials.hasCredential(p))

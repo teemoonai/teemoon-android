@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LiteRTTransport.swift @ afc4327 (residentServes; EngineCache.engine(vision:) and build's eviction)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; residentServes; EngineCache.engine(vision:) and build's eviction)
 //
 // IMAGES.md §4b (pm, 2026-10-26: align Android to it): the vision executor is created only for a turn with an image, so
 // text-only turns keep today's memory. A vision engine then serves text turns too; only an image turn on a text-only

@@ -1,4 +1,4 @@
-// spec: IMAGES.md draft 3 §4 (teemoon-ios 67b39a4): which images a request carries; on the phone, §4b @ 00f72739.
+// spec: IMAGES.md draft 3 §4 (teemoon-ios 67b39a4): which images a request carries; on the phone, §4b (iOS v1.2.0).
 package ai.teemoon.app.imaging
 
 import ai.teemoon.inference.WireImage
@@ -18,7 +18,7 @@ object ImageHistory {
     data class Result(val history: List<WireMessage>, val promptImages: List<WireImage>, val leftOut: Int)
 
     /**
-     * IMAGES.md §4b @ 00f72739 (the maintainer 2026-11-12, "Yes": his Pixel's E2B, asked about two earlier photos, said
+     * IMAGES.md §4b (iOS v1.2.0; the maintainer 2026-11-12, "Yes": his Pixel's E2B, asked about two earlier photos, said
      * it didn't have them), the on-device model: the cloud's rule within the phone's own number — the question's images
      * first, then the chat's earlier ones newest first, up to [maxImages] per request in all, each prepared by
      * [OnDeviceImage]; the rest become the line. An image that can't be prepared is left out as one.

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.swipeDown
@@ -51,7 +52,6 @@ import ai.teemoon.providers.Provider
 import ai.teemoon.providers.WhereProviderPresentation
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.UiAutomation
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Bitmap
@@ -110,6 +110,8 @@ class UserJourneysTest {
 
     private fun tagExists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun exists(label: String) = compose.onAllNodes(hasText(label, substring = true) or hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
+    /** The appearance grid's mochi cell is the selected one. */
+    private fun mochiSelected() = compose.onAllNodes(hasContentDescription(ThemeCopy.a11y("mochi")) and androidx.compose.ui.test.isSelected()).fetchSemanticsNodes().isNotEmpty()
     private fun tap(label: String, index: Int = 0) {
         compose.waitUntil(20_000) { exists(label) }
         // Scrolled into view first, as a thumb would: a sheet at its medium detent lays rows out below the fold, and a
@@ -132,6 +134,8 @@ class UserJourneysTest {
             putExtra(UiTestSeeding.EXTRA_FRESH_STORE, true)   // every journey starts from an empty store, as a fresh install would
             putExtra(UiTestSeeding.EXTRA_AVAILABLE_MB, 8_000)   // and on a phone with room for the recommended model
             putExtra(UiTestSeeding.EXTRA_RAM_GB, 8)   // over every floor (LocalMemory.belowFloor), so the AVD heroes it as a phone would
+            // the committed audits index, not the live one: no incident sheet unless a journey passes AuditsFixture.withIncident()
+            AuditsFixture.clean().let { (k, v) -> putExtra(k, v as String) }
             extras.forEach { (k, v) -> when (v) { is String -> putExtra(k, v); is Boolean -> putExtra(k, v); is Int -> putExtra(k, v) } }
         }
         scenario?.close(); scenario = ActivityScenario.launch(intent)
@@ -139,6 +143,43 @@ class UserJourneysTest {
     }
     private fun send(text: String) { tapTag("chat.composer"); field(0).performTextInput(text); Thread.sleep(300); tapTag("chat.send") }
     private fun waitForReply() = compose.waitUntil(60_000) { exists("Paragraph 5:") }
+
+    /**
+     * The id and stored title of the thread whose user asked [question]. 1.2.0 titles a chat from its first reply
+     * (4689062c, the maintainer via pm 2026-11-30): the fake server's title is its paragraphs, so a chats-list row no longer
+     * carries the question's words and is found by the title the store holds. Waits for the title request to land.
+     */
+    private fun threadOf(question: String): Pair<String, String> {
+        var found: Pair<String, String>? = null
+        compose.waitUntil(30_000) {
+            found = runBlocking {
+                val repo = ChatRepository(ChatDatabase.get(ctx).chatDao())
+                repo.threads().first().firstNotNullOfOrNull { t ->
+                    val title = t.title?.takeIf { it.isNotBlank() } ?: return@firstNotNullOfOrNull null
+                    if (repo.messages(t.id).first().any { it.role == "user" && it.content.contains(question) }) t.id to title else null
+                }
+            }
+            found != null
+        }
+        return found!!
+    }
+    /** The chats list's row for [question]'s thread: its title, inside the list (the open chat's header carries the same title). */
+    private fun chatRow(question: String) = hasAnyAncestor(hasTestTag("threads.list")) and hasText(threadOf(question).second)
+    /**
+     * A row's long press is a menu since 1.2.0's titles (rename, delete: 4689062c, as TitlesJourneyTest.rowMenu); its
+     * "delete" asks "delete this chat?".
+     */
+    private fun askToDeleteRow(question: String) {
+        val row = chatRow(question)
+        compose.waitUntil(10_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(row)[0].performTouchInput { longClick() }
+        val menuDelete = hasText(TitleCopy.DELETE) and hasAnyAncestor(isPopup())
+        compose.waitUntil(10_000) { compose.onAllNodes(menuDelete).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(menuDelete)[0].performClick(); compose.waitForIdle()
+        compose.waitUntil(10_000) { exists("delete this chat?") }
+    }
+    /** The confirmation's own "delete": inside the dialog, not the swipe's red background or a row. */
+    private fun confirmDelete() { compose.onAllNodes(hasText("delete") and hasAnyAncestor(isDialog()))[0].performClick(); compose.waitForIdle() }
 
     /** Nothing configured. From the where sheet: connect a computer, fetch its models, pick one, save — and the next message goes to it. */
     @Test fun connectAComputerFromWhereAndChatOnIt() {
@@ -152,7 +193,7 @@ class UserJourneysTest {
         tap("fetch models")
         compose.waitUntil(30_000) { exists("fake-model") }
         tap("fake-model"); tap("save")
-        // From FIRST RUN a save ends the sheet, not just the push (iOS cf251b5): the user came to start chatting, and the
+        // From FIRST RUN a save ends the sheet, not just the push (iOS): the user came to start chatting, and the
         // composer with the chip naming the new model is that. (From a populated sheet, save still returns to it.)
         compose.waitUntil(10_000) { !exists("save") && !exists("ready now") && !exists("start here") }
         golden("connect.chip-names-the-place")
@@ -166,24 +207,20 @@ class UserJourneysTest {
         send("remember this one"); waitForReply(); golden("persist.reply", settleMs = 2_000)
         tap("chats"); golden("persist.chats"); tap("new chat")
         assertTrue("the new chat is not empty", !exists("Paragraph 5:"))
-        tap("chats"); tap("remember this one")
+        tap("chats"); compose.onAllNodes(chatRow("remember this one"))[0].performClick(); compose.waitForIdle()
         compose.waitUntil(10_000) { exists("Paragraph 5:") }
         tap("chats")
-        // the row's long press asks (the swipe reveals the same "delete"; a synthetic fling under the test clock does not reliably cross the dismiss threshold)
-        // the open chat's header carries the same title beneath the sheet; the list row is the LAST match
-        val rows = compose.onAllNodes(hasText("remember this one", substring = true)).fetchSemanticsNodes().size
-        compose.onAllNodes(hasText("remember this one", substring = true))[rows - 1].performTouchInput { longClick() }
-        compose.waitUntil(10_000) { exists("delete this chat?") }; golden("persist.delete-ask")
-        // the swipe's red background also says "delete"; the confirmation's action is the last match
-        val deletes = compose.onAllNodes(hasText("delete")).fetchSemanticsNodes().size
-        compose.onAllNodes(hasText("delete"))[deletes - 1].performClick(); compose.waitForIdle()
+        // the row's long press: its menu's delete asks (the swipe reveals the same "delete"; a synthetic fling under the test clock does not reliably cross the dismiss threshold)
+        val (_, title) = threadOf("remember this one")
+        askToDeleteRow("remember this one"); golden("persist.delete-ask")
+        confirmDelete()
         // deleting the OPEN chat leaves a fresh one behind, the list dismissed (iOS ChatsListView.deleteThread)
         compose.waitUntil(10_000) { tagExists("chat.composer") && !exists("Paragraph 5:") }
         tap("chats"); Thread.sleep(800); golden("persist.chats-after-delete")
-        assertTrue("the deleted chat is still listed", !exists("remember this one"))
+        assertTrue("the deleted chat is still listed", compose.onAllNodes(hasAnyAncestor(hasTestTag("threads.list")) and hasText(title)).fetchSemanticsNodes().isEmpty())
     }
 
-    /** An attesting place whose attestation is degraded: the first send ASKS, says nothing was sent, and "don't send" keeps the draft (iOS f600e4e). */
+    /** An attesting place whose attestation is degraded: the first send ASKS, says nothing was sent, and "don't send" keeps the draft (iOS). */
     @Test fun theSendGateAsksWhenAttestationIsDegraded() {
         keyFile(".NEAR_AI_API_KEY", "uitest-near-key")
         launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "degraded")
@@ -230,9 +267,11 @@ class UserJourneysTest {
      * sheet comes back ON THE CLOUD FILTER, near.ai is ready, and its get row no longer says "add key". Reported on the
      * Pixel 2026-10-04 as "it returns to where → all and the near.ai row still shows add key"; this is that path.
      * Offline: the key is a stand-in and nothing here needs near.ai to answer (the count may not load; "add key" must go).
+     * Save checks a near.ai key against near.ai's attestation report (4c569c1f), which answers the stand-in 401 and keeps the
+     * form open at "key rejected": the journeys that add one seed that check's answer (EXTRA_NEAR_KEY_CHECK, 200).
      */
     @Test fun addingACloudKeyFromWhereLeavesTheRowKeyedAndTheFilterKept() {
-        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model")
+        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200)
         tapTag("chat.whereChip"); tap("cloud")
         compose.waitUntil(10_000) { presetRowText("near.ai") != null }
         assertTrue("near.ai should start keyless: ${presetRowText("near.ai")}", presetRowText("near.ai")!!.contains("add key"))
@@ -247,7 +286,10 @@ class UserJourneysTest {
         assertTrue("near.ai's get row still says \"add key\" after its key was saved: $row", row != null && !row.contains("add key"))
         assertTrue("near.ai is not in ready now", exists("near.ai · end-to-end encrypted"))
         // and again from a closed sheet: the state is the store's, not the screen's memory of the save
-        tap("close"); tapTag("chat.whereChip"); tap("cloud")
+        // the sheet fully gone before the chip is tapped again, so the tap is not made into its closing animation
+        tap("close"); compose.waitUntil(5_000) { !tagExists("sheet") }; Thread.sleep(500)
+        assertNoIncidentSheet()   // near.ai is the place now; the seeded index has no incident
+        tapTag("chat.whereChip"); tap("cloud")
         compose.waitUntil(10_000) { presetRowText("near.ai") != null }
         assertTrue("reopened, near.ai's row says \"add key\" again: ${presetRowText("near.ai")}", !presetRowText("near.ai")!!.contains("add key"))
     }
@@ -256,7 +298,7 @@ class UserJourneysTest {
      * A4 from the ALL filter, through the same row: save returns to the sheet, and the row reads keyed there too.
      */
     @Test fun addingACloudKeyFromTheAllFilterLeavesTheRowKeyed() {
-        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model")
+        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200)
         tapTag("chat.whereChip")
         compose.waitUntil(10_000) { presetRowText("near.ai") != null }
         tapTag("where.preset.near.ai")
@@ -273,8 +315,8 @@ class UserJourneysTest {
     /** Runs [block] and puts the user's settings back after, whatever it changed: on a phone they are the owner's. */
     private fun <T> keepingSettings(block: () -> T): T {
         val s = appState.settings
-        val prompt = s.systemPrompt; val width = s.appFontWidth; val tint = s.appTintColor; val size = s.appFontSize; val design = s.appFontDesign
-        try { return block() } finally { s.systemPrompt = prompt; s.appFontWidth = width; s.appTintColor = tint; s.appFontSize = size; s.appFontDesign = design }
+        val prompt = s.systemPrompt; val width = s.appFontWidth; val theme = s.appTheme; val size = s.appFontSize; val design = s.appFontDesign
+        try { return block() } finally { s.systemPrompt = prompt; s.appFontWidth = width; s.appTheme = theme; s.appFontSize = size; s.appFontDesign = design }
     }
     private fun countOf(label: String) = compose.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().size
     /** The LAST match: under a sheet the chat's own "chats" button is still in the tree, ahead of the sheet's row. */
@@ -304,8 +346,8 @@ class UserJourneysTest {
         send("second question")
         compose.waitUntil(60_000) { countOf("Paragraph 5:") >= 2 && !tagExists("chat.stop") }
         assertTrue("the second question is not in the transcript", exists("second question"))
-        assertEquals("two completions should have gone out", 2, server.bodies.size)
-        assertTrue("the second request did not carry the first turn: the thread was not one conversation", server.bodies[1].contains("first question"))
+        assertEquals("two completions should have gone out", 2, server.turnBodies.size)
+        assertTrue("the second request did not carry the first turn: the thread was not one conversation", server.turnBodies[1].contains("first question"))
     }
 
     /**
@@ -318,10 +360,12 @@ class UserJourneysTest {
         compose.waitUntil(30_000) { !tagExists("chat.stop") }
         assertFalse("the first turn is marked as a fresh start", exists(FreshStart.LABEL))
         send("second question")
-        compose.waitUntil(60_000) { countOf("Paragraph 5:") >= 2 && !tagExists("chat.stop") }
-        assertEquals("two completions should have gone out", 2, server.bodies.size)
-        assertTrue("the second request lost its own question", server.bodies[1].contains("second question"))
-        assertFalse("a single-turn place was sent the thread", server.bodies[1].contains("first question"))
+        // the turns counted on the wire, not as "Paragraph 5:" on screen: the second reply fills the screen and the list
+        // no longer composes the first one above it (1.2.0's taller turns), so the screen holds one copy, not two
+        compose.waitUntil(60_000) { server.turnBodies.size >= 2 && exists("Paragraph 5:") && !tagExists("chat.stop") }
+        assertEquals("two completions should have gone out", 2, server.turnBodies.size)
+        assertTrue("the second request lost its own question", server.turnBodies[1].contains("second question"))
+        assertFalse("a single-turn place was sent the thread", server.turnBodies[1].contains("first question"))
         assertTrue("the second turn does not say it starts fresh", exists(FreshStart.LABEL))
     }
 
@@ -330,13 +374,13 @@ class UserJourneysTest {
         server.close(); server = FakeSseServer(failFirst = 1)
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model")
         send("try me")
-        compose.waitUntil(30_000) { exists("HTTP 500") && !tagExists("chat.stop") }
+        compose.waitUntil(30_000) { exists("http 500") && !tagExists("chat.stop") }
         tapTag("chat.retry")
         waitForReply()
         compose.waitUntil(30_000) { !tagExists("chat.stop") }
-        assertFalse("the error card stayed after a successful retry", exists("HTTP 500"))
+        assertFalse("the error card stayed after a successful retry", exists("http 500"))
         assertEquals("the prompt is shown twice: retry must resend it, not add another", 1, compose.onAllNodes(hasText("try me")).fetchSemanticsNodes().count { it.boundsInRoot.height > 0 }.coerceAtMost(1))
-        assertEquals(2, server.bodies.size)
+        assertEquals(2, server.turnBodies.size)
     }
 
     /** B8: the system prompt set in settings → chats is what the next turn sends, with {{datetime}} filled in. */
@@ -351,7 +395,7 @@ class UserJourneysTest {
         promptField.performTextClearance(); promptField.performTextInput("speak like a lighthouse keeper. now: {{datetime}}"); Thread.sleep(500)
         tap("back"); tap("back"); tap(A11yLabels.CLOSE_SETTINGS)
         send("hello keeper"); waitForReply()
-        val body = server.bodies.last()
+        val body = server.turnBodies.last()
         assertTrue("the system prompt from settings did not reach the wire: ${body.take(300)}", body.contains("speak like a lighthouse keeper"))
         assertFalse("{{datetime}} went out unexpanded", body.contains("{{datetime}}"))
         }
@@ -370,7 +414,7 @@ class UserJourneysTest {
         compose.onAllNodes(hasSetTextAction())[search].performTextClearance()
         compose.onAllNodes(hasSetTextAction())[search].performTextInput("lighthouse"); Thread.sleep(1_200)
         // the hits are laid out under the keyboard at the sheet's medium detent: put the keyboard away, as a reader would
-        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(800)
+        hideKeyboard()
         compose.waitUntil(10_000) { exists("where is the lighthouse") }
         val rows = countOf("where is the lighthouse")
         compose.onAllNodes(hasText("where is the lighthouse", substring = true))[rows - 1].performClick(); Thread.sleep(1_500)
@@ -412,7 +456,13 @@ class UserJourneysTest {
     }
 
     private fun local(vararg more: Pair<String, Any>) = arrayOf<Pair<String, Any>>(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", *more)
-    private fun back() { InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); compose.waitForIdle(); Thread.sleep(800) }
+    /** A system back: emulator only (StayInApp) — a test that calls it calls assumeEmulator first. */
+    private fun back() { systemBack(); compose.waitForIdle(); Thread.sleep(800) }
+    /** The frontmost screen's own close (the chats list's, the trust sheet's xmark): how a journey leaves a sheet on a phone. */
+    private fun tapClose() {
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("close")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasContentDescription("close")).let { it[it.fetchSemanticsNodes().size - 1] }.performClick(); compose.waitForIdle(); Thread.sleep(800)
+    }
     private fun failing(status: Int) { server.close(); server = FakeSseServer(failStatus = status, failFirst = 1) }
 
     /** B4: a 401 earns "manage api key at <vendor>", a 402 "add credits at <vendor>" — the vendor named from the setup. */
@@ -421,7 +471,7 @@ class UserJourneysTest {
             failing(status)
             launch(*local(UiTestSeeding.EXTRA_LOCAL_NAME to "Fireworks"))
             send("status $status")
-            compose.waitUntil(30_000) { exists("HTTP $status") && !tagExists("chat.stop") }
+            compose.waitUntil(30_000) { exists("http $status") && !tagExists("chat.stop") }
             assertTrue("HTTP $status offered no \"$label\"", exists(label))
         }
     }
@@ -433,12 +483,12 @@ class UserJourneysTest {
         launch(*local(UiTestSeeding.EXTRA_GROUNDING to true, UiTestSeeding.EXTRA_BRAVE_ENDPOINT to "${server.baseUrl}/llm/context"))
         keepingSettings {
             send("what is the weather")
-            compose.waitUntil(30_000) { exists("HTTP 400") && !tagExists("chat.stop") }
+            compose.waitUntil(30_000) { exists("http 400") && !tagExists("chat.stop") }
             tap("turn off & retry")
             waitForReply()
-            assertTrue("the first request did not carry the search tool: nothing to turn off", server.bodies.first().contains("web_search"))
-            val last = server.bodies.last(); val at = last.indexOf("web_search")
-            assertFalse("the retry still asked for web search (${server.bodies.size} requests): …${if (at >= 0) last.substring((at - 300).coerceAtLeast(0), (at + 200).coerceAtMost(last.length)) else ""}…", at >= 0)
+            assertTrue("the first request did not carry the search tool: nothing to turn off", server.turnBodies.first().contains("web_search"))
+            val last = server.turnBodies.last(); val at = last.indexOf("web_search")
+            assertFalse("the retry still asked for web search (${server.turnBodies.size} requests): …${if (at >= 0) last.substring((at - 300).coerceAtLeast(0), (at + 200).coerceAtMost(last.length)) else ""}…", at >= 0)
             appState.setGroundingEnabled(false)
         }
     }
@@ -474,9 +524,10 @@ class UserJourneysTest {
         compose.onAllNodes(hasSetTextAction())[nameField].performTextInput("attic server"); Thread.sleep(400)
         tap("save"); Thread.sleep(800)
         assertEquals("the rename did not reach the store", listOf("attic server"), appState.providers.value.map { it.name })
-        // delete from the place's own form: "forget this computer" asks; cancel keeps it; "delete provider" removes it
-        tap("close"); tap("settings"); tapLast("places & keys"); tap("home machines")
-        compose.waitUntil(5_000) { exists("127.0.0.1") }
+        // delete from the place's own form: "forget this computer" asks; cancel keeps it; "delete provider" removes it.
+        // The save returns to home machines (settings' pages are one stack now, each with its back): the row is opened
+        // again from there. A "close" here found only the settings root's hidden "close settings" and did nothing.
+        compose.waitUntil(5_000) { exists("home machines") && exists("127.0.0.1") && !exists("forget this computer") }
         tap("edit"); compose.onAllNodes(hasText("forget this computer"))[0].performScrollTo().performClick(); Thread.sleep(600)
         compose.waitUntil(5_000) { exists("delete this provider?") }
         tapLast("cancel"); assertTrue("cancel removed the place", appState.providers.value.isNotEmpty())
@@ -501,7 +552,8 @@ class UserJourneysTest {
         val keyField = texts.indexOfLast { it == "uitest-fireworks-key" || (it.isNotEmpty() && it.all { c -> c == '•' }) }
         assertTrue("no field holds the key: ${texts.size} fields", keyField >= 0)
         compose.onAllNodes(hasSetTextAction())[keyField].performTextClearance(); Thread.sleep(400)
-        tap("save"); Thread.sleep(1_000)
+        // the LAST "save": the form is a sheet over cloud keys (FormOpener), whose "saved" section label comes first in the tree
+        tapLast("save"); Thread.sleep(1_000)
         assertTrue("the refusal does not say why", exists("enter your fireworks api key to save this setup."))
         assertTrue("the form closed on a refused save", exists("save") && exists("cloud key"))
         assertTrue("the stored key was lost to a refused save", appState.credentials.credential(appState.providers.value.first()).isNotEmpty())
@@ -547,11 +599,16 @@ class UserJourneysTest {
 
     /** I6: system back pops each sheet to its parent: appearance → settings → chat; where → its add form → where → chat; the chat → the chats list. */
     @Test fun systemBackPopsEachScreenToItsParent() {
+        assumeEmulator("system back; the chat's back opens the chats list, and the list's leaves the app")
         launch(*local())
         tap("settings"); tap("appearance"); compose.waitUntil(5_000) { exists("width") }
         back(); compose.waitUntil(5_000) { exists("places & keys") && !exists("width") }
         back(); compose.waitUntil(5_000) { !exists("places & keys") }
         tapTag("chat.whereChip"); tap("connect a computer"); compose.waitUntil(5_000) { exists("http is unencrypted") }
+        // the form focuses its host field 0.4 s after it opens (AddEditProviderScreen, iOS's .task); a back pressed
+        // before the keyboard is up pops the form instead, and the next back then closes the where sheet
+        compose.waitUntil(5_000) { runCatching { sheetField(0).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }.getOrDefault(false) }
+        Thread.sleep(800)   // the keyboard's slide
         back()   // the form's field has focus: the first back puts the keyboard away, as on every Android form
         back(); compose.waitUntil(5_000) { exists("ready now") && !exists("http is unencrypted") }
         back(); compose.waitUntil(5_000) { !exists("ready now") }
@@ -576,7 +633,7 @@ class UserJourneysTest {
         tapTag("chat.send")
         compose.waitUntil(5_000) { exists("no provider configured") }
         assertTrue("the ask offers no way in", exists("add a provider"))
-        assertEquals("a message went out with nowhere to go", 0, server.bodies.size)
+        assertEquals("a message went out with nowhere to go", 0, server.turnBodies.size)
     }
 
     /** B10: a draft in the composer does not ride into a new chat. */
@@ -603,18 +660,51 @@ class UserJourneysTest {
         assertTrue("dragging up never reached the first message", firstOnScreen())
     }
 
-    private fun nearAI(attestation: String) { keyFile(".NEAR_AI_API_KEY", "uitest-near-key"); launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to attestation) }
+    /** A near.ai setup, keyed, on the seeded attestation; the committed index has no incident, so no sheet covers the chat. */
+    private fun nearAI(attestation: String) {
+        keyFile(".NEAR_AI_API_KEY", "uitest-near-key"); launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to attestation)
+        assertNoIncidentSheet()
+    }
+
+    /**
+     * Until 2026-12-06 the journeys waited for the LIVE audits index and closed near.ai's one-time incident sheet (b253688a)
+     * whenever it landed: its scrim took the next tap (addingACloudKeyFromWhere…, switchingThePlace…, recorded on the AVD).
+     * Every journey now launches with the committed clean index (AuditsFixture), which is in before the first frame: a sheet
+     * here is a regression, not a race.
+     */
+    private fun assertNoIncidentSheet() {
+        compose.waitForIdle()
+        assertFalse("an incident sheet rose over a clean audits index", tagExists("incidentSheet.gotIt"))
+    }
+
+    /**
+     * b253688a: a near.ai chat whose audits index carries an everyday incident raises the one-time sheet over the chat; "got
+     * it" drops it and it does not come back on the next launch. The index is the committed one with near.ai's open record.
+     */
+    @Test fun anIncidentInTheAuditsIndexRaisesItsSheetOnceAndGotItDropsIt() {
+        AuditsFixture.forgetSeenSheets(ctx)
+        keyFile(".NEAR_AI_API_KEY", "uitest-near-key")
+        launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "e2eeUnavailable", AuditsFixture.withIncident())
+        compose.waitUntil(15_000) { tagExists("incidentSheet.gotIt") }
+        assertTrue("the sheet has no title", tagExists("incidentSheet.title"))
+        tapTag("incidentSheet.gotIt"); compose.waitUntil(5_000) { !tagExists("incidentSheet.gotIt") }
+        launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "e2eeUnavailable", AuditsFixture.withIncident())
+        assertFalse("the sheet came back after got it", tagExists("incidentSheet.gotIt"))
+        AuditsFixture.forgetSeenSheets(ctx)
+    }
 
     /** E2 (ProductE2ETests.testHardFailureBlocksSend): a hard failure says "sending blocked", and a send is refused outright — no bypass. */
     @Test fun aHardFailureBlocksTheSend() {
         nearAI("hardFailure")
         compose.waitUntil(15_000) { exists("sending blocked") }
         send("should-not-leave")
-        compose.waitUntil(5_000) { exists("verification failed") || countOf("sending blocked") > 1 }
+        // The trust chip's caption already reads "verification failed — sending blocked": the question is a SECOND match (its
+        // title), or the refusal card's "verification failed while preparing".
+        compose.waitUntil(5_000) { countOf("verification failed") > 1 || countOf("sending blocked") > 1 }
         assertFalse("the hard block offered a way to send anyway", exists("send anyway"))
         assertFalse("a send went out under a hard block", tagExists("chat.stop"))
-        // iOS f600e4e: the hard block names its way out, and taking it keeps the draft.
-        if (exists("verification failed")) {
+        // iOS: the hard block names its way out, and taking it keeps the draft.
+        if (countOf("verification failed") > 1) {
             assertTrue("the hard block has no visible way out", exists("don't send"))
             tap("don't send")
             assertTrue("don't send lost the draft", compose.onAllNodes(hasText("should-not-leave")).fetchSemanticsNodes().isNotEmpty())
@@ -677,7 +767,7 @@ class UserJourneysTest {
         compose.waitUntil(30_000) { exists("qwen") || exists("Qwen") }
         val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size - 1
         compose.onAllNodes(hasSetTextAction())[search].performTextInput("qwen"); Thread.sleep(1_000)
-        back()   // the keyboard covers the rows
+        hideKeyboard()   // the keyboard covers the rows
         val rows = compose.onAllNodes(hasText("qwen", substring = true, ignoreCase = true)).fetchSemanticsNodes()
             .filter { it.boundsInRoot.height > 0 && it.config.getOrNull(SemanticsProperties.EditableText) == null }
         assertTrue("the search for qwen found no row", rows.isNotEmpty())
@@ -699,7 +789,7 @@ class UserJourneysTest {
         val typed = "uitest/typed-model-zz"
         val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size - 1
         compose.onAllNodes(hasSetTextAction())[search].performTextInput(typed); Thread.sleep(1_000)
-        back()   // the keyboard covers the rows
+        hideKeyboard()   // the keyboard covers the rows
         compose.waitUntil(20_000) { exists("use “$typed” as model id") }
         tap("use “$typed” as model id")
         compose.waitUntil(10_000) { !exists("search models") }
@@ -729,21 +819,27 @@ class UserJourneysTest {
         assertTrue("the failed state lost its retry", tagExists("modelBrowser.retry"))
     }
 
-    /** E1: degraded — the first send asks; "send without encryption" sends (the turn leaves: it streams, or the host answers with an error). */
-    @Test fun theDegradedGatesSendAnywaySends() {
+    /**
+     * E1: degraded — the first send asks, and the ask offers no send at all: an attested near.ai model with no verified
+     * enclave key can never send (sendgate 0.9.3, a3dd736e; the maintainer 2026-12-04, "Remove it"), so the ask is retry
+     * verification or don't send, never "send without encryption" (that stays only on the tier-downgrade ask). Until
+     * 0.9.3 this journey pressed "send without encryption" and watched the turn leave.
+     */
+    @Test fun theDegradedGateOffersNoUnencryptedSend() {
         keyFile(".NEAR_AI_API_KEY", "uitest-near-key")
         launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "degraded")
         tapTag("chat.composer"); field(0).performTextInput("hello anyway"); Thread.sleep(300); tapTag("chat.send")
-        // the bypass names what it does (TrustSnapshot.bypassLabel): unencrypted here; "send anyway (still encrypted)" only when provenance alone is short
-        compose.waitUntil(15_000) { exists("send without encryption") }
-        tap("send without encryption")
-        compose.waitUntil(30_000) { tagExists("chat.stop") || tagExists("chat.error") }
-        assertTrue("the prompt is not in the transcript", exists("hello anyway"))
+        compose.waitUntil(15_000) { exists(E2EESendChoice.RetryVerification.label) }
+        assertTrue("the ask has no way out", exists(E2EESendChoice.DontSend.label))
+        assertFalse("the degraded ask offers to send without encryption", exists(E2EESendChoice.SendAnyway(stillEncrypted = false).label))
+        assertFalse("the degraded ask offers a send", exists(E2EESendChoice.SendSealedUnconfirmed.label))
+        Thread.sleep(1_000)
+        assertTrue("a turn left while the question was up", !tagExists("chat.stop") && !tagExists("chat.error"))
     }
 
     /** A7: first run through "use a cloud api": no welcome line, the picker → near.ai → paste the key → save ends in the chat, the chip naming near.ai's model. */
     @Test fun firstRunThroughACloudKeyEndsInTheChat() {
-        launch()
+        launch(UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200)
         // No first-run welcome line (the maintainer 2026-11-08, "remove it"): the "choose where" chip is the prompt.
         assertFalse("the removed welcome line is back", tagExists("chat.welcome"))
         tapTag("chat.whereChip"); compose.waitUntil(10_000) { exists("start here") }
@@ -789,12 +885,10 @@ class UserJourneysTest {
         launch(*local())
         send("about to go"); waitForReply(); compose.waitUntil(30_000) { !tagExists("chat.stop") }
         tap("chats")
-        val rows = countOf("about to go")
-        compose.onAllNodes(hasText("about to go", substring = true))[rows - 1].performTouchInput { longClick() }
-        compose.waitUntil(10_000) { exists("delete this chat?") }
-        tap("delete", index = countOf("delete") - 1)
+        askToDeleteRow("about to go")
+        confirmDelete()
         compose.waitUntil(10_000) { !exists("delete this chat?") }
-        if (exists("new chat")) back()
+        if (exists("new chat")) tapClose()   // the list's xmark: its system back leaves the app
         compose.waitUntil(10_000) { !exists("Paragraph 0:") }
         assertFalse("the deleted chat's transcript is still drawn", exists("about to go") && exists("Paragraph 5:"))
     }
@@ -854,6 +948,9 @@ class UserJourneysTest {
     @Test fun longPressingTheQuestionCopiesIt() {
         launch(*local())
         send("copy exactly this"); waitForReply(); compose.waitUntil(30_000) { !tagExists("chat.stop") }
+        // the reply fills the screen and the follow leaves the question under the floating title bar (1.2.0's top edge,
+        // 77fa9c37), where a press lands on the title pill and opens ITS menu (rename): scrolled back down as a reader would
+        compose.onAllNodesWithTag("chat.transcript")[0].performTouchInput { swipe(percentOffset(0.5f, 0.35f), percentOffset(0.5f, 0.8f), 300) }; compose.waitForIdle(); Thread.sleep(800)
         // the bubble, not the chat's title (which is the same words, up in the header): the match lowest on screen
         val nodes = compose.onAllNodes(hasText("copy exactly this")).fetchSemanticsNodes()
         val bubble = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.top }!!
@@ -876,6 +973,7 @@ class UserJourneysTest {
      * its own, outside Compose's tree, so its "copy" is found and pressed through accessibility.
      */
     @Test fun partOfAnAnswerCanBeSelectedAndCopied() {
+        assumeEmulator("a system back closes the reply's menu")
         val answer = "Selectable alpha bravo charlie delta echo foxtrot golf hotel india juliet."
         server.close(); server = FakeSseServer(reply = answer)
         launch(*local())
@@ -919,29 +1017,31 @@ class UserJourneysTest {
         assertTrue("a double tap did not pick one word of the answer: \"$copied\"", copied in answer.split(' ', '.'))
     }
 
-    /** H1: tint, size and width chosen in settings stick, and survive a relaunch. */
+    /** H1: theme, size and width chosen in settings stick, and survive a relaunch. */
     @Test fun everyAppearanceChoiceSurvivesARelaunch() {
         launch(*local())
         keepingSettings {
             tap("settings"); tap("appearance")
-            // system back pops the color and size pages to appearance — not past it (it skipped to settings until 2026-10-04)
-            tap("color"); tap("teal"); back()
-            compose.waitUntil(5_000) { exists("teal") && exists("width") }
-            tap("size"); tap("xlarge"); back()
+            // the theme grid is on appearance itself (2026-12-01): a cell's tap applies it; system back pops the size page to
+            // appearance — not past it (it skipped to settings until 2026-10-04)
+            tap(ThemeCopy.a11y("mochi"))
+            compose.waitUntil(5_000) { mochiSelected() && exists("width") }
+            // on a phone the page's own back (a system back must not run there: StayInApp)
+            tap("size"); tap("xlarge"); if (StayInApp.onEmulator) back() else tapLast("back")
             compose.waitUntil(5_000) { exists("xlarge") && exists("width") }
             tap("width"); tap("expanded")
             compose.waitUntil(5_000) { exists("expanded") }
             launch(*local())
             tap("settings"); tap("appearance")
-            compose.waitUntil(5_000) { exists("teal") && exists("xlarge") && exists("expanded") }
-            assertEquals(AppTintColor.TEAL, appState.settings.appTintColor); assertEquals(AppFontSize.XLARGE, appState.settings.appFontSize)
+            compose.waitUntil(5_000) { mochiSelected() && exists("xlarge") && exists("expanded") }
+            assertEquals(ThemeId.MOCHI, appState.settings.appTheme); assertEquals(AppFontSize.XLARGE, appState.settings.appFontSize)
             assertEquals(AppFontWidth.EXPANDED, appState.settings.appFontWidth)
         }
     }
 
     /** H3: places & keys — the hub counts the computers, and "add cloud key" from cloud keys adds a row there. */
     @Test fun placesAndKeysAddsACloudKeyToItsList() {
-        launch(*local())
+        launch(*local(UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200))
         tap("settings"); tapLast("places & keys")
         compose.waitUntil(5_000) { exists("home machines") && exists("cloud keys") }
         tap("cloud keys"); compose.waitUntil(5_000) { exists("no cloud keys yet.") }
@@ -950,27 +1050,13 @@ class UserJourneysTest {
         tapTag("cloudKey.preset.near.ai")
         compose.waitUntil(10_000) { exists("add near.ai key") }
         sheetField(0).performTextInput("uitest-near-key"); Thread.sleep(400)
-        tap("save")
+        tapLast("save")   // the cloud keys page under the form says "saved": the form's button is the last match
         compose.waitUntil(10_000) { !exists("add near.ai key") }
         assertTrue("near.ai was not saved", appState.providers.value.any { it.endpoint.contains("near.ai") })
     }
 
-    /** I5: rotating the phone mid-stream — the stream continues to its end, and the reply lands. */
-    @Test fun rotatingMidStreamKeepsTheStream() {
-        server.close(); server = FakeSseServer(lines = 40, delayMs = 30)
-        launch(*local())
-        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-        try {
-            send("turn me around")
-            compose.waitUntil(20_000) { tagExists("chat.stop") }
-            ui.setRotation(UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2_500)
-            ui.setRotation(UiAutomation.ROTATION_FREEZE_0); Thread.sleep(1_500)
-            compose.waitUntil(60_000) { !tagExists("chat.stop") }
-            compose.waitUntil(10_000) { exists("Paragraph 39:") }
-            assertFalse("the rotation broke the turn", tagExists("chat.error"))
-            assertEquals("the rotation re-sent the turn", 1, server.bodies.size)
-        } finally { ui.setRotation(UiAutomation.ROTATION_UNFREEZE) }
-    }
+    // I5 (rotating mid-stream) is RotationJourneysTest.rotatingMidStreamKeepsTheStream: under this class's compose rule a rotation
+    // resumes the keyboard-room collector inside a measure pass, which the app's own dispatcher never does (that file's header).
 
     private fun setClipboard(text: String) = InstrumentationRegistry.getInstrumentation().runOnMainSync {
         ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("key", text))
@@ -1002,9 +1088,9 @@ class UserJourneysTest {
             compose.waitUntil(10_000) { exists("brave accepted this key") }
             // the re-ask: a third completion, now carrying the KEYED search tool, answered (this fake calls the tool on its
             // first request only, so the re-asked turn answers straight away)
-            compose.waitUntil(30_000) { server.bodies.size >= 3 && !tagExists("chat.stop") && exists("Paragraph 5:") }
+            compose.waitUntil(30_000) { server.turnBodies.size >= 3 && !tagExists("chat.stop") && exists("Paragraph 5:") }
             assertTrue("the key was never checked with brave", server.searchRequests.get() >= 1)
-            assertTrue("the re-ask went out without the search tool", server.bodies.last().contains("web_search"))
+            assertTrue("the re-ask went out without the search tool", server.turnBodies.last().contains("web_search"))
             appState.setBraveKey(""); appState.setGroundingEnabled(false)
         }
     }
@@ -1032,7 +1118,7 @@ class UserJourneysTest {
      */
     @Test fun theEncryptedModelOfferBecomesASwitchOnceANearAIKeyIsAdded() {
         File(File(ctx.filesDir, UiTestSeeding.KEY_DIR).apply { mkdirs() }, ".NEAR_AI_API_KEY").let { f -> if (f !in replacedKeys) replacedKeys[f] = f.takeIf { it.isFile }?.readText(); f.delete() }
-        launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "none")
+        launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "none", UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200)
         tapTag("chat.titleBlock")
         compose.waitUntil(10_000) { tagExists("trust.encryptedModelCTA") }
         assertTrue("a keyless near.ai setup should be offered the key form", exists("end-to-end encryption is available on near.ai"))
@@ -1163,11 +1249,20 @@ class UserJourneysTest {
         return out.toString()
     }
 
-    /** Taps [label] and asserts the browser opened at [host]; then comes back to the app. */
-    private fun linkOpens(label: String, host: String) {
+    /**
+     * Taps [label] and asserts the browser opened at [host]; then comes back to the app. [inReply]: the label is looked for
+     * in a reply only — 1.2.0 titles the chat from its reply (4689062c), so the title pill carries the same words, and a
+     * press there opens the trust ladder.
+     */
+    private fun linkOpens(label: String, host: String, inReply: Boolean = false) {
+        check(StayInApp.onEmulator) { "a link opens the browser: guard the test with assumeEmulator(…)" }
         val ua = InstrumentationRegistry.getInstrumentation().uiAutomation
         ua.executeShellCommand("am force-stop org.chromium.webview_shell").close()
-        tapLast(label)
+        if (inReply) {
+            val link = hasText(label, substring = true) and hasAnyAncestor(hasTestTag("chat.turn.reply"))
+            compose.waitUntil(20_000) { compose.onAllNodes(link).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(link)[0].performClick(); compose.waitForIdle(); Thread.sleep(600)
+        } else tapLast(label)
         val deadline = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < deadline && !otherAppsText().contains(host)) Thread.sleep(300)
         assertTrue("\"$label\" did not open the browser at $host; other windows said: ${otherAppsText().take(300)}", otherAppsText().contains(host))
@@ -1177,6 +1272,7 @@ class UserJourneysTest {
 
     /** H4: outbound links open the browser at the host they name — every credit, brave's api page, every preset's key page. */
     @Test fun outboundLinksOpenTheBrowserAtTheRightHost() {
+        assumeEmulator("every link opens the browser, outside the app")
         launch(*local())
         tap("settings"); tapLast("credits")
         for (c in CREDITS) { compose.waitUntil(10_000) { exists(c.name) }; linkOpens(c.name, URI(c.url).host.removePrefix("www.")) }
@@ -1207,6 +1303,7 @@ class UserJourneysTest {
         tapTag("chat.whereChip"); compose.waitUntil(10_000) { exists(NEAR_AI_ROW) }; golden("switch.where-sheet"); tap(NEAR_AI_ROW)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() }
         assertTrue("the chip does not name $NEAR_AI_ROW after picking it", compose.onAllNodes(hasText(NEAR_AI_ROW, substring = true)).fetchSemanticsNodes().isNotEmpty())
+        assertNoIncidentSheet()   // near.ai is the place now; the seeded index has no incident
         tapTag("chat.whereChip"); tap("fake-model")
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() }
         assertTrue("the chip does not name fake-model after switching back", exists("fake-model"))
@@ -1214,7 +1311,7 @@ class UserJourneysTest {
     }
 
     /**
-     * iOS f2fb40b (ProductE2ETests.testSwitchingFromAVerifyingAttestedSessionToALocalProviderSends). NVIDIA on the dev
+     * iOS (ProductE2ETests.testSwitchingFromAVerifyingAttestedSessionToALocalProviderSends). NVIDIA on the dev
      * build, 2026-09-12: after a near.ai session whose verifier was still running, every send on a plain-TLS provider
      * was refused with "Verification is still running, so nothing was sent". The provider smokes never see this — they
      * bypass the gate. This is the sequence a user does constantly: verify on near.ai, switch, send. Offline: the near.ai
@@ -1248,8 +1345,8 @@ class UserJourneysTest {
         // Somewhere else: a new, empty chat.
         tap("chats"); tap("new chat")
         compose.waitUntil(10_000) { !exists("Paragraph 5:") }
-        val threads = runBlocking { ChatRepository(ChatDatabase.get(ctx).chatDao()).threads().first() }
-        val id = threads.first { t -> t.title?.contains("notified question") == true }.id
+        // found by its question, not its title: 1.2.0 titles the chat from its first reply (threadOf)
+        val id = threadOf("the notified question").first
         TurnService.open(ctx, id, TurnService.resultRequestCode(id)).send()
         compose.waitUntil(20_000) { exists("the notified question") && exists("Paragraph 5:") }
     }
@@ -1312,6 +1409,7 @@ class UserJourneysTest {
 
     /** G2 (part): a download keeps going while the app is in the background (a foreground service holds it), and is still going on return. */
     @Test fun aDownloadKeepsGoingWhileTheAppIsAway() {
+        assumeEmulator("home sends the app to the background")
         val app = (ctx.applicationContext as TeemoonApplication)
         val e4b = LocalModelCatalog.all.first { it.displayName == "Gemma 4 E4B" }
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model",
@@ -1465,7 +1563,7 @@ class UserJourneysTest {
         compose.waitUntil(20_000) { exists("search models") }
         val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size - 1
         compose.onAllNodes(hasSetTextAction())[search].performTextInput(NEAR_AI_ROW); Thread.sleep(1_000)
-        back()   // the keyboard covers the rows
+        hideKeyboard()   // the keyboard covers the rows
         // the browser names it by display name ("glm 5.3 flash"), the ready row by id ("glm-5.3-flash")
         val shown = NEAR_AI_ROW.replace('-', ' ')
         val rows = compose.onAllNodes(hasText(shown, substring = true, ignoreCase = true)).fetchSemanticsNodes()
@@ -1484,14 +1582,14 @@ class UserJourneysTest {
         launch(*local(UiTestSeeding.EXTRA_GROUNDING to true, UiTestSeeding.EXTRA_BRAVE_ENDPOINT to "${server.baseUrl}/llm/context"))
         keepingSettings {
             send("what is the weather in paris")
-            compose.waitUntil(30_000) { server.bodies.size >= 2 && !tagExists("chat.stop") && exists("Paragraph 5:") }
+            compose.waitUntil(30_000) { server.turnBodies.size >= 2 && !tagExists("chat.stop") && exists("Paragraph 5:") }
             val searched = server.searchRequests.get()
             assertTrue("search on, yet brave was never asked", searched >= 1)
             tapTag("chat.webSearchChip")
             assertFalse("a keyed chip opened settings instead of toggling", exists("already have a key?"))
             assertFalse("the chip did not turn search off", appState.groundingEnabled.value)
             send("and in rome")
-            compose.waitUntil(30_000) { server.bodies.size >= 3 && !tagExists("chat.stop") }
+            compose.waitUntil(30_000) { server.turnBodies.size >= 3 && !tagExists("chat.stop") }
             assertEquals("search off, yet brave was asked", searched, server.searchRequests.get())
             appState.setBraveKey(""); appState.setGroundingEnabled(false)
         }
@@ -1499,18 +1597,19 @@ class UserJourneysTest {
 
     /** B6: a markdown reply's link opens the browser at the link's host. */
     @Test fun aMarkdownReplysLinkOpensTheBrowser() {
+        assumeEmulator("the link opens the browser, outside the app")
         server.close(); server = FakeSseServer(reply = "See [the chart](https://example.org/chart) for more.")
         launch(*local())
         send("a link please")
         compose.waitUntil(30_000) { exists("for more") && !tagExists("chat.stop") }
-        linkOpens("the chart", "example.org")
+        linkOpens("the chart", "example.org", inReply = true)
     }
 
     /** B11: a llama.cpp-style GGUF path is shown as the model's name — no directories, no extension. */
     @Test fun aGgufPathIsShownAsAName() {
-        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "/Users/x/.cache/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf")
+        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "/home/x/.cache/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf")
         compose.waitUntil(10_000) { exists("on your own machine") }
-        assertFalse("a path leaked into the chat's header or chip", exists("/Users/") || exists(".cache/models"))
+        assertFalse("a path leaked into the chat's header or chip", exists("/home/") || exists(".cache/models"))
         assertFalse("a file extension leaked into the chat's header or chip", exists(".gguf"))
         assertTrue("the model is not named", compose.onAllNodes(hasText("qwen2.5-7b", substring = true, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty())
     }
@@ -1587,7 +1686,7 @@ class UserJourneysTest {
                 val bottom = lastTextBottom()
                 assertTrue("$state/${rung ?: "sheet"}: the last line ends at $bottom, under the bottom edge ($bottomLimit)", bottom <= bottomLimit)
             }
-            back()
+            tapClose()
         }
     }
 

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/HomeCapabilityRefresh.swift @ a15f0cec; recheckBeforeRefusing @ 6218fbf5, unknown kind @ d9d9db05
+// ports: teemoon/Providers/HomeCapabilityRefresh.swift (iOS v1.2.0); recheckBeforeRefusing (iOS v1.2.0), unknown kind (iOS v1.2.0)
 package ai.teemoon.providers
 
 /**
@@ -33,7 +33,7 @@ class HomeCapabilityRefresh(
     }
 
     /**
-     * Before a photo to a home Ollama model is refused (iOS 6218fbf5; the maintainer 2026-11-12): unless the machine was
+     * Before a photo to a home Ollama model is refused (iOS; the maintainer 2026-11-12): unless the machine was
      * read this hour, ask it about that one model — one /api/show, a short timeout — and keep the answer. True when it
      * reads images. Unreachable: false, and the refusal stands. Never at launch, never a cloud server or a machine known
      * not to be Ollama (an unknown kind is asked: a non-Ollama server just fails the /api/show).
@@ -44,7 +44,7 @@ class HomeCapabilityRefresh(
         show: suspend (model: String, base: String) -> ModelCapabilities? = { model, base -> OllamaAdapter.capabilities(model, base) },
         adopt: (List<KnownModel>, String) -> Unit,
     ): Boolean {
-        // unknown kind is asked (a server whose probe never ran: iOS d9d9db05); only one known not to be Ollama is skipped
+        // unknown kind is asked (a server whose probe never ran: iOS); only one known not to be Ollama is skipped
         if (WhereLocality.of(provider) != WhereLocality.HOME || (kind != null && kind != LocalServerKind.OLLAMA)) return false
         val base = provider.openAIBaseUrl ?: return false
         val last = fetchedAt[provider.id to base]

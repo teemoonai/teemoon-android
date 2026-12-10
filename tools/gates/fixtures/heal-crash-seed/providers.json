@@ -1,0 +1,89 @@
+{
+    "version": 2,
+    "servers": [
+        {
+            "id": "A0000000-0000-0000-0000-000000000004",
+            "name": "Fireworks",
+            "endpoint": "https://api.fireworks.ai/inference/v1/chat/completions",
+            "kind": "openAICompatible",
+            "requiresAPIKey": true,
+            "authHeaderName": null,
+            "extraParams": {},
+            "maxMessages": null,
+            "hasBuiltInGrounding": false,
+            "omitSystemPrompt": false,
+            "supportsModelBrowsing": true,
+            "activeModelID": "accounts/fireworks/models/kimi-k2p6",
+            "presetDescription": null,
+            "signupURL": null,
+            "servedModels": null
+        },
+        {
+            "id": "B0000000-0000-0000-0000-00000000E001",
+            "name": "OpenRouter",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "kind": "openAICompatible",
+            "requiresAPIKey": true,
+            "authHeaderName": null,
+            "extraParams": {},
+            "maxMessages": null,
+            "hasBuiltInGrounding": false,
+            "omitSystemPrompt": false,
+            "supportsModelBrowsing": true,
+            "activeModelID": "moonshotai/kimi-k3",
+            "presetDescription": null,
+            "signupURL": null,
+            "servedModels": null
+        },
+        {
+            "id": "B0000000-0000-0000-0000-00000000E002",
+            "name": "my openrouter",
+            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+            "kind": "openAICompatible",
+            "requiresAPIKey": true,
+            "authHeaderName": null,
+            "extraParams": {},
+            "maxMessages": null,
+            "hasBuiltInGrounding": false,
+            "omitSystemPrompt": false,
+            "supportsModelBrowsing": true,
+            "activeModelID": "z-ai/glm-5.3",
+            "presetDescription": null,
+            "signupURL": null,
+            "servedModels": null
+        }
+    ],
+    "equipped": [
+        {
+            "id": "710c7363-cca1-444c-b05a-f25fee077163",
+            "serverID": "A0000000-0000-0000-0000-000000000004",
+            "modelID": "accounts/fireworks/models/kimi-k2p6",
+            "displayName": null,
+            "capabilities": null,
+            "addedAt": 1764806400000,
+            "lastUsedAt": null,
+            "unequippedAt": null
+        },
+        {
+            "id": "ab9ebf4d-aa83-459f-bc25-88daac87884a",
+            "serverID": "B0000000-0000-0000-0000-00000000E001",
+            "modelID": "moonshotai/kimi-k3",
+            "displayName": null,
+            "capabilities": null,
+            "addedAt": 1764806400000,
+            "lastUsedAt": null,
+            "unequippedAt": null
+        },
+        {
+            "id": "3054b2ba-6632-4643-808b-a8f5d0281258",
+            "serverID": "B0000000-0000-0000-0000-00000000E002",
+            "modelID": "z-ai/glm-5.3",
+            "displayName": null,
+            "capabilities": null,
+            "addedAt": 1764806400000,
+            "lastUsedAt": null,
+            "unequippedAt": null
+        }
+    ],
+    "currentEquippedID": "710c7363-cca1-444c-b05a-f25fee077163"
+}

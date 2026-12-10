@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.4 + ConformanceVectorsFixtures.swift @ cdcae74b (nearTiers with listSeen, attested and claimsE2EE; listModelsBuildsCompletePickerRows, rowsAreCompleteNamedAndVendored,
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0) + ConformanceVectorsFixtures.swift (iOS v1.2.0; nearTiers with listSeen, attested and claimsE2EE; listModelsBuildsCompletePickerRows, rowsAreCompleteNamedAndVendored,
 //        rowsCarryNameVendorContextAndQuant, grokRowsGainThePriceAndContextTheSnapshotNeverHad, fireworksRowsGainTheContext…,
 //        fireworksRowsAreNamedInTheHouseStyle) — over the kit's `catalogs` class (kit 0.4.0): the rows the Android adapters build
 //        from the recorded responses must equal iOS's, field for field, at the pinned instant.
@@ -50,15 +50,15 @@ class CatalogsKitTest {
     }
 
     /**
-     * iOS 9862a35 (audit gardener #7): near.ai's tier for an id before the catalogue answers (no ownedBy) and after,
+     * iOS (audit gardener #7): near.ai's tier for an id before the catalogue answers (no ownedBy) and after,
      * each row on a fresh tier cache. An id no rule names is UNKNOWN, never own fleet. Kit 0.5.5
-     * (iOS cdcae74b): each row also says whether a send is `attested` (TEE_OWN and UNKNOWN: an unseen tier never sends
+     * (iOS): each row also says whether a send is `attested` (TEE_OWN and UNKNOWN: an unseen tier never sends
      * plain without asking) and whether a screen `claimsE2EE` (TEE_OWN only).
      */
     @Test fun nearTiersMatchIOSBeforeAndAfterTheCatalogue() {
         val names = mapOf("teeOwn" to "TEE_OWN", "teeThirdParty" to "TEE_THIRD_PARTY", "proxied" to "PROXIED", "unknown" to "UNKNOWN")
         val rows = v["nearTiers"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(17, rows.size)   // kit 0.5.2: + six never-seen rows (iOS ea19232)
+        assertEquals(17, rows.size)   // kit 0.5.2: + six never-seen rows (iOS)
         try {
             val wrong = rows.mapNotNull { r ->
                 NearAIModelCatalog.resetTierCache()

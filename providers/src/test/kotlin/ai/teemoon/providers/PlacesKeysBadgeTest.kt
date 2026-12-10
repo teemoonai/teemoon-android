@@ -1,4 +1,4 @@
-// ports: teemoonTests/PlacesKeysBadgeTests.swift @ v1.1.0
+// ports: teemoonTests/PlacesKeysBadgeTests.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

@@ -1,4 +1,5 @@
-// ports: teemoonTests/EmptyChatMoonTests.swift @ 768a47c — the welcome line it tested is gone (the maintainer 2026-11-08, "remove it")
+// the iOS test this was ported from was removed before release (iOS); this test keeps the behaviour
+// The welcome line it tested is gone (the maintainer 2026-11-08, "remove it")
 package ai.teemoon.app
 
 import org.junit.Assert.assertFalse

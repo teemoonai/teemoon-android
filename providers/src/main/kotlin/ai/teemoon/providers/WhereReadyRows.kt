@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView+Ready.swift @ v1.0.1 (Equipped, ordered, placeKey, recommendationRank),
-//        teemoon/Views/Where/WhereRow.swift @ v1.0.1 (ModelDetailTarget)
+// ports: teemoon/Views/Where/WhereSheetView+Ready.swift (iOS v1.2.0; Equipped, ordered, placeKey, recommendationRank),
+//        teemoon/Views/Where/WhereRow.swift (iOS v1.2.0; ModelDetailTarget)
 package ai.teemoon.providers
 
 /** One "ready now" row: a model equipped on a place. */

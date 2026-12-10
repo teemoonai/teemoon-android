@@ -1,8 +1,10 @@
 @file:OptIn(ExperimentalFoundationApi::class)
 
-// design: teemoon-ios docs/DESIGN.md @ v1.0.1 — REBUILD in Compose. The pieces every screen is built from:
+// design: teemoon-ios docs/DESIGN.md (iOS, not yet public) — REBUILD in Compose. The pieces every screen is built from:
 //         the nav bar with its circular icon buttons, inset-grouped lists, capsule chips, the segmented picker,
 //         the search pill and the composer pill. Copy is lowercase; the grid is 8pt; tint is the user's.
+// ports: teemoon/Settings/Lift.swift (iOS v1.2.0; NameThenPlaceLayout.widths only = ComposerPanel.fitNameAndPlace; ANDROID LEADS:
+//        64042a0f, the place whole or dropped with its dot, iOS ported)
 package ai.teemoon.app
 
 import androidx.compose.animation.core.animateFloat
@@ -68,6 +70,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
@@ -86,9 +89,14 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -96,12 +104,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.getTextLayoutResult
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -144,6 +159,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -167,28 +184,168 @@ val LocalOnGroupedGround = compositionLocalOf { false }
 /** `.lineLimit(1).minimumScaleFactor(0.8)` for a row's caption: one line, shrinking up to 20% before it would wrap. */
 val LocalSubtitleShrinksToFit = staticCompositionLocalOf { false }
 
+/**
+ * Chrome icons and chrome text: ink in light AND dark (design-system draft, pm 2026-11-29, pick 1: the tint is for actions;
+ * chrome is ink). Dark drew the tint here through 1.1.2.
+ */
+@Composable
+fun chromeTint(): Color = TeemoonColors.label
+
+/**
+ * A settings row's leading icon: plain ink in light AND dark, never the tint (the maintainer via pm, 2026-11-29: "row icons are plain
+ * ink, with no tint"; iOS's appearance page mixed orange and black row icons, and Android drew them orange in dark only).
+ */
+@Composable
+fun rowIconTint(): Color = TeemoonColors.label
+
 @Composable
 fun chromeBackground(): Color = if (LocalOnGroupedGround.current) TeemoonColors.groupedCard else TeemoonColors.secondaryBackground
 
+/**
+ * A floating control or card. Dark: exactly the old `clip(shape).background(darkFill)`. Light (Lift): the [LightStyle]
+ * surface with its shadow (ambient = spot, the cool #1B2433) and its 0.5dp hairline edge.
+ */
+@Composable
+fun Modifier.floatingSurface(shape: androidx.compose.ui.graphics.Shape, darkFill: Color, card: Boolean = false): Modifier {
+    val s = LocalLightStyle.current ?: return this.clip(shape).background(darkFill)
+    // a flat shape (ThemeShape.flat) floats nothing: no shadow under a card or a control
+    val e = if (drawnShape().flat) 0.dp else if (card) s.cardElevation else s.controlElevation
+    val shadowed = if (e > 0.dp) this.shadow(e, shape, clip = false, ambientColor = s.shadowColor, spotColor = s.shadowColor) else this
+    return shadowed.clip(shape).background(if (card) s.cardSurface else s.surface).border(s.hairlineWidth, s.hairline, shape)
+}
+
+/** Light's mono key (teemoon.ai's metadata label): 11sp / 14sp, 0.12em tracking, system monospace. Lowercase, as every string. */
+@Composable
+fun lightMonoLabel(): TextStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+    fontSize = 11.sp, letterSpacing = 0.12.em, fontWeight = FontWeight.Normal, lineHeight = 14.sp)
+
+/** A chip or choice in light: transparent with a hairline; selected, a faint fill and the stronger hairline. Null in dark. */
+@Composable
+fun Modifier.lightChip(selected: Boolean): Modifier? {
+    val s = LocalLightStyle.current ?: return null
+    val shape = controlShape()
+    return this.clip(shape).background(if (selected) s.chipSelectedFill else Color.Transparent).border(s.hairlineWidth, if (selected) s.hairlineStrong else s.hairline, shape)
+}
+
+/**
+ * Light (Lift): one row of a floating card whose rows are separate list items (the chats list): the card's 3dp shadow
+ * and 0.5dp hairline drawn on this row's OUTER edges only — its sides, and its top or bottom when it is the card's
+ * first or last row — so the rows read as one card, as the settings groups do ([floatingSurface]). Goes before the
+ * row's clip. Null style: nothing (dark draws the rows as before).
+ */
+fun Modifier.liftCardSegment(style: LightStyle?, first: Boolean, last: Boolean): Modifier = if (style == null) this else drawWithContent {
+    val w = size.width; val h = size.height; val r = style.cardRadius.toPx(); val out = 12.dp.toPx()
+    drawIntoCanvas { canvas ->
+        val c = canvas.nativeCanvas
+        c.save()
+        // the shadow only beyond the card's outer edges: never across the seam between two rows
+        c.clipRect(-out, if (first) -out else 0f, w + out, if (last) h + out else h)
+        // the row's share of the card, a circular round rect as the row's clip: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md)
+        val radii = floatArrayOf(if (first) r else 0f, if (first) r else 0f, if (first) r else 0f, if (first) r else 0f,
+            if (last) r else 0f, if (last) r else 0f, if (last) r else 0f, if (last) r else 0f)
+        val shape = android.graphics.Path().apply { addRoundRect(0f, 0f, w, h, radii, android.graphics.Path.Direction.CW) }
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = style.cardSurface.toArgb()
+            setShadowLayer(style.cardElevation.toPx(), 0f, style.cardElevation.toPx() / 3f, style.shadowColor.copy(alpha = 0.16f).toArgb())
+        }
+        c.drawPath(shape, paint)
+        c.restore()
+    }
+    drawContent()
+    val edge = Path().apply {
+        moveTo(0f, if (first) r else 0f); lineTo(0f, if (last) h - r else h)
+        if (last) { arcTo(Rect(0f, h - 2 * r, 2 * r, h), 180f, -90f, false); lineTo(w - r, h); arcTo(Rect(w - 2 * r, h - 2 * r, w, h), 90f, -90f, false) }
+        else moveTo(w, h)
+        lineTo(w, if (first) r else 0f)
+        if (first) { arcTo(Rect(w - 2 * r, 0f, w, 2 * r), 0f, -90f, false); lineTo(r, 0f); arcTo(Rect(0f, 0f, 2 * r, 2 * r), 270f, -90f, false) }
+    }
+    drawPath(edge, style.hairline, style = Stroke(style.hairlineWidth.toPx()))
+}
+
+/**
+ * What draws ON a tint fill — the send's arrow, the "choose where" chip's label and glyphs, a filled capsule's label, a
+ * toggle's thumb on its tinted track. One place, so TintFillContrastTest reads what the fills draw.
+ */
+object TintFill {
+    /** The ink on [fill]: the palette's on-tint when the fill is the tint, else white (a fixed fill such as developer mode's green). */
+    fun ink(p: TeemoonPalette, fill: Color = p.tintFill): Color = if (fill == p.tintFill) p.onTint else Color.White
+}
+
+/**
+ * What a sheet's close and back controls draw ([CircleButton] / [BackButton] / [PillButton] in a sheet's [NavBar]), as
+ * colours, so the non-text check (WCAG 1.4.11, 3:1) reads what the controls paint (iOS found them unchecked: pond dark at
+ * AX3, 1.65:1 beside the close glyph; pm 2026-12-02). The glyph is the ink ([chromeTint]); the ground is the sheet's (dark:
+ * the elevated ladder's sheet ground; light: the ground). The disc is [chromeBackground] on a grouped page in dark (the sheet
+ * card, one rung up), [LightStyle.surface] in light (Lift's white, with its hairline and shadow), and none under a circle on
+ * a flat shape (the bare glyph). Both discs are near-ground by design (UIKit's toolbar platter, Lift's floating white;
+ * measured 2026-12-02, every theme: 1.06-1.29:1 on the sheet's ground): the circle is not what identifies the control, so
+ * the glyph must read 3:1 on the disc AND on the ground. A disc that stands off the ground further ([NEAR_GROUND] or more)
+ * is a circle meant to be seen, and then it must reach 3:1 on the ground itself. Sizes are dp (a 44dp control, a 22dp
+ * glyph) at every font scale. ThemeContrastTest holds the tokens; the smoke tour (RenderedContrast) holds the rendered pixels.
+ */
+object SheetControlSurface {
+    const val FLOOR = 3.0
+    /** Under this on the ground a disc is a surface tone, not a shape to see (the ladder's step is at most 1.29 in every theme). */
+    const val NEAR_GROUND = 1.5
+
+    /** What fails for [glyph] on [disc] (null: none drawn) on [ground], or null when the control reads. */
+    fun problem(glyph: Color, disc: Color?, ground: Color): String? {
+        val gg = contrastRatio(glyph, ground)
+        if (disc == null) return if (gg < FLOOR) "glyph on the ground %.2f".format(gg) else null
+        val gd = contrastRatio(glyph, disc); val dg = contrastRatio(disc, ground)
+        return when {
+            gd < FLOOR -> "glyph on its disc %.2f".format(gd)
+            dg < NEAR_GROUND -> if (gg < FLOOR) "near-ground disc (%.2f), glyph on the ground %.2f".format(dg, gg) else null
+            dg < FLOOR -> "disc on the ground %.2f: a circle to see, under 3".format(dg)
+            else -> null
+        }
+    }
+    fun glyph(theme: ThemeSpec, dark: Boolean): Color = theme.colors(dark).ink
+    fun ground(theme: ThemeSpec, dark: Boolean): Color = theme.colors(dark).let { if (dark) it.sheetGround else it.ground }
+    /** The disc under the glyph, or null where none is drawn (a circle on a flat shape). A pill always has one. */
+    fun fill(theme: ThemeSpec, dark: Boolean, pill: Boolean = false): Color? =
+        if (!pill && theme.shape.flat) null else if (dark) theme.colors(true).sheetCard else theme.lightStyle.surface
+}
+
 /** The 44pt circular icon button of the chat toolbar (list.bullet / gear / plus / xmark) on the secondary background. */
 @Composable
-fun CircleButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = TeemoonColors.tint) {
-    Box(modifier.size(44.dp).clip(CircleShape).background(chromeBackground()).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(22.dp))
+fun CircleButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = chromeTint()) {
+    // a tinted chrome icon is ink in both appearances (chromeTint); the chrome's glyphs are Lift's 1.5dp hairline set in both
+    // (pm 2026-11-29, q13: one glyph per action; dark drew Material's filled icons until then)
+    val shown = if (tint == TeemoonColors.tint) chromeTint() else tint
+    // a flat shape draws the bare glyph, no disc under it
+    Box(modifier.size(44.dp).let { if (drawnShape().flat) it else it.floatingSurface(CircleShape, chromeBackground()) }.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        val lg = lightGlyphFor(icon)
+        if (lg != null) LightGlyph(lg, shown, 22.dp, Modifier.semantics { this.contentDescription = contentDescription }) else Icon(icon, contentDescription, tint = shown, modifier = Modifier.size(22.dp))
     }
 }
 
 /** A text pill of the same weight as [CircleButton] — "close", "done", "back". */
 @Composable
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    // a plain toolbar button takes the accent on iOS ("cancel", "save"); only the system back chevron is the label colour
-    tint: Color = TeemoonColors.tint, enabled: Boolean = true) {
+    // chrome text ("cancel", "save") is ink, as the chrome glyphs are (chromeTint; pm 2026-11-29, pick 1); iOS's toolbar took the accent
+    tint: Color = chromeTint(), enabled: Boolean = true) {
     LocalRenderRecorder.current?.row(
         kind = "pillButton", text = text,
         color = if (tint == TeemoonColors.label) "label" else "custom")
-    Box(modifier.height(44.dp).clip(CircleShape).background(chromeBackground()).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.height(44.dp).floatingSurface(CircleShape, chromeBackground()).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.titleMedium, color = tint)
     }
+}
+
+/**
+ * A trust caption as drawn: TrustVerdict.drawn's U+2011 hyphens, so "end-to-end" never breaks across lines ("not end-to-" /
+ * "end encrypted" at the largest text in the title pill; pm 2026-12-05, iOS: the pill caption and the can's caption). Its semantics are the plain caption:
+ * TalkBack reads the verdict's own words (iOS's VoiceOver keeps the plain text) and every test and journey finds it by them;
+ * the layout it reports is the drawn text's. The caption is the trust snapshot's string, never composed here.
+ */
+@Composable
+internal fun DrawnTrustCaption(caption: String, modifier: Modifier = Modifier, text: @Composable (drawn: String, onTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit) -> Unit) {
+    val layout = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    Box(modifier.clearAndSetSemantics {
+        this.text = androidx.compose.ui.text.AnnotatedString(caption)
+        getTextLayoutResult { out -> layout[0]?.let { out.add(it); true } ?: false }
+    }) { text(ai.teemoon.confidential.TrustVerdict.drawn(caption)) { layout[0] = it } }
 }
 
 /**
@@ -196,12 +353,32 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
  * a leading and a trailing control. 56pt tall; the title yields to the controls.
  */
 @Composable
-fun NavBar(
+internal fun NavBar(
     title: String, subtitle: String? = null, subtitleColor: Color = TeemoonColors.secondaryLabel,
     leading: @Composable () -> Unit = {}, trailing: @Composable () -> Unit = {}, modifier: Modifier = Modifier, titleGlyph: ImageVector? = null,
     /** A glyph drawn before the title (the chat's locality glyph) and a chevron after it — the affordance for [onTitle], the block's ONE action. */
     titleLeading: (@Composable () -> Unit)? = null, titleChevron: Boolean = false, onTitle: (() -> Unit)? = null,
+    /** The chat's title bar: the theme's word-art title, where the theme has one (ThemeTitle). */
+    wordArtTitle: Boolean = false,
+    /** A long-press on the title block opens the chat's rename menu (1.2.0, the maintainer's pick 2026-11-30); its tap stays [onTitle], the trust ladder. */
+    onTitleLong: (() -> Unit)? = null,
+    /** A BANNER title's cells strip: the provider (lock · place) and the chat's date. */
+    bannerPlace: String? = null, bannerDate: String? = null,
+    /** A BANNER title: the caption sits in the banner (ok, checking) or under it on the ground (any degraded state; BannerCaption). */
+    bannerCaptionInBanner: Boolean = true,
+    /** A BANNER title: the "sealed" stamp (SealStamp: verified only). */
+    bannerStamp: Boolean = false,
+    /** The chat's title and caption in one pill ([TitlePill]; the maintainer 2026-12-05): the glass or the solid ground by the edge mode. Null: no container (every other bar). */
+    titlePill: EdgeMode? = null,
+    /** The title in the text colour and the body face, not the theme's title (ThemeTitle.plain): the model card, as iOS. */
+    plainTitle: Boolean = false,
 ) {
+    // the title axis: a BANNER title is the block of ThemePoster.kt, on every title bar (plain on a trust screen, drawnTitle)
+    if (!plainTitle && drawnTitle() == TitleStyle.BANNER) { BannerTitleBar(title, subtitle, subtitleColor, bannerCaptionInBanner, bannerStamp, titleLeading, leading, trailing, onTitle, bannerPlace, bannerDate, modifier, onTitleLong); return }
+    val motion = Motion
+    // No container behind a title, in either appearance (the maintainer's call, pm 2026-11-29, design-system pick 7: he dislikes a chip
+    // behind the chat title). Light drew the block as one floating capsule (Lift, 1.1.2) until then; the block is still ONE
+    // control at least 44 dp tall.
     // The title is centred on the screen, not between the controls; the controls size to their content (a text pill is wider than a circle).
     // 44pt, the UIKit navigation bar (measured on the tag: the title sits 9pt under a sheet's top edge, not 36)
     // The title's side inset is the WIDER control's width plus a gap (at most 80pt), the same on both sides so the title
@@ -212,22 +389,75 @@ fun NavBar(
         Box { trailing() }
         // E2EETitleBlock: the title line AND the caption are ONE control (44pt minimum, the whole rectangle) with one
         // action. Two stacked targets a few points apart let the finger pick which sheet opened (2026-09-09).
-        Column(Modifier.heightIn(min = 44.dp)
-            .then(if (onTitle != null) Modifier.clickable(onClick = onTitle).testTag("chat.titleBlock") else Modifier),
+        val pillShape = ContinuousCornerShape(TitlePill.CORNER_RADIUS)
+        // the pill: the shape clips the tap and the ripple too (iOS contentShape), the padding is inside it
+        // no testTag of its own: a second tag on this node, outside "chat.titleBlock", wins and hides the title block from every test
+        // that finds it (the smoke tour, TitlesJourneyTest, RenameLargestTextTest all timed out on d5462142); the block's bounds ARE the pill
+        val pillFill = titlePill?.let { TitlePill.fill(it) }
+        Column(Modifier.heightIn(min = if (titlePill != null) TitlePill.MIN_HEIGHT else 44.dp)
+            .then(if (pillFill != null) {
+                val edge = TitlePill.edge(LocalLightStyle.current, drawnShape().flat)
+                (if (edge != null) Modifier.shadow(edge.elevation, pillShape, clip = false, ambientColor = edge.shadow, spotColor = edge.shadow) else Modifier)
+                    .clip(pillShape).background(pillFill).then(if (edge != null) Modifier.border(edge.hairlineWidth, edge.hairline, pillShape) else Modifier)
+            } else Modifier)
+            .then(if (onTitle != null && onTitleLong != null) Modifier.combinedClickable(onClick = onTitle, onLongClick = onTitleLong).testTag("chat.titleBlock")
+                else if (onTitle != null) Modifier.clickable(onClick = onTitle).testTag("chat.titleBlock") else Modifier)
+            .then(if (pillFill != null) Modifier.padding(horizontal = TitlePill.SIDE_PADDING, vertical = TitlePill.VERTICAL_PADDING) else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 titleLeading?.invoke()
                 titleGlyph?.let { Icon(it, null, tint = TeemoonColors.label, modifier = Modifier.size(16.dp)) }
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-                if (titleChevron) Icon(Icons.Filled.KeyboardArrowDown, null, tint = TeemoonColors.secondaryLabel, modifier = Modifier.size(18.dp))
+                // the theme's display font, title colour and sticker (ThemeTitle); the default draws this Text as it always did
+                // in the pill the sticker's edge only reads as a halo (iOS: Claude iOS's title has none), so the pill draws the plain letters
+                ThemeTitle(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false), wordArt = wordArtTitle, sticker = titlePill == null, plain = plainTitle)
+                if (titleChevron) LightGlyph(lightGlyphFor(Icons.Filled.KeyboardArrowDown)!!, TeemoonColors.secondaryLabel, 18.dp, Modifier.testTag("title.chevron"))
             }
             // a caption that changes ("checking …" → "end-to-end encrypted") fades through, the old one out first, rather
             // than cut (motion-pass item 4)
             subtitle?.let { caption ->
+                // the trust caption is a trust moment: teemoon's motion whatever the theme (TrustMotion)
+                val trustMotion = TrustMotion
                 androidx.compose.animation.AnimatedContent(caption, label = "caption", transitionSpec = {
-                    androidx.compose.animation.fadeIn(Motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(Motion.axisFadeOut())
+                    androidx.compose.animation.fadeIn(trustMotion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(trustMotion.axisFadeOut())
                 }) { text ->
-                    Text(text, style = MaterialTheme.typography.bodySmall, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("chat.trustChip"))
+                    // in the pill the caption wraps, centred, and the pill grows: its 16 dp sides cut NVIDIA's outage caption to
+                    // "encrypted · hardware not co…" at 320 dp (pm 2026-12-05; TitlePillCaptionWrapsTest). A trust caption is drawn
+                    // whole: the verdict's string, every word of it. Other bars keep one line. The lines are centred only once it
+                    // wraps: a line that fits is sized to itself but centred in its wider paragraph (616 in 624 px at 360 dp), so
+                    // Center drew it off-centre and the clip took its last letter's edge; one line is centred by the column, as before.
+                    // Measured here, in the same frame (an onTextLayout flip drew the first frame left-aligned).
+                    // In the LAYOUT pass, never a composition inside it (fix/120-ime-dark; TitlePillMeasureTest): a BoxWithConstraints
+                    // here composed in every measure of the bar, a composition takes a snapshot, and under the Compose test runtime the
+                    // snapshotFlow collectors that snapshot wakes ran on the spot — the room-loss scroll's scrollBy re-entered the
+                    // measure ("performMeasureAndLayout called during measure layout", FollowContractTest 11/11), the keyboard went
+                    // away as it rose and the next activity drew nothing (the smoke tour, every theme, e9fb2c08 on the Pixel). So the
+                    // caption is composed both ways, start-aligned and centred, and the layout pass picks: the start-aligned one is
+                    // measured, and if its layout (onTextLayout runs inside that measure) took more than one line the centred one is
+                    // measured and placed instead. Both draw exactly as the two Texts here did; the caption node (tag, text, layout)
+                    // is the one placed.
+                    if (titlePill != null) {
+                        val style = MaterialTheme.typography.bodySmall
+                        // drawn with "end-to-end"'s hyphens non-breaking (TrustVerdict.drawn, as DrawnTrustCaption): it never wraps after
+                        // "end-to-"; the node's text stays the plain caption (TalkBack reads ASCII "end-to-end"; TitlePillTopBarFitTest)
+                        val drawn = ai.teemoon.confidential.TrustVerdict.drawn(text)
+                        val laid = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(2) }   // [start-aligned, centred]
+                        val placed = remember { intArrayOf(0) }
+                        Layout(content = {
+                            Text(drawn, style = style, color = subtitleColor, textAlign = TextAlign.Start, onTextLayout = { laid[0] = it }, modifier = Modifier.clearAndSetSemantics {})
+                            Text(drawn, style = style, color = subtitleColor, textAlign = TextAlign.Center, onTextLayout = { laid[1] = it }, modifier = Modifier.clearAndSetSemantics {})
+                        }, modifier = Modifier.testTag("chat.trustChip").semantics {
+                            this.text = androidx.compose.ui.text.AnnotatedString(text)
+                            getTextLayoutResult { out -> laid[placed[0]]?.let { out.add(it); true } ?: false }
+                        }) { ms, c ->
+                            val start = ms[0].measure(c)
+                            placed[0] = if ((laid[0]?.lineCount ?: 1) > 1) 1 else 0
+                            val p = if (placed[0] == 1) ms[1].measure(c) else start
+                            layout(p.width, p.height) { p.place(0, 0) }
+                        }
+                    }
+                    else DrawnTrustCaption(text, Modifier.testTag("chat.trustChip")) { drawn, onLayout ->
+                        Text(drawn, style = MaterialTheme.typography.bodySmall, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = onLayout)
+                    }
                 }
             }
         }
@@ -292,26 +522,24 @@ fun GroupedPage(modifier: Modifier = Modifier, scroll: Boolean = true, scrollSta
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit) {
     val focus = LocalFocusManager.current
-    val base = modifier.fillMaxSize().background(TeemoonColors.groupedBackground).statusBarsPadding().navigationBarsPadding().imePadding()
+    // the theme's tiled pattern, full bleed under the bars (pm 2026-11-30: every view is themed except trust surfaces); a
+    // trust screen draws none (themePattern); a placed element (the palm) stays the chat's
+    val base = modifier.fillMaxSize().background(TeemoonColors.groupedBackground).themePattern(art = false).statusBarsPadding().navigationBarsPadding().imePadding()
         .pointerInput(Unit) { detectTapGestures(onTap = { focus.clearFocus() }) }   // a tap outside a field dismisses the keyboard
     CompositionLocalProvider(LocalOnGroupedGround provides true) {
         if (header != null) Column(base) {
             val state = scrollState ?: rememberScrollState()
             // derived, so a scroll recomposes this only when it crosses the top, not on every frame
             val scrolled by remember(state, scroll) { derivedStateOf { scroll && state.value > 0 } }
-            header()
-            // iOS 26's scroll edge effect: content scrolled under the bar dissolves into it. Without it the rows were cut
-            // flat at the bar's edge and read as touching the title (the where sheet, Pixel, 2026-10-13). Material 3's
-            // tinted bar was compared and not taken: it is the cards' grey, and it swallowed the close circle. DRAWN over
-            // the viewport, not a Box around it: the Box version changed the layout, and the trust ladder's expert rung
-            // stopped scrolling its last line clear of the bottom edge (UserJourneysTest E5, 2026-10-13).
-            val ground = TeemoonColors.groupedBackground
-            val fade = Modifier.drawWithContent {
-                drawContent()
-                if (scrolled) drawRect(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), endY = 24.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(size.width, 24.dp.toPx()))
+            // light (Lift): in a sheet, the scrolling viewport itself ends above the gesture bar, so at rest no white card
+            // sits under the bar's handle (design review of 1.1.2 light: the settings sheet's last row under it); the
+            // sheet's safe area is then below the viewport, not added to its end. Dark keeps the viewport to the sheet's
+            // edge and the safe area at the content's end, as through 1.1.1.
+            val liftInset = if (LocalLightStyle.current != null && scroll && footer == null) LocalSheetBottomInset.current else 0.dp
+            // the content scrolls UNDER the pinned header, which grows its band once something is under it (SheetHeaderBand)
+            SheetHeaderScaffold(header, scrolled = { scrolled }, modifier = Modifier.weight(1f).fillMaxWidth()) { top ->
+                Column((if (scroll) Modifier.fillMaxSize().padding(bottom = liftInset).testTag("page.scroll").verticalScroll(state) else Modifier.fillMaxSize()).padding(top = top + topInset, bottom = 24.dp)) { content(); if (scroll && footer == null && liftInset == 0.dp) SheetScrollEnd() }
             }
-            Column((if (scroll) Modifier.weight(1f).fillMaxWidth().then(fade).verticalScroll(state) else Modifier.weight(1f).fillMaxWidth()).padding(top = topInset, bottom = 24.dp)) { content(); if (scroll && footer == null) SheetScrollEnd() }
             if (footer != null) {
                 val separator = TeemoonColors.separator
                 // a band of the sheet's frame (TeemoonColors.sheetBand), 8 above and below its row, the sheet's safe area under it
@@ -323,6 +551,59 @@ fun GroupedPage(modifier: Modifier = Modifier, scroll: Boolean = true, scrollSta
     }
 }
 
+/**
+ * iOS 26's sheet header band (the maintainer via pm 2026-12-09, his chats sheet scrolled on both phones: on iOS the header sits in its
+ * own band of the sheet's ground and the list passes under it, softened; on Android the list was cut at an invisible line just
+ * under the buttons, the first card with no gap). The pinned header draws, once content is under it, the opaque sheet ground
+ * from its top to [BELOW] under its row, then a [FADE] gradient to clear: iOS's soft scroll edge, without its blur. Rect and
+ * gradient fills only, no RenderEffect and no clip (the sheet-scroll regression of 2026-12-09 was per-frame drawing).
+ * At rest nothing is drawn: the header floats on the sheet's ground and pattern, as iOS's does.
+ */
+object SheetHeaderBand {
+    /** The band's edge under the title row: ~9 pt under the close disc on the maintainer's iPhone (2026-12-09 still, 3x: disc 230-360 px, edge 388). */
+    val BELOW = 9.dp
+    /** The soft edge under the band. */
+    val FADE = 16.dp
+    /**
+     * A sheet's FIRST section header: iOS puts the first group's card 42 pt under the close disc (settings and chats, iOS
+     * 61746cb7 stills), closer than the 26-28 pt a later section header takes above it.
+     */
+    val FIRST_LABEL_TOP = 20.dp
+}
+
+/** The ground band behind a pinned header while [shown], [SheetHeaderBand.BELOW] past its bottom, then the fade. */
+internal fun Modifier.sheetHeaderBand(ground: Color, shown: () -> Boolean): Modifier = drawBehind {
+    if (!shown()) return@drawBehind
+    val edge = size.height + SheetHeaderBand.BELOW.toPx()
+    drawRect(ground, size = androidx.compose.ui.geometry.Size(size.width, edge))
+    drawRect(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), startY = edge, endY = edge + SheetHeaderBand.FADE.toPx()),
+        topLeft = Offset(0f, edge), size = androidx.compose.ui.geometry.Size(size.width, SheetHeaderBand.FADE.toPx()))
+}
+
+/** The same at a pinned FOOTER (the chats sheet's search pill): the ground behind it and a fade above it while [shown]. */
+internal fun Modifier.sheetFooterBand(ground: Color, shown: () -> Boolean): Modifier = drawBehind {
+    if (!shown()) return@drawBehind
+    val fade = SheetHeaderBand.FADE.toPx()
+    drawRect(ground, size = size)
+    drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), startY = -fade, endY = 0f),
+        topLeft = Offset(0f, -fade), size = androidx.compose.ui.geometry.Size(size.width, fade))
+}
+
+/**
+ * A sheet page whose [header] is pinned OVER its scrolling [body]: the body fills the page and gets the header's height to
+ * start its content under (a scroll's top padding, a list's contentPadding), so what scrolls passes under the band.
+ */
+@Composable
+internal fun SheetHeaderScaffold(header: @Composable () -> Unit, scrolled: () -> Boolean, modifier: Modifier = Modifier, body: @Composable (top: Dp) -> Unit) {
+    val density = LocalDensity.current
+    var top by remember { mutableStateOf(44.dp) }
+    val ground = TeemoonColors.groupedBackground
+    Box(modifier) {
+        body(top)
+        Box(Modifier.fillMaxWidth().testTag("sheet.headerBand").onSizeChanged { top = with(density) { it.height.toDp() } }.sheetHeaderBand(ground, scrolled)) { header() }
+    }
+}
+
 /** The lowercase footnote above a group ("ready now", "get"); uppercase for the date buckets of the chats list. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, uppercase: Boolean = false,
@@ -331,9 +612,19 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, uppercase: Boolean
     style: TextStyle = if (uppercase) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium,
     // iOS 26 also spaces its sections wider: ~42pt from a group's bottom to the next header's text, ~23pt from that text
     // to the group under it (parity capture, 2026-10-05). The 20/6 here were the iOS 18 footnote's.
-    topPadding: Dp = if (uppercase) 20.dp else 26.dp) {
+    topPadding: Dp = if (uppercase) 20.dp else 26.dp,
+    /** A sheet's first section, right under the header ([SheetHeaderBand.FIRST_LABEL_TOP]), in either appearance. */
+    first: Boolean = false) {
+    if (LocalLightStyle.current != null) {
+        // Lift's mono key. Lowercase, as the string is: uppercase-by-style was rendered in round 2b and never approved.
+        // A caller that asks for uppercase still gets it, as in dark.
+        val shownLight = if (uppercase) text.uppercase() else text
+        Text(shownLight, style = lightMonoLabel(), color = TeemoonColors.secondaryLabel, modifier = modifier.padding(start = 32.dp, end = 32.dp, top = if (first) SheetHeaderBand.FIRST_LABEL_TOP else if (uppercase) 20.dp else 28.dp, bottom = 10.dp))
+        return
+    }
     val shown = if (uppercase) text.uppercase() else text
     val bottom = if (uppercase) 6.dp else 10.dp
+    @Suppress("NAME_SHADOWING") val topPadding = if (first) SheetHeaderBand.FIRST_LABEL_TOP else topPadding
     // RESOLVED, not declared: `style` arrives already merged, so the size and
     // weight recorded here are what this call site actually draws — including a
     // caller's override and the type ramp's font scale. That is the whole reason
@@ -354,11 +645,11 @@ fun GroupFooter(text: String, modifier: Modifier = Modifier, color: Color = Teem
         fontSize = style.fontSize, fontWeight = style.fontWeight,
         color = if (color == TeemoonColors.secondaryLabel) "secondaryLabel" else "custom",
         padding = RenderRecorder.Padding(top = 6.dp, leading = 32.dp, bottom = 6.dp, trailing = 32.dp))
-    Text(text, style = style, color = color, modifier = modifier.padding(horizontal = 32.dp, vertical = 6.dp))
+    EllipsisText(text, style = style, color = color, modifier = modifier.padding(horizontal = 32.dp, vertical = 6.dp))
 }
 
 /**
- * An inset-grouped card: raised over the grouped ground, 20pt radius. The group draws the separators itself,
+ * An inset-grouped card: raised over the grouped ground, iOS's 26pt radius in both modes ([CardRadii.INSET_GROUP]). The group draws the separators itself,
  * between consecutive children and never under the last, so rows need not know their neighbours.
  */
 @Composable
@@ -370,7 +661,8 @@ fun InsetGroup(modifier: Modifier = Modifier, dividerInset: Dp = 16.dp, content:
     var boundaries by remember { mutableStateOf<List<Float>>(emptyList()) }
     Layout(
         content = content,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(TeemoonColors.groupedCard)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).floatingSurface(themeCorners(CardRadii.insetGroup(LocalLightStyle.current)), TeemoonColors.groupedCard, card = true)
+            .themeOutline(themeCorners(CardRadii.insetGroup(LocalLightStyle.current)))
             .drawWithContent { drawContent(); boundaries.forEach { y -> drawLine(separator, Offset(inset, y), Offset(size.width, y), stroke) } },
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
@@ -381,6 +673,19 @@ fun InsetGroup(modifier: Modifier = Modifier, dividerInset: Dp = 16.dp, content:
         if (ys != boundaries) boundaries = ys   // read in the draw phase only; a measure-time write is the supported way to feed it
         layout(constraints.maxWidth, height) { var top = 0; placeables.forEach { it.placeRelative(0, top); top += it.height } }
     }
+}
+
+/**
+ * Grouped cards' corners as iOS draws them (pm 2026-12-09, match iOS; teemoon-ios 424e4640), the same in dark and light: Lift's
+ * own card radius (14) no longer applies to either. RadiiIosTest holds them.
+ */
+object CardRadii {
+    /** iOS's system `.insetGrouped` card (PlatformChrome.swift:358): 26 pt on iOS 26. Android drew 20 in dark and Lift's 14 in light. */
+    val INSET_GROUP = 26.dp
+    /** The trust ladder's and the expert view's cards: 12 (TrustLadderSupport.swift:70, EnclaveGroupView.swift:138, TrustUi112Views.swift:14); light drew 14. */
+    val TRUST_CARD = 12.dp
+    @Suppress("UNUSED_PARAMETER") fun insetGroup(light: LightStyle?): Dp = INSET_GROUP
+    @Suppress("UNUSED_PARAMETER") fun trustCard(light: LightStyle?): Dp = TRUST_CARD
 }
 
 /** The glyph of a locality: phone / a computer / a cloud, drawn in the label color at 20pt. */
@@ -428,7 +733,7 @@ fun LaptopLockGlyph(tint: Color = TeemoonColors.label, sizeDp: Dp = 20.dp) {
 
 /** SF `key`: the bow, the shaft, two teeth. */
 @Composable
-fun KeyGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
+fun KeyGlyph(tint: Color = rowIconTint(), sizeDp: Dp = 20.dp) {
     Canvas(Modifier.size(sizeDp)) {
         val w = size.width; val h = size.height; val s = 1.6.dp.toPx()
         drawCircle(tint, radius = w * 0.17f, center = Offset(w * 0.32f, h * 0.32f), style = Stroke(s))
@@ -440,7 +745,7 @@ fun KeyGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
 
 /** SF `paintpalette`: the disc with a thumb notch and three paint wells. */
 @Composable
-fun PaletteGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
+fun PaletteGlyph(tint: Color = rowIconTint(), sizeDp: Dp = 20.dp) {
     Canvas(Modifier.size(sizeDp)) {
         val w = size.width; val h = size.height; val s = 1.6.dp.toPx()
         drawArc(tint, startAngle = 20f, sweepAngle = 320f, useCenter = false, topLeft = Offset(w * 0.08f, h * 0.08f), size = Size(w * 0.84f, h * 0.84f), style = Stroke(s))
@@ -452,7 +757,7 @@ fun PaletteGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
 
 /** SF `message`: the speech bubble with its tail at the lower left. */
 @Composable
-fun BubbleGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
+fun BubbleGlyph(tint: Color = rowIconTint(), sizeDp: Dp = 20.dp) {
     Canvas(Modifier.size(sizeDp)) {
         val w = size.width; val h = size.height; val s = 1.6.dp.toPx()
         val path = Path().apply {
@@ -463,6 +768,17 @@ fun BubbleGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
             cubicTo(w * 0.5f, h * 0.8f, w * 0.4f, h * 0.78f, w * 0.36f, h * 0.76f); close()
         }
         drawPath(path, tint, style = Stroke(s))
+    }
+}
+
+/** SF `circle.lefthalf.filled`: a ring with its left half filled — settings → appearance → mode. */
+@Composable
+fun HalfCircleGlyph(tint: Color = rowIconTint(), sizeDp: Dp = 20.dp) {
+    Canvas(Modifier.size(sizeDp)) {
+        val w = size.width; val h = size.height; val s = 1.6.dp.toPx()
+        val tl = Offset(w * 0.1f, h * 0.1f); val sz = Size(w * 0.8f, h * 0.8f)
+        drawArc(tint, startAngle = 90f, sweepAngle = 180f, useCenter = true, topLeft = tl, size = sz)
+        drawArc(tint, startAngle = 0f, sweepAngle = 360f, useCenter = false, topLeft = tl, size = sz, style = Stroke(s))
     }
 }
 
@@ -480,7 +796,7 @@ fun PaintbrushGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
 
 /** SF `arrow.left.and.line.vertical.and.arrow.right`: arrows out from a centre bar. */
 @Composable
-fun WidthGlyph(tint: Color = TeemoonColors.tint, sizeDp: Dp = 20.dp) {
+fun WidthGlyph(tint: Color = rowIconTint(), sizeDp: Dp = 20.dp) {
     Canvas(Modifier.size(sizeDp)) {
         val w = size.width; val h = size.height; val s = 1.6.dp.toPx(); val cap = StrokeCap.Round; val y = h * 0.5f
         drawLine(tint, Offset(w * 0.5f, h * 0.2f), Offset(w * 0.5f, h * 0.8f), s, cap)
@@ -658,36 +974,75 @@ fun UpDownChevrons(tint: Color = TeemoonColors.secondaryLabel, sizeDp: Dp = 12.d
 @Composable
 fun IosAlert(
     title: String, message: String, actions: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit,
-    /** Labels drawn red: iOS's role .destructive, e.g. "send without encryption" (E2EESendChoice, iOS f600e4e). */
+    /** Labels drawn red: iOS's role .destructive, e.g. "send without encryption" (E2EESendChoice, iOS). */
     destructive: Set<String> = emptySet(),
 ) {
-    // An alert is three kinds of copy and each is a separate row: a title that
-    // matches while its body does not is exactly the ChatView finding the copy
-    // audit turned up, and one merged row would have hidden it.
-    LocalRenderRecorder.current?.let { rec ->
-        rec.row(kind = "alertTitle", text = title)
-        rec.row(kind = "alertMessage", text = message)
-        for ((label, _) in actions) rec.row(kind = "alertAction", text = label)
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
+        // An alert is three kinds of copy and each is a separate row: a title that
+        // matches while its body does not is exactly the ChatView finding the copy
+        // audit turned up, and one merged row would have hidden it.
+        LocalRenderRecorder.current?.let { rec ->
+            rec.row(kind = "alertTitle", text = title)
+            rec.row(kind = "alertMessage", text = message)
+            for ((label, _) in actions) rec.row(kind = "alertAction", text = label)
+        }
+        Dialog(onDismissRequest = onDismiss) { IosAlertCard(title, message, actions, destructive) }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xFF2C2C2E)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // an empty title or message takes no line (the image-refusal note is a message alone)
-            if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
-            if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEBEBF5).copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 6.dp))
-            actions.forEach { (label, act) ->
-                // at least 48dp, and taller when a label wraps (the export's delete names the file, v9) rather than clipped
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF3A3A3C)).clickable(onClick = act)
-                    .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = if (label in destructive) TeemoonColors.red else TeemoonColors.tint)
-                }
+}
+
+/** An alert as data: its title, message, actions in order (top first), the ones drawn red, and what an outside tap or back does. */
+data class AlertSpec(val title: String, val message: String, val actions: List<Pair<String, () -> Unit>>, val onDismiss: () -> Unit, val destructive: Set<String> = emptySet())
+
+/** [spec] as an [IosAlert] (pm 2026-12-09, match iOS: the app's last Material AlertDialogs moved here; AlertSwapTest). */
+@Composable
+fun AlertFor(spec: AlertSpec) = IosAlert(spec.title, spec.message, spec.actions, spec.onDismiss, spec.destructive)
+
+/**
+ * [IosAlert]'s card, its own composable so the theme sweep can read it on the screen's pixels (a dialog is a window of its
+ * own). Its corners and its buttons' are the theme's (themeCorners: square on a square theme).
+ */
+@Composable
+internal fun IosAlertCard(title: String, message: String, actions: List<Pair<String, () -> Unit>>, destructive: Set<String> = emptySet()) {
+    val c = AlertColors.of(TeemoonColors.palette, LocalLightStyle.current)
+    Column(Modifier.fillMaxWidth().testTag("iosAlert").clip(themeCorners(28.dp)).background(c.card).then(c.edge?.let { Modifier.border(0.5.dp, it, themeCorners(28.dp)) } ?: Modifier).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // an empty title or message takes no line (the image-refusal note is a message alone)
+        if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = c.title)
+        if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodyMedium, color = c.message, modifier = Modifier.padding(bottom = 6.dp))
+        actions.forEach { (label, act) ->
+            // at least 48dp, and taller when a label wraps (the export's delete names the file, v9) rather than clipped
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(themeCorners(24.dp)).background(c.button).clickable(onClick = act)
+                .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = if (label in destructive) c.destructive else c.accent)
             }
         }
     }
 }
 
+/**
+ * [IosAlert]'s colours, one place, so PaletteContrastTest reads what the alert draws. Dark: the alert as it always was
+ * (UIKit's dark alert, #2C2C2E card and #3A3A3C buttons). Light (Lift): the white card with the hairline, the buttons
+ * on the palette's fill, the label ink, and the light accent and red — the dark card had stayed in light, its orange
+ * and red buttons near 2.2:1 (design review of 1.1.2 light).
+ */
+data class AlertColors(val card: Color, val edge: Color?, val button: Color, val title: Color, val message: Color, val accent: Color, val destructive: Color) {
+    companion object {
+        fun of(p: TeemoonPalette, light: LightStyle?): AlertColors = if (light == null) AlertColors(
+            // the dark sheet rungs (a theme's own; the default's #2C2C2E / #3A3A3C), the label (white) and the message ink
+            // the buttons sit on the sheet's ground, a rung below the card, as light's sit on the ground: on the raised rung
+            // (#3A3A3C) the accent read 4.35:1 and the red 3.3-3.8:1 in every theme (the sheet-contrast sweep, rendered
+            // pixels, 2026-11-30); on the sheet ground both read as their tokens (ThemeContrastTest: accentText, danger)
+            card = p.sheetCard, edge = null, button = p.sheetGround, title = p.label,
+            message = p.alertMessage, accent = p.tint, destructive = p.red)
+        // 1.2.0 (pm 2026-11-29): the buttons sit on the warm ground (#F5F4F2), not the fill (#EEECE8), where the accent read 4.39:1
+        else AlertColors(card = light.cardSurface, edge = light.hairline, button = p.background, title = p.label,
+            message = p.secondaryLabel, accent = p.tint, destructive = p.red)
+    }
+}
+
 /** The divider between two rows of an [InsetGroup]. */
 @Composable
-fun InsetDivider(startInset: Dp = 16.dp) = HorizontalDivider(Modifier.padding(start = startInset), color = TeemoonColors.separator, thickness = 0.5.dp)
+fun InsetDivider(startInset: Dp = 16.dp, modifier: Modifier = Modifier) = HorizontalDivider(Modifier.padding(start = startInset).then(modifier), color = TeemoonColors.separator, thickness = 0.5.dp)
 
 /**
  * One row: an optional leading glyph, a title, an optional subtitle, a trailing slot. Rows are at least 44pt;
@@ -722,7 +1077,7 @@ fun InsetRow(
                 subtitle?.let {
                     if (LocalSubtitleShrinksToFit.current) BasicText(it, style = MaterialTheme.typography.bodySmall.copy(color = subtitleColor), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.bodySmall.fontSize * 0.8f, maxFontSize = MaterialTheme.typography.bodySmall.fontSize))
-                    else Text(it, style = MaterialTheme.typography.bodySmall, color = subtitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    else Text(it, style = MaterialTheme.typography.bodySmall, color = subtitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("row.subtitle"))
                 }
             }
             trailing?.let { it() }
@@ -768,11 +1123,13 @@ fun TrailingSwipe(label: String, onAction: () -> Unit, modifier: Modifier = Modi
     }
     // Where the row lands is decided by how far it was pulled, never how fast (iOS): the default fling carried a moderate
     // part swipe on past the button to the full anchor, and the action ran on a swipe meant to open.
-    val fling = remember(state) { NearestAnchorFling(state) }
+    val settleSpec = Motion.settle<Float>()
+    val fling = remember(state, settleSpec) { NearestAnchorFling(state, settleSpec) }
     val open = state.currentValue != SwipeSlot.CLOSED || (state.offset.takeIf { !it.isNaN() } ?: 0f) < 0f
     Box(modifier.onSizeChanged { width = it.width }.clipToBounds()) {
-        // the revealed button: under the row, reachable only once the row has moved off it
-        Box(Modifier.matchParentSize().background(TeemoonColors.red), contentAlignment = Alignment.CenterEnd) {
+        // the revealed button: under the row, reachable only once the row has moved off it. Light (Lift) lays it only while
+        // the row is moved: at rest the red under a rounded card's corner bled through its antialiased edge (design review)
+        if (LocalLightStyle.current == null || open) Box(Modifier.matchParentSize().background(TeemoonColors.red).testTag("swipe.action"), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.fillMaxHeight().widthIn(min = buttonWidth)
                 .clickable(enabled = open) { act(); scope.launch { state.animateTo(SwipeSlot.CLOSED) } }
                 .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
@@ -794,13 +1151,13 @@ fun TrailingSwipe(label: String, onAction: () -> Unit, modifier: Modifier = Modi
 private enum class SwipeSlot { CLOSED, OPEN, FULL }
 
 /** Settles a released row on the anchor nearest its offset, whatever the release velocity. */
-private class NearestAnchorFling(private val state: AnchoredDraggableState<SwipeSlot>) : TargetedFlingBehavior {
+private class NearestAnchorFling(private val state: AnchoredDraggableState<SwipeSlot>, private val settle: androidx.compose.animation.core.FiniteAnimationSpec<Float>) : TargetedFlingBehavior {
     override suspend fun ScrollScope.performFling(initialVelocity: Float, onRemainingDistanceUpdated: (Float) -> Unit): Float {
         val from = state.offset.takeIf { !it.isNaN() } ?: return initialVelocity
         val target = state.anchors.closestAnchor(from) ?: return initialVelocity
         val to = state.anchors.positionOf(target)
         var last = from
-        animate(from, to, animationSpec = Motion.settle()) { value, _ -> scrollBy(value - last); last = value }
+        animate(from, to, animationSpec = settle) { value, _ -> scrollBy(value - last); last = value }
         return 0f
     }
 }
@@ -809,7 +1166,7 @@ private class NearestAnchorFling(private val state: AnchoredDraggableState<Swipe
 @Composable
 fun ToggleInsetRow(title: String, on: Boolean, onSet: (Boolean) -> Unit, subtitle: String? = null, enabled: Boolean = true, divider: Boolean = false, leading: (@Composable () -> Unit)? = null,
     /** The on-track: the accent (ContentView's `.tint`), or a row's own (developer mode's green). */
-    checkedTrack: Color = TeemoonColors.tint) {
+    checkedTrack: Color = TeemoonColors.tintFill) {
     LocalRenderRecorder.current?.let { rec ->
         rec.row(kind = "toggleRowTitle", text = title)
         subtitle?.let { rec.row(kind = "toggleRowSubtitle", text = it) }
@@ -824,7 +1181,7 @@ fun ToggleInsetRow(title: String, on: Boolean, onSet: (Boolean) -> Unit, subtitl
             Box(Modifier.height(24.dp).wrapContentHeight(unbounded = true), contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     // ContentView / SettingsView apply `.tint(appTintColor)`: every toggle's on-track is the accent, not UIKit's green
-                    Switch(checked = on, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = checkedTrack, checkedThumbColor = Color.White, uncheckedTrackColor = TeemoonColors.fill, uncheckedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White))
+                    Switch(checked = on, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = checkedTrack, checkedThumbColor = TintFill.ink(TeemoonColors.palette, checkedTrack), uncheckedTrackColor = TeemoonColors.fill, uncheckedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White))
                 }
             }
         })
@@ -849,7 +1206,7 @@ fun InsetField(
      */
     sensitive: Boolean = false,
     /** The prompt's colour: red for a field a save was refused on (ProviderConnectionSection's keyFieldError). */
-    placeholderColor: Color = TeemoonColors.tertiaryLabel,
+    placeholderColor: Color = TeemoonColors.secondaryLabel,
     focusRequester: FocusRequester? = null,
 ) {
     var hadFocus by remember { mutableStateOf(false) }
@@ -868,6 +1225,26 @@ fun InsetField(
     }
 }
 
+/**
+ * [InsetField] over a [TextFieldValue], for a field that opens with a selection (the rename sheet opens on the chat's
+ * name, all selected). The same row, style, cursor and placeholder as the String field.
+ */
+@Composable
+fun InsetField(
+    value: androidx.compose.ui.text.input.TextFieldValue, onValueChange: (androidx.compose.ui.text.input.TextFieldValue) -> Unit,
+    placeholder: String, modifier: Modifier = Modifier, keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default, focusRequester: FocusRequester? = null,
+) {
+    val style = MaterialTheme.typography.bodyLarge.copy(color = TeemoonColors.label)
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(value, onValueChange, modifier = Modifier.weight(1f).let { m -> focusRequester?.let { m.focusRequester(it) } ?: m },
+                textStyle = style, singleLine = true, cursorBrush = SolidColor(TeemoonColors.tint), keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+                decorationBox = { inner -> Box { if (value.text.isEmpty()) Text(placeholder, style = style, color = TeemoonColors.secondaryLabel); inner() } })
+        }
+    }
+}
+
 // MARK: chips and controls
 
 /**
@@ -881,6 +1258,8 @@ fun InsetField(
  */
 @Composable
 fun TranscriptChip(text: String, foreground: Color, background: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, glyph: @Composable () -> Unit) {
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
     // THE component this whole layer exists for: it drew a 32dp composer Capsule
     // against iOS's 24pt chip, and the 32 was a Compose default nobody typed, so
     // no source-reading tool could see it. Here the resolved padding and type go
@@ -894,8 +1273,27 @@ fun TranscriptChip(text: String, foreground: Color, background: Color, modifier:
     if (onClick != null) m = m.clickable(onClick = onClick)
     Row(m.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         glyph()
-        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), color = foreground)
+        // the label's "…" on the baseline, like a period (EllipsisText): iOS's chip (`.font(.caption)`, the system face)
+        EllipsisText(text, style = chipStyle, color = foreground)
     }
+}
+}
+
+/**
+ * A Text whose "…" sits on the baseline like a period in every face (ThemeFonts.drawnEllipsis): the themed body faces
+ * centre their ellipsis the Japanese way (the maintainer 2026-12-09, "not at period height"). In those faces "…" is drawn as
+ * three of the face's own periods; the semantics keep the words ("thinking…") and report the drawn text's layout.
+ * Elsewhere it is a plain Text.
+ */
+@Composable
+fun EllipsisText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color, modifier: Modifier = Modifier) {
+    val drawn = ThemeFonts.drawnEllipsis(text, style.fontFamily)
+    if (drawn == text) { Text(text, style = style, color = color, modifier = modifier); return }
+    val layout = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    Text(drawn, style = style, color = color, onTextLayout = { layout[0] = it }, modifier = modifier.clearAndSetSemantics {
+        this.text = androidx.compose.ui.text.AnnotatedString(text)
+        getTextLayoutResult { out -> layout[0]?.let { out.add(it); true } ?: false }
+    })
 }
 
 /** SF `globe` at caption2: a circle, its equator, and one meridian. An emoji globe was unreadable on the blue fill. */
@@ -940,26 +1338,30 @@ fun Capsule(
     leading: (@Composable () -> Unit)? = null,
     /** false: the glyph alone (the composer's chips at accessibility sizes); the label is still the content description. */
     labelShown: Boolean = true,
-    /** The composer's row takes 34 tall and 14 at the sides (COMPOSER_PANEL.md @ 06c7e759); elsewhere 32 and 12. */
+    /** The composer's row takes 34 tall and 14 at the sides (COMPOSER_PANEL.md (iOS v1.2.0)); elsewhere 32 and 12. */
     height: androidx.compose.ui.unit.Dp = 32.dp,
     sidePadding: androidx.compose.ui.unit.Dp = 12.dp,
 ) {
     // Raised: the tertiary background in the dark (the lightest rung of that ladder); in the light that rung is white,
     // the same as the chat's ground, so the system fill stands in.
     val bg = background ?: when { filled -> tint; raised -> if (TeemoonColors.palette.dark) TeemoonColors.tertiaryBackground else TeemoonColors.fill; else -> TeemoonColors.secondaryBackground }
-    // Disabled: the label and glyph in TERTIARY, then the whole chip at 40% (WebSearchChip's `.disabled`) — the text
-    // ends near 12% white, not 40% white. Material's 38% content alpha alone read four times brighter than iOS.
-    val fg = if (filled) Color.White else if (enabled) tint else TeemoonColors.tertiaryLabel
+    // light (Lift): a composer chip (raised, or on the panel-chip plate) is a transparent hairline pill; raised = selected
+    val lightChipped = LocalLightStyle.current != null && !filled && (raised || background == TeemoonColors.panelChip)
+    // Disabled: the label and glyph in the secondary ink (1.2.0, pm 2026-11-29: text is never the tertiary tier), then the
+    // whole chip at 40% (WebSearchChip's `.disabled`). Material's 38% content alpha alone read four times brighter than iOS.
+    val fg = if (filled) TintFill.ink(TeemoonColors.palette, tint) else if (enabled) tint else TeemoonColors.secondaryLabel
     val alpha = if (enabled) 1f else 0.4f
-    // the glyph alone is a circle the row's height, as "+" (COMPOSER_PANEL.md @ 06c7e759: "web goes icon-only (34)")
+    // the glyph alone is a circle the row's height, as "+" (COMPOSER_PANEL.md (iOS v1.2.0): "web goes icon-only (34)")
     val circle = !labelShown && leading == null && glyphText == null
-    var m = (if (circle) modifier.size(height) else modifier.height(height)).clip(CircleShape).background(bg.copy(alpha = bg.alpha * alpha))
+    val sized = if (circle) modifier.size(height) else modifier.height(height)
+    var m = if (lightChipped) sized.lightChip(raised)!!.alpha(alpha) else sized.clip(CircleShape).background(bg.copy(alpha = bg.alpha * alpha))
     if (outlined) m = m.border(1.dp, TeemoonColors.separator, CircleShape)
     if (onClick != null && enabled) m = m.clickable(onClick = onClick)
     if (!labelShown) m = m.semantics { contentDescription = text }
     Row(if (circle) m else m.padding(horizontal = sidePadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (circle) Arrangement.Center else Arrangement.spacedBy(6.dp)) {
         leading?.invoke()
-        glyph?.let { Icon(it, null, tint = fg.copy(alpha = alpha), modifier = Modifier.size(15.dp)) }
+        glyph?.let { g -> val lg = lightGlyphFor(g)
+            if (lg != null) LightGlyph(lg, fg.copy(alpha = alpha), 15.dp) else Icon(g, null, tint = fg.copy(alpha = alpha), modifier = Modifier.size(15.dp)) }
         glyphText?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = alpha)) }
         if (labelShown) Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = fg.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -967,19 +1369,19 @@ fun Capsule(
 
 /** The full-width filled action ("download · 2.4 gb", "add", "send anyway"). */
 @Composable
-fun PrimaryPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = TeemoonColors.tint, glyph: (@Composable () -> Unit)? = null,
-    /** Null: the background colour, inverting against the user's tint (iOS's Label). Set for a FIXED fill. */
+fun PrimaryPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = TeemoonColors.tintFill, glyph: (@Composable () -> Unit)? = null,
+    /** Null: the ink on the fill ([TintFill.ink]: black on accent.fill where white is under 4.5:1). Set for a FIXED fill. */
     labelColor: Color? = null, height: Dp = 48.dp) {
     val pillStyle = MaterialTheme.typography.titleMedium
     LocalRenderRecorder.current?.row(
         kind = "primaryPill", text = text,
         fontSize = pillStyle.fontSize, fontWeight = pillStyle.fontWeight,
-        color = if (tint == TeemoonColors.tint) "tint" else "custom")
-    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(tint.copy(alpha = if (enabled) 1f else 0.4f)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        color = if (tint == TeemoonColors.tintFill) "tint" else "custom")
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(tint.copy(alpha = if (enabled) 1f else 0.4f)).themeRim(CircleShape, enabled && tint == TeemoonColors.tintFill).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             glyph?.invoke()
-            // the label is PlatformColors.background on the accent (black in the dark, white in the light), as iOS's Label is
-            Text(text, style = MaterialTheme.typography.titleMedium, color = labelColor ?: TeemoonColors.background)
+            // the label is the ink on the fill (1.2.0): it was the page ground, which is #F5F4F2 on light's #FF7A1A at 2.5:1
+            Text(text, style = MaterialTheme.typography.titleMedium, color = labelColor ?: TintFill.ink(TeemoonColors.palette, tint))
         }
     }
 }
@@ -995,13 +1397,15 @@ fun CircledMark(mark: String, color: Color, sizeDp: Dp = 20.dp) {
 /** The all / phone / home / cloud picker. */
 @Composable
 fun SegmentedPicker(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(36.dp).clip(CircleShape).background(TeemoonColors.fill).padding(2.dp)) {
+    val ls = LocalLightStyle.current
+    // 36dp, growing with its labels: a fixed 36 clipped M PLUS Rounded's taller line at font 2.0 (the theme sweep, 2026-11-30)
+    Row(modifier.fillMaxWidth().heightIn(min = 36.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min).let { it.lightChip(false) ?: it.clip(controlShape()).background(TeemoonColors.fill) }.padding(2.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             // the selected segment is UISegmentedControl's raised platter — #69696F over the #313136 track in dark, measured on
             // the tag's trust capture; the grouped card colour vanished against the elevated sheet's track
-            val platter = if (TeemoonColors.palette.dark) Color(0xFF69696F) else Color.White
-            Box(Modifier.weight(1f).fillMaxSize().clip(CircleShape).background(if (on) platter else Color.Transparent).clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
+            val platter = if (TeemoonColors.palette.dark) TeemoonColors.palette.platter else Color.White
+            Box(Modifier.weight(1f).fillMaxHeight().let { if (ls != null) (if (on) it.lightChip(true)!! else it) else it.clip(controlShape()).background(if (on) platter else Color.Transparent) }.clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
                 Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = TeemoonColors.label)
             }
         }
@@ -1010,12 +1414,20 @@ fun SegmentedPicker(options: List<String>, selected: Int, onSelect: (Int) -> Uni
 
 /** The search pill at the foot of the chats list. */
 @Composable
-fun SearchPill(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "search") {
-    Row(modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(TeemoonColors.groupedCard).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun SearchPill(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "search",
+    /**
+     * Drawn between the glyph and the text: the chats list's active filter token (ChatFilterToken). With a token the placeholder is
+     * not drawn (the token is the field's content, as iOS's search tokens are), and the pill grows past 48 when the token wraps at
+     * the largest text; without one it is the 48 dp pill as before.
+     */
+    token: (@Composable RowScope.() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).floatingSurface(controlShape(), TeemoonColors.groupedCard).testTag("search.pill").padding(horizontal = 16.dp)
+        .let { if (token != null) it.padding(vertical = 6.dp) else it }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.Search, null, tint = TeemoonColors.secondaryLabel, modifier = Modifier.size(20.dp))
+        token?.invoke(this)
         val style = MaterialTheme.typography.bodyLarge.copy(color = TeemoonColors.label)
         BasicTextField(value, onValueChange, modifier = Modifier.weight(1f).testTag("chats.search"), textStyle = style, singleLine = true, cursorBrush = SolidColor(TeemoonColors.tint),
-            decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, style = style, color = TeemoonColors.tertiaryLabel); inner() } })
+            decorationBox = { inner -> Box { if (value.isEmpty() && token == null) Text(placeholder, style = style, color = TeemoonColors.secondaryLabel); inner() } })
     }
 }
 
@@ -1023,10 +1435,56 @@ fun SearchPill(value: String, onValueChange: (String) -> Unit, modifier: Modifie
  * The composer: a 24pt-radius pill on the secondary background, at least 48pt tall, the field growing to a few lines,
  * and the filled arrow.up.circle send button — a stop square while a reply streams. Send is dim until there is text.
  */
+// approved: the maintainer 2026-11-30, in pm (an AskUserQuestion pick, "ask anything"; private notes, pm aafa1a0)
+/** The composer's placeholder: a hint, drawn in the theme's placeholder role (ThemeColors.placeholder). It was "message". */
+const val COMPOSER_PLACEHOLDER = "ask anything"
+
+/** The composer for a draft held as a plain String (the snapshots, the device tests): the same panel, the value read as given. */
 @Composable
 fun Composer(
     value: String, onValueChange: (String) -> Unit, streaming: Boolean, onSend: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier,
-    placeholder: String = "message", canSend: Boolean = value.isNotBlank(),
+    placeholder: String = COMPOSER_PLACEHOLDER, canSend: Boolean = value.isNotBlank(),
+    /** ContentView: the prompt takes focus when the current thread is empty (the keyboard rises with a new chat). */
+    focusRequester: FocusRequester? = null,
+    /**
+     * IMAGES.md §4d: the "+" (null: none) — the attach sheet on a model that reads images, the filtered where sheet on
+     * one that can't, tint on every model (IMAGES.md §4d) — and the picked images, each removable.
+     */
+    onAttach: (() -> Unit)? = null,
+    images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList(),
+    onRemoveImage: (Int) -> Unit = {},
+    /** Photos on their way into the strip (ChatViewModel.draftPending): a placeholder tile each, with a small spinner. */
+    pendingImages: Int = 0,
+    /**
+     * A paste that attaches images (ComposerPaste.images): the clip's type list, its items in order, and the data: URL its
+     * text-only items make, which attaches after them (ComposerPaste.dataUrlBeside).
+     */
+    onPasteImages: ((mimeTypes: List<String>, items: List<ai.teemoon.app.imaging.ComposerPaste.Item>, dataUrl: String?) -> Unit)? = null,
+    /** A paste whose text is one `data:` URL (IMAGES.md §4c): it is an image, never text. */
+    onPasteDataUrl: ((String) -> Unit)? = null,
+    /** The image / over-limit note: a caption inside the panel, under the strip, above the text (COMPOSER_PANEL.md). */
+    note: String? = null,
+    /** The bottom row's where chip and web chip, drawn icon-only at accessibility sizes (null: not shown). */
+    whereChip: (@Composable (iconOnly: Boolean) -> Unit)? = null,
+    webChip: (@Composable (iconOnly: Boolean) -> Unit)? = null,
+    /** The where chip carries a status (downloading, waiting, not downloaded): the web chip goes icon-only to give it room. */
+    whereStatus: Boolean = false,
+    /** The text's scroll (the 17s scroll with it); a snapshot sets a resting offset to show the top edge. */
+    textScroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
+) = Composer(draft = { value }, onValueChange = onValueChange, streaming = streaming, onSend = onSend, onStop = onStop, canSend = canSend, modifier = modifier,
+    placeholder = placeholder, focusRequester = focusRequester, onAttach = onAttach, images = images, onRemoveImage = onRemoveImage, pendingImages = pendingImages,
+    onPasteImages = onPasteImages, onPasteDataUrl = onPasteDataUrl, note = note, whereChip = whereChip, webChip = webChip, whereStatus = whereStatus, textScroll = textScroll)
+
+@Composable
+fun Composer(
+    /**
+     * The draft, as a READ (ChatScreen's `{ prompt }`), never a value: a String parameter changed on every key and re-ran
+     * this whole panel — the strip's bookkeeping, the cap's measure, the bottom row, the text field from its top, four
+     * effects — a frame after the field had drawn the key (Pixel 10 Pro 2026-11-29; ChatTypingRecomposeTest). Read only
+     * inside the effects below, the field's own TextFieldState carries the keys and the panel composes nothing for them.
+     */
+    draft: () -> String, onValueChange: (String) -> Unit, streaming: Boolean, onSend: () -> Unit, onStop: () -> Unit, canSend: Boolean, modifier: Modifier = Modifier,
+    placeholder: String = COMPOSER_PLACEHOLDER,
     /** ContentView: the prompt takes focus when the current thread is empty (the keyboard rises with a new chat). */
     focusRequester: FocusRequester? = null,
     /**
@@ -1055,13 +1513,21 @@ fun Composer(
     /** The text's scroll (the 17s scroll with it); a snapshot sets a resting offset to show the top edge. */
     textScroll: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
 ) {
-    // One panel (teemoon-ios docs/COMPOSER_PANEL.md @ 85c544c6; the maintainer 2026-11-12, "One panel, in 1.1.0"): the
+    // One panel (teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public); the maintainer 2026-11-12, "One panel, in 1.1.0"): the
     // photos strip, the note, the text, then one bottom row — "+" · where chip · web chip … send/stop. Nothing floats
     // beside or above it (it replaces dbf25b36's "+" outside and the chip row above).
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val iconOnly = ComposerPanel.iconOnlyChips(fontScale)
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(ComposerSpacing.PANEL_RADIUS)).background(TeemoonColors.secondaryBackground)
-        .border(ComposerSpacing.PANEL_EDGE, TeemoonColors.separator, RoundedCornerShape(ComposerSpacing.PANEL_RADIUS))
+    // light (Lift): the panel floats, white with the 10dp shadow and the hairline; dark draws as it always has
+    // the theme's corner (ThemeShape.panelRadius, the default's PANEL_RADIUS) and its outline where it has one
+    val panelShape = ContinuousCornerShape(drawnShape().let { it.radius(it.panelRadius) })
+    Column((if (LocalLightStyle.current != null) modifier.fillMaxWidth().floatingSurface(panelShape, Color.Transparent)
+        else modifier.fillMaxWidth().clip(panelShape).background(when {   // glass over the ground (ComposerGlass: iOS's dark glass as an iPhone draws it); the poster's at 85%; opaque in the fade
+            LocalEdgeMode.current != EdgeMode.BLUR -> TeemoonColors.secondaryBackground
+            LocalPanelGlass.current -> ComposerGlass.fill(TeemoonColors.palette.background).copy(alpha = ChatGlassFade.PANEL_FILL.toFloat())
+            else -> TeemoonColors.secondaryBackground.copy(alpha = ChatGlassFade.PANEL_FILL.toFloat())
+        })
+        .border(ComposerSpacing.PANEL_EDGE, TeemoonColors.separator, panelShape)).themeOutline(panelShape)
         .semantics { isTraversalGroup = true }.testTag("chat.composerPanel")) {
     // IMAGES.md §4d: 64dp thumbnails with 14dp corners. A new one scales from 0.6 to 1 while it fades in; the x takes one
     // away by the reverse (to 0.6, fading) while the ones after it slide over — the width shrinking with it — all on one
@@ -1136,9 +1602,9 @@ fun Composer(
                     Box(Modifier.padding(end = ComposerSpacing.THUMB_GAP)) {
                         // the whole cell fades, its x with it (iOS fades the cell; the design review of d64e430f found the x
                         // drawn at full strength over a bare tile); the tile's fill shows under it while it does
-                        Box(Modifier.size(64.dp).then(if (tile && fade < 1f) Modifier.clip(RoundedCornerShape(14.dp)).background(TeemoonColors.fill) else Modifier)) {
+                        Box(Modifier.size(64.dp).then(if (tile && fade < 1f) Modifier.clip(ContinuousCornerShape(14.dp)).background(TeemoonColors.fill) else Modifier)) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.testTag("chat.image").semantics { motionAlpha = fade }) {
-                            androidx.compose.foundation.Image(img, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
+                            androidx.compose.foundation.Image(img, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(ContinuousCornerShape(14.dp)))
                             // the 48dp target's centre sits on the circle's: 20dp right of and 20dp above the TopEnd-aligned box's
                             ImageRemoveButton({ ai.teemoon.app.imaging.ComposerThumbs.indexOf(latestKeys, s.key)?.let { i -> xed = xed + s.key; onRemoveImage(i) } },
                                 Modifier.align(Alignment.TopEnd).offset(x = 20.dp, y = (-20).dp).semantics { motionAlpha = fade })
@@ -1171,7 +1637,7 @@ fun Composer(
                         if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f
                     }
                     Box(Modifier.padding(end = ComposerSpacing.THUMB_GAP)) {
-                        Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(TeemoonColors.fill).testTag("chat.image.pending")
+                        Box(Modifier.size(64.dp).clip(ContinuousCornerShape(14.dp)).background(TeemoonColors.fill).testTag("chat.image.pending")
                             .semantics { contentDescription = "loading image"; motionAlpha = a }, contentAlignment = Alignment.Center) {
                             androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), color = TeemoonColors.secondaryLabel, strokeWidth = 2.dp)
                         }
@@ -1198,19 +1664,35 @@ fun Composer(
         // The field holds a TextFieldState so a paste can bring images (contentReceiver works only there); the prompt
         // stays the caller's String. An outside change (a returned question, a send clearing it) keeps the caret where it
         // was, held inside the new text — what the String field did (ComposerPinTest), not a whole-text replace's end.
-        val field = androidx.compose.foundation.text.input.rememberTextFieldState(value)
-        val latestValue by androidx.compose.runtime.rememberUpdatedState(value)
+        // the first value read without observing it: a read here would make this body the draft's reader again
+        val field = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.text.input.TextFieldState.Saver) {
+            androidx.compose.foundation.text.input.TextFieldState(androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation(draft))
+        }
+        val latestDraft by androidx.compose.runtime.rememberUpdatedState(draft)
         val latestChange by androidx.compose.runtime.rememberUpdatedState(onValueChange)
-        androidx.compose.runtime.LaunchedEffect(value) {
-            if (field.text.toString() != value) field.edit {
-                val was = selection
-                replace(0, length, value)
-                selection = androidx.compose.ui.text.TextRange(was.start.coerceAtMost(value.length), was.end.coerceAtMost(value.length))
+        // the text this field last handed out: the draft coming back as that is its own key's echo, never an outside
+        // change — and never rewinds the field over a key typed since
+        val handedOut = remember { arrayOf<String?>(null) }
+        androidx.compose.runtime.LaunchedEffect(field) {
+            androidx.compose.runtime.snapshotFlow { latestDraft() }.collect { value ->
+                if (value == handedOut[0]) return@collect
+                if (field.text.toString() != value) field.edit {
+                    val was = selection
+                    replace(0, length, value)
+                    selection = androidx.compose.ui.text.TextRange(was.start.coerceAtMost(value.length), was.end.coerceAtMost(value.length))
+                }
+                handedOut[0] = value   // the field and the draft agree on it now
             }
         }
         androidx.compose.runtime.LaunchedEffect(field) {
-            androidx.compose.runtime.snapshotFlow { field.text.toString() }.collect { if (it != latestValue) latestChange(it) }
+            androidx.compose.runtime.snapshotFlow { field.text.toString() }.collect {
+                val outside = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation(latestDraft)
+                if (it != outside) { handedOut[0] = it; latestChange(it) }
+            }
         }
+        // the placeholder's one question of the text, asked as a derived state: its decorator re-runs when the field
+        // empties or fills, not on every key
+        val fieldEmpty by remember(field) { derivedStateOf { field.text.isEmpty() } }
         val paste = if (onPasteImages == null) Modifier else Modifier.contentReceiver { content ->
             val clip = content.clipEntry.clipData
             val items = (0 until clip.itemCount).map { clip.getItemAt(it) }
@@ -1237,7 +1719,8 @@ fun Composer(
             textStyle = style, lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(), cursorBrush = SolidColor(TeemoonColors.tint),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, capitalization = KeyboardCapitalization.Sentences),
             onKeyboardAction = { if (canSend && !streaming) onSend() },
-            decorator = { inner -> Box { if (field.text.isEmpty()) Text(placeholder, style = style, color = TeemoonColors.tertiaryLabel); inner() } })
+            // the hint, not content: the theme's placeholder role in both modes (~3:1, dimmer than ink2; ThemeColors.placeholder)
+            decorator = { inner -> Box { if (fieldEmpty) Text(placeholder, style = style, color = TeemoonColors.palette.placeholder, modifier = Modifier.testTag("composer.placeholder")); inner() } })
     }
     // the bottom row, pinned as the text grows: "+" · where chip · web chip … send / stop
     Row(Modifier.fillMaxWidth().padding(start = ComposerSpacing.ROW_EDGE, end = ComposerSpacing.ROW_EDGE, bottom = ComposerSpacing.ROW_EDGE),
@@ -1246,28 +1729,42 @@ fun Composer(
         // took half the row and squeezed the model's name to "…")
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ComposerSpacing.ROW_GAP)) {
         // a 32dp glyph in a 48dp target (iOS 32 pt in 44 pt; Android's minimum target is 48dp), tint on every model (IMAGES.md §4d)
-        // every row item 34 tall (COMPOSER_PANEL.md @ 06c7e759); Compose widens a clickable under 48dp to the minimum touch
+        // every row item 34 tall (COMPOSER_PANEL.md (iOS v1.2.0)); Compose widens a clickable under 48dp to the minimum touch
         // target on its own, so the hit area stays 48dp without spreading the row
-        if (onAttach != null) Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(CircleShape).background(TeemoonColors.fill).clickable(onClick = onAttach)
+        if (onAttach != null) Box(Modifier.size(ComposerSpacing.ROW_ITEM).let { it.lightChip(false) ?: it.clip(controlShape()).background(TeemoonColors.fill) }.clickable(onClick = onAttach)
             .semantics { contentDescription = ai.teemoon.app.imaging.ImageCopy.ATTACH; role = androidx.compose.ui.semantics.Role.Button; traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.ATTACH) }
             .testTag("chat.attach"), contentAlignment = Alignment.Center) {
-            PlusGlyph(TeemoonColors.tint)
+            LightGlyph(lightGlyphFor(androidx.compose.material.icons.Icons.Filled.Add)!!, chromeTint(), 18.dp)
         }
         // the where chip takes what is left after the others, which never shrink (the spec's row budget)
         whereChip?.let { chip -> Box(Modifier.weight(1f, fill = false).semantics { traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.WHERE) }) { chip(iconOnly) } }
-        webChip?.let { chip -> Box(Modifier.semantics { traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.WEB) }) { chip(iconOnly || whereStatus) } }
+        webChip?.let { chip -> Box(Modifier.semantics { traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.WEB) }) { chip(ComposerPanel.webIconOnly(fontScale, whereStatus)) } }
         }
-        if (streaming) {
+        val ls = LocalLightStyle.current
+        // the send's ring (ThemeShape.send RINGED, the cute themes): the outline round the disc
+        val ringed = LocalThemeAxes.current.shape.send == SendShape.RINGED
+        // light (Lift): the send's looks — idle a quiet disc (the ink at 8%) with a grey arrow (no peach), ready the accent
+        // fill under its ink (accent.fill: light orange is #FF7A1A under black, the maintainer's "C", pm 2026-11-29), stop an ink disc with a light square. The app goes from send straight to stop:
+        // there is no "sending" look because there is no such state.
+        if (ls != null && streaming) {
+            Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(controlShape()).background(ls.stopFill).themeOutline(controlShape(), ringed).clickable(onClick = onStop).semantics { contentDescription = "stop"; traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.SEND) }.testTag("chat.stop"), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(10.dp).clip(ContinuousCornerShape(2.dp)).background(ls.stopGlyph))
+            }
+        } else if (ls != null) {
+            Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(controlShape()).background(if (canSend) TeemoonColors.tintFill else ls.sendIdle).themeOutline(controlShape(), ringed).themeRim(controlShape(), canSend).clickable(enabled = canSend, onClick = onSend).semantics { traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.SEND) }.testTag("chat.send"), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, "send", tint = if (canSend) TintFill.ink(TeemoonColors.palette) else ls.sendIdleGlyph, modifier = Modifier.size(18.dp).rotate(-90f))
+            }
+        } else if (streaming) {
             // stop: a 34 circle filled secondary, the square in the label colour
-            Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(CircleShape).background(TeemoonColors.fill).clickable(onClick = onStop).semantics { contentDescription = "stop"; traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.SEND) }.testTag("chat.stop"), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.dp)).background(TeemoonColors.label))
+            Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(controlShape()).background(TeemoonColors.fill).themeOutline(controlShape(), ringed).clickable(onClick = onStop).semantics { contentDescription = "stop"; traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.SEND) }.testTag("chat.stop"), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(11.dp).clip(ContinuousCornerShape(2.dp)).background(TeemoonColors.label))
             }
         } else {
             // send: a 34 circle filled with the accent, a white arrow; disabled, the accent fill at 30%
-            val fill = if (canSend) TeemoonColors.tint else TeemoonColors.tint.copy(alpha = 0.3f)
-            Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(CircleShape).background(fill).clickable(enabled = canSend, onClick = onSend).semantics { traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.SEND) }.testTag("chat.send"), contentAlignment = Alignment.Center) {
+            val fill = if (canSend) TeemoonColors.tintFill else TeemoonColors.tintFill.copy(alpha = 0.3f)
+            Box(Modifier.size(ComposerSpacing.ROW_ITEM).clip(controlShape()).background(fill).themeOutline(controlShape(), ringed).themeRim(controlShape(), canSend).clickable(enabled = canSend, onClick = onSend).semantics { traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.SEND) }.testTag("chat.send"), contentAlignment = Alignment.Center) {
                 // arrow.up, not a chevron: ArrowForward turned a quarter turn (the core icon set has no ArrowUpward).
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, "send", tint = Color.White, modifier = Modifier.size(18.dp).rotate(-90f))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, "send", tint = TintFill.ink(TeemoonColors.palette), modifier = Modifier.size(18.dp).rotate(-90f))
             }
         }
     }
@@ -1277,10 +1774,10 @@ fun Composer(
 /**
  * The composer's spacing around the attached images and the "+" (the mock's V18 stripStyle; the maintainer 2026-11-12,
  * "uneven" on the S44 builds, then "outside"): 16 from the card's top edge to the thumbnails', 8 from their bottom edge
- * to the field row; the "+" a circle beside the card (IMAGES.md §4d @ 8919f6d7). The Pixel measured 18, 8 and 9.5 before (ComposerSpacingTest).
+ * to the field row; the "+" a circle beside the card (IMAGES.md §4d (iOS v1.2.0)). The Pixel measured 18, 8 and 9.5 before (ComposerSpacingTest).
  */
 object ComposerSpacing {
-    /** The panel: radius 30 and a 1dp hairline edge (COMPOSER_PANEL.md @ 06c7e759). */
+    /** The panel: radius 30 and a 1dp hairline edge (COMPOSER_PANEL.md (iOS v1.2.0)). */
     val PANEL_RADIUS = 30.dp
     /** A hairline is one device pixel, as iOS's; 1dp would draw three on the Pixel. */
     val PANEL_EDGE = Dp.Hairline
@@ -1299,14 +1796,14 @@ object ComposerSpacing {
     /** 8 between the row's items, and 8 from it to the panel's left, right and bottom edges. */
     val ROW_GAP = 8.dp
     val ROW_EDGE = 8.dp
-    /** The panel's leading edge to the text and the note, and to the first thumbnail (IMAGES.md §4d @ 8919f6d7). */
+    /** The panel's leading edge to the text and the note, and to the first thumbnail (IMAGES.md §4d (iOS v1.2.0)). */
     val FIELD_START = 16.dp
     val THUMBS_START = FIELD_START
     /** Between thumbnails, iOS's 8. */
     val THUMB_GAP = 8.dp
 }
 /**
- * The one-panel composer's rules (teemoon-ios docs/COMPOSER_PANEL.md @ 85c544c6; the maintainer 2026-11-12): what the
+ * The one-panel composer's rules (teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public); the maintainer 2026-11-12): what the
  * bottom row carries, how tall the text grows, when the chips go icon-only, and the order TalkBack reads it in.
  */
 object ComposerPanel {
@@ -1324,19 +1821,50 @@ object ComposerPanel {
     /** At accessibility sizes the bottom row stays one row: the chips keep their glyphs and drop their words. */
     fun iconOnlyChips(fontScale: Float): Boolean = fontScale >= ACCESSIBILITY_SCALE
 
+    /**
+     * The web chip drops its word only at accessibility sizes and beside a where-chip status (download) — in light as in
+     * dark. Light keeps iOS's web button, the magnifier and "web" (the maintainer 2026-11-25, after round 2b rendered a globe
+     * alone): the where chip's `model · place` gives way instead ([fitNameAndPlace]).
+     */
+    fun webIconOnly(fontScale: Float, whereStatus: Boolean): Boolean = iconOnlyChips(fontScale) || whereStatus
+
+    /**
+     * Light's chip name, cut tight (design review of 1.1.2 light: "gemma …" left a monospace space before the ellipsis):
+     * [text] whole when it [fits]; otherwise the longest prefix of at least [floor] characters, its trailing spaces
+     * dropped, with the ellipsis right after it. Under the floor it is the floor's prefix all the same (the chip's width
+     * rule never draws it narrower).
+     */
+    fun tightCut(text: String, floor: Int = 4, fits: (String) -> Boolean): String {
+        if (fits(text)) return text
+        var n = text.length - 1
+        while (n > floor && !fits(text.take(n).trimEnd() + "…")) n--
+        return text.take(maxOf(n, minOf(floor, text.length))).trimEnd() + "…"
+    }
+
+    /**
+     * Light's where chip reads `model · place` (Lift, round 2b NOTES.md "Production work"). The place is drawn WHOLE or
+     * not at all, its " · " with it: never cut (pm 2026-12-01: "gemma 4 e2b · on thi…" must never appear — a place cut
+     * mid-word reads as broken, and the locality glyph already says where; the design review of 1.1.2 light said the same
+     * of "on…"). With the place gone, the model shortens to its floor (4 characters and an ellipsis). At accessibility
+     * sizes the chip is the glyph alone ([iconOnlyChips]) and none of this applies; a status (download, "not
+     * downloaded") replaces the place.
+     *
+     * All widths are pixels: [available] is what the row leaves the name and place, [model] / [place] their whole widths,
+     * [modelFloor] the model's floor. Returns the widths to draw them at; a place of 0 is not drawn.
+     */
+    data class NameFit(val model: Int, val place: Int)
+    fun fitNameAndPlace(available: Int, model: Int, modelFloor: Int, place: Int): NameFit {
+        val room = available.coerceAtLeast(0)
+        if (place > 0 && model + place <= room) return NameFit(model, place)
+        // no place, or no room for the whole place: the model alone, shortening to its floor and never below it
+        return NameFit(model.coerceAtMost(room).coerceAtLeast(minOf(model, modelFloor)), 0)
+    }
+
     /** TalkBack: the strip's thumbnails (each with its x), then the text, "+", where, web, send (or stop). */
     val readingOrder = listOf(Item.STRIP, Item.TEXT, Item.ATTACH, Item.WHERE, Item.WEB, Item.SEND)
     fun traversal(item: Item): Float = readingOrder.indexOf(item).toFloat()
 }
 
-
-/** SF Symbols' plus, drawn: two round-capped 2dp strokes, 14dp across. */
-@Composable
-fun PlusGlyph(color: Color) = androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
-    val w = size.width; val h = size.height; val stroke = 2.dp.toPx()
-    drawLine(color, androidx.compose.ui.geometry.Offset(w / 2, 0f), androidx.compose.ui.geometry.Offset(w / 2, h), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-    drawLine(color, androidx.compose.ui.geometry.Offset(0f, h / 2), androidx.compose.ui.geometry.Offset(w, h / 2), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-}
 
 /** The check that marks the equipped row. */
 @Composable
@@ -1345,7 +1873,7 @@ fun SelectedCheck() = Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.
 /** A 12pt panel: debug cards, tool output, errors. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TeemoonColors.secondaryBackground), content = content)
+    Column(modifier.fillMaxWidth().clip(ContinuousCornerShape(12.dp)).background(TeemoonColors.secondaryBackground), content = content)
 }
 
 /** WhereRow's e2ee tag: a small green capsule with a shield. Semantic green — the same one the trust chip uses. */
@@ -1353,7 +1881,9 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 fun E2EETag() {
     Row(Modifier.clip(CircleShape).background(TeemoonColors.verified.copy(alpha = 0.18f)).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Icon(Icons.Filled.Lock, null, tint = TeemoonColors.verified, modifier = Modifier.size(10.dp))
-        Text("e2ee", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.verified)
+        // the word in the ink, the lock in the green: green text on its own 18% tint read 3.4-4.4:1 on the rendered pixels
+        // (the sheet-contrast sweep, 2026-11-30, every theme); the ink reads on the tint in every theme and mode
+        Text("e2ee", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.label)
     }
 }
 
@@ -1370,23 +1900,29 @@ fun E2EETag() {
 val LocalMoonDate = androidx.compose.runtime.staticCompositionLocalOf<java.time.LocalDate?> { null }
 
 @Composable
-fun MoonGlyph(phase: Int = MoonPhase.index(LocalMoonDate.current ?: java.time.LocalDate.now()), modifier: Modifier = Modifier) {
+fun MoonGlyph(phase: Int = MoonPhase.index(screenshotSeam(LocalMoonDate.current) ?: java.time.LocalDate.now()), modifier: Modifier = Modifier) {
     // ChatView: `moonphase.*` at 32×32 in `.quaternary` (quaternaryLabel ≈ 18% of the label colour) — a mark, not a
     // picture. It was 56dp in tertiaryLabel here, three times the ink of the iOS one, until the captures were measured.
-    val lit = TeemoonColors.label.copy(alpha = 0.18f); val dim = TeemoonColors.label.copy(alpha = 0.06f)
+    // light (Lift): the lit side is the light one — white, the unlit a faint ink, the disc ringed by the hairline; the
+    // dark recipe drawn on a light ground read inverted and heavy (design review of 1.1.2 light)
+    val ls = LocalLightStyle.current
+    val lit = if (ls != null) Color.White else TeemoonColors.label.copy(alpha = 0.18f)
+    val dim = if (ls != null) TeemoonColors.label.copy(alpha = 0.08f).compositeOver(TeemoonColors.background) else TeemoonColors.label.copy(alpha = 0.06f)
     Canvas(modifier.size(32.dp)) {
         val r = size.minDimension / 2; val c = Offset(size.width / 2, size.height / 2)
         drawCircle(dim, r, c)
-        if (phase == 0) return@Canvas
-        val waxing = phase in 1..4
-        val f = cos(Math.PI * phase / 4.0).toFloat()   // +1 new … -1 full, the terminator's ellipse half-width as a fraction of r
-        val litRect = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
-        // the outer half on the lit side
-        drawArc(lit, if (waxing) -90f else 90f, 180f, true, topLeft = litRect.topLeft, size = litRect.size)
-        // the terminator: an ellipse of half-width |f|·r, lit when the phase is past the quarter, dark before it
-        val w = abs(f) * r
-        val ell = Rect(c.x - w, c.y - r, c.x + w, c.y + r)
-        drawOval(if (f < 0) lit else dim, topLeft = ell.topLeft, size = ell.size)
+        if (phase != 0) {
+            val waxing = phase in 1..4
+            val f = cos(Math.PI * phase / 4.0).toFloat()   // +1 new … -1 full, the terminator's ellipse half-width as a fraction of r
+            val litRect = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
+            // the outer half on the lit side
+            drawArc(lit, if (waxing) -90f else 90f, 180f, true, topLeft = litRect.topLeft, size = litRect.size)
+            // the terminator: an ellipse of half-width |f|·r, lit when the phase is past the quarter, dark before it
+            val w = abs(f) * r
+            val ell = Rect(c.x - w, c.y - r, c.x + w, c.y + r)
+            drawOval(if (f < 0) lit else dim, topLeft = ell.topLeft, size = ell.size)
+        }
+        if (ls != null) drawCircle(ls.hairlineStrong, r - ls.hairlineWidth.toPx() / 2, c, style = Stroke(ls.hairlineWidth.toPx()))
     }
 }
 
@@ -1423,7 +1959,7 @@ fun AttachSheet(request: AttachSheetRequest, onDismiss: () -> Unit) {
         request.cantSee?.let { line ->
             Text(line, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel, modifier = Modifier.testTag("chat.attachSheet.cantSee"))
             Text(ai.teemoon.app.imaging.CantSeeRoute.CHOOSE, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.tint,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onDismiss(); request.chooseModel() }
+                modifier = Modifier.fillMaxWidth().clip(ContinuousCornerShape(12.dp)).clickable { onDismiss(); request.chooseModel() }
                     .heightIn(min = 44.dp).wrapContentHeight(Alignment.CenterVertically).semantics { role = androidx.compose.ui.semantics.Role.Button }
                     .testTag("chat.attachSheet.chooseModel"))
         }
@@ -1431,7 +1967,7 @@ fun AttachSheet(request: AttachSheetRequest, onDismiss: () -> Unit) {
         // both buttons as tall as the taller one when a label wraps
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             request.buttons.forEach { label ->
-                Column(Modifier.weight(1f).heightIn(min = 112.dp).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(TeemoonColors.groupedCard)
+                Column(Modifier.weight(1f).heightIn(min = 112.dp).fillMaxHeight().clip(ContinuousCornerShape(22.dp)).background(TeemoonColors.groupedCard)
                     .clickable(enabled = request.fullNote == null) { onDismiss(); request.act(label) }
                     .semantics(mergeDescendants = true) { role = androidx.compose.ui.semantics.Role.Button }
                     .padding(16.dp).testTag("chat.attachSheet.$label"), verticalArrangement = Arrangement.SpaceBetween) {
@@ -1472,9 +2008,9 @@ private fun CameraGlyph(tint: Color, sizeDp: Dp = 20.dp) = Canvas(Modifier.size(
 fun WhereChip(model: String?, place: String?, locality: WhereLocality?, onClick: (() -> Unit)?, modifier: Modifier = Modifier,
     /** WhereChip.swift `progress`: the equipped model's download, as "downloading 61%" — a number, not a bar, because the number is what says whether to wait. */
     progress: Double? = null,
-    /** WhereChip.swift `progressLabel`: what to say instead of the percentage — "waiting for wi-fi" for a parked job (iOS 3b1c494). */
+    /** WhereChip.swift `progressLabel`: what to say instead of the percentage — "waiting for wi-fi" for a parked job (iOS). */
     progressLabel: String? = null,
-    /** ChatView's chip Menu: a long press offers "model info" and "copy model id" (iOS 835d7c8). */
+    /** ChatView's chip Menu: a long press offers "model info" and "copy model id" (iOS). */
     onLongClick: (() -> Unit)? = null,
     /** WhereChip.swift `needsDownload`: equipped, named, and unable to answer — "not downloaded", in red, because this state BLOCKS. */
     needsDownload: Boolean = false,
@@ -1486,17 +2022,18 @@ fun WhereChip(model: String?, place: String?, locality: WhereLocality?, onClick:
      */
     level: String? = null,
 ) {
+    val motion = Motion
     // WhereChip.swift: with nothing equipped the chip fills with `ML.accent` (the fixed orange, so the label is white
     // on it) under `arrow.triangle.branch` — the one moment the chip leaves the chrome and BECOMES the accent, because
     // it is the only thing on the screen that can move the user forward. Equipped, it sits on the resting plate.
     val unconfigured = model == null
     // equipped: a plain capsule on the tertiary fill, so it reads inside the composer's panel (COMPOSER_PANEL.md)
-    var m = modifier.height(ComposerSpacing.ROW_ITEM).clip(CircleShape).background(if (unconfigured) TeemoonColors.tint else TeemoonColors.panelChip)
+    var m = modifier.height(ComposerSpacing.ROW_ITEM).let { base -> (if (unconfigured) null else base.lightChip(false)) ?: base.clip(CircleShape).background(if (unconfigured) TeemoonColors.tintFill else TeemoonColors.panelChip) }
     // Tap still opens Where — switching models is what the chip is for and stays one tap; a long press gets the menu.
     if (onClick != null) m = if (onLongClick != null) m.combinedClickable(onClick = onClick, onLongClick = onLongClick) else m.clickable(onClick = onClick)
     m = m.semantics { contentDescription = listOfNotNull(model ?: "choose where", place?.lowercase(), level?.let { "${ai.teemoon.inference.ReasoningLevel.TITLE} $it" },
         progress?.let { progressLabel ?: "downloading ${(it * 100).toInt()}%" } ?: "not downloaded".takeIf { needsDownload }).joinToString(" · ") }
-    // 14dp sides (COMPOSER_PANEL.md @ 06c7e759's table), 4dp between glyph, words and chevrons
+    // 14dp sides (COMPOSER_PANEL.md (iOS v1.2.0)'s table), 4dp between glyph, words and chevrons
     Row(m.padding(horizontal = ComposerSpacing.CHIP_SIDE), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // a status (downloading, waiting, not downloaded) drops the glyph at every width: only phone models download, so the
         // phone glyph says nothing the status doesn't, and the name needs the room (pm/ios 2026-11-12, option a); the
@@ -1504,43 +2041,109 @@ fun WhereChip(model: String?, place: String?, locality: WhereLocality?, onClick:
         val status = !unconfigured && (progress != null || needsDownload)
         // a level drops it too (developer mode, the maintainer 2026-11-13): at 360dp the name lost 22dp to it and cut to "glm-5.3-…";
         // the place is in the content description and the where sheet
-        if (unconfigured) BranchGlyph(Color.White)
+        if (unconfigured) BranchGlyph(TintFill.ink(TeemoonColors.palette))
         else if (!status && (level == null || iconOnly)) locality?.let { LocalityGlyph(it, tint = TeemoonColors.secondaryLabel) }
 
-        // accessibility sizes: the glyph alone, or with a status the status alone — no name (COMPOSER_PANEL.md @ cbacf674)
+        // accessibility sizes: the glyph alone, or with a status the status alone — no name (COMPOSER_PANEL.md (iOS v1.2.0))
         if (iconOnly && status) {
             if (progress != null) Text(progressLabel ?: "downloading ${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.secondaryLabel, maxLines = 1, softWrap = false)
             else Text("not downloaded", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.red, maxLines = 1, softWrap = false)
         }
-        if (!iconOnly) { if (model == null) Text("choose where", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+        if (!iconOnly) { if (model == null) Text("choose where", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = TintFill.ink(TeemoonColors.palette))
         else {
             // while a download reports, the name keeps its width and the progress gives way (the design review of 7e43b5b0:
             // "gemma 4 e4b" truncated to "gemm…" at 360dp); otherwise the name is what gives way, as before
             // the name gives way before any status, down to a floor of 4 characters (pm, COMPOSER_PANEL.md's "glyph plus 4")
+            val light = LocalLightStyle.current != null
+            // the composer's face in every theme and mode: the theme's body face at the "web" chip's weight and size (light,
+            // `model · place`, the place in secondary). Light drew it in monospace, the one mono line in the composer;
+            // The maintainer 2026-12-01: "is the model text on the composer a different font than the rest of the composer? i
+            // thought it used to be the same". Monospace stays on developer readouts only (ModelChipFontTest).
             val nameStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val floor = with(androidx.compose.ui.platform.LocalDensity.current) { measurer.measure(model.take(4) + "…", nameStyle).size.width.toDp() }
             // a switch fades the name through, the old one out first, inside the same width rule (motion-pass item 8)
-            androidx.compose.animation.AnimatedContent(model, modifier = Modifier.weight(1f, fill = false).widthIn(min = floor), label = "chip-model",
-                transitionSpec = { (androidx.compose.animation.fadeIn(Motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(Motion.axisFadeOut()))
+            val name: @Composable (Modifier) -> Unit = { mod -> androidx.compose.animation.AnimatedContent(model, modifier = mod, label = "chip-model",
+                transitionSpec = { (androidx.compose.animation.fadeIn(motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.axisFadeOut()))
                     .using(androidx.compose.animation.SizeTransform(clip = false)) }) { name ->
-                Text(name, style = nameStyle, color = TeemoonColors.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("chip.model"))
-            }
+                if (light) TightEllipsisText(name, nameStyle, TeemoonColors.label, Modifier.testTag("chip.model"))
+                else Text(name, style = nameStyle, color = TeemoonColors.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("chip.model"))
+            } }
+            val shownPlace = place?.takeIf { light && progress == null && !needsDownload }?.lowercase()
+            if (shownPlace == null) name(Modifier.weight(1f, fill = false).widthIn(min = floor))
+            else NameAndPlace(name, shownPlace, nameStyle.copy(fontWeight = FontWeight.Normal), floor, Modifier.weight(1f, fill = false).widthIn(min = floor))
             // Tabular figures for the moving number only (trailingMonospaced: arriving && waiting == nil); on a word they
             // clipped the "fi" of "wi-fi".
             // a status is never cut (pm): the name gives way first
-            if (level != null && progress == null && !needsDownload) Text(level, style = MaterialTheme.typography.labelMedium, color = TeemoonColors.secondaryLabel, maxLines = 1, softWrap = false)
-            if (progress != null) Text("· " + (progressLabel ?: "downloading ${(progress * 100).toInt()}%"), style = if (progressLabel == null) MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum") else MaterialTheme.typography.labelMedium, color = TeemoonColors.secondaryLabel, maxLines = 1, softWrap = false)
+            // light: one face in the chip — a level or a status is in the name's face too (design review of 1.1.2 light)
+            val statusStyle = if (light) nameStyle.copy(fontWeight = FontWeight.Normal) else MaterialTheme.typography.labelMedium
+            if (level != null && progress == null && !needsDownload) Text(level, style = statusStyle, color = TeemoonColors.secondaryLabel, maxLines = 1, softWrap = false)
+            if (progress != null) Text("· " + (progressLabel ?: "downloading ${(progress * 100).toInt()}%"), style = if (progressLabel == null) statusStyle.copy(fontFeatureSettings = "tnum") else statusStyle, color = TeemoonColors.secondaryLabel, maxLines = 1, softWrap = false)
             // "not downloaded" is never cut: it is what blocks the send (iOS WhereChip, red); the name gives way before it
             // (pm on the card: "not d…" was cut mid-word at 360dp)
-            else if (needsDownload) Text("· not downloaded", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.red, maxLines = 1, softWrap = false)
-            // No place text in the composer's bottom row (COMPOSER_PANEL.md @ 85c544c6: "[▣ gemma 4 e2b ⌃]"; its row budget
+            else if (needsDownload) Text("· not downloaded", style = statusStyle, color = TeemoonColors.red, maxLines = 1, softWrap = false)
+            // No place text in the composer's bottom row (COMPOSER_PANEL.md (iOS v1.2.0): "[▣ gemma 4 e2b ⌃]"; its row budget
             // keeps the model's name whole at 360dp): the locality glyph says where, and the full label is the content
             // description. With the place beside it the name truncated to "gemma …" at 412dp.
         }
         }
-        UpDownChevrons(if (unconfigured) Color.White.copy(alpha = 0.75f) else TeemoonColors.secondaryLabel)
+        UpDownChevrons(if (unconfigured) TintFill.ink(TeemoonColors.palette).copy(alpha = 0.75f) else TeemoonColors.secondaryLabel)
     }
+}
+
+/**
+ * Light's `model · place` pair inside the where chip, laid out by [ComposerPanel.fitNameAndPlace]: the place whole or
+ * gone, never cut; the model keeps its floor.
+ */
+@Composable
+private fun NameAndPlace(name: @Composable (Modifier) -> Unit, place: String, placeStyle: TextStyle, floor: Dp, modifier: Modifier) {
+    val placeText = "· $place"
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() }
+    Layout(modifier = modifier, content = {
+        name(Modifier.testTag("chip.name"))
+        Text(placeText, style = placeStyle, color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false, modifier = Modifier.testTag("chip.place"))
+    }) { measurables, constraints ->
+        val h = constraints.maxHeight.takeIf { it != androidx.compose.ui.unit.Constraints.Infinity } ?: 0
+        val modelW = measurables[0].maxIntrinsicWidth(h); val placeW = measurables[1].maxIntrinsicWidth(h)
+        val fit = ComposerPanel.fitNameAndPlace(constraints.maxWidth - gap, modelW, floor.roundToPx(), placeW)
+        val m = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = fit.model.coerceAtLeast(0)))
+        val p = if (fit.place > 0) measurables[1].measure(androidx.compose.ui.unit.Constraints(maxWidth = fit.place)) else null
+        val w = (m.width + (p?.let { gap + it.width } ?: 0)).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val ht = maxOf(m.height, p?.height ?: 0)
+        layout(w, ht) {
+            m.place(0, (ht - m.height) / 2)
+            p?.place(m.width + gap, (ht - p.height) / 2)
+        }
+    }
+}
+
+/**
+ * One line of text cut by [ComposerPanel.tightCut] — the ellipsis straight after the last character kept — where
+ * Compose's own ellipsis left the space before it. Its intrinsic width is the whole text's, so the chip's width rules
+ * (NameAndPlace) measure it as they measure a Text; its semantics carry the whole text.
+ */
+@Composable
+private fun TightEllipsisText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val shown = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    val st = style.copy(color = color)
+    fun measure(t: String) = measurer.measure(t, st, maxLines = 1, softWrap = false)
+    // the layout it drew is readable like a Text's (ModelChipFontTest reads the chip's face from it)
+    Layout(content = {}, modifier = modifier.semantics { this.text = androidx.compose.ui.text.AnnotatedString(text)
+            getTextLayoutResult { out -> shown[0]?.let { out.add(it); true } ?: false } }
+        .drawBehind { shown[0]?.let { drawText(it) } },
+        measurePolicy = object : androidx.compose.ui.layout.MeasurePolicy {
+            override fun androidx.compose.ui.layout.MeasureScope.measure(measurables: List<androidx.compose.ui.layout.Measurable>, constraints: androidx.compose.ui.unit.Constraints): androidx.compose.ui.layout.MeasureResult {
+                val max = constraints.maxWidth
+                val cut = ComposerPanel.tightCut(text) { measure(it).size.width <= max }
+                val r = measure(cut); shown[0] = r
+                return layout(r.size.width.coerceIn(constraints.minWidth, max), r.size.height.coerceIn(constraints.minHeight, constraints.maxHeight)) {}
+            }
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int) = measure(text).size.width
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int) = measure(text).size.width
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int) = measure(text).size.height
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int) = measure(text).size.height
+        })
 }
 
 /** SF `arrow.triangle.branch` at chip size: a trunk that forks into two arrowed branches. */

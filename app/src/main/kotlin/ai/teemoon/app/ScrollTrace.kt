@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ScrollTrace.swift @ v1.0.1 — TranscriptTrace.geometry and ScrollTraceFile (the [scrolltrace]
+// ports: teemoon/Views/Chat/ScrollTrace.swift (iOS v1.2.0) — TranscriptTrace.geometry and ScrollTraceFile (the [scrolltrace]
 //        line, same columns in the same order); StreamTrace / WireTrace (the pacer and wire curves) are not ported yet
 package ai.teemoon.app
 
@@ -30,10 +30,16 @@ import java.io.File
 object ScrollTraceEnabled { @Volatile var value = false }
 
 object TranscriptTrace {
-    fun geometry(offset: Double, contentHeight: Double, visibleHeight: Double, rows: Int, generating: Boolean, interrupted: Boolean, dragged: Boolean, following: Boolean) {
+    /**
+     * Android adds three columns AFTER iOS's (the parsers match iOS's prefix): the first visible row's index, the row
+     * count, and the last row's distance below the viewport's end in dp (-1 while it is not laid out). The jump-from-top
+     * measurement (JumpFromTopTest) reads them to tell a snap from a glide: `offset` re-anchors when its tracked row
+     * leaves, so a snap does not show in it.
+     */
+    fun geometry(offset: Double, contentHeight: Double, visibleHeight: Double, rows: Int, generating: Boolean, interrupted: Boolean, dragged: Boolean, following: Boolean, first: Int = -1, total: Int = -1, fromEndDp: Double = -1.0) {
         if (!ScrollTraceEnabled.value) return
         val t = System.nanoTime() / 1e9
-        ScrollTraceFile.append("[scrolltrace] t=$t offset=$offset contentH=$contentHeight visibleH=$visibleHeight rows=$rows gen=${if (generating) 1 else 0} intr=${if (interrupted) 1 else 0} drag=${if (dragged) 1 else 0} follow=${if (following) 1 else 0}")
+        ScrollTraceFile.append("[scrolltrace] t=$t offset=$offset contentH=$contentHeight visibleH=$visibleHeight rows=$rows gen=${if (generating) 1 else 0} intr=${if (interrupted) 1 else 0} drag=${if (dragged) 1 else 0} follow=${if (following) 1 else 0} first=$first total=$total fromEnd=$fromEndDp")
     }
     /** A discrete event on the same clock — a turn's start and end — so the analysis can find the hand-off. */
     fun event(name: String) {

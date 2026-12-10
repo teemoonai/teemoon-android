@@ -1,4 +1,4 @@
-// ports: teemoonTests/CollateralServiceTests.swift @ v1.0.1 — over the kit's collateral class (dcap-qvl's own verdicts on
+// ports: teemoonTests/CollateralServiceTests.swift (iOS v1.2.0) — over the kit's collateral class (dcap-qvl's own verdicts on
 //        the assembled JSON run on the device: see DcapQvlDeviceTest in :app)
 package ai.teemoon.confidential
 
@@ -60,7 +60,7 @@ class CollateralTest {
         assertNull((DcapVerifier(IntelPcsCollateralProvider(KitFixtures.StubHttp()), engine = { _, _, _ -> error("x") }).verify("zz", 0) as? DcapVerification.Verified))
     }
 
-    /** iOS e406bb96, the rule itself: Intel down is couldn't-check for a good quote, and changes nothing for a bad one. */
+    /** iOS, the rule itself: Intel down is couldn't-check for a good quote, and changes nothing for a bad one. */
     @Test fun anOutageIsUncheckedOnlyForAQuoteThatCouldBeChecked() = runTest {
         for (down in listOf<(String) -> Nothing>({ throw java.net.SocketTimeoutException("timeout") }, { throw java.net.UnknownHostException("no network") },
                 { url -> throw CollateralHttpException(503, URI(url).host, URI(url).path) })) {

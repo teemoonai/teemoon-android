@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SessionAffinity.swift @ v1.1.0
+// ports: teemoon/Inference/SessionAffinity.swift (iOS v1.2.0)
 package ai.teemoon.inference
 
 import java.net.URI
@@ -13,7 +13,7 @@ import javax.crypto.spec.SecretKeySpec
  * prompt caching), OpenRouter `x-session-id` (its sticky routing; ignored there if `provider.order` is ever set). Sent
  * only where the provider documents it.
  *
- * The value is HMAC-SHA256(per-install secret, thread id), first 16 bytes as hex (iOS ead8674): the same chat keeps its
+ * The value is HMAC-SHA256(per-install secret, thread id), first 16 bytes as hex (iOS): the same chat keeps its
  * id across relaunches, two chats never share one, and nobody without the secret can tie it to the thread or to another
  * install. Measured on iOS after a relaunch: xAI 80–84% cached against 4%, OpenRouter 92–94% against 0%. Until 1.0.6
  * build 45 the id was random per thread and lost at relaunch (68aebea).

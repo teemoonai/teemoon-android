@@ -1,4 +1,4 @@
-// ports: teemoonTests/BraveWebSearchToolTests.swift @ v1.0.1
+// ports: teemoonTests/BraveWebSearchToolTests.swift (iOS v1.2.0)
 //        + UnconfiguredSearchTests.swift (the keyless-tool suite only)
 //        + HTTPSeamTests.swift (BraveKeyCheckTests)
 //        + LLMErrorTests.swift (groundingMessage)
@@ -7,6 +7,9 @@ package ai.teemoon.inference
 
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -350,6 +353,18 @@ class BraveWebSearchToolTest {
         val seen = ArrayList<String>()
         BraveWebSearchTool(apiKey = "", onUnconfiguredSearch = { seen.add(it) }).call("")
         assertTrue(seen.isEmpty())
+    }
+
+    /**
+     * 1.1.1 audit B18: the on-device offer tool's schema requires exactly `query`, and requires only what it declares.
+     * A required list that drifts from the properties makes a strict template reject every call (or the model invent
+     * an argument), and the offer never fires.
+     */
+    @Test fun offerToolSchemaRequiresExactlyQuery() {
+        val schema = Json.parseToJsonElement(WebSearchOfferTool().parametersSchema).jsonObject
+        val required = schema["required"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("query"), required)
+        assertEquals(required.toSet(), schema["properties"]!!.jsonObject.keys)
     }
 
     // MARK: - Key check (HTTPSeamTests)

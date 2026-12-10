@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d @ 638973e2 — the composer's images over the kit's `composerimages` class (0.7.0):
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.2.0) — the composer's images over the kit's `composerimages` class (0.7.0):
 // every state × event cell iOS generated must come out of ComposerImagesMachine, its next state and its effects in order.
 // A cell the machine can't name is a failure, as is a cell the kit lost.
 package ai.teemoon.app

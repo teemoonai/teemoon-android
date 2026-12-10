@@ -1,8 +1,13 @@
-// ports: teemoonTests/VerificationRunTests.swift @ v1.0.1 (the VerificationRun suite; RecipeClassification,
+// ports: teemoonTests/VerificationRunTests.swift (iOS v1.2.0; the VerificationRun suite; RecipeClassification,
 //        TagPinnedExtraction and RecipeRowPartition are iOS-only and belong to EnclaveGrouping / ProvenanceService)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -148,6 +153,77 @@ class VerificationRunTest {
         assertEquals("https://github.com/nearai/cvm-compose-files/blob/c545c95545dba47d8bea293aaae317089ea52f4d/prod/GLM-5.1-SGL-AWQ-TP4.yaml", engine.url)
     }
 
+    /**
+     * 1.1.1 audit B15: the engine step's source link is built from the action log's commit and path. A commit that is not
+     * 40 lowercase hex, or a path that is not a plain relative one, never becomes a link; the step stays, unlinked.
+     */
+    @Test fun engineStepLinksOnlyAPlainCommitAndPath() {
+        fun engine(att: AttestationRecord) = section(summary(attestation = att, imageProvenance = allVerifiedEmpty,
+            modelLayerVerification = ModelLayerVerification.VERIFIED), "provenance")!!.steps.first { it.label.contains("inference engine") }
+        val real = AttestationRecord.preview
+        for (att in listOf(real.copy(modelComposeCommit = "../../evil"), real.copy(modelComposeCommit = real.modelComposeCommit!!.uppercase()),
+            real.copy(modelComposePath = "../x.yaml"), real.copy(modelComposePath = "/etc/x"), real.copy(modelComposePath = "prod/a.yaml?x=1"),
+            real.copy(modelComposePath = "https://evil.example/x"), real.copy(modelComposePath = "prod/%2e%2e/x"), real.copy(modelComposePath = "prod\\a.yaml"))) {
+            val step = engine(att)
+            assertNull("${att.modelComposeCommit} ${att.modelComposePath}", step.url)
+            assertTrue("${att.modelComposeCommit} ${att.modelComposePath}", step.links.none { "/blob/" in it.url })
+        }
+        assertEquals("https://github.com/nearai/cvm-compose-files/blob/c545c95545dba47d8bea293aaae317089ea52f4d/prod/GLM-5.1-SGL-AWQ-TP4.yaml", engine(real).url)
+    }
+
+    /** Every compose_up/compose_down `tag` in the vendored near.ai action logs (fixtures/nearai-trust/\*.json). */
+    private fun fixtureComposeTags(): Set<String> {
+        val dir = java.io.File(javaClass.getResource("/fixtures/nearai-trust/expected.json")!!.toURI()).parentFile
+        val tags = HashSet<String>()
+        fun walk(e: JsonElement) {
+            when (e) {
+                is JsonObject -> {
+                    val action = (e["action"] as? JsonPrimitive)?.content
+                    val tag = (e["tag"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    if ((action == "compose_up" || action == "compose_down") && tag != null) tags += tag
+                    e.values.forEach(::walk)
+                }
+                is JsonArray -> e.forEach(::walk)
+                else -> {}
+            }
+        }
+        dir!!.listFiles { f -> f.isFile && f.name.endsWith(".json") }!!.forEach { walk(Json.parseToJsonElement(it.readText())) }
+        return tags
+    }
+
+    /*
+     * 1.1.1 audit B15 follow-up (iOS VerificationRunTests.engineStepLinksOnlyAPlainCommitPathAndTag (iOS v1.2.0)): the
+     * engine step's `releases/tag/<tag>` link took the action log's tag as it came. A hostile tag drops the release link
+     * and nothing else: the step, its status and its source link stay.
+     */
+    @Test fun engineStepReleaseLinkTakesOnlyAPlainTag() {
+        fun engine(att: AttestationRecord) = section(summary(attestation = att, imageProvenance = allVerifiedEmpty,
+            modelLayerVerification = ModelLayerVerification.VERIFIED), "provenance")!!.steps.first { it.label.contains("inference engine") }
+        val real = AttestationRecord.preview
+        val source = engine(real).url
+        assertEquals(listOf("source", "release"), engine(real).links.map { it.title })
+        // iOS's list, then more of the same: separators, escapes, whitespace, controls, non-ASCII, '+', '@', '~'
+        val hostile = listOf("../../../evil", "v1/../../x", "https://evil.example", "v1?x", "v1#x", "v%2e", "v1\\x", "", "..",
+            "javascript:alert(1)", ".", "a/b", "/v1", "v 1", "v1\n", "v1\u0000", "vé1", "v1+1", "v1@x", "v1~1")
+        for (tag in hostile) {
+            val step = engine(real.copy(modelComposeTag = tag))
+            val name = "tag ${tag.take(24)}"
+            assertEquals(name, RunStepStatus.PASS, step.status)
+            assertEquals(name, source, step.url)
+            assertTrue("$name lost its source link", step.links.any { it.title == "source" })
+            assertTrue("$name was linked", step.links.none { "/releases/tag/" in it.url || it.title == "release" })
+        }
+        // Every real tag still links: the preview's, and every compose tag in the vendored action logs — except the one
+        // ref with a '/', a branch name (no release page) the plain-tag rule declines by design.
+        val tags = fixtureComposeTags() + real.modelComposeTag!!
+        assertTrue("the fixtures carry their compose tags", tags.size > 100)
+        assertEquals(setOf("pranavraja99/glm53-pd-qualification"), tags.filter { '/' in it }.toSet())
+        for (tag in tags.filter { '/' !in it }) {
+            assertTrue(tag, engine(real.copy(modelComposeTag = tag)).links.any { it.title == "release" &&
+                it.url == "https://github.com/nearai/cvm-compose-files/releases/tag/$tag" })
+        }
+    }
+
     @Test fun engineStep_fetchFailedFlags_hashMismatchFails_absentFieldsDropStep() {
         fun engine(s: AttestationSummary) = section(s, "provenance")?.steps?.firstOrNull { it.label.contains("inference engine") }
         // Transient fetch failure → advisory (orange), never a tamper accusation.
@@ -164,14 +240,11 @@ class VerificationRunTest {
         // HARD adversarial break (tamper/replay/MITM) → red "verification failed".
         val hard = summary(state = AttestationState.DEGRADED, degradeIsHardFailure = true)
         assertEquals(AttestationSummary.HeaderSeverity.FAILED, hard.headerSeverity)
-        assertEquals("verification failed", hard.headerTitle)
         assertEquals("xmark.shield.fill", hard.headerIcon)
-        assertTrue(hard.headerSubtitle.contains("treat this chat as unverified"))
         // SOFT/operational degrade (E2EE simply unavailable) → orange advisory,
         // NOT the same red as a security break.
         val soft = summary(state = AttestationState.DEGRADED, degradeIsHardFailure = false)
         assertEquals(AttestationSummary.HeaderSeverity.ADVISORY, soft.headerSeverity)
-        assertEquals("verified hardware", soft.headerTitle)
         assertEquals("lock.trianglebadge.exclamationmark.fill", soft.headerIcon)
     }
 
@@ -239,20 +312,16 @@ class VerificationRunTest {
             dcap = dcap, nras = NrasVerification.Verified, tls = TlsAttestation.Verified, modelLayerVerification = ModelLayerVerification.VERIFIED)
         assertEquals(SectionResult.PASSED, outOfDate.runResult)
         assertEquals(AttestationSummary.HeaderSeverity.OK, outOfDate.headerSeverity)
-        assertEquals("end-to-end encrypted", outOfDate.headerTitle)
         assertEquals("checkmark.shield.fill", outOfDate.headerIcon)
 
         val failed = summary(dcap = dcap, tls = TlsAttestation.Failed("live TLS certificate does not match the attested fingerprint"))
         assertEquals(AttestationSummary.HeaderSeverity.FAILED, failed.headerSeverity)
-        assertEquals("verification failed", failed.headerTitle)
         assertEquals("xmark.shield.fill", failed.headerIcon)
-        assertTrue(failed.headerSubtitle.contains("treat it as unencrypted"))
 
         // and all-green stays green
         val ok = dcap.copy(gateway = verified(DcapTcbStatus.UP_TO_DATE))
         val verified = summary(verifiedResponseCount = 2, imageProvenance = allVerifiedEmpty,
             dcap = ok, nras = NrasVerification.Verified, tls = TlsAttestation.Verified, modelLayerVerification = ModelLayerVerification.VERIFIED)
-        assertEquals("end-to-end encrypted", verified.headerTitle)
         assertEquals(AttestationSummary.HeaderSeverity.OK, verified.headerSeverity)
         assertEquals("checkmark.shield.fill", verified.headerIcon)
     }
@@ -289,7 +358,6 @@ class VerificationRunTest {
         assertEquals("verifier unreachable — could not complete", tls.steps.single().detail)
         assertEquals(SectionResult.FLAGGED, s.runResult)
         assertEquals(AttestationSummary.HeaderSeverity.ADVISORY, s.headerSeverity)
-        assertEquals("verified — with a warning", s.headerTitle)
     }
 
     /** No record at all → no sections but TLS pending → the run is running, never passed. */

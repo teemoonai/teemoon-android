@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift @ v1.0.4 (the "ProvenanceService parsing" and "ProvenanceService
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.0; the "ProvenanceService parsing" and "ProvenanceService
 //        manifest parsing" suites; the Sigstore verifier, cache-upgrade and 404-classification suites are the
 //        ProvenanceVerifier / ProvenanceService rows)
 package ai.teemoon.confidential

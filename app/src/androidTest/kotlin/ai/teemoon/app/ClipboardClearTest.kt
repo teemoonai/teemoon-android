@@ -45,6 +45,7 @@ class ClipboardClearTest {
     }
 
     @Test fun aCopiedKeyIsClearedEvenAfterTheUserLeaves() {
+        assumeEmulator("home sends the app to the background")
         launch().use { s ->
             s.onActivity { a -> Clipboard.copySensitive(a, secret) }
             assertEquals(secret, clipText(s))

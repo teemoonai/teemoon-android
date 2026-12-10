@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift @ d2d70d45 (1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
+// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.2.0; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
 //
 // A near.ai model a send went to sealed, now listed third-party or proxied, asks once before its first plain send.
 package ai.teemoon.confidential
@@ -38,6 +38,27 @@ class TierDowngradeTest {
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         assertFalse(s.degradeIsHardFailure)
         assertEquals(TierDowngrade.title(ai.teemoon.providers.ModelCatalog.compactName(model)), s.tierDowngradeAsk?.title)
+    }
+
+    /**
+     * pm 2026-11-20 (iOS's fail-safe, SealedModels.Read.unreadable): a list teemoon can't read is never
+     * "nothing was sealed". The active plain near.ai model is owed the ask, and nothing overwrites the list while it
+     * can't be read (a write would drop the ids it holds); another provider still never asks.
+     */
+    @Test fun anUnreadableListAsksAndIsNeverOverwritten() {
+        val broken = object : SealedModelStore {
+            var writes = 0
+            override fun read(): Set<String>? = throw ClassCastException("nearai.sealedModels is not a string set")
+            override fun write(ids: Set<String>?) { writes++ }
+        }
+        val sealed = SealedModels(broken)
+        val s = session(Confidentiality.TEE_THIRD_PARTY, sealed)
+        assertTrue("an unreadable list must ask", s.sealedModelWentPlain)
+        assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
+        sealed.arm(model); sealed.accept(model)
+        assertEquals("nothing overwrote the unreadable list", 0, broken.writes)
+        assertTrue("still asks after an answer it couldn't record", s.sealedModelWentPlain)
+        assertFalse("another provider never asks", TierDowngrade.owed(Provider.fireworks.copy(model = model), SealedModels.Read.Unreadable))
     }
 
     @Test fun proxiedIsADowngradeToo() {
@@ -109,7 +130,7 @@ class TierDowngradeTest {
     }
 
     /**
-     * 1.1.1 audit B1 read (iOS 217dc4cb): a confirmation given before the flip, on the record the session still holds, never
+     * 1.1.1 audit B1 read (iOS): a confirmation given before the flip, on the record the session still holds, never
      * answers the downgrade ask; only its own "send without encryption" does. A flip refreshes nothing, so the record stays.
      */
     @Test fun anEarlierConfirmationNeverAnswersTheDowngradeAsk() {
@@ -162,7 +183,7 @@ class TierDowngradeTest {
     }
 
     /**
-     * Card tier-downgrade-ask v4 + follow-ups (iOS 073489a1, approved 2026-11-19T06:26:42Z), word for word: the model is named
+     * Card tier-downgrade-ask v4 + follow-ups (iOS, approved 2026-11-19T06:26:42Z), word for word: the model is named
      * once, in the title. (1.1.1 audit B1.) The way through, "send without encryption", is pinned in app's SendChoicesTest.
      */
     @Test fun theAskIsTheApprovedCopyExactly() {

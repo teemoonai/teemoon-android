@@ -4,9 +4,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onPlaced
 
 // android-only: the iOS 26 sheet, measured on the tag's captures rather than Material's fixed half detent.
-//   floating: 8pt side and bottom insets, ~48pt corners, the medium detent puts the sheet top at 47.5% of the
+//   floating: 8pt side and bottom insets at rest (edge to edge at the large detent), corners concentric with the screen's, the medium detent puts the sheet top at 47.5% of the
 //   screen and the large at 8.3%; the bottom edge stays put while the top moves. Material's ModalBottomSheet
 //   offers only "50% of the container" and no custom detent, which is why "browse near.ai" fell off the half
 //   sheet here and not on iOS.
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -128,6 +130,8 @@ fun IosSheet(
     back: () -> Float = { 0f },
     /** Names this sheet's settles in a system trace (NavTrace): `<traceLabel>:open`, `:close` or `:detent`. */
     traceLabel: String = "sheet",
+    /** Drawn at its first detent from the first frame, with no rise (the snapshot tests' at-rest sheet). */
+    atRest: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -137,14 +141,14 @@ fun IosSheet(
         val anchors = tops.sorted().map { it * screenPx }          // tallest first
         val hiddenPx = screenPx
         val scope = rememberCoroutineScope()
-        var shown by remember { mutableStateOf(false) }
+        var shown by remember { mutableStateOf(atRest && visible) }
         val settleSpec = Motion.spatial<Float>()
         // THE FINGER MOVES THE SHEET SYNCHRONOUSLY; only a settle animates. Each drag delta used to launch its own
         // `snapTo` coroutine: a delta landed a frame late about every tenth frame (a stall, then a double step) and the
         // first ones stepped backwards. And the settle started from rest: onPreFling settled with the fling's velocity,
         // then onPostFling settled AGAIN with zero and cancelled it — a flick reached y 297, snapped back 163 px and crept
         // up from a standstill (Pixel 10 Pro at 60 fps, 2026-10-06). UIKit carries the release velocity into the spring.
-        val motion = remember { SheetMotion(hiddenPx) }
+        val motion = remember { SheetMotion(if (atRest && visible) anchors.last() else hiddenPx) }
 
         fun nearest(y: Float, velocity: Float): Float {
             // a decisive fling goes one detent in its direction; otherwise the closest resting position, hidden included
@@ -183,7 +187,7 @@ fun IosSheet(
         LaunchedEffect(visible) {
             // a user drag is the only thing that cancels these now (a field focusing itself — bringIntoView — is not user
             // input and never reaches the sheet), so the open always ends at its detent rather than parked half-way
-            if (visible) { shown = true; animateTo(anchors.last()) }   // in from the bottom to the first (lowest) detent
+            if (visible) { shown = true; if (motion.y != anchors.last()) animateTo(anchors.last()) }   // in from the bottom to the first (lowest) detent
             else if (shown) animateTo(hiddenPx) { shown = false }
         }
         // a committed back gesture's shrink carries into the exit (Material's preview continues; the caller's progress
@@ -244,9 +248,22 @@ fun IosSheet(
             }
         }
         val topPx = motion.y
+        // The sheet carries its own ground AND its theme pattern, anchored to its top edge, so a drag moves the dots with it
+        // (the maintainer via pm 2026-12-09: "Ios actually looks like a sheet is pulled but android doesnt"). The ground is
+        // [containerColor], opaque; the pattern is the page's themePattern, which reads this frame (ThemeDecor.kt).
+        val patternFrame = remember { SheetPatternFrame(top = SHEET_CONTENT_TOP) }
         // the bottom edge sits 8pt above the screen's bottom, over the home-indicator area (measured: 0.99 of the screen on the
         // tag; subtracting the gesture-nav inset here left every Android sheet ~23pt short)
-        val heightDp = with(density) { (screenPx - topPx - margin).coerceAtLeast(0f).toDp() }
+        // iOS 26's frame (the where sheet's reference, iOS, private notes): at its resting detent
+        // the sheet floats 8pt in from each side with corners concentric with the screen's (~53pt on the iPhone); dragged to the
+        // large detent it widens to the screen's edges, the corners still the screen's. Here the side inset follows the rise
+        // (sheetLift) and the corner is the display's own radius less the inset (Android 12+ reports it), else 52dp (44 at rest,
+        // the value measured on the tag before the display's radius was read).
+        val rise = sheetLift(topPx / screenPx, tops)
+        val sideInset = SHEET_SIDE_INSET * (1f - rise)
+        val corner = (screenCorner() - sideInset).coerceAtLeast(0.dp)
+        // the bottom inset goes with the sides: edge to edge at the large detent reaches the screen's bottom too
+        val heightDp = with(density) { (screenPx - topPx - margin * (1f - rise)).coerceAtLeast(0f).toDp() }
         Box(
             Modifier.fillMaxWidth().align(Alignment.TopCenter)
                 .offset { IntOffset(0, topPx.roundToInt()) }
@@ -259,10 +276,14 @@ fun IosSheet(
                     }
                 }
                 .testTag("sheet")
-                .padding(horizontal = 8.dp)
+                .padding(horizontal = sideInset)
                 .height(heightDp)
-                .clip(RoundedCornerShape(44.dp))
-                .background(containerColor)
+                // the pattern's anchor: the sheet's own frame, so its dots travel with it (LocalSheetPatternFrame)
+                .onPlaced { patternFrame.coords = it }
+                // Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md). The ground is drawn in the shape too, so its edge is anti-aliased; the clip trims the content
+                // and the theme pattern under it
+                .clip(RoundedCornerShape(corner))
+                .background(containerColor, RoundedCornerShape(corner))
                 .draggable(drag, Orientation.Vertical, enabled = visible, onDragStopped = { v -> settle(v) })
                 .nestedScroll(nested)
                 .consumeWindowInsets(WindowInsets.statusBars).consumeWindowInsets(WindowInsets.navigationBars),
@@ -270,16 +291,37 @@ fun IosSheet(
             Box(Modifier.fillMaxSize()) {
                 // read RAW here, before the consumption below reaches the content: that is the height a page must end above
                 val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-                CompositionLocalProvider(LocalSheetBottomInset provides navBottom) {
+                CompositionLocalProvider(LocalSheetBottomInset provides navBottom, LocalSheetPatternFrame provides patternFrame) {
                     // ONE inset, grabber or not: on iOS 26 a sheet's bar title sits ~27pt under its top edge either way. 18/6
                     // put the chats title 2dp low and every settings page's 10dp high (parity capture, 2026-10-05).
-                    Box(Modifier.fillMaxSize().padding(top = 16.dp)) { content() }
+                    Box(Modifier.fillMaxSize().padding(top = SHEET_CONTENT_TOP)) { content() }
                 }
-                if (grabber) Box(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).height(5.dp).fillMaxWidth(0.1f).clip(RoundedCornerShape(3.dp)).background(TeemoonColors.tertiaryLabel.copy(alpha = 0.5f)))
+                // the grabber as iOS 26 draws it, measured on the where sheet's still (iOS): ~57 x 3.5pt, its top 6pt under the
+                // sheet's edge; a fixed width, not a share of the sheet's (10% drew 39dp on a Pixel)
+                if (grabber) Box(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).height(GRABBER_H).width(GRABBER_W).clip(RoundedCornerShape(GRABBER_H / 2)).background(TeemoonColors.tertiaryLabel.copy(alpha = 0.5f)).testTag("sheet.grabber"))
             }
         }
     }
 }
+
+/** The sheet's side inset at its resting detent (none at the large detent): iOS 26's floating sheet. */
+internal val SHEET_SIDE_INSET = 8.dp
+internal val GRABBER_W = 57.dp
+internal val GRABBER_H = 3.5.dp
+
+/** The display's corner radius (Android 12+: the top-left rounded corner the window reports), else 52dp. */
+@Composable
+private fun screenCorner(): Dp {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val density = LocalDensity.current
+    // read each time, not remembered: the window's insets are null until the view is attached
+    val px = if (android.os.Build.VERSION.SDK_INT >= 31)
+        view.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius else null
+    return if (px != null && px > 0) with(density) { px.toDp() } else 52.dp
+}
+
+/** The content's inset under the sheet's top edge (a page's pattern fills it: [SheetPatternFrame.top]). */
+private val SHEET_CONTENT_TOP = 16.dp
 
 /** The sheet's settle spring: Compose's own medium-low stiffness, critically damped (no bounce). */
 /** Motion.spatial's stiffness: the fling cap above is worked out from it. */

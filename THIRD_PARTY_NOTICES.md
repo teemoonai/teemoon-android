@@ -59,7 +59,6 @@ license in its published artifact.
 | kotlinx.serialization, kotlinx.coroutines | Apache-2.0 |
 | LiteRT-LM (com.google.ai.edge.litertlm:litertlm-android) | Apache-2.0 |
 | secp256k1-kmp (fr.acinq.secp256k1) | Apache-2.0 |
-| Coil (io.coil-kt) | Apache-2.0 |
 | multiplatform-markdown-renderer (com.mikepenz) | Apache-2.0 |
 | Bouncy Castle (org.bouncycastle:bcprov-jdk18on) | MIT (notice below) |
 | dcap-qvl-android (com.phala) | MIT (notice below) |

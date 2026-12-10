@@ -30,11 +30,18 @@ known limits found since are in [`CHANGELOG.md`](CHANGELOG.md), and where Androi
 - DCAP cryptographic verification (`confidential/DcapService.kt`, `dcap-qvl-android`)
 - Sigstore/Rekor provenance checks on the enclave image (`confidential/ProvenanceVerifier.kt`)
 - NVIDIA Remote Attestation Service (NRAS) handling of GPU evidence (`confidential/NrasService.kt`)
-- E2EE: the X25519/XChaCha20-Poly1305 session (`confidential/E2EE.kt`), the binding of the
+- E2EE: near.ai's v4 envelope, the X25519/XChaCha20-Poly1305 seal of the whole request and the
+  reply opener (`confidential/E2EEV4.kt`, `confidential/E2EE.kt`), the binding of the
   encryption key to the model quote's `report_data`, and the separate binding of the
   response-signing address to the gateway/GPU quote (`confidential/TeeSignature.kt`)
+- the pin of near.ai's gateway: its TLS key bound by its quote, and the pinned connection the
+  sealed requests use (`confidential/GatewayTLS.kt`); the requests that carry the key outside
+  the pin are listed in [`CHANGELOG.md`](CHANGELOG.md)
 - the cleartext gate: nothing public is ever reached over plain HTTP
   (`providers/TeemoonHttp.kt`, `providers/Provider.kt`)
+- the gateway pin and its known limit: nine requests carry the near.ai API key to near.ai
+  hosts outside the pin, under the system's certificate checks alone; they are listed in
+  [`docs/ANDROID_NATIVE.md`](docs/ANDROID_NATIVE.md) under "What the gateway pin does not cover"
 
 Also in scope, and treated with the same severity as a code vulnerability: **the UI
 claiming more than the code actually verifies.** A trust tier or a checkmark that

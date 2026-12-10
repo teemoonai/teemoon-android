@@ -59,7 +59,33 @@ class FakeSseServer(private val lines: Int = 6, private val delayMs: Long = 4,
      * with a 206: the kill-and-resume journey (G2) needs a transfer it can interrupt and a host that resumes it.
      */
     private val rangedBytes: Int? = null,
+    /**
+     * Answer the chat's TITLE request (ChatTitleRequest: the same endpoint, the title prompt as its system message) with this
+     * text, streamed like a reply, instead of the paragraphs. Set, the title requests are told apart from the turns: they land
+     * in [titleRequests] and never in [bodies] or the completion counts, so a journey's turn arithmetic is unchanged by them.
+     * Null (every other suite): a title request is answered and counted as a turn, as before.
+     */
+    private val titleReply: String? = null,
+    /** With [titleReply]: silence before the title's first token — the window in which the request is out and unanswered. */
+    private val titleDelayMs: Long = 0,
+    /**
+     * Hold every turn's stream after this many chunks (words) until [releaseStream]: a reply caught mid-stream, for a screenshot
+     * of how it draws while it streams (SmokeTourTest). 0: never held. Titles are never held.
+     */
+    private val pauseAfterChunks: Int = 0,
 ) : AutoCloseable {
+    private val streamGate = java.util.concurrent.CountDownLatch(1)
+    /** A turn's stream is being held at [pauseAfterChunks]. */
+    @Volatile var streamHeld = false
+        private set
+    /** Lets every held stream go on (and no later one is held). */
+    fun releaseStream() { streamGate.countDown() }
+    /** One title request as it reached the wire: its path (`/v1/chat/completions`) and its body. Only with [titleReply]. */
+    data class TitleRequest(val path: String, val body: String)
+    /** Every title request, in order (only with [titleReply]). */
+    val titleRequests = CopyOnWriteArrayList<TitleRequest>()
+    /** The path of every completion that was a turn, in order: the title request must go where the turn went. */
+    val turnPaths = CopyOnWriteArrayList<String>()
     /** Every model request's Range header ("" when it had none), in order: the resume journey asserts the second one picks up. */
     val modelRanges = CopyOnWriteArrayList<String>()
     /** Ollama mode: what the server holds, what is loaded (warm), and how its delete and pull behave. Mutable mid-journey. */
@@ -74,6 +100,14 @@ class FakeSseServer(private val lines: Int = 6, private val delayMs: Long = 4,
     @Volatile var ollamaPullStepMs = 150L
     /** Every completion request's body, in order — the journeys that assert what reached the wire read it. */
     val bodies = CopyOnWriteArrayList<String>()
+    /**
+     * [bodies] without the chat's TITLE requests: the turns alone. Generated titles (4689062c, the maintainer via pm 2026-11-30, a
+     * setting that defaults on) send one request after the first completed reply, on the same endpoint; without
+     * [titleReply] this server answers and records it like a turn, so a journey that counts turns or reads the last
+     * body counted or read the title (UserJourneysTest, 1.2.0 cut: "re-sent the turn 2", "the system prompt did not
+     * reach the wire"). A real duplicate turn still counts here.
+     */
+    val turnBodies: List<String> get() = bodies.filterNot { it.contains(ai.teemoon.chat.ChatTitlePrompt.system) }
     private val completions = AtomicInteger(0)
     private val posts = AtomicInteger(0)
     /** Model-file requests (`…/resolve/…`) — the cellular journeys assert when the bytes are, and are not, fetched. */
@@ -168,7 +202,16 @@ class FakeSseServer(private val lines: Int = 6, private val delayMs: Long = 4,
             return
         }
         if (!requestLine.startsWith("POST")) { json(out, """{"error":"not found"}""", 404); return }
+        // the title request is told apart by its prompt (ChatTitlePrompt.system is its system message, and nothing else sends it)
+        if (titleReply != null && body.contains(ai.teemoon.chat.ChatTitlePrompt.system)) {
+            titleRequests += TitleRequest(path, body.toString())
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".toByteArray())
+            if (titleDelayMs > 0) Thread.sleep(titleDelayMs)
+            streamWords(out, titleReply)
+            return
+        }
         bodies += body.toString()
+        turnPaths += path
         val n = completions.incrementAndGet()
         if (n <= failFirst) { json(out, """{"error":{"message":"the fake server was told to fail","type":"server_error"}}""", failStatus ?: 500); return }
         if (failFirst == 0) failStatus?.let { json(out, """{"error":{"message":"the fake server was told to fail","type":"server_error"}}""", it); return }
@@ -179,7 +222,17 @@ class FakeSseServer(private val lines: Int = 6, private val delayMs: Long = 4,
         val text = if (toolRound && nth == 1) "Paragraph 0: looking that up. <tool_call>{\"name\": \"web_search\", \"arguments\": {\"query\": \"paris weather today\"}}</tool_call>" else replyText()
         if (firstTokenDelayMs > 0) Thread.sleep(firstTokenDelayMs)
         if (toolRound && nth >= 2 && followUpDelayMs > 0) Thread.sleep(followUpDelayMs)
-        for (word in text.split(" ")) {
+        streamWords(out, text, pauseAfter = pauseAfterChunks)
+    }
+
+    /** [text] word by word as OpenAI chunks, then a stop chunk and [DONE]. */
+    private fun streamWords(out: OutputStream, text: String, pauseAfter: Int = 0) {
+        for ((i, word) in text.split(" ").withIndex()) {
+            if (pauseAfter > 0 && i == pauseAfter && streamGate.count > 0) {
+                streamHeld = true
+                streamGate.await(120, java.util.concurrent.TimeUnit.SECONDS)
+                streamHeld = false
+            }
             val chunk = """{"id":"chatcmpl-fake","object":"chat.completion.chunk","model":"fake-model","choices":[{"index":0,"delta":{"content":${jsonString("$word ")}},"finish_reason":null}]}"""
             out.write("data: $chunk\n\n".toByteArray()); out.flush(); Thread.sleep(delayMs)
         }
@@ -224,7 +277,7 @@ class FakeSseServer(private val lines: Int = 6, private val delayMs: Long = 4,
         }
     }
 
-    override fun close() { running = false; runCatching { socket.close() } }
+    override fun close() { running = false; streamGate.countDown(); runCatching { socket.close() } }
 
     companion object {
         /** The ranged model file's byte at [i] — not constant, so a resume that lands at the wrong offset fails its checksum. */

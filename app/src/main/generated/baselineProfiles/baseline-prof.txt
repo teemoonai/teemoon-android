@@ -1649,9 +1649,6 @@ SPLai/teemoon/confidential/ConfidentialSession;->setModelLayerManifest(Ljava/lan
 SPLai/teemoon/confidential/ConfidentialSession;->setModelLayerVerification(Lai/teemoon/confidential/ModelLayerVerification;)V
 SPLai/teemoon/confidential/ConfidentialSession;->setNoConfidentialEndpoint(Z)V
 SPLai/teemoon/confidential/ConfidentialSession;->setTlsAttestation(Lai/teemoon/confidential/TlsAttestation;)V
-SPLai/teemoon/confidential/ConfidentialSession;->setUiTestPlantsPendingVerifier(Z)V
-SPLai/teemoon/confidential/ConfidentialSession;->setUiTestSeed(Lai/teemoon/confidential/ConfidentialSession$UiTestSeed;)V
-SPLai/teemoon/confidential/ConfidentialSession;->setUiTestSeededDegraded(Z)V
 SPLai/teemoon/confidential/ConfidentialSession;->setVerifiedResponseCount(I)V
 SPLai/teemoon/confidential/ConfidentialSession;->touch()V
 SPLai/teemoon/confidential/ConfidentialSession;->uiTestReset()V
@@ -1674,12 +1671,6 @@ Lai/teemoon/confidential/ConfidentialSession$Services$2;
 SPLai/teemoon/confidential/ConfidentialSession$Services$2;-><init>(Lkotlin/coroutines/Continuation;)V
 Lai/teemoon/confidential/ConfidentialSession$Services$3;
 SPLai/teemoon/confidential/ConfidentialSession$Services$3;-><init>(Lkotlin/coroutines/Continuation;)V
-Lai/teemoon/confidential/ConfidentialSession$UiTestSeed;
-SPLai/teemoon/confidential/ConfidentialSession$UiTestSeed;-><clinit>()V
-Lai/teemoon/confidential/ConfidentialSession$UiTestSeed$Companion;
-SPLai/teemoon/confidential/ConfidentialSession$UiTestSeed$Companion;-><init>()V
-SPLai/teemoon/confidential/ConfidentialSession$UiTestSeed$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-SPLai/teemoon/confidential/ConfidentialSession$UiTestSeed$Companion;->of(Ljava/lang/String;)Lai/teemoon/confidential/ConfidentialSession$UiTestSeed;
 Lai/teemoon/confidential/DcapQvlEngine;
 Lai/teemoon/confidential/DcapService;
 SPLai/teemoon/confidential/DcapService;-><init>(Lai/teemoon/confidential/CollateralProvider;Lai/teemoon/confidential/DcapQvlEngine;Lkotlin/jvm/functions/Function1;)V

@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The one-panel composer's spacing table (teemoon-ios docs/COMPOSER_PANEL.md @ 06c7e759; the maintainer 2026-11-12, "too
+ * The one-panel composer's spacing table (teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public); the maintainer 2026-11-12, "too
  * tight", other chat apps' composers as the reference): radius 30 with a hairline edge; the text 16 from the sides, 17
  * from the top and 17 down to the row; every row item 34 tall; 8 between items and 8 to the left, right and bottom
  * edges. Hit areas stay 48dp: Compose widens a smaller clickable's touch bounds to the minimum touch target on its own.

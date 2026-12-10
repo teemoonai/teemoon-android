@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.4 (the OpenRouterAdapter suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the OpenRouterAdapter suite).
 //        The payload is RECONSTRUCTED from the Swift assertions rather than copied from
 //        teemoonTests/Fixtures/openrouter_models.json — that fixture is not in the conformance
 //        kit, and the kit is the only vendoring path (conformance/VENDOR.md). Same precedent as
@@ -66,7 +66,7 @@ class OpenRouterAdapterTest {
     }
 
     /**
-     * anAliasRowNamesTheModelThatAnswers (OpenRouterModelCardTests @ v1.0.4, iOS 8682e08): OpenRouter lists alias rows
+     * anAliasRowNamesTheModelThatAnswers (OpenRouterModelCardTests (iOS v1.2.0), iOS): OpenRouter lists alias rows
      * ("~openai/gpt-sol-latest") and has no endpoints for them — a question about how one is served belongs to the
      * model it redirects to. The "~" is the alias marker, not part of the vendor's name.
      */

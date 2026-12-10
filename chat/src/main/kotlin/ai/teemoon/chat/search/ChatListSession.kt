@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatListSession.swift @ v1.0.1
+// ports: teemoon/Chat/Search/ChatListSession.swift (iOS v1.2.0)
 package ai.teemoon.chat.search
 
 /** The chat-list search box survives leaving the list; the app owns one instance (iOS: a shared singleton). */

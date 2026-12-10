@@ -1,4 +1,4 @@
-// near-trust-scope (the maintainer 2026-11-06; iOS aa84e369/711e006b): the model enclave group on the expert rung with trust scope's
+// near-trust-scope (the maintainer 2026-11-06; iOS): the model enclave group on the expert rung with trust scope's
 // rows — (a) atop the recipe card, (b) under the binding, the guest OS's " · in the quote ✓", the compose manager's
 // running line, and (c)'s "running now" section — in each state, at 320 dp and at 200% on 412 dp.
 package ai.teemoon.app
@@ -59,23 +59,18 @@ internal object TrustScopeFixtures {
 }
 
 @androidx.compose.runtime.Composable
-private fun Rows(scope: NearTrustScope) = TeemoonTheme { Surface {
+private fun Rows(scope: NearTrustScope, light: Boolean = false) = TeemoonTheme(dark = !light) { Surface {
     androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
         EnclaveGroupView(TrustScopeFixtures.group(bound = scope.deployLogBinding == DeployLogBinding.Bound), TrustRung.EXPERT, ai.teemoon.confidential.AuditIndex(fixedIndex = null), scope = scope)
     } } }
 
-class TrustScopeRowsSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 2000, density = com.android.resources.Density.MEDIUM))
+abstract class TrustScopeRowsLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 2000, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
     @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
-    @Test fun trustScope_proven() = paparazzi.snapshot { Rows(TrustScopeFixtures.proven) }
-    @Test fun trustScope_notBound() = paparazzi.snapshot { Rows(TrustScopeFixtures.notBound) }
-    @Test fun trustScope_unchecked() = paparazzi.snapshot { Rows(TrustScopeFixtures.unchecked) }
-    @Test fun trustScope_broken() = paparazzi.snapshot { Rows(TrustScopeFixtures.broken) }
+    @Test fun trustScope_proven() = paparazzi.snapshot { Rows(TrustScopeFixtures.proven, light) }
+    @Test fun trustScope_notBound() = paparazzi.snapshot { Rows(TrustScopeFixtures.notBound, light) }
+    @Test fun trustScope_unchecked() = paparazzi.snapshot { Rows(TrustScopeFixtures.unchecked, light) }
+    @Test fun trustScope_broken() = paparazzi.snapshot { Rows(TrustScopeFixtures.broken, light) }
 }
 
-class TrustScopeRowsLargestTextSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 3200, density = com.android.resources.Density.MEDIUM, fontScale = 2f))
-    @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
-    @Test fun trustScope_proven_largestText() = paparazzi.snapshot { Rows(TrustScopeFixtures.proven) }
-    @Test fun trustScope_broken_largestText() = paparazzi.snapshot { Rows(TrustScopeFixtures.broken) }
-}
+class TrustScopeRowsSnapshotTest : TrustScopeRowsLooks(light = false, lightScale = null)

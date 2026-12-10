@@ -10,10 +10,10 @@ package ai.teemoon.inference
 // output cap and thinking setting, and a history that is the kept transcript, turn for turn — so the model sees what
 // it would have seen. Anything else rebuilds as before: an edit, a regenerate, a trimmed history (which is also how a
 // filling window shows up: trimmedHistory drops turns and the history no longer matches), a thread switch, a changed
-// system prompt (since iOS 224ec87 {{datetime}} resolves to the DAY, so that is a new day, not a new minute). A backend
+// system prompt (since iOS {{datetime}} resolves to the DAY, so that is a new day, not a new minute). A backend
 // change or memory pressure closes the engine handle and its Conversation with it (LocalEngineCache).
 //
-// No tolerated difference any more (iOS 634908e): every user turn carries "\n\n[Sent at 4:07 PM]" on the wire, built
+// No tolerated difference any more (iOS): every user turn carries "\n\n[Sent at 4:07 PM]" on the wire, built
 // from THAT message's stored timestamp (ChatGeneration.timeNote), so the next seed spells an earlier question exactly
 // as it was sent. The kept transcript holds the user turn AS SENT, and equality is plain equality. Until 1.0.6 build 45
 // only the newest turn carried the minute and earlier ones were compared with the note stripped.
@@ -33,7 +33,7 @@ data class KeptConversation(
 
 object ConversationReuse {
     /**
-     * IMAGES.md §4b @ 00f72739: a request with any image, the question's or an earlier one, prefills everything and keeps
+     * IMAGES.md §4b (iOS v1.2.0): a request with any image, the question's or an earlier one, prefills everything and keeps
      * nothing — the kept transcript is text, so a conversation that saw an image is never the next turn's seed.
      */
     fun reusable(requestImages: Int): Boolean = requestImages == 0

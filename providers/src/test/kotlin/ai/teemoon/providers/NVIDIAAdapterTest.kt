@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.4 (the NVIDIAAdapter suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the NVIDIAAdapter suite).
 //        Payload reconstructed from the Swift assertions — nvidia_models.json is not in the
 //        conformance kit, which is the only vendoring path (conformance/VENDOR.md).
 package ai.teemoon.providers

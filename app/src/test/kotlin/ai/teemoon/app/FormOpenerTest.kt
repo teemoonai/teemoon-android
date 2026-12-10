@@ -35,6 +35,17 @@ class FormOpenerTest {
         assertNull(FormOpener.fromCloudKeyPicker(firstRunPush = true))
     }
 
+    /**
+     * Proof clip, 2026-11-28: "no api key" › "add a key" opened the Where sheet, and the key form's save landed there. iOS
+     * presents the active setup's form over the chat (ChatView "add a key": keylessProviderToEdit), so save and cancel
+     * return to the chat, with nothing under the form but the chat itself.
+     */
+    @Test fun aKeyFormTheChatOpenedReturnsToTheChat() {
+        val chat = Route.Chat("t")
+        assertEquals(chat, FormOpener.parent(chat))
+        assertNull(FormOpener.sheetA(Route.EditPlace("p"), chat))
+    }
+
     @Test fun trustAndWhereKeepTheirParents() {
         assertEquals(Route.Trust, FormOpener.parent(Route.Trust))
         // a form Where opened has no opener recorded: Where, as before

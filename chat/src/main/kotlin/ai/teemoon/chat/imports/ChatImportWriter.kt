@@ -1,7 +1,9 @@
-// ports: teemoon/Chat/Import/ChatImportWriter.swift @ 672a7ee, with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.2.0; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.AttachmentEntity
+import ai.teemoon.chat.ChatTitleSource
+import ai.teemoon.chat.ChatTitleTrigger
 import ai.teemoon.chat.ChatRepository
 import ai.teemoon.chat.MessageEntity
 import ai.teemoon.chat.ThreadEntity
@@ -59,7 +61,7 @@ class ChatImportWriter(
     /** Images (IMAGES.md §3); null: every image is a placeholder line, as before 1.1.0's images. */
     private val images: ImageIngest? = null,
     /**
-     * Count what would be written and write nothing: the import page's confirm step (iOS cdea210c). Images are still
+     * Count what would be written and write nothing: the import page's confirm step (iOS). Images are still
      * decoded, so the count is the import's, and each decoded file is dropped at once.
      */
     private val dryRun: Boolean = false,
@@ -142,7 +144,11 @@ class ChatImportWriter(
         val first = messages.firstOrNull { it.role == "user" } ?: messages.first()
         val title = chat.title ?: ChatRepository.titleFrom(first.content)
             ?: attachments.count { it.messageId == first.id }.takeIf { it > 0 }?.let(ChatRepository::imagesTitle)
-        val thread = ThreadEntity(id = threadId, title = title, timestamp = last)
+        // iOS: a title with text is marked imported, so a generated title never overwrites it (docs/CHAT_TITLES.md).
+        // Android also marks the title its own rule derived (the first user message, "n images") — it is stored here as the
+        // chat's title, and with no source it would read as imported anyway (ChatTitleWrite.effectiveSource).
+        val thread = ThreadEntity(id = threadId, title = title, timestamp = last,
+            titleSource = if (ChatTitleTrigger.hasText(title)) ChatTitleSource.IMPORTED.raw else null)
         if (dryRun) {
             counted += threadId
             files.forEach { it.pending.delete() }

@@ -1,4 +1,4 @@
-// ports: teemoonTests/SSEParserTests.swift @ v1.0.1 (event/delta cases)
+// ports: teemoonTests/SSEParserTests.swift (iOS v1.2.0; event/delta cases)
 package ai.teemoon.inference
 
 import java.time.Instant

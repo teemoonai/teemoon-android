@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConfidentialLanguageModelTests.swift @ v1.0.1 (plainStreaming_accumulatesContent,
+// ports: teemoonTests/ConfidentialLanguageModelTests.swift (iOS v1.2.0; plainStreaming_accumulatesContent,
 //        toolRound_executesAndChainsFollowUp, nonStreamingJSONResponse_isHandled, httpError_drainsBodyIntoLLMError).
 //        The two E2EE cases — the sealed round trip and a decrypt failure failing the stream — were ported earlier as
 //        OpenAiTransportE2EETest's sealedRoundTrip_… and decryptFailure_failsTheStream_neverRendersCiphertext.

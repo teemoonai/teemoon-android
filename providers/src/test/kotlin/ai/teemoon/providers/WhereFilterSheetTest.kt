@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e @ f04a55d2 — the where sheet's filtered state built from real setups: the kit
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.2.0) — the where sheet's filtered state built from real setups: the kit
 // (WhereFilterKitTest) holds the rules over abstract rows; this holds the mapping from providers, presets, keys and
 // saved lists onto them, which is where the sheet's numbers come from.
 package ai.teemoon.providers

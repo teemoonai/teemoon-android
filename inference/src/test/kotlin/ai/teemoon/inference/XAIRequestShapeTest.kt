@@ -1,4 +1,4 @@
-// ports: teemoonTests/XAIRequestShapeTests.swift @ 94b8500
+// ports: teemoonTests/XAIRequestShapeTests.swift (iOS v1.2.0)
 //
 // the maintainer, 2026-10-19: Grok must never search server-side — xAI's search is a plaintext exfiltration path we cannot
 // audit; web search is Brave, run by the app. So an xAI request carries no `search_parameters`, no xAI server tools,

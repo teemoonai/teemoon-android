@@ -1,4 +1,4 @@
-// IMAGES.md §1 (iOS b2c2ea2): Android keeps an attachment's bytes as a FILE beside the store, where iOS uses SwiftData's
+// IMAGES.md §1 (iOS): Android keeps an attachment's bytes as a FILE beside the store, where iOS uses SwiftData's
 // external storage. Room's transaction covers rows, not files, so the order is what keeps them in step: a file is
 // written under pending/, the rows commit, then it is moved into place; a sweep removes any file no row names.
 package ai.teemoon.chat

@@ -2,8 +2,10 @@
 // GenerationEngine: one model per provider, two short prompts, once each — a baseline, not a sweep (the maintainer: "dont waste
 // any tokens"). Skipped unless asked for:
 //   TEEMOON_BASELINE_OLLAMA=gemma4:e4b      the Mac's Ollama (the "home" path); keyless, local, the web tool keyless too
-//   TEEMOON_BASELINE_CLOUD=1                the BYOK clouds and near.ai, keys from the host's ~/.<NAME>_API_KEY files,
-//                                           web search through the real Brave LLM Context API (~/.BRAVE_API_KEY)
+//   TEEMOON_BASELINE_CLOUD=1                the BYOK clouds and near.ai, keys from the host's ~/.<NAME>_API_KEY files;
+//                                           also needs TEEMOON_LIVE=1, as every real-key path does (docs/CI.md "Real keys")
+//   TEEMOON_LIVE_BRAVE=1                    web search through the real Brave LLM Context API (~/.BRAVE_API_KEY);
+//                                           without it the web tool rides keyless and Brave is never called
 //   ./gradlew :inference:testDebugUnitTest --tests '*PhaseBaselineLiveTest*' -i | grep baseline
 // near.ai here is a PLAIN request to the gateway: the attestation gate and E2EE are app-side and not in this number.
 package ai.teemoon.inference
@@ -39,7 +41,8 @@ class PhaseBaselineLiveTest {
 
     @Test fun cloudPhases() = runBlocking {
         assumeTrue("set TEEMOON_BASELINE_CLOUD to run", System.getenv("TEEMOON_BASELINE_CLOUD") != null)
-        val brave = hostKey("BRAVE").orEmpty()
+        assumeTrue("real host keys: set TEEMOON_LIVE=1 as well", System.getenv("TEEMOON_LIVE") == "1")
+        val brave = if (System.getenv("TEEMOON_LIVE_BRAVE") == "1") hostKey("BRAVE").orEmpty() else ""
         listOf(
             Triple("fireworks", "https://api.fireworks.ai/inference/v1/chat/completions", "accounts/fireworks/models/glm-5p3-flash") to "FIREWORKS",
             Triple("openrouter", "https://openrouter.ai/api/v1/chat/completions", "z-ai/glm-5.3-flash") to "OPENROUTER",
@@ -61,6 +64,7 @@ class PhaseBaselineLiveTest {
     @Test fun deltaCadence() = runBlocking {
         val cloud = System.getenv("TEEMOON_BASELINE_CADENCE") != null; val ollama = System.getenv("TEEMOON_BASELINE_OLLAMA").orEmpty()
         assumeTrue("set TEEMOON_BASELINE_CADENCE or TEEMOON_BASELINE_OLLAMA to run", cloud || ollama.isNotEmpty())
+        assumeTrue("TEEMOON_BASELINE_CADENCE uses real host keys: set TEEMOON_LIVE=1 as well", !cloud || System.getenv("TEEMOON_LIVE") == "1")
         val only = System.getenv("TEEMOON_CADENCE_ONLY")?.split(",")   // e.g. fireworks,near.ai; TEEMOON_CADENCE_MAX the token cap
         val runs = buildList {
             if (cloud) {
@@ -93,7 +97,7 @@ class PhaseBaselineLiveTest {
     /**
      * The {{datetime}} fix, measured once (TEEMOON_BASELINE_CACHE=<fireworks model>): two turns of one chat a minute
      * apart. BEFORE, the system prompt carries the minute ("… 2026 at 9:01 AM" then "9:02 AM"); AFTER, it carries the
-     * day and the minute rides on the user turn (iOS 224ec87). The second turn's cache share is the number.
+     * day and the minute rides on the user turn (iOS). The second turn's cache share is the number.
      *
      * MEASURED 2026-10-19 (deepseek-v4p1-flash-1017, ~1.4k-token prompt): 0% both before AND after. Not the resolver:
      * Fireworks' prefix cache is per replica. With curl, an identical request cached 1246 of 1375 on repeats, but a NEW
@@ -122,7 +126,7 @@ class PhaseBaselineLiveTest {
             listOf("after", day, day, "\n\n[Current local time: 9:01 AM]", "\n\n[Current local time: 9:02 AM]"),
         )) {
             val salt = "${label}-${System.nanoTime()}"
-            affinity = SessionAffinity.id(salt)   // as the app sends it since iOS 68aebea: one random id per chat   // a fresh chat each run, so a cache from a previous run cannot answer turn 1
+            affinity = SessionAffinity.id(salt)   // as the app sends it since iOS: one random id per chat   // a fresh chat each run, so a cache from a previous run cannot answer turn 1
             val q1 = "Chat $salt. Is 7 odd?"
             val first = turn(sys1, emptyList(), q1 + note1)
             val second = turn(sys2, listOf(WireMessage("user", q1), WireMessage("assistant", "Yes.")), "And 8?" + note2)

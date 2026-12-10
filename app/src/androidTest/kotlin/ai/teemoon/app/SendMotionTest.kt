@@ -10,8 +10,6 @@ package ai.teemoon.app
 
 import android.content.ClipData
 import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -84,18 +82,24 @@ class SendMotionTest {
         compose.onAllNodesWithTag("chat.whereChip")[0].performClick()
         until(20_000, "the where sheet never opened") { compose.onAllNodes(androidx.compose.ui.test.hasText("ready now")).fetchSemanticsNodes().isNotEmpty() }
         pump(3_000)
-        inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        // the sheet's own xmark, not a system back: a test never presses back on a phone (StayInApp)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("close")).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
         until(20_000, "the where sheet never closed") { compose.onAllNodes(androidx.compose.ui.test.hasText("ready now")).fetchSemanticsNodes().isEmpty() }
         pump(1_000)
     }
 
-    /** A real 600×400 PNG in the app's own files, offered as the clipboard's image (no MediaStore, nothing of the phone's). */
+    /**
+     * A real 600×400 PNG in the app's own files, offered as the clipboard's image (no MediaStore, nothing of the phone's).
+     * Put there through Clipboard.copy, as the image viewer's "copy" does: since the paste gate (170ebae4, 766d0693) a paste
+     * reads teemoon's own provider only for a URI teemoon itself copied, and a clip set behind its back is the
+     * "this image couldn't be read" tile.
+     */
     private fun pastePhoto() {
         val f = File(ctx.filesDir, "attachments").apply { mkdirs() }.let { File(it, "send-motion.png") }
         val bmp = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(Color.rgb(230, 120, 40)) }
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-        inst.runOnMainSync { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData(ClipDescription("photo", arrayOf("image/png")), ClipData.Item(uri))) }
+        inst.runOnMainSync { Clipboard.copy(ctx, ClipData(ClipDescription("photo", arrayOf("image/png")), ClipData.Item(uri))) }
         compose.onAllNodesWithTag("chat.composer")[0].performSemanticsAction(SemanticsActions.PasteText)
         until(20_000, "the photo never reached the strip") { shown("chat.image.remove").isNotEmpty() }
         pump(800)   // the strip's arrival spring

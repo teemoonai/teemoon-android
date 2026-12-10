@@ -4,7 +4,7 @@ key through the settings screen (exercises the Android Keystore cipher), force-s
 and relaunch to prove the key persists, then stream one turn from the fake SSE server.
 
     python3 ../teemoon-ios/tools/fake_sse_server.py --delay 0.006 &
-    $ANDROID_SDK/emulator/emulator -avd teemoon -no-window -no-audio -no-boot-anim &
+    tools/avd_boot.sh     # boots the teemoon AVD and clears any app a live run left holding a real key
     ./gradlew :app:assembleDebug && python3 tools/smoke_emulator.py
 
 Exits non-zero on the first failed check. Drives the UI by label through
@@ -14,8 +14,11 @@ import os, re, subprocess, sys, time
 
 # `--near`: after the fake-server smoke, add near.ai with NEAR_AI_API_KEY from the
 # environment, wait for the trust chip to read "end-to-end encrypted", send one
-# sealed turn and expect a decrypted reply. Costs one tiny request.
+# sealed turn and expect a decrypted reply. Costs one tiny request. A real key, so it also needs TEEMOON_LIVE=1
+# (2026-12-02, docs/CI.md "Real keys").
 NEAR = "--near" in sys.argv
+if NEAR and os.environ.get("TEEMOON_LIVE") != "1":
+    sys.exit("refusing --near: it types a REAL near.ai key into the app and sends with it; set TEEMOON_LIVE=1 to mean it")
 
 APK = "app/build/outputs/apk/debug/app-debug.apk"
 ACTIVITY = "ai.teemoon/ai.teemoon.app.MainActivity"

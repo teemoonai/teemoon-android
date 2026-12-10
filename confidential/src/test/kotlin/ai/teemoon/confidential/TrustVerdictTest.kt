@@ -1,7 +1,7 @@
-// ports: teemoonTests/TrustVerdictTests.swift @ 86be40f6 (theQuantFollowsTheModelsEnclaveKey)
-// ports: teemoonTests/TrustVerdictTests.swift @ v1.0.4, @ 8bfe33cb (trust-leaks-wording: leaksReviewQualifiesTheHero,
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.0; theQuantFollowsTheModelsEnclaveKey)
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.0), (trust-leaks-wording: leaksReviewQualifiesTheHero,
 //        theReadingClaimNeedsAReviewedBuild, aReviewedLeakOutranksAnUnpublishedImage)
-//        teemoonTests/AuditIndexTests.swift @ v1.0.4 (everydayRollupWorstClassWins only)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.2.0; everydayRollupWorstClassWins only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AuditVerdictClass.COMPROMISABLE
@@ -54,18 +54,23 @@ class TrustVerdictTest {
         assertEquals("audits never gate", TrustSendPolicy.ALLOW, bare.sendPolicy)
     }
 
-    /** Rows 1 and 2: the enclave-key tail only when reviewed; otherwise the tail drops and line A shows. */
-    @Test fun theReadingClaimNeedsAReviewedBuild() {
-        for (state in listOf(null, EverydayAuditState.INCOMPLETE, EverydayAuditState.REVIEWED_WITH_CAVEAT)) {
-            val v = TrustVerdict.make(input { copy(auditState = state) })
-            assertEquals("$state", "encrypted to glm-5.2", v.heroTitle)
-            assertEquals(AuditedSealText.NOT_REVIEWED, v.heroSubtitle)
-            assertEquals("row 5: the chip is unchanged", "end-to-end encrypted", v.chipCaption)
+    /**
+     * 1.1.2 (iOS, TrustVerdictTests.theHeadlineReadsOnlyAWarningReview): the headline speaks for hardware and key only. A
+     * COMPROMISABLE review keeps today's warning (owner, 2026-11-24); a missing or incomplete review and an unchecked code check no
+     * longer change the headline.
+     */
+    @Test fun theHeadlineReadsOnlyAWarningReview() {
+        val caveat = TrustVerdict.make(input { copy(auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT) })
+        assertEquals("encrypted to glm-5.2", caveat.heroTitle)
+        // COMPROMISABLE (iOS reviewedWithCaveat) names the review's finding, not "not everything … reviewed"; approved by the maintainer 2026-11-26 ("All ok", android session)
+        assertEquals("sealed to the model's hardware on the way in. teemoon's review found code inside that could expose it — see below.", caveat.heroSubtitle)
+        assertEquals("row 5: the chip is unchanged", "end-to-end encrypted", caveat.chipCaption)
+        val reviewed = TrustVerdict.make(input())
+        for (v in listOf(reviewed, TrustVerdict.make(input { copy(auditState = null) }), TrustVerdict.make(input { copy(auditState = EverydayAuditState.INCOMPLETE) }),
+                TrustVerdict.make(input { copy(provenanceUnchecked = true) }))) {
+            assertEquals(reviewed.heroTitle, v.heroTitle)
+            assertEquals("sealed to glm-5.2's enclave key. near.ai's key service decides which secure enclaves hold it.", v.heroSubtitle)
         }
-        assertEquals("sealed to glm-5.2's enclave key. near.ai's key service decides which secure enclaves hold it.", TrustVerdict.make(input()).heroSubtitle)
-        val unchecked = TrustVerdict.make(input { copy(provenanceUnchecked = true) })
-        assertEquals("encrypted to glm-5.2", unchecked.heroTitle)
-        assertEquals(PROVENANCE_UNCHECKED_HEADER, unchecked.heroSubtitle)
     }
 
     @Test fun hardFailureBlocksSending() {
@@ -98,27 +103,6 @@ class TrustVerdictTest {
         assertEquals("a reply didn’t check out", v.chipCaption)
         assertEquals(TrustSendPolicy.ALLOW, v.sendPolicy)
         assertEquals("one reply didn't check out", v.heroTitle)
-    }
-
-    /**
-     * GLM-5.3 flash, 2026-09-12: the sheet opened on "but its logs copy what you type" (a reviewed leak) and flipped to
-     * "one image unpublished" the moment provenance landed — the weaker line hid the stronger one.
-     */
-    @Test fun aReviewedLeakOutranksAnUnpublishedImage() {
-        val v = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS, unpublishedButSealed = true, leaksExposure = "x.") })
-        assertEquals("encrypted to glm-5.2", v.heroTitle)
-        assertTrue(v.heroSubtitle.endsWith("found: x."))
-    }
-
-    @Test fun unpublishedButSealedDoesNotSayUnencrypted() {
-        val v = TrustVerdict.make(input {
-            copy(attestationState = AttestationState.DEGRADED, requiresConfirmation = false, unpublishedButSealed = true)
-        })
-        assertEquals(TrustSendPolicy.ALLOW, v.sendPolicy)
-        assertEquals(TrustChipMode.SOFT_DEGRADE, v.chipMode)
-        assertEquals("encrypted — image unpublished", v.chipCaption)
-        assertEquals("encrypted to glm-5.2 — one image unpublished", v.heroTitle)
-        assertFalse(v.chipCaption.contains("not end-to-end encrypted"))
     }
 
     @Test fun onDeviceChipIsNotSilent() {
@@ -167,6 +151,26 @@ class TrustVerdictTest {
         assertEquals("checking each reply's signature", signed.title)
     }
 
+    /**
+     * 1.1.2 device review (Pixel, 81c12253, shot 02): near.ai unreachable, no record. The sheet said "could not verify" while the
+     * sealed step still spun "sealing this chat to … / locking it to …'s enclave key…". A fetch that ended has nothing in flight:
+     * the step is the soft couldn't-check (ALERT), in the expert chain's own approved words for a missing key (TrustChain.expert).
+     */
+    @Test fun aFailedFetchNeverLeavesTheSealedStepSpinning() {
+        val v = TrustVerdict.make(input {
+            copy(attestationState = AttestationState.DEGRADED, requiresConfirmation = true, e2eeKeyBound = null, provenanceState = null,
+                hasSigningAddress = false, auditState = null, e2eeDegradedReason = "couldn't reach the attestation server.")
+        })
+        val sealed = v.everydayLadder.first { it.id == "sealed" }
+        assertEquals(TrustClaim.Status.ALERT, sealed.status)
+        assertEquals("couldn't lock this chat", sealed.title)
+        assertEquals("glm-5.2's key wasn't available, so nothing was sealed to it.", sealed.detail)
+        assertFalse("nothing in the ladder is still checking", v.everydayLadder.any { it.status == TrustClaim.Status.PENDING })
+        // still verifying: the step is in progress, as before
+        val verifying = TrustVerdict.make(input { copy(attestationState = AttestationState.VERIFYING, e2eeKeyBound = null) })
+        assertEquals(TrustClaim.Status.PENDING, verifying.everydayClaims.first { it.id == "sealed" }.status)
+    }
+
     @Test fun selfHostedAndPlainCloudChips() {
         val self = TrustVerdict.make(input { copy(attestationState = AttestationState.NONE, isSelfHosted = true) })
         assertEquals(TrustChipMode.SELF_HOSTED, self.chipMode)
@@ -195,7 +199,7 @@ class TrustVerdictTest {
         assertEquals("encrypted to glm-5.2's enclave key · fp8", q.heroTitle)
     }
 
-    /** iOS 86be40f6 (the maintainer 2026-11-20): the quant follows the model's enclave key ("GLM-5.1 · AWQ's enclave key" read as the quant's key). */
+    /** iOS (the maintainer 2026-11-20): the quant follows the model's enclave key ("GLM-5.1 · AWQ's enclave key" read as the quant's key). */
     @Test fun theQuantFollowsTheModelsEnclaveKey() {
         fun make(mutate: TrustVerdict.Input.() -> TrustVerdict.Input) = TrustVerdict.make(input { copy(modelName = "GLM-5.1").mutate() })
         assertEquals("encrypted to GLM-5.1's enclave key · AWQ", make { copy(quant = "AWQ") }.heroTitle)
@@ -206,9 +210,10 @@ class TrustVerdictTest {
             assertEquals("sealed to GLM-5.1's enclave key. near.ai's key service decides which secure enclaves hold it.", v.heroSubtitle)
             assertEquals("sealed to GLM-5.1's enclave key", v.everydayClaims.first { it.id == "sealed" }.title)
         }
-        // No enclave-key tail: the quant stays beside the model.
-        assertEquals("encrypted to GLM-5.1 · AWQ", make { copy(quant = "AWQ", auditState = null) }.heroTitle)
-        assertEquals("encrypted to GLM-5.1 · AWQ — one image unpublished", make { copy(quant = "AWQ", unpublishedButSealed = true) }.heroTitle)
+        // 1.1.2: the headline speaks for hardware and key only, so an unreviewed build keeps the enclave-key title.
+        assertEquals("encrypted to GLM-5.1's enclave key · AWQ", make { copy(quant = "AWQ", auditState = null) }.heroTitle)
+        // A COMPROMISABLE review keeps today's warning: no enclave-key tail.
+        assertEquals("encrypted to GLM-5.1 · AWQ", make { copy(quant = "AWQ", auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT) }.heroTitle)
     }
 
     @Test fun failedClaimsCarryTheirDetail() {

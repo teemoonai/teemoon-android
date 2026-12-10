@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/Adapters/FireworksAdapter.swift @ v1.0.4 (buildModels, listModels,
+// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.2.0; buildModels, listModels,
 //        control-plane paging, generic-probe fallback)
-// ports: teemoon/Providers/Provider+Presets.swift @ 5b40a389 (fireworksPrices — iOS release-1.0.6's table: 54617ce's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; fireworksPrices, 1.2.0 refresh; before it 5b40a389 — iOS release-1.0.6's table: 54617ce's
 //        serverless refresh, cddc5e6's 1.0.6 prices)
 package ai.teemoon.providers
 
@@ -154,8 +154,8 @@ object FireworksAdapter {
                 contextWindow = ModelCatalog.contextLabel(r.contextLength),
                 capabilities = caps.toCapabilitySet(),
                 isNew = ModelCatalog.isNew(parseIso8601(r.createTime), nowMs),
-                created = parseIso8601(r.createTime)?.let { Instant.ofEpochMilli(it) },   // iOS c3fb76d: "newest" sorts on it
-                // Every Fireworks serverless row is a published open-weight model (iOS 2d76b10): without this the
+                created = parseIso8601(r.createTime)?.let { Instant.ofEpochMilli(it) },   // iOS: "newest" sorts on it
+                // Every Fireworks serverless row is a published open-weight model (iOS): without this the
                 // preset's "strongest open-weight" default found no open rows and took the first, and the browser's
                 // open-weights filter hid every Fireworks model.
                 openWeights = true,
@@ -220,21 +220,29 @@ object FireworksAdapter {
     }
 
     // Fireworks deprecated inkling, nemotron-lightning-3p5-30b-a3b, nemotron-3-ultra-nvfp4 and gpt-oss-120b on 2026-11-07
-    // (iOS 5b40a389). Seven rows left serverless 2026-10-15 and are not here (iOS 54617ce): deepseek-v4-flash-0731,
+    // (iOS). Seven rows left serverless 2026-10-15 and are not here (iOS): deepseek-v4-flash-0731,
     // deepseek-v4-flash-vision-exp, deepseek-v4-pro-0813, glm-5p2, kimi-k2p6, kimi-k2p7-code, muse-glimmer-30b. A model
     // with no row lists blank rather than borrowing a twin's number.
     val fireworksPrices = mapOf(
         "accounts/fireworks/models/kimi-k3" to "$3.00/$15.00",
         "accounts/fireworks/models/ember-1" to "$3.00/$15.00",   // live and priced on the page since iOS's table was cut (2026-10-02)
         "accounts/fireworks/models/deepseek-v4p1-flash" to "$0.30/$1.20",   // docs.fireworks.ai/serverless/pricing, 2026-10-02 (was $0.22/$0.66)
-        "accounts/fireworks/models/deepseek-v4p1-flash-1017" to "$0.30/$1.20",   // iOS cddc5e6 (1.0.6 price refresh)
-        "accounts/fireworks/models/muse-spark-open" to "$1.25/$4.25",            // iOS cddc5e6
+        "accounts/fireworks/models/deepseek-v4p1-flash-1017" to "$0.30/$1.20",   // iOS (1.0.6 price refresh)
+        "accounts/fireworks/models/muse-spark-open" to "$1.25/$4.25",            // iOS
         "accounts/fireworks/models/glm-5p3" to "$1.40/$4.40",
         "accounts/fireworks/models/glm-5p3-flash" to "$0.15/$0.50",
         "accounts/fireworks/models/qwen3p8-max" to "$2.00/$6.00",
         "accounts/fireworks/models/minimax-m3" to "$0.30/$1.20",
-        "accounts/fireworks/models/minimax-m3p1-flash" to "$0.15/$0.60",   // iOS 5b40a389 (1.1.0 price refresh)
-        "accounts/fireworks/models/kimi-k3p1-pro" to "$2.00/$10.00",          // iOS 5b40a389
+        "accounts/fireworks/models/minimax-m3p1-flash" to "$0.15/$0.60",   // iOS (1.1.0 price refresh)
+        "accounts/fireworks/models/kimi-k3p1-pro" to "$2.00/$10.00",          // iOS
+        // iOS (1.2.0 price refresh, re-read 2026-12-09; the maintainer via pm: "Fireworks pricing is old"): the eleven rows above
+        // unchanged, four new (iOS dropped rune again: an input-only decision model that never writes output, and no
+        // live record field tells it apart from a chat model, so it lists blank, not chat-priced). Still no row: rune; qwen3p8-2p4t-a95b (unpublished); nemotron-3-ultra-nvfp4 and nemotron-lightning-3p5-30b-a3b
+        // (past their 2026-11-07 deprecation, listed as retired). FireworksPriceParityTest holds the table to iOS's.
+        "accounts/fireworks/models/qwen4-max" to "$1.50/$4.50",
+        "accounts/fireworks/models/inkling-2-small" to "$0.30/$1.00",
+        "accounts/fireworks/models/inkling-2-mini" to "$0.15/$0.50",
+        "accounts/fireworks/models/hy4-flash" to "$0.07/$0.281",
     )
 
     @Serializable

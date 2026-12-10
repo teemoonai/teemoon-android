@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/EnclaveGrouping.swift @ v1.0.4
-// ports: teemoon/Confidential/EnclaveGrouping.swift @ v1.0.4 (unverifiedEntry: one attestation-api link per repo asked)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.2.0)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.2.0; unverifiedEntry: one attestation-api link per repo asked)
 package ai.teemoon.confidential
 
 /**
@@ -21,8 +21,40 @@ class EnclaveGrouping(
     val exposure: PlaintextExposure
         get() = PlaintextExposure.analyze(modelLayerManifest, attestation?.gpuNodeComposeManifest)
 
-    /** Model enclave first (primary — key bound + plaintext), then gateway. Empty when there's no provenance data yet. */
-    fun groups(): List<EnclaveGroup> {
+    /**
+     * Model enclave first (primary — key bound + plaintext), then gateway. Empty when there's no provenance data yet.
+     *
+     * Kept for the inputs it was built from (android-only, the send glide 2026-12-07): the trust snapshot builds it twice on every
+     * change of the session (the node audit and the expert sections), on the main thread. Every input is immutable and matched by
+     * identity — the record, the provenance verdict, the model layer's text, its verification, the flags — and the audit index by
+     * its object and revision, so a loaded index re-groups. The groups are read, never written, by their callers.
+     */
+    fun groups(): List<EnclaveGroup> =
+        groupsMemo.get(GroupsKey(attestation, imageProvenance, modelLayerManifest, modelLayerVerification, audit, audit.revision.value, actionLogBound, hardwarePending)) { computeGroups() }
+
+    /**
+     * The parses [groups] reads, run ahead: the session runs this off the main thread as a record or a model layer lands
+     * (ConfidentialSession, the send glide 2026-12-07), so the snapshot's grouping on the main thread finds every text parse kept
+     * ([TextMemo]). The same calls with the same arguments as [group] makes.
+     */
+    fun warmParses() {
+        val inner = modelLayerManifest
+        val x = exposure
+        if (inner != null) {
+            ProvenanceParsing.hasInEnclaveEngineBuild(inner); ProvenanceParsing.dockerfileBaseImage(inner); ProvenanceParsing.tagPinnedImageRefs(inner)
+            for (t in x.touchers) MeasuredConfig.forRole(t.role, inner, if (t.role == PlaintextExposure.Role.MODEL_SERVER) modelComposeYamlLink() else null)
+        }
+        attestation?.gpuNodeComposeManifest?.let { MeasuredConfig.allowedEnvsCaption(it) }
+    }
+
+    internal class GroupsKey(val att: AttestationRecord?, val prov: ManifestProvenance?, val layer: String?, val layerVerification: ModelLayerVerification?,
+                            val audit: AuditIndex, val revision: Int, val bound: Boolean, val pending: Boolean) {
+        override fun equals(other: Any?) = other is GroupsKey && att === other.att && prov === other.prov && layer === other.layer &&
+            layerVerification == other.layerVerification && audit === other.audit && revision == other.revision && bound == other.bound && pending == other.pending
+        override fun hashCode() = System.identityHashCode(att)
+    }
+
+    private fun computeGroups(): List<EnclaveGroup> {
         val (verified, thirdParty) = provenanceLists
         val failures = provenanceFailures
         if (verified.isEmpty() && failures.isEmpty() && attestation?.gpuNodeComposeHash == null) return emptyList()
@@ -168,7 +200,8 @@ class EnclaveGrouping(
     fun modelComposeYamlLink(): RunLink? {
         val path = attestation?.modelComposePath ?: return null
         val commit = attestation.modelComposeCommit ?: return null
-        return RunLink("yaml @ ${commit.take(7)}", "https://github.com/$MODEL_COMPOSE_REPO/blob/$commit/$path")
+        val url = ComposeFiles.blobUrl(commit, path) ?: return null   // 1.1.1 audit B15: only a plain commit and path become a link
+        return RunLink("yaml @ ${commit.take(7)}", url)
     }
 
     fun localEngineEntry(): ImageEntry? {
@@ -178,11 +211,11 @@ class EnclaveGrouping(
         if (!ProvenanceParsing.hasInEnclaveEngineBuild(inner)) return null
         val base = ProvenanceParsing.dockerfileBaseImage(inner)
         val name = base?.image ?: (path.split('/').lastOrNull { it.isNotEmpty() } ?: path)
-        val composeURL = "https://github.com/$MODEL_COMPOSE_REPO/blob/$commit/$path"
+        val composeURL = ComposeFiles.blobUrl(commit, path)   // 1.1.1 audit B15: null — the row stays, unlinked
         val versionLabel = attestation.modelComposeTag?.let { "$it → ${commit.take(7)}" } ?: commit.take(7)
         val links = ArrayList<RunLink>()
         base?.let { b -> audit.imageSourceLink(b.image, b.digest)?.let { links.add(RunLink(it.title, it.url)) } }
-        links.add(RunLink("$versionLabel · patch", composeURL))
+        composeURL?.let { links.add(RunLink("$versionLabel · patch", it)) }
         val auditURL = base?.let { audit.imageAuditURL(it.image, it.digest) }
         val note = if (base != null)
             "the running engine — this base image built in-enclave with the compose's visible patch (the yaml above). No registry digest of its own; its source is the base at the pinned commit plus that patch."
@@ -197,6 +230,11 @@ class EnclaveGrouping(
         auditURL = audit.osAuditURL(osHash))
 
     companion object {
+        /** The last few groupings by their inputs ([groups]): the node audit and the expert sections ask with different flags. */
+        private val groupsMemo = TextMemo<GroupsKey, List<EnclaveGroup>>(4)
+        /** How many groupings were built (misses): the send-glide tests read it. */
+        val groupings: Int get() = groupsMemo.computed
+
         /** Empty-host images fall to the model group so they're shown once, not dropped. */
         fun belongs(r: ImageRef, host: String, primary: Boolean): Boolean = host in r.hosts || (r.hosts.isEmpty() && primary)
 

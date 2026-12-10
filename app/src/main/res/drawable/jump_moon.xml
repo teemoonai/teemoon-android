@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- teemoon's jump character: the full moon "B3: the icon's colours" (the maintainer's pick 2026-12-03 via pm, "ok lets do b3"; pm's
+     art private notes, viewBox 0 0 32 32, converted by hand). A disc r11 at (16,16) on a radial
+     gradient (objectBoundingBox cx 35% cy 32% r 92% of the disc's 22-unit box: centre (12.7,12.04), radius 20.24; stops
+     #f6efe1, #d9ccb3 at 70%, #a8977a), and five soft maria #cbbb9d clipped to the disc at the group's 0.7 opacity (a vector
+     group has no alpha: each path carries 0.7; two pairs touch over a few tenths of a unit, where the overlap reads a shade
+     darker than the SVG's flattened group). The dark-mode glow is not drawn here: it is the theme's CharacterGlow
+     (JumpCharacter.kt). Decorative: the jump target carries the label. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="32dp" android:height="32dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:pathData="M5,16a11,11 0 1,0 22,0a11,11 0 1,0 -22,0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="12.7" android:centerY="12.04" android:gradientRadius="20.24">
+                <item android:offset="0" android:color="#FFF6EFE1"/>
+                <item android:offset="0.7" android:color="#FFD9CCB3"/>
+                <item android:offset="1" android:color="#FFA8977A"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group>
+        <clip-path android:pathData="M5,16a11,11 0 1,0 22,0a11,11 0 1,0 -22,0Z"/>
+        <path android:fillColor="#FFCBBB9D" android:fillAlpha="0.7" android:pathData="M9.8,9.6C11.2,7.6 14.6,7.8 15.6,9.6C16.4,11.2 15.2,13.4 13.2,13.6C11.2,13.9 9.6,12.6 9.4,11.4Z"/>
+        <path android:fillColor="#FFCBBB9D" android:fillAlpha="0.7" android:pathData="M16.6,10.2C17.8,9.2 19.8,9.6 20,11.2C20.2,12.6 18.6,13.4 17.4,13C16.4,12.6 16,11.2 16.6,10.2Z"/>
+        <path android:fillColor="#FFCBBB9D" android:fillAlpha="0.7" android:pathData="M17.4,13.6C19.2,13 21.6,13.6 21.8,15.4C22,17 20.4,17.8 18.8,17.4C17.4,17 16.8,14.8 17.4,13.6Z"/>
+        <path android:fillColor="#FFCBBB9D" android:fillAlpha="0.7" android:pathData="M21.8,12.4a1.4,1.1 0 1,0 2.8,0a1.4,1.1 0 1,0 -2.8,0Z"/>
+        <path android:fillColor="#FFCBBB9D" android:fillAlpha="0.7" android:pathData="M6.4,13C7.6,11.6 9.6,12.4 10.2,14.2C10.8,16.4 10.4,19.2 8.6,20C7,20.6 5.8,18.4 5.8,16.2C5.8,14.8 5.9,13.6 6.4,13Z"/>
+    </group>
+</vector>

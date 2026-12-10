@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/Data+LogPreview.swift @ v1.0.1
+// ports: teemoon/Confidential/Data+LogPreview.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 import java.nio.ByteBuffer

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningLevelTests.swift @ 0e98aaf1 (aChoiceCountsOnlyInDeveloperMode; iOS keeps the dictionary
+// ports: teemoonTests/ReasoningLevelTests.swift (iOS v1.2.0; aChoiceCountsOnlyInDeveloperMode; iOS keeps the dictionary
 //        in UserDefaults, here AppSettings over its Prefs seam, one JSON string under the same key)
 //        + Android-only: the transport reads the stored choice through ReasoningLevel.chooser, and on device a choice
 //        of "on" thinks.

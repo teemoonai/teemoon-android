@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// ports: teemoonTests/DataModelTests.swift @ v1.0.1 — the persistence half, over a real Room database on the device
+// ports: teemoonTests/DataModelTests.swift (iOS v1.2.0) — the persistence half, over a real Room database on the device
 // (Room needs Android; Robolectric is not on the dependency list). The grounding-sources cases are :inference's
 // GroundingSourceTest.
 //
@@ -13,6 +13,8 @@ package ai.teemoon.app
 
 import ai.teemoon.chat.ChatDatabase
 import ai.teemoon.chat.ChatRepository
+import ai.teemoon.chat.ThreadFirstUser
+import ai.teemoon.chat.ThreadListTitle
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -118,5 +120,43 @@ class ChatDataModelTest {
         repo.createThread("t", 1); repo.addMessage("1", "t", "user", "gone", 1)
         repo.deleteAll()
         assertTrue(repo.threads().first().isEmpty()); assertTrue(allMessages().isEmpty())
+    }
+
+    /**
+     * ChatDao.observeFirstUserTexts — the SQL under the row title (iOS, kit rowtitle): one read for every thread,
+     * and ThreadListTitle over it must give the kit's titles. Each chat below is one of the kit's cases.
+     */
+    @Test fun theFirstUserTextQueryFeedsTheKitsTitles() = runBlocking {
+        suspend fun chat(id: String, vararg turns: Pair<String, String>) {
+            repo.createThread(id, 1)
+            turns.forEachIndexed { i, (role, text) -> repo.addMessage("$id-$i", id, role, text, 10L + i) }
+        }
+        chat("image-first", "user" to "", "assistant" to "A red bicycle.", "user" to "what colour is the bell?", "assistant" to "Silver.")
+        chat("image-only", "user" to "", "assistant" to "A red bicycle.", "user" to "", "assistant" to "Another bicycle.")
+        chat("whitespace-first", "user" to " \n\t ", "assistant" to "?", "user" to "how far is the moon?")
+        chat("assistant-first", "system" to "You are helpful.", "assistant" to "Hi! How can I help?", "user" to "plan a picnic")
+        chat("padded", "user" to "\n  first line\nsecond line  \n")
+        chat("assistant-only", "assistant" to "Hello.")
+        repo.createThread("empty", 1)
+        val rows = db.chatDao().observeFirstUserTexts().first().associateBy { it.threadId }
+        assertEquals(7, rows.size)   // every thread, in one read
+        assertEquals(ThreadFirstUser("image-first", "what colour is the bell?", true), rows["image-first"])
+        assertEquals(ThreadFirstUser("image-only", null, true), rows["image-only"])
+        assertEquals(ThreadFirstUser("whitespace-first", "how far is the moon?", true), rows["whitespace-first"])
+        assertEquals(ThreadFirstUser("assistant-first", "plan a picnic", true), rows["assistant-first"])
+        assertEquals(ThreadFirstUser("assistant-only", null, false), rows["assistant-only"])
+        assertEquals(ThreadFirstUser("empty", null, false), rows["empty"])
+        val title = { id: String, stored: String? -> ThreadListTitle.text(stored, rows[id]) }
+        assertEquals("what colour is the bell?", title("image-first", null))
+        assertEquals("image", title("image-only", null))
+        assertEquals("how far is the moon?", title("whitespace-first", null))
+        assertEquals("plan a picnic", title("assistant-first", null))
+        assertEquals("first line\nsecond line", title("padded", null))
+        assertEquals("untitled", title("assistant-only", null))
+        assertEquals("untitled", title("empty", null))
+        // Android only: the placeholder a send of images alone stored before this fix gives way to the text
+        assertEquals("what colour is the bell?", title("image-first", "3 images"))
+        assertEquals("image", title("image-only", "image"))
+        assertEquals("Two days in Lisbon", title("image-first", "Two days in Lisbon"))
     }
 }

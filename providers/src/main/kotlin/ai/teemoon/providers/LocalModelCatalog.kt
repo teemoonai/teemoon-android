@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift @ v1.0.4
-// ports: teemoon/Providers/LocalModelCatalog.swift @ afc4327 (imagesOnDevice)
-// ports: teemoon/Providers/LocalModelCatalog.swift @ f3773d9 (minRAMGB, peakFootprintMB)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.0)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.0; imagesOnDevice)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.0; minRAMGB, peakFootprintMB)
 package ai.teemoon.providers
 
 import java.util.Locale
@@ -50,7 +50,7 @@ data class LocalModel(
      */
     val npuBundles: Map<String, NpuBundle> = emptyMap(),
     /**
-     * The smallest phone, in marketed GB of RAM, that can run it (iOS f3773d9). Below it the download is labelled "may
+     * The smallest phone, in marketed GB of RAM, that can run it (iOS). Below it the download is labelled "may
      * not fit"; at or above it, only the load gate decides. Total RAM, not free memory: free memory moves with whatever
      * else is open, and the file size is not the cost, because the weights are mapped from the file.
      */

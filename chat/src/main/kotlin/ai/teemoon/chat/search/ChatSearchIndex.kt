@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchIndex.swift @ v1.0.1
+// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.2.0)
 //
 // Full-text search over stored chat messages, backed by an FTS5 sidecar
 // database beside the Room store.
@@ -174,7 +174,7 @@ class ChatSearchIndex(
 
     /**
      * Reconcile's removal: these messages were deleted while the hooks could not run — the app was killed between the
-     * store's delete and the queued index removal (iOS e871b7a's window). Removing the rows is not enough: their text
+     * store's delete and the queued index removal (iOS's window). Removing the rows is not enough: their text
      * stays in the WAL until a checkpoint (DeletedTextResidueTest.aChatDeletedJustBeforeAKillStaysDeletedAndUnreadable).
      */
     override suspend fun removeDeleted(messageIDs: List<String>) {

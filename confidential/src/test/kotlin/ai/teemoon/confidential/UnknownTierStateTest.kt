@@ -1,4 +1,4 @@
-// ports: teemoonTests/UnknownTierStateTests.swift @ 31a83c22 (everyVerdictVerifiedButTheTierUnknownReadsVerifying)
+// ports: teemoonTests/UnknownTierStateTests.swift (iOS v1.2.0; everyVerdictVerifiedButTheTierUnknownReadsVerifying)
 //
 // With the near.ai tier still unknown, a session whose every verdict verified must not read OK: the chip would say
 // "end-to-end encrypted" while the tier could still resolve to third-party (and the send go out plain). It reads
@@ -37,7 +37,7 @@ class UnknownTierStateTest {
         val model = "zai-org/S1-UNKNOWN-TIER-PROBE"
         val s = verifiedSession(model)
         assertEquals("precondition: the tier is unknown", NearAIModelCatalog.Confidentiality.UNKNOWN, NearAIModelCatalog.confidentiality(model))
-        // S30 (iOS 38647a07): every verdict answered, yet the unknown tier holds the send like a verdict still running
+        // S30 (iOS): every verdict answered, yet the unknown tier holds the send like a verdict still running
         assertEquals("an unknown tier does not hold the send", ConfidentialSession.PendingKind.HARDWARE, s.pendingKind)
         assertEquals(AttestationState.VERIFYING, s.attestationState)
         // known own-fleet: verified

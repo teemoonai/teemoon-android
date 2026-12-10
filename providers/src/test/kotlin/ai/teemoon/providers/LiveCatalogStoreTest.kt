@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiveCatalogStoreTests.swift @ v1.0.4 (13 of 13 — the refresh/refreshAll four landed with
+// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.2.0; 13 of 13 — the refresh/refreshAll four landed with
 //        the store's fetch wiring, 2026-09-22), plus two Android-only cases on the read-back host rule.
 package ai.teemoon.providers
 
@@ -46,7 +46,7 @@ class LiveCatalogStoreTest {
             f.writeText(f.readText().replace("\"version\":${LiveCatalogStore.CURRENT_VERSION}", "\"version\":1"))
     }
 
-    /** iOS 96becff: 1.0.6 saved Fireworks' capability-less fallback list; a version-1 Fireworks list is dropped once and refetched. */
+    /** iOS: 1.0.6 saved Fireworks' capability-less fallback list; a version-1 Fireworks list is dropped once and refetched. */
     @Test fun aFireworksListSavedByOneZeroSixIsNotServed() {
         val dir = tmp.newFolder()
         LiveCatalogStore(dir).record(rows(listOf("accounts/fireworks/models/glm-5p3-flash")), fireworks, "fw-key")
@@ -207,7 +207,7 @@ class LiveCatalogStoreTest {
         NearAIModelCatalog.recordTiers(mapOf("moonshotai/kimi-k9" to NearAIModelCatalog.Confidentiality.TEE_THIRD_PARTY))
         LiveCatalogStore(dir).record(rows(listOf("moonshotai/kimi-k9")), Provider.nearAI, "")
         NearAIModelCatalog.resetTierCache()
-        assertEquals("without the saved tier the guess answers unknown, never own fleet (iOS 9862a35)",
+        assertEquals("without the saved tier the guess answers unknown, never own fleet (iOS)",
             NearAIModelCatalog.Confidentiality.UNKNOWN, NearAIModelCatalog.confidentiality("moonshotai/kimi-k9"))
 
         LiveCatalogStore(dir).seedNearAITiers()

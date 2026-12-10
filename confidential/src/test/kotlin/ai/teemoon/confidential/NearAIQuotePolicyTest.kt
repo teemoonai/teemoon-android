@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIQuotePolicyTests.swift @ d5e40fee
+// ports: teemoonTests/NearAIQuotePolicyTests.swift (iOS v1.2.0)
 //
 // Four checks from near.ai's inference-sdk ff591054 policies (freeze item B, the maintainer 2026-11-08), run through the
 // real fetch on today's glm-5.3-flash reports (iOS's captured fixtures, 2026-11-08T14:51-14:55Z, byte-identical):
@@ -191,7 +191,7 @@ class NearAIQuotePolicyTest {
             provider = Provider.nearAI, lastRequestUsedE2EE = null, lastE2EEFailReason = null, verifiedResponseCount = 0, mismatchedResponseCount = 0,
             gatewayTrustResponseCount = 0, attestationFetchFailed = false, nrasVerification = NrasVerification.Inconclusive(NrasVerification.EVIDENCE_ABSENT))
         assertEquals(StepState.UNCHECKED, summary.nrasState)
-        // A2 (iOS 123d0b28): the row says no evidence came; the degraded reason keeps "the model's hardware attestation is unavailable."
+        // A2 (iOS): the row says no evidence came; the degraded reason keeps "the model's hardware attestation is unavailable."
         assertEquals(AttestationSummary.NO_NVIDIA_EVIDENCE, summary.nrasDetail)
     }
 

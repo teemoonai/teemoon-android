@@ -1,9 +1,11 @@
-// ports: teemoon/Confidential/AttestationSummary.swift @ 39ba0919 (deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
-// ports: teemoon/Confidential/AttestationSummary.swift @ 36d53c97 (listedInconclusive: nrasState, nrasDetail, the expert row)
-// ports: teemoon/Confidential/AttestationSummary.swift @ 49608f08 (1.1.1 audit A10: gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
-// ports: teemoon/Confidential/AttestationSummary.swift @ 37de10d9 (1.1.1 audit A9: headerSubtitle, the key rows and the private pillar line)
-// ports: teemoon/Confidential/AttestationSummary.swift @ a6f11ac7 (1.1.1 audit A7: listedEnclaves), then teemoon/Confidential/AttestationSummary.swift @ v1.0.1, the code pillar's verified line @ 0c3708c (everything but StepState, its own file;
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; listedInconclusive: nrasState, nrasDetail, the expert row)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; 1.1.1 audit A10: gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; 1.1.1 audit A9: headerSubtitle, the key rows and the private pillar line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; 1.1.1 audit A7: listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0), the code pillar's verified line (iOS v1.2.0; everything but StepState, its own file;
 //        runResult / verificationRun are the VerificationRun.swift extension, in VerificationRun.kt)
+// 1.2.0, Android ahead of iOS (pm 2026-12-02): headerTitle, headerSubtitle and dcapEvidence deleted (unrendered, claimed while
+//        degraded); timestampText says "checked", shareText says "(VERIFIED)" only on everyCheckPassed (WORDING GO 2026-12-02). iOS is making the same change.
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -113,9 +115,9 @@ data class AttestationSummary(
     val e2eeIntact: Boolean = false,
     /** No image could be checked: the pass settled inconclusive with nothing kept (trust-provenance-unchecked). */
     val provenanceUnchecked: Boolean = false,
-    /** [ConfidentialSession.tierGaveUp] (iOS deadlinePassed): a listed check still missing then reads "couldn't finish", never "checking" (iOS 39ba0919). */
+    /** [ConfidentialSession.tierGaveUp] (iOS deadlinePassed): a listed check still missing then reads "couldn't finish", never "checking" (iOS). */
     val deadlinePassed: Boolean = false,
-    /** modelNodeAudit: "only you … can read" is said only over a reviewed build (trust-leaks-wording, iOS 8bfe33cb). */
+    /** modelNodeAudit: "only you … can read" is said only over a reviewed build (trust-leaks-wording, iOS). */
     val auditState: EverydayAuditState? = null,
     val leaksExposure: String? = null,
 ) {
@@ -151,62 +153,9 @@ data class AttestationSummary(
             }
         }
 
-    val headerTitle: String
-        get() {
-            if (state == AttestationState.VERIFYING && timedOut) return "can’t reach verifier"
-            return when (state) {
-                AttestationState.OK -> when (runResult) {
-                    SectionResult.FAILED -> "verification failed"
-                    SectionResult.FLAGGED -> "verified — with a warning"
-                    else -> "end-to-end encrypted"
-                }
-                AttestationState.DEGRADED -> {
-                    if (degradeIsHardFailure) return "verification failed"
-                    // NOTHING WAS VERIFIED. attestationState degrades on
-                    // `attestation == nil && attestationFetchFailed` — the report never
-                    // arrived — and degradeIsHardFailure returns false there because it
-                    // needs a record to find a hard break in. That combination used to
-                    // land on "verified hardware": the one claim this screen exists to
-                    // make, in the one state with no evidence behind it.
-                    if (attestation == null) return "verification unavailable"
-                    "verified hardware"
-                }
-                AttestationState.VERIFYING -> "verifying…"
-                AttestationState.NONE -> "connection info"
-            }
-        }
-
-    val headerSubtitle: String
-        get() {
-            // Only a record with a key has anything encrypted to it; with none, the plain verifying line (pm sweep
-            // 2026-11-06: the timed-out line claimed encryption with no record and no key; its rewording is on review).
-            if (state == AttestationState.VERIFYING && timedOut && attestation?.modelEd25519PubKey != null) {
-                return "messages are encrypted, but the destination can’t be confirmed yet."
-            }
-            return when (state) {
-                AttestationState.OK -> when (runResult) {
-                    SectionResult.FAILED -> "we couldn’t confirm this conversation is sealed. treat it as unencrypted until it re-verifies."
-                    SectionResult.FLAGGED -> "your session is sealed, but one check couldn’t be completed. read it before you trust this chat."
-                    else -> when {
-                        auditState == EverydayAuditState.LEAKS && leaksExposure != null -> "${AuditedSealText.LEAKS_LEAD} $leaksExposure"
-                        provenanceUnchecked -> PROVENANCE_UNCHECKED_HEADER
-                        auditState != EverydayAuditState.REVIEWED -> AuditedSealText.NOT_REVIEWED
-                        else -> "sealed to the attested enclave key. near.ai's key service decides which enclaves hold it."
-                    }
-                }
-                AttestationState.DEGRADED -> {
-                    if (degradeIsHardFailure) return "a security check failed — treat this chat as unverified until it re-verifies."
-                    if (attestation == null) return "we couldn’t reach the attestation service, so none of this connection has been checked yet."
-                    // Sealed, but not fully verified: an unpublished image, or a
-                    // provenance trace that came back incomplete. Name the check that
-                    // failed instead of retracting a guarantee that still holds.
-                    if (e2eeIntact) return "your messages are still sealed to attested hardware, but one check couldn’t be completed."
-                    "tamper-proof hardware verified, but E2EE is unavailable."
-                }
-                AttestationState.VERIFYING -> "confirming this conversation runs inside sealed hardware."
-                AttestationState.NONE -> "this provider does not support hardware attestation."
-            }
-        }
+    // headerTitle / headerSubtitle are gone (1.2.0, pm 2026-12-02): unrendered on Android (the hero reads TrustVerdict), they
+    // said "verified hardware" / "tamper-proof hardware verified, but E2EE is unavailable." while DEGRADED, including the
+    // Intel PCS outage (DcapVerification.Unchecked). False-claim text waiting to be wired up. DegradedClaimsTest holds the rule.
 
     /**
      * Icon name for the hero header (SF Symbol names, kept as the shared
@@ -328,11 +277,11 @@ data class AttestationSummary(
 
     /**
      * The expert card's GPU row is NVIDIA's result in every state; never the GPU node's Intel TDX line (A2, the maintainer
-     * 2026-11-08; iOS 123d0b28). It said "TDX quote verified on device" once NVIDIA had passed.
+     * 2026-11-08; iOS). It said "TDX quote verified on device" once NVIDIA had passed.
      */
     val gpuRowDetail: String
         get() {
-            // A listed enclave's rejection or couldn't-check keeps NVIDIA's own reason here, and only here (1.1.1 audit A10, iOS 49608f08)
+            // A listed enclave's rejection or couldn't-check keeps NVIDIA's own reason here, and only here (1.1.1 audit A10, iOS)
             (nrasVerification as? NrasVerification.ListedFailed)?.let { return "$nrasDetail ${it.nvidia}" }
             (nrasVerification as? NrasVerification.ListedInconclusive)?.let { return "$nrasDetail ${if (it.nvidia == NrasVerification.EVIDENCE_ABSENT) NO_NVIDIA_EVIDENCE else it.nvidia}" }
             return nrasDetail
@@ -524,18 +473,21 @@ data class AttestationSummary(
     val checksPassed: Int get() = allChecks.count { it }
     val allChecksPassed: Boolean get() = checksPassed == checksTotal
 
-    /** "verified just now" / "verified 3 mins ago" / "verified 14:02", with a stale note after a failed refresh. */
+    /**
+     * "checked just now" / "checked 3 mins ago" / "checked 14:02", with a stale note after a failed refresh. When the record
+     * was FETCHED, never a verdict: it read "verified …" in every state, degraded included (WORDING GO 2026-12-02, private notes).
+     */
     fun timestampText(now: Instant = Instant.now()): String {
         val attestation = attestation ?: return "No attestation data"
         val elapsed = now.epochSecond - attestation.fetchedAt.epochSecond
         val staleNote = if (attestationFetchFailed) " (refresh failed)" else ""
         return when {
-            elapsed < 60 -> "verified just now$staleNote"
+            elapsed < 60 -> "checked just now$staleNote"
             elapsed < 3600 -> {
                 val mins = (elapsed / 60).toInt()
-                "verified $mins min${if (mins == 1) "" else "s"} ago$staleNote"
+                "checked $mins min${if (mins == 1) "" else "s"} ago$staleNote"
             }
-            else -> "verified ${shortTime.format(attestation.fetchedAt)}$staleNote"
+            else -> "checked ${shortTime.format(attestation.fetchedAt)}$staleNote"
         }
     }
 
@@ -565,7 +517,7 @@ data class AttestationSummary(
 
     private fun pillarState(checks: List<PillarCheck>): PillarState {
         if (checks.any { it.state == StepState.STUCK || it.state == StepState.UNCHECKED }) return PillarState.ATTENTION
-        // A row not yet answered keeps its pillar checking in every state (T1, iOS 2fe36fa3): "confirmed by Intel and
+        // A row not yet answered keeps its pillar checking in every state (T1, iOS): "confirmed by Intel and
         // NVIDIA" waits for both.
         if (state == AttestationState.VERIFYING || checks.any { it.state == StepState.PENDING || it.state == StepState.LIVE }) return PillarState.CHECKING
         return PillarState.VERIFIED
@@ -617,7 +569,7 @@ data class AttestationSummary(
             )
             val st = pillarState(checks)
             val line = when (st) {
-                // the maintainer approved these words 2026-10-30 (review page: trust-code-claim); iOS 0c3708c. Must not claim the running manager: the phone
+                // the maintainer approved these words 2026-10-30 (review page: trust-code-claim); iOS. Must not claim the running manager: the phone
                 // checks the compose's default image, not the digest compose-manager logged starting (1.2).
                 PillarState.VERIFIED -> "Every image the measured launch config names traces to near.ai’s published source."
                 PillarState.ATTENTION -> "Some running code could not be traced to near.ai’s published source."
@@ -670,20 +622,6 @@ data class AttestationSummary(
 
     // MARK: - Advanced evidence (raw technical detail for the advanced section)
 
-    /** dcap-qvl verdict, e.g. "verified · TCB up to date". null if not run. */
-    val dcapEvidence: String?
-        get() {
-            val dcap = dcapVerification ?: return null
-            if (dcap.hasHardFailure) return dcap.failureReason ?: "failed verification"
-            return when (dcap.worstTcbStatus) {
-                DcapTcbStatus.UP_TO_DATE -> "verified · TCB up to date"
-                DcapTcbStatus.OUT_OF_DATE -> "verified · TCB out of date (genuine hardware, behind on patches)"
-                DcapTcbStatus.CONFIGURATION_NEEDED -> "verified · platform configuration update needed"
-                DcapTcbStatus.REVOKED -> "revoked by Intel"
-                DcapTcbStatus.OTHER, null -> "verified"
-            }
-        }
-
     /** Anti-replay evidence — whether the quote echoed our request nonce. */
     val nonceEvidence: String?
         get() = nonceEchoed?.let { if (it) "echoed in report_data[32:64] — generated for this request" else "mismatch — possible replay" }
@@ -724,6 +662,10 @@ data class AttestationSummary(
 
     // MARK: Share report
 
+    /** Every check passed and none is pending: the only state the report may label "(VERIFIED)". The review state is not a check. */
+    val everyCheckPassed: Boolean
+        get() = headerSeverity == HeaderSeverity.OK && runResult == SectionResult.PASSED && allChecksPassed && !provenanceUnchecked
+
     /**
      * Plain-text attestation report for the "Copy Report" share action.
      *
@@ -734,7 +676,9 @@ data class AttestationSummary(
     fun shareText(e2eeMessageCount: Int, verifiedResponseCount: Int, mismatchedResponseCount: Int, gatewayTrustResponseCount: Int = 0): String {
         val attestation = attestation ?: return "near.ai TEE Attestation\nNo data available."
         val fetched = mediumDateShortTime.format(attestation.fetchedAt)
-        val verified = if (attestation.quoteVerification?.isVerified == true) "VERIFIED" else "NOT VERIFIED"
+        // "(VERIFIED)" only when every check passed: the hero's own severity, a passed run, every counted check and the running
+        // code checked. It was keyed on the gateway quote alone, so the Intel PCS outage copied "(VERIFIED)" (WORDING GO 2026-12-02).
+        val verified = if (everyCheckPassed) "VERIFIED" else "NOT FULLY VERIFIED"
         val lines = arrayListOf("near.ai TEE Attestation ($verified)", "Fetched: $fetched", "")
         if (e2eeMessageCount > 0) lines.add("E2EE messages this session: $e2eeMessageCount")
         if (verifiedResponseCount > 0) lines.add("Signed responses this session: $verifiedResponseCount")
@@ -782,6 +726,21 @@ data class AttestationSummary(
     }
 
     companion object {
+        /**
+         * The summary of [session] as the trust screen builds it (trustSnapshot), in one place, so a test reaches the same
+         * states the app can produce rather than a hand-set combination (audit correction, pm 2026-12-02).
+         */
+        fun of(session: ConfidentialSession, provider: Provider?, timedOut: Boolean = false,
+               auditState: EverydayAuditState? = null, leaksExposure: String? = null) = AttestationSummary(
+            attestation = session.attestation, state = session.attestationState, timedOut = timedOut, provider = provider,
+            lastRequestUsedE2EE = session.lastRequestUsedE2EE, lastE2EEFailReason = session.lastE2EEFailReason,
+            verifiedResponseCount = session.verifiedResponseCount, mismatchedResponseCount = session.effectiveMismatchCount,
+            gatewayTrustResponseCount = session.gatewayTrustResponseCount, attestationFetchFailed = session.attestationFetchFailed,
+            imageProvenance = session.imageProvenance, dcapVerification = session.dcapVerification, nrasVerification = session.gpuAttestation,
+            listedTrustScopes = session.listedNearScopes, tlsAttestation = session.tlsAttestation, modelLayerVerification = session.modelLayerVerification,
+            degradeIsHardFailure = session.degradeIsHardFailure, e2eeIntact = session.e2eeBindingIntact, provenanceUnchecked = session.provenanceUnchecked,
+            deadlinePassed = session.tierGaveUp, auditState = auditState, leaksExposure = leaksExposure)
+
         /** The GPU row for a model node that sent no nvidia_payload (A2); the banner keeps [NrasVerification.EVIDENCE_ABSENT]. */
         const val NO_NVIDIA_EVIDENCE = "no nvidia evidence in this attestation"
         /**
@@ -814,8 +773,5 @@ data class AttestationSummary(
 
 /** trust-provenance-unchecked (the maintainer 2026-11-06): the step, in place of the spinner, when GitHub didn't answer. */
 const val PROVENANCE_UNCHECKED_STEP = "couldn't check the running code right now — github didn't answer. teemoon will try again."
-/** …and the trust screen's header line. The chip keeps "end-to-end encrypted": the seal is fine. */
-const val PROVENANCE_UNCHECKED_HEADER = "sealed to the model's hardware on the way in. teemoon couldn't check the running code against public source just now."
-
 /** "1 image", "2 images": a count with its noun, never "image(s)" (pm, 2026-11-06). */
 internal fun counted(n: Int, noun: String): String = "$n $noun${if (n == 1) "" else "s"}"

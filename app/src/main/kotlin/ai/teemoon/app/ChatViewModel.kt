@@ -1,16 +1,26 @@
-// ports: teemoon/Chat/ChatViewModel.swift @ 6c364e33 (the reply-end arming of d2d70d45 removed: the transport arms, see OpenAiTransport.kt)
-//        teemoon/Inference/ChatGeneration.swift @ v1.0.4 (generate() — the drive; state lives in ChatGeneration),
-//        teemoon/Views/Chat/ChatView.swift @ v1.0.4 (runPendingSearchRetryIfReady, retry(from:) — the search-offer re-ask only)
-//        teemoon/Chat/ChatViewModel.swift @ v1.0.4 (postPrepareRefusal, acceptedDegrade; a refusal before the wire is abandoned, not booked;
-//        searchTurnedOff passed to the grounding tools @ 8494cdb9)
-//        teemoon/Chat/ChatViewModel.swift @ v1.0.4 (the saved reply's sources: GroundingSource.citedOrAll)
-//        teemoon/Chat/ChatViewModel.swift @ 14b2974 (Think Harder keeps the old reply until the new one lands: ReplySupersession)
-//        teemoon/Chat/ChatViewModel.swift @ cf57d0c (a re-ask of the first question is not a first message: turnIsReask)
-//        teemoon/Chat/ChatViewModel.swift @ 8d33cae1 (confirm re-reads the gate: a refused held-back turn is the kit's gateRefused)
-//        teemoon/Chat/ChatViewModel.swift @ 6b99b42a (F4: a confirmation counts only for its record and reason)
-//        teemoon/Chat/ChatViewModel.swift @ a13c1ca2 (F3 residual: Re-verify declines the held-back turn — ChatScreen)
-//        teemoon/Chat/ChatViewModel.swift @ 5638261c (Re-verify keeps a held retry pending; the alert comes back after it)
-//        teemoon/Chat/ChatViewModel.swift @ f6d44c1b (a turn that started attestable never leaves unsealed: gateWouldGoPlain)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; the reply-end arming of d2d70d45 removed: the transport arms, see OpenAiTransport.kt)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; generated chat titles: requestTitleIfDue, the send stores no title) (an on-device chat gets no title in 1.2.0: the maintainer 2026-12-10, both apps)
+//        teemoon/Inference/ChatGeneration.swift (iOS v1.2.0; generate() — the drive; state lives in ChatGeneration),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; runPendingSearchRetryIfReady, retry(from:) — the search-offer re-ask only)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; postPrepareRefusal, acceptedDegrade; a refusal before the wire is abandoned, not booked;
+//        searchTurnedOff passed to the grounding tools (iOS v1.2.0))
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; the saved reply's sources: GroundingSource.citedOrAll)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; Think Harder keeps the old reply until the new one lands: ReplySupersession)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; a re-ask of the first question is not a first message: turnIsReask)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; confirm re-reads the gate: a refused held-back turn is the kit's gateRefused)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; F4: a confirmation counts only for its record and reason)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; F3 residual: Re-verify declines the held-back turn — ChatScreen)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; Re-verify keeps a held retry pending; the alert comes back after it)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; a turn that started attestable never leaves unsealed: gateWouldGoPlain)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; 1.1.1 C1b: a GatewayPinRefused turn marks the record for refetch), (1.2.0: through finishTurn)
+//        teemoon/Chat/ChatTitleRequest.swift (iOS v1.2.0), teemoon/Chat/ChatViewModel.swift (iOS v1.2.0) and (the title holds background time; appBecameActive retries a title lost on the way), teemoon/Inference/ChatGeneration.swift (iOS v1.2.0)
+//        (ANDROID LEADS, iOS ported: the title request's debug row on its own turn's card only — titleRequestReplyId / titleRequestFor, 2efb0c86)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; red 0242483f; release/1.1.2 merge 6ede87df: restampIfReasked keeps a sealed question's send
+//        time on a Think Harder, audit 1.2.0 LOW 2026-12-09) and the question's sealed flag at send (Message(isE2EE: session.canSeal))
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; reds 5bd2a5cc, c63a7c31: the question's sealed flag is what was sent, set when the
+//        turn ends, only raised — settleQuestionSeal). + android-only (audit 1.2.0 whole review, 2026-12-09): a fresh question that
+//        went out plain is stored plain although canSeal read true at the tap (iOS keeps the tap's value), and a retry, which writes
+//        a new question row here, keeps the retried question's flag (keptSealed)
 package ai.teemoon.app
 
 import ai.teemoon.inference.NetworkFailure
@@ -20,6 +30,7 @@ import ai.teemoon.confidential.TrustSendPolicy
 import androidx.lifecycle.viewModelScope
 import ai.teemoon.chat.ChatRepository
 import ai.teemoon.confidential.ConfidentialSession
+import ai.teemoon.confidential.sealedModelWentPlain
 import ai.teemoon.providers.Provider
 import ai.teemoon.providers.effectiveOmitSystemPrompt
 import ai.teemoon.inference.GenerationEngine
@@ -103,9 +114,9 @@ data class ChatUiState(
     val error: String? = null,
     val isStreaming: Boolean = false,
     /**
-     * prepareTurn is holding this turn's send (S32; iOS ChatGeneration.waitingForVerification @ 59b9280e): the reply
+     * prepareTurn is holding this turn's send (S32; iOS ChatGeneration.waitingForVerification (iOS v1.2.0)): the reply
      * placeholder reads "waiting for verification…", never thinking. Set at the tap only for a place whose gate waits
-     * (ATTESTATION), so a plain-TLS or on-device turn never flashes it (formal/ WaitingOnlyWhenTheGateCanHold).
+     * (ATTESTATION), so a plain-TLS or on-device turn never flashes it (TLA+ WaitingOnlyWhenTheGateCanHold).
      */
     val waitingForVerification: Boolean = false,
     val awaitingModel: Boolean = false,
@@ -138,6 +149,10 @@ data class ChatUiState(
     val offers: Map<String, String> = emptyMap(),
     /** The developer card's payload for the last request. */
     val lastRequestDebugInfo: LastRequestDebugInfo? = null,
+    /** This chat's title request (CHAT_TITLES.md "Honesty"): its own card under the turn's, never in its place. [ChatViewModel.send] never touches it. */
+    val titleRequestDebugInfo: LastRequestDebugInfo? = null,
+    /** The reply whose end made the title request due (the first reply; on-device it runs at leave time, still that reply's). */
+    val titleRequestReplyId: String? = null,
     /** The error card's payload; `error` is its one-line form. */
     val lastError: LlmError? = null,
     /** When the turn in flight started, for the activity chip's elapsed seconds. */
@@ -146,7 +161,14 @@ data class ChatUiState(
     val turnOnDevice: Boolean = false,
     /** The persisted thread has been read (restore ran, even for an empty thread): before that the transcript shows nothing, not the moon. */
     val loaded: Boolean = false,
-)
+) {
+    /**
+     * The title request row for the developer card under [replyId]: only the card of the turn that fired it. The card is drawn
+     * under the last reply, and the title request is kept for the whole chat, so drawn unconditionally it rode every later
+     * turn's card (fix/120-title-row-turn, the maintainer 2026-12-01). iOS ported this: TitleRequestDebug.row(forTurnEndingWith:) (b2c5f574).
+     */
+    fun titleRequestFor(replyId: String): LastRequestDebugInfo? = titleRequestDebugInfo?.takeIf { titleRequestReplyId == replyId }
+}
 
 
 
@@ -178,15 +200,19 @@ class ChatViewModel(
     /** A key accepted through the offer card: stored, and grounding switched on (AppState.setBraveKey). */
     private val onBraveKey: (String) -> Unit = {},
     private val now: () -> Long = { System.currentTimeMillis() },
-    /** iOS ChatGeneration.makeLanguageModel: a test's scripted transport in place of the network one. */
-    private val makeTransport: ((endpoint: String, model: String, context: TeeContext?, events: StreamCallbacks, effort: ReasoningEffort?, affinityID: String?) -> GenerationTransport)? = null,
+    /**
+     * iOS ChatGeneration.makeLanguageModel: a test's scripted transport in place of the network one. [place] is the turn's
+     * own provider (read once at send); the builder takes key, header, params and effort from it, never from the selection
+     * now (AppState.transportFor).
+     */
+    private val makeTransport: ((place: Provider, endpoint: String, model: String, context: TeeContext?, events: StreamCallbacks, effort: ReasoningEffort?, affinityID: String?) -> GenerationTransport)? = null,
     /** How hard the provider's model can be asked to think (AppState.reasoningControl); a test passes its own. */
     private val reasoningControl: (Provider) -> ReasoningControl = { ReasoningControl.resolve(it, null, null) },
     /** Awaited before a turn is resolved: a self-hosted server's kind, learned on its first send (AppState.firstSendKind). */
     private val beforeSend: suspend (Provider) -> Unit = {},
     /** IMAGES.md §4: whether the place's model takes images, from its catalogue row; unknown is no. */
     private val canSeeImages: (Provider) -> Boolean = { false },
-    /** Before a photo is refused: a home model's own machine asked once (AppState.recheckHomeImages, iOS 6218fbf5). */
+    /** Before a photo is refused: a home model's own machine asked once (AppState.recheckHomeImages, iOS). */
     private val recheckHomeImages: suspend (Provider) -> Boolean = { false },
     /** Whether the phone has a network: Android's offline phone fails DNS like an unreachable host, so the card asks (NetworkFailure). */
     private val isOnline: () -> Boolean = { true },
@@ -194,6 +220,13 @@ class ChatViewModel(
     private val imageBytes: (ChatImage) -> ByteArray? = { null },
     /** Stores a sent message's images (rows and files); returns them as stored. */
     private val saveImages: suspend (messageId: String, images: List<ai.teemoon.app.imaging.ImageDecodeFrame.Decoded>) -> List<ChatImage> = { _, _ -> emptyList() },
+    /** Settings → chats → generate chat titles (default on; AppSettings.generatedTitlesEnabled). Read when a turn ends and again when a held title starts. */
+    private val generatedTitlesEnabled: () -> Boolean = { true },
+    /**
+     * The title request's transport (AppState.titleTransportFor: HTTP, sealed when the context carries a peer); null takes the
+     * place's own HTTP path ([ChatTitleRequest.liveTransport]). A test passes a fake.
+     */
+    private val makeTitleTransport: ChatTitleRequest.MakeTransport? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatUiState())
@@ -222,6 +255,8 @@ class ChatViewModel(
         var undo: (() -> Unit)? = null
         /** A retry or think harder: its effort, so a Re-verify that declines it can keep it for a later "send anyway". */
         var retryEffort: ReasoningEffort? = null
+        /** Whether this turn's request went out sealed: null until it is about to leave (nothing sent), then what it carried. */
+        var sentSealed: Boolean? = null
     }
     private val replyRows = HashMap<ai.teemoon.chat.ReplyGeneration, ReplyRowContext>()
 
@@ -408,7 +443,7 @@ class ChatViewModel(
     fun pendingDropped(n: Int) { draftPendingState.value = (draftPending - n).coerceAtLeast(0) }
 
     /**
-     * Before the "can't see images" alert (iOS 6218fbf5; the maintainer 2026-11-12): a home Ollama model whose ability
+     * Before the "can't see images" alert (iOS; the maintainer 2026-11-12): a home Ollama model whose ability
      * is unknown or stale has its machine asked about that one model; true when it reads images (and that is kept).
      */
     suspend fun recheckImages(): Boolean = provider()?.let { recheckHomeImages(it) } == true
@@ -418,7 +453,7 @@ class ChatViewModel(
      * prepareTurn settles may honour; a BLOCK never is (iOS ChatViewModel.generate, 9f4aa84).
      */
     /**
-     * [effort]: chat sends low unless the person asks for more (iOS ad960c7, the maintainer 2026-10-19); null is the provider's own
+     * [effort]: chat sends low unless the person asks for more (iOS, the maintainer 2026-10-19); null is the provider's own
      * default. [askedAtMs]: the question's time, kept by a plain retry (iOS restampIfReasked); null is now — a new
      * question, or Think Harder asking again. [reasking]: Think Harder's question, already in the transcript and the
      * store, asked again in place of [superseded] — the replies that stay, dimmed, until the new one lands.
@@ -430,13 +465,17 @@ class ChatViewModel(
              /** A retry's stored turns from this time on: deleted in the same ordered write that saves the question again. */
              clearStoredFromMs: Long? = null,
              /** A retry's turn as it was: what the chat goes back to if the retry ends before its request goes out. */
-             replacing: RetriedTurn? = null) {
+             replacing: RetriedTurn? = null,
+             /** The record the "send anyway" ask showed ([askKey] when it appeared): [acceptedDegrade] answers that record only. */
+             askedKey: String? = null,
+             /** A retry's question as stored: sealed stays sealed, whatever the retry sends (a retry never downgrades the flag). */
+             keptSealed: Boolean = false) {
         if ((prompt.isBlank() && images.isEmpty()) || _state.value.isStreaming) return
         // The stop window (pm sweep 2026-11-06, A2): stop() settles the screen at once, but the stopped turn's job runs
         // until its read returns, and the engine takes one turn at a time. A send here passed the check above, the
         // composer cleared, and the turn refused to begin — the message was lost. It waits for the stopped turn.
         job?.takeIf { it.isCancelled && !it.isCompleted }?.let { stopping ->
-            viewModelScope.launch { stopping.join(); send(prompt, acceptedDegrade, downgradeAskShown, effort, askedAtMs, reasking, superseded, retried, images, clearStoredFromMs, replacing) }
+            viewModelScope.launch { stopping.join(); send(prompt, acceptedDegrade, downgradeAskShown, effort, askedAtMs, reasking, superseded, retried, images, clearStoredFromMs, replacing, askedKey, keptSealed) }
             return
         }
         // No place, no turn. This is the last gate, not the first — the composer's SendPrep stops a send with no place
@@ -446,7 +485,15 @@ class ChatViewModel(
         // Whether this turn started attestable (an attested or unknown near.ai tier): such a turn never leaves unsealed.
         val startedAttestable = ProviderCapability.ATTESTATION in place.capabilities
         // "send anyway" to a soft state: remembered for this record and reason, so it isn't asked again (near-send-gate-rule)
-        if (acceptedDegrade) { session?.let { it.rememberConfirmation(pending = _state.value.hardwareConfirmRequested || it.sendPending, downgradeAskShown = downgradeAskShown) }; _state.update { it.copy(hardwareConfirmRequested = false) } }
+        // 1.1.1 audit B8: the answer covers the record the ask showed ([askedKey]), never one that arrived since — a
+        // refetch between the ask and the tap leaves this record unanswered, so the gate below asks again.
+        // 1.1.1 audit cut review item 1: the tier-downgrade ask's own answer (downgradeAskShown) is consent per model, not
+        // per record. Audit line/112: so it may ONLY accept the model (acceptPlainModel), never reach rememberConfirmation.
+        // That path writes the (record, reason) memory; while the tier is plain the key's reason half is empty ("record|"),
+        // which matches no attested key only by luck — one refactor from a silent "send anyway" on a soft degrade.
+        if (acceptedDegrade) { session?.let { val keyMatches = askedKey != null && askKey() == askedKey
+            if (downgradeAskShown && it.sealedModelWentPlain) it.acceptPlainModel()
+            else if (keyMatches) it.rememberConfirmation(pending = _state.value.hardwareConfirmRequested || it.sendPending, downgradeAskShown = downgradeAskShown) }; _state.update { it.copy(hardwareConfirmRequested = false) } }
         // IMAGES.md §4: images go only to a model whose catalogue says it takes them. A refused send sends nothing.
         val vision = canSeeImages(place)
         if (images.isNotEmpty() && !vision) { _state.update { it.copy(imageRefusal = ai.teemoon.app.imaging.CantSeeRoute.REFUSED) }; return }
@@ -462,13 +509,13 @@ class ChatViewModel(
         // "cache — first message" is a chat's first SEND only. Asking the first question again — a retry, Think Harder —
         // reads its figure, "cache 0%" on a miss (the maintainer, 2026-10-21, cache-first-message-retry).
         generation.turnIsFirstMessage = reasking == null && !retried && prior.none { it.role == "user" }
-        val userMessageId = reasking?.id ?: "m-$startMs"
+        val userMessageId = reasking?.id ?: ai.teemoon.chat.MessageIds.question(startMs)
         val askedAt = askedAtMs ?: startMs
-        val assistantId = "a-$startMs"
+        val assistantId = ai.teemoon.chat.MessageIds.reply(startMs)
         val tid = threadId ?: ""
 
         // The wire transcript: system prompt (unless the provider forbids one), then the prior turns capped from the end.
-        // Every user turn carries the time IT was sent, from its stored timestamp (iOS 3f21459/0802a0f): the same turn
+        // Every user turn carries the time IT was sent, from its stored timestamp (iOS): the same turn
         // spells the same bytes on every request, so a cached prefix and a kept on-device conversation hold.
         val timeNotes = ChatGeneration.wantsTimeNotes(systemPrompt(), omitSystemPrompt = place.effectiveOmitSystemPrompt)
         // What this request may say about the person, decided beside the place it goes to (docs/DISCLOSURE.md, iOS
@@ -482,7 +529,7 @@ class ChatViewModel(
             WireMessage("user", prompt)
         // The question's images: picked now, or — Think Harder asking again — the ones it already carries.
         val askedImages = images.map { ai.teemoon.inference.WireImage(it.mime, it.image) } + (reasking?.let(::wired) ?: emptyList())
-        // IMAGES.md §4: the newest 10 images / 8 MiB travel (on the phone: up to 10, the question's then earlier ones, §4b @ 00f72739); older ones, or all of them to a model that cannot see images,
+        // IMAGES.md §4: the newest 10 images / 8 MiB travel (on the phone: up to 10, the question's then earlier ones, §4b (iOS v1.2.0)); older ones, or all of them to a model that cannot see images,
         // become a fixed line for this request only.
         val wire = ChatGeneration.buildWireMessages(all, ChatGeneration.resolvePromptTemplates(systemPrompt(), disclosure = disclosure),
             maxMessages = place.effectiveMaxMessages, omitSystemPrompt = place.effectiveOmitSystemPrompt)
@@ -492,11 +539,18 @@ class ChatViewModel(
         val promptImages = capped.promptImages
         val leftOutNote = capped.leftOut.takeIf { it > 0 }?.let { n ->
             if (vision) ai.teemoon.app.imaging.ImageCopy.leftOutForSize(n) else ai.teemoon.app.imaging.ImageCopy.leftOutCantSee(n) }
+        // The question's sealed flag is what its send carried (iOS; audit 1.2.0 whole review, 2026-12-09): the incident exposure
+        // filter matches sealed rows by their stored time (IncidentExposure), and canSeal at the tap under-marked (a record that landed
+        // after the tap) and over-marked (a send that went out plain). This tap-time value is provisional, kept only if the turn never
+        // ends (a kill mid-turn: sealed when it could have been, the conservative side); settleQuestionSeal writes the sent value at the
+        // turn's end. A retry starts from the retried question's flag, and Think Harder writes no question row here.
+        val questionSealedBase = reasking?.isE2EE ?: keptSealed
+        val questionSealed = questionSealedBase || session?.canSeal == true
         val shownImages = images.mapIndexed { i, d -> ChatImage("$userMessageId#$i", d.mime, d.width, d.height, "", d.thumbnail) }
 
         _state.update { it.copy(
             messages = it.messages +
-                listOfNotNull(ChatMessage("user", prompt, id = userMessageId, createdAtMs = askedAt, images = shownImages).takeIf { reasking == null }) +
+                listOfNotNull(ChatMessage("user", prompt, id = userMessageId, createdAtMs = askedAt, images = shownImages, isE2EE = questionSealed).takeIf { reasking == null }) +
                 ChatMessage("assistant", "", streaming = true, id = assistantId, createdAtMs = startMs + 1),
             error = null, lastError = null, isStreaming = true,
             thinkHarderLevel = if (effort == ReasoningEffort.THINK_HARDER) ReasoningEffort.sentValue(ReasoningEffort.For(effort, place).bodyFields()) else null,
@@ -516,9 +570,11 @@ class ChatViewModel(
             run {
                 run {
                     clearStoredFromMs?.let { r.deleteMessagesSince(t, it) }
-                    r.addMessage(userMessageId, t, "user", prompt, askedAt)
-                    // A question of images alone is titled "image" / "N images" (IMAGES.md §5).
-                    r.titleFromFirstMessage(t, prompt.ifBlank { if (images.isNotEmpty()) ai.teemoon.chat.ChatRepository.imagesTitle(images.size) else prompt })
+                    r.addMessage(userMessageId, t, "user", prompt, askedAt, isE2EE = questionSealed)
+                    // No title is stored at send (iOS onward; 1.2.0, the maintainer via pm 2026-11-30): the list and the header derive
+                    // "image" / the first user text at display (ThreadListTitle). This used to write the first line here, and a stored title
+                    // with no source reads as imported to the generated-title rules (ChatTitleWrite.effectiveSource), so no new chat
+                    // could ever be titled. A chat's title is stored only by a rename, an import or a generated title.
                     if (images.isNotEmpty()) {
                         val stored = saveImages(userMessageId, images)
                         _state.update { s -> s.copy(messages = s.messages.map { if (it.id == userMessageId) it.copy(images = stored) else it }) }
@@ -544,9 +600,10 @@ class ChatViewModel(
             when (val outcome = generation.superseding.outcome(failed = false, cancelled = false, output = reply.content)) {
                 ReplySupersession.Outcome.Restore -> Unit
                 is ReplySupersession.Outcome.Replace -> {
-                    val question = MessageEntity(id = userMessageId, threadId = tid, role = "user", content = prompt, timestamp = askedAt)
-                    land(outcome.replyIDs, userMessageId, askedAt)
-                    store { r, _ -> r.supersede(outcome.replyIDs.toList(), question, askedAt, reply) }
+                    val restamped = restampIfReasked(reasking, ReasoningEffort.THINK_HARDER, askedAt)
+                    val question = MessageEntity(id = userMessageId, threadId = tid, role = "user", content = prompt, timestamp = restamped, isE2EE = reasking.isE2EE || ctx.sentSealed == true)
+                    land(outcome.replyIDs, userMessageId, restamped)
+                    store { r, _ -> r.supersede(outcome.replyIDs.toList(), question, restamped, reply) }
                 }
                 null -> store { r, _ -> r.addMessage(reply.id, reply.threadId, reply.role, reply.content, reply.timestamp, sourcesJson = reply.sourcesJson,
                     isE2EE = reply.isE2EE, generatingTimeMs = reply.generatingTimeMs, status = reply.status, sentBeforeConfirmed = reply.sentBeforeConfirmed) }
@@ -566,6 +623,8 @@ class ChatViewModel(
         // Opened per turn below: the transport is built after prepareTurn so it carries this turn's context.
         var lastResult: RequestResult? = null
         var persisted = false
+        // A title never asks: only a turn that went out with nothing asked or pending clears one (iOS titleSendClear, 06156a14).
+        var titleSendClear = false
         // This turn's job: once stopped, its stream writes nothing. A transport whose read outlives the stop (a
         // blocked read, an on-device engine finishing its step) used to write into whatever row was then last — after
         // a stopped Think Harder, the restored old reply; after a stop before any text, the question's own bubble.
@@ -633,7 +692,7 @@ class ChatViewModel(
                     generation.recordSuccess(result, providerName, model, tid)
                     _state.update { it.copy(lastRequestDebugInfo = generation.lastRequestDebugInfo) }
                 }
-                // The signature check no longer holds the turn (iOS cef6ad8: it added ≥2 s after the last token): its verdict
+                // The signature check no longer holds the turn (iOS: it added ≥2 s after the last token): its verdict
                 // lands here afterwards. The session counts it only while the same provider is selected — a verdict that
                 // lands after a switch must not count for the new one; the card takes it only for the same send.
                 override val verifiesAfterTurn: Boolean get() = session != null
@@ -656,10 +715,10 @@ class ChatViewModel(
                     persistReply(text, sources, sealed, elapsed)
                 }
             }
-            // Resolved here, where the store is; the transport reads it per request (iOS 7cd8c10).
+            // Resolved here, where the store is; the transport reads it per request (iOS).
             ReasoningControl.note(reasoningControl(place), place)
             return GenerationEngine(
-                transport = makeTransport?.invoke(endpoint, model, context, callbacks, effort, SessionAffinity.id(tid)) ?: OpenAiTransport(endpoint, model, apiKey = credential(place), authHeaderName = place.authHeaderName,
+                transport = makeTransport?.invoke(place, endpoint, model, context, callbacks, effort, SessionAffinity.id(tid)) ?: OpenAiTransport(endpoint, model, apiKey = credential(place), authHeaderName = place.authHeaderName,
                     teeContext = context, extraParams = place.extraParams, providerName = providerName, effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = SessionAffinity.id(tid)),
                 tools = tools,
                 events = callbacks,
@@ -684,9 +743,9 @@ class ChatViewModel(
             try {
                 // prepareTurn refreshes a stale record, waits for the model key, and opens the turn.
                 val context = session?.prepareTurn(place)
-                // the gate's wait is over: what follows is the gate's answer, then the request (formal/ ThinkingOnlyAfterSend)
+                // the gate's wait is over: what follows is the gate's answer, then the request (TLA+ ThinkingOnlyAfterSend)
                 _state.update { it.copy(waitingForVerification = false) }
-                // A turn that started attestable never leaves unsealed, asked or not (iOS f6d44c1b; reply-machine.json 0.6.6
+                // A turn that started attestable never leaves unsealed, asked or not (iOS; reply-machine.json 0.6.6
                 // gateWouldGoPlain, windows A and B): the tier resolved to third-party meanwhile, no peer remains, or its place
                 // is no longer the one selected (iOS re-enters prepareTurn, whose ownsTurn opens nothing). Nothing is sent;
                 // it ends like a decline — a fresh question back in the composer, a retry's reply kept — and the next send
@@ -700,11 +759,11 @@ class ChatViewModel(
                 }
                 // The gate, re-read AFTER prepareTurn settled the refresh it may have started. The composer's check
                 // ran on the state before that refresh; a verdict that changed underneath it must not ride the
-                // earlier answer (iOS 9f4aa84: every other message to a host whose TLS check failed went out).
+                // earlier answer (iOS: every other message to a host whose TLS check failed went out).
                 session?.let { s ->
                     // S30: everything pending holds the send — a verdict, a stale refetch, provenance, the tier
                     val pending = s.sendPending
-                    // Only a confirmation for THIS record and reason (F4, iOS 6b99b42a): "send anyway" is remembered by the session.
+                    // Only a confirmation for THIS record and reason (F4, iOS): "send anyway" is remembered by the session.
                     when (val gate = postPrepare(s.sendPolicy, s.hasConfirmed(pending), pending, sealed = context?.e2eePeer != null)) {
                         PostPrepare.Proceed -> Unit
                         // Still checking at the settle timeout, the seal in hand: ask, don't refuse outright. The question
@@ -756,12 +815,17 @@ class ChatViewModel(
                     throw RefusedBeforeTheWire(UNSEALED_SEND_REFUSED)
                 }
                 refuseIfItWouldGoPlain()
+                // iOS: read where the request goes out. A turn held for the "still checking" question has left GATING
+                // (confirm moved it on), so it never clears a title; with no session there is nothing to ask.
+                titleSendClear = replies.state == ai.teemoon.chat.ReplyState.GATING && (session?.let { it.sendPolicy == TrustSendPolicy.ALLOW && !it.sendPending } ?: true)
                 // through the gate: the request goes out (the kit's gatePassed → requesting); a confirm already moved it there
                 if (replies.state == ai.teemoon.chat.ReplyState.GATING)
                     fire(ai.teemoon.chat.ReplyEvent.GatePassed(g, sealed = context?.e2eePeer != null, sentBeforeConfirmed = session?.sentBeforeConfirmedMark(context?.e2eePeer != null)))
                 generation.seedDebugInfo(providerName, model, endpoint, tid, expectingE2EE = context?.e2eePeer != null)
                 // Before engine() notes the ReasoningControl, so an Ollama box's first turn already gets its field.
                 beforeSend(place)
+                // The request leaves now, sealed when its context carries a peer: the question's flag at the turn's end (settleQuestionSeal).
+                ctx.sentSealed = context?.e2eePeer != null
                 // The question's own time rides on the wire only (ChatGeneration.timeNote); the stored message stays as typed.
                 val turnEngine = engine(context)
                 val answer = turnEngine.run(history, noted(prompt, askedAt), promptImages)
@@ -770,7 +834,8 @@ class ChatViewModel(
                 coroutineContext.ensureActive()
                 generation.output = answer
                 // The session records what actually went out: sealed, or plaintext to a non-attesting provider.
-                session?.finishTurn(isE2EEActive = lastResult?.isE2eeActive ?: (if (context != null) false else null), error = null, verification = lastResult?.teeVerification, place = place)
+                session?.finishTurn(isE2EEActive = lastResult?.isE2eeActive ?: (if (context != null) false else null), error = null, verification = lastResult?.teeVerification, place = place, requestHeaders = lastResult?.requestHeaders)
+                lastResult?.isE2eeActive?.let { ctx.sentSealed = it }
                 // Normally persisted by onTurnText already; this is the fallback for a transport that never reported final text.
                 val cited = GroundingSource.citedOrAll(answer, generation.groundingSources.toList())
                 if (!persisted) { persisted = true; persistReply(answer, cited, lastResult?.isE2eeActive ?: false, null) }
@@ -780,6 +845,9 @@ class ChatViewModel(
                 fire(replyEnd(g, turnEngine.lastTurn))
                 // The rail stays with the message it belongs to, as the persisted row does.
                 stampLastAssistant(sources = cited, isE2EE = lastResult?.isE2eeActive ?: false)
+                // silent by rule: a title that cannot be asked for is never the turn's failure (it is already saved)
+                try { requestTitleIfDue(place, assistantId, replies.state, titleSendClear) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { TurnWarnings.log("title request not started: $e") }
                 val emptyReply = generation.finishGeneration(providerName, endpoint, tid, lastResult?.toolCalls ?: emptyList(), lastResult, now())
                 if (emptyReply != null) _state.update { it.copy(error = emptyReply.userMessage, lastError = emptyReply) }
                 // The offer attaches to the message its turn produced; a later turn does not erase it.
@@ -801,7 +869,10 @@ class ChatViewModel(
                 // the machine ends the turn: undecryptable is its own status (G5); anything else failed (its row empty)
                 if (e !is RefusedBeforeTheWire) fire(if ((e as? LlmError)?.underlyingError === ai.teemoon.confidential.E2EEError.DecryptionFailed)
                     ai.teemoon.chat.ReplyEvent.DecryptFailed(g, "content") else ai.teemoon.chat.ReplyEvent.Error(g, e::class.simpleName ?: "error"))
-                if (e !is RefusedBeforeTheWire) session?.finishTurn(isE2EEActive = null, error = ConfidentialSession.RequestError((e as? LlmError)?.httpStatus, e.message ?: e.toString()), verification = null, place = place)
+                // A refused gateway pin sent nothing: finishTurn books it (refetch before the next send, never a hard verdict, never
+                // shown sealed), inside the session and before anything reads the turn's E2EE flag (1.2.0, iOS)
+                if (e !is RefusedBeforeTheWire) session?.finishTurn(isE2EEActive = null, error = ConfidentialSession.RequestError((e as? LlmError)?.httpStatus, e.message ?: e.toString(),
+                    gatewayPinRefused = (e as? LlmError)?.underlyingError is ai.teemoon.confidential.GatewayPinRefused), verification = null, place = place)
                 // An unexpected error is wrapped as iOS does, so the card can name the provider and carry the URL.
                 // A refusal before the wire is not unexpected: its card reads the refusal itself, as iOS's does. Anything
                 // else gets iOS's cardMessage line (conformance/errorcopy.json); the exception itself stays on the card's
@@ -817,6 +888,7 @@ class ChatViewModel(
                 generation.endTurn()
                 // A failed, stopped or empty Think Harder: the question keeps its old answer, and no partial reply.
                 restoreSuperseded()
+                settleQuestionSeal(reasking?.id ?: userMessageId, questionSealedBase || ctx.sentSealed == true)
                 settle()
             }
         }
@@ -834,12 +906,95 @@ class ChatViewModel(
      * The chat list deleted this thread (A4, pm sweep 2026-11-06). Its turn stops, and nothing more is written to it: the
      * reply's save hit the thread's CASCADE foreign key in a bare launch — an uncaught throw that crashed the app.
      */
-    fun threadDeleted() { fire(ai.teemoon.chat.ReplyEvent.DeleteChat); threadGone = true; stop() }
+    fun threadDeleted() { fire(ai.teemoon.chat.ReplyEvent.DeleteChat); threadGone = true; titleJob?.cancel(); stop() }
 
     /** Set by the host to take this view model out of its registry (AppState.openChats). */
     var onCleared: (() -> Unit)? = null
     override fun onCleared() { onCleared?.invoke(); super.onCleared() }
     @Volatile private var threadGone = false
+
+    // MARK: Generated titles (docs/CHAT_TITLES.md; iOS; none for an on-device chat in 1.2.0)
+
+    /**
+     * A cloud title request's lifetime for the host (true as it starts, false as it ends), which keeps the background-reply service
+     * up across it (TurnService.holdForTitle). Started inside the turn, before onTurn(false), so the service never drops between
+     * the reply and its title (fix/120-bg-title: iOS lost near.ai titles that ran after a background reply, -1005 after 284 s).
+     */
+    var onTitleWork: ((Boolean) -> Unit)? = null
+
+    private class DroppedTitle(val place: Provider, val replyId: String, val sendClear: Boolean)
+    @Volatile private var droppedTitle: DroppedTitle? = null
+
+    /**
+     * iOS `appBecameActive`: the host calls this when the chat is opened and when the app comes back to the foreground. A
+     * cloud title lost on the way ([ChatTitleRequest.lostOnTheWay], or its job cancelled) is asked once more, through every guard
+     * again (the trigger, the send policy, the seal); a second loss is final. A refused title is never retried. In memory only.
+     */
+    fun retryDroppedTitle() {
+        val d = droppedTitle ?: return
+        droppedTitle = null
+        viewModelScope.launch {
+            try { threadId?.let(ChatTitlesThisLaunch::remove); requestTitleIfDue(d.place, d.replyId, ai.teemoon.chat.ReplyState.COMPLETE, d.sendClear, retry = true) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { TurnWarnings.log("title retry not started: $e") }
+        }
+    }
+
+    /** The title request in flight, if any; tests join it. */
+    @Volatile internal var titleJob: Job? = null
+
+    /**
+     * After the reply is saved. Failures are silent: no error card, no `lastError`; one that dropped on the wire is retried once
+     * ([retryDroppedTitle]), anything else is final and the chat keeps ThreadListTitle's rule.
+     * The request is the chat's own: the place that took the turn, its own endpoint, key and E2EE path (a fresh context from the
+     * session, never a new destination), through the same send policy. It is never `send`, and never the session's
+     * prepareTurn / finishTurn / abandonTurn (a title is not a message).
+     */
+    private suspend fun requestTitleIfDue(place: Provider, replyId: String, ended: ai.teemoon.chat.ReplyState, sendClear: Boolean, retry: Boolean = false) {
+        // No title for an on-device chat in 1.2.0: it keeps its first-words title (the maintainer, in pm and ios, 2026-12-10: "No on-device
+        // titles in 1.2.0 … Both apps, for parity"). A title run on the shared engine cost the chat's next turn (+26% turn end on a
+        // return, Pixel 10 Pro, 2026-12-10), and the aside conversation that avoided it leaked on the iPhone (+~90 MB a title).
+        // The queue-and-aside design is parked for 1.2.1 on fix/121-ondevice-title-queue (d2549824).
+        if (place.isLocal) return
+        val r = repo ?: return; val tid = threadId ?: return
+        if (threadGone) return
+        val messages = _state.value.messages
+        val reply = messages.firstOrNull { it.id == replyId } ?: return
+        val row = r.thread(tid)
+        val due = ai.teemoon.chat.ChatTitleTrigger.shouldRequest(ai.teemoon.chat.ChatTitleTrigger.State(
+            turnEnd = titleTurnEnd(ended), completedReplies = completedReplies(messages), storedTitle = row?.title,
+            source = ai.teemoon.chat.ChatTitleSource.fromRaw(row?.titleSource), settingOn = generatedTitlesEnabled(),
+            sendClear = sendClear, triedThisLaunch = ChatTitlesThisLaunch.contains(tid)))
+        if (!due) return
+        ChatTitlesThisLaunch.add(tid)
+        val firstUserText = messages.firstOrNull { it.role == "user" }?.text ?: ""
+        val firstReply = reply.text
+        // Re-read now: never weaker than the turn's path (an attested model goes sealed or not at all), never an ask.
+        val s = session
+        if (s != null && !(s.ownsTurn(place) && s.sendPolicy == TrustSendPolicy.ALLOW && !s.sendPending)) return
+        var tee: TeeContext? = null
+        if (ProviderCapability.ATTESTATION in place.capabilities) {
+            val fresh = s?.currentTeeContext() ?: return
+            if (fresh.e2eePeer == null) return
+            tee = fresh
+        }
+        val transport = (makeTitleTransport ?: { p, c -> ChatTitleRequest.liveTransport(p, credential(p), c) })(place, tee) ?: return
+        val sealed = tee?.e2eePeer != null
+        // A title holds the background-reply service until it ends (onTitleWork).
+        onTitleWork?.invoke(true)
+        titleJob = viewModelScope.launch {
+            // one retry per chat
+            val lost = { if (!retry && !threadGone) droppedTitle = DroppedTitle(place, replyId, sendClear) }
+            try {
+                val outcome = try { ChatTitleRequest.run(transport, place, tid, sealed, firstUserText, firstReply) }
+                    catch (e: kotlinx.coroutines.CancellationException) { lost(); throw e }   // iOS: CancellationError is lost on the way
+                _state.update { it.copy(titleRequestDebugInfo = outcome.debugInfo, titleRequestReplyId = replyId) }
+                if (outcome.dropped) lost()
+                val title = outcome.reply?.let(ai.teemoon.chat.ChatTitleSanitiser::title) ?: return@launch
+                // Checked against the row as it is NOW: a rename or import that landed while the request ran wins (storeGeneratedTitle).
+                writes.withLock { if (!threadGone) r.storeGeneratedTitle(tid, title) }
+            } finally { onTitleWork?.invoke(false) }
+        }
+    }
 
     /** One store write for this thread, skipped once it is deleted; a write already in flight when it went is dropped. */
     private fun store(write: suspend (ai.teemoon.chat.ChatRepository, String) -> Unit) {
@@ -869,13 +1024,13 @@ class ChatViewModel(
     }
 
     /** Asks the last question again (the error card's retry, and the search-off retry above). [effort]: Think Harder's gated path. */
-    fun retryLastTurn(acceptedDegrade: Boolean = false, downgradeAskShown: Boolean = false, effort: ReasoningEffort = ReasoningEffort.CHAT_DEFAULT) {
+    fun retryLastTurn(acceptedDegrade: Boolean = false, downgradeAskShown: Boolean = false, effort: ReasoningEffort = ReasoningEffort.CHAT_DEFAULT, askedKey: String? = null) {
         val last = _state.value.messages.lastOrNull { it.role == "user" } ?: return
-        retry(from = last, acceptedDegrade = acceptedDegrade, downgradeAskShown = downgradeAskShown, effort = effort)
+        retry(from = last, acceptedDegrade = acceptedDegrade, downgradeAskShown = downgradeAskShown, effort = effort, askedKey = askedKey)
     }
 
     /**
-     * Think Harder (iOS 42b12d8/0802a0f, the maintainer 2026-10-19): the newest finished reply's question again, same provider and
+     * Think Harder (iOS, the maintainer 2026-10-19): the newest finished reply's question again, same provider and
      * model, at high effort with room to think, in place of that reply — and asked NOW, so its time note says so.
      * Only the newest finished reply qualifies: on an earlier one the retry would delete every later turn.
      */
@@ -900,6 +1055,18 @@ class ChatViewModel(
         val msgs = _state.value.messages
         val i = msgs.indexOfFirst { it.id == answeredBy }.takeIf { it > 0 } ?: return null
         return msgs.subList(0, i).lastOrNull { it.role == "user" }
+    }
+
+    /**
+     * The question's sealed flag when its turn ends: what was sent (iOS, set as the reply's is), never below the
+     * flag it started from — a retry's kept flag, Think Harder's question's own — so a later plain turn never unmarks a
+     * sealed question for the incident exposure filter. A question that is gone (returned to the composer, a restored
+     * retry's unused row, a deleted chat) is no row: nothing is written.
+     */
+    private fun settleQuestionSeal(questionId: String, sealed: Boolean) {
+        val shown = _state.value.messages.firstOrNull { it.id == questionId }
+        if (shown != null && shown.isE2EE != sealed) _state.update { st -> st.copy(messages = st.messages.map { if (it.id == questionId) it.copy(isE2EE = sealed) else it }) }
+        store { r, _ -> r.setSealed(questionId, sealed) }
     }
 
     private fun stampLastAssistant(sources: List<GroundingSource>, isE2EE: Boolean) {
@@ -941,7 +1108,7 @@ class ChatViewModel(
 
 
     /**
-     * Re-verify in the alert (iOS reverifyHeldTurn @ 5638261c; reply-machine.json 0.6.5): it answers a still-checking
+     * Re-verify in the alert (iOS reverifyHeldTurn (iOS v1.2.0); reply-machine.json 0.6.5): it answers a still-checking
      * question by declining the held turn first (F3). A fresh send's question goes back to the composer; a retry or a
      * think harder is kept — its effort is returned — for the re-shown alert's "send anyway" to resend, and the reply it
      * would replace stands until that request goes out.
@@ -956,6 +1123,23 @@ class ChatViewModel(
     fun reverifyCapture(): Int = lastGeneration
 
     enum class AfterReverify { ASK, BLOCKED, GO }
+
+    /** The composer's gate would ask from a failed fetch that sendgate.json `sendRefetch` says to ask near.ai about again (iOS). */
+    fun sendRefetchDue(): Boolean = session?.sendRefetchDue == true
+
+    /** The composer's refetch before it asks ([ConfidentialSession.refetchFailedBeforeAsk]; iOS ChatViewModel.refetchBeforeAsk (iOS v1.2.0)): 10 s. */
+    suspend fun refetchBeforeAsk(): Boolean = session?.refetchFailedBeforeAsk(waitingUpToMs = 10_000) == true
+
+    /** What the composer's gate reads now, from the session (TrustPresentation's composerPolicy), not a composition's copy. */
+    fun composerPolicy(): TrustSendPolicy = session?.sendPolicyAfterConfirmations ?: TrustSendPolicy.ALLOW
+
+    /** The composer's [SendRefetchGate] reads the session through this. */
+    fun sendRefetchPort(): SendRefetchGate.Port = object : SendRefetchGate.Port {
+        override fun due() = sendRefetchDue()
+        override suspend fun refetch() { refetchBeforeAsk() }
+        override fun policy() = composerPolicy()
+        override fun context() = provider()?.let { "${it.id}|${it.model}" }
+    }
 
     /**
      * iOS retryE2EEAndGenerate, after the refresh: wait for its outcome (10 s), then the alert again — blocked, or the
@@ -978,10 +1162,13 @@ class ChatViewModel(
      * "send sealed unconfirmed" on a still-checking alert that is not a held turn's (a re-shown or a composer one): the
      * answer is for (this record, pending) while a verdict is out, so the send's own gate does not ask it again.
      */
-    fun confirmStillChecking() { session?.takeIf { it.sendPending }?.rememberConfirmation(pending = true) }
+    fun confirmStillChecking(askedKey: String?) { if (askedKey != null && askKey() == askedKey) session?.takeIf { it.sendPending }?.rememberConfirmation(pending = true) }   // 1.1.1 audit B8
+
+    /** The record and reason a "send anyway" ask answers, read when the ask appears: hand it back with the answer. */
+    fun askKey(): String? = session?.let { it.confirmationKey(pending = _state.value.hardwareConfirmRequested || it.sendPending) }
 
     /** iOS ChatView.retry(from:): drop the question and everything after it, then ask it again. */
-    private fun retry(from: ChatMessage, acceptedDegrade: Boolean = false, downgradeAskShown: Boolean = false, effort: ReasoningEffort = ReasoningEffort.CHAT_DEFAULT) {
+    private fun retry(from: ChatMessage, acceptedDegrade: Boolean = false, downgradeAskShown: Boolean = false, effort: ReasoningEffort = ReasoningEffort.CHAT_DEFAULT, askedKey: String? = null) {
         if (_state.value.isStreaming) return
         // No place: keep the question and say why. Dropping it first and letting send() find no place deleted it from
         // the transcript and the store with nothing sent and nothing shown (the local audit's re-run, 2026-10-13).
@@ -993,7 +1180,7 @@ class ChatViewModel(
             // now, restamped only when the new reply is saved. Build 50 deleted both first, so a failure or a stop
             // left the question with no answer.
             _state.update { it.copy(error = null, lastError = null) }
-            send(from.text, acceptedDegrade, downgradeAskShown, effort = effort, reasking = from, superseded = _state.value.messages.drop(index + 1).map { it.id }.toSet())
+            send(from.text, acceptedDegrade, downgradeAskShown, effort = effort, reasking = from, superseded = _state.value.messages.drop(index + 1).map { it.id }.toSet(), askedKey = askedKey)
             return
         }
         // Delete all messages from the question on, and ask it again.
@@ -1008,7 +1195,7 @@ class ChatViewModel(
         // that then refused to begin leave the question gone.
         // A plain retry keeps the time the question was first sent; Think Harder asks again now (restampIfReasked).
         send(from.text, acceptedDegrade, downgradeAskShown, effort = effort, askedAtMs = if (effort == ReasoningEffort.THINK_HARDER) null else from.createdAtMs, retried = true,
-            clearStoredFromMs = from.createdAtMs, replacing = replacing)
+            clearStoredFromMs = from.createdAtMs, replacing = replacing, askedKey = askedKey, keptSealed = from.isE2EE)
     }
 
     /**
@@ -1037,7 +1224,7 @@ class ChatViewModel(
         _state.update { it.copy(superseding = value) }
     }
 
-    /** `.replace`: the old reply leaves the transcript and the question takes the time it was asked again — cleared only now, or the old reply shows for a frame. */
+    /** `.replace`: the old reply leaves the transcript and the question takes [askedAt] ([restampIfReasked]) — cleared only now, or the old reply shows for a frame. */
     private fun land(oldIds: Set<String>, questionId: String, askedAt: Long) {
         generation.superseding = ReplySupersession()
         generation.offerByMessageID.keys.removeAll(oldIds)
@@ -1082,6 +1269,14 @@ class ChatViewModel(
  * one of them is worth keeping — the kit's `restorable`: it has content and its status is not interrupted, failed or
  * decryptFailed.
  */
+/**
+ * Think Harder asks again NOW, so its time note says so; a plain retry keeps the time the question was first sent. A sealed question
+ * keeps its send time: the incident exposure filter reads it (isE2EE + timestamp), and there is no other stored copy of when it went
+ * out sealed (iOS ChatViewModel.restampIfReasked (iOS v1.2.0), audit 1.2.0 LOW 2026-12-09). Returns the question's stored time.
+ */
+internal fun restampIfReasked(question: ChatMessage, effort: ReasoningEffort, nowMs: Long): Long =
+    if (effort == ReasoningEffort.THINK_HARDER && !question.isE2EE) nowMs else question.createdAtMs
+
 class RetriedTurn(val messages: List<ChatMessage>, val offers: Map<String, String>, val replyIds: List<String>, val restorable: Boolean) {
     companion object {
         private val NOT_RESTORABLE = setOf(ai.teemoon.chat.ReplyStatus.INTERRUPTED, ai.teemoon.chat.ReplyStatus.FAILED, ai.teemoon.chat.ReplyStatus.DECRYPT_FAILED)

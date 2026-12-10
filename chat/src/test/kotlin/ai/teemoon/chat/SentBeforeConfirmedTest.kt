@@ -1,4 +1,4 @@
-// ports: teemoonTests/SentBeforeConfirmedTests.swift @ e36774ed
+// ports: teemoonTests/SentBeforeConfirmedTests.swift (iOS v1.2.0)
 //
 // reply-machine.json sentBeforeConfirmedResolution: a sealed send that left before its record was confirmed keeps
 // "pending|<recordKey>" until that record's verdict settles; pass clears it, a hard fail turns it into "failed|".

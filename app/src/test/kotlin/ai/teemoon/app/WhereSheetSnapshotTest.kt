@@ -16,8 +16,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-class WhereSheetSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 2200, density = com.android.resources.Density.MEDIUM))
+abstract class WhereSheetLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 2200, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
 
     /** NearAIModelCatalog must initialise OUTSIDE the layoutlib composition: its OkHttp platform probe fails under layoutlib's conscrypt stubs and poisons the class for every later test. */
     @Before fun offline() {
@@ -36,7 +36,7 @@ class WhereSheetSnapshotTest {
     private val home = mapOf("mac" to WhereGetPolicy.HomeInfo(LocalServerKind.OLLAMA, 2, setOf("gemma4:e2b")))
 
     @Test fun whereSheet_readyRecentsGet() {
-        paparazzi.snapshot { TeemoonTheme { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(
                 providers = providers, selectedId = "near", problem = null, onSelect = {}, onBack = {},
                 hasKey = { it.id == "near" },
@@ -53,7 +53,7 @@ class WhereSheetSnapshotTest {
      * from its saved list, and brave answers hides.
      */
     @Test fun whereSheet_showOnlyReadsImages() {
-        paparazzi.snapshot { TeemoonTheme { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(
                 providers = providers, selectedId = "near", problem = null, onSelect = {}, onBack = {},
                 hasKey = { it.id == "near" }, readsImages = { it.model == "gemma4:e2b" },
@@ -75,7 +75,7 @@ class WhereSheetSnapshotTest {
         val ps = listOf(mac, proxied)
         // near.ai's tier list seen, as on a phone that loaded it: the get row's e2ee tag otherwise depended on test order
         NearAIModelCatalog.tierListSeenOverride = true
-        try { paparazzi.snapshot { TeemoonTheme { Surface {
+        try { paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(
                 providers = ps, selectedId = "near", problem = null, onSelect = {}, onBack = {},
                 hasKey = { it.id == "near" }, recents = emptyList(),
@@ -89,7 +89,7 @@ class WhereSheetSnapshotTest {
     @Test fun whereSheet_tensorDownloadOverTheGeneralPlace() {
         val e2b = LocalModelCatalog.all.first(); val device = LocalModelCatalog.forDevice("Tensor G5")
         val place = Provider.local(e2b).copy(id = "local"); val ps = listOf(place, near)
-        paparazzi.snapshot { TeemoonTheme { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(
                 providers = ps, selectedId = "local", problem = null, onSelect = {}, onBack = {}, hasKey = { it.id == "near" },
                 installed = { true }, downloads = mapOf(e2b.id to 0.17), downloadNames = mapOf(e2b.id to device.first().displayName),
@@ -99,11 +99,11 @@ class WhereSheetSnapshotTest {
         } } }
     }
 
-    /** WhereSheetPreviews "where · phone, waiting for wi-fi" (iOS 3b1c494): a parked download says why it isn't moving. */
+    /** WhereSheetPreviews "where · phone, waiting for wi-fi" (iOS): a parked download says why it isn't moving. */
     @Test fun whereSheet_phone_waitingForWifi() {
         val e2b = LocalModelCatalog.all.first()
         val place = Provider.local(e2b).copy(id = "local"); val ps = listOf(place)
-        paparazzi.snapshot { TeemoonTheme { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(
                 providers = ps, selectedId = "local", problem = null, onSelect = {}, onBack = {}, hasKey = { true },
                 installed = { false }, downloads = mapOf(e2b.id to 0.42), parkedDownloads = setOf(e2b.id),
@@ -121,7 +121,7 @@ class WhereSheetSnapshotTest {
         val e2b = LocalModelCatalog.all.first()
         val place = Provider.local(e2b).copy(id = "local"); val ps = listOf(place, mac)
         val cold = mapOf("mac" to WhereGetPolicy.HomeInfo(LocalServerKind.OLLAMA, 2, emptySet()))
-        paparazzi.snapshot { TeemoonTheme { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(
                 providers = ps, selectedId = "local", problem = null, onSelect = {}, onBack = {}, hasKey = { true },
                 installed = { true }, phoneWarm = { p -> p.id == "local" },
@@ -131,18 +131,20 @@ class WhereSheetSnapshotTest {
         } } }
     }
 
-    /** WhereSheetView+FirstRun (iOS cf251b5): the hero's fixed-orange pill with a white label, and the cloud row's six names on one line. */
+    /** WhereSheetView+FirstRun (iOS): the hero's fixed-orange pill with a white label, and the cloud row's six names on one line. */
     @Test fun whereSheet_firstRun() {
-        paparazzi.snapshot { TeemoonTheme(dark = true) { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(providers = emptyList(), selectedId = null, problem = null, onSelect = {}, onBack = {}, hasKey = { false },
                 installed = { false }, onRefreshHome = {})
         } } }
     }
 
     @Test fun whereSheet_offline_empty() {
-        paparazzi.snapshot { TeemoonTheme { Surface {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
             WhereSheet(providers = emptyList(), selectedId = null, problem = null, onSelect = {}, onBack = {},
                 policyFor = { f -> WhereGetPolicy(f, emptyList(), false, emptyMap(), { "" }, { "" }) }, networkSatisfied = false, onRefreshHome = {})
         } } }
     }
 }
+
+class WhereSheetSnapshotTest : WhereSheetLooks(light = false, lightScale = null)

@@ -133,7 +133,7 @@ class TeemoonHttpTest {
         assertTrue("x-api-key followed the redirect to another port: ${second.head}", !second.head.contains("secret-port"))
     }
 
-    /** iOS 06c1b25's point on Android: two clients built here share one pool, so a second send reuses the first's connection. */
+    /** iOS's point on Android: two clients built here share one pool, so a second send reuses the first's connection. */
     @Test fun everyClientSharesOneConnectionPool() {
         val a = TeemoonHttp.builder().readTimeout(240, java.util.concurrent.TimeUnit.SECONDS).build()
         val b = TeemoonHttp.client()

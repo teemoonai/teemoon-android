@@ -64,7 +64,11 @@ class TitleGroundTest {
         val density = rule.activity.resources.displayMetrics.density
         val img = rule.onRoot().captureToImage().toPixelMap()
         val row = (bar.bottom.value * density).toInt() - 1
-        val lit = (0 until img.width).count { x -> val c = img[x, row]; c.red > 0.02f || c.green > 0.02f || c.blue > 0.02f }
-        assertTrue("the bar's last row is page black, no hairline: $lit of ${img.width} px lit", lit == 0)
+        // No hairline: a line is lit across the whole row in ONE colour. Since the soft top edge (the maintainer 2026-12-05, iOS) the rows under the pills
+        // show the transcript blurred, so text there is lit, in many tones; before it this row was the page's own ground and the test asked for none lit
+        // (it read 12 of 1233 px lit on b792cb3f, from the round buttons' shadows, and was already red there).
+        val lit = (0 until img.width).map { x -> img[x, row] }.filter { c -> c.red > 0.02f || c.green > 0.02f || c.blue > 0.02f }
+        val tones = lit.map { (it.red * 255).toInt() }.let { if (it.isEmpty()) 0 else it.max() - it.min() }
+        assertTrue("the bar's last row has no hairline: ${lit.size} of ${img.width} px lit within $tones levels", lit.size < img.width * 0.9 || tones > 24)
     }
 }

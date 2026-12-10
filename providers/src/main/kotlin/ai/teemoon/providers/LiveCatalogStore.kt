@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LiveCatalogStore.swift @ v1.0.4
+// ports: teemoon/Providers/LiveCatalogStore.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.CompletableDeferred
@@ -184,7 +184,7 @@ class LiveCatalogStore(
 
     // MARK: - Writing
 
-    /** Called with every list recorded (iOS a851981). The app points it at AppState.adoptCapabilities. */
+    /** Called with every list recorded (iOS). The app points it at AppState.adoptCapabilities. */
     @Volatile var onRecorded: ((Provider, List<KnownModel>) -> Unit)? = null
 
     /** Records an answer teemoon already has, so every door updates the same copy. */
@@ -420,7 +420,7 @@ class LiveCatalogStore(
     }
 
     companion object {
-        // 2 (2026-10-28, iOS 96becff): Fireworks' object deprecationDate had sent its list down the generic probe, whose
+        // 2 (2026-10-28, iOS): Fireworks' object deprecationDate had sent its list down the generic probe, whose
         // rows carry no capabilities, and that copy was SAVED — so the decode fix alone left "can't see images" for up to
         // the 24 h launch refresh (the maintainer's Pixel, glm-5p3-flash). See [serves].
         const val CURRENT_VERSION = 2
@@ -431,7 +431,7 @@ class LiveCatalogStore(
          * encryption claim the evidence does not support, until the fresh list lands.
          */
         internal fun serves(entry: Entry): Boolean = entry.version == CURRENT_VERSION ||
-            (entry.version == 1 && !FireworksAdapter.handles(runCatching { java.net.URI(entry.endpoint).host }.getOrNull()))
+            (entry.version == 1 && !FireworksAdapter.handles(Provider.parsedHost(entry.endpoint)))
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         /**

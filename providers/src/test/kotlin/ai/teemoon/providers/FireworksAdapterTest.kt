@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.5 (the FireworksAdapter suite)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the FireworksAdapter suite)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest
@@ -36,7 +36,7 @@ class FireworksAdapterTest {
     }
 
     /**
-     * iOS 2d76b10 + c3fb76d: every row is open-weight and carries its created date. Without openWeights the preset's
+     * iOS + c3fb76d: every row is open-weight and carries its created date. Without openWeights the preset's
      * StrongestOpenWeight default had no open rows to rank and the open-weights filter hid all of Fireworks.
      */
     @Test fun rowsAreOpenWeightAndDated() {

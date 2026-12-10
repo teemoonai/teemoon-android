@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/EndpointProbe.swift @ v1.0.4
-// ports: teemoon/Providers/EndpointProbe.swift @ v1.0.4 (runCatalog asks a real key endpoint before listing)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.0)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.0; runCatalog asks a real key endpoint before listing)
 package ai.teemoon.providers
 
 /**
@@ -54,6 +54,15 @@ object EndpointProbe {
         val loadedOllama: suspend (String) -> Set<String>,
         val loadedLMStudio: suspend (String) -> Set<String>,
         val validateKey: suspend (String, ProviderKeyValidator.Endpoint) -> ProviderKeyValidator.ValidationResult,
+        /**
+         * `{base}/models` with the key, as is — the save's key check (1.1.2). The generic probe, never an adapter: OpenRouter's and
+         * NVIDIA's adapters retry a rejected key without it so the picker keeps its list, which would read a bad key as accepted.
+         * The same URL "fetch models" asks (the generic probe, or Fireworks' fallback): no new destination.
+         */
+        val checkModels: suspend (base: String, key: String, authHeaderName: String?) -> EndpointModelCatalog.ProbeResult =
+            { base, key, header -> EndpointModelCatalog.probe(base, authHeaderName = header, apiKey = key) },
+        /** GET → status, for near.ai's save check (the authenticated attestation report). */
+        val checkAttestation: suspend (url: String, headers: Map<String, String>) -> Int = liveStatusFetch,
     )
 
     /** True when the view should show `.testing` before `run` returns. */

@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView+FirstRun.swift @ v1.0.4 (`.swipeActions(edge: .trailing) { rowDestructiveActions(row) }`
-//        and the row's context menu), teemoon/Views/Where/WhereSheetView.swift @ v1.0.4 (rowDestructiveActions) — the
+// ports: teemoon/Views/Where/WhereSheetView+FirstRun.swift (iOS v1.2.0; `.swipeActions(edge: .trailing) { rowDestructiveActions(row) }`
+//        and the row's context menu), teemoon/Views/Where/WhereSheetView.swift (iOS v1.2.0; rowDestructiveActions) — the
 //        interaction contract of a `ready now` row: what a swipe and a long press offer, and that they agree.
 package ai.teemoon.app
 
@@ -72,6 +72,7 @@ class WhereSheetContractTest {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); putExtra(UiTestSeeding.EXTRA_FLAG, true); putExtra(UiTestSeeding.EXTRA_FRESH_STORE, true)
             putExtra(UiTestSeeding.EXTRA_LOCAL_ENDPOINT, server!!.baseUrl); putExtra(UiTestSeeding.EXTRA_LOCAL_MODEL, "fake-model")
             putExtra(UiTestSeeding.EXTRA_PRESETS, "nearai"); putExtra(UiTestSeeding.EXTRA_NO_BRAVE_KEY, true)
+            AuditsFixture.clean().let { (k, v) -> putExtra(k, v as String) }   // the committed index: no live fetch, no incident sheet
         }
         scenario = ActivityScenario.launch(intent)
         compose.waitUntil(20_000) { tagExists("chat.composer") }; Thread.sleep(2_500)

@@ -9,8 +9,22 @@
 #   brave      every cloud key + brave answers (equipped first) + grounding
 #   ondevice   the on-device model, equipped from the weights already staged below
 #   download   start the general bundle's download through the app (remote lab devices)
+#
+#   tools/parity_seed_android.sh <state> [--brave]
+# REAL KEYS (2026-12-02; docs/CI.md "Real keys"): the keyed states (keyed, grok, fireworks, brave, gate) stage the
+# host's real key files, so they refuse unless TEEMOON_LIVE=1 is set. The Brave keys (.BRAVE_API_KEY, the grounding
+# key; .BRAVE_ANSWERS_API_KEY) are staged only with --brave, and the `brave` state needs it. On exit the staged key
+# files are deleted from the app; the seed has already saved them into the app's keystore, which the capture that
+# follows needs — so the capture clears the app when it ends (parity_capture_android.sh, on every exit).
 set -eu
-A=${ADB:-adb}; STATE=${1:-none}; PKG=ai.teemoon
+A=${ADB:-adb}; STATE=${1:-none}; PKG=ai.teemoon; BRAVE=0
+[ "${2:-}" = --brave ] && BRAVE=1
+[ -n "${2:-}" ] && [ $BRAVE = 0 ] && { echo "unknown argument $2 (only --brave)" >&2; exit 2; }
+case "$STATE" in none|ondevice|download) LIVE=0 ;; *) LIVE=1 ;; esac
+if [ $LIVE = 1 ] && [ "${TEEMOON_LIVE:-}" != 1 ]; then
+  echo "refusing: state '$STATE' stages REAL host keys. Set TEEMOON_LIVE=1 to mean it (docs/CI.md, Real keys)." >&2; exit 2
+fi
+[ "$STATE" = brave ] && [ $BRAVE = 0 ] && { echo "refusing: state 'brave' reaches Brave with a real key; add --brave" >&2; exit 2; }
 # 10.0.2.2 is the emulator's alias for the host. A real device reaches the Mac's fake server through
 # `adb reverse tcp:8765 tcp:8765` on 127.0.0.1 instead (and the debug network-security config already
 # allows cleartext there) — set TEEMOON_LOCAL_ENDPOINT for that, or for any other server.
@@ -19,10 +33,11 @@ LOCAL="${TEEMOON_LOCAL_ENDPOINT:-http://10.0.2.2:8765/v1}"
 # (UiTestSeeding.consumeArm); run-as is adb into a debug build
 ARM=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 $A shell "run-as $PKG sh -c 'mkdir -p files && echo $ARM > files/uitest-armed'"   # spent by the launch below; removed on exit regardless
-trap '$A shell "run-as $PKG rm -f files/uitest-armed" >/dev/null 2>&1' EXIT
+trap '$A shell "run-as $PKG rm -rf files/uitest-armed files/uitest-host-keys" >/dev/null 2>&1; for f in ${KEYS:-}; do $A shell rm -f /data/local/tmp/$f >/dev/null 2>&1; done' EXIT
 # Keys only for the states that use them: `ondevice` and `download` run on remote-lab phones too, which are not ours
 # and are not reset between sessions, so they must never receive a key.
-case "$STATE" in ondevice|download) KEYS="" ;; *) KEYS=".NEAR_AI_API_KEY .XAI_API_KEY .FIREWORKS_API_KEY .BRAVE_ANSWERS_API_KEY .BRAVE_API_KEY" ;; esac
+case "$STATE" in none|ondevice|download) KEYS="" ;; *) KEYS=".NEAR_AI_API_KEY .XAI_API_KEY .FIREWORKS_API_KEY" ;; esac
+[ -n "$KEYS" ] && [ $BRAVE = 1 ] && KEYS="$KEYS .BRAVE_ANSWERS_API_KEY .BRAVE_API_KEY"
 for f in $KEYS; do
   [ -f "$HOME/$f" ] || continue
   $A push "$HOME/$f" /data/local/tmp/$f >/dev/null
@@ -41,6 +56,9 @@ case "$STATE" in
   download)  X="--ez seed_download true" ;;
   *) echo "unknown state $STATE"; exit 2 ;;
 esac
+# Without --brave no Brave key is staged, so none may ride either: drop the grounding seed and forget any Brave key an
+# earlier seed left in the keystore (search off), whatever the device held before.
+[ $BRAVE = 0 ] && X="$(printf '%s' "$X" | sed 's/ --ez seed_grounding true//') --ez seed_no_brave_key true"
 $A shell am force-stop $PKG; $A shell cmd uimode night yes >/dev/null
 $A logcat -c
 # The on-device model survives nothing (`pm clear` wipes it) and the where sheet's goldens show it as downloaded:

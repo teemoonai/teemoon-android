@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeychainTests.swift @ v1.0.1 (all 14; the roundtrip tests run against the file store with an
+// ports: teemoonTests/KeychainTests.swift (iOS v1.2.0; all 14; the roundtrip tests run against the file store with an
 //        in-memory AES-GCM cipher — the Android Keystore master key itself needs a device)
 package ai.teemoon.providers
 

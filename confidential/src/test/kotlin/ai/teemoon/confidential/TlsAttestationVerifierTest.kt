@@ -1,6 +1,6 @@
-// ports: teemoonTests/TLSAttestationVerifierTests.swift @ v1.1.0 — all eight, over the kit's tls class (a live
+// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS v1.2.0) — all eight, over the kit's tls class (a live
 //        include_tls_fingerprint=true exchange from a near.ai model host, that connection's certificate, and the
-//        outcome production answered per case; tls.json re-emitted at iOS a09537fe: the throwaway certificate is now
+//        outcome production answered per case; tls.json re-emitted at iOS: the throwaway certificate is now
 //        failed) + android-only: the probe end to end over the seam, and the unbuildable probe address (ee5d1b51).
 package ai.teemoon.confidential
 
@@ -63,7 +63,7 @@ class TlsAttestationVerifierTest {
     }
 
     /** Android-only: the probe path end to end — the recorded exchange over the seam verifies; a redirect-free non-200 or a missing certificate is inconclusive, never hard. */
-    /** 1.0.6 (iOS b34d1ec): the probe quote was only parsed; now it is DCAP-verified too. */
+    /** 1.0.6 (iOS): the probe quote was only parsed; now it is DCAP-verified too. */
     @Test fun dcapFailureFailsAVerifiedBinding() {
         assertTrue(TlsAttestationVerifier.withQuoteCheck(TlsAttestation.Verified, DcapVerification.Failed("signature invalid")).isHardFailure)
         assertTrue(TlsAttestationVerifier.withQuoteCheck(TlsAttestation.Verified, DcapVerification.Verified(DcapTcbStatus.REVOKED, "", "")).isHardFailure)
@@ -93,12 +93,12 @@ class TlsAttestationVerifierTest {
         assertTrue(down is TlsAttestation.Inconclusive)
         val missing = TlsAttestationVerifier(TlsProbe { TlsProbeResult(200, "{}".toByteArray(), TlsKit.certDer) }).verify("https://x/v1")
         assertTrue(missing.reason!!.contains("missing"))
-        // near-gate-nvidia-tls-split (iOS ee5d1b51): near.ai's answer without the TLS fields is evidence, not an outage
+        // near-gate-nvidia-tls-split (iOS): near.ai's answer without the TLS fields is evidence, not an outage
         assertTrue("$missing", missing is TlsAttestation.Failed && missing.isHardFailure)
     }
 
     /**
-     * android-only, iOS ee5d1b51's URLComponents branch: an address teemoon can't build is teemoon's own fault — soft,
+     * android-only, iOS's URLComponents branch: an address teemoon can't build is teemoon's own fault — soft,
      * with the approved line, and nothing goes on the wire.
      */
     @Test fun anUnbuildableProbeAddress_asksWithTheFaultLine() = runBlocking {

@@ -70,7 +70,7 @@ class ImageMemoryCheckTest {
     }
 
     /**
-     * IMAGES.md §4b @ 00f72739 (the maintainer's Pixel 2026-11-12: a photo, a photo, then a question about both — E2B had
+     * IMAGES.md §4b (iOS v1.2.0; the maintainer's Pixel 2026-11-12: a photo, a photo, then a question about both — E2B had
      * neither): a text question after image turns still asks for the vision engine, the memory check and the mark, and
      * the earlier turns reach the engine WITH their images — they were dropped whole (a content array is not a String).
      */

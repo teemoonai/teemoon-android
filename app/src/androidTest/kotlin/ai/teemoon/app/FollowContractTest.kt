@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// ports: teemoonUITests/LongThreadStreamingUITests.swift @ v1.0.1 — the seven follow behaviours of
+// ports: teemoonUITests/LongThreadStreamingUITests.swift (iOS v1.2.0) — the seven follow behaviours of
 //        docs/UIKIT_TRANSCRIPT.md constraint 2, driven over the in-process fake wire (FakeSseServer, the shape of
 //        tools/fake_sse_server.py) against a seeded 200-turn thread. Two iOS tests are not here: the walk-away hand-off
 //        and the developer-mode column dump assert nothing themselves — their verdicts are the iOS offset trace, which
@@ -174,7 +174,11 @@ class FollowContractTest {
         server.close(); server = FakeSseServer(lines = 4, delayMs = 150)   // ~7 s of four paragraphs
         openLongThread(); send("anchor me")
         until(20_000, "the sent message never appeared in the transcript") { rowTop("anchor me") != null }
-        pump(300)
+        // the send's glide to the anchor runs its whole length first: since 0d43aa35 it is 0.40 s (the maintainer 2026-11-19, iOS
+        // 6e45224d), and the 300 ms this waited (sized for the 0.25 s glide) read the prompt mid-flight, so the rest of the
+        // glide counted as the reply dragging it — 70 to 876 px on the AVD (2026-12-06: the prompt appears at 1918 px and
+        // travels to 273 px, then holds there through the reply and the hand-off)
+        pump((FollowGlide.JUMP_GLIDE_DURATION * 1000).toLong() + 300)
         val band = compose.onAllNodesWithTag("chat.transcript").fetchSemanticsNodes().first().boundsInRoot
         val first = rowTop("anchor me")!!
         assertTrue("the prompt was slammed toward the composer: it sits at ${first.toInt()} in a transcript spanning ${band.top.toInt()}...${band.bottom.toInt()}", first < band.center.y)

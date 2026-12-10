@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceRevealVectors.swift @ 0598bce1 (the consuming half, against conformance/reveal.json)
+// ports: teemoonTests/ConformanceRevealVectors.swift (iOS v1.2.0; the consuming half, against conformance/reveal.json)
 //
 // "Whole if quick" (the maintainer 2026-10-25) held to iOS's hand-worked vectors. The harness is the vector's own rule: arrivals
 // (and finish) at their event times, frame() only at the probe times, an event before a probe at the same time. Since kit

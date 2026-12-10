@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/DCAPVerifier.swift @ v1.0.6 (DCAPVerification, DCAPTcbStatus — value types only)
-//        teemoon/Confidential/DCAPService.swift @ ba0842d1 (RecordDCAPVerification and its rollups, with `listed`; the
+// ports: teemoon/Confidential/DCAPVerifier.swift (iOS v1.2.0; DCAPVerification, DCAPTcbStatus — value types only)
+//        teemoon/Confidential/DCAPService.swift (iOS v1.2.0; RecordDCAPVerification and its rollups, with `listed`; the
 //        service that runs dcap-qvl over a record is DcapService.kt)
 package ai.teemoon.confidential
 
@@ -79,7 +79,7 @@ data class RecordDcapVerification(
     val manager: DcapVerification? = null,
     /**
      * Every enclave near.ai listed for the model, in list order: each holds the sealed key, so each quote goes through the
-     * same DCAP path as [model] and the same gates read it (iOS RecordDCAPVerification.listed, ba0842d1; audit 1.1.1 A1).
+     * same DCAP path as [model] and the same gates read it (iOS RecordDCAPVerification.listed, cf73c027; audit 1.1.1 A1).
      */
     val listed: List<DcapVerification> = emptyList(),
     /** Each listed enclave's compose-manager quote, in list order (null = the entry carries none): NearTrustScope (a) reads it as it reads [manager] (1.1.1 audit A4). Not among [present]. */

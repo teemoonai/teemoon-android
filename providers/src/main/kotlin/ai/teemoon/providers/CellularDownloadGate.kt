@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/CellularDownloadGate.swift @ v1.0.4
+// ports: teemoon/Providers/CellularDownloadGate.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 /**

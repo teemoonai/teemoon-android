@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TLSAttestationVerifier.swift @ a09537fe (the verifier; TlsAttestation is its own file)
+// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.2.0; the verifier; TlsAttestation is its own file)
 //
 // TLS attestation — proves the HTTPS connection terminates INSIDE the model
 // TEE, so nothing between the device and the enclave (network, load
@@ -106,7 +106,7 @@ class TlsAttestationVerifier(
     private val probe: TlsProbe = OkHttpTlsProbe(),
     private val log: (String) -> Unit = {},
     /**
-     * The probe quote goes through DCAP like the record's quotes (iOS b34d1ec): a quote that is only parsed binds a
+     * The probe quote goes through DCAP like the record's quotes (iOS): a quote that is only parsed binds a
      * fingerprint anyone could have written.
      */
     private val quoteCheck: suspend (String) -> DcapVerification = { hex ->

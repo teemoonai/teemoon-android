@@ -1,4 +1,4 @@
-// ports: teemoonTests/OpenRouterModelCardTests.swift @ v1.0.4 (the five "who can serve it" cases). Payloads are
+// ports: teemoonTests/OpenRouterModelCardTests.swift (iOS v1.2.0; the five "who can serve it" cases). Payloads are
 //        RECONSTRUCTED from the Swift assertions, not copied from Fixtures/openrouter_model_endpoints.json or
 //        openrouter_zdr.json — no conformance kit class carries them. The first five cases of that suite (cost lines,
 //        features, alias rows) are the catalogue half and live with OpenRouterAdapterTest.

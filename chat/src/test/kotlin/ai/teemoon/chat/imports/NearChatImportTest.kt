@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImportBehaviorTests.swift @ abe841b — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoonTests/ImportBehaviorTests.swift (iOS v1.2.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md draft 8 §7 (teemoon-ios 9ad6ebd): the fixture table read the Android way (titles, row
 // ids, no PII), tests 2–5 and 10, and Android's own hostile cases (a deep stack, a cut, wrong types). The corpus in
 // cases.json is ConformanceImportCorpusTest; test 8 (no network) and 9 (search) are ChatImportNoNetworkTest and

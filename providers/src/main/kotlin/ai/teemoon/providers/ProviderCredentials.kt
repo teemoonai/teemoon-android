@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/ProviderStore+Credentials.swift @ v1.1.0 (adds presetsWithoutKey)
-//        teemoon/Providers/ProviderStore.swift @ v1.0.4 (endpointKey, and the key halves of connectProvider/removeProvider)
+// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.2.0; adds presetsWithoutKey)
+//        teemoon/Providers/ProviderStore.swift (iOS v1.2.0; endpointKey, and the key halves of connectProvider/removeProvider)
 //
 // Where a provider key lives in the Keystore, and how it is read and written.
 // ProviderStore itself is a human row; this is its credential half over an
@@ -66,7 +66,7 @@ class ProviderCredentials(
     fun credential(provider: Provider): String = if (provider.requiresAPIKey) migratedCredential(provider) else ""
 
     /**
-     * Whether a send to this provider will carry a key (ProviderStore+Credentials.hasCredential, iOS 148a131). The
+     * Whether a send to this provider will carry a key (ProviderStore+Credentials.hasCredential, iOS). The
      * SAME lookup as the send path ([credential]), so the gate and the wire cannot disagree: a keyed provider with
      * nothing stored goes out with no auth header, and the server's reply is a validation error naming a header the
      * user never heard of (Brave: HTTP 422 "Field required").

@@ -13,7 +13,7 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 
 /**
- * The 1.1.1 audit's forged quote (teemoon-backups/audit-111/forge, AuditForgedQuoteTest): a listed enclave's real quote
+ * The 1.1.1 audit's forged quote (the audit's private forge kit, AuditForgedQuoteTest): a listed enclave's real quote
  * with report_data rewritten to a key no enclave holds, header||body re-signed by a fresh P-256 key put in as the
  * attestation key, and the genuine Intel PCK chain left in place. At f2f859bc it read as verified and the listed check
  * came back Clean: the local verifier checked the chain and the quote signature but never that the PCK leaf vouches for
@@ -33,7 +33,7 @@ class ForgedQuoteTest {
         val c = LiveCandidates.load()
         val forged = ForgedQuote.forge(quoteOf(c.list[1]), ByteArray(32) { (it * 7 + 1).toByte() }, c.nonce.hexToBytes())
         val qv = TdxQuoteVerifier.verify(forged)
-        // iOS folds the binding into signatureValid (ba0842d1), so the forger's own valid header||body signature no longer reads as one
+        // iOS folds the binding into signatureValid (cf73c027), so the forger's own valid header||body signature no longer reads as one
         assertFalse("the forger's key is not the one the QE report binds", TdxQuoteVerifier.attestationKeyIsBoundToChain(qv.quote!!.signature))
         assertFalse(qv.signatureValid)
         assertTrue("the copied Intel chain is valid", qv.certChainValid)

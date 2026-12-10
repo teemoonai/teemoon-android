@@ -1,4 +1,4 @@
-// ports: teemoonTests/ParsingValidationTests.swift @ v1.0.1 — over the kit's `streams` class (kit 0.4.0): the recorded
+// ports: teemoonTests/ParsingValidationTests.swift (iOS v1.2.0) — over the kit's `streams` class (kit 0.4.0): the recorded
 //        near.ai streams replayed through the Android parser must recover the same calls and leave the same text as iOS did.
 package ai.teemoon.inference
 

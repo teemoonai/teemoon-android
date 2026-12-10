@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/NVIDIAAdapter.swift @ v1.0.4
+// ports: teemoon/Providers/Adapters/NVIDIAAdapter.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 /**

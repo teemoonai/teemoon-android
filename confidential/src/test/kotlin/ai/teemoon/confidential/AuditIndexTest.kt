@@ -1,9 +1,9 @@
-// ports: teemoonTests/AuditIndexTests.swift @ v1.0.4 (the AuditIndex suite; EgressRollupTests' splitNodeFindings
+// ports: teemoonTests/AuditIndexTests.swift (iOS v1.2.0; the AuditIndex suite; EgressRollupTests' splitNodeFindings
 //        belongs to TrustLadderSupport and everydayRollupWorstClassWins is in TrustVerdictTest)
-//        teemoonTests/AuditLinkScopingTests.swift @ v1.0.1
-//        teemoonTests/AuditIndexStampTests.swift @ v1.0.1
-//        teemoonTests/AuditIndexTests.swift @ 8bfe33cb (exposureSummaryDecodesOptionally)
-//        teemoonTests/AuditIndexTests.swift @ v1.0.4 (AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
+//        teemoonTests/AuditLinkScopingTests.swift (iOS v1.2.0)
+//        teemoonTests/AuditIndexStampTests.swift (iOS v1.2.0)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.2.0; exposureSummaryDecodesOptionally)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.2.0; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -294,7 +294,7 @@ class AuditIndexTest {
         val fetch: suspend (String?) -> AuditIndex.Reply? = { inm -> sent += inm; if (inm == etag) AuditIndex.Reply(304, ByteArray(0), etag) else AuditIndex.Reply(200, body, etag) }
     }
 
-    /** A second refresh sends the ETag, and a 304 keeps the index (iOS 385948e: ~375 KB per cold open of the sheet otherwise). */
+    /** A second refresh sends the ETag, and a 304 keeps the index (iOS: ~375 KB per cold open of the sheet otherwise). */
     @Test fun secondRefreshRevalidates() = runTest {
         val stub = IndexStub(); var now = 10_000L
         val index = AuditIndex(fetch = stub.fetch, store = MemoryStore(), nowMs = { now })
@@ -399,7 +399,7 @@ class AuditIndexTest {
         assertNull(AuditIndex.decodeIndex("""{"schema":1,"images":{},"manifests":{},"measured":[]}""".toByteArray())!!.checked)
     }
 
-    /** trust-leaks-wording (iOS 8bfe33cb exposureSummaryDecodesOptionally): a LEAKS page's summary verbatim; an index without it still decodes. */
+    /** trust-leaks-wording (iOS exposureSummaryDecodesOptionally): a LEAKS page's summary verbatim; an index without it still decodes. */
     @Test fun exposureSummaryDecodesOptionally() {
         val page = "images/docker.io/lmsysorg/sglang/sha256-$digest.md"
         val idx = AuditIndex.decodeIndex("""{ "schema": 1, "images": {}, "manifests": {}, "measured": [], "exposure": { "$page": { "scope": "wholesale", "summary": "every prompt is logged." } } }""".encodeToByteArray())!!

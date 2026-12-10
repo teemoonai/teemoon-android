@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ReplyMachine.swift @ f6d44c1b
+// ports: teemoon/Chat/ReplyMachine.swift (iOS v1.2.0)
 //
 // The reply (turn) lifecycle of conformance/reply-machine.json. `handle` is the only writer of reply state; it
 // returns effects and never touches Room (or anything else). Change the kit first, then this file.

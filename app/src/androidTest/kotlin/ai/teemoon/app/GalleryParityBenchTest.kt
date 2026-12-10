@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
 // android-only: no Swift counterpart. The teemoon half of the on-device performance gate against Google AI Edge Gallery
-// (pm/features/ondevice-perf-parity.md; the maintainer 2026-10-26, standing: every handoff that changes on-device inference).
+// (private notes; the maintainer 2026-10-26, standing: every handoff that changes on-device inference).
 // Same runtime, same Gemma 4 E2B file, the GPU rung, the app's own LiteRtLmEngineFactory and engine handle — the path a
 // teemoon turn takes, minus the UI. One instrumentation run is one fresh process (run it 5 times for the medians):
 //   -e mode cold    the LiteRT caches deleted first: cold text load, short + ~1,000-token turns, cold vision load, image turn

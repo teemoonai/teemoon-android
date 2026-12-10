@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart. The teemoon half of the final Gallery head-to-head (pm/features/ondevice-perf-parity.md,
+// android-only: no Swift counterpart. The teemoon half of the final Gallery head-to-head (private notes,
 // method (C) agreed 2026-10-26), driven INSIDE the app: Compose taps the composer and send, so no input can land in
 // another app on the maintainer's phone (the coordinate runner once did). One instrumentation run = one prompt on a fresh store
 // with the on-device model equipped and developer mode on; the Mac records the screen around it, and this test logs

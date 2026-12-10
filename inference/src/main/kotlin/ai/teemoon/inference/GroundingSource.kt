@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/BraveWebSearchTool.swift @ v1.0.4 (GroundingSource, readableSnippet,
+// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.0; GroundingSource, readableSnippet,
 //        displaySnippet, isStructuredData, citedOrAll, encodedJSON)
 package ai.teemoon.inference
 

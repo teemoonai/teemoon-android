@@ -53,7 +53,7 @@ class ThinkHarderChipLevelTest {
     private var clock = 1_770_000_000_000L
     private fun vm(wire: Wire, place: Provider = Provider.fireworks) = ChatViewModel(provider = { place },
         reasoningControl = { ReasoningControl.current(it) }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock },
-        makeTransport = { _, _, _, _, _, _ -> wire })
+        makeTransport = { _, _, _, _, _, _, _ -> wire })
 
     /** One plain turn answered, then Think Harder on its reply held open. */
     private suspend fun kotlinx.coroutines.test.TestScope.thinkingHarder(wire: Wire, place: Provider = Provider.fireworks): ChatViewModel {

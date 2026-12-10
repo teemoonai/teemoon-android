@@ -1,6 +1,6 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift @ 39ba0919 (aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift @ e9e2e747 (design review: theSealedMarkFollowsTheListedEnclaves)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift @ 1fe69e3d (1.1.1 audit A4: the scopes argument); @ c1eb3f4b (1.1.1 audit A7, read of a6f11ac7: theGPUVerdictIsAListedCheck, the gpu argument); before that @ a6f11ac7
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; design review: theSealedMarkFollowsTheListedEnclaves)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; 1.1.1 audit A4: the scopes argument); (iOS v1.2.0; 1.1.1 audit A7, read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
 //
 // Audit 1.1.1 A7: "teemoon checked every enclave near.ai listed" only when the list was read and every entry passed,
 // DCAP included. Card key-custody-listed-states v2 (approved 2026-11-19): five states, everyday = expert, no "chips".
@@ -15,7 +15,9 @@ class KeyCustodyListedStatesTest {
     private val upToDate = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
 
     private fun record(results: List<ModelCandidates.Result>?, listFailed: Boolean = false) =
-        AttestationRecord.preview.copy(modelCandidates = results?.let(ModelCandidatesTest::listedFor), modelCandidatesListFailed = listFailed)
+        AttestationRecord.preview.copy(modelCandidates = results?.let(ModelCandidatesTest::listedFor), modelCandidatesListFailed = listFailed,
+            // The read enclave is the first listed: the SDK's rule (readInstanceUnlisted)
+            gpuNodeReport = results?.let { SendGateRuleTest().readReport("i0") })
 
     private fun dcap(listed: List<DcapVerification>) = RecordDcapVerification(model = upToDate, listed = listed)
 
@@ -32,7 +34,22 @@ class KeyCustodyListedStatesTest {
         assertEquals(KeyCustodyCopy.Listed.FAILED, KeyCustodyCopy.listed(record(clean), dcap(listOf(upToDate, DcapVerification.Failed("x"))), NrasVerification.Verified, ListedNearScopeTest.clean(2)))
     }
 
-    /** Audit read of a6f11ac7: the GPU verdict is one of the listed checks too (A3 covers every listed enclave). */
+    /**
+     * 1.1.2 (iOS, aReadEnclaveNearAIDoesntListNeverReadsChecked; audit trust1d): every entry passing never reads "checked every enclave" when the
+     * read enclave isn't one of them, or its report names none: that blocks the send (3fddf63a), so the key-custody line says a check failed.
+     */
+    @Test fun aReadEnclaveNearAIDoesntListNeverReadsChecked() {
+        val d = dcap(listOf(upToDate, upToDate))
+        for (read in listOf(SendGateRuleTest().readReport("i9"), SendGateRuleTest().readReport(null), SendGateRuleTest().readReport(""), null)) {
+            val r = record(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)).copy(gpuNodeReport = read)
+            assertEquals(KeyCustodyCopy.Listed.FAILED, KeyCustodyCopy.listed(r, d, NrasVerification.Verified, ListedNearScopeTest.clean(2)))
+            assertEquals("a failure needs no other input", KeyCustodyCopy.Listed.FAILED, KeyCustodyCopy.listed(r, null, null, null))
+        }
+        val listed = record(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)).copy(gpuNodeReport = SendGateRuleTest().readReport("i1"))
+        assertEquals(KeyCustodyCopy.Listed.CHECKED, KeyCustodyCopy.listed(listed, d, NrasVerification.Verified, ListedNearScopeTest.clean(2)))
+    }
+
+    /** Audit read of 6acca8f3: the GPU verdict is one of the listed checks too (A3 covers every listed enclave). */
     @Test fun theGpuVerdictIsAListedCheck() {
         val r = record(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)); val d = dcap(listOf(upToDate, upToDate))
         assertEquals(KeyCustodyCopy.Listed.FAILED, KeyCustodyCopy.listed(r, d, NrasVerification.Failed("NVIDIA rejected the evidence"), ListedNearScopeTest.clean(2)))
@@ -46,17 +63,18 @@ class KeyCustodyListedStatesTest {
         val input = TrustVerdict.Input(attestationState = AttestationState.OK, e2eeKeyBound = true, listedEnclaves = KeyCustodyCopy.Listed.LIST_FAILED)
         val sealed = TrustVerdict.make(input).everydayClaims.first { it.id == "sealed" }
         assertTrue(sealed.detail, sealed.detail.endsWith("teemoon couldn't load near.ai's list of enclaves, so it couldn't check them."))
-        assertFalse(sealed.detail, sealed.detail.contains("checked every"))
+        assertFalse(sealed.detail, sealed.detail.contains("checked the hardware and key"))
         assertTrue(KeyCustodyCopy.keyHeldEveryday(KeyCustodyCopy.Listed.LIST_FAILED).endsWith("teemoon couldn't load near.ai's list, so it couldn't check them."))
-        assertFalse(KeyCustodyCopy.keyInQuoteExpert("m", KeyCustodyCopy.Listed.LIST_FAILED).contains("checked every"))
+        assertFalse(KeyCustodyCopy.keyInQuoteExpert("m", KeyCustodyCopy.Listed.LIST_FAILED).contains("checked the hardware and key"))
     }
 
     @Test fun theApprovedSentences() {
-        assertEquals("teemoon checked every enclave near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKED))
+        // Approved by the maintainer 2026-11-26 ("All ok", android session)
+        assertEquals("teemoon checked the hardware and key of every enclave near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKED))
         assertEquals("teemoon is checking the enclaves near.ai listed…", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKING))
         assertEquals("teemoon couldn't finish checking the enclaves near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.UNFINISHED))
         assertEquals("one of the enclaves near.ai listed failed teemoon's check.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.FAILED))
-        assertEquals("teemoon checked each one near.ai listed.", KeyCustodyCopy.listedTail(KeyCustodyCopy.Listed.CHECKED))
+        assertEquals("teemoon checked the hardware and key of each one near.ai listed.", KeyCustodyCopy.listedTail(KeyCustodyCopy.Listed.CHECKED))
         assertEquals("teemoon couldn't finish checking the ones near.ai listed.", KeyCustodyCopy.listedTail(KeyCustodyCopy.Listed.UNFINISHED))
         assertEquals("near.ai's secure enclaves hold the key", KeyCustodyCopy.keyHeldEverydayTitle)
     }
@@ -70,7 +88,7 @@ class KeyCustodyListedStatesTest {
         }
     }
 
-    /** 1.1.1 audit A9-6 (iOS 37de10d9): the expert tail is "doesn't hold the key", not "can't decrypt". */
+    /** 1.1.1 audit A9-6 (iOS): the expert tail is "doesn't hold the key", not "can't decrypt". */
     @Test fun expertTailSaysTheGatewayDoesntHoldTheKey() {
         for (s in KeyCustodyCopy.Listed.entries) {
             val line = KeyCustodyCopy.keyInQuoteExpert("m", s)
@@ -79,7 +97,7 @@ class KeyCustodyListedStatesTest {
         }
     }
 
-    /** iOS e9e2e747 (design review 2026-11-20): a green mark sat beside "teemoon is checking / couldn't load / couldn't finish ...". The sealed row takes [TrustVerdict.sealedStatus]. */
+    /** iOS (design review 2026-11-20): a green mark sat beside "teemoon is checking / couldn't load / couldn't finish ...". The sealed row takes [TrustVerdict.sealedStatus]. */
     @Test fun theSealedMarkFollowsTheListedEnclaves() {
         val expected = listOf(KeyCustodyCopy.Listed.CHECKED to TrustClaim.Status.OK, KeyCustodyCopy.Listed.CHECKING to TrustClaim.Status.PENDING,
             KeyCustodyCopy.Listed.LIST_FAILED to TrustClaim.Status.ALERT, KeyCustodyCopy.Listed.UNFINISHED to TrustClaim.Status.ALERT,
@@ -95,7 +113,7 @@ class KeyCustodyListedStatesTest {
     }
 
     /**
-     * iOS 39ba0919 (A7 read): once the verdict deadline passed the send ask says the checks didn't finish, so a listed check
+     * iOS (A7 read): once the verdict deadline passed the send ask says the checks didn't finish, so a listed check
      * still unanswered must not read "teemoon is checking..." beside it.
      */
     @Test fun aListedCheckStillMissingAtTheDeadlineReadsUnfinished() {

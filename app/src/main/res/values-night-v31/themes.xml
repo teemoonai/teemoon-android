@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ system splash: the moon alone (the launcher foreground, not the adaptive icon: its black layer drew a ring on the light ground, the maintainer 2026-12-03) on the window ground, its icon background the same ground; no branding image. Edge-to-edge is applied from the activity (enableEdgeToEdge); the theme only sets the ground. Dark: as through 1.1.1. -->
+    <style name="Theme.Teemoon" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/window</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/window</item>
+    </style>
+</resources>

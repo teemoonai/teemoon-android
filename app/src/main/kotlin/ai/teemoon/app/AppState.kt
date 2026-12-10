@@ -1,3 +1,4 @@
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
 package ai.teemoon.app
 
 import android.content.Context
@@ -10,6 +11,7 @@ import ai.teemoon.confidential.AuditIndex
 import ai.teemoon.confidential.ConfidentialSession
 import ai.teemoon.confidential.DcapService
 import ai.teemoon.confidential.FileProvenanceCacheStore
+import ai.teemoon.confidential.IncidentFirstSeen
 import ai.teemoon.confidential.IntelPcsCollateralProvider
 import ai.teemoon.confidential.NrasService
 import ai.teemoon.confidential.TlsAttestationVerifier
@@ -96,7 +98,8 @@ private fun lastExitWasLowMemory(context: Context): Boolean =
             .getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY
     }.getOrDefault(false)
 
-class AppState(context: Context, dao: ChatDao? = null) {
+/** [keyCipher] is the Keystore's master cipher; a Robolectric test passes its own (the JVM has no AndroidKeyStore). */
+class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.providers.SecretCipher = AndroidKeystoreCipher()) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -104,12 +107,12 @@ class AppState(context: Context, dao: ChatDao? = null) {
     private val store = ConfigStore(configFile)
 
     /** Provider API keys: AES-GCM under an Android Keystore master key, one file per endpoint account. */
-    private val keystore = Keystore(File(context.filesDir, "keys"), AndroidKeystoreCipher())
+    private val keystore = Keystore(File(context.filesDir, "keys"), keyCipher)
     val credentials = ProviderCredentials(keystore, { _providers.value })
         // the where sheet finds saved lists by scope, keys unopened; read when called (catalogStore is declared below)
         .also { it.scopeOf = { key -> catalogStore.scopeOf(key) } }
     // every key the app holds, for the debug copy path: a header carrying one is masked whatever its name
-    // each chat's provider routing id: HMAC under a per-install Keystore key, stable across relaunches (iOS ead8674)
+    // each chat's provider routing id: HMAC under a per-install Keystore key, stable across relaunches (iOS)
     init { ai.teemoon.inference.SessionAffinity.keyedMac = ai.teemoon.providers.androidKeystoreHmac() }
     init { DebugHeaderRedaction.storedSecrets = { _providers.value.map { credentials.credential(it) }.filter { it.isNotBlank() } + listOfNotNull(braveKey()) } }
 
@@ -152,12 +155,26 @@ class AppState(context: Context, dao: ChatDao? = null) {
         override fun putInt(key: String, value: Int) { sp.edit().putInt(key, value).apply() }
     }
     val settings = AppSettings(settingsPrefs, log)
+
+    /**
+     * The "tidied up" notice for the Where sheet ("teemoon merged one duplicate setup — …", a retired model's move). It waits on disk
+     * until dismissed (iOS keeps it in teemoon-pending-notice.txt), so a heal at launch is not lost to a kill before the sheet opens.
+     * Declared here, before the init block's heal(): a property below it was still null when the launch heal wrote it, and the
+     * launch crashed on the first notice.
+     */
+    private val pendingNotice = PendingNotice(settingsPrefs)
+    private val _mergeNotice = MutableStateFlow(pendingNotice.read())
+    val mergeNotice: StateFlow<String?> = _mergeNotice.asStateFlow()
+    private fun addMergeNotice(text: String?) { if (!text.isNullOrEmpty()) setMergeNotice(listOfNotNull(_mergeNotice.value, text).joinToString(" ")) }
+    private fun setMergeNotice(text: String?) { _mergeNotice.value = text; pendingNotice.write(text) }
     // Developer mode's reasoning level per model, read by the transport per request (ReasoningLevel.chooser).
     init { ai.teemoon.inference.ReasoningLevel.chooser = settings::chosenReasoningLevel }
     /**
      * IMAGES.md §4b (the maintainer 2026-11-12, run time): the most memory this app has seen free here, and the phone models
      * whose image turn the OS killed — read at launch, where a turn still marked in flight is a kill.
      */
+    /** Which near.ai incidents' one-time sheet this device has seen (1.1.2, the maintainer's pick "B + lock tweak"): a settings key per incident. */
+    val incidentSheets = IncidentSheetSeen(settingsPrefs)
     val phoneImages = ai.teemoon.app.imaging.PhoneImageLedger(settingsPrefs).also { it.onLaunch(lowMemoryKill = lastExitWasLowMemory(context)) }
     private val _developerMode = MutableStateFlow(false)
     val developerMode: StateFlow<Boolean> = _developerMode.asStateFlow()
@@ -175,7 +192,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
      * `onActiveProviderChanged`.
      */
     /**
-     * Item 1 (iOS d2d70d45, the maintainer approved 2026-11-18): the near.ai model ids a request went out sealed to, in the same
+     * Item 1 (iOS, the maintainer approved 2026-11-18): the near.ai model ids a request went out sealed to, in the same
      * preferences file as the settings (iOS UserDefaults `nearai.sealedModels`) — ids only, and no Room change.
      */
     private val sealedModelStore = object : ai.teemoon.confidential.SealedModelStore {
@@ -187,10 +204,14 @@ class AppState(context: Context, dao: ChatDao? = null) {
         // The fetcher logs through the app log (iOS: its os.Logger lines) — silent, a gateway leg that answered nothing
         // usable left no trace on a device where the same fetch worked from the JVM (2026-09-24).
         services = ConfidentialSession.Services(fetchRecord = AttestationService.recordFetcher(log = log),
-            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList @ 83b8d527): the verdict
+            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS v1.2.0)): the verdict
             // waits on the tier, and a keyless or failed launch fetch left it unknown for 24 h
             fetchTiers = { selected?.let { catalogStore.refresh(it, apiKey = "", maxAgeMs = 0) != null } ?: false },
-            verifyDcap = { dcap.verify(it) }, verifyNras = { payload, nonce -> nras.verify(payload, nonce) }, verifyTls = { url -> tls.verify(url) }), warn = log)
+            verifyDcap = { dcap.verify(it) }, verifyNras = { payload, nonce -> nras.verify(payload, nonce) }, verifyTls = { url -> tls.verify(url) },
+            // the trust scopes' derivation and the model layer's parse, off the main thread (the send glide, 2026-12-06)
+            offMainWork = ai.teemoon.confidential.VerifyWork.dispatcher), warn = log,
+        // the seeded verdict's only door: the seeding build's writable seeds, the store build's TrustSeedSource.None (1.2.0 audit)
+        trustSeeds = LaunchSeeding.trustSeeds)
     private val nras = NrasService(log = log)
     private val tls = TlsAttestationVerifier(log = log)
 
@@ -221,6 +242,9 @@ class AppState(context: Context, dao: ChatDao? = null) {
         // The published source reviews ("fable miniaudit"): persisted so an offline launch still shows the last index
         // (iOS: UserDefaults), fetched when the trust sheet opens (TrustLadderView's .task). Never installed until
         // 2026-09-23 — every audit accessor answered null, so no miniaudit and no everyday audit line ever rendered.
+        // Each incident's first load on this device starts its everyday month (the maintainer 2026-12-08, IncidentFirstSeen): installed before
+        // the index loads, so the snapshot load of this launch records too. Prefs, never Room.
+        IncidentFirstSeen.store = PrefsIncidentFirstSeenStore(context.getSharedPreferences("incident-first-seen", Context.MODE_PRIVATE))
         AuditIndex.shared = AuditIndex(store = FileAuditIndexStore(File(context.filesDir, "audit-index")))
         ProvenanceService.default = ProvenanceService(cache = FileProvenanceCacheStore(File(context.filesDir, "provenance-cache.json")), log = log)
         loadConfig()
@@ -236,7 +260,9 @@ class AppState(context: Context, dao: ChatDao? = null) {
         followCapabilities()
         _developerMode.value = settings.developerModeEnabled
         _groundingEnabled.value = settings.braveGroundingEnabled
-        settings.incrementNumberOfVisits()
+        // Before this launch counts: a phone that has opened teemoon before is an upgrade from the dark-only builds and
+        // keeps dark (AppSettings.settleAppearanceDefault); then the visit is counted.
+        settings.recordLaunch()
         session.refreshAttestation()
         // the where sheet's key facts, read now and off the main thread rather than in its first frame
         scope.launch(Dispatchers.IO) { credentials.warm(_providers.value) }
@@ -245,7 +271,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     }
 
     /**
-     * Equipped capabilities follow each server's saved list (iOS a851981, followCapabilities): once now — a list saved
+     * Equipped capabilities follow each server's saved list (iOS, followCapabilities): once now — a list saved
      * before this ran is already newer than the rows — then on every list recorded.
      */
     private fun followCapabilities() {
@@ -280,7 +306,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     }
 
     /** Debug-only: a seeded launch that plants no config starts with none of the last journey's notices — the AppState is the process's. */
-    fun uiTestClearConfigNotices() { _configProblem.value = null; _mergeNotice.value = null }
+    fun uiTestClearConfigNotices() { _configProblem.value = null; setMergeNotice(null) }
 
     /**
      * Debug-only (journeys, C9): re-read providers.json after [write] replaced it, then run the launch heal — the app's
@@ -288,15 +314,12 @@ class AppState(context: Context, dao: ChatDao? = null) {
      */
     fun uiTestReloadConfig(write: (File) -> Unit) {
         write(configFile)
-        _configProblem.value = null; _mergeNotice.value = null
+        _configProblem.value = null; setMergeNotice(null)
         _providers.value = emptyList(); _selectedId.value = null
         loadConfig()
         heal()
     }
 
-    /** A merge notice for the settings screen ("teemoon merged one duplicate setup — …"). */
-    private val _mergeNotice = MutableStateFlow<String?>(null)
-    val mergeNotice: StateFlow<String?> = _mergeNotice.asStateFlow()
 
     /**
      * Launch-time repairs iOS runs in ProviderStore: auto-labels off teemoon's own
@@ -305,21 +328,31 @@ class AppState(context: Context, dao: ChatDao? = null) {
      */
     private fun heal() {
         var list = _providers.value
-        ProviderHealing.healAutoLabels(list, catalogStore::allModels).let { if (it.renamed.isNotEmpty()) { log("[providers] renamed ${it.renamed.size} record(s) off teemoon's own label: ${it.renamed.joinToString()}"); list = it.providers } }
+        // Order matters, and each step runs on the list the step before left (iOS ProviderStore.swift init, same at the ports.json
+        // baseline). Computing both merges on one list let the second overwrite the first and said one duplicate twice.
+        // The flag is what makes a machine recognisable, so it has to be right before anything tries to match on it.
         ProviderHealing.healSelfHostedKeyFlags(list) { credentials.migratedCredential(it) }.let { if (it.renamed.isNotEmpty()) { log("[providers] cleared requiresAPIKey on keyless self-hosted: ${it.renamed.joinToString()}"); list = it.providers } }
+        // Before the merges, so two records of one machine are compared by the names they will keep.
+        ProviderHealing.healAutoLabels(list, catalogStore::allModels).let { if (it.renamed.isNotEmpty()) { log("[providers] renamed ${it.renamed.size} record(s) off teemoon's own label: ${it.renamed.joinToString()}"); list = it.providers } }
         val hasKey: (Provider) -> Boolean = { credentials.migratedCredential(it).isNotEmpty() }
-        for (merge in listOf(ProviderHealing.mergeDuplicateEndpoints(list, _selectedId.value, hasKey), ProviderHealing.mergeDuplicateMachines(list, _selectedId.value))) {
+        // Heals a store that already has duplicates: machines first, then, on what is left, the records a re-entered key used to create.
+        val merges = listOf<(List<Provider>) -> ProviderHealing.Merge>(
+            { ProviderHealing.mergeDuplicateMachines(it, _selectedId.value) },
+            { ProviderHealing.mergeDuplicateEndpoints(it, _selectedId.value, hasKey) },
+        )
+        for (step in merges) {
+            val merge = step(list)
             if (merge.dropped.isEmpty()) continue
-            list = merge.providers; merge.newCurrentProviderID?.let { _selectedId.value = it }; _mergeNotice.value = merge.notice
+            list = merge.providers; merge.newCurrentProviderID?.let { _selectedId.value = it }; addMergeNotice(merge.notice)
             // The survivor has its own key: the loser's may go. Otherwise the last copy stays — discarding it is not recoverable.
             merge.keysSafeToDelete.forEach { loser -> runCatching { credentials.removeSecrets(loser) } }
             log("[providers] ${merge.notice}")
         }
-        // A Fireworks model that left serverless fails every send until moved (iOS 5d2fb66): move it, and say so once.
+        // A Fireworks model that left serverless fails every send until moved (iOS): move it, and say so once.
         ProviderHealing.healRetiredFireworksModels(list).let { heal ->
             if (heal.moved.isEmpty()) return@let
             list = heal.providers
-            _mergeNotice.value = (listOfNotNull(_mergeNotice.value) + heal.notices).joinToString(" ")
+            addMergeNotice(heal.notices.joinToString(" "))
             log("[providers] moved ${heal.moved.size} fireworks setup(s) off a retired model")
         }
         if (list != _providers.value) { _providers.value = list; persist() }
@@ -381,7 +414,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     /** Asked by the web chip on every recomposition: a yes/no kept by KeyPresence, never a Keystore decrypt on the main thread. */
     private val braveKeyPresence = ai.teemoon.providers.KeyPresence(keystore, BRAVE_ACCOUNT)
     fun hasBraveKey(): Boolean = braveKeyPresence.has()
-    /** A Brave key is stored and the web chip is off: an on-device turn then sends no search tool (iOS 8494cdb9). */
+    /** A Brave key is stored and the web chip is off: an on-device turn then sends no search tool (iOS). */
     fun searchKeyTurnedOff(): Boolean = settings.searchKeyTurnedOff(hasBraveKey())
     /** Stores (or clears, when blank) the Brave Search key and turns grounding on with it (iOS connectBraveGrounding). Returns the failure message, or null. */
     fun setBraveKey(apiKey: String): String? = runCatching {
@@ -436,6 +469,8 @@ class AppState(context: Context, dao: ChatDao? = null) {
     // MARK: - The Where sheet (iOS WhereSheetView+Actions / HomeServerProbe)
 
     val network = NetworkPathObserver(context)
+    /** The network came back: a near.ai record that failed as unavailable is asked for again (ConfidentialSession.refetchUnavailable). */
+    private val refetchOnNetworkReturn = scope.launch { network.returns.collect { if (it > 0) session.refetchUnavailable() } }
     val homeProbe = HomeServerProbe()
 
     /**
@@ -501,7 +536,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
         ) { m, net -> localDownloads.start(m, network = net) }
     }
 
-    /** The first send to an unclassified self-hosted server asks once whether it is Ollama (iOS 5f015a9). */
+    /** The first send to an unclassified self-hosted server asks once whether it is Ollama (iOS). */
     val firstSendKind = FirstSendKindProbe(storedKind = ::storedKind,
         isOllama = { base -> OllamaAdapter.isOllama(base, timeoutMs = FirstSendKindProbe.TIMEOUT_MS) },
         recordOllama = { p -> store.recordProbe(p.id, ServerKind.OLLAMA, null); log("[kind] ${p.name}: ollama, learned on first send") })
@@ -516,7 +551,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     }
     fun servedModels(p: Provider): List<String>? = store.servedModels(p.id)
     fun credentialForEndpoint(endpoint: String): String = credentials.credential(endpoint) ?: ""
-    fun dismissMergeNotice() { _mergeNotice.value = null }
+    fun dismissMergeNotice() { setMergeNotice(null) }
 
     fun getPolicy(filter: WhereLocality?): WhereGetPolicy {
         val home = HashMap<String, WhereGetPolicy.HomeInfo>()
@@ -531,7 +566,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     fun browseCredential(p: Provider): String = credentials.browseCredential(p)
 
     /**
-     * ChatView.activeKnownModel + its loaders (iOS 835d7c8, c3fb76d): the catalogue entry for the model answering now,
+     * ChatView.activeKnownModel + its loaders (iOS): the catalogue entry for the model answering now,
      * through the SAME door the model browser opens — the saved live list first, the live fetch and OpenRouter's routes
      * behind it. NEVER NULL FOR A REAL PROVIDER, or the chip's menu renders empty and the long press looks broken: the
      * saved list can be behind (or absent), and identity needs no catalogue — the card opens with what is certain and
@@ -578,18 +613,26 @@ class AppState(context: Context, dao: ChatDao? = null) {
         val p = _providers.value.firstOrNull { WhereProviderPresentation.liveCatalogSource(it) == EndpointModelCatalog.Source.NEAR_AI } ?: return
         val key = browseCredential(p).takeIf { it.isNotEmpty() } ?: return
         scope.launch {
+            // Read before the refresh: the saved list is the last place a retired model's name is (iOS).
+            val before = catalogStore.models(p, key)
             val served = catalogStore.refresh(p, key, maxAgeMs = 0) ?: return@launch
-            val (healed, moved) = ProviderHealing.healRetiredNearAIModels(_providers.value, served.map { it.id })
-            if (moved.isEmpty()) return@launch
-            log("[providers] moved ${moved.size} near.ai setup(s) off a retired model: ${moved.joinToString { it.model }}")
-            _providers.value = healed; persist()
-            if (moved.any { it.id == _selectedId.value }) session.refreshAttestation()
+            val names = (before + served).associate { it.id.lowercase() to it.displayName }
+            val heal = ProviderHealing.healRetiredNearAIModels(_providers.value, served.map { it.id }, names)
+            if (heal.moved.isEmpty()) return@launch
+            log("[providers] moved ${heal.moved.size} near.ai setup(s) off a retired model: ${heal.moved.joinToString { it.model }}")
+            // The "was sent sealed" mark moves with the setup BEFORE the list does, so no send between the two reads the new
+            // id unmarked (audit 1.2.0 whole-cut LOW, 2026-12-09; iOS fix/120-heal-keeps-sealed d528eb33).
+            session.sealedModels.carry(heal.replaced)
+            _providers.value = heal.providers; persist()
+            // Said through the "tidied up" banner, as the Fireworks retirements are (the heal ran after load, so it joins what is up).
+            addMergeNotice(heal.notices.joinToString(" "))
+            if (heal.moved.any { it.id == _selectedId.value }) session.refreshAttestation()
         }
     }
 
     private val homeCapabilities = ai.teemoon.providers.HomeCapabilityRefresh()
 
-    /** Before a photo to [p] is refused: its home Ollama machine asked about that one model, unless read this hour (iOS 6218fbf5). */
+    /** Before a photo to [p] is refused: its home Ollama machine asked about that one model, unless read this hour (iOS). */
     suspend fun recheckHomeImages(p: Provider): Boolean =
         homeCapabilities.recheckBeforeRefusing(p, kind = homeProbe.info(p)?.kind ?: storedKind(p), adopt = { m, id -> adoptCapabilities(m, id) })
 
@@ -599,7 +642,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
         scope.launch {
             val home = _providers.value.filter { WhereLocality.of(it) == WhereLocality.HOME }
             homeProbe.refresh(home, ai.teemoon.providers.refreshKeys(home, Dispatchers.IO, ::credentialFor)); syncHomeEquipped()
-            // what each Ollama model can do, kept on its row (iOS a15f0cec): the "· images" marker and the paperclip's offer
+            // what each Ollama model can do, kept on its row (iOS): the "· images" marker and the paperclip's offer
             homeCapabilities.refresh(_providers.value, kind = { homeProbe.info(it)?.kind ?: storedKind(it) }, adopt = { m, id -> adoptCapabilities(m, id) })
         }
         refreshCatalogues()
@@ -690,7 +733,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     val socModelForUi: String get() = socModel
     val localStorage = LocalModelStorage(File(context.filesDir, "LocalModels"), LocalModelCatalog.forDevice(socModel))
 
-    /** The engine files loaded right now — the Where sheet's phone rows read warm/cold from it (iOS 390d8fa). */
+    /** The engine files loaded right now — the Where sheet's phone rows read warm/cold from it (iOS). */
     val residentEngines = LocalEngineResidency.shared.resident
     /** Phone warmth: this device's bundle for [p] is a resident engine. Null when [p] is not on-device or not downloaded. */
     fun isPhoneWarm(p: Provider): Boolean? = p.localModelID?.let { id ->
@@ -747,7 +790,9 @@ class AppState(context: Context, dao: ChatDao? = null) {
     private val activityManager = context.getSystemService(ActivityManager::class.java)
     /** Debug-only (UiTestSeeding.EXTRA_AVAILABLE_MB): what the get section is told is free; null reads the device. */
     @Volatile var uiTestAvailableMB: Int? = null
-    /** Seeded launches only (UiTestSeeding.EXTRA_STREAM_REPLY): every turn plays this text back through [ScriptedReplyTransport]; null always otherwise. */
+    /** Seeded launches only (UiTestSeeding.EXTRA_NEAR_KEY_CHECK): the status near.ai's key check on save is answered with; null asks near.ai. */
+    @Volatile var uiTestNearKeyCheck: Int? = null
+    /** Seeded launches only (UiTestSeeding.EXTRA_STREAM_REPLY): every turn plays this text back through LaunchSeeding.scriptedTransport (ScriptedReplyTransport, src/seeding); null always otherwise. */
     @Volatile var uiTestScriptedReply: String? = null
     /** The get section's figure — the device's, unless a journey pinned it. The load gate always reads the device. */
     fun availableMBForUi(): Int = uiTestAvailableMB ?: availableMB()
@@ -838,7 +883,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
         }
     }
 
-    // The launch warm-up is MainActivity.onStart's (iOS b42f5d8): it runs at launch AND on every return, because
+    // The launch warm-up is MainActivity.onStart's (iOS): it runs at launch AND on every return, because
     // backgrounding evicts (TeemoonApplication.onTrimMemory) and a returning user's first message paid the engine load.
 
     /**
@@ -852,34 +897,55 @@ class AppState(context: Context, dao: ChatDao? = null) {
             engineFactory.contextTokensFor(ref.bundleFile, ref.contextTokens ?: LiteRTTransport.DEFAULT_CONTEXT_TOKENS, ref.requiresNpu)
         }
 
-    /** ChatGeneration+Stream.resolveLanguageModel: a local place runs LiteRT, anything else the HTTP transport. */
-    fun transportFor(endpoint: String, model: String, context: TeeContext?, events: StreamCallbacks, effort: ReasoningEffort? = null, affinityID: String? = null): GenerationTransport {
+    /**
+     * ChatGeneration+Stream.resolveLanguageModel: a local place runs LiteRT, anything else the HTTP transport.
+     *
+     * [place] is the TURN'S place — the provider the chat read when the send started — and everything the request carries
+     * comes from it: endpoint, model, key, auth header, params, effort, local-or-not. Never `selected`: a self-hosted
+     * server's first send awaits its kind probe (FirstSendKindProbe, up to ~2 s) before this is built, and a switch in that
+     * window sent the NEW provider's key to the FIRST provider's server, possibly over plain http (1.2.0 whole review,
+     * area 1, relayed 2026-12-09; also in 1.1.1). TurnPlaceTransportTest holds it.
+     */
+    fun transportFor(place: Provider, endpoint: String, model: String, context: TeeContext?, events: StreamCallbacks, effort: ReasoningEffort? = null, affinityID: String? = null): GenerationTransport {
         // Seeded launches only (UiTestSeeding.EXTRA_STREAM_REPLY, set behind consumeArm): the streaming fixture, no wire.
-        uiTestScriptedReply?.let { return ScriptedReplyTransport(it) }
-        val place = selected
-        val localID = place?.localModelID
-        if (localID != null) {
-            // Build.SOC_MODEL picks this chip's NPU bundle when one is downloaded; the general bundle otherwise.
-            val ref = localStorage.ref(localID, socModel) ?: throw LlmError(LlmError.Source.Provider(place.name),
-                "${place.name} isn't downloaded on this phone. download it from where.")
-            return LiteRTTransport(ref.bundleFile, ref.sizeMB, cache = engineCache, events = events, headroomMB = loadHeadroomMB(ref.id), backendLabel = engineFactory.backendLabel, requireNpu = ref.requiresNpu,
-                // a Tensor phone's image turns: the general file beside the NPU bundle, when downloaded (the maintainer 2026-10-26, (a))
-                imageModelPath = ref.imageBundleFile, imageSizeMB = ref.imageSizeMB ?: ref.sizeMB,
-                // the memory check before an image turn (option c): what a vision load takes from availMem + this headroom
-                visionLoadMB = LocalModelCatalog.all.firstOrNull { it.id == ref.id }?.let { m -> m.imageNeedMB(imagePathFor(m, ref)) },
-                modelName = LocalModelCatalog.all.firstOrNull { it.id == ref.id }?.displayName?.lowercase() ?: "this model",
-                // the in-flight mark: a kill mid image turn is found at the next launch and refused from then on
-                onImageTurn = { begins -> if (begins) phoneImages.beginImageTurn(ref.id) else phoneImages.endImageTurn() },
-                // an NPU bundle's window is compiled in; the general bundle takes the transport's default
-                contextTokens = ref.contextTokens ?: LiteRTTransport.DEFAULT_CONTEXT_TOKENS, log = log,
-                // Think Harder on device: LiteRT's thinking on (ReasoningControl.OnDevice, iOS 7cd8c10)
-                thinking = effort?.let { ai.teemoon.inference.ReasoningLevel.thinksOnDevice(it, settings.chosenReasoningLevel(place)) } ?: false)
+        // Through LaunchSeeding: the store build's no-op answers null, and holds no scripted transport (src/seedingOff).
+        uiTestScriptedReply?.let { text -> LaunchSeeding.scriptedTransport(text)?.let { return it } }
+        if (place.localModelID != null) {
+            // Think Harder on device: LiteRT's thinking on (ReasoningControl.OnDevice, iOS)
+            return liteRtFor(place, events, thinking = effort?.let { ai.teemoon.inference.ReasoningLevel.thinksOnDevice(it, settings.chosenReasoningLevel(place)) } ?: false)
         }
-        return OpenAiTransport(endpoint, model, apiKey = place?.let(::credentialFor), authHeaderName = place?.authHeaderName,
-            teeContext = context, extraParams = place?.extraParams ?: emptyMap(), providerName = place?.name ?: endpoint,
+        return OpenAiTransport(endpoint, model, apiKey = credentialFor(place), authHeaderName = place.authHeaderName,
+            teeContext = context, extraParams = place.extraParams, providerName = place.name,
             // ReasoningControl decides the field, if any; null is the provider's default.
-            effort = if (place != null && effort != null) ReasoningEffort.For(effort, place) else null, affinityID = affinityID)
+            effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID)
     }
+
+    /** LiteRT for an on-device [place] (the one body of transportFor's local branch). */
+    private fun liteRtFor(place: Provider, events: StreamCallbacks?, thinking: Boolean): GenerationTransport {
+        // Build.SOC_MODEL picks this chip's NPU bundle when one is downloaded; the general bundle otherwise.
+        val ref = localStorage.ref(place.localModelID!!, socModel) ?: throw LlmError(LlmError.Source.Provider(place.name),
+            "${place.name} isn't downloaded on this phone. download it from where.")
+        return LiteRTTransport(ref.bundleFile, ref.sizeMB, cache = engineCache, events = events, headroomMB = loadHeadroomMB(ref.id), backendLabel = engineFactory.backendLabel, requireNpu = ref.requiresNpu,
+            // a Tensor phone's image turns: the general file beside the NPU bundle, when downloaded (the maintainer 2026-10-26, (a))
+            imageModelPath = ref.imageBundleFile, imageSizeMB = ref.imageSizeMB ?: ref.sizeMB,
+            // the memory check before an image turn (option c): what a vision load takes from availMem + this headroom
+            visionLoadMB = LocalModelCatalog.all.firstOrNull { it.id == ref.id }?.let { m -> m.imageNeedMB(imagePathFor(m, ref)) },
+            modelName = LocalModelCatalog.all.firstOrNull { it.id == ref.id }?.displayName?.lowercase() ?: "this model",
+            // the in-flight mark: a kill mid image turn is found at the next launch and refused from then on
+            onImageTurn = { begins -> if (begins) phoneImages.beginImageTurn(ref.id) else phoneImages.endImageTurn() },
+            // an NPU bundle's window is compiled in; the general bundle takes the transport's default
+            contextTokens = ref.contextTokens ?: LiteRTTransport.DEFAULT_CONTEXT_TOKENS, log = log,
+            thinking = thinking,
+            maxTokens = ai.teemoon.inference.LocalDefaults.MAX_TOKENS)
+    }
+
+    /**
+     * The chat title's request (CHAT_TITLES.md, iOS ChatTitleRequest.liveTransport): the CHAT'S OWN [place] (not the one
+     * selected now), HTTP with the place's own endpoint, key and E2EE context; no tools, thinking off, 24 tokens. Null sends
+     * nothing: an on-device place has no title in 1.2.0 (ChatViewModel.requestTitleIfDue). It opens no turn and books no outcome.
+     */
+    fun titleTransportFor(place: Provider, context: TeeContext?): GenerationTransport? = ChatTitleRequest.liveTransport(place, credentialFor(place), context)
+
 
     /**
      * A multi-gigabyte download waiting on the user's answer, or null. The Where
@@ -942,6 +1008,8 @@ class AppState(context: Context, dao: ChatDao? = null) {
 
     /** The trust sheet's "re-verify": keep the record on screen while the fresh one loads. */
     fun reverify() = session.refreshAttestation(keepExisting = true)
+    /** The send ask's "retry verification" (iOS ChatView, 275fc3a0): a refetch already in flight answers it, never a second on top. */
+    fun retryVerification() = session.retryVerification()
     /** Bounded and TTL-gated (an hour); a failed fetch keeps whatever the persisted snapshot held. */
     fun loadAuditIndex() = AuditIndex.shared.loadIfNeeded(scope)
 
@@ -964,7 +1032,7 @@ class AppState(context: Context, dao: ChatDao? = null) {
     /** Saves THROUGH the store's last snapshot, so probe facts, per-model capabilities and lastUsedAt survive. */
     private fun persist() {
         // A move left capabilities unknown (Provider.withModel); refill each from its model's own row before the
-        // projection reads them, as ProviderStore.save does (iOS 9e47a63).
+        // projection reads them, as ProviderStore.save does (iOS).
         _providers.value = _providers.value.map(::refillCapabilities)
         store.save(_providers.value, _selectedId.value)
     }
@@ -975,6 +1043,12 @@ class AppState(context: Context, dao: ChatDao? = null) {
         /** iOS: `BraveWebSearchTool.keychainKey`. */
         const val BRAVE_ACCOUNT = "brave-grounding"
     }
+}
+
+/** [IncidentFirstSeen.Store] over SharedPreferences (iOS: UserDefaults), iOS's keys; a key once written is never overwritten. */
+private class PrefsIncidentFirstSeenStore(private val prefs: android.content.SharedPreferences) : IncidentFirstSeen.Store {
+    override fun get(key: String): Long? = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+    @Synchronized override fun putIfAbsent(key: String, ms: Long) { if (!prefs.contains(key)) prefs.edit().putLong(key, ms).apply() }
 }
 
 /** [AuditIndex.Store] over two files: the index bytes exactly as fetched, and the fetch time. Written atomically. */

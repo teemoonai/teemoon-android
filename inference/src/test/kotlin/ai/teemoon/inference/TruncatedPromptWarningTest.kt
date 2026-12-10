@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/HTTPTransport.swift @ v1.0.4 (the truncated-prompt warning's text and its provider name)
+// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.0; the truncated-prompt warning's text and its provider name)
 //
 // iOS writes this to `logger.warning`. Here it rides `StreamCallbacks.onWarning` and the app LOGS it (TurnWarnings), as
 // iOS does; it is not shown. Until 1.1.0 this header said it reached the user — it never did: the app collected it into

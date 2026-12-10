@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/VerificationRunView.swift @ v1.0.1 (GlossaryEntry.primer, GlossarySheet, primerSection)
+// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.0; GlossaryEntry.primer, GlossarySheet, primerSection)
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals

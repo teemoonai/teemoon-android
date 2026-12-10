@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LiteRTTransport.swift @ afc4327 (engineCacheKey / engineCachePresent / engineCacheSnapshot, for the load line)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; engineCacheKey / engineCachePresent / engineCacheSnapshot, for the load line)
 package ai.teemoon.ondevice
 
 import java.io.File

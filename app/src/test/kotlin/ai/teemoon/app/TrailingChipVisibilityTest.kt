@@ -1,4 +1,4 @@
-// ports: teemoonTests/TrailingChipVisibilityTests.swift @ v1.0.1 (all 4), over TrailingActivityChip.visible
+// ports: teemoonTests/TrailingChipVisibilityTests.swift (iOS v1.2.0; all 4), over TrailingActivityChip.visible
 package ai.teemoon.app
 
 import org.junit.Assert.assertFalse

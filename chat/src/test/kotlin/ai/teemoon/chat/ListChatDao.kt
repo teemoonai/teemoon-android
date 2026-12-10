@@ -13,6 +13,10 @@ class ListChatDao : ChatDao {
     override suspend fun upsertMessage(message: MessageEntity) { messages.removeAll { it.id == message.id }; messages += message }
     override suspend fun updateContent(id: String, content: String) { messages.replaceAll { if (it.id == id) it.copy(content = content) else it } }
     override suspend fun setTitle(id: String, title: String) { threads.replaceAll { if (it.id == id) it.copy(title = title) else it } }
+    override suspend fun thread(id: String) = threads.firstOrNull { it.id == id }
+    override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int {
+        var n = 0; threads.replaceAll { if (it.id == id && it.title == oldTitle && it.titleSource == oldSource) { n++; it.copy(title = title, titleSource = source) } else it }; return n }
+    override suspend fun rename(id: String, title: String?): Int { var n = 0; threads.replaceAll { if (it.id == id) { n++; it.copy(title = title, titleSource = "manual") } else it }; return n }
     override suspend fun setTitleIfNone(id: String, title: String) { threads.replaceAll { if (it.id == id && it.title.isNullOrEmpty()) it.copy(title = title) else it } }
     override suspend fun deleteThread(id: String) { threads.removeAll { it.id == id }; messages.removeAll { it.threadId == id }; cascade() }
     /** ON DELETE CASCADE, as SQLite does it: an attachment goes with its message. */
@@ -23,8 +27,11 @@ class ListChatDao : ChatDao {
     override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids }; cascade() }
     override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
     override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
+    override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
     override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
+    override fun observeFirstUserTexts() = flowOf(emptyList<ThreadFirstUser>())
     override suspend fun threadIdsWithContent(needle: String) = messages.filter { needle in it.content }.map { it.threadId }.distinct()
+    override suspend fun threadIdsSealedBetween(fromMs: Long, untilMs: Long) = messages.filter { it.isE2EE && it.timestamp >= fromMs && it.timestamp < untilMs }.map { it.threadId }.distinct()
     override suspend fun indexableMessageIds() = messages.filter { m -> threads.any { it.id == m.threadId } }.map { it.id }
     override suspend fun messagesByIds(ids: List<String>) = messages.filter { it.id in ids }
     override suspend fun threadExists(id: String) = threads.any { it.id == id }

@@ -5,6 +5,7 @@ package ai.teemoon.app
 import ai.teemoon.chat.ChatDao
 import ai.teemoon.chat.MessageEntity
 import ai.teemoon.chat.ThreadEntity
+import ai.teemoon.chat.ThreadFirstUser
 import ai.teemoon.chat.ThreadPreview
 import kotlinx.coroutines.flow.flowOf
 
@@ -29,12 +30,19 @@ internal class FakeChatDao : ChatDao {
     override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids } }
     override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
     override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
+    override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
     override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
+    override fun observeFirstUserTexts() = flowOf(emptyList<ThreadFirstUser>())
     override suspend fun threadIdsWithContent(needle: String) = emptyList<String>()
+    override suspend fun threadIdsSealedBetween(fromMs: Long, untilMs: Long) = emptyList<String>()
     override suspend fun indexableMessageIds() = emptyList<String>()
     override suspend fun messagesByIds(ids: List<String>) = messages.filter { it.id in ids }
     override suspend fun startThread(thread: ThreadEntity, first: MessageEntity) {}
     override suspend fun setTitleIfNone(id: String, title: String) {}
+    override suspend fun thread(id: String) = threads.firstOrNull { it.id == id }
+    override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int {
+        var n = 0; threads.replaceAll { if (it.id == id && it.title == oldTitle && it.titleSource == oldSource) { n++; it.copy(title = title, titleSource = source) } else it }; return n }
+    override suspend fun rename(id: String, title: String?): Int { var n = 0; threads.replaceAll { if (it.id == id) { n++; it.copy(title = title, titleSource = "manual") } else it }; return n }
     override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {}
     override suspend fun attachmentsFor(messageIds: List<String>) = emptyList<ai.teemoon.chat.AttachmentEntity>()
     override fun observeAttachments(threadId: String) = kotlinx.coroutines.flow.flowOf(emptyList<ai.teemoon.chat.AttachmentEntity>())

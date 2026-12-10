@@ -1,4 +1,4 @@
-// ports: teemoonTests/EndpointProbeTests.swift @ v1.0.4, + the two key-check cases @ v1.1.0
+// ports: teemoonTests/EndpointProbeTests.swift (iOS v1.2.0), + the two key-check cases (iOS v1.2.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest

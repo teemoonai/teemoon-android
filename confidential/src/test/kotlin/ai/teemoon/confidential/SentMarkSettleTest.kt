@@ -1,5 +1,5 @@
-// ports: teemoonTests/SentBeforeConfirmedWiringTests.swift @ 0e339959 (anUnknownTierResolvingToThirdPartyIsNotAPass; F5)
-//        teemoon/Chat/ChatViewModel.swift @ 0e339959 (settleSentBeforeConfirmed: the outcome is degradeIsHardFailure, else
+// ports: teemoonTests/SentBeforeConfirmedWiringTests.swift (iOS v1.2.0; anUnknownTierResolvingToThirdPartyIsNotAPass; F5)
+//        teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; settleSentBeforeConfirmed: the outcome is degradeIsHardFailure, else
 //        allow = pass, else unsettled; only while the provider can attest) — Android settles in ConfidentialSession.settleDue
 //
 // The trust side of reply-machine.json's sentBeforeConfirmedResolution, as a send marked "pending|<record>" sees it settle.

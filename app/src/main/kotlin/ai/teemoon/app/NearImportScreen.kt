@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/NearImportView.swift @ cdea210c — REBUILD in Compose, and AHEAD OF iOS (below)
+// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.2.0) — REBUILD in Compose, and AHEAD OF iOS (below)
 package ai.teemoon.app
 
 // The import page, Safari style: the maintainer approved pm's mapping of iOS Safari's import onto ours (pm canvas
@@ -125,9 +125,9 @@ fun NearImportScreen(
         when (state) {
             ChatImportUi.Idle, is ChatImportUi.Failed -> {
                 Small(ImportCopy.EXPORT_PATH, Modifier.padding(top = 10.dp))
-                Box(Modifier.padding(top = 32.dp).fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(TeemoonColors.secondaryBackground)
+                Box(Modifier.padding(top = 32.dp).fillMaxWidth().heightIn(min = 52.dp).clip(ContinuousCornerShape(14.dp)).background(TeemoonColors.secondaryBackground)
                     .clickable(onClick = onChooseFile).padding(horizontal = 16.dp, vertical = 12.dp).testTag("import.chooseFile"), contentAlignment = Alignment.Center) {
-                    Text(ImportCopy.CHOOSE_FILE, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.tint, textAlign = TextAlign.Center)
+                    Text(ImportCopy.CHOOSE_FILE, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.tintOnFill, textAlign = TextAlign.Center)
                 }
             }
             is ChatImportUi.Checking -> { FileCard(state.file, line = null, note = null, checking = true); ChooseAnother(onChooseFile) }
@@ -146,7 +146,7 @@ fun NearImportScreen(
         when (ImportActions.bottom(state)) {
             ImportActions.Bottom.PROGRESS -> if (state is ChatImportUi.Importing) Column(Modifier.fillMaxWidth().testTag("import.progress"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LinearProgressIndicator(progress = { ImportCopy.fraction(state.read, state.total) }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = TeemoonColors.tint, trackColor = TeemoonColors.tertiaryBackground, gapSize = 0.dp, drawStopIndicator = {})   // a plain bar, as iOS's ProgressView
+                    color = TeemoonColors.tintFill, trackColor = TeemoonColors.tertiaryBackground, gapSize = 0.dp, drawStopIndicator = {})   // a plain bar, as iOS's ProgressView
                 Text(ImportCopy.progress(state.read, state.total), style = MaterialTheme.typography.titleSmall.copy(fontWeight = null), color = TeemoonColors.secondaryLabel)
             }
             // after the import, nothing new, or an empty file: one "done" — the flow closes back to what opened it
@@ -190,15 +190,15 @@ private fun Small(text: String, modifier: Modifier = Modifier) =
 @Composable
 private fun ChooseAnother(onClick: () -> Unit) =
     Text(ImportCopy.CHOOSE_ANOTHER, style = MaterialTheme.typography.titleSmall.copy(fontWeight = null), color = TeemoonColors.tint,
-        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp).testTag("import.chooseAnother"))
+        modifier = Modifier.padding(top = 6.dp).clip(ContinuousCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp).testTag("import.chooseAnother"))
 
 /** The chosen file: its glyph, name, what it holds (a spinner while the dry run reads it), date · size, and the small line. */
 @Composable
 private fun FileCard(file: ImportFile, line: String?, note: String?, checking: Boolean = false) {
-    Column(Modifier.padding(top = 28.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TeemoonColors.secondaryBackground)
+    Column(Modifier.padding(top = 28.dp).fillMaxWidth().clip(ContinuousCornerShape(14.dp)).background(TeemoonColors.secondaryBackground)
         .padding(horizontal = 16.dp, vertical = 14.dp).testTag("import.fileCard"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(TeemoonColors.tertiaryBackground), contentAlignment = Alignment.Center) { DocGlyph(TeemoonColors.label, 22.dp) }
+            Box(Modifier.size(44.dp).clip(ContinuousCornerShape(10.dp)).background(TeemoonColors.tertiaryBackground), contentAlignment = Alignment.Center) { DocGlyph(TeemoonColors.label, 22.dp) }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 file.name?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = TeemoonColors.label, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
                 if (checking) SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.padding(vertical = 2.dp).size(16.dp).testTag("import.checking"))
@@ -221,14 +221,14 @@ private fun FileCard(file: ImportFile, line: String?, note: String?, checking: B
 private fun HeroTiles(done: Boolean, modifier: Modifier = Modifier) = Box(modifier.size(250.dp, 120.dp)) {
     val accent = TeemoonColors.tint
     @Composable fun tile(x: Dp, y: Dp, side: Dp, corner: Dp, fill: Color = TeemoonColors.secondaryBackground, glyph: (@Composable () -> Unit)? = null) =
-        Box(Modifier.offset(x, y).size(side).clip(RoundedCornerShape(corner)).background(fill)
-            .border(ImportLayout.TILE_OUTLINE, accent, RoundedCornerShape(corner)), contentAlignment = Alignment.Center) { glyph?.invoke() }
+        Box(Modifier.offset(x, y).size(side).clip(ContinuousCornerShape(corner)).background(fill)
+            .border(ImportLayout.TILE_OUTLINE, accent, ContinuousCornerShape(corner)), contentAlignment = Alignment.Center) { glyph?.invoke() }
     // a glyph on every tile, in every state, outlined in the accent (v9, D7): lock, image, moon, file; the chat in front
     tile(0.dp, 52.dp, 44.dp, 12.dp) { LockGlyph(open = false, tint = accent, sizeDp = 22.dp) }
     tile(52.dp, 8.dp, 54.dp, 14.dp) { PhotoGlyph(accent, 26.dp) }
     tile(178.dp, 4.dp, 50.dp, 14.dp) { CrescentGlyph(accent, 24.dp) }
     tile(190.dp, 66.dp, 44.dp, 12.dp) { DocGlyph(accent, 22.dp) }
-    if (done) tile(96.dp, 40.dp, 72.dp, 18.dp, fill = accent) { Icon(Icons.Filled.Check, null, tint = TeemoonColors.background, modifier = Modifier.size(40.dp)) }
+    if (done) tile(96.dp, 40.dp, 72.dp, 18.dp, fill = TeemoonColors.tintFill) { Icon(Icons.Filled.Check, null, tint = TintFill.ink(TeemoonColors.palette), modifier = Modifier.size(40.dp)) }
     else tile(96.dp, 40.dp, 72.dp, 18.dp) { BubbleGlyph(accent, 36.dp) }
 }
 

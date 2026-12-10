@@ -1,7 +1,8 @@
-// ports: teemoon/Views/Chat/ErrorMessageView.swift @ v1.0.4, teemoon/Views/Chat/RequestDebugView.swift @ v1.0.1 (the card),
-//        teemoon/Views/Chat/DebugComponents.swift @ v1.0.1, teemoon/Views/Chat/GroundingSourcesView.swift @ v1.0.1,
-//        teemoon/Views/Chat/GenerationActivityChipView.swift @ 4510788 (+ the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift @ v1.0.1,
-//        teemoon/Views/Chat/ChatView.swift @ v1.0.4 (webSearchState), teemoon/Views/Chat/StreamingMessageView.swift @ v1.0.1 (chipState)
+// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.2.0), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.0; the card),
+//        teemoon/Views/Chat/ConversationView.swift (iOS v1.2.0; the developer-mode 'title request', folded into the turn's card as a row: pm 2026-11-30)
+//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.2.0), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.2.0),
+//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.2.0; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.0),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.2.0; chipState)
 //
 // The cards and chips that sit in the transcript. Every string they show is
 // either a value's own copy (LlmError.userMessage, the console recovery) or a
@@ -23,13 +24,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -45,8 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.verticalScroll
@@ -119,7 +123,7 @@ object ErrorCardText {
  * cannot tap this" — while anything else is using it, the signal is spent.
  */
 enum class WebSearchChipState { UNCONFIGURED, ON, OFF, DISABLED;
-    /** A Brave key exists (on or off): the transcript's offer cards go (TranscriptItemsPolicy, iOS 008cc19). */
+    /** A Brave key exists (on or off): the transcript's offer cards go (TranscriptItemsPolicy, iOS). */
     val searchConfigured: Boolean get() = this == ON || this == OFF
 }
 
@@ -202,7 +206,7 @@ sealed interface ActivityState {
     data class WaitingForProvider(val providerName: String) : ActivityState
     /** An on-device engine loading for this turn: the load line's own words (EngineLoadLine), in place of thinking. */
     data class LoadingModel(val line: String) : ActivityState
-    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView @ 59b9280e). */
+    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.2.0)). */
     data object WaitingForVerification : ActivityState
 
     companion object {
@@ -213,7 +217,7 @@ sealed interface ActivityState {
             isExecutingTools -> Searching
             // ConversationView.pendingChip: the engine's load line stands in for thinking (and thinking harder) while it shows
             loadLine != null -> LoadingModel(loadLine)
-            // S32: while prepareTurn holds the send nothing has left, so it never reads thinking (formal/ ThinkingOnlyAfterSend)
+            // S32: while prepareTurn holds the send nothing has left, so it never reads thinking (TLA+ ThinkingOnlyAfterSend)
             gateWaiting -> WaitingForVerification
             wait?.shownSeconds(nowMs) != null -> WaitingForProvider(wait.providerName)
             thinkingHarder -> ThinkingHarder
@@ -223,8 +227,8 @@ sealed interface ActivityState {
 }
 
 /**
- * What the reply placeholder says before any text arrives (iOS PendingReplyPhase @ 59b9280e). Nothing has been sent while
- * the gate waits, so it never reads thinking then (formal/ ThinkingOnlyAfterSend). [ActivityState.of] draws it.
+ * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.2.0)). Nothing has been sent while
+ * the gate waits, so it never reads thinking then (TLA+ ThinkingOnlyAfterSend). [ActivityState.of] draws it.
  */
 enum class PendingReplyPhase {
     WAITING_FOR_VERIFICATION, THINKING, THINKING_HARDER, LOADING_MODEL;
@@ -270,8 +274,23 @@ fun sourcePathCrumb(url: String): String? {
 
 private val mono = FontFamily.Monospace
 
+// Light (1.1.2 light polish, the maintainer 2026-11-28, "Park themes, fix light"; variant "1 white card", picked from
+// private notes): the developer card is a white card with a 1 dp edge on the grey ground,
+// not a grey panel on it; row labels are sans in the label ink, subtitles sans in the secondary; monospace stays only on
+// data (the url, the stats, header / body / json). Dark ([LocalLightStyle] null) draws every row as it did through 1.1.1.
+
+/** The request and error cards' surface: light's white card (with [LightStyle.panelEdge] when [edge]), or dark's [Panel]. */
 @Composable
-private fun DebugRowLabel(text: String) = Text(text, style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun DebugPanel(modifier: Modifier, edge: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val ls = LocalLightStyle.current ?: return Panel(modifier, content)
+    val shape = ContinuousCornerShape(12.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(ls.cardSurface).then(if (edge) Modifier.border(1.dp, ls.panelEdge, shape) else Modifier), content = content)
+}
+
+@Composable
+private fun DebugRowLabel(text: String) =
+    if (LocalLightStyle.current != null) Text(text, style = MaterialTheme.typography.labelMedium, color = TeemoonColors.label)
+    else Text(text, style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.secondaryLabel)
 
 /**
  * The debug rows' expand control. iOS (`CollapsibleDebugRow`) draws SF Symbols `chevron.right` collapsed /
@@ -282,7 +301,7 @@ private fun DebugRowLabel(text: String) = Text(text, style = MaterialTheme.typog
  */
 @Composable
 private fun DisclosureChevron(expanded: Boolean) {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val color = TeemoonColors.secondaryLabel
     Canvas(Modifier.size(10.dp)) {
         val w = size.width; val h = size.height; val st = 1.4.dp.toPx(); val cap = StrokeCap.Round
         if (expanded) {
@@ -308,25 +327,29 @@ private fun InlineRow(label: String, value: String) {
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
     Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
         DebugRowLabel(label)
-        Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), maxLines = 1, modifier = Modifier.horizontalScroll(rememberScrollState()))
+        // light: the value wraps whole (a one-line sideways scroll read as cut); dark keeps its one scrolling line
+        if (LocalLightStyle.current != null) Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono, color = TeemoonColors.label))
+        else Text(value, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), maxLines = 1, modifier = Modifier.horizontalScroll(rememberScrollState()))
     }
 }
 
 /** The request body under E2EE: what went over the wire, and what this device held and never sent in that form. */
+// "encrypted", "on the wire" and the header's "E2EE" are the trust.ok role, the verified green, as iOS draws them: a claim the
+// session established, never the tint (pm 2026-11-29, from iOS's design inventory).
 @Composable
 private fun EncryptedBodyRow(content: String, sealed: String?) {
     var expanded by remember { mutableStateOf(false) }
     var full by remember { mutableStateOf(false) }
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
     Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        DisclosureChevron(expanded); DebugRowLabel("request body"); Text("encrypted", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.primary)
+        DisclosureChevron(expanded); DebugRowLabel("request body"); Text("encrypted", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.verified)
     }
     if (expanded) Column(Modifier.padding(horizontal = 12.dp)) {
         Row { TextButton(onClick = { full = false }) { Text(if (full) "compact" else "[compact]") }; TextButton(onClick = { full = true }) { Text(if (full) "[full]" else "full") } }
         if (sealed != null) {
-            Text("on the wire", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.primary)
+            Text("on the wire", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.verified)
             Text(if (full) sealed else ToolCallDebugFormat.compactRequestBody(sealed), style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(bottom = 8.dp))
-            Text("on this device — never sent in this form", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.tertiary)
+            Text("on this device — never sent in this form", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
             Text(content, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(bottom = 8.dp))
         } else Text(if (full) content else ToolCallDebugFormat.compactRequestBody(content), style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(bottom = 8.dp))
     }
@@ -337,7 +360,11 @@ private fun ToolCallRow(label: String, subtitle: String?, rawJson: String?, proc
     var expanded by remember { mutableStateOf(false) }
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
     Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { DisclosureChevron(expanded); DebugRowLabel(label) }
-    subtitle?.let { Text(it, style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 28.dp, end = 12.dp, bottom = 4.dp)) }
+    subtitle?.let {
+        val light = LocalLightStyle.current != null
+        Text(it, style = if (light) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelSmall.copy(fontFamily = mono),
+            color = if (light) TeemoonColors.secondaryLabel else TeemoonColors.secondaryLabel, modifier = Modifier.padding(start = 28.dp, end = 12.dp, bottom = 4.dp))
+    }
     if (expanded) Column(Modifier.padding(start = 12.dp)) {
         rawJson?.let { CollapsibleRow("raw json", it) }
         CollapsibleRow("processed for llm", processedForLLM)
@@ -363,21 +390,40 @@ enum class RequestHeaderLayout {
     }
 }
 
+/**
+ * The developer card under the last reply: the turn's, with the chat's title request folded in as one collapsed row ("Bug debug
+ * shows twice", the maintainer's iPhone 2026-11-30; pm's call for both platforms). The title never takes the turn's place or its figures.
+ */
+@Composable
+fun LastReplyDebugCards(turn: LastRequestDebugInfo?, title: LastRequestDebugInfo?, onCopy: (String) -> Unit) {
+    // iOS: the reply cell and the debug cell each carry .padding() — 32pt from the text to the card, not a row's 8
+    AppearFade(turn, "chat.debugCard") { RequestDebugCard(it, onCopy = onCopy, modifier = Modifier.padding(top = 32.dp), titleRequest = title) }
+}
+
 /** RequestDebugView: the developer card under a reply. Long-press copies the redacted form. */
 @Composable
 fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modifier: Modifier = Modifier,
     /** Test seam: each header token's line count and whether it was cut ("provider", "model", "status", "e2ee", "copy"). */
     onHeaderToken: ((token: String, lines: Int, ellipsized: Boolean) -> Unit)? = null,
     /** Test seam: which of the header's layouts this width took. */
-    onHeaderLayout: ((RequestHeaderLayout) -> Unit)? = null) {
-    Panel(modifier.testTag("chat.debugCard")) {
+    onHeaderLayout: ((RequestHeaderLayout) -> Unit)? = null,
+    /** The card's test tag. */
+    tag: String = "chat.debugCard",
+    /** The chat's title request (iOS `titleRequestCard`), drawn as one collapsed row at the card's foot; never the turn's data. */
+    titleRequest: LastRequestDebugInfo? = null) {
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
+    val light = LocalLightStyle.current != null
+    DebugPanel(modifier.testTag(tag)) {
         Column {
             // The header both apps agreed (pm 2026-11-13, after the maintainer's Pixel: a long near.ai id broke "HTTP 200" into
             // "HTT / P / 200" and stood "E2EE" one letter a line), in iOS's three layouts (RequestHeaderLayout): the
             // provider and the status tokens keep their own width and one line; the model id is cut in the middle. The full
             // id is in the body and the copied text.
-            val tokenStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val providerStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val tokenStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = if (light) TeemoonColors.secondaryLabel else TeemoonColors.secondaryLabel)
+            // light: the provider in the label ink, SemiBold — the card's title
+            val providerStyle = if (light) MaterialTheme.typography.labelMedium.copy(color = TeemoonColors.label, fontWeight = FontWeight.SemiBold)
+                else MaterialTheme.typography.labelMedium.copy(color = TeemoonColors.secondaryLabel)
             val copyStyle = MaterialTheme.typography.labelSmall.copy(color = TeemoonColors.tint)
             val model = if (info.modelID.isNotEmpty() && info.url != null) ModelCatalog.displayName(info.modelID) else null
             val status = if (info.url == null) "on-device" else "HTTP 200"
@@ -386,7 +432,7 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
                     onTextLayout = { r -> onHeaderToken?.invoke(name, r.lineCount, r.hasVisualOverflow) })
             @Composable fun statusGroup() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 token("status", status, tokenStyle)
-                if (info.isE2EEActive) token("e2ee", "E2EE", tokenStyle.copy(color = MaterialTheme.colorScheme.primary), Modifier.testTag("chat.debugCard.e2ee"))
+                if (info.isE2EEActive) token("e2ee", "E2EE", tokenStyle.copy(color = TeemoonColors.verified), Modifier.testTag("chat.debugCard.e2ee"))
                 token("copy", "  copy", copyStyle, Modifier.clickable { onCopy(RequestDebugText.debugText(info)) })
             }
             @Composable fun modelId(modifier: Modifier) = model?.let { m -> Text(m, style = tokenStyle, maxLines = 1, softWrap = false,
@@ -420,11 +466,11 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
             info.url?.let { InlineRow("url", it) }
             info.cardTimingLine?.let { timing ->
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                // Timing chain, then effort and cache (the maintainer, card-one-line; iOS 6fdcb43). It WRAPS to a second line
+                // Timing chain, then effort and cache (the maintainer, card-one-line; iOS). It WRAPS to a second line
                 // rather than truncating; only when two lines are not enough does it scale down, floored at 0.75 of its
                 // size, as iOS's `.lineLimit(2)` with `.minimumScaleFactor(0.75)`. (Before: one line that scaled to fit —
                 // a long chain was once clipped, near.ai's "… · 11282tok · " losing its tok/s, user-reported 2026-09-23.)
-                val statsStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val statsStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = if (light) TeemoonColors.label.copy(alpha = 0.78f) else TeemoonColors.secondaryLabel)
                 // On-device turns lead with the speed line (decode · prefill · backend), the timings under it — no divider
                 // between: one measurement in two rows, at ONE size, so the rows never render at two sizes.
                 val lines = listOfNotNull(info.localStatsLine?.let { it to 1 }, timing to 2)
@@ -448,9 +494,9 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
             info.promptBudget?.takeIf { it.looksTruncated }?.let { budget ->
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp))
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text("⚠ context truncated", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.tertiary)
+                    Text("⚠ context truncated", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
                     Text("server evaluated ${budget.evaluated} of ~${budget.sentEstimate} input tokens — it dropped the front of the prompt (system prompt and question first). raise its context window; ollama: OLLAMA_CONTEXT_LENGTH",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.tertiary)
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
                 }
             }
             info.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers ->
@@ -461,6 +507,31 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
                 ToolCallRow("tool: ${ToolCallDebugFormat.toolCallSignature(tc.name, tc.arguments, tc.result)}", ToolCallDebugFormat.toolCallSubtitle(tc.name, tc.arguments), ToolCallDebugFormat.sourcesJSONString(tc.result), tc.displayResult)
             }
             info.responseBody?.takeIf { it.isNotEmpty() }?.let { CollapsibleRow("response", it) }
+            titleRequest?.let { TitleRequestRow(it) }
+        }
+    }
+}
+}
+
+/**
+ * The title request inside the turn's card: "title request · 0.5s · 11tok", collapsed; opened, its own url, headers, body and
+ * response, as the turn's rows draw them. Its figures are its own and never reach the turn's timing row.
+ */
+@Composable
+private fun TitleRequestRow(title: LastRequestDebugInfo) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(Modifier.testTag("chat.debugCard.titleRequest").semantics { stateDescription = if (title.isE2EEActive) "E2EE" else "not-e2ee" }) {
+        HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            DisclosureChevron(expanded); DebugRowLabel(LastRequestDebugInfo.titleRowLabel(title))
+        }
+        if (expanded) {
+            title.url?.let { InlineRow("url", it) }
+            title.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers ->
+                CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" })
+            }
+            title.requestBodyJson?.let { if (title.isE2EEActive) EncryptedBodyRow(it, title.sealedBodyJson) else CollapsibleRow("request body", it) }
+            title.responseBody?.takeIf { it.isNotEmpty() }?.let { CollapsibleRow("response", it) }
         }
     }
 }
@@ -470,24 +541,25 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
 fun ErrorCard(error: LlmError, consoleRecovery: Pair<String, String>?, onDisableWebSearch: (() -> Unit)?, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
     // ErrorMessageView: the debug surface stroked in orange at 35%, the triangle in orange — not the grey separator
-    Panel(modifier.border(0.5.dp, TeemoonColors.orange.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).testTag("chat.error")) {
+    // light: the request card's white card, its edge this orange one
+    DebugPanel(modifier.border(0.5.dp, TeemoonColors.warning.copy(alpha = 0.35f), ContinuousCornerShape(12.dp)).testTag("chat.error"), edge = false) {
         Column {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("⚠", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.orange)
-                Text(ErrorCardText.sourceLabel(error), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                error.httpStatus?.let { Text("http $it", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Text("copy", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                Text("⚠", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.warning)
+                Text(ErrorCardText.sourceLabel(error), style = MaterialTheme.typography.labelMedium, color = TeemoonColors.secondaryLabel, modifier = Modifier.weight(1f))
+                error.httpStatus?.let { Text("http $it", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.secondaryLabel) }
+                Text("copy", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.tint,
                     modifier = Modifier.clickable { onCopy(ErrorCardText.debugText(error)) }.semantics { contentDescription = A11yLabels.COPY_DEBUG_INFO })
             }
             HorizontalDivider()
             Text(error.userMessage, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
             ErrorCardText.consoleAction(error, consoleRecovery)?.let { (title, url) ->
                 TextButton(onClick = { uri.openUri(url) }, modifier = Modifier.padding(horizontal = 4.dp)) { Text("↗ $title") }
-                Text(url, style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                Text(url, style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 HorizontalDivider()
             }
             onDisableWebSearch?.let {
-                TextButton(onClick = it, modifier = Modifier.padding(horizontal = 4.dp)) { Text("🔍 this model can't search the web — turn off & retry", color = MaterialTheme.colorScheme.tertiary) }
+                TextButton(onClick = it, modifier = Modifier.padding(horizontal = 4.dp)) { Text("🔍 this model can't search the web — turn off & retry", color = TeemoonColors.warning) }
                 HorizontalDivider()
             }
             error.url?.let { InlineRow("url", it) }
@@ -506,6 +578,9 @@ fun ErrorCard(error: LlmError, consoleRecovery: Pair<String, String>?, onDisable
  */
 @Composable
 fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifier = Modifier) {
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
+    val motion = Motion
     // rememberInfiniteTransition, the idiomatic form (the warm dot uses it too). Under the Compose test rule an
     // infinite animation runs only while the test drives the clock by hand from BEFORE it starts (the rule's
     // InfiniteAnimationPolicy cancels it under autoAdvance) — theActivityChipTicksAndBreathes does exactly that.
@@ -519,7 +594,7 @@ fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifi
         // a new phase's glyph replaces the old one by fading through, not a cut (motion-pass item 6); the label beside
         // it ticks as it always has
         androidx.compose.animation.AnimatedContent(state, contentKey = { it::class }, label = "chip-glyph", transitionSpec = {
-            androidx.compose.animation.fadeIn(Motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(Motion.axisFadeOut())
+            androidx.compose.animation.fadeIn(motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.axisFadeOut())
         }) { shown -> when (shown) {
             ActivityState.Thinking -> SparklesGlyph(fg)
             ActivityState.ThinkingHarder -> BrainGlyph(fg, 12.dp)
@@ -531,6 +606,7 @@ fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifi
             else -> GlobeGlyph(fg)
         } }
     }
+}
 }
 
 /**
@@ -545,16 +621,22 @@ fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifi
  */
 @Composable
 fun SourcesChip(sources: List<GroundingSource>, modifier: Modifier = Modifier) {
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
     val present = LocalSourcesPresenter.current
-    // SourceStackChipView: a white `globe` and caption text on blue at 75%, and the STACK — for two sources a second
-    // capsule peeks 6pt out to the right at 45%, for three or more a third at 25% another 6pt out.
-    val peek = 6.dp; val n = sources.size
-    val blue = TeemoonColors.blue
-    Box(modifier.padding(end = if (n >= 3) peek * 2 else if (n >= 2) peek else 0.dp)) {
-        if (n >= 3) Box(Modifier.matchParentSize().offset(x = peek * 2).clip(CircleShape).background(blue.copy(alpha = 0.25f)))
-        if (n >= 2) Box(Modifier.matchParentSize().offset(x = peek).clip(CircleShape).background(blue.copy(alpha = 0.45f)))
-        TranscriptChip(sourcesChipLabel(n), foreground = Color.White, background = blue.copy(alpha = 0.75f), onClick = { present(sources) }, modifier = Modifier.testTag("chat.sourcesChip")) { GlobeGlyph(Color.White) }
-    }
+    // The QUIET chip (1.2.0, pm 2026-11-29): the activity chips' style in both modes — the fill, the secondary ink for the
+    // words, the ink for the globe — one capsule, no stack. It was iOS's SourceStackChipView: white on blue at 75% (3.72:1
+    // in light) with peeks at 45% and 25% in dark; a count of sources is information, not an action or a link.
+    TranscriptChip(sourcesChipLabel(sources.size), foreground = SourcesChipColours.text(TeemoonColors.palette), background = SourcesChipColours.fill(TeemoonColors.palette),
+        onClick = { present(sources) }, modifier = modifier.testTag("chat.sourcesChip")) { GlobeGlyph(SourcesChipColours.glyph(TeemoonColors.palette)) }
+}
+}
+
+/** The sources chip's colours: the activity chip's quiet style (TranscriptChip on the fill), the glyph in ink. */
+object SourcesChipColours {
+    fun fill(p: TeemoonPalette): Color = p.fill
+    fun text(p: TeemoonPalette): Color = p.secondaryLabel
+    fun glyph(p: TeemoonPalette): Color = p.label
 }
 
 /** Root's handle for presenting the sources sheet. Outside a root that provides it, a tap is a bug, and says so. */
@@ -586,9 +668,11 @@ fun faviconHueDegrees(domain: String): Int {
 @Composable
 private fun FaviconTile(domain: String) {
     val size = 16.dp
-    Box(Modifier.size(size).clip(RoundedCornerShape(4.dp))
+    Box(Modifier.size(size).clip(ContinuousCornerShape(4.dp))
         .background(Color.hsv(faviconHueDegrees(domain).toFloat(), 0.45f, 0.55f)), contentAlignment = Alignment.Center) {
-        Text(faviconGlyph(domain), color = Color.White, style = TextStyle(fontSize = (16 * 0.62).sp, fontWeight = FontWeight.ExtraBold, lineHeight = (16 * 0.62).sp))
+        // a tile, not text: the domain beside it is what is read (TalkBack read "W, wikipedia.org"), so the letter is decorative
+        Text(faviconGlyph(domain), color = Color.White, style = TextStyle(fontSize = (16 * 0.62).sp, fontWeight = FontWeight.ExtraBold, lineHeight = (16 * 0.62).sp),
+            modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -597,6 +681,9 @@ private fun FaviconTile(domain: String) {
 fun GroundingSourcesView(sources: List<GroundingSource>, onClose: () -> Unit) {
     val uri = LocalUriHandler.current
     val base = MaterialTheme.typography.bodyMedium
+    // every view is themed but trust surfaces (pm 2026-11-30): the sheet's tiled pattern behind the list, over the sheet's whole
+    // frame; a theme without a pattern keeps the sheet sized to its list, as it was
+    Box((if (LocalTheme.current.background.pattern != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).themePattern(art = false)) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("chat.sourcesSheet")) {
         NavBar(title = "sources", leading = { CircleButton(Icons.Filled.Close, "close", onClose, tint = TeemoonColors.label) })
         InsetGroup(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), dividerInset = 18.dp) {
@@ -606,16 +693,17 @@ fun GroundingSourcesView(sources: List<GroundingSource>, onClose: () -> Unit) {
                         FaviconTile(s.domain)
                         Text(s.domain, style = base.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold), color = TeemoonColors.label.copy(alpha = 0.9f))
                         sourcePathCrumb(s.url)?.let {
-                            Text("›", style = base.copy(fontSize = 12.sp, lineHeight = 15.sp), color = TeemoonColors.secondaryLabel.copy(alpha = 0.6f))
-                            Text(it, style = base.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium), color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("›", style = base.copy(fontSize = 12.sp, lineHeight = 15.sp), color = TeemoonColors.secondaryLabel.copy(alpha = 0.6f), modifier = Modifier.clearAndSetSemantics {})
+                            Text(it, style = base.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium), color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("sources.text"))
                         }
                     }
-                    Text(s.title.ifEmpty { s.domain }, style = base.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), color = TeemoonColors.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (s.displaySnippet.isNotEmpty()) Text(s.displaySnippet, style = base.copy(fontSize = 13.5.sp, lineHeight = 18.sp), color = TeemoonColors.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(s.title.ifEmpty { s.domain }, style = base.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), color = TeemoonColors.label, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("sources.text"))
+                    if (s.displaySnippet.isNotEmpty()) Text(s.displaySnippet, style = base.copy(fontSize = 13.5.sp, lineHeight = 18.sp), color = TeemoonColors.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("sources.text"))
                 }
             }
         }
         SheetScrollEnd()
+    }
     }
 }
 
@@ -625,6 +713,6 @@ fun WebSearchChip(state: WebSearchChipState, onClick: () -> Unit, modifier: Modi
     val on = state == WebSearchChipState.ON
     // unconfigured reads secondary in the composer's row and opens setup (COMPOSER_PANEL.md); only DISABLED dims
     Capsule("web", onClick = onClick, enabled = state != WebSearchChipState.DISABLED, glyph = Icons.Filled.Search,
-        tint = when (state) { WebSearchChipState.ON -> TeemoonColors.tint; WebSearchChipState.UNCONFIGURED -> TeemoonColors.secondaryLabel; else -> TeemoonColors.label },
+        tint = when (state) { WebSearchChipState.ON -> chromeTint(); WebSearchChipState.UNCONFIGURED -> TeemoonColors.secondaryLabel; else -> TeemoonColors.label },
         raised = on, background = TeemoonColors.panelChip.takeIf { !on }, labelShown = !iconOnly, height = ComposerSpacing.ROW_ITEM, sidePadding = ComposerSpacing.CHIP_SIDE, modifier = modifier.testTag("chat.webSearchChip"))
 }

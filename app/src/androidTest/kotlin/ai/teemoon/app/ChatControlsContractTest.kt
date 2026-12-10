@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Chat/ChatView.swift @ v1.0.4 (the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
-//        @ v1.0.1 (one button, the trust ladder), teemoon/Views/Chat/MessageView.swift @ v1.0.4 (the context menus, the
-//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift @ v1.0.1 — the interaction contract of the chat
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
+//        (iOS v1.2.0; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.2.0; the context menus, the
+//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.0) — the interaction contract of the chat
 //        screen, one test per control: what a tap opens, and what it must NOT open.
 package ai.teemoon.app
 
@@ -63,6 +63,14 @@ class ChatControlsContractTest {
         scenario = ActivityScenario.launch(intent)
         compose.waitUntil(20_000) { tagExists("chat.composer") }; Thread.sleep(2_500)
     }
+    /**
+     * A reply: the node whose custom actions carry the reply menu's "copy" (MessageViews). Not "any node with custom
+     * actions": since 1.2.0 the jump character carries the theme switch's (980df11d), and as the last such node in the tree
+     * it took the long press and the double tap meant for the newest reply.
+     */
+    private val reply = SemanticsMatcher("a reply") { n ->
+        n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { null }?.any { it.label == ReplyMenu.COPY } == true
+    }
     private fun sendAndWait(text: String) {
         tapTag("chat.composer"); compose.onAllNodesWithTag("chat.composer")[0].performTextInput(text); Thread.sleep(300); tapTag("chat.send")
         compose.waitUntil(30_000) { exists("Paragraph 2:") && !tagExists("chat.stop") }; Thread.sleep(1_500)
@@ -80,7 +88,7 @@ class ChatControlsContractTest {
     /** WhereChip's action → the where sheet, with the selected place marked. */
     @Test fun theWhereChipOpensTheWhereSheet() { launch(); tapTag("chat.whereChip"); compose.waitUntil(5_000) { exists("ready now") && exists("selected") } }
 
-    /** ChatView's chip Menu (iOS 835d7c8): a long press offers "model info" and "copy model id"; model info opens the card. */
+    /** ChatView's chip Menu (iOS): a long press offers "model info" and "copy model id"; model info opens the card. */
     @Test fun theWhereChipLongPressOffersTheModelCard() {
         launch()
         compose.onAllNodesWithTag("chat.whereChip")[0].performTouchInput { longClick() }
@@ -99,34 +107,35 @@ class ChatControlsContractTest {
     /** The user bubble's context menu: copy. */
     /**
      * 1.0.6 (the maintainer, 2026-10-19; iOS ThinkHarderUITests): a reply's long press offers "think harder" on the NEWEST finished
-     * reply only, above "copy" — and no "select text" (iOS 8c19327: a double tap selects). Think Harder asks the question
+     * reply only, above "copy" — and no "select text" (iOS: a double tap selects). Think Harder asks the question
      * again in place of that reply.
      */
     @Test fun theNewestReplyOffersThinkHarderAndAnEarlierOneDoesNot() {
-        // On a server whose effort field takes effect (iOS 7cd8c10): the fake, stored as an Ollama box.
+        // On a server whose effort field takes effect (iOS): the fake, stored as an Ollama box.
         launch(ollama = true); sendAndWait("first question"); sendAndWait("second question")
         val replies = compose.onAllNodes(hasText("first question") or hasText("second question")).fetchSemanticsNodes().size
         assertTrue(replies >= 2)
-        val answers = compose.onAllNodes(SemanticsMatcher("a reply") { n -> n.config.contains(androidx.compose.ui.semantics.SemanticsActions.CustomActions) })
+        val answers = compose.onAllNodes(reply)
         val n = answers.fetchSemanticsNodes().size
         assertTrue("both replies carry the menu's actions", n >= 2)
         answers[0].performTouchInput { down(center); advanceEventTime(1_000); up() }
         compose.waitUntil(5_000) { exists(ReplyMenu.COPY) }
         assertTrue("an earlier reply: no think harder", !exists(ReplyMenu.THINK_HARDER)); assertTrue("select text is gone", !exists("select text"))
-        androidx.test.espresso.Espresso.pressBack(); compose.waitForIdle()
+        // the menu's own "copy" closes it (copying the earlier reply): a system back must not run on a phone (StayInApp)
+        compose.onNodeWithText(ReplyMenu.COPY).performClick(); compose.waitUntil(5_000) { !exists(ReplyMenu.COPY) }
         answers[n - 1].performTouchInput { down(center); advanceEventTime(1_000); up() }
         compose.waitUntil(5_000) { exists(ReplyMenu.THINK_HARDER) }
         compose.onNodeWithText(ReplyMenu.THINK_HARDER).performClick()
         compose.waitUntil(30_000) { !tagExists("chat.stop") && exists("second question") }
         // Counted as replies, not question texts: the header's title carries the question too, and whether the first
-        // bubble is composed depends on the scroll (Think Harder no longer empties the list under it, iOS 14b2974).
+        // bubble is composed depends on the scroll (Think Harder no longer empties the list under it, iOS).
         assertEquals("the reply was replaced, not added to", n, answers.fetchSemanticsNodes().size)
     }
 
-    /** A custom endpoint takes no effort field, so Think Harder would only ask again: not offered (iOS 7cd8c10). */
+    /** A custom endpoint takes no effort field, so Think Harder would only ask again: not offered (iOS). */
     @Test fun aCustomEndpointOffersNoThinkHarder() {
         launch(); sendAndWait("first question")
-        val answers = compose.onAllNodes(SemanticsMatcher("a reply") { n -> n.config.contains(androidx.compose.ui.semantics.SemanticsActions.CustomActions) })
+        val answers = compose.onAllNodes(reply)
         answers[answers.fetchSemanticsNodes().size - 1].performTouchInput { down(center); advanceEventTime(1_000); up() }
         compose.waitUntil(5_000) { exists(ReplyMenu.COPY) }
         assertTrue("think harder on a custom endpoint", !exists(ReplyMenu.THINK_HARDER))
@@ -164,7 +173,7 @@ class ChatControlsContractTest {
         compose.onAllNodes(hasText("Reasoning: weigh", substring = true))[0].performTouchInput { doubleClick(percentOffset(0.2f, 0.5f)) }
         Thread.sleep(1_200)
         assertTrue("a double tap selected text in the thinking block", !toolbarCopy())
-        val answer = compose.onAllNodes(SemanticsMatcher("a reply") { n -> n.config.contains(androidx.compose.ui.semantics.SemanticsActions.CustomActions) })
+        val answer = compose.onAllNodes(reply)
         answer[answer.fetchSemanticsNodes().size - 1].performTouchInput { doubleClick(percentOffset(0.3f, 0.92f)) }
         compose.waitUntil(5_000) { toolbarCopy() }
     }
@@ -177,8 +186,8 @@ class ChatControlsContractTest {
     @Test fun aFailedTurnShowsTheErrorCardRightUnderThePrompt() {
         launch(failStatus = 500)
         tapTag("chat.composer"); compose.onAllNodesWithTag("chat.composer")[0].performTextInput("hello there"); Thread.sleep(300); tapTag("chat.send")
-        compose.waitUntil(30_000) { exists("HTTP 500") && !tagExists("chat.stop") }; Thread.sleep(2_000)
-        val card = compose.onAllNodes(hasText("HTTP 500", substring = true))[0]
+        compose.waitUntil(30_000) { exists("http 500") && !tagExists("chat.stop") }; Thread.sleep(2_000)
+        val card = compose.onAllNodes(hasText("http 500", substring = true))[0]
         card.assertIsDisplayed()
         val prompt = compose.onAllNodes(hasText("hello there", substring = true))[0]
         // Text node to header node, so the bubble's and the card's own insets are inside the number: measured 54dp
@@ -199,7 +208,10 @@ class ChatControlsContractTest {
         tapTag("chat.composer"); compose.onAllNodesWithTag("chat.composer")[0].performTextInput("hello there"); Thread.sleep(300); tapTag("chat.send")
         compose.waitUntil(30_000) { exists("Paragraph 0:") && !tagExists("chat.stop") }; Thread.sleep(1_500)
         compose.waitUntil(10_000) { tagExists("chat.debugCard") }; Thread.sleep(1_500)
-        val gapAbove = (compose.onAllNodesWithTag("chat.debugCard")[0].getBoundsInRoot().top - compose.onAllNodes(hasText("Paragraph 0:", substring = true))[0].getBoundsInRoot().bottom).value
+        // Two nodes carry the tag: AppearFade's wrapper (61a042df, the card's fade), whose box starts at the reply and holds the
+        // 32dp padding, and the card itself inside it. The card is measured: the lower top of the two.
+        val card = compose.onAllNodesWithTag("chat.debugCard").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot
+        val gapAbove = with(compose.density) { (card.top - compose.onAllNodes(hasText("Paragraph 0:", substring = true))[0].fetchSemanticsNode().boundsInRoot.bottom).toDp() }.value
         assertTrue("the card sits ${gapAbove}dp under the reply's last line; iOS gives it 32", gapAbove in 24.0..44.0)
         // Open the card the way it was on the phone: the request body and the response — ink past the viewport now,
         // so the reserve owes nothing. (A collapsed card under a three-line reply still leaves the geometry's reserve,
@@ -207,7 +219,12 @@ class ChatControlsContractTest {
         for (row in listOf("request body", "response")) { compose.onAllNodes(hasText(row))[0].performClick(); compose.waitForIdle(); Thread.sleep(400) }
         repeat(4) { compose.onAllNodesWithTag("chat.transcript")[0].performTouchInput { swipeUp() }; Thread.sleep(400) }
         Thread.sleep(1_500)
-        val band = (compose.onAllNodesWithTag("chat.whereChip")[0].getBoundsInRoot().top - compose.onAllNodesWithTag("chat.debugCard")[0].getBoundsInRoot().bottom).value
+        // Measured to the top of the chrome the list ends above: the jump character standing on the composer (1.2.0, 980df11d:
+        // the list keeps its visible part clear) or else the composer's field. The where chip was the composer's top until the
+        // one-panel composer (7e43b5b0) put it under the field, ~60dp lower, and the character's reserve adds ~55dp more.
+        val chromeTop = (compose.onAllNodesWithTag("chat.jumpCharacter").fetchSemanticsNodes() + compose.onAllNodesWithTag("chat.composer").fetchSemanticsNodes())
+            .minOf { it.boundsInRoot.top }
+        val band = with(compose.density) { (chromeTop - compose.onAllNodesWithTag("chat.debugCard").fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }).toDp() }.value
         assertTrue("a ${band}dp band stands under the opened debug card at the end of the transcript", band in -8.0..48.0)
     }
 

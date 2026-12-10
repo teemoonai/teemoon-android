@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LiteRTToolBridge.swift @ v1.0.1
+// ports: teemoon/Inference/LiteRTToolBridge.swift (iOS v1.2.0)
 //
 // Lets LiteRT-LM call teemoon's tools.
 //

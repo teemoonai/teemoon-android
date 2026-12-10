@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointModelCatalog.swift @ v1.1.0 (FailureKind, ProbeResult, failureKind,
+// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.2.0; FailureKind, ProbeResult, failureKind,
 //        Source, probe, fetchList, OpenAIModelsResponse. LocalServerKind is its own file.)
 package ai.teemoon.providers
 
@@ -137,8 +137,7 @@ object EndpointModelCatalog {
      * configured base URL's path has to come off first.
      */
     /** The host of a base URL, or null when it is not a URL at all. */
-    fun hostOf(baseUrl: String): String? =
-        runCatching { URI(baseUrl).host }.getOrNull()
+    fun hostOf(baseUrl: String): String? = Provider.parsedHost(baseUrl)
 
     fun rootUrl(from: String): String {
         val u = URI(from)

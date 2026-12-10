@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift @ ea19232 (noIDIsOwnFleetBeforeTheTierListIsSeen, recording marks it seen); teemoonTests/ProviderCatalogValidationTests.swift @ e2935f25 (todaysAttestedThirdPartyIdsAreNeverOwnFleetOffline)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.2.0; noIDIsOwnFleetBeforeTheTierListIsSeen, recording marks it seen); teemoonTests/ProviderCatalogValidationTests.swift (iOS v1.2.0; todaysAttestedThirdPartyIdsAreNeverOwnFleetOffline)
 package ai.teemoon.providers
 
 import org.junit.After
@@ -15,7 +15,7 @@ class NearAITierListSeenTest {
         NearAIModelCatalog.tierListSeenOverride = false
         for (id in listOf("z-ai/glm-hosted-elsewhere", "qwen/qwen3-hosted-elsewhere", "deepseek-ai/r9", "openai/gpt-oss-120b")) {
             assertEquals(id, NearAIModelCatalog.Confidentiality.UNKNOWN, NearAIModelCatalog.confidentiality(id))
-            // claimed nowhere, yet still attested: the send proves it or asks (iOS cdcae74b)
+            // claimed nowhere, yet still attested: the send proves it or asks (iOS)
             assertFalse(id, Provider.nearAI.copy(model = id).claimsEndToEndEncryption)
             assertTrue(id, ProviderCapability.ATTESTATION in Provider.nearAI.copy(model = id).capabilities)
         }
@@ -24,7 +24,7 @@ class NearAITierListSeenTest {
     }
 
     /**
-     * iOS 5b40a389 (update_providers.py, 2026-11-14): near.ai serves z-ai/glm-5.3 as attested third-party. Offline, with a
+     * iOS (update_providers.py, 2026-11-14): near.ai serves z-ai/glm-5.3 as attested third-party. Offline, with a
      * tier list seen before it was listed, its `z-ai/` namespace must not file it as own fleet and claim end-to-end encryption.
      */
     @Test fun glm53IsThirdPartyOfflineAndNeverClaimsE2EE() {
@@ -36,7 +36,7 @@ class NearAITierListSeenTest {
         assertEquals(NearAIModelCatalog.Confidentiality.TEE_OWN, NearAIModelCatalog.classify("z-ai/glm-5.3-flash"))
     }
 
-    /** iOS e2935f25: near.ai's live attested third-party ids on 2026-11-14; offline, with no list loaded, none reads as own fleet. */
+    /** iOS: near.ai's live attested third-party ids on 2026-11-14; offline, with no list loaded, none reads as own fleet. */
     @Test fun todaysAttestedThirdPartyIdsAreNeverOwnFleetOffline() {
         for (id in listOf("deepseek/deepseek-v3.2", "moonshotai/kimi-k2.6", "moonshotai/kimi-k3", "z-ai/glm-5.3")) {
             assertEquals(id, NearAIModelCatalog.Confidentiality.TEE_THIRD_PARTY, NearAIModelCatalog.classify(id))

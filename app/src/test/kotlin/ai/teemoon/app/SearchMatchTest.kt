@@ -14,12 +14,5 @@ class SearchMatchTest {
         }
     }
 
-    /**
-     * The maintainer 2026-11-12 ("Regular titles in search"): while searching, a result row's title is regular, so its
-     * matched words — bold, as a snippet's — show; outside search titles stay semibold, as today.
-     */
-    @Test fun whileSearchingTitlesAreRegularSoTheBoldMatchShows() {
-        assertEquals(androidx.compose.ui.text.font.FontWeight.Normal, SearchMatch.titleWeight(searching = true))
-        assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, SearchMatch.titleWeight(searching = false))
-    }
+    // titles are regular in and out of search since 2026-12-06 (the list themed as settings, iOS): ChatListThemeTest
 }

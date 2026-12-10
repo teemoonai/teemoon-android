@@ -1,10 +1,12 @@
-// ports: teemoonTests/SendGateRuleTests.swift @ 878ab019 (1.1.1 audit A13: candidates keyProviderDiffers, kit 0.6.7); @ 1fe69e3d (1.1.1 audit A4: the listedScope changes, kit 0.6.6); @ ba0842d1 (1.1.1 audit A2/A1: aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS v1.2.0; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS v1.2.0; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS v1.2.0; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS v1.2.0; 1.1.2: the four *OnReadInstance vectors); (iOS v1.2.0; 1.1.2: evidence/boot-log-absent; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS v1.2.0; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS v1.2.0; listedScope bootAbsentOnReadInstance); (iOS v1.2.0; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.1 audit A13: candidates keyProviderDiffers, kit 0.6.7); (iOS v1.2.0; 1.1.1 audit A4: the listedScope changes, kit 0.6.6); (iOS v1.2.0; 1.1.1 audit A2/A1: aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
 //        evidence/listed-enclave-dcap-rejected + outage/listed-enclave-intel-pcs; aForgedFirstEnclaveBlocksWhileIntelCannotBeReached is
 //        aForgedFirstEnclaveWithIntelUnreachableBlocksWithNoAsk here, same scenario, Android's name)
-//        teemoonTests/SendGateRuleTests.swift @ e2f62bcc (1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
-//        teemoonTests/SendGateRuleTests.swift @ 1cef8d95 (everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
 //        aConfirmIsAskedOncePerRecordAndReason; the settle-timeout table and the audits tripwire are the app's, SendGateTimeoutTest)
-//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors @ a09537fe (kit 0.5.10)
+//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS v1.2.0; kit 0.5.10)
 //
 // near-send-gate-rule (the maintainer 2026-11-06), run from conformance/sendgate.json so both platforms hold the same table:
 // outages (Intel PCS, NVIDIA, the TLS probe, GitHub, near.ai) ask or pass, never block; every evidence case blocks; a
@@ -17,6 +19,8 @@ import ai.teemoon.providers.Provider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -41,6 +45,9 @@ class SendGateRuleTest {
     /** ModelCandidatesGateTest's baseline (iOS builds it from SendGateRuleTests.upToDate): the kit's record, [record] in place of the preview. */
     internal fun baselineSession(record: AttestationRecord): ConfidentialSession = session(emptyMap(), record)
 
+    /** The kit's baseline with [change] applied, as the vectors build it; DegradedClaimsTest sweeps the summary of each. */
+    internal fun sessionWith(change: Map<String, String>): ConfidentialSession = session(change)
+
     private fun session(change: Map<String, String>, record: AttestationRecord): ConfidentialSession {
         val stale = change["refetch"] == "failedStale"
         val now = if (stale) record.fetchedAt.plusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 1) else record.fetchedAt
@@ -51,6 +58,7 @@ class SendGateRuleTest {
         var dcap = RecordDcapVerification(gateway = upToDate, model = upToDate)
         s.gpuAttestation = NrasVerification.Verified; s.tlsAttestation = TlsAttestation.Verified
         var scope = baselineScope
+        var noReadScope = false   // no node quote: the read trust scope never runs
         fun pair(check: ComposeFileCheck) = ComposeFilePair("c", "f", "s", null, listOf("proxy"), check)
         for ((key, value) in change) when (key to value) {
             // as DcapVerifier answers a collateral fetch that failed: exercises the classification, not a hand-made verdict
@@ -69,11 +77,18 @@ class SendGateRuleTest {
             "binding" to "unchecked" -> scope = scope.copy(deployLogBinding = DeployLogBinding.Unchecked)
             "binding" to "mismatch" -> scope = scope.copy(deployLogBinding = DeployLogBinding.Mismatch(DeployLogBinding.Check.ACTIONS_HASH))
             "boot" to "mismatch" -> scope = scope.copy(bootLogReplay = BootLogReplay.Mismatch(BootLogReplay.What.RTMR3))
+            "boot" to "absent" -> scope = scope.copy(bootLogReplay = BootLogReplay.Absent)
             "running" to "inconclusive" -> scope = scope.copy(composeFiles = listOf(pair(ComposeFileCheck.Inconclusive)))
             "running" to "unpublished" -> scope = scope.copy(composeFiles = listOf(pair(ComposeFileCheck.Unpublished)))
             "running" to "mismatch" -> scope = scope.copy(composeFiles = listOf(pair(ComposeFileCheck.Mismatch("0".repeat(64)))))
+            // 1.1.2: the per-log fetch budget spent, the pair cap and an ambiguous chat path are information only
+            "running" to "budgetSpent" -> scope = scope.copy(composeFiles = listOf(pair(ComposeFileCheck.Inconclusive)))
+            "running" to "notFetched" -> scope = scope.copy(composeFiles = listOf(pair(ComposeFileCheck.NotFetched)))
+            "chatPath" to "ambiguous" -> scope = scope.copy(chatPath = ChatPath.Result.Ambiguous("two services serve this host"))
             "refetch" to "failedStale" -> s.attestationFetchFailed = true
             // F1 (iOS's TLA+ model, 2026-11-06): the unpublished launcher every near.ai model carries today, beside any change
+            "image" to "failed" -> s.imageProvenance = ManifestProvenance.Incomplete(emptyList(), listOf(ProvenanceFailure(
+                ImageRef("nearaidev/compose-manager-launcher", "a".repeat(64)), ImageProvenance.Unverified(ImageProvenance.Reason.MalformedBundle("signature invalid")))), emptyList())
             "image" to "unpublished" -> s.imageProvenance = ManifestProvenance.Incomplete(emptyList(), listOf(ProvenanceFailure(
                 ImageRef("nearaidev/compose-manager-launcher", "d".repeat(64)), ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404")))), emptyList())
             // kit 0.5.13: the model recipe's hash mismatch (alone, and beside an unpublished image)
@@ -86,27 +101,118 @@ class SendGateRuleTest {
                     LiveGlm53Reports.flipped(r.s(r.gateway, "gateway_attestation", "report_data")))!!)) }
             "modelMrConfig" to "mismatch" -> s.attestation = record.copy(modelComposeManifest = "services: {}")
             // kit 0.6.4 (C3a, iOS release/1.1.1-patch 7814a0fd, a pick of fe3fa623): the listed enclaves (ModelCandidatesTest runs the checks themselves on the live list)
-            "candidates" to "listFailed" -> s.attestation = record.copy(modelCandidatesListFailed = true)
+            // An empty or over-cap list is a list that didn't load (AttestationServiceTest runs the fetch).
+            "candidates" to "listFailed", "candidates" to "listEmpty", "candidates" to "listOverCap" -> s.attestation = record.copy(modelCandidatesListFailed = true)
             "candidates" to "mismatch", "candidates" to "keyDiffers", "candidates" to "keyProviderDiffers" -> {
                 val bad = when (value) { "keyDiffers" -> ModelCandidates.Why.KEY_DIFFERS; "keyProviderDiffers" -> ModelCandidates.Why.KEY_PROVIDER_DIFFERS; else -> ModelCandidates.Why.MR_CONFIG }
                 s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Mismatch(bad), ModelCandidates.Result.Clean)))
             }
-            // kit 0.6.3 (1.1.1, iOS release/1.1.1-patch e2f62bcc, a pick of 05a4d9a0): the model key kept, the model quote gone — what a report with a key and no readable quote parses to
-            // kit 0.6.5 (iOS ba0842d1, 1.1.1 audit A1): a listed enclave's own DCAP verdict, beside an up-to-date one
+            // kit 0.6.5 (iOS, 1.1.1 audit A1): a listed enclave's own DCAP verdict, beside an up-to-date one
             "listedDcap" to "failed" -> dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Failed("signature invalid")))
             "listedDcap" to "unchecked" -> dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Unchecked("collateral: pcs unreachable")))
-            // kit 0.6.6 (iOS 1fe69e3d, 1.1.1 audit A4): a listed enclave's trust scope, beside a clean one. The list is the live one with its second
+            // kit 0.7.0 (1.1.2): a TCB outside the SDK's allow-list fails the quote; the failing one is the second of three
+            "listedDcap" to "tcbRelaunchAdvised" -> dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Verified(DcapTcbStatus.OTHER, "", ""), upToDate))
+            // The read enclave's own instance, listed (slot 2): each listed check failing on it (iOS)
+            "listedDcap" to "failedOnReadInstance" -> { s.attestation = readListedSecond(record, listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean))
+                dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Failed("signature invalid"))) }
+            "listedNras" to "failedOnReadInstance", "listedNras" to "inconclusiveOnReadInstance" -> { s.attestation = readListedSecond(record, listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean))
+                val nvidia = if (value.startsWith("failed")) NrasVerification.Failed("NVIDIA rejected the evidence") else NrasVerification.Inconclusive("NRAS unreachable")
+                s.gpuAttestation = NrasVerification.worst(listOf(NrasVerification.Verified, NrasVerification.listed(NrasVerification.Verified, false), NrasVerification.listed(nvidia, true))) }
+            "listedEntry" to "quoteInvalidOnReadInstance", "listedEntry" to "keyNotInQuoteOnReadInstance", "listedEntry" to "nonceOnReadInstance", "listedEntry" to "quotePolicyOnReadInstance",
+            "listedEntry" to "mrConfigOnReadInstance", "listedEntry" to "keyDiffersOnReadInstance", "listedEntry" to "keyProviderDiffersOnReadInstance" -> {
+                val why = when (value.removeSuffix("OnReadInstance")) { "quoteInvalid" -> ModelCandidates.Why.QUOTE_INVALID; "keyNotInQuote" -> ModelCandidates.Why.KEY_NOT_IN_QUOTE
+                    "nonce" -> ModelCandidates.Why.NONCE; "quotePolicy" -> ModelCandidates.Why.QUOTE_POLICY; "mrConfig" -> ModelCandidates.Why.MR_CONFIG
+                    "keyDiffers" -> ModelCandidates.Why.KEY_DIFFERS; else -> ModelCandidates.Why.KEY_PROVIDER_DIFFERS }
+                s.attestation = readListedSecond(record, listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Mismatch(why)))
+            }
+            "listedDcap" to "secondOfThreeFailed" -> {
+                s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }))
+                dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Failed("signature invalid"), upToDate))
+            }
+            "listedNras" to "failed" -> s.gpuAttestation = NrasVerification.ListedFailed("NVIDIA rejected the evidence")
+            "listedNras" to "inconclusive" -> s.gpuAttestation = NrasVerification.ListedInconclusive("NRAS unreachable")
+            "listedNras" to "absent" -> s.gpuAttestation = NrasVerification.ListedInconclusive(NrasVerification.EVIDENCE_ABSENT)
+            // Each per-entry check itself runs on the live list in ModelCandidatesTest; here the gate reads its result.
+            "listedEntry" to "debugTd", "listedEntry" to "advertisedReportData", "listedEntry" to "mrConfig", "listedEntry" to "nonce", "listedEntry" to "keyNotInQuote" -> {
+                val bad = when (value) { "debugTd", "advertisedReportData" -> ModelCandidates.Why.QUOTE_POLICY; "mrConfig" -> ModelCandidates.Why.MR_CONFIG
+                    "nonce" -> ModelCandidates.Why.NONCE; else -> ModelCandidates.Why.KEY_NOT_IN_QUOTE }
+                s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Mismatch(bad), ModelCandidates.Result.Clean)))
+            }
+            // The same instance listed twice: it counts once, and a failing copy fails it.
+            "listedDuplicate" to "secondCopyFails", "listedDuplicate" to "bothPass" ->
+                // The read enclave is i1: the duplicated i0 is another enclave (on the read one it reads its own line)
+                s.attestation = record.copy(modelCandidates = duplicated(if (value == "secondCopyFails") ModelCandidates.Result.Mismatch(ModelCandidates.Why.NONCE) else ModelCandidates.Result.Clean),
+                    gpuNodeReport = readReport("i1"))
+            // kit 0.6.6 (iOS, 1.1.1 audit A4): a listed enclave's trust scope, beside a clean one. The list is the live one with its second
             // entry edited to the vector's outcome, and the session builds the scopes itself (1.1.1 audit: no listed-scopes override in the gate).
-            "listedScope" to "bindingMismatch", "listedScope" to "bootMismatch", "listedScope" to "bindingUnchecked", "listedScope" to "bootAbsent" -> {
+            // 1.1.2 (iOS): the read enclave's own instance, listed, with no boot log: the read enclave's line, never "another enclave".
+            // The read enclave's own instance, listed (slot 2): any line about it is the read enclave's, never "another enclave" (iOS).
+            "listedScope" to "bootAbsentOnReadInstance", "listedScope" to "bindingMismatchOnReadInstance", "listedScope" to "bootMismatchOnReadInstance" -> {
+                val entry = when (value) { "bindingMismatchOnReadInstance" -> ListedNearScopeTest.Companion.Entry.BINDING_MISMATCH
+                    "bootMismatchOnReadInstance" -> ListedNearScopeTest.Companion.Entry.BOOT_MISMATCH; else -> ListedNearScopeTest.Companion.Entry.BOOT_ABSENT }
+                val (l, d) = ListedNearScopeTest.liveList(listOf(ListedNearScopeTest.Companion.Entry.CLEAN, entry), dcap)
+                s.attestation = record.copy(modelCandidates = labelled(l), gpuNodeReport = readReport("i1")); dcap = d
+            }
+            "listedScope" to "runningMismatchOnReadInstance" -> {
+                val (l, d, fetched) = KeyCustodyListedUnfinishedRowsTest().listedWithARunningMismatch(dcap)
+                s.attestation = record.copy(modelCandidates = labelled(l), gpuNodeReport = readReport("i1")); dcap = d; s.composeFileFetches = fetched
+            }
+            // The SDK seals only to a listed entry that passed: the read enclave must be one of the listed instances (iOS).
+            // An entry with no instance_id parses to "": a read report naming "" or blanks is never that entry (iOS)
+            "readInstance" to "emptyBesideEmptyListed", "readInstance" to "blankBesideBlankListed" -> {
+                val id = if (value.startsWith("empty")) "" else " "
+                s.attestation = record.copy(modelCandidates = ModelCandidates.Listed(listOf(id to "c0", iid("i1") to "c1", iid("i2") to "c2").map { (i, c) ->
+                    ModelCandidates.Enclave(i, c, "a", null, null, ModelCandidates.Result.Clean) }), gpuNodeReport = readReport(id))
+            }
+            "readInstance" to "listed", "readInstance" to "unlisted", "readInstance" to "unnamed" -> s.attestation = record.copy(
+                modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }),
+                gpuNodeReport = readReport(when (value) { "listed" -> "i1"; "unlisted" -> "i9"; else -> null }))
+            // The read report's unsigned info.instance_id names another instance than its boot log replays to (iOS).
+            "readInstance" to "claimsAnotherID" -> s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }),
+                gpuNodeReport = readReport("i0", claimed = iid("i9")))
+            // A read report with no node quote (no replayed id, no read trust scope) beside its listed copy (by the unsigned field) with no boot log (audit via android).
+            "readInstance" to "noQuoteBesideListedBootAbsent" -> {
+                val (l, d) = ListedNearScopeTest.liveList(listOf(ListedNearScopeTest.Companion.Entry.CLEAN, ListedNearScopeTest.Companion.Entry.BOOT_ABSENT), dcap)
+                s.attestation = record.copy(modelCandidates = labelled(l), gpuNodeReport = readReport("i1", quote = false), gpuIntelQuote = null); dcap = d
+                noReadScope = true
+            }
+            // Ids through ModelCandidates.enclaves on the live list's real quotes and boot logs (the 2026-11-19 capture).
+            "liveList" to "entryClaimsAnotherID", "liveList" to "entryClaimsTheReadID", "liveList" to "readFromBootLog" -> {
+                val c = LiveCandidates.load()
+                fun claiming(entry: JsonObject, id: String) = JsonObject(entry + ("info" to JsonObject(entry.getValue("info").jsonObject + ("instance_id" to JsonPrimitive(id)))))
+                val elsewhere = iid("i9")   // an id no listed boot log carries
+                val list = c.list.toMutableList()
+                when (value) { "entryClaimsAnotherID" -> list[2] = claiming(list[2], "0".repeat(40)); "entryClaimsTheReadID" -> list[1] = claiming(list[1], elsewhere) }
+                val listed = ModelCandidates.enclaves(JsonObject(mapOf("model_attestations" to kotlinx.serialization.json.JsonArray(list))).toString().toByteArray(), c.nonce, c.key)!!
+                s.attestation = record.copy(modelCandidates = listed, gpuNodeReport = dstackReport(if (value == "entryClaimsTheReadID") elsewhere else listed.enclaves.first().instanceID))
+            }
+            // The read enclave's own listed entry fails its boot-log check: the read enclave's line.
+            "candidates" to "bootLogOnReadInstance" -> s.attestation = record.copy(
+                modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), ModelCandidates.Result.Clean)),
+                gpuNodeReport = readReport("i1"))
+            "listedScope" to "runningMismatch" -> {
+                val (l, d, fetched) = KeyCustodyListedUnfinishedRowsTest().listedWithARunningMismatch(dcap)
+                s.attestation = record.copy(modelCandidates = l); dcap = d; s.composeFileFetches = fetched
+            }
+            "listedScope" to "bindingMismatch", "listedScope" to "bootMismatch", "listedScope" to "bindingUnchecked", "listedScope" to "bootAbsent", "listedScope" to "bindingNotBound" -> {
                 val bad = when (value) {
                     "bindingMismatch" -> ListedNearScopeTest.Companion.Entry.BINDING_MISMATCH
                     "bootMismatch" -> ListedNearScopeTest.Companion.Entry.BOOT_MISMATCH
                     "bindingUnchecked" -> ListedNearScopeTest.Companion.Entry.BINDING_UNCHECKED
+                    "bindingNotBound" -> ListedNearScopeTest.Companion.Entry.NO_MANAGER_QUOTE
                     else -> ListedNearScopeTest.Companion.Entry.BOOT_ABSENT
                 }
                 val (l, d) = ListedNearScopeTest.liveList(listOf(ListedNearScopeTest.Companion.Entry.CLEAN, bad), dcap)
                 s.attestation = record.copy(modelCandidates = l); dcap = d
             }
+            // kit 0.9.2 (iOS, the 1.2.0 gateway pin): the gateway's TLS key and boot log. A fingerprint the bound preview quote
+            // doesn't commit to, a leg that left it out, and a boot log that doesn't replay: evidence, block
+            "gwTls" to "mismatch" -> s.attestation = record.copy(gatewayTLS = GatewayTLSEvidence(fingerprint = "ab".repeat(32), peerSPKI = "ab".repeat(32)))
+            "gwTls" to "absent" -> s.attestation = record.copy(gatewayTLS = GatewayTLSEvidence(fingerprint = null, peerSPKI = "ab".repeat(32)))
+            // kit 0.9.2 outage/gateway-no-evidence (rule 7, iOS): the gateway leg never answered, so there is no gateway evidence at all
+            "gwTls" to "none" -> s.attestation = record.copy(gatewayTLS = null)
+            "gwBoot" to "mismatch" -> s.attestation = record.copy(gatewayBootLog = BootLogReplay.Mismatch(BootLogReplay.What.RTMR3))
+            // kit 0.6.3 (1.1.1, iOS release/1.1.1-patch e2f62bcc, a pick of 05a4d9a0): the model key kept, the model quote gone — what a report with a key and no readable quote parses to
             "modelQuote" to "absent" -> s.attestation = keyWithNoQuote()
             "nras" to "absent" -> { val r = record.copy(modelIntelQuote = "aa", nvidiaPayload = null); s.attestation = r; s.verifyGpu(r) }
             // kit 0.6.0 (S30): the provenance lookup ended without an answer (T2b, GitHub or Docker Hub unreachable)
@@ -114,15 +220,123 @@ class SendGateRuleTest {
             "audit" to "leaks" -> Unit   // nothing in the gate reads the audits index (SendGateTimeoutTest's tripwire)
             // kit 0.5.8: Intel answers every request but one, which gets the status — through the real DCAP verifier
             else -> if (key == "pcs") dcap = dcap.copy(model = intelAnswering(value.substringBefore(':'), value.substringAfter(':').toInt()))
+                else if (key == "nearFetch") Unit   // after the loop: it marks whichever record the other changes left (iOS)
+                else if (key == "modelKey" || key == "modelName") Unit   // 0.9.3: after the loop, keyAbsent (iOS SendGateRuleTests: ("modelKey","absent"), ("modelName","absent"))
                 else throw AssertionError("unknown change $key=$value")
         }
+        // The baseline's read enclave is one near.ai lists (the first), unless the vector is about that (iOS).
+        s.attestation?.let { a -> if ("readInstance" !in change && a.gpuNodeReport == null) a.modelCandidates?.enclaves?.firstOrNull()?.let { s.attestation = a.copy(gpuNodeReport = dstackReport(it.instanceID)) } }
+        change["nearFetch"]?.let { applyNearFetch(it, s) }
+        // 0.9.3: no key from the model leg (none served, or a report that didn't name the model): what fetch() builds (iOS SendGateRuleTests.keyAbsent)
+        if (change["modelKey"] == "absent" || change["modelName"] == "absent") s.attestation = keyAbsent(s.attestation ?: AttestationRecord.preview)
         s.dcapVerification = dcap
-        s.nearScopeOverride = scope
+        s.nearScopeOverride = if (noReadScope) null else scope
         return s
     }
 
+    /**
+     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS v1.2.0)): what AttestationService.fetch leaves when
+     * near.ai answers `status` on `leg` — report (the gateway's own report), list (the enclave list), gateway (both), all (no leg gave
+     * evidence, so no record: AttestationKeyRejected or a plain failure). NearKeyRejectedTest runs the fetch itself on each.
+     */
+    private fun applyNearFetch(value: String, s: ConfidentialSession) {
+        val parts = value.split(':')
+        val status = parts.getOrNull(1)?.toIntOrNull()
+        if (parts.size != 3 || status == null || parts[2] !in setOf("keyed", "keyless")) throw AssertionError("bad nearFetch $value")
+        val rejected = AttestationFetchFailure.of(status, keyed = parts[2] == "keyed") == AttestationFetchFailure.KEY_REJECTED
+        when (parts[0]) {
+            "all" -> { s.attestation = null; s.attestationFetchFailed = true; s.attestationKeyRejected = rejected }
+            "report", "list", "gateway" -> {
+                var record = s.attestation ?: AttestationRecord.preview
+                if (parts[0] != "report") record = record.copy(modelCandidates = null, modelCandidatesListFailed = true)
+                s.attestation = record.copy(keyRejected = record.keyRejected || rejected)
+            }
+            else -> throw AssertionError("unknown nearFetch leg $value")
+        }
+    }
+
+    /** The record as fetch() leaves it when the model leg gave no key: no key, no model quote, no list asked (iOS keyAbsent). */
+    private fun keyAbsent(r: AttestationRecord) = r.copy(modelOSImageHash = null, modelEd25519PubKey = null, modelQuoteVerification = null, modelIntelQuote = null,
+        modelCandidates = null, modelCandidatesListFailed = false)
+
+    /** Instance i0 listed twice, then i1: the second copy's result is [second] (iOS SendGateRuleTests.duplicated). */
+    private fun duplicated(second: ModelCandidates.Result) = ModelCandidates.Listed(listOf(iid("i0") to ModelCandidates.Result.Clean, iid("i0") to second, iid("i1") to ModelCandidates.Result.Clean).map { (id, r) ->
+        ModelCandidates.Enclave(id, "c", "a", null, null, r) })
+
+    /** A live list whose entries are named by harness labels i0, i1, ... (their boot logs replay to dstack's own ids, which a hand-edited entry loses). */
+    private fun labelled(l: ModelCandidates.Listed) = l.copy(enclaves = l.enclaves.mapIndexed { i, e -> e.copy(instanceID = iid("i$i")) })
+
+    /** [record] listing [results] with its read enclave the second listed (i1). */
+    private fun readListedSecond(record: AttestationRecord, results: List<ModelCandidates.Result>) =
+        record.copy(modelCandidates = ModelCandidatesTest.listedFor(results), gpuNodeReport = readReport("i1"))
+
+    /** A harness label as the id dstack's boot log carries (hex of its bytes); a blank label stays blank (no instance-id event is blank). iOS iid. */
+    internal fun iid(label: String): String = if (label.isBlank()) label else label.toByteArray().joinToString("") { "%02x".format(it) }
+
+    /**
+     * The read record's GPU-node report as dstack serves it (iOS readReport, 07303728): an RTMR3 `instance-id` event for [id] (hex; none when null, blank or
+     * not hex) in `info.tcb_info.event_log`, the node quote (`intel_quote`) whose RTMR3 the log replays to unless [replays] is false (none when [quote] is
+     * false), and the unsigned `info.instance_id` ([claimed], by default [id] itself).
+     */
+    internal fun dstackReport(id: String?, claimed: String? = id, replays: Boolean = true, quote: Boolean = true): JsonObject {
+        fun sha384(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-384").digest(b)
+        val rows = mutableListOf<kotlinx.serialization.json.JsonElement>(); val digests = mutableListOf<ByteArray>()
+        val payload = id?.takeIf { it.isNotBlank() }?.let { it.removePrefix("0x").hexToBytesOrNull() }?.takeIf { it.isNotEmpty() }
+        if (payload != null) {
+            val type = 134_217_729
+            val le = byteArrayOf(type.toByte(), (type shr 8).toByte(), (type shr 16).toByte(), (type shr 24).toByte())
+            val digest = sha384(le + ":instance-id:".toByteArray() + payload)
+            digests += digest
+            rows += JsonObject(mapOf("imr" to JsonPrimitive(3), "event_type" to JsonPrimitive(type), "digest" to JsonPrimitive(digest.toHex()),
+                "event" to JsonPrimitive("instance-id"), "event_payload" to JsonPrimitive(payload.toHex())))
+        }
+        val rtmr3 = if (replays) digests.fold(ByteArray(48)) { acc, d -> sha384(acc + d) } else ByteArray(48) { 0xEE.toByte() }
+        // a minimal parseable TDX v4 quote: header (version 4, ECDSA, TDX), a 584-byte body carrying the RTMR3, and a 128-byte signature block
+        val body = ByteArray(48 + 584 + 4 + 128).also {
+            it[0] = 4; it[2] = 2; it[4] = 0x81.toByte(); rtmr3.copyInto(it, 48 + 472); it[48 + 584] = 128.toByte()
+        }
+        val info = buildMap<String, kotlinx.serialization.json.JsonElement> {
+            put("tcb_info", JsonObject(mapOf("event_log" to kotlinx.serialization.json.JsonArray(rows))))
+            claimed?.let { put("instance_id", JsonPrimitive(it)) }
+        }
+        return JsonObject(buildMap { put("info", JsonObject(info)); if (quote) put("intel_quote", JsonPrimitive(body.toHex())) })
+    }
+
+    /** [dstackReport] for a harness label (iOS readReport(iid(label))); a null label names none. */
+    internal fun readReport(label: String?, claimed: String? = null, replays: Boolean = true, quote: Boolean = true): JsonObject =
+        dstackReport(label?.let(::iid), claimed ?: label?.let(::iid), replays, quote)
+
     /** The preview record with its model key kept and no model quote (iOS SendGateRuleTests.keyWithNoQuote). */
     private fun keyWithNoQuote() = AttestationRecord.preview.copy(modelQuoteVerification = null, modelIntelQuote = null)
+
+    /**
+     * 1.1.2 (iOS, AppStateTests; audit on Android 3919): the READ enclave's own boot log absent blocks, like a listed one's (one rule, the
+     * SDK's), with the read enclave's own line. The record lists no copy of the read instance, so nothing but the read scope can say it. Before:
+     * `severity` rated Absent SOFT, `nearScopeBroken` read only HARD and only listed scopes' absent evidence degraded, so the send was ALLOWED
+     * with no reason. The unreadable-report fallback (not bound, no boot log) blocks too.
+     */
+    @Test fun aReadEnclaveWithNoBootLogBlocksWithItsOwnReason() {
+        val s = session(mapOf("boot" to "absent"))
+        assertEquals("precondition: no listed copy of the read instance", null, s.attestation?.modelCandidates)
+        assertTrue(s.degradeIsHardFailure)
+        assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+        // missing is not a mismatch (iOS AppStateTests): its own line, never the boot-log mismatch line
+        assertEquals(TrustScopeText.BOOT_RECORD_MISSING_BANNER, s.e2eeDegradedReason)
+        assertEquals(AttestationState.DEGRADED, s.attestationState)
+        // the hero the expert view opens on reads broken, not advisory
+        assertEquals(TrustVerdict.make(TrustVerdict.Input(attestationState = s.attestationState, requiresConfirmation = s.requiresE2EEConfirmation,
+            degradeIsHardFailure = s.degradeIsHardFailure, modelName = "glm")).chipMode, TrustChipMode.HARD_BLOCK)
+        // iOS's `notBound` + `absent` fallback for a report teemoon couldn't read
+        val unread = session(emptyMap())
+        unread.nearScopeOverride = NearTrustScope(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG), BootLogReplay.Absent, null, emptyList(), LauncherIndex.NotChecked)
+        assertEquals(TrustSendPolicy.BLOCK, unread.sendPolicy)
+        assertEquals(TrustScopeText.BOOT_RECORD_MISSING_BANNER, unread.e2eeDegradedReason)
+        // not bound and unpublished alone still never block
+        val ok = session(emptyMap())
+        ok.nearScopeOverride = NearTrustScope(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG), BootLogReplay.Matches, null,
+            listOf(), LauncherIndex.NotChecked, composeFiles = listOf(ComposeFilePair("c", "f", "s", null, listOf("proxy"), ComposeFileCheck.Unpublished)))
+        assertEquals(TrustSendPolicy.ALLOW, ok.sendPolicy)
+    }
 
     /** Audit v1.1.0-6c5f7a2 LOW: a key no quote proves blocks, and is never the "still checking" ask with send anyway. */
     @Test fun aModelKeyWithNoQuoteBlocks() {
@@ -133,7 +347,7 @@ class SendGateRuleTest {
         assertEquals("the encryption key isn't bound to verified hardware.", s.e2eeDegradedReason)
     }
 
-    /** 1.1.1 audit A2/A1 (iOS ba0842d1 aForgedListedEnclaveBlocks): a listed enclave whose quote is signed by a key it carries itself blocks the send, through the gate. */
+    /** 1.1.1 audit A2/A1 (iOS aForgedListedEnclaveBlocks): a listed enclave whose quote is signed by a key it carries itself blocks the send, through the gate. */
     @Test fun aForgedListedEnclaveBlocks() {
         val f = ForgedSibling.load()
         val s = session(emptyMap())
@@ -143,7 +357,7 @@ class SendGateRuleTest {
         assertTrue(s.degradeIsHardFailure)
     }
 
-    /** 1.1.1 audit A1 (iOS ba0842d1): a listed enclave's DCAP verdict gates like the model leg's: failure blocks, couldn't-check asks. */
+    /** 1.1.1 audit A1 (iOS): a listed enclave's DCAP verdict gates like the model leg's: failure blocks, couldn't-check asks. */
     @Test fun aListedEnclavesDcapGatesLikeTheModelLegs() {
         val failed = session(mapOf("listedDcap" to "failed"))
         assertEquals(TrustSendPolicy.BLOCK, failed.sendPolicy)
@@ -170,6 +384,78 @@ class SendGateRuleTest {
         assertTrue(s.degradeIsHardFailure)
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
         assertEquals("blocked", alert(s))
+    }
+
+    /** C1: a gateway whose quote doesn't cover its TLS key, or that left the key out when asked, blocks. */
+    @Test fun aGatewayCertificateItsQuoteDoesNotCoverBlocks() {
+        for (change in listOf(mapOf("gwTls" to "mismatch"), mapOf("gwTls" to "absent"))) {
+            val s = session(change)
+            assertEquals("$change", AttestationState.DEGRADED, s.attestationState)
+            assertTrue("$change", s.degradeIsHardFailure)
+            assertEquals("$change", TrustSendPolicy.BLOCK, s.sendPolicy)
+            assertEquals("$change", GatewayTLSBinding.REASON_LINE, s.e2eeDegradedReason)
+        }
+    }
+
+    /** Rule 7 (1.2.0): no gateway evidence asks once per record, softly, with its own sheet; never a silent unpinned send. */
+    @Test fun noGatewayEvidenceAsksBeforeASealedSend() {
+        val s = session(mapOf("gwTls" to "none"))
+        assertEquals(AttestationState.DEGRADED, s.attestationState)
+        assertTrue(!s.degradeIsHardFailure)
+        assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
+        assertEquals(GatewayNoEvidence.REASON_LINE, s.e2eeDegradedReason)
+        val ask = s.gatewayUncheckedAsk
+        assertEquals(GatewayNoEvidence.TITLE, ask?.title)
+        assertEquals(GatewayNoEvidence.MESSAGE, ask?.message)
+        s.rememberConfirmation(pending = false)
+        assertEquals(TrustSendPolicy.ALLOW, s.sendPolicyAfterConfirmations)
+    }
+
+    /** A gateway leg that answered with no readable quote is no evidence too: the same ask, never a silent send. */
+    @Test fun aGatewayLegWithNoQuoteAsksAsNoEvidence() {
+        val s = session(emptyMap())
+        s.attestation = s.attestation!!.copy(quoteVerification = null)
+        assertEquals(null, s.attestation!!.gatewayTLSBinding)
+        assertTrue(s.gatewayUnchecked)
+        assertNotEquals(TrustSendPolicy.ALLOW, s.sendPolicy)
+    }
+
+    /**
+     * Audit LOW (iOS audit, relayed by release 2026-12-09): the pin comes only from a gateway quote whose on-device verification passed.
+     * The binding read report_data without asking whether the quote verified: an unverified quote gave a pin. It gives none now, so rule 7 asks.
+     */
+    @Test fun anUnverifiedGatewayQuoteGivesNoPin() {
+        val s = session(emptyMap())
+        val qv = s.attestation!!.quoteVerification!!
+        s.attestation = s.attestation!!.copy(quoteVerification = TdxVerificationResult(qv.measurements, signatureValid = false, certChainValid = qv.certChainValid, certChainError = "bad signature"))
+        assertEquals(null, s.attestation!!.gatewayTLSBinding)
+        assertEquals(null, TeeContext("https://x", "m", "k", s.attestation!!, null, null).pinnedFingerprint)
+        assertTrue(s.gatewayUnchecked)
+        assertNotEquals(TrustSendPolicy.ALLOW, s.sendPolicy)
+    }
+
+    /** A hard break outranks the ask: evidence against the gateway blocks and never offers "send anyway". */
+    @Test fun aHardBreakNeverShowsTheNoEvidenceAsk() {
+        val s = session(mapOf("gwTls" to "mismatch"))
+        assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+        assertEquals(null, s.gatewayUncheckedAsk)
+    }
+
+    /** The baseline record's gateway is bound: no ask, and the chat is pinned. */
+    @Test fun theBaselineGatewayIsBound() {
+        val s = session(emptyMap())
+        assertEquals(GatewayTLSBinding.Bound, s.attestation?.gatewayTLSBinding)
+        assertTrue(!s.gatewayUnchecked)
+        assertEquals(null, s.gatewayUncheckedAsk)
+        assertEquals(TrustSendPolicy.ALLOW, s.sendPolicy)
+    }
+
+    /** C2: the gateway's boot log against its own quote, as the model node's. */
+    @Test fun aGatewayBootLogMismatchBlocks() {
+        val s = session(mapOf("gwBoot" to "mismatch"))
+        assertTrue(s.degradeIsHardFailure)
+        assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+        assertEquals(GatewayBootLog.REASON_LINE, s.e2eeDegradedReason)
     }
 
     /** The kit's endpoints, as the URLs the snapshot answers name them. */
@@ -202,22 +488,97 @@ class SendGateRuleTest {
 
     private fun alert(s: ConfidentialSession) = when (s.sendPolicy) {
         TrustSendPolicy.ALLOW -> "none"
-        TrustSendPolicy.BLOCK -> "blocked"
-        TrustSendPolicy.CONFIRM -> if (s.provenanceUncheckedAsks) "provenanceUnchecked" else if (s.softButSealed) "stillChecking" else "unavailable"
+        // 0.8.0: a rejected key outranks the failed list (the list was asked with the same key), as E2EEAsk.make ranks them
+        TrustSendPolicy.BLOCK -> if (!s.keyRejectedAsks && s.enclaveListFailedAsks) "listFailed" else "blocked"
+        TrustSendPolicy.CONFIRM -> if (s.softButSealed) "stillChecking" else "unavailable"
     }
     private fun policyName(p: TrustSendPolicy) = when (p) { TrustSendPolicy.ALLOW -> "allow"; TrustSendPolicy.CONFIRM -> "confirm"; TrustSendPolicy.BLOCK -> "block" }
     private val vectors = kit.getValue("vectors").jsonArray.map { it.jsonObject }
     private fun change(v: kotlinx.serialization.json.JsonObject) = v.getValue("change").jsonObject.mapValues { it.value.jsonPrimitive.content }
 
     @Test fun everyVectorGivesItsPolicyAndAlert() {
-        assertTrue(vectors.size >= 19)
+        assertTrue(vectors.size >= 113)
+        // every vector is read before one fails, so a red run names all of them
+        val wrong = mutableListOf<String>()
         for (v in vectors) {
             val name = v.getValue("name").jsonPrimitive.content
             val s = session(change(v))
-            assertEquals(name, v.getValue("policy").jsonPrimitive.content, policyName(s.sendPolicy))
-            assertEquals(name, v.getValue("alert").jsonPrimitive.content, alert(s))
+            val got = "${policyName(s.sendPolicy)}/${alert(s)}"
+            val want = "${v.getValue("policy").jsonPrimitive.content}/${v.getValue("alert").jsonPrimitive.content}"
+            if (got != want) wrong += "$name: $got, kit $want"
             // kit 0.5.11: the degraded reason a vector pins (the teemoon-fault line)
-            v["reasonLine"]?.jsonPrimitive?.content?.let { assertEquals("$name reason", it, s.e2eeDegradedReason) }
+            v["reasonLine"]?.jsonPrimitive?.content?.let { if (it != s.e2eeDegradedReason) wrong += "$name reason: ${s.e2eeDegradedReason}, kit $it" }
+            // kit 0.8.0: the ask ChatScreen shows. E2EEAsk.make (app; KeyRejectedAskTest) gives fix key · don't send, never retry,
+            // exactly when keyRejectedAsks holds (it already needs !degradeIsHardFailure, so evidence keeps its own blocked ask)
+            val wantsFixKey = v["ask"]?.jsonPrimitive?.content == "fixKey"
+            v["ask"]?.jsonPrimitive?.content?.let { if (it != "fixKey") wrong += "$name: unknown ask $it" }
+            if (s.keyRejectedAsks != wantsFixKey) wrong += "$name ask: ${if (s.keyRejectedAsks) "fixKey" else "none"}, kit ${if (wantsFixKey) "fixKey" else "none"}"
+        }
+        assertTrue("${wrong.size} vectors red:\n" + wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * 1.1.2 audit amendment (iOS evidenceThatLandsAfterASendBlocksTheNextOne): the running comparison never holds a send, but a mismatch
+     * it finds after one degrades the session, so the next send blocks like any late evidence. On Android (c) is computed on read from
+     * the fetches, so the late mismatch lands on the scope the session already reads.
+     */
+    @Test fun evidenceThatLandsAfterASendBlocksTheNextOne() {
+        val late = vectors.filter { it["landsAfterSend"]?.jsonPrimitive?.content == "true" }
+        assertTrue(late.isNotEmpty())
+        NearAIModelCatalog.recordTiers(mapOf((AttestationRecord.preview.model ?: Provider.nearAI.model) to NearAIModelCatalog.Confidentiality.TEE_OWN))
+        for (v in late) {
+            val name = v.getValue("name").jsonPrimitive.content
+            val s = session(emptyMap())
+            assertEquals("$name: the first send went out", TrustSendPolicy.ALLOW, s.sendPolicy)
+            assertTrue("$name: nothing pending", !s.sendPending)
+            s.lastRequestUsedE2EE = true
+            val landed = session(change(v))
+            s.nearScopeOverride = landed.nearScope
+            s.modelLayerVerification = landed.modelLayerVerification
+            assertEquals("$name: the next send", v.getValue("policy").jsonPrimitive.content, policyName(s.sendPolicy))
+        }
+    }
+
+    /** 1.1.2 listedStates: the five Listed states from the hardware and key checks only, never GitHub (iOS everyListedStateRowGivesItsState). */
+    @Test fun everyListedStateRowGivesItsState() {
+        val rows = kit.getValue("listedStates").jsonArray.map { it.jsonObject }
+        assertTrue(rows.size >= 23)
+        for (row in rows) {
+            val i = row.getValue("inputs").jsonObject
+            fun strings(k: String) = i[k]?.jsonArray?.map { it.jsonPrimitive.content }
+            val entries = strings("entries") ?: listOf("clean", "clean", "clean")
+            val results = entries.map { if (it == "clean") ModelCandidates.Result.Clean else ModelCandidates.Result.Mismatch(when (it) {
+                "mrConfig" -> ModelCandidates.Why.MR_CONFIG; "nonce" -> ModelCandidates.Why.NONCE; else -> throw AssertionError("unknown entry $it") }) }
+            val ids = (strings("instances") ?: results.indices.map { "i$it" }).map(::iid)
+            val record = AttestationRecord.preview.copy(
+                modelCandidates = ModelCandidates.Listed(ids.zip(results).map { (id, r) -> ModelCandidates.Enclave(id, "c", "a", null, null, r) }),
+                modelCandidatesListFailed = i["listFailed"]?.jsonPrimitive?.content == "true")
+            val dcap = RecordDcapVerification(listed = (strings("dcap") ?: listOf("ok", "ok", "ok")).map {
+                when (it) { "failed" -> DcapVerification.Failed("signature invalid"); "unchecked" -> DcapVerification.Unchecked("collateral: pcs unreachable"); else -> upToDate } })
+            val gpu = when (i["gpu"]?.jsonPrimitive?.content) {
+                "listedFailed" -> NrasVerification.ListedFailed("NVIDIA rejected the evidence"); "listedInconclusive" -> NrasVerification.ListedInconclusive("NRAS unreachable"); else -> NrasVerification.Verified }
+            fun pair(check: ComposeFileCheck) = ComposeFilePair("c", "f", "s", null, listOf("proxy"), check)
+            fun scope(token: String): NearTrustScope {
+                val clean = baselineScope
+                return when (token) {
+                    "ok" -> clean
+                    "bindingMismatch" -> clean.copy(deployLogBinding = DeployLogBinding.Mismatch(DeployLogBinding.Check.ACTIONS_HASH))
+                    "bootMismatch" -> clean.copy(bootLogReplay = BootLogReplay.Mismatch(BootLogReplay.What.RTMR3))
+                    "bootAbsent" -> clean.copy(bootLogReplay = BootLogReplay.Absent)
+                    "bindingUnchecked" -> clean.copy(deployLogBinding = DeployLogBinding.Unchecked)
+                    "bindingNotBound" -> clean.copy(deployLogBinding = DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG))
+                    "runningMismatch" -> clean.copy(composeFiles = listOf(pair(ComposeFileCheck.Mismatch("0".repeat(64)))))
+                    "runningInconclusive" -> clean.copy(composeFiles = listOf(pair(ComposeFileCheck.Inconclusive)))
+                    "runningNotFetched" -> clean.copy(composeFiles = listOf(pair(ComposeFileCheck.NotFetched)))
+                    "runningUnpublished" -> clean.copy(composeFiles = listOf(pair(ComposeFileCheck.Unpublished)))
+                    else -> throw AssertionError("unknown scope $token")
+                }
+            }
+            val readOf = i["readInstance"]?.jsonPrimitive?.content
+            val withRead = record.copy(gpuNodeReport = dstackReport(if (readOf == "unnamed") null else if (readOf == "unlisted") iid("i9") else ids.first()))
+            val scopes = if (i["scopesMissing"]?.jsonPrimitive?.content == "true") null else (strings("scopes") ?: results.map { "ok" }).map(::scope)
+            val got = KeyCustodyCopy.listed(if (i["record"]?.jsonPrimitive?.content == "false") null else withRead, dcap, gpu, scopes)
+            assertEquals(row.getValue("name").jsonPrimitive.content, row.getValue("listed").jsonPrimitive.content, when (got) { KeyCustodyCopy.Listed.LIST_FAILED -> "listFailed"; else -> got.name.lowercase() })
         }
     }
 
@@ -238,7 +599,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * near-gate-nvidia-tls-split (the maintainer 2026-11-06, iOS ee5d1b51 + a09537fe): every nrasTlsCases row, run through the
+     * near-gate-nvidia-tls-split (the maintainer 2026-11-06, iOS + a09537fe): every nrasTlsCases row, run through the
      * real verifier, lands in its class. outage = soft with its own reason, evidence = hard, teemoon = soft with the
      * approved fault line.
      */
@@ -292,12 +653,33 @@ class SendGateRuleTest {
         }
     }
 
+    /**
+     * 0.9.3 modelNameRule (iOS everyModelNameRowGivesItsKey): a model report gives a key only when it names the requested model.
+     */
+    @Test fun everyModelNameRowGivesItsKey() = kotlinx.coroutines.test.runTest {
+        val rows = kit.getValue("modelName").jsonArray.map { it.jsonObject }
+        assertTrue(rows.size >= 5)
+        for (row in rows) {
+            val name = row.getValue("name").jsonPrimitive.content
+            val report = kotlinx.serialization.json.buildJsonObject {
+                put("signing_public_key", JsonPrimitive("ab".repeat(32)))
+                row.getValue("reportModelName").let { if (it !is kotlinx.serialization.json.JsonNull) put("model_name", it) }
+            }.toString()
+            val got = AttestationService.fetchModelAttestation("https://cloud-api.near.ai/v1", true, row.getValue("requestedModel").jsonPrimitive.content, "sk", 1, "gateway", { _, _ -> 200 to report.encodeToByteArray() })
+            assertEquals(name, row.getValue("key").jsonPrimitive.content, if (got?.ed25519PubKey == null) "absent" else "present")
+        }
+    }
+
     @Test fun aSealHoldingSoftStateNeverOffersSendUnencrypted() {
         for (v in vectors.filter { it.getValue("policy").jsonPrimitive.content == "confirm" }) {
             val name = v.getValue("name").jsonPrimitive.content
             val s = session(change(v))
-            assertNotNull("$name: precondition, the send would be sealed", s.currentTeeContext()?.e2eePeer)
-            assertNotEquals("$name reached 'end-to-end encryption unavailable · send without encryption'", "unavailable", alert(s))
+            if (s.currentTeeContext()?.e2eePeer != null) {
+                assertNotEquals("$name reached 'end-to-end encryption unavailable'", "unavailable", alert(s))
+            } else {
+                // No key: nothing can be sent, so the ask never offers to send without encryption (0.9.3; the ask's buttons are SendChoicesTest's and SendGateChoicesKitTest's).
+                assertEquals("$name: an unsealed confirm is the unavailable ask", v.getValue("alert").jsonPrimitive.content, "unavailable")
+            }
         }
     }
 
@@ -327,7 +709,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * iOS e406bb96: a quote whose fields can't name its collateral is a fault in the quote, not in Intel — hard. On
+     * iOS: a quote whose fields can't name its collateral is a fault in the quote, not in Intel — hard. On
      * Android the URL is always well formed (fmspc is hex of the certificate's bytes, ca one of two words), so the
      * check is the FMSPC's length: anything but 6 bytes names collateral Intel can only 404, which would ride the
      * outage path.

@@ -1,6 +1,7 @@
 // android-only until iOS's sha: audit's 1.1.0 near.ai trust spec (2026-10-30, every value checked against a live
 // glm-5-3-flash report), items (a) and (b). The fixture both platforms pin is
 // src/test/resources/fixtures/nearai-trust/ (audit's bytes; iOS vendors the same files).
+// ports: teemoon/Confidential/ActionLogBinding.swift (iOS v1.2.0; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
 package ai.teemoon.confidential
 
 import java.security.MessageDigest
@@ -131,10 +132,38 @@ object Rtmr3Replay {
     fun replay(entries: List<Entry>): ByteArray = entries.filter { it.imr == 3 }.fold(ByteArray(48)) { acc, e -> sha384(acc + e.digest) }
 
     /** An entry's digest is SHA384(u32le(event_type) ‖ ":" ‖ event ‖ ":" ‖ payload). */
-    fun digestRecomputes(e: Entry): Boolean {
+    fun digest(e: Entry): ByteArray {
         val t = e.eventType.toInt()
         val le = byteArrayOf(t.toByte(), (t shr 8).toByte(), (t shr 16).toByte(), (t shr 24).toByte())
-        return sha384(le + ":".toByteArray() + e.event.toByteArray(Charsets.UTF_8) + ":".toByteArray() + e.payload).contentEquals(e.digest)
+        return sha384(le + ":".toByteArray() + e.event.toByteArray(Charsets.UTF_8) + ":".toByteArray() + e.payload)
+    }
+    fun digestRecomputes(e: Entry): Boolean = digest(e).contentEquals(e.digest)
+
+    /**
+     * The enclave's instance id as dstack measured it: the RTMR3 `instance-id` event's payload (hex), only when the IMR3 log replays to the quote's RTMR3 and the
+     * event hashes to its digest. null is no id. Never read `info.instance_id` for this (1.1.2, iOS, audit trust1e): it is unsigned.
+     */
+    fun instanceID(entries: List<Entry>?, nodeRtmr3: ByteArray): String? {
+        if (entries == null || !replay(entries).contentEquals(nodeRtmr3)) return null
+        val event = entries.lastOrNull { it.imr == 3 && it.event == "instance-id" } ?: return null
+        if (event.payload.isEmpty() || !digestRecomputes(event)) return null
+        return event.payload.toHex()
+    }
+
+    /** Every report-level replay ([instanceID] over a report's `info`) this process has run: the send-glide tests read it. */
+    val reportReplays: Int get() = reportReplayCount.get()
+    private val reportReplayCount = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The instance id from a report's `info` (its `tcb_info.event_log`, object or JSON string) against the node's quote. */
+    fun instanceID(info: JsonObject?, nodeQuoteHex: String?): String? {
+        reportReplayCount.incrementAndGet()
+        val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return null
+        val tcb = when (val t = info?.get("tcb_info")) {
+            is JsonObject -> t
+            is kotlinx.serialization.json.JsonPrimitive -> t.takeIf { it.isString }?.content?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+            else -> null
+        }
+        return instanceID((tcb?.get("event_log") as? JsonArray)?.let(::entries), node.body.rtmr3)
     }
 
     fun check(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?): BindingCheck {
@@ -203,12 +232,12 @@ object DeployLog {
 
     /**
      * (c) What the log names as up, walked newest first (audit 2026-11-06, canonical rule A; iOS
-     * ActionLogReading.runningServices @ 28c43414): an entry naming services decides the ones no newer entry decided
+     * ActionLogReading.runningServices (iOS v1.2.0)): an entry naming services decides the ones no newer entry decided
      * (an up attributes, a down retires). An entry naming none is the whole file — compose-manager runs
      * `up -d --remove-orphans` per model project — so it decides every service [servicesIn] reads from that revision,
      * and every older entry of that file is ignored. A whole file it can't read is one row with service "", services
      * unknown; the walk never stops early. Every up also runs `--remove-orphans`, so an older entry of F only keeps
-     * services in every newer up revision of F (rule 3, iOS 37784653): a name outside that bound is decided — as gone —
+     * services in every newer up revision of F (rule 3, iOS): a name outside that bound is decided — as gone —
      * so an older file naming the same service can't reclaim it. Cross-file eviction (two files sharing one project)
      * isn't in the log and isn't modelled. Each row carries its entry's index, for [undecidableServices].
      */
@@ -277,7 +306,7 @@ object DeployLog {
     }
 
     /**
-     * Running services the log can't vouch for (audit 2026-11-06, per service; iOS 4d2a41e3), each with the entry that
+     * Running services the log can't vouch for (audit 2026-11-06, per service; iOS), each with the entry that
      * may have removed it: the first later up of ANOTHER file whose revision lacks the name. Every up removes orphans;
      * whether that file shares the project isn't in the log. An unreadable revision counts. Downs never count. A proxy
      * that answered this report ([alive]) is alive, so a later up of a file lacking its name didn't evict its file: that

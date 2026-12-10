@@ -1,4 +1,4 @@
-// ports: teemoonTests/DCAPServiceTests.swift @ v1.0.1 — the engine is a fake that answers what the kit recorded dcap-qvl
+// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.2.0) — the engine is a fake that answers what the kit recorded dcap-qvl
 //        answering at the snapshot's now_secs; the real engine is exercised on the device (DcapQvlDeviceTest)
 package ai.teemoon.confidential
 

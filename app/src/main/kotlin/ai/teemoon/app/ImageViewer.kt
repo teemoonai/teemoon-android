@@ -80,7 +80,20 @@ fun ViewerTopBar(onDone: () -> Unit, onShare: (() -> Unit)?, modifier: Modifier 
 @Composable
 fun ImageViewer(images: List<ChatImage>, start: Int, bytes: (ChatImage) -> ByteArray?, onShare: ((ChatImage) -> Unit)?, onDone: () -> Unit,
                 onCopy: ((ChatImage) -> Unit)? = null, onSave: ((ChatImage) -> Unit)? = null, hapticsEnabled: Boolean = true) {
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val motion = Motion
+    // light (Lift): the viewer is a black room in either appearance — its window drawn edge to edge under the status bar,
+    // with light bar icons, as dark looks today (design review of 1.1.2 light: the light chat showed above it with dark
+    // icons). Dark keeps the dialog it had.
+    val light = LocalLightStyle.current != null
+    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = !light)) {
+        if (light) {
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect {
+                (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                    androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
+                }
+            }
+        }
         val pager = rememberPagerState(initialPage = start.coerceIn(0, images.lastIndex)) { images.size }
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("image.viewer")) {
             HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
@@ -130,7 +143,7 @@ fun ImageViewer(images: List<ChatImage>, start: Int, bytes: (ChatImage) -> ByteA
                                 val from = scale; val to = ViewerZoom.doubleTap(scale); val fromOffset = offset
                                 zoomJob?.cancel()
                                 zoomJob = zoomScope.launch {
-                                    androidx.compose.animation.core.animate(0f, 1f, animationSpec = Motion.spatial()) { t, _ ->
+                                    androidx.compose.animation.core.animate(0f, 1f, animationSpec = motion.spatial()) { t, _ ->
                                         scale = from + (to - from) * t
                                         offset = if (to == 1f) fromOffset * (1f - t) else offset
                                     }

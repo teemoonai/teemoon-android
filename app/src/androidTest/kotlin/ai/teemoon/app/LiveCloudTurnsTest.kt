@@ -8,6 +8,12 @@ package ai.teemoon.app
 //
 // OPT-IN AND OFFLINE-SAFE: every case SKIPS (Assume) unless its host key file has been staged into the app, which only
 // tools/live_cloud_suite.sh does. Costs a few cents of OpenRouter credit and a few NVIDIA free-tier requests per run.
+//
+// REAL KEYS NEED TWO YESES (2026-12-02, after an $11 Brave Answers bill "just for testing"): every case also skips unless
+// the runner passes `-e teemoon_live true` (live_cloud_suite.sh does, and only under TEEMOON_LIVE=1), and a case that
+// reaches Brave — grounding on, or Brave Answers as the place — also needs `-e teemoon_live_brave true` (the script's
+// --brave). Every other launch passes seed_no_brave_key, so a search key an earlier seed left in the app's keystore
+// never rides a send that did not ask for search. docs/CI.md, "Real keys".
 
 import android.content.Intent
 import org.junit.Assert.assertFalse
@@ -21,6 +27,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -65,11 +73,46 @@ class LiveCloudTurnsTest {
     private fun exists(label: String) = compose.onAllNodes(hasText(label, substring = true) or hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
     private fun tagExists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun tap(label: String) { compose.waitUntil(20_000) { exists(label) }; compose.onAllNodes(hasText(label, substring = true) or hasContentDescription(label))[0].performClick(); compose.waitForIdle(); Thread.sleep(600) }
+    /** The trust sheet, from the title block once the caption reads verified, by a real touch at its centre on screen (input tap
+     *  through UiAutomation). Not the caption's text: the pill composes it twice and places one. Not performClick on the block:
+     *  at the 1.2.0 cut that opened nothing while `adb shell input tap` on the same pill opened the sheet (AVD, ev-nearai-testfix
+     *  diag-nearai-realtap), so the gate drives what a finger does. */
+    private fun openTrust() {
+        compose.waitUntil(60_000) { exists("end-to-end encrypted") || exists("end\u2011to\u2011end encrypted") }
+        compose.waitUntil(20_000) { tagExists("chat.titleBlock") }
+        // The accessibility click, as TalkBack sends it. On the live AVD run performClick() on this block does not
+        // reach onClick (diag 2026-12-10: performClick opened=false, semantics OnClick opened=true), and an
+        // `input tap` closed at once may never be delivered. TitleTapOpensTrustTest holds all three on the JVM.
+        compose.onAllNodesWithTag("chat.titleBlock")[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle(); Thread.sleep(600)
+    }
+    /**
+     * near.ai's incident notice (1.2.0, by design) comes up over the composer once attestation finishes, which can be
+     * after the caption: gate4 2026-12-10 timed out with it on screen and the send never made. Wait for it up to 20 s
+     * and close it with "got it" (the accessibility click, as openTrust), so the turns below reach the composer.
+     */
+    private fun dismissIncidentSheet() {
+        val shown = runCatching { compose.waitUntil(20_000) { exists("had a security incident") }; true }.getOrDefault(false)
+        if (!shown) return
+        compose.onAllNodes(hasText("got it") or hasContentDescription("got it"))[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.waitUntil(10_000) { !exists("had a security incident") }
+        Thread.sleep(600)
+    }
     private fun tapTag(tag: String) { compose.waitUntil(20_000) { tagExists(tag) }; compose.onAllNodesWithTag(tag)[0].let { runCatching { it.performScrollTo() }; it.performClick() }; compose.waitForIdle(); Thread.sleep(600) }
+    private val runArgs = InstrumentationRegistry.getArguments()
+    private val live = runArgs.getString("teemoon_live") == "true"
+    private val liveBrave = live && runArgs.getString("teemoon_live_brave") == "true"
+    private fun requireLiveBrave() = assumeTrue("Brave spends real money: run with TEEMOON_LIVE=1 tools/live_cloud_suite.sh --brave (-e teemoon_live_brave true)", liveBrave)
     private fun launch(presets: String, vararg extras: Pair<String, Any>) {
+        assumeTrue("a live case: run with TEEMOON_LIVE=1 tools/live_cloud_suite.sh (-e teemoon_live true)", live)
+        val grounding = extras.any { it.first == UiTestSeeding.EXTRA_GROUNDING }
+        if (grounding || presets.split(',').any { it == "braveanswers" || it == "brave" }) requireLiveBrave()
         val intent = Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); putExtra(UiTestSeeding.EXTRA_FLAG, true)
             putExtra(UiTestSeeding.EXTRA_FRESH_STORE, true)
+            // no search unless the case asked for it: forget any Brave key an earlier seed stored, and turn grounding off
+            if (!grounding) putExtra(UiTestSeeding.EXTRA_NO_BRAVE_KEY, true)
             if (presets.isNotEmpty()) putExtra(UiTestSeeding.EXTRA_PRESETS, presets)   // the first preset is selected, keyed from its staged host file
             extras.forEach { (k, v) -> when (v) { is String -> putExtra(k, v); is Boolean -> putExtra(k, v) } }
         }
@@ -189,6 +232,7 @@ class LiveCloudTurnsTest {
 
     /** Brave Answers: the user's key, Brave's own answer engine, a real turn. The one keyed place with no live case until 2026-10-13. */
     @Test fun aBraveAnswersTurnAnswers() {
+        requireLiveBrave()
         assumeTrue("no .BRAVE_ANSWERS_API_KEY staged — run tools/live_cloud_suite.sh", staged(".BRAVE_ANSWERS_API_KEY"))
         launch("braveanswers")
         askAndAwaitAnswer()
@@ -237,13 +281,13 @@ class LiveCloudTurnsTest {
         launch("nearai")
         // A cold install's first attestation (quotes, the GPU report, the image lookups) runs past tap()'s 20 s.
         compose.waitUntil(60_000) { exists("end-to-end encrypted") }
-        tap("end-to-end encrypted")
+        openTrust()
         // The hero is "encrypted to <model>"; "— only it can read this" is added only over a reviewed, code-checked
         // build (TrustVerdict.heroTitle, trust-leaks-wording, cf79270d), so the wait is on the part every state shows.
         compose.waitUntil(60_000) { exists("encrypted to ") }
         val hero = compose.onAllNodes(hasText("encrypted to ", substring = true)).fetchSemanticsNodes().joinToString { it.config.toString() }
         assertTrue("the hero names a snapshot hash, not the model: $hero", !Regex("encrypted to [0-9a-f]{12,}").containsMatchIn(hero))
-        assertTrue("the hero should name GLM: $hero", hero.contains("encrypted to GLM"))
+        assertTrue("the hero should name GLM: $hero", hero.contains("encrypted to GLM", ignoreCase = true))   // the catalog id, glm-5.3-flash; iOS TrustVerdictTests expects lowercase too
         tap("expert")
         compose.waitUntil(30_000) { exists("fable miniaudit") }
     }
@@ -256,7 +300,7 @@ class LiveCloudTurnsTest {
         assumeTrue("no .NEAR_AI_API_KEY staged — run tools/live_cloud_suite.sh", staged(".NEAR_AI_API_KEY"))
         launch("nearai")
         compose.waitUntil(60_000) { exists("end-to-end encrypted") }   // a cold install's first attestation outlasts tap()'s 20 s
-        tap("end-to-end encrypted")
+        openTrust()
         val nonce = Regex("nonce [0-9a-fA-F]{4}…[0-9a-fA-F]{4}")
         fun stamp() = compose.onAllNodes(hasText("nonce ", substring = true)).fetchSemanticsNodes()
             .firstNotNullOfOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }?.let { nonce.find(it)?.value } }
@@ -303,6 +347,7 @@ class LiveCloudTurnsTest {
 
     /** D7: a search-worthy question, grounding on: the model calls web_search and the reply carries its sources. */
     private fun searchAndExpectSources() {
+        requireLiveBrave()
         assumeTrue("no ~/.BRAVE_API_KEY staged", staged(".BRAVE_API_KEY"))
         compose.waitUntil(30_000) { tagExists("chat.composer") }
         type("search the web: what is the latest stable linux kernel version? one line, cite your source.")
@@ -339,6 +384,7 @@ class LiveCloudTurnsTest {
         assumeTrue("no .NEAR_AI_API_KEY staged", staged(".NEAR_AI_API_KEY"))
         launch("nearai", UiTestSeeding.EXTRA_PRESET_MODEL to "z-ai/glm-5.3-flash", UiTestSeeding.EXTRA_DEVELOPER to true)
         compose.waitUntil(60_000) { exists("end-to-end encrypted") }
+        dismissIncidentSheet()
         for ((i, prompt) in listOf("reply with the single word one", "now reply with the single word two").withIndex()) {
             // the turn started: streaming seen, or already answered — GLM answers in under a second (0.7 s on the AVD,
             // 2026-11-14), and the stop button could come and go between polls. The developer card sits under the newest
@@ -347,7 +393,7 @@ class LiveCloudTurnsTest {
                 .fetchSemanticsNodes().joinToString("|") { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString().orEmpty() }
             val cardBefore = card()
             type(prompt)
-            compose.waitUntil(15_000) { streaming || (card().isNotEmpty() && card() != cardBefore) }
+            waitOrSay("turn ${i + 1} to start", 15_000) { streaming || (card().isNotEmpty() && card() != cardBefore) }
             compose.waitUntil(180_000) { !streaming }
             Thread.sleep(2_000)
             assertTrue("turn ${i + 1}: the debug card does not stamp E2EE", tagExists("chat.debugCard.e2ee"))
@@ -359,9 +405,9 @@ class LiveCloudTurnsTest {
 
     /** The sheet, read to the end: every line the expert rung realises, scrolled through. */
     private fun expertSheetText(): String {
-        tap("end-to-end encrypted")
+        openTrust()
         // the stamp, not the hero's wording: a build whose review found its logs copy what you type says so in the hero
-        waitOrSay("the verified sheet", 60_000) { exists("verified just now") || exists("verified ") && exists("nonce") }
+        waitOrSay("the verified sheet", 60_000) { exists("checked just now") || exists("checked ") && exists("nonce") }   // 1.2.0: the stamp says "checked" (WORDING GO 2026-12-02)
         tap("expert"); Thread.sleep(3_000)
         val seen = StringBuilder(screen())
         repeat(30) { compose.onRoot().performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.3f) }; Thread.sleep(500); seen.append(screen()) }
@@ -391,7 +437,7 @@ class LiveCloudTurnsTest {
     @Test fun switchingTheNearAIModelNeverShowsTheOldAttestation() {
         assumeTrue("no .NEAR_AI_API_KEY staged", staged(".NEAR_AI_API_KEY"))
         launch("nearai", UiTestSeeding.EXTRA_PRESET_MODEL to "z-ai/glm-5.3-flash")
-        tap("end-to-end encrypted"); compose.waitUntil(60_000) { exists("GLM") }
+        openTrust(); compose.waitUntil(60_000) { exists("GLM") || exists("glm") }
         compose.onRoot().performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.95f) }; Thread.sleep(1_000)
         if (exists("who can read this?")) tapTag("chat.composer")
         // switch through where → cloud → browse near.ai → search → pick
@@ -404,7 +450,7 @@ class LiveCloudTurnsTest {
         if (pick.isEmpty()) waitOrSay("a qwen3.6 row in the browser", 1) { false }
         compose.onAllNodes(hasText(pick.first().config[SemanticsProperties.Text].first().text))[0].performClick()
         compose.waitUntil(15_000) { !exists("search models") }
-        tap("end-to-end encrypted")
+        openTrust()
         val deadline = System.currentTimeMillis() + 15_000
         while (System.currentTimeMillis() < deadline) {
             assertFalse("the switched sheet shows the old model's attestation", screen().contains("glm"))

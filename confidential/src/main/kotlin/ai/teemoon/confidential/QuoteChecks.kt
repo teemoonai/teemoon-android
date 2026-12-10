@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/QuoteChecks.swift @ d5e40fee
+// ports: teemoon/Confidential/QuoteChecks.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 /**

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift @ a27f0621 (composerAfterReturn only)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; composerAfterReturn only)
 //
 // reply-machine.json composerReturn: where a question lands when the still-checking ask is declined on a fresh send
 // (ReplyEffect.ReturnQuestionToComposer). iOS keeps this as a static on ChatViewModel; it touches no view state, so

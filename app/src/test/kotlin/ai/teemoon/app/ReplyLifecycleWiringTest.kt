@@ -48,7 +48,7 @@ class ReplyLifecycleWiringTest {
 
     private fun setup(transport: Scripted): Pair<FakeChatDao, ChatViewModel> {
         val dao = FakeChatDao(); dao.threads += ThreadEntity(id = "t", title = null, timestamp = 0)
-        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _ -> transport })
+        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _, _ -> transport })
         return dao to vm
     }
     private fun FakeChatDao.reply() = messages.single { it.role == "assistant" }
@@ -103,7 +103,7 @@ class ReplyLifecycleWiringTest {
         vm.send("a question"); advanceUntilIdle()
         assertEquals("failed", dao.reply().status)
         val second = Scripted(); second.release.complete(Unit)
-        val vm2 = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _ -> second })
+        val vm2 = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _, _ -> second })
         vm2.restore(dao.messages.sortedBy { it.timestamp })
         vm2.send("again"); advanceUntilIdle()
         val wire = second.sent.first()
@@ -118,7 +118,7 @@ class ReplyLifecycleWiringTest {
     }
     private fun statusAfter(result: TurnResult): Pair<String?, String?> = kotlinx.coroutines.test.runTest(dispatcher) {
         val dao = FakeChatDao(); dao.threads += ThreadEntity(id = "t", title = null, timestamp = 0)
-        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _ -> Ends(result) })
+        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _, _ -> Ends(result) })
         vm.send("a question"); advanceUntilIdle()
         statusSeen = dao.reply().status to vm.state.value.messages.last().marker
     }.let { statusSeen }

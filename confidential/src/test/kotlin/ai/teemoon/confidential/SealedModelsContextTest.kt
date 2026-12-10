@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift @ 6c364e33 (the context carries SealedModels only for near.ai, so the chat, a retry and every
+// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.2.0; the context carries SealedModels only for near.ai, so the chat, a retry and every
 //        other send that goes prepareTurn -> currentTeeContext arm alike; Android has no Shortcuts intent path)
 package ai.teemoon.confidential
 

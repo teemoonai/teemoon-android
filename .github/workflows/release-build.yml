@@ -40,6 +40,10 @@ jobs:
           mv teemoon-unsigned.apk "teemoon-$NAME-$CODE-unsigned.apk"; sha256sum "teemoon-$NAME-$CODE-unsigned.apk" | tee unsigned.sha256
       - name: no Google Play libraries in the APK (the maintainer 2026-11-01; the Play bundle alone is built with -Pteemoon.store=play)
         run: python3 tools/check_store.py github teemoon-*-unsigned.apk
+      - name: no UI-test seeding and no trust override in the store build (not debuggable, no seeding key, class or entry point, no removed verdict override; 1.2.0 audit)
+        run: |
+          python3 -I tools/check_release_seeds.py app/build/outputs/bundle/release/app-release.aab
+          python3 -I tools/check_release_seeds.py teemoon-*-unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-apk

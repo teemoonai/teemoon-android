@@ -1,5 +1,5 @@
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift @ 36d53c97 (aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift @ 38850f79
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.0; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.0)
 //
 // pm 2026-11-20 (reuses A7 copy): a LISTED enclave's DCAP that Intel couldn't check names the listed enclaves, never the
 // read enclave's "intel's hardware check couldn't be completed (service unreachable).", which keeps its own line.
@@ -33,7 +33,7 @@ class ListedUnfinishedReasonTest {
         assertEquals("the read leg is named first", intel, both.e2eeDegradedReason)
     }
 
-    /** iOS 36d53c97 (A10 gap, pm 2026-11-20): a listed enclave's NVIDIA leg that couldn't be checked takes the same A7 line, and asks. */
+    /** iOS (A10 gap, pm 2026-11-20): a listed enclave's NVIDIA leg that couldn't be checked takes the same A7 line, and asks. */
     @Test fun aListedEnclavesUncheckedNvidiaNamesTheListedEnclaves() {
         for (nvidia in listOf("NVIDIA attestation service unreachable", NrasVerification.EVIDENCE_ABSENT, NrasVerification.TEEMOON_FAULT)) {
             val s = session()

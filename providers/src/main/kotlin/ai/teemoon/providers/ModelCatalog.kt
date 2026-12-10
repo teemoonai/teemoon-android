@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelCatalog.swift @ v1.0.4
+// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import java.time.Instant
@@ -256,7 +256,7 @@ object ModelCatalog {
     fun priceLabel(inputPerMillion: Double?, outputPerMillion: Double?): String {
         val i = inputPerMillion ?: return ""
         val o = outputPerMillion ?: return ""
-        // Always two decimals (iOS fbedb79): the generated snapshots and the curated tables print "$2.00/$6.00", and
+        // Always two decimals (iOS): the generated snapshots and the curated tables print "$2.00/$6.00", and
         // one model must read the same everywhere it appears. Android printed "$2/$6" by decision until conformance
         // kit 0.5.0 pinned iOS's form; the user chose to match iOS (2026-10-02).
         fun fmt(v: Double) = String.format(Locale.US, "$%.2f", v)

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ChatPath.swift @ 71f83846 (routers followed breadth-first to the engine, depth 4)
+// ports: teemoon/Confidential/ChatPath.swift (iOS v1.2.0; routers followed breadth-first to the engine, depth 4)
 package ai.teemoon.confidential
 
 /**
@@ -45,7 +45,7 @@ object ChatPath {
         val proxy = serviceName(first.second) ?: return Result.Ambiguous("unresolvable proxy_pass")
 
         // (2) Engines: each hop's backend list (a literal or a ${VAR:-literal} default), followed through routers (3) to
-        // an engine, breadth-first; every hop wears its OWN attributing revision and the image it runs (iOS 71f83846).
+        // an engine, breadth-first; every hop wears its OWN attributing revision and the image it runs (iOS).
         val (ingress, _) = hop(first.first, bySource, body) ?: return Result.Ambiguous("${first.first} has no attributed revision")
         val hops = arrayListOf(ingress)
         val seen = hashSetOf(first.first, proxy)

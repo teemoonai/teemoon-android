@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e @ f04a55d2 — a where-sheet row tapped with "show only" on opens its browser with
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.2.0) — a where-sheet row tapped with "show only" on opens its browser with
 // the same filters, and the route keeps them across process death as every route does (docs/ANDROID_NATIVE.md).
 package ai.teemoon.app
 

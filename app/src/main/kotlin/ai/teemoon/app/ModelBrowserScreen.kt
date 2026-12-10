@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/ModelBrowserView.swift @ v1.0.6 (the browser; the equipped marking d7a30c9 added and
-//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift @ 0e98aaf1 (+ the providers section @ 835d7c8),
-//        teemoon/Presentation/ModelBrowserQuery.swift @ v1.0.4 — REBUILD in Compose (one screen: the search field
+// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.2.0; the browser; the equipped marking d7a30c9 added and
+//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.2.0; + the providers section (iOS v1.2.0)),
+//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.2.0) — REBUILD in Compose (one screen: the search field
 //        is always there; a large catalogue simply starts empty until the live list lands)
 //
 // ONE BROWSER, and this port chose that first. iOS had two — a search-only one for OpenRouter whose rows arrived
@@ -28,10 +28,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -103,6 +105,14 @@ fun ModelBrowserScreen(
     var loadFailed by remember { mutableStateOf(initialLoadFailed) }
     var query by remember { mutableStateOf(initialQuery) }
     var detail by remember { mutableStateOf<KnownModel?>(null) }
+    // `.searchable`: the field is above the list's top and appears on a pull, not as a permanent row — the list starts
+    // scrolled past it here, so the first frame matches iOS and pulling down reveals it.
+    val pillPx = with(LocalDensity.current) { 52.dp.roundToPx() }
+    // HOISTED above the card: iOS pushes the card over the list (`.navigationDestination`, ModelBrowserView.swift:90 @
+    // cb2e4518), which stays alive with its offset. Here the card replaces the list, and the state remembered inside the
+    // list went with it: back landed at the top (the maintainer, Pixel 4d7bec30, 2026-12-09: "Back doesn't go back to where I was
+    // scrolled to in model browser"). The query is above the card too, so the search and filters come back with it.
+    val listScroll = rememberScrollState(initial = pillPx)
     // A model's card is a push inside the browser: system back returns to the list, not out of the browser
     BackHandler(enabled = detail != null) { detail = null }
     var reloads by remember { mutableStateOf(0) }
@@ -127,13 +137,13 @@ fun ModelBrowserScreen(
     val effective = live ?: door.models
     val listing = ModelBrowserListing.of(effective, query, tiered = door.showsConfidentialityTags,
         selectedID = selectedModel, allowsCustomID = door.allowsCustomID, carried = carriedFilters)
-    // `.searchable`: the field is above the list's top and appears on a pull, not as a permanent row — the list starts
-    // scrolled past it here, so the first frame matches iOS and pulling down reveals it.
-    val pillPx = with(LocalDensity.current) { 52.dp.roundToPx() }
     GroupedPage(scroll = false) {
-        NavBar("browse models", subtitle = if (loading && effective.isNotEmpty()) "loading…" else null, leading = { PillButton("cancel", onCancel) })
-        PullToRefreshBox(isRefreshing = loading && effective.isNotEmpty(), onRefresh = { reloads++ }, modifier = Modifier.weight(1f).fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(initial = pillPx))) {
+        // the list scrolls UNDER the bar, into its band (SheetHeaderBand); the search field it opens scrolled past is under the band too
+        val underBar by remember(listScroll) { androidx.compose.runtime.derivedStateOf { listScroll.value > 0 } }
+        SheetHeaderScaffold(header = { NavBar("browse models", subtitle = if (loading && effective.isNotEmpty()) "loading…" else null, leading = { PillButton("cancel", onCancel) }) },
+            scrolled = { underBar }, modifier = Modifier.weight(1f).fillMaxWidth()) { barHeight ->
+        PullToRefreshBox(isRefreshing = loading && effective.isNotEmpty(), onRefresh = { reloads++ }, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(listScroll).padding(top = barHeight)) {
         SearchPill(query.text, { query = query.copy(text = it) }, placeholder = "search models", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         Spacer(Modifier.height(28.dp))
         if (effective.isNotEmpty()) Controls(listing, query, onQuery = { query = it })
@@ -152,6 +162,7 @@ fun ModelBrowserScreen(
         }
         Spacer(Modifier.height(24.dp))
         SheetScrollEnd()
+        }
         }
         }
     }
@@ -231,7 +242,7 @@ private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit,
     val stacked = fontScale >= 1.5f
     Box {
         InsetRow(m.displayName.lowercase(), subtitle = if (stacked) listOfNotNull(second, m.metaLabel.ifEmpty { null }).joinToString(" · ").ifEmpty { null } else second, modifier = Modifier.heightIn(min = 50.dp), onClick = { onPick(m) }, onLongClick = { rowMenu = true },
-            leading = if (row.isSelected) ({ Text("✓", color = TeemoonColors.tint, style = MaterialTheme.typography.bodyMedium) }) else null,
+            leading = if (row.isSelected) ({ Text("✓", color = TeemoonColors.label, style = MaterialTheme.typography.bodyMedium) }) else null,
             // an eye after the name of a model whose list says it reads images (iOS SF "eye"; the maintainer 2026-11-07,
             // in place of the photo glyph); the filter and the "· images" captions are unchanged
             titleTags = if (m.capabilities?.contains(ai.teemoon.providers.ModelCapability.VISION) == true) ({
@@ -250,8 +261,16 @@ private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit,
 }
 
 @Composable
-private fun Tag(text: String, warn: Boolean = false) = Text(text, style = MaterialTheme.typography.labelSmall, color = if (warn) TeemoonColors.orange else TeemoonColors.tint, maxLines = 1,
-    modifier = Modifier.background((if (warn) TeemoonColors.orange else TeemoonColors.tint).copy(alpha = 0.14f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp))
+private fun Tag(text: String, warn: Boolean = false) = Text(text, style = MaterialTheme.typography.labelSmall, color = if (warn) TeemoonColors.warning else TeemoonColors.tint, maxLines = 1,
+    modifier = Modifier.background((if (warn) TeemoonColors.warning else TeemoonColors.tint).copy(alpha = 0.14f), CircleShape).padding(horizontal = 7.dp, vertical = 1.dp))
+
+/**
+ * The chat's model card (the active model's info): a sheet of its own at the large detent (ChatView.swift:812-825), with
+ * the system's grabber at that detent too (the ios session's still, c6cc0f7f: ~60 x 3.5pt, ~6pt under the top).
+ */
+@Composable
+fun ModelCardSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    IosSheet(visible = visible, tops = listOf(SheetDetents.LARGE), onDismiss = onDismiss, grabber = true, containerColor = TeemoonColors.groupedBackground, traceLabel = "sheet:modelcard", content = content)
 
 /** ModelDetailView: the id (tap to copy), the retirement notice, what it costs, the weights, what it can do, about, request parameters, elsewhere. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -279,23 +298,45 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
     }
     @Composable fun section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     @Composable fun chips(items: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { Capsule(it, tint = TeemoonColors.secondaryLabel) } }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
-        NavBar("model", leading = { PillButton("back", onBack, tint = TeemoonColors.label) })
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(shown.displayName.lowercase(), style = MaterialTheme.typography.titleMedium)
-        Text(shown.vendor.lowercase(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().clickable { onCopyID(shown.id); copied = true }, verticalAlignment = Alignment.CenterVertically) {
-            Text(shown.id, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f))
-            Text(if (copied) "✓" else "copy", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.tint)
+    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.2.0)): the grouped
+    // ground and the theme's pattern, one surface to the sheet's rounded edge. It drew MaterialTheme's background, the base
+    // palette's and not the sheet's elevated one, so in dark the sheet's 16dp top strip showed as a lighter band above a
+    // darker body with no pattern, the band's lower edge a square second layer inside the corners (the maintainer, Pixel 4d7bec30,
+    // 2026-12-09: "Corners and design"). The bar is pinned; the content starts Form's inset (35) below it, not flush under
+    // the pill. The back control 16 from the sheet's side, as iOS's (frame 16,78 under a sheet top at 62: the ios session's
+    // still, private notes): NavBar's own 8 put the pill in the full-height sheet's curve.
+    // iOS's header and first Section (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74 (iOS v1.2.0)): back
+    // is the round chevron button (BackButton, TalkBack "back"), not a "back" text pill; the title is the system's, in the
+    // text colour, not the theme's accent title; the name (title3 semibold), the host 4 under it, a divider and the id in
+    // mono with the copy icon at its trailing edge sit in ONE grouped card, which covers the page's pattern (ModelCardSheetTest).
+    // the first card 45.7 pt under the back disc on iOS (SheetHeaderGapTest); Form's default 35 drew 35
+    GroupedPage(header = { NavBar("model", leading = { BackButton(onBack) }, modifier = Modifier.padding(horizontal = 8.dp), plainTitle = true) }, topInset = 46.dp) {
+        InsetGroup(Modifier.testTag("model.idCard")) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(shown.displayName.lowercase(), style = MaterialTheme.typography.titleLarge)
+                Text(shown.vendor.lowercase(), style = MaterialTheme.typography.bodySmall.copy(fontSize = 15.sp, lineHeight = 20.sp), color = TeemoonColors.secondaryLabel)
+            }
+            // THE ID IS COPYABLE because it is what goes on the wire (iOS): when something disagrees, the exact string is the evidence
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onCopyID(shown.id); copied = true }.padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(shown.id, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, maxLines = 2, modifier = Modifier.weight(1f))
+                // square.on.square, checkmark once copied: the secondary colour, as iOS
+                Box(Modifier.semantics { contentDescription = "copy" }) {
+                    if (copied) Icon(Icons.Filled.Check, null, tint = TeemoonColors.secondaryLabel, modifier = Modifier.size(20.dp))
+                    else CopyGlyph(tint = TeemoonColors.secondaryLabel, sizeDp = 20.dp)
+                }
+            }
         }
-        shown.deprecationLabel?.let { Text("⚠ $it", color = TeemoonColors.orange); Text("the provider has announced a retirement date for this model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // the sections below keep their rows; a gap so the next header does not sit on the card's edge
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shown.deprecationLabel?.let { Text("⚠ $it", color = TeemoonColors.warning); Text("the provider has announced a retirement date for this model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         confidentiality?.let { section("confidentiality"); Text(it.lowercase()) }
         section("what it costs")
-        // A free tier has no per-token price, and saying so is not "no published price" (iOS 96d801e: NVIDIA's catalogue).
+        // A free tier has no per-token price, and saying so is not "no published price" (iOS: NVIDIA's catalogue).
         if (shown.price.isNotEmpty()) row("price", shown.priceLabel) else if (shown.isFree) row("price", "free") else Text("no published price", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (shown.contextWindow.isNotEmpty()) row("context", shown.contextWindow)
         shown.maxOutputTokens?.let { row("max output", ModelCatalog.contextLabel(it)) }
-        // What else it costs (iOS 835d7c8): parsed for every OpenRouter row and, until now, drawn nowhere.
+        // What else it costs (iOS): parsed for every OpenRouter row and, until now, drawn nowhere.
         shown.extraCosts.forEach { row(it.label, it.amount) }
         if (shown.parameterSize != null || shown.quantization != null) {
             section("weights"); shown.parameterSize?.let { row("parameters", it) }; shown.quantization?.let { row("quantization", it) }
@@ -316,7 +357,7 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
             Text("who openrouter can route this model to. speed is measured over the last half hour.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val links = listOf("model page" to shown.modelPageURL, "hugging face" to shown.huggingFaceURL, "source" to shown.githubURL).filter { it.second != null }
-        if (links.isNotEmpty()) { section("elsewhere"); links.forEach { (label, url) -> Text("↗ $label", color = TeemoonColors.tint, modifier = Modifier.padding(vertical = 8.dp).clickable { uri.openUri(url!!) }) } }
+        if (links.isNotEmpty()) { section("elsewhere"); links.forEach { (label, url) -> Text("↗ $label", color = TeemoonColors.link, textDecoration = LinkUnderline, modifier = Modifier.padding(vertical = 8.dp).clickable { uri.openUri(url!!) }) } }
         }
     }
 }

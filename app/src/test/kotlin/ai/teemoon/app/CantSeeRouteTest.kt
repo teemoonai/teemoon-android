@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d @ ab914c3e — the can't-see state's words. What each route does is held by
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.2.0) — the can't-see state's words. What each route does is held by
 // ComposerImagesKitTest, cell by cell.
 package ai.teemoon.app
 

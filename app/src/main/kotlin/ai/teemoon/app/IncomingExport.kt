@@ -30,14 +30,40 @@ object IncomingExport {
      * [receive] — once this arrival is taken — clears what came before. Deleting earlier copies here was the bug: a
      * second "open with" during a dry run deleted the file being checked, and was then itself dropped.
      */
-    fun copy(open: () -> InputStream, cacheDir: File): File {
+    fun copy(open: () -> InputStream, cacheDir: File, maxBytes: Long = stagingCap(cacheDir.usableSpace)): File {
         val dir = File(cacheDir, DIR).apply { mkdirs() }
         val target = File.createTempFile("export-", ".json", dir)
         try {
-            open().use { input -> target.outputStream().use { input.copyTo(it) } }
+            open().use { input ->
+                target.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buf); if (n < 0) break
+                        total += n
+                        // 1.1.1 audit B10: stop at the cap, before the byte that crosses it is written
+                        if (total > maxBytes) throw java.io.IOException("export over the staging cap")
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
         } catch (e: Exception) { target.delete(); throw e }
         return target
     }
+
+    /**
+     * 1.1.1 audit B10: the staging copy's cap. Any app can share a stream to teemoon, and the copy took all of it: an
+     * endless or huge stream filled the phone's disk. IMPORT_NEAR.md §4 sets NO size cap on the export ("read it one
+     * conversation at a time"; only each conversation is capped, at 64 MiB), so a fixed number would refuse a real
+     * bulk export. The cap is the disk instead: half the free space at arrival less [RESERVE_BYTES] — half, because the
+     * import then writes what it reads into the store on the same disk, roughly as many bytes again (images arrive
+     * re-encoded, smaller); the reserve keeps room for the import's image spill (TopLevelArrayScanner.MAX_SPILL_BYTES,
+     * ~27 MiB each), its 64 MiB working element and the system. Over it the copy fails, and the arrival reaches the
+     * import as a read that throws: the existing "can't open" card, no new copy.
+     */
+    const val RESERVE_BYTES = 256L * 1024 * 1024
+
+    fun stagingCap(usableBytes: Long): Long = ((usableBytes - RESERVE_BYTES) / 2).coerceAtLeast(0)
 
     /**
      * Whether an arrival is taken (iOS ContentView.onOpenURL: `guard !chatImport.isBusy`). While an import is

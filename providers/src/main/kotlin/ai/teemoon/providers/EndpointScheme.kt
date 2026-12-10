@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/AddEditProviderView.swift @ v1.0.4 (EndpointScheme, splitEndpoint — the two
+// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.2.0; EndpointScheme, splitEndpoint — the two
 //        pieces of the view file that are policy, not layout)
 package ai.teemoon.providers
 

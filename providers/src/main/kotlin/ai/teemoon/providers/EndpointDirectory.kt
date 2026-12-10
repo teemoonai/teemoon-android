@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointDirectory.swift @ v1.0.4
+// ports: teemoon/Providers/EndpointDirectory.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +154,8 @@ class EndpointDirectory(
             if (!(url.rawPath.isNullOrEmpty() || url.rawPath == "/")) return null
             if (url.rawQuery != null || url.rawFragment != null || url.rawUserInfo != null) return null
             val host = url.host ?: return null
+            // The host OkHttp will reach must be the one checked (Provider.parsedHost, audit 1.2.0 area 2).
+            if (Provider.parsedHost(raw) != host.lowercase()) return null
             // iOS spells this `Provider.isNearAIHost(host)` (WhereLocality.swift),
             // which is exactly this resolve. That file is not ported, so the
             // expression is inlined rather than inventing a Kotlin API for it —

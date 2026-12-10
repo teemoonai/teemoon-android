@@ -93,7 +93,7 @@ class ImageGateTest {
         }
     }
 
-    /** An imported message keeps as many images as a sent one carries (the maintainer 2026-11-07; iOS 8952827c pins the same). */
+    /** An imported message keeps as many images as a sent one carries (the maintainer 2026-11-07; iOS pins the same). */
     @Test fun anImportedMessageKeepsAsManyImagesAsACloudSend() {
         assertEquals(ImageCaps.CLOUD_PER_SEND, ImageCaps.PER_IMPORTED_MESSAGE)
     }

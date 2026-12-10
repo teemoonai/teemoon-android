@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/AuditIndexStamp.swift @ v1.0.1
+// ports: teemoon/Confidential/AuditIndexStamp.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 /** Freshness line under known-code. Stale after a day must be visible. */

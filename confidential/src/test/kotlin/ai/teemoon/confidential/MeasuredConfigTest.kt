@@ -1,5 +1,5 @@
-// ports: teemoonTests/MeasuredConfigTests.swift @ v1.0.1
-//        teemoonTests/PlaintextExposureTests.swift @ v1.0.1 (measuredConfigSeesThroughAnchors only)
+// ports: teemoonTests/MeasuredConfigTests.swift (iOS v1.2.0)
+//        teemoonTests/PlaintextExposureTests.swift (iOS v1.2.0; measuredConfigSeesThroughAnchors only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.MeasuredConfig.Line.State

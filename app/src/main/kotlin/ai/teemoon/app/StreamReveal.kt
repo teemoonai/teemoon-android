@@ -1,8 +1,8 @@
 package ai.teemoon.app
 
 // android-first while iOS ports the same rule (the maintainer 2026-10-25, via pm: "whole if quick", picked in the canvas lab).
-// The first paragraph's 250 ms hold is iOS teemoon/Views/Chat/StreamReveal.swift @ 95d6a0a (firstHoldMs, kit 0.5.1);
-// none on the phone, and the reveal made at the answer's first character (Origin, StreamRevealFeed) @ 0598bce1, kit 0.5.4.
+// The first paragraph's 250 ms hold is iOS teemoon/Views/Chat/StreamReveal.swift (iOS v1.2.0; firstHoldMs, kit 0.5.1);
+// none on the phone, and the reveal made at the answer's first character (Origin, StreamRevealFeed) (iOS v1.2.0), kit 0.5.4.
 // Display only: what is SHOWN of a streaming reply, given what has ARRIVED and when.
 
 /**
@@ -158,7 +158,7 @@ class StreamReveal(origin: Origin = Origin.CLOUD) {
 }
 
 /**
- * The reveal for one streaming answer, MADE AT ITS FIRST CHARACTER (iOS StreamRevealFeed @ 0598bce1): only then is the
+ * The reveal for one streaming answer, MADE AT ITS FIRST CHARACTER (iOS StreamRevealFeed (iOS v1.2.0)): only then is the
  * turn's origin known for certain, so the first paragraph's hold is chosen there, not when the row first draws.
  */
 class StreamRevealFeed {

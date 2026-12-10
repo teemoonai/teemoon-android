@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift @ v1.1.0 (SignedExchange, ContentBinding, TEEMessageSignature,
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.0; SignedExchange, ContentBinding, TEEMessageSignature,
 //        SignedText, Ed25519Signature, and the verifier's decision over an injected fetch seam — TEEContext is the
 //        AttestationService row)
 package ai.teemoon.confidential
@@ -114,7 +114,7 @@ object Ed25519Signature {
  *
  * The network is injected: [verify]'s fetchSignature answers the signature GET for one `signing_algo` with (status, body).
  * ed25519 is asked FIRST when the model key is attested: a model-node signature then checks against the key the model
- * quote binds, the same key E2EE seals to, with no extra leg. Live 2026-10-19 (iOS 441cecf, glm-5.3-flash, E2EE): a sealed
+ * quote binds, the same key E2EE seals to, with no extra leg. Live 2026-10-19 (iOS, glm-5.3-flash, E2EE): a sealed
  * reply comes back signature_kind=provider_tee; its ecdsa signer is the model node's address, which only the GPU leg
  * reports — on main it passed through the deleted rotation path. A gateway-kind answer is refetched as ecdsa: the
  * gateway's ed25519 key is not attested. Plaintext requests come back kind=gateway.

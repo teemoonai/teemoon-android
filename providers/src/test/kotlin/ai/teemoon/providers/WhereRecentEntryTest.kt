@@ -1,6 +1,6 @@
-// ports: teemoonTests/WherePresentationTests.swift @ v1.0.1 ("Recently used": onFirstTokenIsWhatRecords,
+// ports: teemoonTests/WherePresentationTests.swift (iOS v1.2.0; "Recently used": onFirstTokenIsWhatRecords,
 //        aUsedModelListsWhileItIsStillEquipped, aUsedModelSurvivesBeingUnequipped),
-//        teemoonTests/ConfigStoreTests.swift @ v1.0.1 ("Deleting a model forgets it": unequippingKeepsIt, deletingRemovesIt)
+//        teemoonTests/ConfigStoreTests.swift (iOS v1.2.0; "Deleting a model forgets it": unequippingKeepsIt, deletingRemovesIt)
 //        + android-only: server gone, the limit, the home/phone runnability rules.
 package ai.teemoon.providers
 

@@ -1,4 +1,4 @@
-// android-only: the conformance rule (iOS bbfeb0f, conformance/requests.json) through the app layer — iOS 58 read 0%
+// android-only: the conformance rule (iOS, conformance/requests.json) through the app layer — iOS 58 read 0%
 // cache on Fireworks sends while its transport alone held the prefix (release, 2026-10-22). Two normal sends in one
 // chat: what ChatViewModel → GenerationEngine hand the transport must extend turn to turn — send 2's messages begin
 // with send 1's, entry for entry, and the tools and the effort are the same. The serializer's half (extending messages
@@ -68,7 +68,7 @@ class ConsecutiveSendsPrefixTest {
         var lastEffort: ReasoningEffort? = null
         val wire = Wire { lastEffort }
         val vm = ChatViewModel(provider = { place }, credential = { "k" }, groundingKey = { "b" }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, effort, _ -> lastEffort = effort; wire })
+            now = { clock }, makeTransport = { _, _, _, _, _, effort, _ -> lastEffort = effort; wire })
         vm.send("why is the sky blue?"); advanceUntilIdle(); clock += 60_000
         vm.send("and sunsets?"); advanceUntilIdle()
         assertEquals(2, wire.turns.size)
@@ -131,7 +131,7 @@ class ConsecutiveSendsPrefixTest {
             else TurnResult(content = "Rayleigh scattering.")
         }
         val vm = ChatViewModel(provider = { fireworks }, credential = { "k" }, groundingKey = { null }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, _, _ -> wire })
+            now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> wire })
         vm.send("why is the sky blue?"); advanceUntilIdle(); clock += 60_000
         vm.send("and sunsets?"); advanceUntilIdle()
         assertEquals("search round, answer round, send 2", 3, wire.requests.size)
@@ -152,7 +152,7 @@ class ConsecutiveSendsPrefixTest {
         val efforts = ArrayList<ReasoningEffort?>()
         val wire = Script { n, _ -> TurnResult(content = "answer $n") }
         val vm = ChatViewModel(provider = { fireworks }, credential = { "k" }, groundingKey = { "b" }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, effort, _ -> efforts += effort; wire })
+            now = { clock }, makeTransport = { _, _, _, _, _, effort, _ -> efforts += effort; wire })
         vm.send("17 × 24?"); advanceUntilIdle(); clock += 60_000
         assertTrue(vm.canThinkHarder(vm.state.value.messages.last().id))
         vm.thinkHarder(vm.state.value.messages.last().id); advanceUntilIdle(); clock += 60_000
@@ -174,7 +174,7 @@ class ConsecutiveSendsPrefixTest {
         var clock = 1_770_000_000_000L
         val wire = Script { n, _ -> TurnResult(content = "answer $n", reasoning = "SENTINEL-THOUGHT-$n") }
         val vm = ChatViewModel(provider = { fireworks }, credential = { "k" }, groundingKey = { "b" }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, _, _ -> wire })
+            now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> wire })
         for (q in listOf("q1", "q2", "q3")) { vm.send(q); advanceUntilIdle(); clock += 60_000 }
         val (one, two, three) = wire.requests
         println("(3) cloud thinking: 1 → 2: ${prefixBreak(one, two)}; 2 → 3: ${prefixBreak(two, three)}")
@@ -210,7 +210,7 @@ class ConsecutiveSendsPrefixTest {
         }
         val gemma = Provider(id = "g", name = "Gemma 4 E2B", endpoint = "on-device", model = "litert-community/gemma-4-E2B-it-litert-lm",
             requiresAPIKey = false, supportsModelBrowsing = false, localModelID = "litert-community/gemma-4-E2B-it-litert-lm")
-        val vm = ChatViewModel(provider = { gemma }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _, _, _ -> recording })
+        val vm = ChatViewModel(provider = { gemma }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> recording })
         for (q in listOf("q1", "q2", "q3")) { vm.send(q); advanceUntilIdle(); clock += 60_000 }
         assertEquals(3, wire.requests.size)
         val (one, two, three) = wire.requests

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceRefusalVectors.swift @ v1.1.0 (the consuming half, against conformance/refusals.json)
+// ports: teemoonTests/ConformanceRefusalVectors.swift (iOS v1.2.0; the consuming half, against conformance/refusals.json)
 //
 // Which error bodies mean "this model does not take the effort setting": a refusal is retried once without the field,
 // anything else fails the send as usual. 3917.8 (and iOS 58) matched snake case only, so xAI's camel-case 400 failed

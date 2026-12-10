@@ -23,6 +23,8 @@ class ProvenanceOffMainTest {
         override fun save(cache: Map<String, List<String>>) { threads += Thread.currentThread().name; map = cache }
     }
 
+    /** A commit as the log writes one: compose-file fetches take only 40 lowercase hex (1.1.1 audit B15). */
+    private val C1 = "c1".repeat(20)
     private val body = "services:\n  web:\n    image: nginx\n".toByteArray()
     private val sha = java.security.MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
 
@@ -32,10 +34,10 @@ class ProvenanceOffMainTest {
         val main = Executors.newSingleThreadExecutor { Thread(it, "fake-main") }.asCoroutineDispatcher()
         runBlocking {
             withContext(main) {
-                val miss = service.fetchComposeFile("c1", "a.yaml")   // a miss: fetch, hash, parse, save
-                val hit = service.fetchComposeFile("c1", "a.yaml")    // a hit: the cache answers
+                val miss = service.fetchComposeFile(C1, "a.yaml")   // a miss: fetch, hash, parse, save
+                val hit = service.fetchComposeFile(C1, "a.yaml")    // a hit: the cache answers
                 assertEquals(miss, hit)
-                assertEquals(body.toString(Charsets.UTF_8), service.fetchComposeBody(DeployLog.Source("c1", "a.yaml", sha)))
+                assertEquals(body.toString(Charsets.UTF_8), service.fetchComposeBody(DeployLog.Source(C1, "a.yaml", sha)))
             }
         }
         main.close()

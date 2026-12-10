@@ -38,7 +38,7 @@ class ConversationReuseTest {
     }
 
     /**
-     * iOS 634908e / 72f5874: the user turn is kept AS SENT, time note included, and the next seed rebuilds the same note
+     * iOS: the user turn is kept AS SENT, time note included, and the next seed rebuilds the same note
      * from the stored timestamp — so a kept chat reuses with plain equality. A turn asked again at another time (Think
      * Harder re-stamps to now) carries a different note and rebuilds.
      */
@@ -60,7 +60,7 @@ class ConversationReuseTest {
         assertNull("no answer", ConversationReuse.afterTurn(first, "", 0, true))
     }
 
-    /** iOS 7cd8c10: Think Harder turns thinking on; its KV holds the thought, which no seed carries. */
+    /** iOS: Think Harder turns thinking on; its KV holds the thought, which no seed carries. */
     @Test fun aThinkingTurnIsNeverKept() {
         assertNull(ConversationReuse.afterTurn(spec(thinking = true), "a", 0, true))
     }

@@ -1,9 +1,8 @@
-// ports: teemoon/Presentation/WhereProviderPresentation.swift @ v1.0.4 (adds presetCaption)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift @ v1.0.4 (browseModels only: the saved live list)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift @ v1.0.4 (offersLoader, liveModelsLoader)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.0; adds presetCaption)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.0; browseModels only: the saved live list)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.0; offersLoader, liveModelsLoader)
 package ai.teemoon.providers
 
-import java.net.URI
 
 /**
  * How a configured Provider maps onto a list row: model label, place caption,
@@ -126,7 +125,7 @@ object WhereProviderPresentation {
      */
     fun liveCatalogSource(forProvider: Provider): EndpointModelCatalog.Source? {
         if (WhereLocality.of(forProvider) != WhereLocality.CLOUD) return null
-        val host = forProvider.openAIBaseUrl?.let { runCatching { URI(it).host }.getOrNull() } ?: return null
+        val host = Provider.parsedHost(forProvider.openAIBaseUrl) ?: return null
         return EndpointModelCatalog.Source.resolve(host)
     }
 

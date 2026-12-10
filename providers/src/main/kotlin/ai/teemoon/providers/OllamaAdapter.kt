@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/OllamaAdapter.swift @ v1.0.1 (pullModel + OllamaPullProgress added 2026-09-02; deleteModel ported with the add/edit form)
+// ports: teemoon/Providers/Adapters/OllamaAdapter.swift (iOS v1.2.0; pullModel + OllamaPullProgress added 2026-09-02; deleteModel ported with the add/edit form)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +62,7 @@ object OllamaAdapter {
                 .url("${rootUrl(baseUrl)}/api/version")
                 .get()
                 .build()
-            // iOS 5f015a9: the first-send probe passes 2 s; the Where sheet keeps 5.
+            // iOS: the first-send probe passes 2 s; the Where sheet keeps 5.
             val callClient = client.newBuilder().callTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
             val body = runCatching {
                 callClient.newCall(req).execute().use { resp ->
@@ -161,7 +161,7 @@ object OllamaAdapter {
         val quantization: String? = null,
     )
 
-    /** One model's capabilities, null when the machine didn't answer in time (HomeCapabilityRefresh's recheck, iOS 6218fbf5). */
+    /** One model's capabilities, null when the machine didn't answer in time (HomeCapabilityRefresh's recheck, iOS). */
     suspend fun capabilities(model: String, baseUrl: String, timeoutSeconds: Long = 4, client: OkHttpClient = defaultClient): ModelCapabilities? =
         withContext(Dispatchers.IO) { showMeta(model, rootUrl(baseUrl), client, timeoutSeconds).caps }
 

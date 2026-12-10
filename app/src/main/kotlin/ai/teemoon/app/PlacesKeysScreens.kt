@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift @ v1.0.4 — REBUILD in Compose (PlacesKeysHubView, PlaceManageRow's title/subtitle rule,
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.0) — REBUILD in Compose (PlacesKeysHubView, PlaceManageRow's title/subtitle rule,
 //        MachinesPlaceManageView, CloudKeysManageView)
-//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift @ v1.0.6 (CloudKeyProviderPickerScreen)
+//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.2.0; CloudKeyProviderPickerScreen)
 package ai.teemoon.app
 
 import ai.teemoon.providers.LocalServerKind
@@ -8,10 +8,8 @@ import ai.teemoon.providers.Provider
 import ai.teemoon.providers.WhereLocality
 import ai.teemoon.providers.WhereProviderPresentation
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,7 +107,7 @@ object CloudKeyPicker {
 @Composable
 fun PlacesKeysHubScreen(machineCount: Int, cloudBadge: String, onOpenMachines: () -> Unit, onOpenCloud: () -> Unit, onBack: () -> Unit) = Page("places & keys", onBack) {
     InsetGroup(Modifier.padding(top = 8.dp), dividerInset = 52.dp) {
-        InsetRow("home machines", onClick = onOpenMachines, chevron = true, leading = { LocalityGlyph(WhereLocality.HOME, tint = TeemoonColors.tint) }, trailing = { Text(placeCountBadge(machineCount), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) })
+        InsetRow("home machines", onClick = onOpenMachines, chevron = true, leading = { LocalityGlyph(WhereLocality.HOME, tint = rowIconTint()) }, trailing = { Text(placeCountBadge(machineCount), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) })
         InsetRow("cloud keys", onClick = onOpenCloud, chevron = true, valueFills = true, leading = { KeyGlyph() }, trailing = { Text(cloudBadge, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f)) })
         // The value gives way, never the title (LabeledContent), and it ends at the chevron. As a second weighted child
         // beside the title's column it got half the row and stopped mid-row (seen on the Pixel, 2026-10-04).
@@ -134,20 +132,18 @@ fun PlacesManageScreen(locality: WhereLocality, providers: List<Provider>, subti
                     InsetRow(placeManageTitle(p).lowercase(), subtitle = subtitle(p)?.lowercase(), onClick = { onEdit(p.id) }, onLongClick = { open = true }, leading = { LocalityGlyph(locality) },
                         trailing = { Text("edit", style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel) })
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        DropdownMenuItem(text = { Text("delete", color = TeemoonColors.red) }, onClick = { open = false; pendingDelete = p })
+                        DropdownMenuItem(text = { Text("delete", color = DestructiveInk.menu(TeemoonColors.palette)) }, onClick = { open = false; pendingDelete = p })
                     }
                 } }
             }
         }
         Footer(if (home) "edit host and models here. pick which one runs from the where chip in chat." else "add or rotate keys; to revoke one, delete its setup. current model per setup is chosen in chat → where.")
         InsetGroup(Modifier.padding(top = 8.dp)) {
-            InsetRow(if (home) "connect a computer" else "add cloud key", onClick = onAdd, titleColor = TeemoonColors.tint, leading = { Icon(Icons.Filled.Add, null, tint = TeemoonColors.tint, modifier = Modifier.size(20.dp)) })
+            InsetRow(if (home) "connect a computer" else "add cloud key", onClick = onAdd, titleColor = TeemoonColors.tint, leading = { Icon(Icons.Filled.Add, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
         }
     }
     pendingDelete?.let { p ->
-        AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("delete ${placeManageTitle(p)}?") }, text = { Text(deleteMessage(p)) },
-            confirmButton = { TextButton(onClick = { onDelete(p.id); pendingDelete = null }) { Text("delete", color = TeemoonColors.red) } },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("keep") } })
+        AlertFor(placeDeleteAlert(placeManageTitle(p), deleteMessage(p), onDelete = { onDelete(p.id); pendingDelete = null }, onKeep = { pendingDelete = null }))
     }
 }
 
@@ -176,7 +172,7 @@ fun CloudKeyProviderPickerScreen(
             InsetRow(
                 title = row.title, subtitle = row.caption, titleWeight = FontWeight.SemiBold, titleMaxLines = 2,
                 onClick = { onPickPreset(row.presetName) },
-                leading = { LocalityGlyph(WhereLocality.CLOUD, tint = TeemoonColors.tint) },
+                leading = { LocalityGlyph(WhereLocality.CLOUD, tint = rowIconTint()) },
                 titleTags = if (row.showsE2EE) ({ E2EETag() }) else null,
                 modifier = Modifier.testTag("cloudKey.preset.${row.presetName.lowercase()}"),
             )
@@ -186,8 +182,12 @@ fun CloudKeyProviderPickerScreen(
     InsetGroup(Modifier.padding(top = 8.dp), dividerInset = 52.dp) {
         InsetRow(
             title = "custom", subtitle = CloudKeyPicker.CUSTOM_CAPTION, titleWeight = FontWeight.SemiBold,
-            onClick = onPickCustom, leading = { LocalityGlyph(WhereLocality.HOME, tint = TeemoonColors.tint) },
+            onClick = onPickCustom, leading = { LocalityGlyph(WhereLocality.HOME, tint = rowIconTint()) },
             modifier = Modifier.testTag("cloudKey.custom"),
         )
     }
 }
+
+/** Deleting a place, as data (AlertSpec): "delete" (red) above "keep"; outside tap or back keeps (pm 2026-12-09, match iOS: IosAlert, was Material's). */
+internal fun placeDeleteAlert(title: String, message: String, onDelete: () -> Unit, onKeep: () -> Unit) =
+    AlertSpec("delete $title?", message, listOf("delete" to onDelete, "keep" to onKeep), onDismiss = onKeep, destructive = setOf("delete"))

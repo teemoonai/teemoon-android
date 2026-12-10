@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConfigStoreTests.swift @ v1.0.1 (Config store, Probe facts, Deleting a model — the
+// ports: teemoonTests/ConfigStoreTests.swift (iOS v1.2.0; Config store, Probe facts, Deleting a model — the
 //        five "through ProviderStore" tests and the two recentlyUsed assertions are ProviderStore's, a human row;
 //        stampUse / recordProbe / forgetModel are exercised directly on the store here)
 package ai.teemoon.providers

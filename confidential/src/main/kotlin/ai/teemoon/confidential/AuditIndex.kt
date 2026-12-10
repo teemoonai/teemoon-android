@@ -1,5 +1,7 @@
-// ports: teemoon/Confidential/AuditIndex.swift @ v1.0.6 (VerdictClass stays the top-level AuditVerdictClass; refresh()
+// ports: teemoon/Confidential/AuditIndex.swift (iOS v1.2.0; VerdictClass stays the top-level AuditVerdictClass; refresh()
 //        revalidates with the saved ETag, and a snapshot younger than the TTL answers a cold launch)
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.2.0; incidents: Incident, Incidents with its unreadable count; a record with an
+//        unreadable window bound is dropped and counted; iOS feature/exposure-filter 1f8e88a2, 12919d94)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.TeemoonHttp
@@ -36,6 +38,8 @@ class AuditIndex(
     /** Previews and capture harnesses must not fetch. */
     private val skipLive: Boolean = false,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /** Where each incident's first load on this device is recorded ([IncidentFirstSeen]); read at load time, so the app's store counts. */
+    private val firstSeen: () -> IncidentFirstSeen.Store? = { IncidentFirstSeen.store },
 ) {
     /** Where the fetched index and its fetch time persist between launches (UserDefaults on iOS). */
     interface Store {
@@ -126,17 +130,93 @@ class AuditIndex(
         val checked: Map<String, String>? = null,
         /** page path → what a LEAKS review found leaves the enclave, in the reviewer's words. Optional (trust-leaks-wording). */
         val exposure: Map<String, Exposure>? = null,
+        /** incident page path → its record, open or closed. Optional (older index.json). Read lossily: see [Incidents]. */
+        val incidents: Incidents? = null,
     )
+
+    /**
+     * A malformed record is dropped, never the whole index: the audit links must survive a bad incident entry.
+     * [unreadable] counts the records dropped (a wrong shape, or a window bound that is neither a date nor an
+     * ISO instant, audit 2026-11-25): "one record couldn't be read" must stay sayable, never a silent drop.
+     */
+    @Serializable(with = IncidentsSerializer::class)
+    data class Incidents(val records: Map<String, Incident>, val unreadable: Int = 0)
+
+    @Serializable
+    data class Incident(
+        val status: String,
+        val summary: String? = null,
+        val scope: List<Scope>,
+        val window: Window,
+        val sources: List<String>? = null,
+    ) {
+        @Serializable
+        data class Scope(
+            /** "provider", "model" or "image". */
+            val kind: String,
+            val id: String,
+        )
+
+        /** ISO dates ("2026-11-06") or instants; [to] null = still open. */
+        @Serializable
+        data class Window(val from: String, val to: String? = null) {
+            /** Both bounds are a date or an instant (a null [to] is open). [IncidentsSerializer] drops a record that fails this. */
+            val readable: Boolean get() = bound(from) != null && (to == null || bound(to) != null)
+
+            sealed interface Bound {
+                /** That date's 00:00 UTC, in epoch milliseconds. */
+                data class Day(val midnightUtcMs: Long) : Bound
+                data class Instant(val ms: Long) : Bound
+            }
+
+            companion object {
+                // iOS's ISO8601DateFormatter() default: seconds, no fraction, a Z or a colon offset.
+                private val instant = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})""")
+
+                fun bound(s: String): Bound? {
+                    if (s.length == 10) {
+                        runCatching { java.time.LocalDate.parse(s) }.getOrNull()?.let {
+                            return Bound.Day(it.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
+                        }
+                    }
+                    if (!instant.matches(s)) return null
+                    return runCatching { Bound.Instant(java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()) }.getOrNull()
+                }
+            }
+        }
+    }
+
+    internal object IncidentsSerializer : kotlinx.serialization.KSerializer<Incidents> {
+        private val map = kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), Incident.serializer())
+        override val descriptor get() = map.descriptor
+        override fun serialize(encoder: kotlinx.serialization.encoding.Encoder, value: Incidents) = map.serialize(encoder, value.records)
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Incidents {
+            val jd = decoder as kotlinx.serialization.json.JsonDecoder
+            val obj = jd.decodeJsonElement() as? kotlinx.serialization.json.JsonObject ?: return Incidents(emptyMap())
+            val records = LinkedHashMap<String, Incident>()
+            for ((path, element) in obj) {
+                val incident = runCatching { jd.json.decodeFromJsonElement(Incident.serializer(), element) }.getOrNull()
+                if (incident != null && incident.window.readable) records[path] = incident
+            }
+            return Incidents(records, unreadable = obj.size - records.size)
+        }
+    }
 
     @Serializable
     data class Exposure(
         val summary: String,
         /**
-         * "recipe" or "image" (audit 2026-11-06, iOS b3d90fac). A recipe page's [services] are the compose names whose
+         * "recipe" or "image" (audit 2026-11-06, iOS). A recipe page's [services] are the compose names whose
          * request path carries the leak; an image page has none (it leaks wherever that digest runs).
          */
         @kotlinx.serialization.SerialName("scope_kind") val scopeKind: String? = null,
         val services: List<String>? = null,
+        /**
+         * "recipe" on an image page (iOS, kit exposurescope 0.1.0): the leak lives in one program of the image, so the creating
+         * revision's recipe page decides whether it is on this chat's path ([ModelNodeAuditPath.recipeCarries]). Absent = the image page
+         * judges every chat whose path runs the image, as before.
+         */
+        @kotlinx.serialization.SerialName("scoped_by") val scopedBy: String? = null,
     )
 
     /** null until an index has loaded (this session or from the persisted snapshot); all link accessors return null until then — fail closed. */
@@ -168,6 +248,15 @@ class AuditIndex(
         return index != null && nowMs() - at < EVERYDAY_MAX_AGE_MS
     }
 
+    /**
+     * The load that shows a record starts its everyday month on this device (the maintainer 2026-12-08: "The incident screen should stay for a
+     * month after launch, not dismiss tomorrow."): both load paths, the saved snapshot and the fetch, record each incident once; a
+     * record already there is never overwritten ([IncidentFirstSeen.record]). iOS AuditIndex.noteIncidents (iOS v1.2.0).
+     */
+    private fun noteIncidents(parsed: Index) {
+        IncidentFirstSeen.record((parsed.incidents?.records ?: emptyMap()).values, nowMs(), firstSeen())
+    }
+
     /** Forgets the index, here and on disk. */
     private fun clearCache() {
         index = null; loadedAtMs = null; lastLoadMs = null
@@ -184,10 +273,10 @@ class AuditIndex(
         val last = lastLoadMs
         if (last != null && nowMs() - last < TTL_MS && index != null) return
         if (index == null) {
-            store?.loadIndex()?.let { saved -> decodeIndex(saved)?.let { index = it; loadedAtMs = store.loadFetchedAtMs() } }
+            store?.loadIndex()?.let { saved -> decodeIndex(saved)?.let { index = it; noteIncidents(it); loadedAtMs = store.loadFetchedAtMs() } }
             // A snapshot younger than the TTL is this launch's index; without
             // this, every cold launch refetched the whole file (~375 KB each
-            // time the trust sheet opened — iOS 385948e).
+            // time the trust sheet opened — iOS).
             if (index != null) {
                 lastLoadMs = loadedAtMs
                 loadedAtMs?.let { if (nowMs() - it < TTL_MS) return }
@@ -218,6 +307,7 @@ class AuditIndex(
         if (declaresOtherSchema(reply.body)) { clearCache(); return }
         val parsed = decodeIndex(reply.body) ?: return
         index = parsed
+        noteIncidents(parsed)
         lastLoadMs = now
         loadedAtMs = now
         store?.save(reply.body, now)
@@ -333,10 +423,10 @@ class AuditIndex(
     fun verdictClass(url: String): AuditVerdictClass? =
         pagePath(url)?.let { index?.verdictClass?.get(it) }?.let { AuditVerdictClass.fromRaw(it) }
 
-    /** The reviewer's exposure summary for a page, verbatim; null when the index records none (iOS 8bfe33cb). */
+    /** The reviewer's exposure summary for a page, verbatim; null when the index records none (iOS). */
     fun exposureSummary(url: String): String? = exposure(url)?.summary
 
-    /** A page's exposure entry: what leaks, and on which services' path (iOS b3d90fac). */
+    /** A page's exposure entry: what leaks, and on which services' path (iOS). */
     fun exposure(url: String): Exposure? = pagePath(url)?.let { index?.exposure?.get(it) }
 
     /**

@@ -1,4 +1,4 @@
-// ports: teemoonTests/EngineLoadObserverTests.swift @ v1.1.0 (the observer half: a load placed on the turn's clock, and
+// ports: teemoonTests/EngineLoadObserverTests.swift (iOS v1.2.0; the observer half: a load placed on the turn's clock, and
 //        which lines reach the chip)
 package ai.teemoon.app
 

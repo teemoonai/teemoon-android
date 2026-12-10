@@ -1,4 +1,4 @@
-// ports: tools/test_self_verify_script.py @ c9498d5 (iOS) — the harness itself is vendored in tools/, unchanged; this case
+// ports: tools/test_self_verify_script.py (iOS v1.2.0; iOS) — the harness itself is vendored in tools/, unchanged; this case
 //        puts it in the JVM gate, so the script is RUN on every `./gradlew test`, not only read.
 package ai.teemoon.confidential
 

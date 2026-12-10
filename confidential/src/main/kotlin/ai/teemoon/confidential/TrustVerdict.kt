@@ -1,11 +1,14 @@
-// ports: teemoon/Confidential/TrustVerdict.swift @ 86be40f6 (the maintainer 2026-11-20: the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
-// ports: teemoon/Confidential/TrustVerdict.swift @ e9e2e747 (design review: sealedStatus, the sealed row's mark follows the listed enclaves)
-// ports: teemoon/Confidential/TrustVerdict.swift @ 37de10d9 (1.1.1 audit A9, card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
-// ports: teemoon/Confidential/TrustVerdict.swift @ v1.0.4 (everything but TrustSendPolicy, which is its own file)
-// ports: teemoon/Confidential/TrustVerdict.swift @ v1.0.4 (heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
-// ports: teemoon/Confidential/TrustVerdict.swift @ v1.0.4 (chipMode: a mismatch stays on the chip through a provenance sweep)
-// ports: teemoon/Confidential/TrustVerdict.swift @ a6f11ac7 (1.1.1 audit A7: Input.listedEnclaves); before that @ 5b56b7b4 (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
-// ports: teemoon/Confidential/TrustVerdict.swift @ 8bfe33cb (trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; the maintainer 2026-11-20: the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.1 audit A9, card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; everything but TrustSendPolicy, which is its own file)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; chipMode: a mismatch stays on the chip through a provenance sweep)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.1 audit A7: Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
 package ai.teemoon.confidential
 
 /**
@@ -18,6 +21,12 @@ enum class EverydayAuditState { LEAKS, REVIEWED, REVIEWED_WITH_CAVEAT, INCOMPLET
 /** trust-leaks-wording (the maintainer 2026-11-06): "only you … can read" is claimed only over a reviewed build. */
 object AuditedSealText {
     const val NOT_REVIEWED = "sealed to the model's hardware on the way in. not everything that handles it inside has been reviewed — see below."
+    /**
+     * A COMPROMISABLE review (EverydayAuditState.REVIEWED_WITH_CAVEAT; iOS reviewedWithCaveat): the review found code that could
+     * expose the message, so the warning names that finding instead of "not everything … reviewed", on the chat hero and the
+     * attestation summary header alike. NOT_REVIEWED stays for unreviewed images, incomplete reviews and LEAKS with no exposure.
+     */
+    const val REVIEWED_WITH_CAVEAT = "sealed to the model's hardware on the way in. teemoon's review found code inside that could expose it — see below."  // Approved by the maintainer 2026-11-26 ("All ok", android session)
     const val LEAKS_LEAD = "sealed to the model's hardware on the way in. a review of this exact build found:"
 }
 
@@ -29,6 +38,15 @@ fun everydayAuditState(classes: List<AuditVerdictClass?>, allTouchersCovered: Bo
     if (AuditVerdictClass.LEAKS in classes) return EverydayAuditState.LEAKS
     if (!allTouchersCovered || classes.isEmpty() || classes.any { it == null || it == AuditVerdictClass.INCONCLUSIVE }) return EverydayAuditState.INCOMPLETE
     return if (AuditVerdictClass.COMPROMISABLE in classes) EverydayAuditState.REVIEWED_WITH_CAVEAT else EverydayAuditState.REVIEWED
+}
+
+/**
+ * 1B's neutral pointer (the maintainer's pick, 2026-11-26): where the running-code comparison and teemoon's reviews went, and that they
+ * don't change who holds the key. approved: the maintainer 2026-11-27, typed in android ("go on the strings, orange for both"; review entry trust-ui-strings-112 with his edits).
+ */
+object EverydayPointerCopy {
+    const val TITLE = "what runs inside the enclave"
+    const val DETAIL = "the running code and teemoon's reviews of it are in expert view. they don't change who holds the key."
 }
 
 /** One everyday chain claim. The view maps this onto its chain node. */
@@ -68,6 +86,18 @@ data class TrustVerdict(
     val chipMode: TrustChipMode,
     val chipCaption: String,
     val everydayClaims: List<TrustClaim>,
+    /**
+     * 1.1.2 everyday rung (the maintainer's pick 1B, 2026-11-26; android leads, iOS ports from this commit): the chain the everyday
+     * screen draws. The running-code comparison ("it's the real, published …", and a review that doesn't warn) is information
+     * and lives in the expert view; a FAILED code check stays, because a red step is never information (fail loud).
+     */
+    val everydayLadder: List<TrustClaim> = everydayClaims,
+    /**
+     * The one slot under the chain, set apart by a hairline (1B): a LEAKS or COMPROMISABLE review on the chat path, else the
+     * neutral pointer to the expert view. A provider incident is NOT here: it is the card above the proof (3A), shown once
+     * (audit 2026-11-26); with both, the card is the incident and the slot the review. null when there is nothing to attest.
+     */
+    val everydayFoot: TrustClaim? = null,
 ) {
     data class Input(
         val attestationState: AttestationState,
@@ -94,10 +124,10 @@ data class TrustVerdict(
         val deviceBoundary: String = "",
         val deviceSubject: String = "",
         val e2eeDegradedReason: String? = null,
-        /** Clean GitHub 404s only, E2EE intact. Send is allowed; not fully verified. */
-        val unpublishedButSealed: Boolean = false,
         /** A LEAKS review's own exposure summary (modelNodeAudit); null when the index has none. */
         val leaksExposure: String? = null,
+        /** `ConfidentialSession.lastSealedE2EEVersion`: the E2EE version the chat's last sealed send used. */
+        val sealedE2EEVersion: String? = null,
     )
 
     companion object {
@@ -126,7 +156,15 @@ data class TrustVerdict(
         /** trust-caption-sealed (the maintainer 2026-11-06): a soft state in which the send would still go out sealed. */
         const val SEALED_UNCONFIRMED_CAPTION = "encrypted · hardware not confirmed"
 
-        fun chipCaption(mode: TrustChipMode, state: AttestationState, unpublishedButSealed: Boolean = false, softButSealed: Boolean = false): String =
+        /**
+         * The caption as drawn: "end-to-end" never breaks across the title pill's two lines, so its hyphens are U+2011
+         * NON-BREAKING HYPHEN (pm 2026-12-05; iOS TrustVerdict.drawn, 990416cb, merged into release/1.1.2 as 99a4ed54). The same visible text;
+         * the caption itself (chipCaption, the chip's label) stays plain, and so do TalkBack and the tests that find it by its
+         * words, as VoiceOver keeps the plain text on iOS. Only the drawing site calls this.
+         */
+        fun drawn(caption: String): String = caption.replace("end-to-end", "end\u2011to\u2011end")
+
+        fun chipCaption(mode: TrustChipMode, state: AttestationState, softButSealed: Boolean = false): String =
             when (mode) {
                 TrustChipMode.HARD_BLOCK -> "verification failed — sending blocked"
                 TrustChipMode.MISMATCH -> "a reply didn’t check out"
@@ -135,12 +173,12 @@ data class TrustVerdict(
                 TrustChipMode.VERIFIED -> state.caption
                 TrustChipMode.VERIFYING -> state.caption
                 TrustChipMode.SOFT_DEGRADE ->
-                    if (unpublishedButSealed) "encrypted — image unpublished" else if (softButSealed) SEALED_UNCONFIRMED_CAPTION else state.caption
+                    if (softButSealed) SEALED_UNCONFIRMED_CAPTION else state.caption
                 TrustChipMode.NONE -> state.caption
             }
 
         /**
-         * The sealed step's mark, everyday row and expert "bound" node alike (iOS e9e2e747, design review 2026-11-20).
+         * The sealed step's mark, everyday row and expert "bound" node alike (iOS, design review 2026-11-20).
          * Never green beside a listed-enclaves sentence that says otherwise; ALERT is the ladder's soft couldn't-check.
          */
         fun sealedStatus(hardwareChecksPending: Boolean, listed: KeyCustodyCopy.Listed): TrustClaim.Status = when (listed) {
@@ -161,10 +199,36 @@ data class TrustVerdict(
                 heroTitle = heroTitle(input, paused = input.requiresConfirmation),
                 heroSubtitle = heroSubtitle(input, paused = input.requiresConfirmation),
                 chipMode = mode,
-                chipCaption = chipCaption(mode, input.attestationState, input.unpublishedButSealed),
+                chipCaption = chipCaption(mode, input.attestationState),
                 everydayClaims = everydayClaims(input),
+                everydayLadder = everydayLadder(input),
+                everydayFoot = everydayFoot(input),
             )
         }
+
+        /** 1B: the everyday chain without the running-code comparison; a failed code check keeps its red step. */
+        private fun everydayLadder(input: Input): List<TrustClaim> = everydayClaims(input).filter { c ->
+            when (c.id) {
+                "identity" -> c.status == TrustClaim.Status.FAIL
+                "audit" -> false   // a warning review moves to the foot slot; any other review is expert information
+                else -> true
+            }
+        }
+
+        /** 1B's slot: the review warning, else the pointer. Same verdict the expert view shows. */
+        private fun everydayFoot(input: Input): TrustClaim? {
+            if (input.attestationState == AttestationState.NONE || input.isLocal || input.isSelfHosted) return null
+            if (reviewWarns(input.auditState)) {
+                // the review's own claim, in the warning register: COMPROMISABLE was INFO beside the chain; alone in the slot it warns
+                return auditClaim(input.auditState, input.leaksExposure)?.copy(status = TrustClaim.Status.ALERT)
+            }
+            // an incident is the card above the proof (3A), shown once: never the slot too (audit, 2026-11-26)
+            return TrustClaim("pointer", TrustClaim.Status.INFO, title = EverydayPointerCopy.TITLE, detail = EverydayPointerCopy.DETAIL,
+                jumpTitle = "see the proof", jumpTarget = "expert", jumpAtEveryday = true)
+        }
+
+        /** The one review result the everyday headline still reads (owner, 2026-11-24): never provenance, running files or "reviewed". */
+        fun reviewWarns(state: EverydayAuditState?): Boolean = state == EverydayAuditState.LEAKS || state == EverydayAuditState.REVIEWED_WITH_CAVEAT
 
         private fun heroTitle(input: Input, paused: Boolean): String {
             if (input.attestationState == AttestationState.VERIFYING) return "verifying…"
@@ -174,13 +238,9 @@ data class TrustVerdict(
                 else "${input.mismatchedResponseCount} replies didn't check out"
             }
             val label = input.quant?.let { "${input.modelName} · $it" } ?: input.modelName
-            // A reviewed leak outranks a provenance gap: "your words are copied"
-            // is the stronger claim, and an unpublished image must not hide it.
-            if (input.unpublishedButSealed && input.auditState != EverydayAuditState.LEAKS) return "encrypted to $label — one image unpublished"
-            // The enclave-key tail only over a reviewed build whose code was checked (trust-leaks-wording; the
-            // unchecked half is trust-provenance-unchecked) — otherwise the same words, the tail dropped
-            if (input.auditState != EverydayAuditState.REVIEWED || input.provenanceUnchecked) return "encrypted to $label"
-            // The possessive goes on the model, never the quant ("GLM-5.1 · AWQ's enclave key"; iOS 86be40f6, the maintainer 2026-11-20).
+            // 1.1.2 (iOS): the headline speaks for hardware and key only. A LEAKS or COMPROMISABLE review keeps its warning.
+            if (reviewWarns(input.auditState)) return "encrypted to $label"
+            // The possessive goes on the model, never the quant ("GLM-5.1 · AWQ's enclave key"; iOS, the maintainer 2026-11-20).
             return "encrypted to ${input.modelName}'s enclave key" + (input.quant?.let { " · $it" } ?: "")
         }
 
@@ -201,11 +261,8 @@ data class TrustVerdict(
             if (input.auditState == EverydayAuditState.LEAKS) {
                 return input.leaksExposure?.let { "${AuditedSealText.LEAKS_LEAD} $it" } ?: AuditedSealText.NOT_REVIEWED
             }
-            if (input.provenanceUnchecked) return PROVENANCE_UNCHECKED_HEADER
-            if (input.unpublishedButSealed) {
-                return "your message is still sealed to ${input.modelName}'s hardware key. one running image has no published attestation — see the ladder."
-            }
-            if (input.auditState != EverydayAuditState.REVIEWED) return AuditedSealText.NOT_REVIEWED
+            // LEAKS returned above, so the warning left is COMPROMISABLE (iOS reviewedWithCaveat).
+            if (reviewWarns(input.auditState)) return AuditedSealText.REVIEWED_WITH_CAVEAT
             return "sealed to ${input.modelName}'s enclave key. near.ai's key service decides which secure enclaves hold it."
         }
 
@@ -219,11 +276,18 @@ data class TrustVerdict(
             nodes.add(when (input.e2eeKeyBound) {
                 true -> TrustClaim("sealed", sealedStatus(input.hardwareChecksPending, input.listedEnclaves),
                     title = "sealed to $model's enclave key",
-                    detail = KeyCustodyCopy.sealedDetail(device = input.deviceBoundary, model = model, listed = input.listedEnclaves))
+                    detail = KeyCustodyCopy.sealedDetail(device = input.deviceBoundary, model = model, listed = input.listedEnclaves,
+                        e2eeVersion = input.sealedE2EEVersion))
                 false -> TrustClaim("sealed", TrustClaim.Status.FAIL,
                     title = "couldn't seal this chat",
                     detail = "${input.deviceSubject} couldn't confirm $model holds the key — so nothing has been sent.")
-                null -> TrustClaim("sealed", TrustClaim.Status.PENDING,
+                // no key and nothing in flight (a fetch that failed, or a record without one): the soft couldn't-check, in the expert
+                // chain's own words for a missing key (TrustChain.expert's "target" node). A spinner here sat beside "could not verify"
+                // (1.1.2 device review, Pixel 81c12253 shot 02). Android leads this fix; iOS release/1.1.2 still shows .pending here.
+                null -> if (input.attestationState == AttestationState.DEGRADED) TrustClaim("sealed", TrustClaim.Status.ALERT,
+                    title = "couldn't lock this chat",
+                    detail = "$model's key wasn't available, so nothing was sealed to it.")
+                else TrustClaim("sealed", TrustClaim.Status.PENDING,
                     title = "sealing this chat to $model",
                     detail = KeyCustodyCopy.sealingPending(model))
             })

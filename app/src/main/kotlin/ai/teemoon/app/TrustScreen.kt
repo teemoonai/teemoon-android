@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift @ 37de10d9 (1.1.1 audit A9: the ladder intro)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A9: the ladder intro)
 // Renders a TrustSnapshot: the hero verdict, then the everyday chain and
 // pillars or the expert evidence — what you still trust, and the self-verify
 // script. (The documented verification run itself is VerificationRun.kt's
@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,11 +68,14 @@ import androidx.compose.ui.unit.Dp
 
 /** near.ai's TEE green (`teeVerified`), amber for advisories, red for breaks; the rest defers to the theme. */
 @Composable
-fun TrustTone.color(): Color = when (this) {
-    TrustTone.OK -> TeemoonColors.verified          // TEE-verified: the adaptive green, never the tint
-    TrustTone.ADVISORY -> TeemoonColors.orange
-    TrustTone.FAILED -> TeemoonColors.red
-    TrustTone.VERIFYING, TrustTone.NEUTRAL -> TeemoonColors.secondaryLabel
+fun TrustTone.color(): Color = color(TeemoonColors.palette)
+
+/** [color] in a given palette: the hero's tint, which the title lock follows (TitleLockTint). */
+fun TrustTone.color(palette: TeemoonPalette): Color = when (this) {
+    TrustTone.OK -> palette.green                   // TEE-verified (TeemoonColors.verified): the adaptive green, never the tint
+    TrustTone.ADVISORY -> palette.orange
+    TrustTone.FAILED -> palette.red
+    TrustTone.VERIFYING, TrustTone.NEUTRAL -> palette.secondaryLabel
 }
 
 enum class TrustRung(val label: String) { EVERYDAY("everyday"), EXPERT("expert"); val showsValues get() = this == EXPERT; val showsLinks get() = this == EXPERT }
@@ -95,31 +99,66 @@ fun TrustScreen(
     encryptedModelCTA: EncryptedModelCTA? = null,
     onEncryptedModelCTA: ((EncryptedModelCTA) -> Unit)? = null,
     initialRung: TrustRung = TrustRung.EVERYDAY,
+    /** Q1: the expert view's incidents row opens the chats list filtered to the chats that may have been exposed; null hides it. */
+    onShowExposed: (() -> Unit)? = null,
 ) {
     // TrustLadderView.body (81107be, unchanged on main): hero, the rung picker, the chain, then known code / hardware /
     // transport / disclosed limits / residual trust / re-verify — the sections read the rung themselves. Nothing else:
     // the everyday rung is the chain and "what you still trust", and the sheet opens no second sheet.
     var rung by rememberSaveable { mutableStateOf(initialRung) }
+    // a trust screen: the theme's ground, surface and ink, never its mascot or pattern (ThemeEngine.kt, LocalOnTrustSurface)
+    TrustSurface()
+    androidx.compose.runtime.CompositionLocalProvider(LocalOnTrustSurface provides true) {
     // the sheet's grouped ground (elevated in dark), not the window's black — black on black erased the sheet's edges
     Column(Modifier.fillMaxSize().background(TeemoonColors.groupedBackground).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        NavBar("who can read this?", leading = { CircleButton(Icons.Filled.Close, "close", onBack, tint = TeemoonColors.tint) })
-        // the bar is pinned; the ladder scrolls under it (a sheet's toolbar on iOS)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {   // the hero sits 30pt under the bar on the tag
+        // the bar is pinned; the ladder scrolls UNDER it, into its band (SheetHeaderBand; a sheet's toolbar on iOS)
+        val ladder = rememberScrollState()
+        val underBar by remember(ladder) { androidx.compose.runtime.derivedStateOf { ladder.value > 0 } }
+        SheetHeaderScaffold(header = { NavBar("who can read this?", leading = { CircleButton(Icons.Filled.Close, "close", onBack) }) },
+            scrolled = { underBar }, modifier = Modifier.weight(1f).fillMaxWidth()) { barHeight ->
+        Column(Modifier.fillMaxSize().verticalScroll(ladder)) {
+        // TrustLadderView.swift:151, .padding(20) under the bar
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = barHeight + 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {   // the hero sits 30pt under the bar on the tag
         val none = snapshot.none
         if (none != null) {
-            NoneView(none, rung, if (none.offersEncryptedModels) encryptedModelCTA else null, onEncryptedModelCTA)
+            NoneView(none, rung, if (none.offersEncryptedModels) encryptedModelCTA else null, onEncryptedModelCTA, incident = snapshot.everydayIncident)
         } else {
             Hero(snapshot, onReverify)
+            // 3A: an incident in its everyday period is an orange card above the proof, its summary verbatim
+            if (rung == TrustRung.EVERYDAY) snapshot.everydayIncident?.let { IncidentCard(it) }
             RungPicker(rung) { rung = it }
-            // chainSection: the headline, then the rail
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("how your words reach ${snapshot.modelName}, sealed to its enclave key", style = MaterialTheme.typography.titleSmall)
-                val nodes = if (rung == TrustRung.EVERYDAY) TrustChain.everyday(snapshot.verdict.everydayClaims, halted = snapshot.chainHalted) else snapshot.expertNodes
-                ChainRail(nodes, rung, onJump = { rung = TrustRung.EXPERT })
-            }
-            val x = snapshot.expert
-            if (rung == TrustRung.EXPERT) {
+            val uri = LocalUriHandler.current
+            // an incident's link leaves for its page; every other jump is "see the proof", the expert rung
+            val jump: (ChainNode) -> Unit = { n -> n.jumpTarget?.takeIf { it.startsWith("https://") }?.let { runCatching { uri.openUri(it) } } ?: run { rung = TrustRung.EXPERT } }
+            if (rung == TrustRung.EVERYDAY) {
+                // chainSection: the headline, then the rail (1.1.2's ladder: no running-code comparison), then 1B's slot
+                Column(verticalArrangement = Arrangement.spacedBy(TrustUi112Layout.FOOT_GAP)) {
+                    Text("how your words reach ${snapshot.modelName}, sealed to its enclave key", style = MaterialTheme.typography.titleSmall)
+                    ChainRail(TrustChain.everyday(snapshot.verdict.everydayLadder, halted = snapshot.chainHalted), rung, onJump = jump)
+                    snapshot.verdict.everydayFoot?.let { foot ->
+                        // set apart by a hairline: it is not a step your words take
+                        androidx.compose.material3.HorizontalDivider(color = TeemoonColors.separator, thickness = 0.5.dp)
+                        Box(Modifier.testTag("trust.foot." + foot.id)) { ChainRail(TrustChain.everyday(listOf(foot)).map { n -> if (foot.id == "incident") n.copy(jumpTitle = ai.teemoon.chat.IncidentExposureCopy.DIVIDER_LINK) else n }, rung, onJump = jump) }
+                    }
+                }
+                // No pillar cards here. iOS drew the three pillars (8df024e) and replaced them with this chain in the
+                // trust-ladder redesign (6e7112e, 2026-07-18) — before the port began; the Android screen was built
+                // over AttestationSummary.pillars, which iOS keeps only as data, and rendered them under the chain for
+                // three weeks (found 2026-09-24 in the first side-by-side capture).
+                EvidenceCard("what you still trust", "the one part no proof can remove.") {
+                    TrustRow("shield.lefthalf.filled", snapshot.expert.residualEveryday)
+                }
+            } else {
+                // The expert rung as 1.1.1 shipped it (the maintainer 2026-11-28, private notes: "i didnt want
+                // attesrstion expert to chabge"): the expert chain, known code, genuine hardware, the model node's tls key,
+                // disclosed limits, what you still trust, re-check. One addition, the incidents card (the maintainer "Yes to all three",
+                // 2026-11-25; "trust card + expert row stay", 2026-11-27): a closed incident is expert-only after its 30 days.
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("how your words reach ${snapshot.modelName}, sealed to its enclave key", style = MaterialTheme.typography.titleSmall)
+                    ChainRail(snapshot.expertNodes, rung, onJump = jump)
+                }
+                if (snapshot.incidents.isNotEmpty()) ExpertIncidentsCard(snapshot.incidents, onShowExposed)
+                val x = snapshot.expert
                 // known code: the enclave groups — every image the quote measures, traced to public source
                 Section("known code", x.knownCodeIntro) {
                     x.enclaveGroups.forEach { EnclaveGroupView(it, rung, onCopy = { v -> onCopyScript?.invoke(v) }, scope = if (it.primary) x.scope else null) }
@@ -135,28 +174,22 @@ fun TrustScreen(
                     x.residualExpert.forEach { (icon, text) -> TrustRow(icon, text) }
                 }
                 ReverifySection(snapshot, onCopyScript)
-            } else {
-                // No pillar cards here. iOS drew the three pillars (8df024e) and replaced them with this chain in the
-                // trust-ladder redesign (6e7112e, 2026-07-18) — before the port began; the Android screen was built
-                // over AttestationSummary.pillars, which iOS keeps only as data, and rendered them under the chain for
-                // three weeks (found 2026-09-24 in the first side-by-side capture).
-                EvidenceCard("what you still trust", "the one part no proof can remove.") {
-                    TrustRow("shield.lefthalf.filled", x.residualEveryday)
-                }
             }
         }
         }
         // TrustLadderView: `.padding(20)` on the whole document, and the scroll view's safe area below it
         SheetScrollEnd(extra = 12.dp)
             }
+        }
+    }
     }
 }
 
 /** RungPicker: "show me the proof as…" over the everyday / expert segments. */
 @Composable
-private fun RungPicker(rung: TrustRung, onPick: (TrustRung) -> Unit) {
+internal fun RungPicker(rung: TrustRung, onPick: (TrustRung) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("show me the proof as…", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel)
+        EllipsisText("show me the proof as…", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel)
         SegmentedPicker(TrustRung.entries.map { it.label }, TrustRung.entries.indexOf(rung), { onPick(TrustRung.entries[it]) })
     }
 }
@@ -230,7 +263,7 @@ private fun OpenLockGlyph(color: Color) {
 
 /** ChainRailView: each node on a spine — the status circle, then a 2pt segment to the next node (dashed red after a break). */
 @Composable
-private fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNode) -> Unit) {
+internal fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNode) -> Unit) {
     val uri = LocalUriHandler.current
     Column {
         nodes.forEachIndexed { index, node ->
@@ -259,13 +292,14 @@ private fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNod
                     val detail = if (rung == TrustRung.EVERYDAY) node.everydayDetail ?: node.detail else node.detail
                     val titleColor = when { node.dimmed -> TeemoonColors.secondaryLabel; node.status == ChainNode.Status.FAIL -> TeemoonColors.red; node.status == ChainNode.Status.ALERT -> TeemoonColors.orange; else -> TeemoonColors.label }
                     Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = titleColor)
-                    Text(proofText(detail, tokenColor = TeemoonColors.label, proseColor = TeemoonColors.secondaryLabel), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel.copy(alpha = if (node.dimmed) 0.55f else 1f))
+                    // an empty detail draws no line: the incident's slot is its title and its link (3A), and a blank line read as a gap
+                    if (detail.isNotEmpty()) Text(proofText(detail, tokenColor = TeemoonColors.label, proseColor = TeemoonColors.secondaryLabel), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel.copy(alpha = if (node.dimmed) 0.55f else 1f))
                     if (rung.showsValues) node.value?.let { ValuePill(it, node.copyValue) }
                     val showJump = node.jumpTitle != null && (rung.showsLinks || node.jumpAtEveryday)
                     // LinkFlow, not a Row: a link that doesn't fit starts a new line instead of squeezing (2026-11-01)
                     if (showJump || (rung.showsLinks && node.links.isNotEmpty())) LinkFlow(Modifier.padding(top = 2.dp)) {
-                        if (showJump) Text("${node.jumpTitle} ↓", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = TeemoonColors.tint, modifier = Modifier.clickable { onJump(node) })
-                        if (rung.showsLinks) node.links.forEach { l -> Text("${l.title} ↗", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = TeemoonColors.tint, modifier = Modifier.clickable { runCatching { uri.openUri(l.url) } }) }
+                        if (showJump) Text("${node.jumpTitle} ${if (node.jumpTarget?.startsWith("https://") == true) "↗" else "↓"}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, textDecoration = LinkUnderline), color = TeemoonColors.link, modifier = Modifier.clickable { onJump(node) })
+                        if (rung.showsLinks) node.links.forEach { l -> Text("${l.title} ↗", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, textDecoration = LinkUnderline), color = TeemoonColors.link, modifier = Modifier.clickable { runCatching { uri.openUri(l.url) } }) }
                     }
                 }
             }
@@ -308,7 +342,7 @@ fun FilledCircleGlyph(mark: String, color: Color, size: Dp = 22.dp) {
 
 /** limitRow: a minus in a circle, the title, the detail. */
 @Composable
-private fun LimitRow(title: String, detail: String) {
+internal fun LimitRow(title: String, detail: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(18.dp).border(1.5.dp, TeemoonColors.secondaryLabel, CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(width = 8.dp, height = 1.5.dp).background(TeemoonColors.secondaryLabel)) }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -319,11 +353,11 @@ private fun LimitRow(title: String, detail: String) {
 }
 
 @Composable
-private fun Section(title: String, subtitle: String, content: @Composable () -> Unit) {
+private fun Section(title: String, subtitle: String?, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             content()
         }
     }
@@ -370,6 +404,8 @@ private fun NoneView(
     rung: TrustRung = TrustRung.EVERYDAY,
     cta: EncryptedModelCTA? = null,
     onCTA: ((EncryptedModelCTA) -> Unit)? = null,
+    /** 3A on a plain near.ai chat: the incident's card under the hero, at both rungs (the none view has no incidents section). */
+    incident: ai.teemoon.confidential.IncidentNotice.Notice? = null,
 ) {
     // TrustLadderView+None: lock.iphone / lock.laptopcomputer at 40pt in teeVerified (lock.open in secondary for an
     // unsealed cloud model), the title at title size, the lead, then the rows with checkmark.circle.fill / minus.circle.
@@ -383,6 +419,7 @@ private fun NoneView(
         Text(n.heroTitle, style = MaterialTheme.typography.headlineLarge)   // TrustLadderView+None: .title.weight(.bold), 28pt
         Text(n.heroLead, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel)
     }
+    incident?.let { IncidentCard(it) }
     Section("what this means", "the whole picture — nothing hidden.") {
         n.rows.forEach { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -406,7 +443,7 @@ private fun NoneView(
     // The constructive way out. Low-key and last, after the explanation — it is an offer, not a warning.
     if (cta != null && onCTA != null) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TeemoonColors.verified.copy(alpha = 0.14f))
+            Modifier.fillMaxWidth().clip(themeCorners(12.dp)).background(TeemoonColors.verified.copy(alpha = 0.14f))
                 .clickable { onCTA(cta) }.padding(14.dp).testTag("trust.encryptedModelCTA"),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {

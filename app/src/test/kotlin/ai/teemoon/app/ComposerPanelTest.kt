@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/COMPOSER_PANEL.md @ 85c544c6 (the maintainer 2026-11-12, "One panel, in 1.1.0")
+// spec: teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public; the maintainer 2026-11-12, "One panel, in 1.1.0")
 package ai.teemoon.app
 
 import ai.teemoon.app.ComposerPanel.Item
@@ -34,5 +34,65 @@ class ComposerPanelTest {
     @Test fun talkBackReadsTextPlusWhereWebSend() {
         assertEquals(listOf(Item.STRIP, Item.TEXT, Item.ATTACH, Item.WHERE, Item.WEB, Item.SEND), ComposerPanel.readingOrder)
         assertTrue(ComposerPanel.readingOrder.zipWithNext().all { (a, b) -> ComposerPanel.traversal(a) < ComposerPanel.traversal(b) })
+    }
+
+    // ── light (Lift, 1.1.2 round 2b NOTES.md "Production work"): the where chip reads `model · place` ────────────────
+
+    /**
+     * The web chip keeps iOS's magnifier and "web" in light as in dark (the maintainer 2026-11-25: not round 2b's globe alone); it
+     * drops the word only at accessibility sizes and beside a where-chip status. The place gives way instead.
+     */
+    @Test fun theWebChipKeepsItsWordExceptAtAccessibilitySizesOrBesideAStatus() {
+        assertFalse(ComposerPanel.webIconOnly(fontScale = 1.0f, whereStatus = false))
+        assertFalse(ComposerPanel.webIconOnly(fontScale = 1.3f, whereStatus = false))
+        assertTrue(ComposerPanel.webIconOnly(fontScale = 1.0f, whereStatus = true))
+        assertTrue(ComposerPanel.webIconOnly(fontScale = 2.0f, whereStatus = false))
+    }
+
+    // widths in px: model 90 ("qwen3:14b"), its floor 40 ("qwen…"), place 60 ("· studio")
+    private fun fit(available: Int, model: Int = 90, place: Int = 60) = ComposerPanel.fitNameAndPlace(available, model, modelFloor = 40, place = place)
+
+    @Test fun bothWholeWhenTheyFit() = assertEquals(ComposerPanel.NameFit(90, 60), fit(200))
+
+    /**
+     * Short of room for the whole place, the place goes with its " · ", never cut (pm 2026-12-01: "gemma 4 e2b · on thi…"
+     * must never appear); the model keeps its whole name while it fits alone.
+     */
+    @Test fun aPlaceThatDoesNotFitWholeIsDropped() {
+        assertEquals(ComposerPanel.NameFit(90, 60), fit(150))
+        assertEquals(ComposerPanel.NameFit(90, 0), fit(149))
+        assertEquals(ComposerPanel.NameFit(90, 0), fit(130))
+        assertEquals(ComposerPanel.NameFit(90, 0), fit(110))
+    }
+
+    /** With the place gone, the model shortens — never below its floor of 4 characters and an ellipsis. */
+    @Test fun thenTheModelShortensToItsFloorAndNoFurther() {
+        assertEquals(ComposerPanel.NameFit(70, 0), fit(70))
+        assertEquals(ComposerPanel.NameFit(40, 0), fit(20))
+        assertEquals(ComposerPanel.NameFit(40, 0), fit(-5))
+    }
+
+    /** A model shorter than its floor is drawn at its own width, not padded out to the floor. */
+    @Test fun aShortModelIsNotPaddedToTheFloor() = assertEquals(ComposerPanel.NameFit(24, 0), fit(10, model = 24))
+
+    /** No place (a status replaces it): the model alone, by the same floor. */
+    @Test fun noPlaceIsTheModelAlone() {
+        assertEquals(ComposerPanel.NameFit(90, 0), fit(200, place = 0))
+        assertEquals(ComposerPanel.NameFit(50, 0), fit(50, place = 0))
+    }
+
+    /** At accessibility sizes the chip is the glyph alone: the words, and so this rule, are not drawn. */
+    @Test fun atAccessibilitySizesTheChipIsTheGlyphAlone() = assertTrue(ComposerPanel.iconOnlyChips(fontScale = ComposerPanel.ACCESSIBILITY_SCALE))
+
+    /**
+     * Light's chip name is cut tight: no space before the ellipsis (design review of 1.1.2 light: "gemma …"), never fewer
+     * than 4 characters. Widths here are characters, as in a monospace face.
+     */
+    @Test fun theChipNameIsCutTightAndKeepsFourCharacters() {
+        fun cut(text: String, cells: Int) = ComposerPanel.tightCut(text) { it.length <= cells }
+        assertEquals("gemma 4 e4b", cut("gemma 4 e4b", 11))
+        assertEquals("gemma…", cut("gemma 4 e4b", 7))
+        assertEquals("gemma 4…", cut("gemma 4 e4b", 8))
+        assertEquals("qwen…", cut("qwen3:14b", 3))
     }
 }

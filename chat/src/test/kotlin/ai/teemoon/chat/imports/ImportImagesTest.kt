@@ -70,7 +70,7 @@ class ImportImagesTest {
         assertEquals("look\n\n[image not imported]\n\n[image not imported]", store.transcript("near:c")[0].content)
     }
 
-    /** Up to 10, as a sent message (the maintainer 2026-11-07; iOS 8952827c): the 11th is a placeholder, counted. */
+    /** Up to 10, as a sent message (the maintainer 2026-11-07; iOS): the 11th is a placeholder, counted. */
     @Test fun atMostTenImagesPerMessageCarryTheirPayload() = runTest {
         val store = ListImportStore(); val ingest = FakeIngest()
         val s = import(chatWith((0 until 11).joinToString(",") { image("data:image/png;base64,AAAA$it") }), store, ingest)

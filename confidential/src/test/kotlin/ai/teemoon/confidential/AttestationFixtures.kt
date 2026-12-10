@@ -22,7 +22,14 @@ internal object AttestationFixtures {
             modelEd25519PubKey = base.modelEd25519PubKey, quoteVerification = base.quoteVerification,
             gpuQuoteVerification = base.gpuQuoteVerification, modelQuoteVerification = modelQuoteVerification,
             fetchedAt = fetchedAt, providerID = base.providerID,
+            // iOS: the gateway's TLS evidence decides which report_data layout binds the signer (C1); a clone that dropped it
+            // would read the preview's bound gateway as a signer bound to nothing
+            gatewayTLS = base.gatewayTLS,
         )
+
+    /** The preview record's model with its near.ai tier known (own fleet), as a session that loaded the tier list has it. */
+    fun knownTier() = ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(
+        (AttestationRecord.preview.model ?: ai.teemoon.providers.Provider.nearAI.model) to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN))
 
     fun ref(image: String, digestByte: Char = 'a') = ImageRef(image = image, digest = digestByte.toString().repeat(64))
     fun fetchFailed(detail: String = "HTTP 404") = ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed(detail))

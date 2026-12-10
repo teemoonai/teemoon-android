@@ -20,7 +20,7 @@ import androidx.room.RoomDatabase
  * removing or renaming a column, changing a type, changing a primary key —
  * needs an explicit Migration plus a MigrationTestHelper test.
  */
-@Database(entities = [ThreadEntity::class, MessageEntity::class, AttachmentEntity::class], version = 3, exportSchema = true)
+@Database(entities = [ThreadEntity::class, MessageEntity::class, AttachmentEntity::class], version = 4, exportSchema = true)
 abstract class ChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
@@ -91,7 +91,7 @@ abstract class ChatDatabase : RoomDatabase() {
 
         /**
          * PRAGMA secure_delete on the connection that writes (platform SQLite routes a statement that sets a pragma to it).
-         * Then a checkpoint: a kill between a delete and its [maintenance] scrub (a queued job, iOS e871b7a's window) left
+         * Then a checkpoint: a kill between a delete and its [maintenance] scrub (a queued job, iOS's window) left
          * the deleted text in the file; the next open finishes that scrub. Cheap when the WAL is empty.
          */
         private val secureDelete = object : RoomDatabase.Callback() {
@@ -128,10 +128,23 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 3 → 4 (1.2.0 generated titles, iOS's lightweight V3 → V4; the maintainer approved 2026-11-30, pm
+         * private notes): one nullable column, `threads.titleSource` (`generated` / `manual` / `imported`). Nothing is
+         * rewritten and nothing is backfilled: every existing row reads null, and a title with no source reads as imported
+         * (ChatTitleWrite.effectiveSource). ChatMigrationTest (device) and ChatMigrationV4Test (JVM) open a version-3 store under
+         * it and check every row. A build before this one opening a version-4 store fails its migration and crashes — never a wipe.
+         */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `threads` ADD COLUMN `titleSource` TEXT")
+            }
+        }
+
         /** The store's one builder: the app's database and the device tests' scratch stores are opened alike. */
         fun builder(context: Context, name: String): RoomDatabase.Builder<ChatDatabase> =
             Room.databaseBuilder(context.applicationContext, ChatDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(secureDelete)
                 // No fallbackToDestructiveMigration. See the class comment.
     }

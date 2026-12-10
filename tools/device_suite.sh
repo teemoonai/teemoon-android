@@ -2,24 +2,49 @@
 # The device suites, one class per Gradle call (the runner's comma-separated `class` list runs only the first), with an
 # optional screen recording per test kept only when that test fails.
 #   tools/device_suite.sh                 — every suite
-#   tools/device_suite.sh --record        — every suite, each @Test recorded (screenrecord; ≤3 min per test)
+#   tools/device_suite.sh --record        — every suite, each @Test recorded (screenrecord; ≤3 min per test);
+#                                           with Class#method, that one test
 #   tools/device_suite.sh FollowContractTest UserJourneysTest
+#   tools/device_suite.sh --release JumpCharacterJankTest
+#                                         — against the release configuration: the `benchmark` build type (not debuggable,
+#                                           debug-signed so the test APK can instrument it) through -Pteemoon.testRelease=true
+#                                           and connectedBenchmarkAndroidTest. A frame budget is judged on this, never on debug.
 # Results: build/device-suite/summary.txt (+ <Class.method>.mp4 for recorded failures). A run over ten minutes must
 # not sit in a foreground tool call — the emulator does not survive the kill.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home}"
-record=0; classes=()
-for a in "$@"; do case "$a" in --record) record=1 ;; *) classes+=("$a") ;; esac; done
+record=0; release=0; classes=()
+for a in "$@"; do case "$a" in --record) record=1 ;; --release) release=1 ;; *) classes+=("$a") ;; esac; done
+variant=debug; task=connectedDebugAndroidTest; flavorArgs=""
+if [ $release -eq 1 ]; then variant=benchmark; task=connectedBenchmarkAndroidTest; flavorArgs="-Pteemoon.testRelease=true"; fi
 [ ${#classes[@]} -eq 0 ] && classes=(UserJourneysTest GroundedTurnTest ScreenInvariantsTest MainThreadNetworkTest FollowContractTest WhereSheetContractTest PlacesKeysContractTest TurnServiceRaceTest TurnChannelsTest ForegroundTimeLimitTest KeyCacheCleanupTest ClipboardClearTest SeedGateTest CleartextGateDeviceTest DownloadServiceTest)
 out=build/device-suite; mkdir -p "$out"; summary="$out/summary.txt"; : > "$summary"; failed=0
-results=app/build/outputs/androidTest-results/connected/debug
+results=app/build/outputs/androidTest-results/connected/$variant
 app_id="${APP_ID:-ai.teemoon}"   # on the dev phone: ai.teemoon.e2e with GRADLE_EXTRA=-Pteemoon.e2eId=true
 # The e2e app is a debuggable build that takes test seeds, so it does not outlive the run, pass or fail (the local
 # audit, 2026-10-13: the uninstall had lived only in comments). EXIT runs after the pulls below.
-if [ "$app_id" = ai.teemoon.e2e ]; then
-  trap 'adb uninstall ai.teemoon.e2e.test >/dev/null 2>&1; adb uninstall ai.teemoon.e2e >/dev/null 2>&1; echo "uninstalled ai.teemoon.e2e"' EXIT
-fi
+# The phone's settings (tools/phone_settings.sh): the three animation scales, the night mode and the rotation are saved to a
+# HOST file before the run, only when none exists, and put back from it on exit, pass, fail or interrupt; a file left by a
+# dead run is restored first. app/build.gradle.kts's testOptions.animationsDisabled makes AGP start each instrumentation
+# with --no-window-animation, which zeroes the scales for the run and relies on the run ending cleanly to put them back
+# (the maintainer's Pixel read 0/0/0 on 2026-12-08 after a USB drop mid-tour). The end check fails the run, loudly, when they differ.
+source tools/phone_settings.sh
+ps_begin || exit $?
+# The journeys' step goldens are dark, and the app follows the system's appearance since 1.1.2 (Lift): the run pins the
+# device dark; the night mode found is put back with the rest on exit.
+adb shell cmd uimode night yes >/dev/null
+# RotationJourneysTest freezes the display to rotate it and writes back accelerometer_rotation and user_rotation itself,
+# pass or fail; a run killed mid-test is covered by the saved file above.
+cleanup() {
+  local s=$?
+  trap '' INT TERM HUP   # a second signal must not skip the restore below (2026-12-09)
+  if [ "$app_id" = ai.teemoon.e2e ]; then adb uninstall ai.teemoon.e2e.test >/dev/null 2>&1; adb uninstall ai.teemoon.e2e >/dev/null 2>&1; echo "uninstalled ai.teemoon.e2e"; fi
+  ps_end || exit 4
+  exit $s
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP   # an interrupted run still runs cleanup (EXIT)
 run_one() {  # $1 = class[#method]
   # the whole directory: a stale test-result.pb or exit-code file from the last class would be read as this one's
   rm -rf "$results"
@@ -30,7 +55,7 @@ run_one() {  # $1 = class[#method]
   # The output is kept, not discarded: a crashed instrumentation says so there ("Process crashed") and nowhere the XML
   # has to admit it. Gradle's exit status is kept for the same reason.
   local log="$out/${1//#/.}.gradle.log"
-  ./gradlew :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=ai.teemoon.app.$1" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true ${GRADLE_EXTRA:-} >"$log" 2>&1
+  ./gradlew :app:$task "-Pandroid.testInstrumentationRunnerArguments.class=ai.teemoon.app.$1" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true $flavorArgs ${GRADLE_EXTRA:-} >"$log" 2>&1
   local gradle_status=$?
   case "$1" in NotificationPermissionJourneyTest*) adb shell pm grant "$app_id" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 ;; esac
   local f; f=$(ls "$results"/TEST-*.xml 2>/dev/null | head -1)
@@ -57,7 +82,10 @@ PY
 }
 for c in "${classes[@]}"; do
   if [ $record -eq 1 ]; then
-    for m in $(grep -o '@Test fun [A-Za-z0-9_]*' "app/src/androidTest/kotlin/ai/teemoon/app/$c.kt" | awk '{print $3}'); do
+    # Class#method records that one test; a class records each of its tests
+    if [ "$c" != "${c%%#*}" ]; then methods="${c#*#}"; c="${c%%#*}"
+    else methods=$(grep -o '@Test fun [A-Za-z0-9_]*' "app/src/androidTest/kotlin/ai/teemoon/app/$c.kt" | awk '{print $3}'); fi
+    for m in $methods; do
       adb shell rm -f /sdcard/rec.mp4; adb shell "screenrecord --time-limit 180 /sdcard/rec.mp4" >/dev/null 2>&1 &
       rec=$!; sleep 1
       ok=1; run_one "$c#$m" || { ok=0; failed=1; }

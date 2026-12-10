@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView.swift @ v1.0.4, WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
-//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift @ v1.0.1 — REBUILD in Compose.
+// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.2.0), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
+//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.2.0) — REBUILD in Compose.
 //        Not carried: the model-detail sheet. Keys, web search and developer mode live where iOS keeps them — the edit
 //        screen and settings — not on this sheet. A ready-now row's destructive action is a trailing swipe AND a long-press
 //        menu item, the same action from both, as `.swipeActions` + `.contextMenu` both call rowDestructiveActions.
@@ -29,13 +29,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,14 +88,21 @@ fun downloadSizeLabel(sizeMB: Int) = "${sizeMB / 1000}.${(sizeMB % 1000) / 100} 
 /** WhereSheetView.FirstRunPush: where first run's two rows go. */
 enum class FirstRunPush { COMPUTER, CLOUD_KEY }
 
-/** ML.accent: the fixed product orange the where chip and first run's pill share, whatever the user's tint. */
-val ONBOARDING_ORANGE = Color(0xFFFF7A1A)
+/**
+ * The first run's download pill is the theme's primary pill (the maintainer 2026-11-29 on q10, "shouldnt this be part of the theme?
+ * tint color?"; pm decision): the accent fill under the on-accent label and glyph ([TintFill.ink]), as the "choose where"
+ * chip one tap back. It was a fixed orange under white (iOS): #FF7A1A, 2.61:1, then #C2410C; now accent.fill under its ink.
+ */
+object FirstRunPill {
+    fun fill(p: TeemoonPalette): Color = p.tintFill
+    fun label(p: TeemoonPalette): Color = TintFill.ink(p)
+}
 
 @Composable
 fun WhereSheet(
     /** Whether a phone row's engine is loaded right now (AppState.isPhoneWarm); null = no label. */
     phoneWarm: (Provider) -> Boolean? = { null },
-    /** "· images" ends the caption of a model that reads images (iOS b8457654, ImageModelChoice): asked of the row's model as current. */
+    /** "· images" ends the caption of a model that reads images (iOS, ImageModelChoice): asked of the row's model as current. */
     readsImages: (Provider) -> Boolean = { false },
     /** IMAGES.md §4b: a phone model this phone can never fit for images (AppState.imagesRefused), and whether a download would fit. */
     imagesRefused: (Provider) -> Boolean = { false },
@@ -117,7 +122,7 @@ fun WhereSheet(
     /** The guided add screen: a preset name, or a custom start. */
     onAddPlace: (presetName: String?, custom: AddEditProviderModel.CustomStart?) -> Unit = { _, _ -> },
     /**
-     * First run's two rows PUSH settings' own screens (WhereSheetView firstRunPush, iOS cf251b5): the computer form, or
+     * First run's two rows PUSH settings' own screens (WhereSheetView firstRunPush, iOS): the computer form, or
      * the cloud provider PICKER — `get`'s generic key row opens the custom-endpoint form, which is right there and
      * wrong here (first run lists no presets, so "near.ai" in the subtitle led to typing its endpoint by hand).
      */
@@ -212,7 +217,7 @@ fun WhereSheet(
 
     val policy = policyFor(filter)
     // WhereSheetView.isWarm: home from the server's loaded models, the PHONE from whether its engine is resident
-    // (iOS 390d8fa — Android had only the home half, so a loaded gemma never read "warm"), cloud never.
+    // (iOS — Android had only the home half, so a loaded gemma never read "warm"), cloud never.
     val isWarm: (Equipped) -> Boolean? = { row ->
         when (WhereLocality.of(row.provider)) {
             WhereLocality.HOME -> policy.isWarm(row.provider, row.modelID)
@@ -234,8 +239,8 @@ fun WhereSheet(
     val localities = listOf(null) + WhereLocality.entries
 
     // WhereSheetView: close / "where"; the locality picker; ready now / recently used / get as inset groups.
-    // the picker leads, not a card: measured 11pt short of the tag with no inset
-    GroupedPage(header = { NavBar("where", leading = { CircleButton(Icons.Filled.Close, "close", onBack, tint = TeemoonColors.tint) }) }, topInset = 11.dp,
+    // the picker leads, not a card: 15.4 pt under the close disc on iOS (SheetHeaderGapTest); 11 here drew 19
+    GroupedPage(header = { NavBar("where", leading = { CircleButton(Icons.Filled.Close, "close", onBack) }) }, topInset = 7.dp,
         footer = reasoningBar?.let { bar -> { ReasoningBar(bar, onOpenReasoning) } }) {
         
         if (!networkSatisfied) Banner("you're offline", "cloud and home need a network. models on this phone still answer.")
@@ -252,11 +257,9 @@ fun WhereSheet(
                     Text("free · runs offline on your phone", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.verified)
                     Text(recommended.displayName.lowercase(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                     Text(recommended.blurb.lowercase(), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
-                    // The where chip's rule, one tap back: the fixed onboarding orange with a white label (iOS cf251b5) — not the
-                    // user's tint with an inverting label, which gave black on orange in dark mode on the button the chip had
-                    // just pointed at in white.
+                    // The where chip's rule, one tap back: the accent under the on-accent ink (FirstRunPill), the chip's own pair
                     PrimaryPill(if (here) "use ${recommended.displayName.lowercase()}" else "download · ${downloadSizeLabel(recommended.sizeMB)}", onClick = { onStartDownload(recommended) }, modifier = Modifier.padding(top = 8.dp),
-                        tint = ONBOARDING_ORANGE, labelColor = Color.White, glyph = { CircledMark(if (here) "✓" else "↓", Color.White) })
+                        tint = FirstRunPill.fill(TeemoonColors.palette), labelColor = FirstRunPill.label(TeemoonColors.palette), glyph = { CircledMark(if (here) "✓" else "↓", FirstRunPill.label(TeemoonColors.palette)) })
                     Text(if (here) "already downloaded · runs offline" else downloadEstimate(recommended.sizeMB), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }
             }
@@ -314,7 +317,7 @@ fun WhereSheet(
                 val missing = localModel?.takeIf { arrivingLocal == null && !installed(it) }
                 val arriving = arrivingLocal ?: pull?.takeIf { !it.isFinished }?.let { it.fraction ?: 0.0 }
                 val pullFailed = pull?.phase is OllamaDownloadCenter.Download.Phase.Failed
-                // A wi-fi-only download parked on mobile data (iOS 3b1c494): the bar is not moving, the row says why, and
+                // A wi-fi-only download parked on mobile data (iOS): the bar is not moving, the row says why, and
                 // a tap re-asks — "download now" one tap away instead of behind cancel-and-start-over.
                 val parked = localModel?.takeIf { row.provider.localModelID in parkedDownloads && !installed(it) }
                 val caption = when {
@@ -344,7 +347,7 @@ fun WhereSheet(
                 val fetching = if (arrivingLocal != null) row.provider.localModelID?.let { downloadNames[it] } else null
                 WhereRowView(
                     title = fetching?.lowercase() ?: WhereProviderPresentation.modelLabel(provider),
-                    // WhereRow (iOS 0e91620): warm/cold is JOINED ONTO THE CAPTION — "ollama · warm" — not the trailing slot,
+                    // WhereRow (iOS): warm/cold is JOINED ONTO THE CAPTION — "ollama · warm" — not the trailing slot,
                     // where on the selected row it shoved left of the tick and read as the tick's word, not the row's.
                     // greyed as iOS's, title and caption: listed, not usable for images here
                     titleColor = if (refusedRow) TeemoonColors.secondaryLabel else TeemoonColors.label,
@@ -384,7 +387,7 @@ fun WhereSheet(
                 val equipped = providers.firstOrNull { it.id == r.providerID }?.let { Equipped(it, r.modelID) }
                 WhereRowView(
                     title = WhereProviderPresentation.modelLabel(r.provider), locality = WhereLocality.of(r.provider),
-                    // warmth on the caption, as on the ready rows (WhereRow, iOS 0e91620)
+                    // warmth on the caption, as on the ready rows (WhereRow, iOS)
                     caption = listOfNotNull((equipped?.let { policy.readyCaption(it.asActive) } ?: WhereProviderPresentation.placeCaption(r.provider)).takeIf { it.isNotBlank() },
                         equipped?.let(isWarm)?.let { if (it) "warm" else "cold" },
                         equipped?.takeIf { readsImages(it.asActive) }?.let { ImageModelChoice.CAPTION_TAG }).joinToString(" · ").ifEmpty { null },
@@ -414,7 +417,7 @@ fun WhereSheet(
                         val caption = shown.trailing?.takeIf { showOnly.isNotEmpty() }?.let { "$it models on this setup" } ?: policy.browseCaption(p)
                         AddRow("browse ${policy.browseName(p)}", caption, WhereLocality.CLOUD, glyph = Icons.Filled.Search) { browse(p.id) }
                     } else Provider.presets.firstOrNull { it.name.lowercase() == row.name }?.let { PresetRow(it, providers, hasKey, shown.trailing, onAddPlace, browse) }
-                WhereFilter.GetRow.AddCloudKey -> AddRow("add a cloud key", "configures an api key for any provider", WhereLocality.CLOUD, leadingGlyph = { KeyGlyph(TeemoonColors.tint) }) { onAddPlace(null, AddEditProviderModel.CustomStart.CLOUD_KEY) }
+                WhereFilter.GetRow.AddCloudKey -> AddRow("add a cloud key", "configures an api key for any provider", WhereLocality.CLOUD, leadingGlyph = { KeyGlyph() }) { onAddPlace(null, AddEditProviderModel.CustomStart.CLOUD_KEY) }
             }
         } }
         policy.getFooter(openToGet = false, memoryFigure = LocalMemory.weightsHeadroomFigure(availableMB)).takeIf { it.isNotEmpty() }?.let { Caption(it) }
@@ -423,25 +426,29 @@ fun WhereSheet(
     }
 
     pendingServerDelete?.let { row ->
-        AlertDialog(
-            onDismissRequest = { pendingServerDelete = null },
-            title = { Text("delete ${row.modelID} from that machine?") },
-            text = { Text("removes the weights from ${WhereProviderPresentation.canonicalName(row.provider)}. teemoon can pull it again, which downloads it to the machine from scratch.") },
-            confirmButton = { TextButton(onClick = { onDeleteFromServer(row); pendingServerDelete = null }) { Text("delete") } },
-            dismissButton = { TextButton(onClick = { pendingServerDelete = null }) { Text("keep") } },
-        )
+        AlertFor(WhereAlerts.deleteFromServer(row.modelID, WhereProviderPresentation.canonicalName(row.provider), onDelete = { onDeleteFromServer(row); pendingServerDelete = null }, onKeep = { pendingServerDelete = null }))
     }
     pendingWeightsDelete?.let { m ->
-        AlertDialog(onDismissRequest = { pendingWeightsDelete = null }, title = { Text("delete ${m.displayName}?") },
-            // MEASURED, not the catalog's figure — see installedBytesFor.
-            text = { Text("frees ${ai.teemoon.providers.byteSizeLabel(installedBytesFor(m))}. it moves back to get, and you can download it again.") },
-            confirmButton = { TextButton(onClick = { onDeleteWeights(m); pendingWeightsDelete = null }) { Text("delete") } },
-            dismissButton = { TextButton(onClick = { pendingWeightsDelete = null }) { Text("keep") } })
+        // MEASURED, not the catalog's figure — see installedBytesFor.
+        AlertFor(WhereAlerts.deleteWeights(m.displayName, ai.teemoon.providers.byteSizeLabel(installedBytesFor(m)), onDelete = { onDeleteWeights(m); pendingWeightsDelete = null }, onKeep = { pendingWeightsDelete = null }))
     }
     deleteFailure?.let {
-        AlertDialog(onDismissRequest = onDismissDeleteFailure, title = { Text("couldn't delete") }, text = { Text(it) },
-            confirmButton = { TextButton(onClick = onDismissDeleteFailure) { Text("ok") } })
+        AlertFor(WhereAlerts.deleteFailure(it, onDismissDeleteFailure))
     }
+}
+
+/**
+ * The where sheet's three alerts, as data (AlertSpec). They were Material AlertDialogs; IosAlert draws them with the same
+ * labels in Material's stacked order ("delete" above "keep"), neither delete red (they were not), and an outside tap or
+ * back doing what "keep" / "ok" does (pm 2026-12-09, match iOS).
+ */
+internal object WhereAlerts {
+    fun deleteFromServer(modelID: String, providerName: String, onDelete: () -> Unit, onKeep: () -> Unit) = AlertSpec("delete $modelID from that machine?",
+        "removes the weights from $providerName. teemoon can pull it again, which downloads it to the machine from scratch.",
+        listOf("delete" to onDelete, "keep" to onKeep), onDismiss = onKeep)
+    fun deleteWeights(displayName: String, freed: String, onDelete: () -> Unit, onKeep: () -> Unit) = AlertSpec("delete $displayName?",
+        "frees $freed. it moves back to get, and you can download it again.", listOf("delete" to onDelete, "keep" to onKeep), onDismiss = onKeep)
+    fun deleteFailure(reason: String, onOk: () -> Unit) = AlertSpec("couldn't delete", reason, listOf("ok" to onOk), onDismiss = onOk)
 }
 
 /** WhereSheetView+Status.filterFooter. */
@@ -474,10 +481,10 @@ private fun WhereRowView(
     title: String, caption: String?, locality: WhereLocality? = null, captionWarns: Boolean = false, trailingText: String? = null,
     progress: Double? = null, onCancel: () -> Unit = {}, isSelected: Boolean = false, e2ee: Boolean = false,
     onClick: () -> Unit, menu: List<Pair<String, () -> Unit>> = emptyList(), titleColor: Color = TeemoonColors.label,
-    /** WhereRow.glyph / glyphTint: an action row's glyph (magnifier, key) in the accent; a place's glyph in the accent for machines and clouds, secondary for the phone. */
+    /** WhereRow.glyph / glyphTint: the leading glyph, plain ink for every row (the maintainer 2026-11-29: row icons are plain ink; iOS drew machines and clouds in the accent). */
     glyph: ImageVector? = null, glyphTint: Color? = null,
     /** WhereRow.trailingGlyph: a chevron where the row navigates, a download circle where it fetches. */
-    chevron: Boolean = false, download: Boolean = false, isFirstRunRow: Boolean = false,
+    chevron: Boolean = false, download: Boolean = false,
     /** A drawn leading glyph, when the row's SF symbol is not a locality (arrow.down.circle, key). */
     leadingGlyph: (@Composable () -> Unit)? = null,
     /** `.swipeActions(edge: .trailing)`: the row's one destructive action, revealed from the trailing edge; no leading swipe. */
@@ -485,15 +492,17 @@ private fun WhereRowView(
     modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
-    val tint = glyphTint ?: when (locality) { WhereLocality.HOME, WhereLocality.CLOUD -> TeemoonColors.tint; else -> TeemoonColors.secondaryLabel }
-    val body: @Composable () -> Unit = { WhereRowBody(title, caption, captionWarns, trailingText, progress, onCancel, isSelected, e2ee, onClick, menu, titleColor, glyph, tint, chevron, download, isFirstRunRow, leadingGlyph, locality, open, { open = it }, modifier) }
+    // a row's leading glyph is plain ink, never the tint (the maintainer 2026-11-29, "row icons are plain ink"; design-system draft R2).
+    // HOME and CLOUD drew the tint and PHONE the secondary ink until then.
+    val tint = glyphTint ?: rowIconTint()
+    val body: @Composable () -> Unit = { WhereRowBody(title, caption, captionWarns, trailingText, progress, onCancel, isSelected, e2ee, onClick, menu, titleColor, glyph, tint, chevron, download, leadingGlyph, locality, open, { open = it }, modifier) }
     if (swipe != null) TrailingSwipe(swipe.first, swipe.second, content = body) else body()
 }
 
 @Composable
 private fun WhereRowBody(
     title: String, caption: String?, captionWarns: Boolean, trailingText: String?, progress: Double?, onCancel: () -> Unit, isSelected: Boolean, e2ee: Boolean,
-    onClick: () -> Unit, menu: List<Pair<String, () -> Unit>>, titleColor: Color, glyph: ImageVector?, tint: Color, chevron: Boolean, download: Boolean, isFirstRunRow: Boolean,
+    onClick: () -> Unit, menu: List<Pair<String, () -> Unit>>, titleColor: Color, glyph: ImageVector?, tint: Color, chevron: Boolean, download: Boolean,
     leadingGlyph: (@Composable () -> Unit)?, locality: WhereLocality?, open: Boolean, setOpen: (Boolean) -> Unit, modifier: Modifier = Modifier,
 ) {
     Column {
@@ -501,7 +510,7 @@ private fun WhereRowBody(
         InsetRow(
             modifier = modifier,
             title = title.lowercase(), titleColor = titleColor, titleWeight = FontWeight.SemiBold,
-            subtitle = if (progress != null) null else caption?.lowercase(), subtitleColor = if (captionWarns) TeemoonColors.orange else TeemoonColors.secondaryLabel,
+            subtitle = if (progress != null) null else caption?.lowercase(), subtitleColor = if (captionWarns) TeemoonColors.warning else TeemoonColors.secondaryLabel,
             onClick = onClick, onLongClick = if (menu.isNotEmpty()) ({ setOpen(true) }) else null,
             leading = { if (leadingGlyph != null) leadingGlyph() else if (glyph != null) Icon(glyph, null, tint = tint, modifier = Modifier.size(20.dp)) else locality?.let { LocalityGlyph(it, tint = tint) } },
             titleTags = if (e2ee) ({ E2EETag() }) else null,
@@ -514,24 +523,24 @@ private fun WhereRowBody(
                         Icon(Icons.Filled.Close, null, tint = TeemoonColors.groupedCard, modifier = Modifier.size(12.dp))
                     }
                 }
-                if (isSelected) Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.tint, modifier = Modifier.size(18.dp))
+                if (isSelected) Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.label, modifier = Modifier.size(18.dp))
                 if (download) Box(Modifier.semantics { contentDescription = "download" }) { DownloadGlyph(TeemoonColors.tint, 22.dp) }   // arrow.down.circle, drawn
             },
-            chevron = chevron, chevronTint = if (chevron && isFirstRunRow) TeemoonColors.tertiaryLabel else TeemoonColors.tint,
+            chevron = chevron, chevronTint = TeemoonColors.tertiaryLabel,
         )
         DropdownMenu(expanded = open, onDismissRequest = { setOpen(false) }) {
             menu.forEach { (label, act) -> DropdownMenuItem(text = { Text(label) }, onClick = { setOpen(false); act() }) }
         }
         }
-        if (progress != null) LinearProgressIndicator(progress = { progress.toFloat() }, modifier = Modifier.fillMaxWidth().padding(start = 52.dp, end = 16.dp, bottom = 10.dp), color = TeemoonColors.tint, trackColor = TeemoonColors.fill)
+        if (progress != null) LinearProgressIndicator(progress = { progress.toFloat() }, modifier = Modifier.fillMaxWidth().padding(start = 52.dp, end = 16.dp, bottom = 10.dp), color = TeemoonColors.tintFill, trackColor = TeemoonColors.fill)
     }
 }
 
 /** addProviderRow: no trailing glyph — only rows that navigate elsewhere (browse) or fetch (download) carry one. */
-@Composable private fun AddRow(label: String, caption: String?, locality: WhereLocality, glyph: ImageVector? = null, chevron: Boolean = false, leadingGlyph: (@Composable () -> Unit)? = null, onClick: () -> Unit) = WhereRowView(title = label, caption = caption, locality = locality, onClick = onClick, glyph = glyph, glyphTint = TeemoonColors.tint, chevron = chevron, isFirstRunRow = chevron, leadingGlyph = leadingGlyph)
+@Composable private fun AddRow(label: String, caption: String?, locality: WhereLocality, glyph: ImageVector? = null, chevron: Boolean = false, leadingGlyph: (@Composable () -> Unit)? = null, onClick: () -> Unit) = WhereRowView(title = label, caption = caption, locality = locality, onClick = onClick, glyph = glyph, chevron = chevron, leadingGlyph = leadingGlyph)
 
 @Composable private fun PullRow(policy: WhereGetPolicy, p: Provider, onDownload: (String) -> Unit) =
-    WhereRowView(title = "add a model to ${policy.browseName(p)}", caption = "pulls it onto the machine — it appears above when it lands", locality = WhereLocality.HOME, onClick = { onDownload(p.id) }, glyphTint = TeemoonColors.tint, chevron = true, leadingGlyph = { DownloadGlyph(TeemoonColors.tint) })   // arrow.down.circle
+    WhereRowView(title = "add a model to ${policy.browseName(p)}", caption = "pulls it onto the machine — it appears above when it lands", locality = WhereLocality.HOME, onClick = { onDownload(p.id) }, chevron = true, leadingGlyph = { DownloadGlyph(rowIconTint()) })   // arrow.down.circle
 
 /**
  * The where filter's row (IMAGES.md §4e): the tab's count on the left; "show only" on the right, a menu with the two
@@ -560,7 +569,7 @@ private fun WhereRowBody(
 
 /** WhereGetSection.downloadRow: a downloadable on-device model — size, progress, cancel, the failure or the memory note. */
 @Composable private fun DownloadRow(model: LocalModel, fraction: Double?, failure: String?, totalMemBytes: Long, onStart: (LocalModel) -> Unit, onCancel: (String) -> Unit, parked: Boolean = false) {
-    // The phone's RAM against the model's floor, never free memory (iOS f3773d9): an 8 GB Pixel 8a was told it may not fit.
+    // The phone's RAM against the model's floor, never free memory (iOS): an 8 GB Pixel 8a was told it may not fit.
     val note = failure ?: if (fraction == null && LocalMemory.belowFloor(model, totalMemBytes)) "may not fit in memory on this device" else null
     WhereRowView(title = model.displayName, caption = WhereProviderPresentation.metadataRun(model.blurb, note), captionWarns = note != null, locality = WhereLocality.PHONE,
         trailingText = if (fraction == null) model.sizeLabel.lowercase() else if (parked) "waiting for wi-fi" else "downloading ${(fraction * 100).toInt()}%",
@@ -573,16 +582,16 @@ private fun PresetRow(preset: Provider, providers: List<Provider>, hasKey: (Prov
     val provider = configured ?: preset
     val keyed = hasKey(provider)
     if (preset.isFixedAnswerService) {
-        // Settings' row — same glyph, caption and two lines — with where's trailing state (iOS cf251b5). The two-key
+        // Settings' row — same glyph, caption and two lines — with where's trailing state (iOS). The two-key
         // warning this row used to carry is the key form's footer now.
-        if (configured == null) WhereRowView(title = preset.name.lowercase(), caption = WhereProviderPresentation.presetCaption(preset), locality = WhereLocality.CLOUD, glyphTint = TeemoonColors.tint, chevron = true, trailingText = trailing, onClick = { onAddPlace(preset.name, null) },
+        if (configured == null) WhereRowView(title = preset.name.lowercase(), caption = WhereProviderPresentation.presetCaption(preset), locality = WhereLocality.CLOUD, chevron = true, trailingText = trailing, onClick = { onAddPlace(preset.name, null) },
             modifier = Modifier.testTag("where.preset.${preset.name.lowercase()}"))
     } else {
         // The count is WhereFilterSheet's — the length of the list this server last answered with, or "k of n" of it
         // under a filter. Never compute one here: two numbers for one row is how they come to disagree.
         // Settings' add-cloud-key row, with where's trailing state: the model count once keyed, "add key" before. Same
-        // glyph, name and caption, so the two screens read as one list (iOS cf251b5).
-        WhereRowView(title = preset.name.lowercase(), caption = WhereProviderPresentation.presetCaption(preset), locality = WhereLocality.CLOUD, glyphTint = TeemoonColors.tint, chevron = true,
+        // glyph, name and caption, so the two screens read as one list (iOS).
+        WhereRowView(title = preset.name.lowercase(), caption = WhereProviderPresentation.presetCaption(preset), locality = WhereLocality.CLOUD, chevron = true,
             trailingText = trailing, e2ee = preset.claimsEndToEndEncryption,
             onClick = { if (keyed) onBrowse((configured ?: preset).id) else onAddPlace(preset.name, null) },
             modifier = Modifier.testTag("where.preset.${preset.name.lowercase()}"))
@@ -621,9 +630,9 @@ fun ReasoningLevelsPage(ui: ReasoningUi, onPick: (String) -> Unit, onBack: () ->
             ui.levels.forEachIndexed { i, l ->
                 // after a refusal nothing is sent: every row greyed and inert, none checked (iOS parity)
                 InsetRow(l.label, onClick = if (l.enabled) ({ onPick(l.level) }) else null, divider = i < ui.levels.lastIndex,
-                    titleColor = if (l.enabled) TeemoonColors.label else TeemoonColors.tertiaryLabel,
+                    titleColor = if (l.enabled) TeemoonColors.label else TeemoonColors.secondaryLabel,
                     modifier = Modifier.testTag("reasoning.level.${l.level}").semantics { if (!l.enabled) disabled() },
-                    trailing = { if (l.picked) Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.tint, modifier = Modifier.size(20.dp)) })
+                    trailing = { if (l.picked) Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.label, modifier = Modifier.size(20.dp)) })
             }
         }
         // the refusal, when there is one, its own paragraph first; the page scrolls, so neither is ever cut

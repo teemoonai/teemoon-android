@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/NRASService.swift @ ee5d1b51 (the service; NrasVerification is its own file)
+// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.0; the service; NrasVerification is its own file)
 //
 // Verifies the GPU attestation evidence (`nvidia_payload`) from a near.ai
 // model attestation against NVIDIA's Remote Attestation Service (NRAS) —
@@ -16,7 +16,7 @@
 //
 // Fail-closed: unreachable NRAS, malformed payload/response, nonce
 // mismatch, or a false verdict all yield a non-verified outcome (never
-// silently green). near-gate-nvidia-tls-split (the maintainer 2026-11-06, iOS ee5d1b51):
+// silently green). near-gate-nvidia-tls-split (the maintainer 2026-11-06, iOS):
 // only an outage (NRAS or its keys unreachable, a signing key still unknown
 // after one refetch) or teemoon's own fault (no recorded nonce) is soft; a
 // malformed GPU evidence blob and an unrecognised NVIDIA answer are evidence.

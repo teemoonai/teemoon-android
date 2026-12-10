@@ -1,13 +1,14 @@
-// ports: teemoon/Providers/Provider.swift @ v1.0.4
-// ports: teemoon/Providers/Provider+Presets.swift @ v1.0.5 (the four presets + presets array; Fireworks leads with kimi-k3)
-// ports: teemoon/Providers/WhereLocality.swift @ v1.0.4 (isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
-// ports: teemoon/Providers/Provider+Presets.swift @ v1.0.4 (inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
-// ports: teemoon/Providers/Provider+Presets.swift @ v1.0.4 (the grok and openrouter fallback models; matchingPreset by match key)
+// ports: teemoon/Providers/Provider.swift (iOS v1.2.0)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; the four presets + presets array; Fireworks leads with kimi-k3)
+// ports: teemoon/Providers/WhereLocality.swift (iOS v1.2.0; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; the grok and openrouter fallback models; matchingPreset by match key)
 package ai.teemoon.providers
 
 import kotlinx.serialization.Serializable
 import java.util.UUID
 import java.net.URI
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * A configured place + model. Disk persistence is ConfigStore; this is what the
@@ -42,7 +43,7 @@ data class Provider(
     val modelCapabilities: ModelCapabilities? = null,
 ) {
     /**
-     * The same setup running [modelID]. A MOVE drops [modelCapabilities] (Provider.model's didSet, iOS 9e47a63): they
+     * The same setup running [modelID]. A MOVE drops [modelCapabilities] (Provider.model's didSet, iOS): they
      * describe the model, and carried across they were written into the NEW model's row on disk
      * (ProviderConfigProjection speaks for the active row) — a vision model's bit landing on a text one. Null means
      * "unknown"; the app refills it from the new model's own row (ConfigStore.capabilities). Every model change goes
@@ -211,8 +212,8 @@ data class Provider(
             // routing, not the hardware.) Claiming either capability here would
             // still be an overclaim.
             // isNearAI, not `endpoint.contains("near.ai")` — that was true for api.linear.ai and near.ai.evil.com,
-            // and handed them both capabilities (iOS daf3486, "one near.ai host rule").
-            // UNKNOWN too (an own-fleet guess before the tier list is seen, iOS cdcae74b): not knowing the tier must not
+            // and handed them both capabilities (iOS, "one near.ai host rule").
+            // UNKNOWN too (an own-fleet guess before the tier list is seen, iOS): not knowing the tier must not
             // send plain TLS without asking. The attested path proves it or degrades and the gate asks. What the screens
             // CLAIM is [claimsEndToEndEncryption], not this.
             if (isNearAI && NearAIModelCatalog.confidentiality(model).let {
@@ -227,7 +228,7 @@ data class Provider(
         }
 
     /**
-     * Whether a screen may say "end-to-end encrypted" / show the e2ee tag (iOS cdcae74b). Stricter than [capabilities]:
+     * Whether a screen may say "end-to-end encrypted" / show the e2ee tag (iOS). Stricter than [capabilities]:
      * a near.ai id is claimed only once its tier says own fleet.
      */
     val claimsEndToEndEncryption: Boolean
@@ -257,7 +258,7 @@ data class Provider(
          */
         fun presetMatchKey(endpoint: String): String {
             // Trailing slashes come off FIRST: ".../chat/completions/" has to lose the suffix too, or one spelling of
-            // a preset stops matching itself (iOS daf3486).
+            // a preset stops matching itself (iOS).
             var s = endpoint.trim().lowercase().trimEnd('/')
             if (s.endsWith("/chat/completions")) s = s.removeSuffix("/chat/completions")
             return s.trimEnd('/')
@@ -269,8 +270,20 @@ data class Provider(
          */
         fun isNearAIHost(host: String?): Boolean = EndpointModelCatalog.Source.resolve(host) == EndpointModelCatalog.Source.NEAR_AI
 
-        fun hostOf(endpoint: String): String =
-            endpoint.substringAfter("://").substringBefore('/').substringBefore(':')
+        /**
+         * THE HOST OKHTTP WILL CONNECT TO, read by OkHttp's own parser — never cut out of the string. The string cut
+         * read a userinfo prefix ("near.ai:443@" before the real host) as near.ai while the request went to the real
+         * host, a query or fragment ending ".near.ai" as a near.ai subdomain, and "localhost:80@" before a public host
+         * as loopback, so a saved crafted address collected near.ai's attestation, E2EE and caption or the private-host
+         * cleartext pass (audit 1.2.0 area 2). iOS reads `URL(string:).host`, which never had this hole. Lowercased, IPv6 without
+         * brackets. "" when OkHttp cannot parse it (no http/https scheme, a bad host): an address that cannot be sent
+         * is neither near.ai nor private. Every host classification (isNearAI, isSelfHosted, the Where surfaces, the
+         * near.ai directory, the healers) reads [parsedHost] — the one host the request will reach.
+         */
+        fun hostOf(endpoint: String): String = parsedHost(endpoint).orEmpty()
+
+        /** [hostOf] as nullable: null when OkHttp cannot parse [url]. */
+        fun parsedHost(url: String?): String? = url?.trim()?.toHttpUrlOrNull()?.host?.takeIf { it.isNotEmpty() }
 
         /**
          * Private-network hosts: loopback, RFC-1918 ranges, link-local, the
@@ -345,7 +358,7 @@ data class Provider(
             name = "Fireworks",
             endpoint = "https://api.fireworks.ai/inference/v1/chat/completions",
             // kimi-k2p6 left serverless 2026-10-15; k3 is its successor and the OpenRouter preset already leads with it
-            // (iOS 54617ce).
+            // (iOS).
             model = "accounts/fireworks/models/kimi-k3",
             supportsModelBrowsing = true,
         )
@@ -362,7 +375,7 @@ data class Provider(
             id = "A0000000-0000-0000-0000-000000000006",
             name = "NVIDIA",
             endpoint = "https://integrate.api.nvidia.com/v1/chat/completions",
-            // nemotron-3-super 404s on NVIDIA; the maintainer picked lightning (iOS ffcfc00). Saved setups move at launch
+            // nemotron-3-super 404s on NVIDIA; the maintainer picked lightning (iOS). Saved setups move at launch
             // (ProviderHealing.fireworksRetirements).
             model = "nvidia/nemotron-3.5-lightning-30b-a3b",
             supportsModelBrowsing = true,

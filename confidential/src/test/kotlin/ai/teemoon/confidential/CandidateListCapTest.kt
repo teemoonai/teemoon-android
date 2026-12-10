@@ -1,11 +1,11 @@
-// ports: teemoonTests/CandidateListFetchTests.swift @ 01a337a4 (1.1.1 audit integ read item 1: theRequestIsCancelledAtTheCap, theRequestIsCancelledWithItsCaller, the request bytes (loopback socket in place of the stub))
-// ports: teemoonTests/CandidateListFetchTests.swift @ 86c7c6ce (1.1.1 audit A11: the entry cap, anOversizeListIsAListThatDidNotLoad; read of 5e36628e: theCapStopsTheDownload; the
+// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.0; 1.1.1 audit integ read item 1: theRequestIsCancelledAtTheCap, theRequestIsCancelledWithItsCaller, the request bytes (loopback socket in place of the stub))
+// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.0; 1.1.1 audit A11: the entry cap, anOversizeListIsAListThatDidNotLoad; read of 164ef35a: theCapStopsTheDownload; the
 //        planted-bytes seam's limit check). iOS serves the chunks through a URLProtocol; here a loopback socket does, to a plain
 //        OkHttpClient (the cleartext gate is the app's client's; this test reads the cap, not the gate).
 //
-// Audit read of 86c7c6ce: the cap must stop the download, not judge it after the whole body arrived.
+// Audit read of 6c23e9bf: the cap must stop the download, not judge it after the whole body arrived.
 //
-// 1.1.1 audit integ read, items 1 and 4 (iOS teemoonTests/CandidateListFetchTests.swift @ 01a337a4: theRequestIsCancelledAtTheCap,
+// 1.1.1 audit integ read, items 1 and 4 (iOS teemoonTests/CandidateListFetchTests.swift (iOS v1.2.0): theRequestIsCancelledAtTheCap,
 // theRequestIsCancelledWithItsCaller, theCapStopsTheDownload through the client's own limit): the key-bearing list request is
 // cancelled at the 15 s cap and with its caller, and the streaming cap is chosen by capability, not by which client object it is.
 package ai.teemoon.confidential
@@ -91,7 +91,7 @@ class CandidateListCapTest {
 
     private fun listing(entries: Int) = """{"model_attestations":[${(0 until entries).joinToString(",") { """{"signing_public_key":"ab"}""" }}]}""".toByteArray()
 
-    /** CandidateListFetchTests.anOversizeListIsAListThatDidNotLoad @ 86c7c6ce, the entry-count half: more than MAX_LISTED_ENCLAVES is a list that did not load, final on the first answer. */
+    /** CandidateListFetchTests.anOversizeListIsAListThatDidNotLoad (iOS v1.2.0), the entry-count half: more than MAX_LISTED_ENCLAVES is a list that did not load, final on the first answer. */
     @Test fun moreThanTheEntryCapIsAListThatDidNotLoad() {
         var requests = 0
         val many = runBlocking { AttestationService.fetchCandidateList("https://cloud-api.near.ai/v1", "m", "k") { _, _ -> requests++; 200 to listing(AttestationService.MAX_LISTED_ENCLAVES + 1) } }

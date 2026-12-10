@@ -4,6 +4,11 @@ package ai.teemoon.app
 // In-process Compose UI test: each state launches MainActivity with the UiTestSeeding extras (keys from the files
 // tools/parity_capture_compose.sh pushes), drives the screens by semantics, and writes full-screen shots to the
 // app's external files dir. Seconds per state, no uiautomator tree dumps, nothing typed on screen but the prompts.
+//
+// Real keys need the live argument (2026-12-02, docs/CI.md "Real keys"): the keyed states (c–g) skip unless the runner
+// passes `-e teemoon_live true` (parity_capture_compose.sh under TEEMOON_LIVE=1), and the Brave states — c_keyed's
+// grounding, f_brave's Brave Answers — also need `-e teemoon_live_brave true` (the script's --brave). Without it c_keyed
+// runs with search off. Every launch that does not seed grounding passes seed_no_brave_key.
 
 import android.content.Intent
 import android.graphics.Bitmap
@@ -19,6 +24,7 @@ import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import androidx.compose.ui.semantics.getOrNull
@@ -30,7 +36,6 @@ import java.io.File
 import java.io.FileOutputStream
 import ai.teemoon.providers.Provider
 import ai.teemoon.providers.WhereProviderPresentation
-import android.accessibilityservice.AccessibilityService
 import android.util.Log
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -48,15 +53,23 @@ private val NEAR_AI_ROW = WhereProviderPresentation.modelLabel(Provider.nearAI)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ParityCaptureTest {
     @get:Rule val compose = emptyComposeRule()
+    /** The states are walked with system back between them: the AVD only (StayInApp; the capture script runs on it). */
+    @org.junit.Before fun onlyOnTheEmulator() = assumeEmulator("system back walks between the captured states")
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val ctx = inst.targetContext
     private val out = File(ctx.getExternalFilesDir(null), "parity").apply { mkdirs() }
     private val local = "http://10.0.2.2:8765/v1"
 
+    private val live = InstrumentationRegistry.getArguments().getString("teemoon_live") == "true"
+    private val liveBrave = live && InstrumentationRegistry.getArguments().getString("teemoon_live_brave") == "true"
+    private fun requireLive() = assumeTrue("a keyed state sends with real keys: run with TEEMOON_LIVE=1 tools/parity_capture_compose.sh (-e teemoon_live true)", live)
+    private fun requireLiveBrave() = assumeTrue("a Brave state spends real money: TEEMOON_LIVE=1 tools/parity_capture_compose.sh --brave (-e teemoon_live_brave true)", liveBrave)
+
     private fun launch(vararg extras: Pair<String, Any>): ActivityScenario<MainActivity> {
         val intent = Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(UiTestSeeding.EXTRA_FLAG, true)
+            if (extras.none { it.first == UiTestSeeding.EXTRA_GROUNDING }) putExtra(UiTestSeeding.EXTRA_NO_BRAVE_KEY, true)
             extras.forEach { (k, v) -> when (v) { is String -> putExtra(k, v); is Boolean -> putExtra(k, v); else -> error(k) } }
         }
         val scenario = ActivityScenario.launch<MainActivity>(intent)
@@ -109,7 +122,7 @@ class ParityCaptureTest {
         wait(label); compose.onAllNodes(hasText(label) or hasContentDescription(label))[index].performClick(); compose.waitForIdle(); Thread.sleep(settle)
     }
     private fun tapTag(tag: String, settle: Long = 700) { waitTag(tag); compose.onAllNodesWithTag(tag)[0].performClick(); compose.waitForIdle(); Thread.sleep(settle) }
-    private fun back() { inst.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(900) }
+    private fun back() { systemBack(); Thread.sleep(900) }
     /** iOS's `app.swipeUp()`: drag the sheet to its large detent. */
     private fun expand() { compose.onRoot().performTouchInput { swipe(Offset(width * 0.5f, height * 0.6f), Offset(width * 0.5f, height * 0.12f), 300) }; Thread.sleep(1_000) }
     /** Cancels the add/edit form and waits for its sheet to be gone — its keyboard leaves with it and the where sheet re-lays out. */
@@ -144,11 +157,12 @@ class ParityCaptureTest {
 
     /** State B — the home server + near.ai keyed + the Brave grounding key (mirrors test1 + test2). */
     @Test fun c_keyed() {
-        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to local, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model",
-               UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_GROUNDING to true).use {
+        requireLive()
+        val seeds = arrayOf<Pair<String, Any>>(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to local, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_PRESETS to "nearai")
+        launch(*(if (liveBrave) seeds + (UiTestSeeding.EXTRA_GROUNDING to true) else seeds)).use {
             // near.ai first, so the list holds its own thread only
             tap("chats"); tap("new chat"); whereChip(); expand(); tap(NEAR_AI_ROW); wait("end-to-end encrypted", 180_000); shot("chat_near_verified")
-            tap("end-to-end encrypted"); shot("trust_everyday"); tap("expert"); shot("trust_proof"); expand(); shot("trust_proof_2"); back()
+            tapTag("chat.titleBlock"); shot("trust_everyday");   // not the caption text: the pill composes it twice, places one tap("expert"); shot("trust_proof"); expand(); shot("trust_proof_2"); back()
             whereChip(); shot("where_all_keyed"); expand(); tap("browse near.ai"); Thread.sleep(6_000); shot("model_browser_near"); tap("cancel"); tap("close")
             send("name three moons of jupiter.", waitReply = true); shot("chat_near_reply")
             // the sources sheet, when the reply was grounded (GroundingSourcesView) — paired with iOS's sources_sheet
@@ -159,15 +173,17 @@ class ParityCaptureTest {
         }
     }
 
-    @Test fun d_grok() { launch(UiTestSeeding.EXTRA_PRESETS to "grok").use { whereChip(); expand(); tap("browse grok"); Thread.sleep(6_000); shot("browse_grok"); tap("cancel"); tap("close") } }
-    @Test fun e_fireworks() { launch(UiTestSeeding.EXTRA_PRESETS to "fireworks").use { whereChip(); expand(); tap("browse fireworks"); Thread.sleep(6_000); shot("browse_fireworks"); tap("cancel"); tap("close") } }
+    @Test fun d_grok() { requireLive(); launch(UiTestSeeding.EXTRA_PRESETS to "grok").use { whereChip(); expand(); tap("browse grok"); Thread.sleep(6_000); shot("browse_grok"); tap("cancel"); tap("close") } }
+    @Test fun e_fireworks() { requireLive(); launch(UiTestSeeding.EXTRA_PRESETS to "fireworks").use { whereChip(); expand(); tap("browse fireworks"); Thread.sleep(6_000); shot("browse_fireworks"); tap("cancel"); tap("close") } }
     @Test fun f_brave() {
+        requireLive(); requireLiveBrave()
         launch(UiTestSeeding.EXTRA_PRESETS to "braveanswers,nearai,grok,fireworks", UiTestSeeding.EXTRA_GROUNDING to true).use {
             shot("chat_brave"); tap("settings"); tap("search"); shot("search_settings_builtin", expect = "web search"); back(); tap("close")
             whereChip(); tap("cloud"); shot("where_cloud_allkeys"); tap("all"); tap("close")
         }
     }
     @Test fun g_gate() {
+        requireLive()
         launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "degraded").use {
             shot("chat_degraded"); send("hello", waitReply = false); if (exists("send without encryption")) { shot("send_gate"); tap("don't send") }
         }

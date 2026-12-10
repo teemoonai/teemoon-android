@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ports: tools/test_self_verify_script.py @ c9498d5 (iOS), unchanged but for this line — it runs the KOTLIN generator's script
+# ports: tools/test_self_verify_script.py (iOS v1.2.0; iOS), unchanged but for this line — it runs the KOTLIN generator's script
 #        through tools/render_self_verify.py:   python3 tools/test_self_verify_script.py
 """The self-verify script, RUN — not read.
 

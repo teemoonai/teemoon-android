@@ -89,7 +89,7 @@ class LiteRTTransportTest {
             val out = transport(cache(Factory { ScriptedEngine(pieces) })).runTurn(listOf(msg("user", "q")), false, emptyList()) { partials += it }
             assertTrue("no thinking in $partials", partials.none { it.contains("weighing") || it.contains("think") || it.contains("channel") })
             assertEquals("Sunny today.", partials.last().trim())
-            // The channel thought is discarded, never reasoning (iOS a6ce6e8); a `<think>` block parses as before.
+            // The channel thought is discarded, never reasoning (iOS); a `<think>` block parses as before.
             if (pieces.joinToString("").contains("<|channel>")) assertTrue(out.reasoning.isEmpty())
             else assertTrue(out.reasoning.contains("weighing it"))
         }
@@ -109,7 +109,7 @@ class LiteRTTransportTest {
             val out = transport(cache(Factory { ScriptedEngine(pieces) })).runTurn(listOf(msg("user", "q")), false, emptyList()) { partials += it }
             assertTrue("markup on screen: $partials", partials.none { it.contains("<") || it.contains("channel") || it.contains("think") || it.contains("weighing") })
             assertEquals("Sunny today.", partials.last().trim())
-            // The channel thought is discarded, never reasoning (iOS a6ce6e8); a `<think>` block parses as before.
+            // The channel thought is discarded, never reasoning (iOS); a `<think>` block parses as before.
             if (pieces.joinToString("").contains("<|channel>")) assertTrue(out.reasoning.isEmpty())
             else assertTrue(out.reasoning.contains("weighing it"))
         }
@@ -144,7 +144,7 @@ class LiteRTTransportTest {
         assertEquals("the engine must not run the call a second time", 0, out.toolCalls.size)
         assertEquals(1, out.report.executedToolCalls.size); assertEquals("web_search", out.report.executedToolCalls.single().name)
         assertEquals("1", out.report.requestHeaders?.get("tools-offered"))
-        // The card shows the tool the runtime was given, one per tools-offered (iOS ca3d155).
+        // The card shows the tool the runtime was given, one per tools-offered (iOS).
         val shown = kotlinx.serialization.json.Json.parseToJsonElement(out.report.requestBodyJson!!) as kotlinx.serialization.json.JsonObject
         assertEquals(1, (shown["tools"] as kotlinx.serialization.json.JsonArray).size)
         val plain = transport(cache(Factory { ScriptedEngine(listOf("x")) })).runTurn(listOf(msg("user", "q")), false, emptyList()) {}
@@ -302,7 +302,7 @@ class LiteRTTransportTest {
         assertTrue(engine.closed)
     }
 
-    /** iOS fc09a91: deleting a chat drops every kept conversation at once; the engine and its weights stay resident. */
+    /** iOS: deleting a chat drops every kept conversation at once; the engine and its weights stay resident. */
     @Test fun deletingAChatDropsTheKeptConversationsButKeepsTheEngine() = runTest {
         val engine = ScriptedEngine(listOf("hi")); val c = cache(Factory { engine })
         c.engine("/m.litertlm", 8192, 2400, 512)

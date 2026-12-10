@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/NearAIModelCatalog.swift @ 94488f2 (+ tierListSeen @ ea19232)
+// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.2.0; + tierListSeen (iOS v1.2.0))
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName
@@ -39,7 +39,7 @@ object NearAIModelCatalog {
         /** Passthrough to an upstream API — no enclave. */
         PROXIED("proxied"),
         /**
-         * No id rule names it and the catalogue has not said (iOS 9862a35, audit gardener #7). Claims nothing, and is
+         * No id rule names it and the catalogue has not said (iOS, audit gardener #7). Claims nothing, and is
          * never "ordinary": a missing direct host degrades the session. The label is pending the maintainer's review.
          */
         UNKNOWN("not yet confirmed");
@@ -65,7 +65,7 @@ object NearAIModelCatalog {
     private val tierLock = Any()
 
     /**
-     * Whether near.ai's tier list (saved or live) has been recorded since launch (iOS ea19232). Not cleared by
+     * Whether near.ai's tier list (saved or live) has been recorded since launch (iOS). Not cleared by
      * [resetTierCache], so a suite resetting the process-wide cache cannot flip another suite's answers; a test chooses
      * with [tierListSeenOverride].
      */
@@ -132,7 +132,7 @@ object NearAIModelCatalog {
         if (byID == Confidentiality.PROXIED) return Confidentiality.PROXIED
         val cached = synchronized(tierLock) { tierCache[id.lowercase()] }
         if (cached != null) return cached
-        // Before near.ai's tier list has been seen once, no guess claims own fleet (iOS ea19232): a fresh install, a first
+        // Before near.ai's tier list has been seen once, no guess claims own fleet (iOS): a fresh install, a first
         // setup before /v1/models answers, or cleared storage read z-ai/, qwen/, gemma… ids as "end-to-end encrypted" for
         // an id near.ai had not vouched for. UNKNOWN claims nothing, and a missing direct host degrades.
         if (byID == Confidentiality.TEE_OWN && !tierListSeen) return Confidentiality.UNKNOWN
@@ -186,7 +186,7 @@ object NearAIModelCatalog {
         if (l.startsWith("x-ai/") || l.startsWith("deepseek/") || l.startsWith("typesafe/")) return Confidentiality.PROXIED
         // Own fleet only by a namespace near.ai hosts itself. Anything else waits for the catalogue's owned_by: guessing
         // own fleet put an "end-to-end encrypted" tag, and the attestation and E2EE capabilities, on unseen ids until
-        // the live tiers arrived (iOS 9862a35, audit gardener #7).
+        // the live tiers arrived (iOS, audit gardener #7).
         if (OWN_FLEET_NAMESPACES.any { l.startsWith(it) }) return Confidentiality.TEE_OWN
         return Confidentiality.UNKNOWN
     }

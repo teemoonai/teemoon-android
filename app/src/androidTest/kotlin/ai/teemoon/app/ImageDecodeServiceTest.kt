@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// IMAGES.md §2/§6 (iOS b2c2ea2) and the maintainer's requirement of 2026-10-25 — a malformed image must never get code execution
+// IMAGES.md §2/§6 (iOS) and the maintainer's requirement of 2026-10-25 — a malformed image must never get code execution
 // in, or crash, the app: the decoder is an isolated process, and its death is a placeholder here.
 
 import ai.teemoon.app.imaging.ImageDecodeFrame

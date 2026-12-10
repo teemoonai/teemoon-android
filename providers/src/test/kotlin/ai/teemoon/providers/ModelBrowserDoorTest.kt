@@ -1,4 +1,4 @@
-// ports: teemoonTests/WherePresentationTests.swift @ v1.0.4 (ModelBrowserDoorTests, iOS a0276dd); the store is injected
+// ports: teemoonTests/WherePresentationTests.swift (iOS v1.2.0; ModelBrowserDoorTests, iOS); the store is injected
 //        here rather than reached for as a singleton, so the encrypted-picker case drives a real one.
 package ai.teemoon.providers
 

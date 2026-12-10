@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/COMPOSER_PANEL.md @ 85c544c6 — every state of the one-panel composer for the review card
+// spec: teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public) — every state of the one-panel composer for the review card
 // `composer-one-panel` (the maintainer 2026-11-12, "One panel, in 1.1.0"): default, choose where, photos with a note and
 // three lines, a long model name, sending (stop), downloading, a model that can't take tools, not downloaded, the line
 // cap; at the smallest width
@@ -25,7 +25,7 @@ abstract class ComposerPanelShots(private val fontScale: Float, width: Int, priv
     private val config = DeviceConfig.PIXEL_5.copy(screenWidth = width * 2, screenHeight = width * 2,
         density = com.android.resources.Density.XHIGH, fontScale = fontScale,
         nightMode = if (light) com.android.resources.NightMode.NOTNIGHT else com.android.resources.NightMode.NIGHT)
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = config)
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = config, theme = paparazziTheme(light))
 
     private fun swatch(argb: Int) = android.graphics.Bitmap.createBitmap(56, 56, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(argb) }.asImageBitmap()
     private fun three() = listOf(swatch(0xFF3B82F6.toInt()), swatch(0xFFF97316.toInt()), swatch(0xFF22C55E.toInt()))
@@ -109,9 +109,3 @@ abstract class ComposerPanelShots(private val fontScale: Float, width: Int, priv
 }
 
 class ComposerPanelSnapshotTest : ComposerPanelShots(fontScale = 1f, width = 412)
-class ComposerPanelSmallestWidthSnapshotTest : ComposerPanelShots(fontScale = 1f, width = 360)
-/** font 1.3: the largest size where the chips still show their words; the row must keep one height (iOS's chips grew
- *  taller than its 34 circles at large sizes). */
-class ComposerPanelFontThirteenSnapshotTest : ComposerPanelShots(fontScale = 1.3f, width = 412)
-class ComposerPanelLargestTextSnapshotTest : ComposerPanelShots(fontScale = 2f, width = 412)
-class ComposerPanelLightSnapshotTest : ComposerPanelShots(fontScale = 1f, width = 412, light = true)

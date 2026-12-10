@@ -1,4 +1,4 @@
-// ports: teemoonTests/EndpointDirectoryTests.swift @ v1.0.4 (incl. the host-rule and
+// ports: teemoonTests/EndpointDirectoryTests.swift (iOS v1.2.0; incl. the host-rule and
 //        failure-remembered suites; the URLProtocol stub is a fetch lambda here)
 package ai.teemoon.providers
 

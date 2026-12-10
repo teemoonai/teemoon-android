@@ -117,4 +117,10 @@ class TurnsInFlight {
     fun began() { count += 1 }
     /** True when this was the last turn in flight. */
     fun ended(): Boolean { count = (count - 1).coerceAtLeast(0); return count == 0 }
+    /**
+     * A chat's title request, which follows its reply (fix/120-bg-title): it counts as one more turn, but only while a turn is
+     * in flight — the service is already up and stays up until the title ends. With none in flight it holds nothing (false):
+     * a service is never started for a title, and a start from the background is refused on Android 12+.
+     */
+    fun extend(): Boolean { if (count == 0) return false; count += 1; return true }
 }

@@ -148,6 +148,14 @@ class TurnService : Service() {
             runCatching { nm.notify(resultTag(threadId), RESULT_ID, result(context, icon, title, body, threadId)) }
         }
 
+        /**
+         * A title request that follows a reply keeps the service the reply started (fix/120-bg-title): iOS lost near.ai titles when
+         * the reply finished in the background and the title ran unprotected — the socket dropped (-1005 after 284 s). True when
+         * held; release only then, with [releaseTitle]. Main thread only.
+         */
+        fun holdForTitle(): Boolean = turns.extend()
+        fun releaseTitle(context: Context) = finish(context, TurnNotification.None, null)
+
         internal fun open(context: Context, threadId: String?, requestCode: Int): PendingIntent {
             val i = Intent(context, MainActivity::class.java)
                 .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

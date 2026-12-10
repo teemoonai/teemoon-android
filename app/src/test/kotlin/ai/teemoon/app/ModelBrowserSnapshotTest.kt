@@ -16,8 +16,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-class ModelBrowserSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 900, density = com.android.resources.Density.MEDIUM))
+abstract class ModelBrowserLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 900, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
     @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
     // near.ai drawn with its tier list loaded, as recorded: the flag is process-wide, and these goldens passed or failed
     // by whether an earlier suite in the same JVM had recorded tiers (as DesignSnapshotTest's did, 2026-11-01).
@@ -31,21 +31,21 @@ class ModelBrowserSnapshotTest {
     )
     /** near.ai at rest: trust is the structure — own fleet, third-party hardware, proxied — and the setup's model wears the check. */
     @Test fun browser_nearAI_byTier() {
-        paparazzi.snapshot { TeemoonTheme { Surface { ModelBrowserScreen(ModelBrowserDoor(models = rows, showsConfidentialityTags = true), onSelect = {}, onCancel = {}, selectedModel = "zai-org/GLM-5.1-FP8") } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelBrowserScreen(ModelBrowserDoor(models = rows, showsConfidentialityTags = true), onSelect = {}, onCancel = {}, selectedModel = "zai-org/GLM-5.1-FP8") } } }
     }
     /** Any sort but recommended dissolves the sections: one list, cheapest first ACROSS vendors, each row naming its vendor and tier. */
     @Test fun browser_nearAI_flatByPrice() {
-        paparazzi.snapshot { TeemoonTheme { Surface { ModelBrowserScreen(ModelBrowserDoor(models = rows, showsConfidentialityTags = true), onSelect = {}, onCancel = {},
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelBrowserScreen(ModelBrowserDoor(models = rows, showsConfidentialityTags = true), onSelect = {}, onCancel = {},
             initialQuery = ModelBrowserQuery(sort = ModelBrowserQuery.Sort.PRICE_LOW_TO_HIGH)) } } }
     }
     /** Nothing saved and the fetch failed: say so, and offer the retry (b2aeee9) — not an empty list. */
     @Test fun browser_loadFailed_offersRetry() {
         // the failed state as the loader leaves it, without racing the loader for the frame (initialLoadFailed)
-        paparazzi.snapshot { TeemoonTheme { Surface { ModelBrowserScreen(ModelBrowserDoor(), onSelect = {}, onCancel = {}, initialLoadFailed = true) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelBrowserScreen(ModelBrowserDoor(), onSelect = {}, onCancel = {}, initialLoadFailed = true) } } }
     }
     /** OpenRouter's card: who can serve the model, with the zero-data-retention badge and only the fields the list reported. */
     @Test fun detail_openRouter_providers() {
-        // ModelDetailView's preview (iOS 835d7c8): what else it costs, the reasoning efforts, the knowledge cutoff.
+        // ModelDetailView's preview (iOS): what else it costs, the reasoning efforts, the knowledge cutoff.
         val m = KnownModel("openai/gpt-5.4", "GPT-5.4", "OpenAI", "\$2.50/\$20.00", contextWindow = "1M",
             extraCosts = listOf(KnownModel.ExtraCost("cache read", perMillion = 0.25), KnownModel.ExtraCost("web search", perCall = 0.01),
                 KnownModel.ExtraCost("past 272k", perMillion = 5.0, perMillionOutput = 22.5)),
@@ -55,18 +55,20 @@ class ModelBrowserSnapshotTest {
                 latencyMilliseconds = 2085.5, throughputTokensPerSecond = 37.2, supportsImplicitCaching = true),
             ModelOffer("Azure", "azure/us", price = "\$2.50/\$20.00", contextTokens = 1_050_000, uptimePercent = 99.99, isZeroDataRetention = true),
         )
-        paparazzi.snapshot { TeemoonTheme { Surface { ModelDetailScreen(m, confidentiality = null, onCopyID = {}, onBack = {}, initialOffers = offers) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelDetailScreen(m, confidentiality = null, onCopyID = {}, onBack = {}, initialOffers = offers) } } }
     }
-    /** NVIDIA's free tier (iOS b7edacb, 96d801e): no per-token price, and the card says "free", not "no published price". */
+    /** NVIDIA's free tier (iOS): no per-token price, and the card says "free", not "no published price". */
     @Test fun detail_nvidiaFreeTier() {
         val m = KnownModel("nvidia/nemotron-3-super-120b-a12b", "nemotron-3-super-120b-a12b", "NVIDIA", "",
             modelPageURL = "https://build.nvidia.com/nvidia/nemotron-3-super-120b-a12b", isFree = true)
-        paparazzi.snapshot { TeemoonTheme { Surface { ModelDetailScreen(m, confidentiality = null, onCopyID = {}, onBack = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelDetailScreen(m, confidentiality = null, onCopyID = {}, onBack = {}) } } }
     }
     @Test fun detail_deepseek() {
         val m = KnownModel("deepseek-ai/DeepSeek-V4-Flash", "DeepSeek V4 Flash", "DeepSeek", "\$0.17/\$0.35", contextWindow = "1M", capabilities = setOf(ModelCapability.TOOLS),
             summary = "Large mixture-of-experts model, FP8-quantized, served in a TDX-confidential inference CVM.", features = listOf("tools", "reasoning", "json_mode"),
             samplingParameters = listOf("temperature", "top_p", "max_tokens", "seed"), maxOutputTokens = 32768, inputModalities = listOf("text"), huggingFaceURL = "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash")
-        paparazzi.snapshot { TeemoonTheme { Surface { ModelDetailScreen(m, confidentiality = "end-to-end encrypted", onCopyID = {}, onBack = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelDetailScreen(m, confidentiality = "end-to-end encrypted", onCopyID = {}, onBack = {}) } } }
     }
 }
+
+class ModelBrowserSnapshotTest : ModelBrowserLooks(light = false, lightScale = null)

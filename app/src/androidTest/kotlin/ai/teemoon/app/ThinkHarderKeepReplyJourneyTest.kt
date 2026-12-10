@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// iOS 14b2974 (the maintainer, 2026-10-21, "think-harder-keep-reply"), on a device: the old reply stays on screen under the
+// iOS (the maintainer, 2026-10-21, "think-harder-keep-reply"), on a device: the old reply stays on screen under the
 // "thinking harder..." chip until the new one has text, then the new one takes its place; a stop puts nothing in its
 // place and leaves the old reply. The JVM suite (ThinkHarderKeepReplyTest) pins the store; this pins what is SEEN.
 

@@ -106,12 +106,16 @@ abstract class ChatEdgesCase(widthDp: Int, private val fontScale: Float = 1f, pr
         val (title, panel) = edges
         fun changed(rows: IntRange): Int = rows.sumOf { y -> (0 until a.width).count { x -> differs(a.getRGB(x, y), b.getRGB(x, y)) } }
         val k = a.height.toDouble() / SCREEN_PX
-        val fade = Math.ceil(16 * 2 * k).toInt()   // at most 16 dp above the panel may fade
+        val above = Math.ceil(4 * 2 * k).toInt()   // text must reach the panel's top: nothing fades above it (iOS)
         // transcript right up to both edges, or the bands are empty for the wrong reason
         val line = (48 * k).toInt()
         assertTrue("reply text just under the title", changed(title until title + 3 * line) > 0)
-        assertTrue("reply text just above the panel", changed(panel - fade - 3 * line until panel - fade) > 0)
-        assertEquals("transcript pixels inside the title band / beside or under the panel", "0 / 0", "${changed(0 until title)} / ${changed(panel until a.height)}")
+        assertTrue("reply text just above the panel", changed(panel - above - 3 * line until panel - above) > 0)
+        // the panel's rows are covered whole beside and under it; from BOTTOM_BLUR_RAMP above the panel's bottom the ground eases to half
+        // over the margin (8 dp) so the text shows there (pm 2026-12-04), so the read stops where the ease starts. The host ends above the keyboard.
+        val hostBottom = a.height - if (keyboard) (KEYBOARD_DP * 2 * k).toInt() else 0
+        val easeAndMargin = Math.ceil((ComposerEdge.PANEL_BOTTOM_GAP.value + ChatGlassFade.BOTTOM_BLUR_RAMP + 2) * 2 * k).toInt()
+        assertEquals("transcript pixels inside the title band / beside or under the panel", "0 / 0", "${changed(0 until title)} / ${changed(panel until hostBottom - easeAndMargin)}")
     }
 
     /**
@@ -124,8 +128,15 @@ abstract class ChatEdgesCase(widthDp: Int, private val fontScale: Float = 1f, pr
         val ground = resting.getRGB(1, title + 4)   // the screen's background, left of the transcript
         // the middle half of the width: the round buttons at either side reach the bar's last rows
         fun inked(img: BufferedImage) = (title - 1..title).sumOf { y -> (img.width / 4 until img.width * 3 / 4).count { x -> differs(img.getRGB(x, y), ground) } }
-        assertEquals("hairline pixels on a chat with nothing under the title", 0, inked(resting))
-        assertEquals("hairline pixels on a scrolled chat", 0, inked(lifted))
+        if (dark) {
+            assertEquals("hairline pixels on a chat with nothing under the title", 0, inked(resting))
+            assertEquals("hairline pixels on a scrolled chat", 0, inked(lifted))
+        } else {
+            // Lift: the capsules' shadows fall on the band's foot at rest by design (floating objects); what must not
+            // happen is a line that comes with scrolling — the band's last rows are the same at rest and scrolled
+            val drawn = (title - 1..title).sumOf { y -> (resting.width / 4 until resting.width * 3 / 4).count { x -> differs(resting.getRGB(x, y), lifted.getRGB(x, y)) } }
+            assertEquals("pixels of the band's foot that change when the chat scrolls under it", 0, drawn)
+        }
     }
 
     private companion object { const val SCREEN_PX = 1830 }

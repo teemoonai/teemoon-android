@@ -2,7 +2,7 @@ package ai.teemoon.app
 
 // android-only: the import redesign's (f) on a device (pm 2026-10-30) — an export opened from Files ("open with") or
 // shared to teemoon starts the app, is copied to the cache while the activity holds the URI's grant, and opens the
-// import page at its confirm (iOS cdea210c): the dry run writes nothing, and nothing is imported until "import" is
+// import page at its confirm (iOS): the dry run writes nothing, and nothing is imported until "import" is
 // tapped — a shared file never writes chats on its own (pm 2026-11-01).
 // The URI comes from the app's own FileProvider with a read grant, as a file manager's would; the activity is created
 // fresh by each launch (savedInstanceState null), the path a cold start takes. The fixture is the import corpus's

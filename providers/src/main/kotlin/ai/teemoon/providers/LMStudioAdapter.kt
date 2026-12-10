@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/LMStudioAdapter.swift @ v1.0.1
+// ports: teemoon/Providers/Adapters/LMStudioAdapter.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers

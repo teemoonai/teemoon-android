@@ -1,4 +1,4 @@
-// ports: teemoonTests/PromptCachePrefixTests.swift @ 904de68 (aRequestBodyIsTheSameBytesEveryTime, sortingNeverReordersAnArray;
+// ports: teemoonTests/PromptCachePrefixTests.swift (iOS v1.2.0; aRequestBodyIsTheSameBytesEveryTime, sortingNeverReordersAnArray;
 //        sealingTakesTheSortedPlaintextAndLeavesStrings is OpenAiTransportE2EETest's, beside the E2EE fixtures)
 //
 // the maintainer, TestFlight 57: Fireworks GLM 5.3 Flash showed "cache 0%" on a chat's second send. iOS serialized the body from

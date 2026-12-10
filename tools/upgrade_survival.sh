@@ -16,7 +16,12 @@ $A install -r "$OLD" >/dev/null
 $A shell am force-stop "$PKG"
 ARM=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 $A shell "run-as $PKG sh -c 'mkdir -p files/uitest-host-keys && echo uitest-upgrade-key > files/uitest-host-keys/.FIREWORKS_API_KEY && echo $ARM > files/uitest-armed'"   # arms the launch that names it (UiTestSeeding.consumeArm)
-trap '$A shell "run-as $PKG rm -f files/uitest-armed" >/dev/null 2>&1' EXIT   # and never outlives the script
+# The phone's settings (tools/phone_settings.sh): saved to a host file before the run, put back on every exit, end-checked.
+source "$(dirname "$0")/phone_settings.sh"
+ps_begin || exit $?
+finish() { local s=$?; trap '' INT TERM HUP; $A shell "run-as $PKG rm -f files/uitest-armed" >/dev/null 2>&1; ps_end || exit 4; exit $s; }
+trap finish EXIT   # the armed flag never outlives the script
+trap 'exit 130' INT TERM HUP
 $A logcat -c
 $A shell am start -W -n "$PKG/ai.teemoon.app.MainActivity" --ez uitesting true --es uitest_arm "$ARM" --ez seed_fresh_store true \
   --es seed_local_endpoint http://127.0.0.1:9/v1 --es seed_local_model fake-model --es seed_local_name "upgrade\ box" \

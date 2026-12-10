@@ -1,13 +1,13 @@
-// ports: teemoon/Inference/LiteRTTransport.swift @ v1.0.4 — the transport over the LocalEngineFactory seam (the
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0) — the transport over the LocalEngineFactory seam (the
 //        LiteRT-LM binding itself is :ondevice's LiteRtLmEngineFactory); EngineCache.building: one build per key,
 //        shared; the engine is discarded when the turn ends, never under it
-// ports: teemoon/Inference/LiteRTTransport.swift @ afc4327 (residentServes; the vision executor only for an image turn, IMAGES.md §4b)
-// ports: teemoon/Inference/LiteRTTransport.swift @ v1.0.6 (thinking, thinkingReserveTokens, strippingInlineThought, the
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; residentServes; the vision executor only for an image turn, IMAGES.md §4b)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; thinking, thinkingReserveTokens, strippingInlineThought, the
 //        "thinking" header, wasTruncated at the cap; 7cd8c10's ThinkingConfig for Think Harder)
 //
 // On-device inference: the on-device GenerationTransport. Tool calling is wired
 // through LiteRTToolBridge; the shared GenerationEngine loop sits above.
-// history images: teemoon/Inference/LiteRTTransport.swift @ 29d48870 (IMAGES.md §4b @ 00f72739).
+// history images: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; IMAGES.md §4b (iOS v1.2.0)).
 package ai.teemoon.inference
 
 import kotlinx.coroutines.sync.withLock
@@ -81,7 +81,7 @@ class LocalEngineCache(
     }
 
     /**
-     * A deleted chat's text must not outlive it in a kept conversation (iOS fc09a91; the maintainer, 2026-10-19: "yes clear on
+     * A deleted chat's text must not outlive it in a kept conversation (iOS; the maintainer, 2026-10-19: "yes clear on
      * delete"). The kept state is per engine, not per thread, so all of it goes and the next on-device turn seeds
      * again; the engines and their weights stay loaded. Like an eviction, never under a running turn: it waits for
      * [afterTurn].
@@ -129,7 +129,7 @@ class LocalEngineCache(
         if (!fileExists(path)) throw LocalInferenceError.ModelNotDownloaded(File(path).name)
         // ONE ENGINE RESIDENT AT A TIME, evicted BEFORE the memory gate runs — otherwise the gate measures memory an
         // engine nobody is using still holds. Published before the gate, which can throw: nothing is warm at this point.
-        // Includes this key's own text-only engine when an image turn asks for vision (iOS afc4327).
+        // Includes this key's own text-only engine when an image turn asks for vision (iOS).
         synchronized(this) {
             for (other in engines.keys.toList()) { log("[litert] evicting ${File(other.path).name}${if (other == key) " (text-only; this turn has an image)" else ""} to make room"); engines.remove(other)?.let { runCatching { it.close() } } }
             publish()
@@ -160,7 +160,7 @@ class LocalEngineCache(
 
 /**
  * Whether a resident engine can run this turn: a vision engine serves text too, so only an image turn on a text-only
- * engine rebuilds. The engine decides vision at creation (iOS LiteRTTransport.residentServes @ afc4327).
+ * engine rebuilds. The engine decides vision at creation (iOS LiteRTTransport.residentServes (iOS v1.2.0)).
  */
 fun residentServes(residentVision: Boolean, wantsVision: Boolean): Boolean = residentVision || !wantsVision
 
@@ -184,7 +184,7 @@ class LiteRTTransport(
     private val headroomMB: Int = 512,
     private val maxTokens: Int = LocalDefaults.MAX_TOKENS,
     /**
-     * Think Harder: LiteRT's ThinkingConfig on (iOS 7cd8c10). Off for every other turn, as before 1.0.6. The thought is
+     * Think Harder: LiteRT's ThinkingConfig on (iOS). Off for every other turn, as before 1.0.6. The thought is
      * handled like cloud reasoning — never shown, never saved (a6ce6e8): the GPU bundle sends it in its own channel,
      * which the factory never reads; the NPU bundle writes it inline, held back while it streams and stripped below.
      */
@@ -225,7 +225,7 @@ class LiteRTTransport(
         val lastContent = messages.lastOrNull()?.get("content")
         val lastText = textOf(lastContent)
         val lastImages = imagesOf(lastContent)
-        // IMAGES.md §4b @ 00f72739: earlier turns carry their images too (ImageHistory.applyOnDevice chose them), and any
+        // IMAGES.md §4b (iOS v1.2.0): earlier turns carry their images too (ImageHistory.applyOnDevice chose them), and any
         // image in the request, the question's or an earlier one, needs the vision engine, the memory check and the mark.
         val prior = messages.dropLast(1).filter { it["role"] != "system" }
         val anyImages = lastImages.isNotEmpty() || prior.any { imagesOf(it["content"]).isNotEmpty() }
@@ -250,7 +250,7 @@ class LiteRTTransport(
         // The answer reserve was sized for an 8192 window; an NPU bundle's window is 4096, where 4800 would leave
         // the history budget negative and drop every prior turn. Reserve a third of a small window instead.
         val answerReserve = minOf(ANSWER_RESERVE_TOKENS, contextTokens / 3)
-        // a turn with images was a content array: its text and its images both seed (§4b @ 00f72739; it was dropped whole)
+        // a turn with images was a content array: its text and its images both seed (§4b (iOS v1.2.0); it was dropped whole)
         val seeded = trimmedHistory(prior, budgetTokens = contextTokens - estimatedTokens(systemMessage ?: "") - estimatedTokens(lastText) - lastImages.size * VISION_TOKENS_PER_IMAGE - answerReserve, log = log)
             .map { m -> Triple(role(m["role"] as? String), textOf(m["content"]), imagesOf(m["content"])) }
             .filter { (_, text, images) -> text.isNotEmpty() || images.isNotEmpty() }
@@ -310,7 +310,7 @@ class LiteRTTransport(
             if (shown.isNotEmpty() && firstVisibleAt == null) firstVisibleAt = Instant.now()
             if (shown != lastShown) { lastShown = shown; onPartial(shown) }
         }
-        // An inline thought is held back while it streams, so it never flashes on screen (iOS a6ce6e8).
+        // An inline thought is held back while it streams, so it never flashes on screen (iOS).
         val inlineThought = InlineThoughtFilter()
         engine.stream(spec) { text ->
             if (text.isEmpty()) return@stream
@@ -360,7 +360,7 @@ class LiteRTTransport(
         const val DEFAULT_CONTEXT_TOKENS = 8192
         /** Room for the model's own answer and the grounding payload a tool round injects; generous because the failure it prevents is a hard INVALID_ARGUMENT, seen as a one-token non-answer. */
         const val ANSWER_RESERVE_TOKENS = 4800
-        /** Room for a Think Harder thought on top of the answer cap (iOS a6ce6e8): 4800 + 2048. */
+        /** Room for a Think Harder thought on top of the answer cap (iOS): 4800 + 2048. */
         const val THINKING_RESERVE_TOKENS = 2048
 
         private val INLINE_THOUGHT = Regex("""<\|channel>thought[\s\S]*?(?:<channel\|>|$)""")
@@ -395,7 +395,7 @@ class LiteRTTransport(
             if (budgetTokens <= 0) return emptyList()
             val kept = ArrayList<Map<String, Any>>(); var used = 0
             for (message in messages.asReversed()) {
-                // an earlier turn's images count as the vision tokens they prefill (§4b @ 00f72739)
+                // an earlier turn's images count as the vision tokens they prefill (§4b (iOS v1.2.0))
                 val cost = estimatedTokens(textOf(message["content"])) + imagesOf(message["content"]).size * VISION_TOKENS_PER_IMAGE
                 if (used + cost > budgetTokens) break
                 used += cost; kept.add(0, message)
@@ -411,7 +411,7 @@ class LiteRTTransport(
         fun prettyMessages(messages: List<Map<String, Any>>): String? = runCatching { pretty.encodeToString(JsonElement.serializer(), JsonArray(messages.map { toJson(it) })) }.getOrNull()
 
         /**
-         * The card's request body (iOS ca3d155; the maintainer, 2026-10-22: Gemma's card said "tools-offered: 1" and showed no
+         * The card's request body (iOS; the maintainer, 2026-10-22: Gemma's card said "tools-offered: 1" and showed no
          * tool): the messages and the tools the model was given, in the cloud card's `tools` shape from the same mapping
          * the wire uses ([OpenAiTransport.wireTools]), keys sorted. No tools offered, no `tools` key: the body is as it
          * was. Display only — built from the list handed to the runtime this turn; nothing the model gets changes.

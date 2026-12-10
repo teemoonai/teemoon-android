@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ListPriceSnapshot.swift @ ff889422
+// ports: teemoon/Providers/ListPriceSnapshot.swift (iOS v1.2.0)
 //
 // GENERATED, and NOT BY HAND. Regenerate by re-reading the Swift table:
 //   git -C ../teemoon-ios show <sha>:teemoon/Providers/ListPriceSnapshot.swift

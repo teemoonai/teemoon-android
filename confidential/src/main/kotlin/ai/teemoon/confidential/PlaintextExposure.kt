@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/PlaintextExposure.swift @ v1.0.1
+// ports: teemoon/Confidential/PlaintextExposure.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.NearAIModelCatalog
@@ -131,7 +131,15 @@ data class PlaintextExposure(
          * answer; the outer manifest remains a fallback for older deployments
          * that inlined the engine services there.
          */
-        fun analyze(innerComposeYaml: String?, outerComposeYaml: String?): PlaintextExposure {
+        fun analyze(innerComposeYaml: String?, outerComposeYaml: String?): PlaintextExposure =
+            analyzeMemo.get(Pair(innerComposeYaml ?: "\u0000none", outerComposeYaml ?: "\u0000none")) { analyzeUncached(innerComposeYaml, outerComposeYaml) }
+
+        /** The analysis by its two texts ([TextMemo]): the snapshot asks for it on every change of the session. */
+        private val analyzeMemo = TextMemo<Pair<String, String>, PlaintextExposure>()
+        /** How many analyses ran (cache misses): the send-glide tests read it. */
+        val analyses: Int get() = analyzeMemo.computed
+
+        private fun analyzeUncached(innerComposeYaml: String?, outerComposeYaml: String?): PlaintextExposure {
             // Capability accessors live mostly in the OUTER harness (deployer,
             // watchdog, telemetry), touchers in the inner stack — so accessors are
             // the union of BOTH documents, while touchers keep inner-first
@@ -216,7 +224,7 @@ data class PlaintextExposure(
          * guess) when the structure isn't recognized.
          *
          * Production composes use YAML anchors for shared config (verified live
-         * against `prod/GLM-5.1-SGL-AWQ-TP4.yaml` @ c545c95, 2026-07-19): the
+         * against `prod/GLM-5.1-SGL-AWQ-TP4.yaml` (iOS v1.2.0), 2026-07-19): the
          * proxy's `image:` lives in an `x-vllm-proxy-common: &vllm-proxy-common`
          * block referenced via `<<: *vllm-proxy-common`, and the engine's launch
          * flags live in `x-awq-cmd: &awq-cmd` referenced via `command: *awq-cmd`.

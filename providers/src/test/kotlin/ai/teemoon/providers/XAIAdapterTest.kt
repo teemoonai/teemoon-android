@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.1 (the XAIAdapter suite)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the XAIAdapter suite)
 package ai.teemoon.providers
 
 import java.net.UnknownHostException
@@ -14,7 +14,7 @@ class XAIAdapterTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** grokIDsReadAsProducts (ProviderCatalogAdapterTests @ v1.0.4, iOS c3fb76d). */
+    /** grokIDsReadAsProducts (ProviderCatalogAdapterTests (iOS v1.2.0), iOS). */
     @Test fun grokIDsReadAsProducts() {
         assertEquals("Grok 5", XAIAdapter.displayName("grok-5"))
         assertEquals("Grok 4.6", XAIAdapter.displayName("grok-4.6"))
@@ -30,7 +30,7 @@ class XAIAdapterTest {
         assertNull(XAIAdapter.perMillion(null))
     }
 
-    /** One list fetch (iOS dfc528b): xAI's own copy read a keyless 403 as a bad key and every transport error as offline. */
+    /** One list fetch (iOS): xAI's own copy read a keyless 403 as a bad key and every transport error as offline. */
     @Test fun aKeyless403IsForbiddenAndAnUnreachableHostIsNotOffline() = runTest {
         val forbidden = XAIAdapter.listModels("https://api.x.ai/v1", "", fetch = { _, _, _ -> 403 to ByteArray(0) })
         assertEquals(EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.FORBIDDEN), forbidden)
@@ -89,7 +89,7 @@ class XAIAdapterTest {
         assertEquals("500k", rows.first().contextWindow)
     }
 
-    /** iOS c3fb76d: a row carries its `created` (the "newest" sort, and a saved list's New badge) and closed weights. */
+    /** iOS: a row carries its `created` (the "newest" sort, and a saved list's New badge) and closed weights. */
     @Test fun rowsCarryCreatedAndClosedWeights() {
         val language = json.decodeFromString(XAIAdapter.LanguageModelsResponse.serializer(), LANGUAGE_JSON)
         val models = json.decodeFromString(XAIAdapter.ModelsResponse.serializer(), MODELS_JSON)

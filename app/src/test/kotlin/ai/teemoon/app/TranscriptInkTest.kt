@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift @ v1.0.1 (anchorGeometry(): inkBelow = streamingHeight + contentSize.height - frame.maxY)
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.0; anchorGeometry(): inkBelow = streamingHeight + contentSize.height - frame.maxY)
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals

@@ -56,7 +56,7 @@ class NoTestDoubleInMainTest {
     }
 
     /**
-     * The one named exception, nearScopeOverride, is only ever SET by tests (pm 2026-11-21; its removal is on the 1.1.2 list:
+     * The one named exception, nearScopeOverride, is only ever SET by tests (pm 2026-11-21; its removal is planned, not yet in a release:
      * rebuilding every SendGateRuleTest vector's read scope from real reports). No main source in any module assigns it; the
      * declaration's own "= null" initialiser is the only allowed match.
      */

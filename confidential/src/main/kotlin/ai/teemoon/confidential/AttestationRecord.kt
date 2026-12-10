@@ -1,8 +1,16 @@
-// ports: teemoon/Confidential/ModelCandidates.swift @ 976543da (1.1.1 audit A10/A12/A13, card trust-copy-sweep-111 v4: candidatesReason reads ListedEnclaveReason)
-// ports: teemoon/Confidential/AttestationRecord.swift @ v1.0.6 (the data model, its bindings, and the
+// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; 1.1.2: preview and previewDegraded are computed, stamped when read)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: readInstanceID is the replayed boot-log id; readInstanceIDContradicted, readInstanceBroken)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: isReadInstance, a blank id never matches; candidatesReason reads ReadEnclaveReason on the read copy)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: readInstanceUnlisted)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: candidatesReason gives the read enclave's boot line on its own entry's boot-log mismatch)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: readInstanceID)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: candidatesBroken and candidatesReason read each instance once, its worst copy)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.1 audit A10/A12/A13, card trust-copy-sweep-111 v4: candidatesReason reads ListedEnclaveReason)
+// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; the data model, its bindings, and the
 //        two preview records; the fetcher is AttestationService.kt)
-//        teemoon/Confidential/ModelCandidates.swift @ bf762777 (candidatesReason's copy-card marker)
-//        teemoon/Confidential/AttestationRecord.swift @ 7814a0fd (1.1.1 C3a: modelCandidates, modelCandidatesListFailed, candidatesBroken, candidatesReason)
+//        teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; candidatesReason's copy-card marker)
+//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; 1.1.1 C3a: modelCandidates, modelCandidatesListFailed, candidatesBroken, candidatesReason)
+//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; 1.1.1 C1a/C2: gatewayTLS, gatewayBootLog, gatewayTLSBinding, gatewayEvidenceBroken)
 package ai.teemoon.confidential
 
 import java.security.MessageDigest
@@ -67,11 +75,26 @@ data class AttestationRecord(
     /** The report_data each leg's JSON advertises beside its quote; DcapService fails a quote whose own differs (S37 B2). */
     val gatewayAdvertisedReportData: String? = null,
     val modelAdvertisedReportData: String? = null,
+    /**
+     * The `model_name` string of the model attestation JSON that carried the key, verbatim: the id a v4 request names (iOS).
+     * The quote does not bind it: it is the JSON field beside the quote, checked only against the requested id, case-blind
+     * (AttestationService.fetchModelAttestation), so it proves nothing about which model holds the key beyond that check.
+     */
+    val attestedModelName: String? = null,
     val gpuAdvertisedReportData: String? = null,
     /** Every enclave near.ai listed for the model and each one's result (C3a); null when no list was read. */
     val modelCandidates: ModelCandidates.Listed? = null,
     /** The list was asked for and never came: a couldn't-check, never "verified". */
     val modelCandidatesListFailed: Boolean = false,
+    /**
+     * near.ai answered 401/403 to the gateway's attestation or the enclave list, asked with a key (1.1.2, the maintainer via pm 2026-11-26):
+     * the key is the cause, not the enclaves. [AttestationFetchFailure.KEY_REJECTED]; the session asks "fix key", never "retry".
+     */
+    val keyRejected: Boolean = false,
+    /** The gateway leg's TLS fingerprint and the key of the connection that served it (C1); null when not asked. */
+    val gatewayTLS: GatewayTLSEvidence? = null,
+    /** The gateway leg's boot event log replayed against its quote (C2); null when there was no gateway leg. */
+    val gatewayBootLog: BootLogReplay? = null,
     /** The model leg's measured compose (its info.tcb_info.app_compose), read from the attestation its quote came from (S37 B3). */
     val modelComposeManifest: String? = null,
     /** Raw docker-compose.yaml manifest the GPU node measured at boot — the model enclave's own container set. */
@@ -80,7 +103,7 @@ data class AttestationRecord(
     val modelComposePath: String? = null,
     val modelComposeCommit: String? = null,
     val modelComposeTag: String? = null,
-    /** The model node's host the report came from: the chat path is resolved for this host (iOS b3d90fac). */
+    /** The model node's host the report came from: the chat path is resolved for this host (iOS). */
     val gpuNodeHost: String? = null,
     /**
      * ISO8601 times of the newest and previous engine-layer `compose_up`, read
@@ -126,18 +149,93 @@ data class AttestationRecord(
             val qv = quoteVerification ?: return null
             val addr = signingAddress?.takeIf { it.isNotEmpty() } ?: return null
             val reportData = qv.measurements.reportData
+            // The TLS layout (C1, iOS) commits to the signer through SHA256(signer ‖ fingerprint).
+            if (gatewayTLS?.fingerprint != null) return gatewayTLSBinding == GatewayTLSBinding.Bound
             val addrBytes = addr.removePrefix("0x").hexToBytesOrNull()
             if (addrBytes == null || addrBytes.size != 20 || reportData.size < 20) return false
             return reportData.copyOfRange(0, 20).contentEquals(addrBytes)
         }
 
-    /** C3a: a listed enclave failed a check. Evidence wherever it is read. (The listed enclaves only: see [ModelCandidates].) */
-    val candidatesBroken: Boolean get() = modelCandidates?.enclaves?.any { it.result != ModelCandidates.Result.Clean } == true
+    /**
+     * The gateway's TLS key against its quote (C1). null when the leg was not asked for it, has no quote, or its quote did not
+     * verify on this device: report_data is only evidence once the quote's signature and Intel chain hold (audit LOW, iOS audit
+     * relayed by release 2026-12-09: the binding read report_data without asking). No binding is no pin, so rule 7 asks.
+     */
+    val gatewayTLSBinding: GatewayTLSBinding?
+        get() {
+            val tls = gatewayTLS ?: return null
+            val qv = quoteVerification?.takeIf { it.isVerified } ?: return null
+            return GatewayTLSBinding.check(qv.measurements.reportData, signingAddress, tls.fingerprint, tls.peerSPKI)
+        }
 
-    /** The worst listed enclave's reason. Never the read enclave's lines: the reader must learn it was another enclave (1.1.1 audit A10/A12/A13, iOS 976543da). */
+    /**
+     * C1/C2 evidence against the gateway: hard wherever it is read. Absent evidence makes no claim.
+     * (Rule 7, 1.2.0, iOS: a nil binding on a near.ai record that seals to a model key is `ConfidentialSession.gatewayUnchecked`, a soft ask, not a claim.)
+     */
+    val gatewayEvidenceBroken: Boolean
+        get() = gatewayTLSBinding is GatewayTLSBinding.Mismatch || gatewayBootLog is BootLogReplay.Mismatch
+
+    /**
+     * The read enclave's instance (its GPU node report's info.instance_id); null when the report names none. A listed entry with this
+     * instance_id is the read enclave itself (1.1.2, iOS readInstanceID): its own boot line, never "another enclave".
+     */
+    val readInstanceID: String? get() = readInstanceNames.first
+
+    /**
+     * The read report's id as its boot log replays against the report's own node quote (the `gpuIntelQuote` DCAP checks), as a listed entry's does, and its
+     * unsigned info.instance_id (1.1.2, iOS: never the unsigned field alone).
+     */
+    //
+    // ONCE PER RECORD (android-only, the send glide 2026-12-07): the replay parses the report's node quote, reads its boot log and
+    // hashes every event, and it was a computed property, so each read replayed it. The verdict, its reason and the trust snapshot
+    // read it on the main thread after every change of the session — 24 replays per snapshot of the gpu04 record, during a near.ai
+    // send's glide (SendGlideJankTest, active arm: 500-750 ms main-thread stalls). Its only inputs are [gpuNodeReport], an immutable
+    // JsonObject in a val of this immutable record, so it is the same answer every time: kept with the record (a copy is a new record
+    // and replays for itself). Not [preview]'s rule ("computed, never by lazy"): that one reads the clock; this reads nothing else.
+    private val readInstanceNames: Pair<String?, String?> by lazy {
+        val report = gpuNodeReport ?: return@lazy null to null
+        val info = report["info"] as? kotlinx.serialization.json.JsonObject
+        val quote = (report["intel_quote"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+        Rtmr3Replay.instanceID(info, quote) to named(info?.get("instance_id"))
+    }
+
+    /** A non-blank id string, else null: an empty or blank id names no one. */
+    private fun named(v: kotlinx.serialization.json.JsonElement?): String? =
+        (v as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
+    /** Whether a listed entry is the read enclave's own. An entry with no instance_id parses to "": never anyone's (1.1.2, iOS). */
+    fun isReadInstance(listedID: String): Boolean {
+        val id = readInstanceID ?: return false
+        return listedID.isNotBlank() && listedID == id
+    }
+
+    /**
+     * The SDK seals only to a listed entry that passed (nearai/inference-sdk 9cc67f72 inference.rs:1025-1038): a read enclave near.ai doesn't list is
+     * evidence, and so is a read report that names none (fail closed). No list: listFailed gates (1.1.2, iOS).
+     */
+    val readInstanceUnlisted: Boolean
+        get() {
+            val enclaves = modelCandidates?.enclaves?.takeIf { it.isNotEmpty() } ?: return false
+            val id = readInstanceID ?: return true
+            return enclaves.none { isReadInstance(it.instanceID) }
+        }
+
+    /** The read report's unsigned info.instance_id names another instance than its boot log: evidence, the boot-log line. */
+    val readInstanceIDContradicted: Boolean
+        get() { val (replayed, claimed) = readInstanceNames; return replayed != null && claimed != null && claimed != replayed }
+    /** The read enclave isn't one near.ai lists, or its report names another instance than its boot log: evidence. */
+    val readInstanceBroken: Boolean get() = readInstanceUnlisted || readInstanceIDContradicted
+
+    /** C3a: a listed enclave failed a check. Evidence wherever it is read. (The listed enclaves only: see [ModelCandidates].) */
+    val candidatesBroken: Boolean get() = ModelCandidates.instances(modelCandidates?.enclaves ?: emptyList()).any { it.result != ModelCandidates.Result.Clean }
+
+    /** The worst listed enclave's reason. Never the read enclave's lines: the reader must learn it was another enclave (1.1.1 audit A10/A12/A13, iOS). */
     val candidatesReason: String?
         get() {
-            val bad = modelCandidates?.enclaves?.firstOrNull { it.result != ModelCandidates.Result.Clean }?.result as? ModelCandidates.Result.Mismatch ?: return null
+            val worst = ModelCandidates.instances(modelCandidates?.enclaves ?: emptyList()).firstOrNull { it.result != ModelCandidates.Result.Clean } ?: return null
+            val bad = worst.result as? ModelCandidates.Result.Mismatch ?: return null
+            // The read enclave's own entry failing its boot-log replay: the read enclave's line; elsewhere the reader must learn it was another enclave
+            if (isReadInstance(worst.instanceID)) ReadEnclaveReason.entry(bad.why)?.let { return it }
             return when (bad.why) {
                 ModelCandidates.Why.KEY_DIFFERS -> ListedEnclaveReason.OTHER_KEY
                 ModelCandidates.Why.KEY_PROVIDER_DIFFERS -> ListedEnclaveReason.OTHER_KEY_SERVICE
@@ -147,7 +245,7 @@ data class AttestationRecord(
         }
 
     /**
-     * Same binding for the model node's ECDSA address against the GPU-leg quote (iOS 97b2ca9).
+     * Same binding for the model node's ECDSA address against the GPU-leg quote (iOS).
      * The report's `signing_address` JSON field alone proves nothing. Nor does an address in a quote that did not
      * verify: report_data is only as good as the quote's own signature and PCK chain, so a reply signed by that key read
      * "verified" on a forged GPU quote (1.0.6 audit INFO; the same rule as [e2eeKeyBoundToModelTEE]'s T6, and iOS's
@@ -246,6 +344,33 @@ data class AttestationRecord(
             return checked.all { it }
         }
 
+    /**
+     * The expert view's per-machine nonce rows (1.1.2, android leads): the gateway quote echoes this session's gateway nonce; null
+     * when there is no gateway quote or nonce to compare. [nonceEchoed] stays the rollup the summary reads.
+     */
+    val gatewayNonceEchoed: Boolean? get() = nonceMatches(gatewayNonce, quoteVerification)
+
+    /** The model machine's quotes (the model leg's and the GPU node's) each echo their own nonce; null when neither is checkable. */
+    val modelNonceEchoed: Boolean?
+        get() {
+            val checked = listOfNotNull(nonceMatches(modelNonce, modelQuoteVerification), nonceMatches(gpuNonce, gpuQuoteVerification))
+            return if (checked.isEmpty()) null else checked.all { it }
+        }
+
+    /**
+     * The gateway's half of [codeIdentityVerified] alone: its app_compose hashes to compose_hash, and its quote's MRCONFIGID
+     * commits to that hash. null when there is no gateway compose, hash or quote. The model machine's half is
+     * [modelNodesBootedTheirCompose]; the expert view shows each on its own machine's row.
+     */
+    val gatewayBootedItsCompose: Boolean?
+        get() {
+            val manifest = composeManifest?.takeIf { it.isNotEmpty() } ?: return null
+            if (composeHash.isEmpty()) return null
+            val qv = quoteVerification ?: return null
+            if (sha256Hex(manifest) != composeHash.lowercase()) return false
+            return QuoteChecks.mrConfigCommits(qv.measurements.mrConfigId, composeHash)
+        }
+
     /** Human-readable GPU model name derived from [gpuArch]. */
     val gpuModelName: String?
         get() = when (val arch = gpuArch?.uppercase()) {
@@ -286,6 +411,20 @@ data class AttestationRecord(
             return data
         }
 
+        /** The gateway's TLS layout (C1): SHA256(signer ‖ fingerprint), then 32 zero bytes where the nonce goes. */
+        private fun reportDataWithTLS(addressHex: String, fingerprintHex: String): ByteArray {
+            val addr = addressHex.removePrefix("0x").hexToBytesOrNull() ?: ByteArray(0)
+            val fp = fingerprintHex.hexToBytesOrNull() ?: ByteArray(0)
+            return java.security.MessageDigest.getInstance("SHA-256").digest(addr + fp) + ByteArray(32)
+        }
+
+        /** The preview gateway's certificate key (SPKI SHA-256): bound in its quote, so previews pin and never ask (iOS). */
+        const val PREVIEW_GATEWAY_FINGERPRINT = "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a"
+
+        /** The preview with its gateway bound to [fingerprint] instead: a renewed certificate's record (tests, previews). */
+        internal fun previewBoundTo(fingerprint: String): AttestationRecord = preview.copy(gatewayTLS = GatewayTLSEvidence(fingerprint, fingerprint),
+            quoteVerification = mockVerification(reportDataWithTLS(PREVIEW_SIGNING_ADDRESS, fingerprint), preview.quoteVerification!!.measurements.mrConfigId))
+
         /** Report_data with a 32-byte key in the first 32 bytes. */
         private fun reportDataWithKey(key: ByteArray): ByteArray {
             val data = ByteArray(64)
@@ -297,9 +436,10 @@ data class AttestationRecord(
         private const val NEAR_AI_PRESET_ID = "A0000000-0000-0000-0000-000000000001"
 
         // MARK: - Preview records
+        // Computed, never `by lazy` (1.1.2, iOS): `fetchedAt` is the read's moment, or a fixture read once goes stale after ATTESTATION_MAX_AGE_SECONDS and every later reader sees a different verdict.
 
         /** Preview record without Ed25519 key — simulates degraded (no E2EE) state. */
-        val previewDegraded: AttestationRecord by lazy {
+        val previewDegraded: AttestationRecord get() = run {
             AttestationRecord(
                 composeHash = "3a5b9747bc6731c5de6c6d6740c3c37cc4522a935b1655e2b757d81089df31f0",
                 mrtd = "f06dfda6dce1cf904d4e2bab1dc370634cf95cefa2ceb2de2eee127c9382698090d7a4a13e14c536",
@@ -322,7 +462,7 @@ data class AttestationRecord(
             )
         }
 
-        val preview: AttestationRecord by lazy {
+        val preview: AttestationRecord get() = run {
             val e2eeKey = ByteArray(32) { 0xAB.toByte() }
             // Manifest, its hash, and the matching MRCONFIGID (0x01 ‖ hash ‖ pad),
             // computed together so the code-identity check binds in previews.
@@ -370,12 +510,13 @@ data class AttestationRecord(
                 signingAddress = PREVIEW_SIGNING_ADDRESS,
                 gpuSigningAddress = "0x614bc66ff0407dbb70b9c7ca1f5e983e4a02c921",
                 modelEd25519PubKey = e2eeKey,
-                quoteVerification = mockVerification(reportDataWithAddress(PREVIEW_SIGNING_ADDRESS), mrConfig),
+                quoteVerification = mockVerification(reportDataWithTLS(PREVIEW_SIGNING_ADDRESS, PREVIEW_GATEWAY_FINGERPRINT), mrConfig),
                 gpuQuoteVerification = null,  // GPU unreachable — shows as gray dash
                 modelQuoteVerification = mockVerification(reportDataWithKey(e2eeKey)),
                 fetchedAt = Instant.now(),
                 providerID = NEAR_AI_PRESET_ID,
                 model = "zai-org/GLM-5.1-FP8",
+                gatewayTLS = GatewayTLSEvidence(fingerprint = PREVIEW_GATEWAY_FINGERPRINT, peerSPKI = PREVIEW_GATEWAY_FINGERPRINT),
             )
         }
     }

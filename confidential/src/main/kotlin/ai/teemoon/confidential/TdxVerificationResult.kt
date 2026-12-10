@@ -1,5 +1,5 @@
-// ports: Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift @ v1.0.1 (TDXMeasurements)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift @ v1.0.1
+// ports: Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift (iOS v1.2.0; TDXMeasurements)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.2.0)
 //        (TDXVerificationResult; the parser and verifier are TdxQuote.kt)
 package ai.teemoon.confidential
 

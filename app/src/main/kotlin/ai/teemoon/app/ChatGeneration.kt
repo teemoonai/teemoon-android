@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/ChatGeneration.swift @ v1.0.4 (the per-turn state; generate()'s prologue and epilogue),
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift @ 8494cdb9,
-//        teemoon/Inference/ChatGeneration+Stream.swift @ v1.0.1 (the callback folds; the model factory is GenerationEngine's transport seam),
-//        teemoon/Inference/ChatGeneration+Transcript.swift @ 224ec87,
-//        teemoon/Inference/LastRequestDebugInfo.swift @ v1.0.1 (LastRequestDebugInfo; ToolCallRecord is in :inference)
-//        teemoon/Inference/GenerationTransport.swift @ v1.0.1 — PromptBudget lives in :inference (GenerationReport.kt)
+// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.2.0; the per-turn state; generate()'s prologue and epilogue),
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.2.0),
+//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.2.0; the callback folds; the model factory is GenerationEngine's transport seam),
+//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.2.0),
+//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.2.0; LastRequestDebugInfo; ToolCallRecord is in :inference)
+//        teemoon/Inference/GenerationTransport.swift (iOS v1.2.0) — PromptBudget lives in :inference (GenerationReport.kt)
 //
 // The generation STATE, pure. iOS keeps the stream loop in this class; here
 // the loop is GenerationEngine (so there is one loop to keep in step with the
@@ -55,14 +55,18 @@ data class LastRequestDebugInfo(
     val localStats: ai.teemoon.inference.LocalTurnStats? = null,
     /** Where the send's time went, offsets from the send: gate, headers, first token, first answer, each tool, done. See [TurnPhase.line]. */
     val phasesLine: String? = null,
-    /** The card's cache figure (TurnPhase.cacheLine); the phases line itself stays in the copied text only (iOS ef5c272). */
+    /** The card's cache figure (TurnPhase.cacheLine); the phases line itself stays in the copied text only (iOS). */
     val cacheLine: String? = null,
 ) {
     val generationTime: Double?
         get() { val total = totalDuration ?: return null; val ttft = timeToFirstToken ?: return null; return maxOf(0.0, total - ttft) }
-    /** Tokens over the window the model was actually producing: thinking plus generation, never the network wait. */
+    /**
+     * Tokens over the window the model was actually producing: thinking plus generation, never the network wait. Unknown (null,
+     * so the card leaves it out) under [MIN_SPEED_WINDOW_S]: a reply read in one gulp has a window of a few milliseconds, and
+     * "gen 0.0s · 11tok · 4114tok/s" was a speed nobody got (the maintainer's iPhone, 2026-11-30, a title request).
+     */
     val tokensPerSecond: Double?
-        get() { val tokens = outputTokens ?: return null; val window = (thinkingTime ?: 0.0) + (generationTime ?: 0.0); return if (window > 0) tokens / window else null }
+        get() { val tokens = outputTokens ?: return null; val window = (thinkingTime ?: 0.0) + (generationTime ?: 0.0); return if (window >= MIN_SPEED_WINDOW_S) tokens / window else null }
 
     /**
      * On-device turns only, the card's FIRST line: the speeds, decode first (what the reader feels — how fast the answer
@@ -87,7 +91,7 @@ data class LastRequestDebugInfo(
             generationTime?.let { "gen ${secs(it)}" }, outputTokens?.let { "${it}tok" }, firstLineTokensPerSecond?.let { String.format(Locale.US, "%.0ftok/s", it) })
             .takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-    /** The turn's reasoning level, "effort high" or "thinking on": the body that went out, or on device its header (iOS 7cd8c10). */
+    /** The turn's reasoning level, "effort high" or "thinking on": the body that went out, or on device its header (iOS). */
     val effortLevel: String? get() = ai.teemoon.inference.ReasoningEffort.sentLevel(requestBodyJson) ?: requestHeaders?.get("thinking")?.let { "thinking $it" }
 
     /** The card's row (the maintainer): the timing chain, then `effort low · cache 92%`. The copied text keeps its own lines. */
@@ -95,6 +99,15 @@ data class LastRequestDebugInfo(
         get() = listOfNotNull(timingLine, effortLevel, cacheLine).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     private fun secs(d: Double) = String.format(Locale.US, "%.1fs", d)
+
+    companion object {
+        /** The shortest generation window a speed is worked out over: below it the card prints "gen 0.0s" and no tok/s. */
+        const val MIN_SPEED_WINDOW_S = 0.1
+
+        /** The title request's row in the turn's card: "title request · 0.5s · 11tok" (its total time and its tokens; unknowns left out). */
+        fun titleRowLabel(title: LastRequestDebugInfo): String =
+            listOfNotNull("title request", title.totalDuration?.let { String.format(Locale.US, "%.1fs", it) }, title.outputTokens?.let { "${it}tok" }).joinToString(" · ")
+    }
 }
 
 class ChatGeneration {
@@ -196,7 +209,7 @@ class ChatGeneration {
      * was declined stops paying for the schema while keyless; once a key
      * exists it attaches again. Built-in grounding never attaches it.
      *
-     * ON DEVICE the model pays for the schema in prefill, so (the maintainer, 2026-10-28; iOS 8494cdb9): a key with the web chip
+     * ON DEVICE the model pays for the schema in prefill, so (the maintainer, 2026-10-28; iOS): a key with the web chip
      * off sends nothing, and keyless sends [WebSearchOfferTool], the offer trigger with `query` only. Cloud is unchanged.
      */
     fun makeGroundingTools(provider: Provider, groundingAPIKey: String?, threadID: String, localContextTokens: Int? = null, today: String? = null,
@@ -258,7 +271,7 @@ class ChatGeneration {
     private var lastPhases: List<TurnPhase> = emptyList()
 
     /**
-     * The reply-signature verdict, after the turn closed (iOS cef6ad8). Only the card of the same send takes it — the
+     * The reply-signature verdict, after the turn closed (iOS). Only the card of the same send takes it — the
      * same thread, and the same turn ([turnStartMs]); a verdict for an older send must not relabel a newer card.
      */
     @Synchronized fun applyLateVerification(verification: ResponseVerification, threadID: String, turnStartMs: Long?, nowMs: Long = System.currentTimeMillis()) {
@@ -323,7 +336,7 @@ class ChatGeneration {
          * 2026-10-19: Fireworks cached 0 → 3718 of 3847 tokens on a repeat, and 0 again when only the minute changed).
          * The minute rides on each user turn instead ([timeNote]). On device it is also what lets a kept Conversation
          * serve the next turn (ConversationReuse). What the day says is the destination's (DisclosurePolicy.dateLine,
-         * iOS 868edec6): local with the zone named once, or the UTC day — in English either way.
+         * iOS): local with the zone named once, or the UTC day — in English either way.
          */
         fun resolvePromptTemplates(prompt: String, now: ZonedDateTime = ZonedDateTime.now(),
                                    disclosure: ai.teemoon.providers.DisclosurePolicy = ai.teemoon.providers.DisclosurePolicy(ai.teemoon.providers.DisclosurePolicy.Tier.PRIVATE, now.zone)): String {

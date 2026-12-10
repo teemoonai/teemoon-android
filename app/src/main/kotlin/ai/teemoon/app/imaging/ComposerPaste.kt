@@ -1,5 +1,5 @@
 // spec: the paste rule shared with iOS (pm for the maintainer, 2026-11-07; iOS ChatComposer.imagePasteDestination), and
-// IMAGES.md §4c a data: URL as text (iOS ec43cc58) and an image item's URL is not text (iOS 1af3cd79; the maintainer
+// IMAGES.md §4c a data: URL as text (iOS) and an image item's URL is not text (iOS; the maintainer
 // 2026-11-08 both): a
 // pasted image enters the composer as a picked one does.
 package ai.teemoon.app.imaging
@@ -10,7 +10,7 @@ package ai.teemoon.app.imaging
  * decides — JPEG, PNG or GIF — never the clip's word for the type; anything else gets the unreadable note). One past the
  * room left is read, so the composer says "up to n images per message" as a pick does; the rest are never read.
  *
- * IMAGES.md §4c, an image item's URL is not text (the maintainer 2026-11-08, "behave like Messages does"; iOS 1af3cd79):
+ * IMAGES.md §4c, an image item's URL is not text (the maintainer 2026-11-08, "behave like Messages does"; iOS):
  * when the strings a paste would put in, joined as the field joins them, are once trimmed one URL (`http://`, `https://`
  * or `data:`, any case, no blank inside), every image item attaches and no string goes in — not even a text-only
  * item's URL beside it (the maintainer 2026-11-09, "operate like messages app"). Any other text beside an image (words, a URL and words, two URLs) is text, and nothing is
@@ -56,7 +56,7 @@ object ComposerPaste {
     }
 
     /**
-     * IMAGES.md §4c, a `data:` URL as text (the maintainer 2026-11-08; iOS ec43cc58): a browser can copy an image as its
+     * IMAGES.md §4c, a `data:` URL as text (the maintainer 2026-11-08; iOS): a browser can copy an image as its
      * data URL in plain text. When the text a paste would put in is, once trimmed, one `data:` URL and nothing else (no
      * blank inside, a comma after its header; scheme and type in any case), it is never text. The scheme comes back
      * lowercased for [DataUrl], whose header check is the import's own. Text with a data URL among other words stays text.

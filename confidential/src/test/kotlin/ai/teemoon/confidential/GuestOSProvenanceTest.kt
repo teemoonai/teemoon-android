@@ -1,4 +1,4 @@
-// ports: teemoonTests/GuestOSProvenanceTests.swift @ v1.0.1 (the hash→source map suite; the three
+// ports: teemoonTests/GuestOSProvenanceTests.swift (iOS v1.2.0; the hash→source map suite; the three
 //        os_image_hash wire-shape extraction tests exercise AttestationService and move with that row)
 package ai.teemoon.confidential
 

@@ -1,5 +1,5 @@
 // The motion check's rules (the maintainer 2026-11-13, "can you automate validation that the animations in general are good";
-// card motion-pass, pm/features/motion-audit.md). A transition is recorded one 16 ms frame at a time as the bounds and
+// card motion-pass, private notes). A transition is recorded one 16 ms frame at a time as the bounds and
 // opacity of each named element; these rules read that series. Pure functions over the series, so each rule is proven
 // red and green on made-up frames (MotionRulesTest) before it judges the app (MotionCheck*).
 //

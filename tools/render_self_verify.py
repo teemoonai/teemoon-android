@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ports: tools/render_self_verify.py @ c9498d5 (iOS) — the template is read from the KOTLIN generator here
+# ports: tools/render_self_verify.py (iOS v1.2.0; iOS) — the template is read from the KOTLIN generator here
 """Render the self-verify script from its Kotlin generator, without the app.
 
 `SelfVerifyScript.kt` holds the script as a Kotlin raw string (iOS: `SelfVerifyScript.swift`, a Swift raw string) with the

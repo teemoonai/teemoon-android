@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/CollateralService.swift @ v1.0.1
+// ports: teemoon/Confidential/CollateralService.swift (iOS v1.2.0)
 //
 // Fetches Intel PCS collateral for a DCAP quote and assembles the JSON
 // dcap-qvl's verify() expects — a port of the fetch recipe in
@@ -47,7 +47,7 @@ class CollateralHttpException(val status: Int, val host: String, val path: Strin
 class OkHttpCollateralHttp(private val client: OkHttpClient = TeemoonHttp.builder().callTimeout(30, TimeUnit.SECONDS).build()) : CollateralHttpClient {
     override suspend fun get(url: String): Pair<ByteArray, Map<String, String>> = withContext(Dispatchers.IO) {
         val u = URI(url)
-        // only the network is "no response"; anything else is not an outage and must not ride its soft path (iOS e406bb96)
+        // only the network is "no response"; anything else is not an outage and must not ride its soft path (iOS)
         val resp = try { client.newCall(Request.Builder().url(url).get().build()).execute() } catch (e: java.io.IOException) { throw CollateralHttpException(-1, u.host ?: url, u.path ?: "") }
         resp.use {
             if (it.code !in 200..299) throw CollateralHttpException(it.code, u.host ?: "", u.path ?: "")
@@ -68,7 +68,7 @@ sealed class CollateralException(message: String) : Exception(message) {
     class MalformedResponse(what: String) : CollateralException("malformed PCS response: $what")
     /** The quote itself can't be parsed: evidence about the quote, not an Intel outage — stays hard. */
     class QuoteUnreadable(what: String) : CollateralException("quote can't be parsed: $what")
-    /** The quote's own FMSPC or CA can't name collateral: a fault in the quote, not in Intel — hard (iOS e406bb96). */
+    /** The quote's own FMSPC or CA can't name collateral: a fault in the quote, not in Intel — hard (iOS). */
     class QuoteFieldsInvalid(what: String) : CollateralException("quote fields can't name collateral: $what")
 }
 

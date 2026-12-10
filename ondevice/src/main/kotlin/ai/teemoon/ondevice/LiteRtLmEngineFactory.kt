@@ -1,8 +1,8 @@
-// ports: teemoon/Inference/LiteRTTransport.swift @ v1.0.4 (EngineCache.engine's EngineConfig/initialize, enableExperimentalFeatures,
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; EngineCache.engine's EngineConfig/initialize, enableExperimentalFeatures,
 //        the createConversation calls, the sendMessageStream text extraction, getBenchmarkInfo) — REBUILD over
 //        com.google.ai.edge.litertlm:litertlm-android 0.18.0. Everything runtime-neutral is :inference's LiteRTTransport.
-// ports: teemoon/Inference/LiteRTTransport.swift @ v1.0.4 (constrained decoding off, set per conversation)
-// ports: teemoon/Inference/LiteRTTransport.swift @ afc4327 (EngineCache.build's load events and the 250 ms cache watch during initialize())
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; constrained decoding off, set per conversation)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; EngineCache.build's load events and the 250 ms cache watch during initialize())
 package ai.teemoon.ondevice
 
 import ai.teemoon.inference.LiteRTLiveTools
@@ -32,6 +32,7 @@ import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.ai.edge.litertlm.tool
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -57,7 +58,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * OpenCL message really meant.
  *
  * Flags carried from the Swift side: benchmark (the prefill/decode split is the whole point of comparing runtimes).
- * Constrained decoding was carried too, and is now off per conversation with iOS (6222a57) — see Handle.stream. The tool-call-streaming AND-gate that bit
+ * Constrained decoding was carried too, and is now off per conversation with iOS — see Handle.stream. The tool-call-streaming AND-gate that bit
  * the Swift wrapper does not exist in the Kotlin API: `Conversation` runs tool calls itself on both the sync and the
  * Flow path.
  *
@@ -116,7 +117,7 @@ class LiteRtLmEngineFactory(
         val full = if (requireNpu) listOf(BackendKind.NPU) else ladderOverride
             ?: if (vision) BackendLadder.visionOrder(socModel, hardware) else BackendLadder.order(socModel, hardware)
         // IMAGES.md §4b: the vision executor is created only for a turn with an image — text-only turns keep today's
-        // memory (iOS afc4327; Android loaded it on every open from 70cfc1f until 2026-10-26, pm's decision to align).
+        // memory (iOS; Android loaded it on every open from 70cfc1f until 2026-10-26, pm's decision to align).
         // Such a turn tries only the rungs that run a vision encoder, and never falls back to a text-only engine: the
         // turn would then go without its image, which a message never does.
         val ladder = if (vision) BackendLadder.visionLadder(full, requireNpu) else full
@@ -161,10 +162,12 @@ class LiteRtLmEngineFactory(
                 // runs on its own thread: we stop waiting at the deadline, and an engine that finishes after it is closed
                 // then, not left loaded beside the next rung's. Until then nothing here may close it under the load.
                 var abandonedLoad = false
+                var initialized = false
                 try {
                     val loaded = BlockingDeadline.run(probeTimeoutMs, block = { try { engine.initialize() } finally { watch.cancel() } },
-                        abandoned = { r -> runCatching { engine.close() }; log("[litert] ${label(kind)} load finished after its deadline (${if (r.isSuccess) "loaded" else "failed"}) — closed") })
+                        abandoned = { r -> runCatching { engine.close() }; log("[litert] ${label(kind)} load finished after its deadline or a stop (${if (r.isSuccess) "loaded" else "failed"}) — closed") })
                     if (loaded == null) { abandonedLoad = true; throw LocalInferenceError.LoadFailed("the ${label(kind)} backend did not answer within ${probeTimeoutMs / 1000}s") }
+                    initialized = true
                     val ok = withTimeoutOrNull(probeTimeoutMs) { probeDecodes(engine) }
                     if (ok != true) throw LocalInferenceError.LoadFailed(
                         if (ok == null) "the ${label(kind)} backend did not answer within ${probeTimeoutMs / 1000}s" else "the ${label(kind)} backend loaded but produced nothing",
@@ -174,6 +177,12 @@ class LiteRtLmEngineFactory(
                     log("[litert] engine on ${label(kind)}${if (vision) " with vision" else ""}, window $window (ready in ${System.currentTimeMillis() - started}ms)")
                     return@withContext Handle(engine, log, label(kind), speculative, reuseConversations, sees = vision,
                         contextTokens = window.takeIf { it != contextTokens })
+                } catch (c: CancellationException) {
+                    // A stop, not a refusal: no next rung, and never the NPU-unusable marker below. An engine still
+                    // initializing is BlockingDeadline's to close when its load ends; closing it here would be under the load.
+                    if (initialized) runCatching { engine.close() }
+                    log("[litert] ${label(kind)} load stopped after ${System.currentTimeMillis() - started}ms")
+                    throw c
                 } catch (t: Throwable) {
                     lastFailure = t; if (!abandonedLoad) runCatching { engine.close() }
                     // The reason matters more than the failure: this line is how the next device's story gets read.
@@ -274,7 +283,7 @@ class LiteRtLmEngineFactory(
         override suspend fun stream(spec: LocalConversationSpec, onPiece: suspend (String) -> Unit) {
             toolRuns.set(0)
             // A request with any image, the question's or an earlier one, starts its own conversation and is not kept: the
-            // reuse key is the text transcript, which an image is not part of (IMAGES.md §4b @ 00f72739).
+            // reuse key is the text transcript, which an image is not part of (IMAGES.md §4b (iOS v1.2.0)).
             val reused = reuse && ConversationReuse.reusable(spec.requestImages) && conversation != null && ConversationReuse.canReuse(kept, spec)
             kept = null
             lastConversation = if (reused) "reused (${spec.history.size} turns)" else "rebuilt"
@@ -286,7 +295,7 @@ class LiteRtLmEngineFactory(
                 val id = liveTools.newConversation()
                 val config = ConversationConfig(
                     systemInstruction = spec.systemMessage?.let { Contents.of(it) },
-                    // earlier turns go in with their images, the images first as in the question (§4b @ 00f72739)
+                    // earlier turns go in with their images, the images first as in the question (§4b (iOS v1.2.0))
                     initialMessages = spec.history.mapIndexed { i, (role, text) ->
                         val images = spec.historyImages.getOrNull(i).orEmpty().takeIf { sees && role == LocalRole.USER }.orEmpty()
                         if (images.isEmpty()) liteRtMessage(role, text)
@@ -351,7 +360,7 @@ class LiteRtLmEngineFactory(
 
         override fun benchmark(): LocalBenchmark? = lastBenchmark ?: readBenchmark()
 
-        /** A deleted chat's conversation goes: the KV with its tokens and the plaintext transcript copy (iOS fc09a91). */
+        /** A deleted chat's conversation goes: the KV with its tokens and the plaintext transcript copy (iOS). */
         override fun dropKept() { kept = null; conversation?.let { runCatching { it.close() } }; conversation = null }
 
         override fun close() { runCatching { conversation?.close() }; conversation = null; runCatching { engine.close() } }

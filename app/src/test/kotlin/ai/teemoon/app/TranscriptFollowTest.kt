@@ -1,4 +1,4 @@
-// ports: teemoonUITests/LongThreadStreamingUITests.swift @ v1.0.1 — the seven follow behaviours as pure-policy tests
+// ports: teemoonUITests/LongThreadStreamingUITests.swift (iOS v1.2.0) — the seven follow behaviours as pure-policy tests
 //        (the UI tests themselves are XCUI; the Compose transcript is driven by this policy)
 package ai.teemoon.app
 
@@ -57,5 +57,14 @@ class TranscriptFollowTest {
         val f = follow(); f.update(true); f.onDragBegan(1000.0); f.onScrolled(600.0, 900.0, true); f.update(false)
         assertTrue(f.intent() is TranscriptViewport.Hold)
         f.onDragBegan(600.0); assertEquals(TranscriptViewport.Free, f.intent())
+    }
+
+    /** iOS: a settle is extended, never shortened — a turn starting inside the last turn's end settle keeps its end. */
+    @Test fun aSettleIsExtendedNeverShortened() {
+        var t = 0.0
+        val f = TranscriptFollow { t }
+        f.update(generating = true); f.update(generating = false)    // the end's 1.0 s settle, to t = 1.0
+        t = 0.1; f.update(generating = true)                         // a turn start's 0.6 s would end it at 0.7
+        assertEquals(1.0, f.settleEndsAt, 1e-9)
     }
 }

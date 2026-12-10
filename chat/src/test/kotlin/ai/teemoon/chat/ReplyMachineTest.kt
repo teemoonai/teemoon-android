@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReplyMachineTests.swift @ f6d44c1b
+// ports: teemoonTests/ReplyMachineTests.swift (iOS v1.2.0)
 //
 // Every vector in conformance/reply-machine.json, replayed through ReplyMachine. The machine returns effects; a
 // map stands in for the store and applies them, so what is compared is what the app would persist.

@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/GenerationEngine.swift @ v1.0.4
+// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.2.0)
 //        + the provider wait of 9e090f8 (onAwaitingResponse, the headers-aware runTurn)
 package ai.teemoon.inference
 
@@ -108,7 +108,7 @@ interface StreamCallbacks {
     fun onQueriesFound(queries: List<String>) {}
     fun onToolExecutionEnded() {}
     /**
-     * True when the owner takes the reply-signature verdict AFTER the turn (iOS cef6ad8): the check then runs on the
+     * True when the owner takes the reply-signature verdict AFTER the turn (iOS): the check then runs on the
      * engine's lateScope and lands at [onVerified], and the turn's RequestResult carries no verification.
      */
     val verifiesAfterTurn: Boolean get() = false
@@ -371,7 +371,7 @@ class GenerationEngine(
             val report = turn.report
             // The last token is in. The reply-signature check sleeps 2 s before it even fetches (the TEE stores
             // signatures asynchronously), so it must not hold the turn: when the owner takes late verdicts
-            // ([StreamCallbacks.verifiesAfterTurn], iOS cef6ad8) it runs after the turn on [lateScope] and lands at
+            // ([StreamCallbacks.verifiesAfterTurn], iOS) it runs after the turn on [lateScope] and lands at
             // onVerified. Otherwise it is awaited here, as before: no poll of the debug info after generate returns.
             val doneAt = now()
             val verify = report.verify

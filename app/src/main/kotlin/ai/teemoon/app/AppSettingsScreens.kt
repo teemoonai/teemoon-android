@@ -1,6 +1,7 @@
-// ports: teemoon/Views/Settings/SettingsView.swift @ v1.0.1, ChatsSettingsView.swift @ v1.0.1, AppearanceSettingsView.swift @ v1.0.1,
-//        SearchSettingsView.swift @ v1.0.1 (SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
-//        CreditsView.swift @ v1.0.1 (the list names Android's dependencies) — REBUILD in Compose
+// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.2.0), ChatsSettingsView.swift (iOS v1.2.0), AppearanceSettingsView.swift (iOS v1.2.0),
+//        ChatsSettingsView.swift (iOS v1.2.0; the 'generate chat titles' row and footer; the maintainer via pm, 2026-11-30)
+//        SearchSettingsView.swift (iOS v1.2.0; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
+//        CreditsView.swift (iOS v1.2.0; the list names Android's dependencies) — REBUILD in Compose
 package ai.teemoon.app
 
 import androidx.compose.ui.text.font.FontWeight
@@ -8,7 +9,6 @@ import androidx.compose.ui.text.font.FontWeight
 import ai.teemoon.inference.BraveWebSearchTool
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +19,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,19 +80,19 @@ val CREDITS: List<Dependency> = listOf(
     Dependency("Bouncy Castle", "MIT", "the crypto behind e2ee and attestation", "https://www.bouncycastle.org"),
     Dependency("secp256k1-kmp", "Apache-2.0", "signature checks on attested replies", "https://github.com/ACINQ/secp256k1-kmp"),
     Dependency("dcap-qvl-android", "MIT", "intel tdx quote verification", "https://github.com/Phala-Network/dcap-qvl"),
-    Dependency("Coil", "Apache-2.0", "image loading", "https://github.com/coil-kt/coil"),
 )
 
 // MARK: - Screens
 
 // The settings screens are insetGrouped lists (iOS Form): a back pill, section footnotes, raised groups.
 @Composable private fun Header(title: String, onBack: () -> Unit) = NavBar(title, leading = { BackButton(onBack) })
-@Composable private fun Section(title: String) = SectionLabel(title)
+@Composable private fun Section(title: String, first: Boolean = false) = SectionLabel(title, first = first)
 @Composable private fun Footer(text: String) = GroupFooter(text)
 /** One nav row as its own group; rows that belong together use [Group]. */
 @Composable private fun NavRow(label: String, trailing: String? = null, onClick: () -> Unit) = InsetGroup { NavItem(label, trailing, divider = false, onClick = onClick) }
 @Composable private fun NavItem(label: String, trailing: String? = null, divider: Boolean = true, glyph: ImageVector? = null, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) =
-    InsetRow(label, onClick = onClick, chevron = true, divider = divider, leading = leading ?: glyph?.let { { Icon(it, null, tint = TeemoonColors.tint, modifier = Modifier.size(20.dp)) } },
+    // two lines, not one: at font 2.0 "places & keys" beside its "2 setups" truncated to "places & k…" (the theme sweep, 2026-11-30)
+    InsetRow(label, onClick = onClick, chevron = true, divider = divider, titleMaxLines = 2, leading = leading ?: glyph?.let { { Icon(it, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) } },
         trailing = { trailing?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) } })
 @Composable private fun Group(content: @Composable () -> Unit) = InsetGroup(content = content)
 @Composable private fun ToggleRow(label: String, on: Boolean, onSet: (Boolean) -> Unit, enabled: Boolean = true) = InsetGroup { ToggleInsetRow(label, on, onSet, enabled = enabled, divider = false) }
@@ -108,11 +107,11 @@ object SettingsCopy {
     const val PLACES_PAGE_FOOTER = "to switch model mid-chat, tap the model chip in the message box — not here."
 }
 
-/** SettingsView: you / places & keys / app. Its xmark is a plain toolbar button, so it takes the accent. */
+/** SettingsView: you / places & keys / app. Its xmark is chrome, so it is ink (chromeTint). */
 @Composable
 fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloperMode: (Boolean) -> Unit, onOpenAppearance: () -> Unit, onOpenChats: () -> Unit, onOpenSearch: () -> Unit, onOpenPlaces: () -> Unit, onOpenCredits: () -> Unit, onBack: () -> Unit) = Page(header = { NavBar("settings", leading = { CircleButton(Icons.Filled.Close, A11yLabels.CLOSE_SETTINGS, onBack) }) }, topInset = LABEL_FIRST_INSET) {
     // SettingsView is a sheet: xmark, then the groups with their glyphs.
-    Section("you")
+    Section("you", first = true)
     InsetGroup(dividerInset = 52.dp) { NavItem("appearance", leading = { PaletteGlyph() }, onClick = onOpenAppearance); NavItem("chats", leading = { BubbleGlyph() }, onClick = onOpenChats); NavItem("search", glyph = Icons.Filled.Search, divider = false, onClick = onOpenSearch) }
     Section("places & keys")
     InsetGroup(dividerInset = 52.dp) { NavItem("places & keys", trailing = placesSummary(managedCount), leading = { KeyGlyph() }, divider = false, onClick = onOpenPlaces) }
@@ -121,36 +120,51 @@ fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloper
     InsetGroup(dividerInset = 52.dp) {
         // the toggle row every switch uses (8e56151f): as tall as its siblings, the whole row its touch target; green as before
         ToggleInsetRow("developer mode", developerMode, onSetDeveloperMode, checkedTrack = TeemoonColors.verified,
-            leading = { Icon(Icons.Filled.Build, null, tint = TeemoonColors.tint, modifier = Modifier.size(20.dp)) })
+            leading = { Icon(Icons.Filled.Build, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
     }
     Gap()
     Group { NavItem("credits", divider = false, onClick = onOpenCredits) }
 }
 
-/** AppearanceSettingsView: tint, font design, width (standard design only), size. */
+/** The appearance page's words that a decision set. */
+object AppearanceCopy {
+    /** theme-strings, approved on the review page 2026-10-30 22:45Z ("mode"; the values are AppAppearanceMode.label). */
+    const val MODE = "mode"
+}
+
+/**
+ * AppearanceSettingsView: the theme grid first (the maintainer 2026-12-01, his pick "A"), then mode, then the font group: design and
+ * width as inline menus, size to its own page.
+ */
 @Composable
-fun AppearanceSettingsScreen(settings: AppSettings, onBack: () -> Unit) {
-    // AppearanceSettingsView: a "color" row to its own page, then the font group — design and width as inline
-    // menus, size to its own page — each row with its glyph. Values are read through `tick` after every write.
+fun AppearanceSettingsScreen(settings: AppSettings, onBack: () -> Unit,
+    /** Test seam: the page open at first ("mode", "size"); null, or "theme" (the grid is on appearance itself), is appearance. */
+    initialPage: String? = null) {
+    // Values are read through `tick` after every write.
     var tick by remember { mutableIntStateOf(0) }; @Suppress("UNUSED_VARIABLE") val v = tick
-    var page by remember { mutableStateOf<String?>(null) }
-    // The color and size pages are pushes INSIDE this route: system back pops them to appearance. Without this the
+    var page by remember { mutableStateOf(initialPage?.takeIf { it != "theme" }) }
+    // The mode and size pages are pushes INSIDE this route: system back pops them to appearance. Without this the
     // route's own back (MainActivity) took appearance away with them, straight to settings (the H1 journey, 2026-10-04).
     BackHandler(enabled = page != null) { page = null }
     when (page) {
-        "color" -> OptionPage("color", AppTintColor.entries.sortedBy { it.name }, settings.appTintColor, { it.name.lowercase() }, onPick = { settings.appTintColor = it; tick++ }, onBack = { page = null },
-            swatch = { TeemoonPalette.tintColor(it, TeemoonColors.palette.dark) })
+        "mode" -> OptionPage(AppearanceCopy.MODE, AppAppearanceMode.entries, settings.appAppearanceMode, { it.label }, onPick = { settings.appAppearanceMode = it; tick++ }, onBack = { page = null })
         "size" -> OptionPage("size", AppFontSize.entries, settings.appFontSize, { it.name.lowercase() }, onPick = { settings.appFontSize = it; tick++ }, onBack = { page = null })
         else -> Page(header = { Header("appearance", onBack) }) {
-                        InsetGroup(Modifier.padding(top = 8.dp), dividerInset = 52.dp) {
-                InsetRow("color", onClick = { page = "color" }, chevron = true, leading = { PaintbrushGlyph() },
-                    trailing = { Text(settings.appTintColor.name.lowercase(), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) })
+            // the theme grid (ThemeGrid.kt): every theme as its own chat in the current mode; a tap applies it. The tints
+            // retired with the theme cards: a saved one reads as its nearest theme (AppSettings.appTheme).
+            Section(ThemeCopy.THEME)
+            ThemeGrid(Themes.of(settings.appTheme), onPick = { settings.appTheme = it.id; tick++ }, modifier = Modifier.padding(top = 4.dp))
+            // mode, the theme's modifier: its row alone under the grid, no heading (WORDING GO 2026-12-01: the "mode" heading is dropped)
+            InsetGroup(Modifier.padding(top = 20.dp), dividerInset = 52.dp) {
+                // iOS: a pushed picker (.navigationLink), glyph circle.lefthalf.filled
+                InsetRow(AppearanceCopy.MODE, onClick = { page = "mode" }, chevron = true, leading = { HalfCircleGlyph(rowIconTint()) },
+                    trailing = { Text(settings.appAppearanceMode.label, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) })
             }
             Section("font")
             InsetGroup(dividerInset = 52.dp) {
                 MenuRow("design", "Aa", AppFontDesign.entries.sortedBy { it.name }, settings.appFontDesign, { it.name.lowercase() }) { settings.appFontDesign = it; tick++ }
                 MenuRow("width", "↔", AppFontWidth.entries.sortedBy { it.name }, settings.appFontWidth, { it.name.lowercase() }, enabled = settings.appFontDesign == AppFontDesign.STANDARD) { settings.appFontWidth = it; tick++ }
-                InsetRow("size", onClick = { page = "size" }, chevron = true, leading = { ResizeGlyph() },
+                InsetRow("size", onClick = { page = "size" }, chevron = true, leading = { ResizeGlyph(rowIconTint()) },
                     trailing = { Text(settings.appFontSize.name.lowercase(), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) })
             }
         }
@@ -167,8 +181,8 @@ private fun <T> MenuRow(label: String, glyph: String, options: List<T>, selected
     var open by remember { mutableStateOf(false) }
     Box {
         // AppearanceSettingsView's Labels: `textformat` reads as "Aa"; width is arrow.left.and.line.vertical.and.arrow.right.
-        InsetRow(label, onClick = if (enabled) ({ open = true }) else null, leading = { if (glyph == "↔") WidthGlyph() else Text(glyph, color = TeemoonColors.tint, style = MaterialTheme.typography.titleMedium) },
-            trailing = { Text(text(selected), style = MaterialTheme.typography.bodyLarge, color = if (enabled) TeemoonColors.secondaryLabel else TeemoonColors.tertiaryLabel); UpDownChevrons(if (enabled) TeemoonColors.secondaryLabel else TeemoonColors.tertiaryLabel) })
+        InsetRow(label, onClick = if (enabled) ({ open = true }) else null, leading = { if (glyph == "↔") WidthGlyph() else Text(glyph, color = rowIconTint(), style = MaterialTheme.typography.titleMedium) },
+            trailing = { Text(text(selected), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel); UpDownChevrons(if (enabled) TeemoonColors.secondaryLabel else TeemoonColors.tertiaryLabel) })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o -> DropdownMenuItem(text = { Text((if (o == selected) "✓ " else "   ") + text(o)) }, onClick = { open = false; onPick(o) }) }
         }
@@ -200,6 +214,7 @@ fun ChatsSettingsScreen(
     onOpenSystemPrompt: () -> Unit = {},
 ) = Page(header = { Header("chats", onBack) }) {   // the first row has no label above it: Form's ~35pt inset, not the label-first 0 (the maintainer's Pixel, 2026-11-07)
     var haptics by remember { mutableStateOf(settings.shouldPlayHaptics) }
+    var titles by remember { mutableStateOf(settings.generatedTitlesEnabled) }
     var confirm by remember { mutableStateOf(false) }
     // UI audit #10: a row with its value that opens its own screen — the whole prompt filled this screen and pushed
     // "import chats" to the bottom.
@@ -207,16 +222,18 @@ fun ChatsSettingsScreen(
     Gap()
     ToggleRow("haptics", haptics, onSet = { haptics = it; settings.shouldPlayHaptics = it })
     Gap()
-    // iOS ChatsSettingsView @ cdea210c: a row that pushes the import page, where the steps, the file and its progress are.
+    // iOS ChatsSettingsView (iOS v1.2.0): its own section under haptics, with the footer. Final wording (the maintainer via pm, 2026-11-30): TitleCopy.
+    Box(Modifier.testTag("chats.generatedTitles")) { ToggleRow(TitleCopy.SETTING, titles, onSet = { titles = it; settings.generatedTitlesEnabled = it }) }
+    Footer(TitleCopy.FOOTER)
+    Gap()
+    // iOS ChatsSettingsView (iOS v1.2.0): a row that pushes the import page, where the steps, the file and its progress are.
     Group { InsetRow(ImportCopy.PAGE_TITLE, onClick = onImport, chevron = true, modifier = Modifier.testTag("chats.import")) }
     // the footer alone: "how to export" and its sheet went with import-page-strings v5 (pm default, the maintainer approved
     // 2026-11-01) — the import page itself names the export path
     Footer(ImportCopy.FOOTER)
     Gap()
-    Group { InsetRow("delete all chats", onClick = { confirm = true }, titleColor = TeemoonColors.red) }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("are you sure?") },
-        confirmButton = { TextButton(onClick = { confirm = false; onDeleteAllChats() }) { Text("delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("cancel") } })
+    Group { InsetRow("delete all chats", onClick = { confirm = true }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
+    if (confirm) AlertFor(deleteAllChatsAlert(onDelete = { confirm = false; onDeleteAllChats() }, onCancel = { confirm = false }))
 }
 
 /** The system prompt row's words (UI audit #10, the same on iOS). */
@@ -284,7 +301,7 @@ fun SearchSettingsScreen(
     Group {
         // SearchSetupSections: the toggle carries the magnifier; the key row ends in square.on.square and eye; the key
         // is committed when the field is left (`onSubmit` / focus loss) — there is no save row.
-        if (key.isNotEmpty() && storedKey != null) ToggleInsetRow("enabled", groundingEnabled, onSetEnabled, leading = { Icon(Icons.Filled.Search, null, tint = TeemoonColors.tint, modifier = Modifier.size(20.dp)) })
+        if (key.isNotEmpty() && storedKey != null) ToggleInsetRow("enabled", groundingEnabled, onSetEnabled, leading = { Icon(Icons.Filled.Search, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
         val commit = {
             problem = onSaveKey(key)
             if (problem == null) { val k = key; scope.launch { keyCheck.commit(k) } }
@@ -336,8 +353,15 @@ internal class SearchKeyCheck(
 fun CreditsScreen(onBack: () -> Unit) = Page(header = { Header("credits", onBack) }) {
     val uri = LocalUriHandler.current
     Section("open source")
-    Group { CREDITS.forEach { d -> InsetRow(d.name, subtitle = "${d.role} · ${d.license}", onClick = { uri.openUri(d.url) }, trailing = { Text("↗", color = TeemoonColors.tint) }) } }
+    Group { CREDITS.forEach { d -> InsetRow(d.name, subtitle = "${d.role} · ${d.license}", onClick = { uri.openUri(d.url) }, trailing = { Text("↗", color = TeemoonColors.link, textDecoration = LinkUnderline) }) } }
     Footer("teemoon redistributes these. their licences travel with the app; the full texts are at the links above.")
     Section("models")
     Footer("models you download run under their publisher's own licence — gemma under the gemma terms of use, and so on. teemoon ships no model weights.")
 }
+
+/**
+ * "delete all chats"'s confirm, as data (AlertSpec): a title alone, "delete" (red) above "cancel"; outside tap or back
+ * cancels (pm 2026-12-09, match iOS: IosAlert, was Material's, whose delete wore colorScheme.error).
+ */
+internal fun deleteAllChatsAlert(onDelete: () -> Unit, onCancel: () -> Unit) =
+    AlertSpec("are you sure?", "", listOf("delete" to onDelete, "cancel" to onCancel), onDismiss = onCancel, destructive = setOf("delete"))

@@ -54,7 +54,7 @@ class LocalModelWifiOnlyTest {
         assertTrue("the resumed file verifies", s.isInstalled(model))
     }
 
-    /** Tapping a parked row re-asks (iOS 3b1c494): "download now" lifts the running job to ANY and it proceeds on mobile data. */
+    /** Tapping a parked row re-asks (iOS): "download now" lifts the running job to ANY and it proceeds on mobile data. */
     @Test fun aParkedJobAnsweredDownloadNowProceedsOnMobileData() = runTest {
         val mobile = MutableStateFlow(true); var calls = 0
         val s = LocalModelStorage(tmp.root)

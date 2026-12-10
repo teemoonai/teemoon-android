@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LiteRTToolBridge.swift @ b6598639 (the registry's close/open and its live caller: a stopped turn's tool call runs
+// ports: teemoon/Inference/LiteRTToolBridge.swift (iOS v1.2.0; the registry's close/open and its live caller: a stopped turn's tool call runs
 //        nothing, in iOS's words; a call from any conversation but the live one, the G7 residual — Android first at 5e12b83c)
 //
 // LiteRT runs the tool loop itself and calls the shim from its own thread, so a decode the user stopped can still call a
@@ -37,7 +37,7 @@ class LiteRTLiveTools {
     }
 
     companion object {
-        /** iOS's string (LiteRTToolBridge.execute @ b6598639): a result, not a throw, so the runtime's loop ends quietly. */
+        /** iOS's string (LiteRTToolBridge.execute (iOS v1.2.0)): a result, not a throw, so the runtime's loop ends quietly. */
         const val STOPPED = "[This turn was stopped. Do not search.]"
     }
 }

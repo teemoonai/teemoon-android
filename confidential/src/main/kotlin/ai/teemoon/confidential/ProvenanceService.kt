@@ -1,13 +1,13 @@
-// ports: teemoon/Confidential/ProvenanceService.swift @ v1.0.4 (the fetch service, verifyManifests,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; the fetch service, verifyManifests,
 //        fetchModelLayerManifest and the verified-digest cache; the parsers are ProvenanceParsing.kt and
 //        the value types ProvenanceTypes.kt)
-//        teemoon/Confidential/ProvenanceService.swift @ v1.0.4 (recentMisses: a clean miss is not asked again within the hour)
-// ports: teemoon/Confidential/RunningPairCheck.swift @ 9d21baba (1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
-// ports: teemoon/Confidential/ProvenanceService.swift @ v1.0.4 (fetchAndVerify asks the guessed repo, then the compose repo)
-//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift @ 8cbd15c3 (the launcher's child → index: prod,
+//        teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; recentMisses: a clean miss is not asked again within the hour)
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.0; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; fetchAndVerify asks the guessed repo, then the compose repo)
+//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS v1.2.0; the launcher's child → index: prod,
 //        latest, the newest 200 of one list; the index signed by its builder; a registry that doesn't answer is T2b);
-//        teemoon/Confidential/LauncherIndex.swift @ e03c78a5 (an in-org signer that isn't the build is worded apart),
-//        teemoon/Confidential/ProvenanceService.swift @ cf8002d5 (the registry's outage is worded as Docker Hub's)
+//        teemoon/Confidential/LauncherIndex.swift (iOS v1.2.0; an in-org signer that isn't the build is worded apart),
+//        teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; the registry's outage is worded as Docker Hub's)
 //
 // Fetches GitHub Artifact Attestations for the image digests named in an
 // attested compose manifest and verifies each with ProvenanceVerifier.
@@ -142,14 +142,14 @@ class ProvenanceService(
         /** Tags tried before any listing, in this order (the maintainer 2026-10-31: "prod/latest first"; iOS LauncherIndex.firstTags). */
         val FIRST_TAGS = listOf("prod", "latest")
 
-        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex @ 8cbd15c3). */
+        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS v1.2.0)). */
         const val BUILDER_REPOSITORY = "https://github.com/nearai/compose-manager"
         const val BUILDER_REF = "refs/heads/master"
         const val BUILDER = "$BUILDER_REPOSITORY/.github/workflows/build.yml@$BUILDER_REF"
 
         /**
          * [outcome] is the index attestation's verdict; anything not signed by [BUILDER] is refused. An in-org signer is
-         * worded apart from an out-of-org one: "outside near.ai's org" would be false for it (iOS e03c78a5).
+         * worded apart from an out-of-org one: "outside near.ai's org" would be false for it (iOS).
          */
         fun signedByItsBuilder(outcome: ImageProvenance): ImageProvenance {
             if (outcome !is ImageProvenance.Verified) return outcome
@@ -176,7 +176,9 @@ class ProvenanceService(
      * unreachable and the seam check fail open.
      */
     suspend fun fetchModelLayerManifest(path: String, commit: String, expectedSha256: String): ModelLayerFetch {
-        val url = "https://raw.githubusercontent.com/$MODEL_COMPOSE_REPO/$commit/$path"
+        // 1.1.1 audit B15 (iOS): a commit or path that could point elsewhere is a failed fetch — never a mismatch
+        if (!ComposeFiles.fetchable(commit, path)) return ModelLayerFetch.FetchFailed
+        val url = ComposeFiles.url(commit, path)
         return try {
             val r = http.get(url, emptyMap())
             if (r.status != 200) return ModelLayerFetch.FetchFailed
@@ -197,10 +199,11 @@ class ProvenanceService(
      * and a file may yet be published.
      */
     suspend fun fetchComposeFile(commit: String, file: String, budget: FetchBudget = FetchBudget()): ComposeFileFetch = withContext(io) {
+        if (!ComposeFiles.fetchable(commit, file)) return@withContext ComposeFileFetch.Failed   // 1.1.1 audit B15: never in a URL
         val key = "$COMPOSE_FILE_KEY$commit/$file"
         // kept as [digest, service names…]: a whole-file entry's walk reads the names (audit's rule A, 2026-11-06)
         cache.load()[key]?.takeIf { it.isNotEmpty() }?.let { return@withContext ComposeFileFetch.Digest(it[0], it.drop(1)) }
-        // One budget per action log (iOS 9d21baba): a fetch past it is couldn't-check, nothing is asked and nothing is kept.
+        // One budget per action log (iOS): a fetch past it is couldn't-check, nothing is asked and nothing is kept.
         if (!budget.take()) return@withContext ComposeFileFetch.Failed
         try {
             val r = http.get(ComposeFiles.url(commit, file), emptyMap())
@@ -218,7 +221,7 @@ class ProvenanceService(
         } catch (e: CancellationException) { throw e } catch (_: Exception) { ComposeFileFetch.Failed }
     }
 
-    /** Bodies fetched this launch, for the chat path. Memory only: a file at a commit never changes (iOS b3d90fac). */
+    /** Bodies fetched this launch, for the chat path. Memory only: a file at a commit never changes (iOS). */
     private val composeBodies = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 
     /**
@@ -226,9 +229,10 @@ class ProvenanceService(
      * [fetchComposeFile], and only a body that hashes to what the log pins for it. null: not fetched, or not that file.
      */
     suspend fun fetchComposeBody(source: DeployLog.Source, budget: FetchBudget = FetchBudget()): String? = withContext(io) {
+        if (!ComposeFiles.fetchable(source.commit, source.file)) return@withContext null   // 1.1.1 audit B15: never in a URL
         val key = "${source.commit}/${source.file}"
         val bytes = composeBodies[key] ?: try {
-            if (!budget.take()) return@withContext null   // the log's budget is spent (iOS 9d21baba): no body, couldn't-check
+            if (!budget.take()) return@withContext null   // the log's budget is spent (iOS): no body, couldn't-check
             val r = http.get(ComposeFiles.url(source.commit, source.file), emptyMap())
             if (r.status != 200) return@withContext null
             r.body.also { composeBodies[key] = it }
@@ -319,11 +323,11 @@ class ProvenanceService(
             }
         }
         // A measured CHILD whose attestation was made for its multi-platform index (the launcher, audit 2026-10-30):
-        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService @ 8cbd15c3). Content addressing
+        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS v1.2.0)). Content addressing
         // makes the lookup safe; Docker Hub not answering is GitHub not answering — never unpublished.
         if (dockerHubRepo(ref.image) in INDEX_REPOS) when (val lookup = resolveIndex(ref)) {
             is IndexLookup.Found -> verifyThroughIndex(ref, lookup.indexDigest, repos)?.let { return it }
-            // worded as Docker Hub's outage, still inconclusive (iOS cf8002d5)
+            // worded as Docker Hub's outage, still inconclusive (iOS)
             is IndexLookup.Inconclusive -> return ImageProvenance.Unverified(ImageProvenance.Reason.FetchTransient(lookup.why, ImageProvenance.TransientSource.DOCKER_HUB))
             IndexLookup.NotFound -> Unit
         }
@@ -331,7 +335,7 @@ class ProvenanceService(
         return ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404"))
     }
 
-    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex @ 8cbd15c3
+    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS v1.2.0)
 
     /** What the launcher's child → index lookup found (iOS LauncherIndex.Result). */
     sealed interface IndexLookup {

@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiteRTConversationReuseTests.swift @ a6ce6e8 (anInlineThoughtIsStrippedFromTheReply,
+// ports: teemoonTests/LiteRTConversationReuseTests.swift (iOS v1.2.0; anInlineThoughtIsStrippedFromTheReply,
 //        anInlineThoughtNeverReachesAPartial)
 //        + Android-only, through the transport over a scripted engine: Think Harder's ThinkingConfig and cap, the
 //        "thinking" header, a capped turn marked truncated, and the audit's sentinel (3917.8) — the thought is in no
@@ -89,7 +89,7 @@ class OnDeviceThinkingTest {
         val outOn = transport(on, thinking = true).runTurn(listOf(msg("user", "17 × 24?")), false, emptyList()) {}
         val outOff = transport(off, thinking = false).runTurn(listOf(msg("user", "17 × 24?")), false, emptyList()) {}
         assertTrue(on.specs.single().enableThinking); assertFalse(off.specs.single().enableThinking)
-        assertEquals("4800 answer + 2048 thinking (iOS a6ce6e8)", 6848, on.specs.single().maxOutputTokens)
+        assertEquals("4800 answer + 2048 thinking (iOS)", 6848, on.specs.single().maxOutputTokens)
         assertEquals(4800, off.specs.single().maxOutputTokens)
         assertEquals("on", outOn.report.requestHeaders?.get("thinking")); assertEquals("off", outOff.report.requestHeaders?.get("thinking"))
         assertFalse(outOn.wasTruncated)

@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LocalWarmUpPolicy.swift @ v1.1.0
+// ports: teemoon/Inference/LocalWarmUpPolicy.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 /**

@@ -1,5 +1,5 @@
-// ports: teemoonTests/EnclaveGroupingTests.swift @ v1.0.1
-//        + anUnverifiedRowLinksEveryRepoTheAppAsked (Android-only pin of EnclaveGrouping.swift @ 4b9d154; iOS has none)
+// ports: teemoonTests/EnclaveGroupingTests.swift (iOS v1.2.0)
+//        + anUnverifiedRowLinksEveryRepoTheAppAsked (Android-only pin of EnclaveGrouping.swift (iOS v1.2.0); iOS has none)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

@@ -1,4 +1,4 @@
-// ports: teemoonTests/EnclaveListAskTests.swift @ beb43b71 (reverifyAsksNearAIForTheListAgain)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.0; reverifyAsksNearAIForTheListAgain)
 //
 // Audit 1.1.1 A8: re-verify (AppState.reverify = refreshAttestation(keepExisting = true), what "retry verification" runs)
 // fetches the record again, and the record fetch asks near.ai for the list again: counted on the wire.

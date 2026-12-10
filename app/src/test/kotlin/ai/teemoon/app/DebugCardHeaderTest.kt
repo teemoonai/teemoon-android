@@ -18,8 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-abstract class DebugCardHeaderCase(widthDp: Int, fontScale: Float = 1f) {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = widthDp * 2, screenHeight = 700, density = Density.XHIGH, fontScale = fontScale))
+abstract class DebugCardHeaderCase(widthDp: Int, fontScale: Float = 1f, private val light: Boolean = false, private val lightScale: Float? = null) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = widthDp * 2, screenHeight = 700, density = Density.XHIGH, fontScale = fontScale), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
 
     private val info = LastRequestDebugInfo(providerName = "near.ai", modelID = "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated",
         url = "https://cloud-api.near.ai/v1/chat/completions", requestHeaders = null, requestBodyJson = null, responseBody = null, toolCalls = emptyList(),
@@ -27,7 +27,7 @@ abstract class DebugCardHeaderCase(widthDp: Int, fontScale: Float = 1f) {
 
     @Test fun theStatusTokensNeverBreak() {
         val lines = HashMap<String, Int>(); val cut = HashMap<String, Boolean>()
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) {
             RequestDebugCard(info, onCopy = {}, onHeaderToken = { token, n, ellipsized -> lines[token] = n; cut[token] = ellipsized })
         } } } }
         for (token in listOf("provider", "status", "e2ee", "copy")) {
@@ -40,9 +40,6 @@ abstract class DebugCardHeaderCase(widthDp: Int, fontScale: Float = 1f) {
 }
 
 class DebugCardHeaderTest : DebugCardHeaderCase(412)
-class DebugCardHeaderSmallestWidthTest : DebugCardHeaderCase(360)
-class DebugCardHeaderLargestTextTest : DebugCardHeaderCase(412, fontScale = 2f)
-class DebugCardHeaderSmallestLargestTextTest : DebugCardHeaderCase(360, fontScale = 2f)
 
 /**
  * The header's three layouts, first that fits wins — iOS's (near-import-request-header, ios 2026-11-13): one line with

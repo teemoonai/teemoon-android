@@ -49,7 +49,7 @@ object TeemoonHttp {
     }
 
     /**
-     * The one connection pool and dispatcher every client shares (iOS 06c1b25: one chat URLSession for the app's life).
+     * The one connection pool and dispatcher every client shares (iOS: one chat URLSession for the app's life).
      * The transport is built per send, and a fresh `OkHttpClient.Builder()` meant a fresh pool each time — a new TCP and
      * TLS handshake for every turn to the same host. `newBuilder()` shares the pool; OkHttp still keys a pooled
      * connection by its whole address (TLS settings included), so a client with its own trust never borrows another's.

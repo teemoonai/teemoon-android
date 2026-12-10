@@ -5,6 +5,12 @@
 # while it is in flight), `am kill` is what the system does to a backgrounded app, then `-e g2 resume` checks it picks up.
 set -eu
 A=${ADB:-adb}; PKG=${APP_ID:-ai.teemoon.dev}
+# The phone's settings (tools/phone_settings.sh): saved to a host file before the run, put back on every exit, end-checked.
+source "$(dirname "$0")/phone_settings.sh"
+ps_begin || exit $?
+finish() { local s=$?; trap '' INT TERM HUP; ps_end || exit 4; exit $s; }
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
 case "$PKG" in ai.teemoon) echo "refusing: the journeys clear the store — run it against the dev app" >&2; exit 2 ;; esac
 GX=""; [ "$PKG" = ai.teemoon.dev ] && GX=-Pteemoon.devId=true
 ./gradlew -q :app:assembleDebug :app:assembleDebugAndroidTest $GX

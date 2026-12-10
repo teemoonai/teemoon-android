@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ProviderStore.swift @ v1.0.4 (addProvider: the fold, its on-device exemption, the union).
+// ports: teemoon/Providers/ProviderStore.swift (iOS v1.2.0; addProvider: the fold, its on-device exemption, the union).
 //        Android-only tests: the defect was Android's (2026-10-05) — the iOS rule was not carried into AppState.
 package ai.teemoon.providers
 

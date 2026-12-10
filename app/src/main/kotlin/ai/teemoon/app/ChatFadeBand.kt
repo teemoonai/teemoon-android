@@ -1,5 +1,6 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift @ v1.0.1 (ChatFadeBand, ChatGlassFade, ChatChrome) — the arithmetic
-//        of the transcript's edges, as pure values the Compose transcript lays its overlays out from
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.0; ChatFadeBand (iOS v1.2.0); ChatGlassFade and ChatChrome.topOverlayHeight (iOS v1.2.0),
+//        composer edge v3, the maintainer 2026-12-04: sharp to the panel's top, a plain 2 pt blur under it) — the arithmetic of the transcript's edges, as pure values the Compose transcript
+//        lays its overlays out from (ComposerEdgeBlur.kt)
 package ai.teemoon.app
 
 /**
@@ -70,8 +71,8 @@ data class ChatFadeBand(val chipTop: Double, val chipBottom: Double, val insetHe
         val start = height - hidden - homeIndicator
         return start..(height - homeIndicator)
     }
-    /** The bottom glass overlay's height: the approach above the chip, the band, and the indicator it runs through. */
-    fun overlayHeight(homeIndicator: Double = 0.0): Double = ChatGlassFade.BOTTOM_APPROACH + total + homeIndicator
+    /** The bottom overlay's height: from the panel's top to the view's bottom, the indicator it runs through included. Nothing may start above the panel. */
+    fun overlayHeight(homeIndicator: Double = 0.0): Double = total + homeIndicator
 
     companion object {
         /** The first fifth of the ramp stays fully opaque, so the dissolve begins ON the chip rather than at its edge. */
@@ -80,56 +81,116 @@ data class ChatFadeBand(val chipTop: Double, val chipBottom: Double, val insetHe
 }
 
 /**
- * The glass edges (GlassEdgeFadeView): a frost of the content, not a glass plate — a full-width glass effect reads as
- * a card; this is a progressive blur under a progressive dim. Each stop is a location along the overlay, a blur
- * weight, and the dim (system background) alpha.
+ * The transcript's edges (the maintainer 2026-12-04, private notes): the transcript runs to the
+ * screen's bottom, fully sharp to the panel's top, and runs on in the margin under the panel faint and heavily blurred (2026-12-05,
+ * "Match": a 7 dp blur under the ground's wash, no tint); at the top the blur stays
+ * behind the title bar. Reduce Transparency: the solid ground, no blur (Android: [EdgeMode.SOLID], ComposerEdgeBlur.kt). Each stop is
+ * a location along the overlay, a blur weight (the blur mask's alpha: 1 is full frost, 0 none), and the dim of the chat's ground.
  *
- * iOS's edges, kept ported and tested. Android draws none of this since 2026-11-13: its edges are solid, so the "hard
- * edge" warning below is about a clip under glass, not Android's opaque bar (docs/ANDROID_NATIVE.md, Transcript edges).
+ * iOS draws these with a progressive blur under a progressive dim (GlassEdgeFadeView); Android draws them with a RenderEffect
+ * blur of the transcript's own layer, masked by the same blur weights, under the same dims (ComposerEdgeHost).
  */
 object ChatGlassFade {
     data class Stop(val location: Double, val blur: Double, val dim: Double)
 
-    /** The fade starts this far above the chip so the last line dissolves into the glass. */
-    const val BOTTOM_APPROACH = 56.0
-    /** The dissolve's run-out BELOW the title. Not 64pt — that dimmed the first readable lines under the header as a flat band. */
-    const val TOP_APPROACH = 28.0
-
+    /** The bottom blur's ramp, starting at the panel's middle so its edge is under the panel, never beside its top. */
+    const val BOTTOM_BLUR_RAMP = 12.0
     /**
-     * `t = 0` is the top of the screen, `t = 1` is the run-out's end.
-     *
-     * THE DIM DOES NOT END ON THE TITLE'S BOTTOM EDGE. It used to (0.08 at `titleEnd`), on the rule that the first body
-     * line should be full brightness — but the anchor now parks the prompt at exactly `U.minY - topFade`, so there is
-     * always body text sitting on that boundary, and it read as the previous reply colliding with the header. Measured
-     * on the capture fixture: 147/255 at the title's edge. The dim now runs out over [TOP_APPROACH] instead, so the
-     * first FULL-brightness line starts below the header rather than against it.
-     *
-     * Two things this must never become, both paid for on device: an opaque shelf (dim stays < 1 — "the black band that
-     * fights the material") and a hard edge (a hard clip sliced glyphs at the bar line and was reverted the same day).
-     * If the header still loses against busy content, the fix is the title block's 11pt/0.45, not more band.
+     * The margin's blur radius (dp, a BlurEffect radius: HWUI's gaussian sigma is 0.57735 x radius + 0.5 px, ~4.2 dp here). The maintainer via pm
+     * 2026-12-05 20:35 (private notes, "Match" Claude iOS's strip, about 6-8 pt): the strip under the composer is
+     * heavily blurred, Claude iOS's ~3-4 pt sigma (read off private notes). Was 2 (12-04: the
+     * words readable, at least 0.45 of the contrast). The same one offscreen pass: a larger radius is not a dearer one (Skia downsamples
+     * a wide blur). [ComposerEdgeMarginTest] reads the radius back off a rendered line.
      */
-    fun topStops(titleHeight: Double): List<Stop> {
-        val h = maxOf(titleHeight + TOP_APPROACH, 1.0)
-        val titleEnd = (titleHeight / h).coerceIn(0.0, 1.0)
+    const val MARGIN_BLUR_RADIUS = 7.0
+    /**
+     * The ground's wash over the margin's blur (the maintainer via pm 2026-12-05, "Match"): what the blur leaves of the text (0.26-0.38 of its
+     * contrast at 14-20 sp, the link's underline the most) times (1 - wash) is at most 0.12 — Claude iOS reads ~0.08 (its darkest text pixel
+     * ~220 on a ~242 ground). The ground only, no tint; drawn as a plain gradient over the blur, no offscreen pass. [ComposerEdgeMarginTest]
+     * holds the 0.12, light and dark, links included. 0.82, not the model's 0.75: the AVD read 0.75 at 0.119 (light) and 0.129 (dark) of the
+     * text's contrast, about 1.4x the model (the device's thread text, several lines, the theme's dots); at 0.82 it reads about 0.09, Claude iOS's.
+     * The blur itself read back as the model has it (tools/strip_measure.py: sigma 4.25 dp, a 7.03 dp BlurEffect radius).
+     * 0.86 since fix/120-composer-bleed (the maintainer 2026-12-09 via pm: "The transluxency of composer seems greater in Android than ios"): read
+     * the same way as iOS's own stills (ComposerBleedTest: a 7-unit median, so the dots don't count), the AVD's strip kept 0.051-0.056 of
+     * the text's contrast at 0.82 in sloth and shiba dark, iOS's 0.051 (teemoon dark, e34f391c); the strip's text is what read as more see-through.
+     * Kept scales with 1 - wash: 0.86 reads ~0.044. The panel's body was already under iOS's (0.005 against 0.018).
+     * Held at 0.86 by fix/120-composer-fill (the maintainer 2026-12-09 via pm, his iPhone shot: "On ios text bw the composer and bottom screen edge
+     * is blurred. That is correct. I want that effect as its same as [Claude iOS]"): the strip's blurred text, (p98 - p2) of a 7-unit median over the
+     * sharp text's contrast, worst of 12 steps (ComposerBleedTest), read 0.0467 sloth dark and 0.0463 shiba dark on the AVD against his
+     * iPhone's 0.0445 (+5%), and 0.133 nap cat light against e34f391c's 0.107 (+24%): inside the 25% the test allows, so the wash stays.
+     * iOS washes 0.7 over the same 7 pt blur; Android's blur keeps more of the text, so the same look takes a heavier wash.
+     */
+    const val MARGIN_WASH = 0.86
+    /**
+     * The panel as the stops see it: iOS's measured band ramp (the Where chip's 44 pt, GlassEdgeFadeView's cached stops), whose half is the
+     * panel's middle. Android's host knows the panel's top, not its height, and every panel is taller than 44 dp, so the ramp stays under it.
+     */
+    const val PANEL_RAMP = 44.0
+    /**
+     * Android only: SOLID mode's ground over the margin under the panel (API 29-30, no blur), so the text shows faint instead of hidden. Was
+     * 0.5 (pm 2026-12-04, text at half); 0.9 since the maintainer's "Match" (2026-12-05): the text at 0.10 of its contrast, the blurred strip's faint read.
+     */
+    const val SOLID_MARGIN_DIM = 0.9
+
+    /** The run-out starts [TOP_LIFT] above the bar's measured bottom and runs [TOP_APPROACH]. */
+    const val TOP_LIFT = 6.0
+    const val TOP_APPROACH = 10.0
+
+    /** The ground's strength over the blur at the top of the screen (mock B: 0.8). */
+    const val TOP_DIM = 0.8
+
+    /** `t = 0` is the top of the screen, `t = 1` the run-out's end, just under the title bar. */
+    fun topStops(titleHeight: Double, reduceTransparency: Boolean = false): List<Stop> {
+        val start = maxOf(titleHeight - TOP_LIFT, 0.0)
+        val h = maxOf(start + TOP_APPROACH, 1.0)
+        val held = (start / h).coerceIn(0.0, 1.0)
+        if (reduceTransparency) return listOf(Stop(0.0, 0.0, 1.0), Stop(held, 0.0, 1.0), Stop(1.0, 0.0, 0.0))
         return listOf(
-            Stop(0.0, 1.0, 0.80),
-            Stop(titleEnd * 0.82, 0.95, 0.88),
-            Stop(titleEnd, 0.55, 0.45),
+            Stop(0.0, 1.0, TOP_DIM),
+            Stop(held * 0.7, 1.0, TOP_DIM),
+            Stop(held, 1.0, TOP_DIM * 0.3),
             Stop(1.0, 0.0, 0.0),
         )
     }
 
-    /** From the chip down, dim is high enough that body text is not a second sentence on the capsules. */
-    fun bottomStops(ramp: Double, hidden: Double, home: Double): List<Stop> {
-        val h = maxOf(BOTTOM_APPROACH + ramp + hidden + home, 1.0)
-        val chipTop = BOTTOM_APPROACH / h
-        val chipBottom = (BOTTOM_APPROACH + ramp) / h
+    /** How much of the home indicator lies inside the view: none when the view ends above it (the keyboard is up). */
+    fun homeIndicatorInView(safeAreaBottom: Double, gapBelowView: Double): Double = maxOf(safeAreaBottom - maxOf(gapBelowView, 0.0), 0.0)
+
+    /** The composer panel's tint over its glass (the maintainer 2026-11-14: "85 is fine"). */
+    const val PANEL_FILL = 0.85
+
+    /** The composer panel's corner radius (docs/COMPOSER_PANEL.md spacing table). */
+    const val PANEL_CORNER_RADIUS = 30.0
+
+    /**
+     * Stops for a measured bottom overlay, its top at the panel's top: no blur until the panel's middle ([ramp] / 2), full blur from
+     * [BOTTOM_BLUR_RAMP] on (under the panel) down; the ground's wash rises with the blur to [MARGIN_WASH] (the maintainer 2026-12-05, "Match":
+     * the strip is faint), never a tint. Reduce Transparency: the solid ground from the overlay's top, no blur.
+     */
+    fun bottomStops(ramp: Double, hidden: Double, home: Double, reduceTransparency: Boolean = false): List<Stop> {
+        val h = maxOf(ramp + hidden + home, 1.0)
+        if (reduceTransparency) return listOf(Stop(0.0, 0.0, 1.0), Stop(1.0, 0.0, 1.0))
+        val start = ramp / 2
+        val full = minOf(start + BOTTOM_BLUR_RAMP, ramp)
         return listOf(
             Stop(0.0, 0.0, 0.0),
-            Stop(chipTop, 0.55, 0.28),
-            Stop(chipBottom, 1.0, 0.94),
-            Stop(1.0, 1.0, 0.96),
+            Stop(start / h, 0.0, 0.0),
+            Stop(full / h, 1.0, MARGIN_WASH),
+            Stop(1.0, 1.0, MARGIN_WASH),
         )
+    }
+
+    /**
+     * Android's SOLID mode without Reduce Transparency's stand-in (API 29-30, no RenderEffect; pm 2026-12-04): no blur, the ground whole
+     * from the panel's top across the panel's rows ([height]: the panel's top to the host's bottom; [margin]: the gap under the panel), then
+     * [BOTTOM_BLUR_RAMP] of easing, hidden under the panel's body, to [dim] in the margin, so the margin's text shows at half. iOS has no
+     * such state (its Reduce Transparency is [bottomStops] with `reduceTransparency`: solid, margin hidden), see docs/ANDROID_NATIVE.md.
+     */
+    fun solidBottomStops(height: Double, margin: Double, dim: Double = SOLID_MARGIN_DIM): List<Stop> {
+        val h = maxOf(height, 1.0)
+        val panelBottom = (maxOf(height - margin, 0.0)) / h
+        val easeFrom = (maxOf(height - margin - BOTTOM_BLUR_RAMP, 0.0)) / h
+        return listOf(Stop(0.0, 0.0, 1.0), Stop(easeFrom, 0.0, 1.0), Stop(panelBottom, 0.0, dim), Stop(1.0, 0.0, dim))
     }
 }
 
@@ -144,6 +205,6 @@ data class ChatChrome(val topInset: Double = 0.0, val bottom: ChatFadeBand) {
     }
     fun topOverlayHeight(titleMaxYInCanvas: Double): Double {
         val chrome = topChromeHeight(titleMaxYInCanvas)
-        return if (chrome > 1) chrome + ChatGlassFade.TOP_APPROACH else 0.0
+        return if (chrome > 1) maxOf(chrome - ChatGlassFade.TOP_LIFT, 0.0) + ChatGlassFade.TOP_APPROACH else 0.0
     }
 }

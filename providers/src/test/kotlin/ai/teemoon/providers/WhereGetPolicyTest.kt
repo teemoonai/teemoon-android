@@ -1,5 +1,5 @@
-// ports: teemoonTests/WhereGetPolicyTests.swift @ v1.0.4
-// ports: teemoonTests/WhereGetPolicyTests.swift @ f3773d9 (the memory-fit tests)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.0)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.0; the memory-fit tests)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -133,7 +133,7 @@ class WhereGetPolicyTest {
         assertEquals("plus", policy(filter = null, providers = empty).addProviderGlyph)
     }
 
-    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests @ v1.0.4): no search-first class; each cloud has its live source. */
+    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.2.0)): no search-first class; each cloud has its live source. */
     @Test fun everyCloudCatalogueIsBrowsable() {
         val router = Provider(id = UUID.randomUUID().toString(), name = "openrouter", endpoint = "https://openrouter.ai/api/v1/chat/completions", model = "x")
         assertEquals(EndpointModelCatalog.Source.OPEN_ROUTER, WhereProviderPresentation.liveCatalogSource(router))
@@ -223,7 +223,7 @@ class WhereGetPolicyTest {
     /**
      * The "may not fit" label and the start-here hero read total RAM against the model's floor, never free memory: an
      * 8 GB Pixel 8a that runs E2B was told it may not fit (Test Lab, 2026-10-30). Total memory as phones report it: an
-     * "8 GB" phone about 7.5 GiB, a "6 GB" one about 5.6, a "4 GB" one (Galaxy A15) about 3.7. (iOS f3773d9)
+     * "8 GB" phone about 7.5 GiB, a "6 GB" one about 5.6, a "4 GB" one (Galaxy A15) about 3.7. (iOS)
      */
     @Test fun theFitLabelIsTheRAMFloorNotFreeMemory() {
         fun gib(g: Double) = (g * 1_073_741_824).toLong()
@@ -378,7 +378,7 @@ class WhereGetPolicyTest {
         )
         NearAIModelCatalog.resetTierCache()
         // near.ai's tier list seen, as on a phone that has loaded it: unseen, the flagship's id reads unknown and claims
-        // nothing (iOS ea19232). It passed only when an earlier test in the JVM had recorded a tier list.
+        // nothing (iOS). It passed only when an earlier test in the JVM had recorded a tier list.
         NearAIModelCatalog.tierListSeenOverride = true
         try {
         val confidential = Provider.nearAI

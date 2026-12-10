@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/SHARE_IN.md @ 1f60fe9c — the new chat a share opens, for the review card share-to-teemoon
+// spec: teemoon-ios docs/SHARE_IN.md (iOS, not yet public) — the new chat a share opens, for the review card share-to-teemoon
 // (the maintainer 2026-11-12, "I want in 1.1.0"): photos and a link, text alone, over a cap, one photo unreadable.
 package ai.teemoon.app
 
@@ -11,8 +11,8 @@ import app.cash.paparazzi.Paparazzi
 import org.junit.Rule
 import org.junit.Test
 
-class ShareInSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 860, density = com.android.resources.Density.MEDIUM))
+abstract class ShareInLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 860, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
 
     /** A shared photo as the intake leaves it: a JPEG and its thumbnail (made inside the snapshot, once layoutlib is up). */
     private fun photo(argb: Int): ImageDecodeFrame.Decoded {
@@ -22,7 +22,7 @@ class ShareInSnapshotTest {
     }
 
     // the empty chat's moon follows the calendar; pin the day the goldens were recorded (f59e7220, 2026-11-14)
-    private fun newChat(draft: () -> ShareIn.Draft) = paparazzi.snapshot { androidx.compose.runtime.CompositionLocalProvider(LocalMoonDate provides java.time.LocalDate.of(2026, 11, 14)) { TeemoonTheme {
+    private fun newChat(draft: () -> ShareIn.Draft) = paparazzi.snapshot { androidx.compose.runtime.CompositionLocalProvider(LocalMoonDate provides java.time.LocalDate.of(2026, 11, 14)) { TeemoonTheme(dark = !light) {
         val d = androidx.compose.runtime.remember { draft() }
         // the strip as it stands once the share has landed (on the phone it arrives on its spring a frame after the
         // first draw, which a single snapshot would catch at height 0)
@@ -50,3 +50,5 @@ class ShareInSnapshotTest {
     /** One of two photos couldn't be read: the other lands, and the note says so. */
     @Test fun share_oneUnreadable() = newChat { ShareIn.draft("", listOf(photo(0xFF8B5CF6.toInt()), ImageDecodeFrame.Rejected(ai.teemoon.app.imaging.ImageRejection.UNREADABLE))) }
 }
+
+class ShareInSnapshotTest : ShareInLooks(light = false, lightScale = null)

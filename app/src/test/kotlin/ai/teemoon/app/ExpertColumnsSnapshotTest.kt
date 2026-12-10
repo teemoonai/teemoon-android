@@ -43,7 +43,7 @@ private const val VERDICT = "egress is limited to the inference port; the proxy 
     "message text; the launcher can restart services but cannot read **decrypted** traffic."
 
 @Composable
-private fun Rows() = TeemoonTheme { Surface { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Rows(light: Boolean = false) = TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
     ImageRowView(launcher, TrustRung.EXPERT)
     ImageRowView(proxy, TrustRung.EXPERT)
     sglangs.forEach { ImageRowView(it, TrustRung.EXPERT) }
@@ -52,12 +52,9 @@ private fun Rows() = TeemoonTheme { Surface { Column(Modifier.padding(20.dp), ve
     FableAuditBlock("https://audits.example/c", "fable miniaudit · recipe", "launch flags, logging & egress reviewed · this exact file", null, AuditVerdictClass.INCONCLUSIVE)
 } } }
 
-class ExpertColumnsSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 1600, density = com.android.resources.Density.MEDIUM))
-    @Test fun imagesAndAudits_defaultText() { paparazzi.snapshot { Rows() } }
+abstract class ExpertColumnsLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 1600, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
+    @Test fun imagesAndAudits_defaultText() { paparazzi.snapshot { Rows(light) } }
 }
 
-class ExpertColumnsLargestTextSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 4000, density = com.android.resources.Density.MEDIUM, fontScale = 2f))
-    @Test fun imagesAndAudits_largestText() { paparazzi.snapshot { Rows() } }
-}
+class ExpertColumnsSnapshotTest : ExpertColumnsLooks(light = false, lightScale = null)

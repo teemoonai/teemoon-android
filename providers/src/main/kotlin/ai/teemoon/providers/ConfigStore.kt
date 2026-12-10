@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ConfigStore.swift @ v1.0.1
+// ports: teemoon/Providers/ConfigStore.swift (iOS v1.2.0)
 //
 // Where connection config lives: the servers that answer, the models equipped
 // on each, and which one is running. A versioned JSON file, replaced
@@ -456,7 +456,7 @@ class ConfigStore(
     }
 
     /**
-     * A fresh `/models` answer is what each equipped model on that server can do now (iOS a851981,
+     * A fresh `/models` answer is what each equipped model on that server can do now (iOS,
      * ProviderStore.adoptCapabilities). Equipping took a copy that nothing read again, so a model later listed with
      * image input stayed "can't see images", and the 10-18 tools caps bug was the same freeze. A row the list leaves
      * undescribed (null) keeps what it knew. Returns the fresh capabilities by model id, for the caller's active model.

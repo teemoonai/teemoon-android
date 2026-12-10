@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift @ v1.0.4 (LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.0; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
 //        REBUILD over the app-private files dir and OkHttp; the catalog itself is LocalModelCatalog.kt)
 package ai.teemoon.providers
 
@@ -46,7 +46,7 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
     fun directory(repoID: String): File = File(File(baseDirectory, "litert"), repoID)
 
     /**
-     * The last failure, on disk (LocalModelCatalog.failureFile, iOS faa1597). iOS needs it because a background relaunch
+     * The last failure, on disk (LocalModelCatalog.failureFile, iOS). iOS needs it because a background relaunch
      * that meets a failure is suspended seconds later; Android needs it because DownloadService holds the process only
      * while bytes move — a download that fails in the background stops the service, the cached process can be killed,
      * and the row came back as "download" with no word of why.
@@ -201,7 +201,7 @@ class LocalModelDownloader(
     @Synchronized fun start(model: LocalModel, npu: NpuBundle? = null, network: DownloadNetwork = DownloadNetwork.ANY) {
         if (tasks.containsKey(model.id)) {
             // Already running — the one change a second start may make is the allowance: a parked wi-fi-only job whose
-            // row was tapped and answered "download now" (iOS 3b1c494, "tapping re-asks"). The parked wait wakes on
+            // row was tapped and answered "download now" (iOS, "tapping re-asks"). The parked wait wakes on
             // it and the transfer resumes from its partial.
             _jobs.value[model.id]?.takeIf { it.network != network }?.let { j -> _jobs.value = _jobs.value + (model.id to j.copy(network = network)) }
             return

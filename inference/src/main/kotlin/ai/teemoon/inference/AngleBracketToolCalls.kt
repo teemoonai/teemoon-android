@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SSEParser.swift @ v1.0.1
+// ports: teemoon/Inference/SSEParser.swift (iOS v1.2.0)
 //   (parseAngleBracketToolCalls, recoverKwargCollapse, resolveParam,
 //    extractKwargValue, stripTextToolCalls)
 package ai.teemoon.inference

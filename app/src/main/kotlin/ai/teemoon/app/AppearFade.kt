@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -22,12 +23,18 @@ import androidx.compose.ui.semantics.semantics
  */
 @Composable
 internal fun <T : Any> AppearFade(value: T?, tag: String, modifier: Modifier = Modifier, appearOnFirst: Boolean = false, scaleFrom: Float = 1f, content: @Composable (T) -> Unit) {
+    val motion = Motion
     var last by remember { mutableStateOf(value) }
     if (value != null) last = value
     val alpha = remember { Animatable(if (value != null && !appearOnFirst) 1f else 0f) }
-    LaunchedEffect(value != null) { alpha.animateTo(if (value != null) 1f else 0f, if (value != null) Motion.fadeIn() else Motion.fadeOut()) }
+    LaunchedEffect(value != null) { alpha.animateTo(if (value != null) 1f else 0f, if (value != null) motion.fadeIn() else motion.fadeOut()) }
     val shown = last
     if (shown != null && (value != null || alpha.value > 0f))
-        Box(modifier.graphicsLayer { this.alpha = alpha.value; val s = scaleFrom + (1f - scaleFrom) * alpha.value; scaleX = s; scaleY = s }
+        // the theme's enter style: SCALE grows it from 0.9 (unless the caller asked for its own), SLIDE lifts it 12 dp; FADE is the fade alone
+        Box(modifier.graphicsLayer { this.alpha = alpha.value
+            // under Reduce Motion it fades only: no scale, no rise (Motion.still)
+            val from = if (motion.still) 1f else if (scaleFrom < 1f) scaleFrom else if (motion.t.style == EnterStyle.SCALE) 0.9f else 1f
+            val s = from + (1f - from) * alpha.value; scaleX = s; scaleY = s
+            if (motion.t.style == EnterStyle.SLIDE) translationY = (1f - alpha.value) * 12.dp.toPx() }
             .testTag(tag).semantics { motionAlpha = alpha.value }) { content(shown) }
 }

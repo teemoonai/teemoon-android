@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift @ v1.0.4
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift @ v1.0.4 (presets matched by presetMatchKey; a probe's list is recorded)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.0)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.0; presets matched by presetMatchKey; a probe's list is recorded)
 //
 // State and policy for the add/edit provider screen: the probe, preset
 // switching, the soft-gated save, and server-side model delete. The Compose
@@ -102,7 +102,11 @@ class AddEditProviderModel(
     val typedKeys = HashMap<String, String>()
     /** Set when the Keystore write fails on save — visible instead of dismissing as though the key were stored. */
     var keySaveError: String? = null
-    /** Set when a confirmed server-side model delete fails: the confirmation promised "can't be undone", so a failure must say so. */
+    /** Set when [saveChecked] saved a key it could not check (offline, a timeout, a 5xx): the screen says so once, then dismisses. */
+    var keyUncheckedNotice: String? = null
+    /** True while [saveChecked]'s key check is out: the save button waits. */
+    var checkingKeyForSave = false
+        /** Set when a confirmed server-side model delete fails: the confirmation promised "can't be undone", so a failure must say so. */
     var modelDeleteError: String? = null
     // Saved "none" state — restored when the user returns to the none preset.
     private var savedNoneName = ""; private var savedNoneEndpoint = ""; private var savedNoneModel = ""; private var savedNoneAPIKey = ""
@@ -144,7 +148,8 @@ class AddEditProviderModel(
 
     val fullEndpoint: String get() = endpointHost.trim().let { if (it.isEmpty()) "" else scheme.prefix + it }
     val fullEndpointURL: URI? get() = fullEndpoint.takeIf { it.isNotEmpty() }?.let { runCatching { URI(it) }.getOrNull()?.takeIf { u -> u.host != null } }
-    private val fullEndpointHost: String? get() = fullEndpointURL?.host?.lowercase()
+    /** The host OkHttp will reach (Provider.parsedHost) — what the near.ai tiers and the self-hosted pass classify. */
+    private val fullEndpointHost: String? get() = fullEndpointURL?.let { Provider.parsedHost(fullEndpoint) }
 
     /**
      * The entered address reduced to an OpenAI-compatible BASE — no
@@ -205,7 +210,7 @@ class AddEditProviderModel(
     val requiresAPIKey: Boolean get() = apiKey.isNotBlank() || authRequirement == AuthRequirement.NEEDED || !isSelfHosted
 
     /**
-     * A setup that claims [requiresAPIKey] cannot be saved without one — new OR edited (iOS 148a131 + a9ba0ef). A cloud
+     * A setup that claims [requiresAPIKey] cannot be saved without one — new OR edited (iOS + a9ba0ef). A cloud
      * preset fills name, endpoint and model, so save went through with the key field blank and the first message went
      * out with no auth header; clearing the field on an existing setup recreated the same state from settings. Save
      * stays ENABLED — a disabled button explains nothing — and [save] refuses with an inline error on the field.
@@ -283,7 +288,7 @@ class AddEditProviderModel(
     private fun applyProbe(result: EndpointProbe.Result) {
         localKind = result.kind; loadedModelIDs = result.loaded; fetchedModels = result.models; model = result.selectedModel
         // The probe only fills the form. It used to record the list here, under whatever key was in the field — so
-        // testing a second key and cancelling pruned the SAVED account's list (iOS 9e47a63). [save] records it.
+        // testing a second key and cancelling pruned the SAVED account's list (iOS). [save] records it.
         if (result.authNeeded) authRequirement = AuthRequirement.NEEDED
         if (result.dismissEndpointFocus) onDismissEndpointFocus?.invoke()
         if (result.shouldAutofillLabel) autofillPlaceLabel()
@@ -397,6 +402,88 @@ class AddEditProviderModel(
         return if (trimmedModel == loadedModel) editingProvider?.modelCapabilities else null
     }
 
+    /** What one save-time check of the key said (1.1.2). Only REJECTED refuses the save. */
+    enum class SaveKeyCheck { ACCEPTED, REJECTED, UNCHECKED }
+
+    /**
+     * [save] behind ONE check of the key against the provider's own list (1.1.2, the maintainer via pm 2026-11-26: "keys save unchecked"). A key
+     * the form had already called "key rejected" saved anyway, and failed only at the first send as a developer card. A 401/403 keeps
+     * the form open in the rejected state, the key unsaved. Offline, a timeout, a 5xx or a rate limit say nothing about the key: it
+     * saves, and [keyUncheckedNotice] says it wasn't checked — blocking offline users would be worse than one late failure.
+     *
+     * Each check asks a URL the app already asks, so there is no new destination:
+     * - `{base}/models` (the generic probe; Fireworks' fallback): Fireworks, xAI, custom endpoints;
+     * - OpenRouter: /auth/key, which its form's fetch already asks;
+     * - near.ai: the authenticated attestation report for the setup's model, the gateway request the session makes before every
+     *   sealed send ([nearAttestationReportURL]).
+     * Probed with a fake bearer, 2026-11-26 (coordinator; no real key): near.ai /v1/models 200 with a bad key and 200 with none;
+     * near.ai /v1/attestation/report?model=z-ai/glm-5.3-flash 401 with a bad key, 200 with none; Fireworks /inference/v1/models 401;
+     * OpenRouter /auth/key 401; xAI /v1/models 400 with a bad key ("incorrect api key", read as UNAUTHORIZED), 401 with none;
+     * NVIDIA /v1/models 200 with a bad key. So near.ai is checked on its report, never /models, and NVIDIA is NOT checked at all:
+     * a /models check there passes every key and would claim a check that never happened. Do not add one.
+     * Skipped, saving as before: no key; NVIDIA (above); a fixed model with no list (Brave Answers — its only check is a paid
+     * search); a detected Ollama or LM Studio, whose lists carry no key.
+     * A key or endpoint edited while the check was out saves nothing on the stale answer.
+     */
+    suspend fun saveChecked(): Boolean {
+        keyUncheckedNotice = null
+        if (!isValid || missingRequiredKey) return save()
+        val base = probeBaseURL ?: return save()
+        val key = apiKey.trim()
+        if (key.isEmpty() || fixedModelID != null || localKind != LocalServerKind.UNKNOWN || hasNoKeyCheck) return save()
+        val askedKey = apiKey; val before = conn
+        checkingKeyForSave = true
+        onAnimatedChange { conn = ConnState.Testing }
+        val verdict = try { checkKeyForSave(base, key) } finally { checkingKeyForSave = false }
+        if (apiKey != askedKey || probeBaseURL != base) { onAnimatedChange { if (conn == ConnState.Testing) conn = ConnState.Idle }; return false }
+        when (verdict) {
+            SaveKeyCheck.REJECTED -> {
+                onAnimatedChange {
+                    authRequirement = AuthRequirement.NEEDED
+                    conn = ConnState.Failed(EndpointModelCatalog.FailureKind.UNAUTHORIZED)
+                    keyFieldError = failureMessage(EndpointModelCatalog.FailureKind.UNAUTHORIZED)
+                    keyFocusRequest += 1
+                }
+                return false
+            }
+            SaveKeyCheck.UNCHECKED -> { conn = before; keyUncheckedNotice = KeySaveCopy.UNCHECKED }
+            SaveKeyCheck.ACCEPTED -> conn = ConnState.Connected
+        }
+        return save()
+    }
+
+    /** NVIDIA's /models accepts any key (probed 2026-11-26, [saveChecked]): no check can say a key is wrong there. */
+    private val hasNoKeyCheck: Boolean
+        get() = Provider.presets.firstOrNull { Provider.presetMatchKey(it.endpoint) == Provider.presetMatchKey(fullEndpoint) }?.id == Provider.nvidia.id ||
+            fullEndpointHost == "integrate.api.nvidia.com"
+
+    private suspend fun checkKeyForSave(base: String, key: String): SaveKeyCheck {
+        val preset = Provider.presets.firstOrNull { Provider.presetMatchKey(it.endpoint) == Provider.presetMatchKey(fullEndpoint) }
+        return try {
+            if (Provider.isNearAIHost(fullEndpointHost))
+                when (probeCatalog.checkAttestation(nearAttestationReportURL(base, model.trim()), mapOf("Authorization" to "Bearer $key"))) {
+                    in 200..299 -> SaveKeyCheck.ACCEPTED
+                    401, 403 -> SaveKeyCheck.REJECTED
+                    else -> SaveKeyCheck.UNCHECKED
+                }
+            else if (preset?.keyValidationEndpoint == ProviderKeyValidator.Endpoint.OPEN_ROUTER)
+                when (probeCatalog.validateKey(key, ProviderKeyValidator.Endpoint.OPEN_ROUTER)) {
+                    ProviderKeyValidator.ValidationResult.UNAUTHORIZED -> SaveKeyCheck.REJECTED
+                    // a real key on an account with no credit is a real key: the 402 is the send's to explain
+                    ProviderKeyValidator.ValidationResult.SUCCESS, ProviderKeyValidator.ValidationResult.PAYMENT_REQUIRED -> SaveKeyCheck.ACCEPTED
+                    ProviderKeyValidator.ValidationResult.RATE_LIMITED, ProviderKeyValidator.ValidationResult.OTHER_FAILURE -> SaveKeyCheck.UNCHECKED
+                }
+            else when (val r = probeCatalog.checkModels(base, key, authHeaderName.trim().ifEmpty { null })) {
+                is EndpointModelCatalog.ProbeResult.Connected -> SaveKeyCheck.ACCEPTED
+                is EndpointModelCatalog.ProbeResult.Failed -> when (r.kind) {
+                    EndpointModelCatalog.FailureKind.UNAUTHORIZED -> SaveKeyCheck.REJECTED
+                    EndpointModelCatalog.FailureKind.PAYMENT_REQUIRED -> SaveKeyCheck.ACCEPTED
+                    else -> SaveKeyCheck.UNCHECKED
+                }
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { SaveKeyCheck.UNCHECKED }
+    }
+
     /** True when everything saved and the screen should dismiss; false keeps it up with keySaveError set. */
     fun save(): Boolean {
         val s = store ?: return false
@@ -431,7 +518,26 @@ class AddEditProviderModel(
         return true
     }
 
+    /** The save check's words (1.1.2), approved by the maintainer 2026-11-26 in android. */
+    object KeySaveCopy {
+        // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
+        const val UNCHECKED_TITLE = "key saved, not checked"
+        // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
+        const val UNCHECKED = "teemoon couldn't check this key with the provider, so it was saved as typed. if a message fails, check the key here."
+    }
+
     companion object {
+        /**
+         * The gateway's attestation report for [model], as the session's model leg asks it (AttestationService.attestationUrl:
+         * `model`, `signing_algo=ed25519`, a fresh 32-byte nonce): served only to an authenticated key. Built here because providers
+         * cannot reach confidential; same host and path, so no new destination.
+         */
+        fun nearAttestationReportURL(base: String, model: String): String {
+            val nonce = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            val params = buildList { if (model.isNotEmpty()) add("model=" + java.net.URLEncoder.encode(model, "UTF-8")); add("signing_algo=ed25519"); add("nonce=$nonce") }
+            return base.trimEnd('/') + "/attestation/report?" + params.joinToString("&")
+        }
+
         /** The production probe surfaces. */
         fun liveCatalog(): EndpointProbe.Catalog = EndpointProbe.Catalog(
             detectKind = { base -> when { OllamaAdapter.isOllama(base) -> LocalServerKind.OLLAMA; LMStudioAdapter.isLMStudio(base) -> LocalServerKind.LM_STUDIO; else -> LocalServerKind.UNKNOWN } },

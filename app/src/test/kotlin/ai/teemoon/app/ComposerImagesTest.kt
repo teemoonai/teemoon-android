@@ -1,5 +1,5 @@
-// mirrors: teemoonTests/ComposerImageTests.swift @ 67b39a4 (tenToTheCloudFourOnDeviceAndAnUnreadableOneSaysSo) and
-// teemoonTests/ImageSendTests.swift @ 67b39a4 (theBudgetIsTenImagesNewestFirstWithThePromptFirst), against IMAGES.md
+// mirrors: teemoonTests/ComposerImageTests.swift (iOS v1.2.0; tenToTheCloudFourOnDeviceAndAnUnreadableOneSaysSo) and
+// teemoonTests/ImageSendTests.swift (iOS v1.1.1; theBudgetIsTenImagesNewestFirstWithThePromptFirst), against IMAGES.md
 // draft 3 §4: 10 per cloud message and per request with the 8 MiB cap kept; the on-device model keeps 4 until the probe.
 package ai.teemoon.app
 

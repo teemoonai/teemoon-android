@@ -1,9 +1,9 @@
-// ports: Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift @ v1.0.1 (QuoteParser, TDXQuote)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift @ v1.0.1 (the on-device verifier)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/IntelRootCA.swift @ v1.0.1 (the pinned root)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift @ ba82440f (1.1.1 audit A2: the QE report must be Intel's TD
+// ports: Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift (iOS v1.2.0; QuoteParser, TDXQuote)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.2.0; the on-device verifier)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/IntelRootCA.swift (iOS v1.2.0; the pinned root)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.2.0; 1.1.1 audit A2: the QE report must be Intel's TD
 //        Quoting Enclave's — MRSIGNER, ISVPRODID, MISCSELECT and attributes pinned from the kit's qe_identity; 21f04a5e + ba82440f)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift + TDXQuoteVerifier.swift @ ba0842d1 (1.1.1 audit A2: the QE report
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift + TDXQuoteVerifier.swift (iOS v1.2.0; 1.1.1 audit A2: the QE report
 //        binding — qeReport / qeReportSignature / qeAuthData, attestationKeyIsBoundToChain)
 //
 // Intel TDX Quote v4 binary structure, and the minimal on-device verifier:
@@ -289,7 +289,7 @@ data class PckCertInfo(val fmspc: String, val ca: String, val certChainPem: Stri
     companion object {
         /**
          * The fields a collateral URL is built from. An FMSPC that isn't 6 bytes, or a CA that isn't one of Intel's two,
-         * names collateral Intel can only 404 — which would ride the outage path. Hard: the quote's fault (iOS e406bb96).
+         * names collateral Intel can only 404 — which would ride the outage path. Hard: the quote's fault (iOS).
          */
         fun requireCollateralFields(fmspc: String, ca: String) {
             if (!Regex("[0-9a-fA-F]{12}").matches(fmspc)) throw CollateralException.QuoteFieldsInvalid("fmspc $fmspc")

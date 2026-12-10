@@ -312,7 +312,7 @@ class ContextAndBundleBenchTest {
         scenario.close()
     }
 
-    /** iOS fc09a91 (LiteRTReuseLiveTests.deletingAChatDropsTheKeptConversation): after a delete the next turn rebuilds. */
+    /** iOS (LiteRTReuseLiveTests.deletingAChatDropsTheKeptConversation): after a delete the next turn rebuilds. */
     @Test fun deletingAChatDropsTheKeptConversation() = runBlocking {
         log("device ${Build.MANUFACTURER} ${Build.MODEL} soc=${Build.SOC_MODEL} sdk=${Build.VERSION.SDK_INT}")
         val scenario = launch()

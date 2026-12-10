@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ToolCallFormat.swift @ v1.0.1
+// ports: teemoon/Inference/ToolCallFormat.swift (iOS v1.2.0)
 package ai.teemoon.inference
 
 import kotlinx.serialization.json.Json

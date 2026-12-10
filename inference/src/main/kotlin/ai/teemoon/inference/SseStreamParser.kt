@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SSEParser.swift @ v1.0.1 (the event/delta half)
+// ports: teemoon/Inference/SSEParser.swift (iOS v1.2.0; the event/delta half)
 package ai.teemoon.inference
 
 import kotlinx.serialization.json.Json
@@ -105,7 +105,15 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
             // signature binds over the raw SSE lines rejoined with "\n",
             // blank separators included — reconstructing them later from parsed
             // values does not reproduce the signed bytes.
-            parseEvent(event.trim())?.let(out::addAll)
+            // Line by line within the event, as iOS reads it (HTTPTransport.swift processLine (iOS v1.2.0) hands SSEParser one line per
+            // event). A comment line (':', e.g. OpenRouter's ": OPENROUTER PROCESSING" keep-alive) is skipped, never the event: reading
+            // only the event's first line let a comment directly above its `data:` line drop the data, and the turn ended
+            // "sent an empty answer" (pm locked-phone fixture, 2026-12-09; SseCommentLinesTest). No line is capped or truncated here.
+            for (line in event.split('\n')) {
+                val l = line.trim()
+                if (l.isEmpty() || l.startsWith(":")) continue
+                parseEvent(l)?.let(out::addAll)
+            }
         }
         return out
     }
@@ -122,7 +130,7 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
     }
 
     private fun parseEvent(line: String): List<SseEvent>? {
-        if (!line.startsWith("data: ")) return null   // comments, keep-alives
+        if (!line.startsWith("data: ")) return null   // other SSE fields (event:, id:, retry:)
         val payload = line.removePrefix("data: ").trim()
 
         if (payload == "[DONE]") {
@@ -135,7 +143,7 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
         runCatching { obj["usage"]?.jsonObject }.getOrNull()?.let { usage ->
             runCatching { usage["completion_tokens"]?.jsonPrimitive?.content?.toInt() }.getOrNull()?.let { completionTokens = it }
             runCatching { usage["prompt_tokens"]?.jsonPrimitive?.content?.toInt() }.getOrNull()?.let { promptTokens = it }
-            // OpenAI-style prompt_tokens_details.cached_tokens, or DeepSeek's prompt_cache_hit_tokens (iOS c76f3bd).
+            // OpenAI-style prompt_tokens_details.cached_tokens, or DeepSeek's prompt_cache_hit_tokens (iOS).
             (runCatching { usage["prompt_tokens_details"]?.jsonObject?.get("cached_tokens")?.jsonPrimitive?.content?.toInt() }.getOrNull()
                 ?: runCatching { usage["prompt_cache_hit_tokens"]?.jsonPrimitive?.content?.toInt() }.getOrNull())?.let { cachedPromptTokens = it }
         }

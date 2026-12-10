@@ -1,5 +1,8 @@
-// ports: teemoon/Settings/AppSettings.swift @ v1.0.4 (appFontSize's default @ 407ea0b; searchKeyTurnedOff @ 8494cdb9), teemoon/Settings/UserDefaultsKeys.swift @ 0e98aaf1,
-//        teemoon/Settings/Appearance.swift @ 407ea0b (the four appearance enums only)
+// ports: teemoon/Settings/AppSettings.swift (iOS v1.2.0; appFontSize's default (iOS v1.2.0); searchKeyTurnedOff (iOS v1.2.0)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.0),
+//        teemoon/Settings/AppSettings.swift (iOS v1.2.0; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.0)
+//        teemoon/Settings/Appearance.swift (iOS v1.2.0; the four appearance enums only)
+// The mode (AppAppearanceMode, settleAppearanceDefault): Android leads in 1.1.2, iOS ports from this commit; key and
+// values are iOS's `appColorScheme` (reverted there in 941da701 for 1.1.0).
 //
 // User preferences over a key-value seam (SharedPreferences in the app, a map
 // in tests). The Brave key itself lives in the Keystore (AppState.braveKey);
@@ -39,6 +42,15 @@ object UserDefaultsKey {
     const val NUMBER_OF_VISITS = "numberOfVisits"; const val NUMBER_OF_VISITS_OF_LAST_REQUEST = "numberOfVisitsOfLastRequest"
     const val BRAVE_GROUNDING_ENABLED = "braveGroundingEnabled"; const val DEVELOPER_MODE_ENABLED = "developerModeEnabled"
     const val SYSTEM_PROMPT_VERSION = "systemPromptVersion"
+    /** docs/CHAT_TITLES.md (iOS `UserDefaultsKey.generatedTitlesEnabled`): after the first reply, ask the chosen model for a short title. Absent reads as on. */
+    const val GENERATED_TITLES_ENABLED = "generatedTitlesEnabled"
+    /** Settings → appearance → mode: "automatic" | "dark" | "light" (iOS's key and raw values). */
+    const val APP_COLOR_SCHEME = "appColorScheme"
+    /**
+     * Settings → appearance → theme (1.2.0): a ThemeId's stored value. Absent on an upgrade, it is settled once from the
+     * retired [APP_TINT_COLOR] ([AppSettings.settleThemeFromTint]); the tint key is left as it was.
+     */
+    const val APP_THEME = "appTheme"
     /** Developer mode's reasoning level per model: {API host | model id: level} (ReasoningLevel). */
     const val REASONING_LEVELS = "reasoningLevels"
 }
@@ -47,10 +59,22 @@ enum class AppTintColor { MONOCHROME, BLUE, BROWN, GRAY, GREEN, INDIGO, MINT, OR
 enum class AppFontDesign { STANDARD, MONOSPACED, ROUNDED, SERIF }
 enum class AppFontWidth { COMPRESSED, CONDENSED, EXPANDED, STANDARD }
 /**
- * Settings → appearance → size: steps relative to the phone's text size (iOS 407ea0b), so the phone's font scale still
+ * Settings → appearance → size: steps relative to the phone's text size (iOS), so the phone's font scale still
  * applies under every choice. [SYSTEM] is the phone's own; it stores "large", the name builds before 1.1.0 wrote for it.
  */
 enum class AppFontSize(val stored: String) { XSMALL("xsmall"), SMALL("small"), MEDIUM("medium"), SYSTEM("large"), XLARGE("xlarge") }
+/**
+ * Settings → appearance → mode (the maintainer 2026-10-30, "Your rec"), in iOS AppColorScheme's order. [AUTOMATIC] follows the
+ * phone: the default for a new install. [stored] is the value written; [label] the row's word (theme-strings, approved
+ * 2026-10-30: "automatic · dark · light").
+ */
+enum class AppAppearanceMode(val stored: String) {
+    AUTOMATIC("automatic"), DARK("dark"), LIGHT("light");
+    val label: String get() = stored
+}
+
+/** An upgrade from a dark-only build keeps dark until changed (the maintainer 2026-10-30). Must ship true; false makes upgrades automatic too. */
+const val UPGRADES_KEEP_DARK = true
 
 class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = {}) {
     /** Bumped on every appearance write so the theme recomposes (iOS: @AppStorage drives the view tree). */
@@ -84,9 +108,54 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     var appFontWidth: AppFontWidth
         get() = prefs.getString(UserDefaultsKey.APP_FONT_WIDTH)?.let { v -> AppFontWidth.entries.firstOrNull { it.name.equals(v, true) } } ?: AppFontWidth.STANDARD
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_WIDTH, value.name.lowercase()); appearanceChanges.value++ }
+    /**
+     * The theme (1.2.0; theme cards replace the colour picker, pm DECISION 2026-11-29). Unset, it is the nearest theme to
+     * the tint a 1.1.x install saved (ThemeMigration), else the default. An unreadable stored value reads the same way and
+     * stays stored. A prefs key only: no Room, nothing a migration can lose.
+     */
+    var appTheme: ThemeId
+        get() = ThemeId.from(prefs.getString(UserDefaultsKey.APP_THEME)) ?: themeFromTint()
+        set(value) { prefs.putString(UserDefaultsKey.APP_THEME, value.stored); appearanceChanges.value++ }
+
+    private fun themeFromTint(): ThemeId = prefs.getString(UserDefaultsKey.APP_TINT_COLOR)
+        ?.let { v -> AppTintColor.entries.firstOrNull { it.name.equals(v, true) } }?.let { ThemeMigration.of(it) } ?: ThemeId.TEEMOON
+
+    /** Writes the theme once, on the first launch that knows about themes, from the saved tint; a stored theme is never touched. */
+    fun settleThemeFromTint() {
+        if (prefs.getString(UserDefaultsKey.APP_THEME) != null) return
+        prefs.putString(UserDefaultsKey.APP_THEME, themeFromTint().stored)
+    }
+    /** An unreadable stored value shows as automatic and stays stored: it is a choice, never settled over. */
+    var appAppearanceMode: AppAppearanceMode
+        get() = prefs.getString(UserDefaultsKey.APP_COLOR_SCHEME)?.let { v -> AppAppearanceMode.entries.firstOrNull { it.stored.equals(v, true) } } ?: AppAppearanceMode.AUTOMATIC
+        set(value) { prefs.putString(UserDefaultsKey.APP_COLOR_SCHEME, value.stored); appearanceChanges.value++ }
+
+    /**
+     * Settles the mode once, on the first launch that knows about it (the maintainer 2026-10-30, "Your rec"): an install that has
+     * run teemoon before ([isUpgrade]) keeps dark until the user changes settings → appearance → mode; a new install takes
+     * automatic. Written, so the answer never flips later; a stored mode is never touched. iOS's counterpart,
+     * settleColorSchemeDefault (75682e84), asks `systemPromptVersion` the same question; Android cannot, because
+     * AppSettings' init writes that key before any launch code runs, so it reads [numberOfVisits] (counted every launch
+     * since 1.0.0).
+     */
+    fun settleAppearanceDefault(isUpgrade: Boolean) {
+        if (prefs.getString(UserDefaultsKey.APP_COLOR_SCHEME) != null) return
+        appAppearanceMode = if (isUpgrade && UPGRADES_KEEP_DARK) AppAppearanceMode.DARK else AppAppearanceMode.AUTOMATIC
+    }
+
+    /** A launch, in order: settle the mode against the history, THEN count this launch (AppState). */
+    fun recordLaunch() {
+        settleAppearanceDefault(isUpgrade = numberOfVisits > 0)
+        settleThemeFromTint()
+        incrementNumberOfVisits()
+    }
     var shouldPlayHaptics: Boolean
         get() = prefs.getBoolean(UserDefaultsKey.SHOULD_PLAY_HAPTICS) ?: true
         set(value) = prefs.putBoolean(UserDefaultsKey.SHOULD_PLAY_HAPTICS, value)
+    /** Generated chat titles (iOS: `defaults.object(forKey:) as? Bool ?? true`): on unless turned off. */
+    var generatedTitlesEnabled: Boolean
+        get() = prefs.getBoolean(UserDefaultsKey.GENERATED_TITLES_ENABLED) ?: true
+        set(value) = prefs.putBoolean(UserDefaultsKey.GENERATED_TITLES_ENABLED, value)
     var numberOfVisits: Int
         get() = prefs.getInt(UserDefaultsKey.NUMBER_OF_VISITS) ?: 0
         set(value) = prefs.putInt(UserDefaultsKey.NUMBER_OF_VISITS, value)
@@ -129,7 +198,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     }
 
     /**
-     * A key is stored but the web chip is off (iOS searchKeyTurnedOff @ 8494cdb9). Not the same as keyless: there is no
+     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.2.0)). Not the same as keyless: there is no
      * offer to trigger, so an on-device turn sends no tool at all.
      */
     fun searchKeyTurnedOff(hasStoredKey: Boolean): Boolean = !braveGroundingEnabled && hasStoredKey

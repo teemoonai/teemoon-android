@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/EthereumSignature.swift @ v1.0.1
+// ports: teemoon/Confidential/EthereumSignature.swift (iOS v1.2.0)
 //
 // EIP-191 `personal_sign` recovery (ecrecover) for near.ai per-response
 // signatures: recover the secp256k1 public key from the 65-byte r‖s‖v

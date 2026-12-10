@@ -1,4 +1,4 @@
-// ports: teemoonTests/PlaintextExposureTests.swift @ v1.0.1 (PlaintextExposureTests, MultiModelComposeTests,
+// ports: teemoonTests/PlaintextExposureTests.swift (iOS v1.2.0; PlaintextExposureTests, MultiModelComposeTests,
 //        AnchoredComposeTests minus measuredConfigSeesThroughAnchors (MeasuredConfig row), PlaintextCapabilityTests,
 //        RealComposeTests. NOT ported: the three realNodeScoped… tests, which read Fixtures/dsv4-qwen36-gemma4.yaml)
 package ai.teemoon.confidential

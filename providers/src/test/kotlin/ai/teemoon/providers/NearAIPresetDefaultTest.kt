@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider+Presets.swift @ v1.0.4 (the near.ai preset default only — unchanged since 5567da4;
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; the near.ai preset default only — unchanged since 5567da4;
 //        the other presets' defaults and ModelDefaultRule.strongestOpenWeight are ProviderPresets.kt / ModelDefaultRule.kt)
 package ai.teemoon.providers
 

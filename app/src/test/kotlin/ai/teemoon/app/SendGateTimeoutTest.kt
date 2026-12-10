@@ -1,4 +1,5 @@
-// ports: teemoonTests/SendGateRuleTests.swift @ 6b99b42a (theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed,
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.2: everyPendingSourceHoldsTheSendAndAsksItsQuestion: holds: false rows never hold)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed,
 //        theGateNeverReadsTheAuditsIndex, aConfirmationIsScopedToItsRecordAndReason) — the halves that live in the app module; the vectors are SendGateRuleTest.
 package ai.teemoon.app
 
@@ -44,13 +45,12 @@ class SendGateTimeoutTest {
     }
 
     /**
-     * S30 (sendgate.json 0.6.0 pendingSources; iOS SendGateRuleTests.everyPendingSourceHoldsTheSendAndAsksItsQuestion @ 38647a07):
-     * each pending kind holds the send; provenance alone asks its own question and is confirmed as "provenancePending", any
-     * hardware kind as "pending".
+     * S30 (sendgate.json 0.7.0 pendingSources; iOS SendGateRuleTests.everyPendingSourceHoldsTheSendAndAsksItsQuestion (iOS v1.2.0)):
+     * each hardware kind holds the send and is confirmed as "pending"; image provenance and the running comparison never hold (holds: false).
      */
     @Test fun everyPendingSourceHoldsTheSendAndAsksItsQuestion() = kotlinx.coroutines.test.runTest {
         val sources = kit.getValue("pendingSources").jsonArray.map { it.jsonObject }
-        assertTrue(sources.size >= 4)
+        assertTrue(sources.size >= 5)
         val upToDate = ai.teemoon.confidential.DcapVerification.Verified(ai.teemoon.confidential.DcapTcbStatus.UP_TO_DATE, "", "")
         for (source in sources) {
             val name = source.getValue("name").jsonPrimitive.content
@@ -80,14 +80,21 @@ class SendGateTimeoutTest {
                 "hardware" -> { live.tlsAttestation = null; live.verifyTls(near) }
                 "staleRefetch" -> live.refreshAttestationIfStale()
                 "provenance" -> live.verifyImageProvenance(record)
+                // (c) fetching: a GitHub that never answers behind a bound log (a real record: ConfidentialSessionTest.theRunningComparisonNeverHoldsTheSend)
+                "running" -> Unit
                 "tier" -> Unit
                 else -> throw AssertionError("unknown pending kind $kind")
             }
             testScheduler.runCurrent()
             try {
+                if (source["holds"]?.jsonPrimitive?.boolean == false) {
+                    assertFalse("$name held the send", live.sendPending || live.verdictsPending)
+                    assertEquals("$name", TrustSendPolicy.ALLOW, live.sendPolicy); assertEquals("$name", ai.teemoon.confidential.AttestationState.OK, live.attestationState)
+                    continue
+                }
                 assertTrue("$name: nothing reads pending", live.sendPending)
-                val ask = E2EEAsk.make(hardFailure = false, pendingAsk = live.pendingKind, provenanceUnchecked = false, softButSealed = live.softButSealed, provenanceBlocked = false, cause = null)
-                val askName = when (ask.title) { E2EEAsk.PROVENANCE_PENDING_TITLE -> "provenancePending"; E2EESendChoice.STILL_CHECKING_TITLE -> "stillChecking"; else -> ask.title }
+                val ask = E2EEAsk.make(hardFailure = false, pendingAsk = live.pendingKind, softButSealed = live.softButSealed, cause = null)
+                val askName = when (ask.title) { E2EESendChoice.STILL_CHECKING_TITLE -> "stillChecking"; else -> ask.title }
                 assertEquals("$name: asked $askName", source.getValue("ask").jsonPrimitive.content, askName)
                 assertEquals(name, listOf("send anyway", "wait"), ask.choices.map { it.label })
                 live.rememberConfirmation(pending = true)

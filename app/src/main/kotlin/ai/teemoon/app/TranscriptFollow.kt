@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift @ v1.0.4 (the follow contract: the 50 pt interruption rule, the 40 ms
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.0; the follow contract: the 50 pt interruption rule, the 40 ms
 //        pin floor, armSettle / armHold, the drag callbacks) and docs/TRANSCRIPT_ANCHOR.md (phase A slack / phase B pin) — as a
 //        pure policy the Compose transcript drives; the formulas it consumes are Transcript.kt
 package ai.teemoon.app
@@ -21,6 +21,8 @@ class TranscriptFollow(private val now: () -> Double) {
     var generating = false; private set
     var interrupted = false; private set
     private var settleUntil = 0.0
+    /** When the settle armed now ends (the follow's clock); read by its tests. */
+    internal val settleEndsAt: Double get() = settleUntil
     private var holdY: Double? = null
     private var holdUntil = 0.0
     private var dragAnchorY = 0.0
@@ -41,7 +43,8 @@ class TranscriptFollow(private val now: () -> Double) {
         if (turnEnded) { if (interrupted) armHold(HOLD_AT_END) else armSettle(SETTLE_AT_END) }
     }
 
-    private fun armSettle(seconds: Double) { settleUntil = now() + seconds }
+    /** Extended, never shortened (iOS): a turn start inside the last turn's end settle keeps that settle's end. */
+    private fun armSettle(seconds: Double) { settleUntil = maxOf(settleUntil, now() + seconds) }
     private var currentOffset = 0.0
     private fun armHold(seconds: Double) { holdY = currentOffset; holdUntil = now() + seconds }
     private fun releaseHold() { holdY = null; holdUntil = 0.0 }
@@ -81,4 +84,33 @@ class TranscriptFollow(private val now: () -> Double) {
         const val SETTLE_AT_END = 1.0
         const val HOLD_AT_END = 1.0
     }
+}
+
+/**
+ * android-only (the lazy list has no contentSize to re-follow on): a reader at the transcript's end stays at it when the last
+ * row — the reply and the developer card under it — grows after the turn's pin has rested (ChatScreen, FollowDebugCardTest).
+ * Pure: the screen hands it the last row as two consecutive layouts saw it.
+ */
+object TranscriptEndGrowth {
+    /** The last row on one layout: its index, its height, how far its bottom is below the room's end (px, ≤ 0 inside), and the room. */
+    data class Frame(val index: Int, val size: Int, val overflow: Int, val room: Int)
+
+    /**
+     * How far to scroll (px) so the grown row's bottom is back on the room's end — the TRUE end, wherever in the band the reader
+     * was; 0 for anything else: a different row (a send), a room that changed (the keyboard's own rule), a row that did not grow,
+     * a reader not at the end on the layout before, or when the follow is not [free] (streaming, a glide, a finger, interrupted,
+     * held). "At the end" is iOS's (TranscriptCollectionView.swift): under the follow's own 50 dp interruption band
+     * ([atEndPx]), so a reader 30 dp up is followed and one 60 dp up keeps their offset.
+     */
+    fun scrollBy(before: Frame, now: Frame, free: Boolean, density: Double): Int {
+        if (!free || before.index != now.index || before.room != now.room) return 0
+        if (now.size <= before.size || before.overflow >= atEndPx(density) || now.overflow <= AT_END_SLOP_PX) return 0
+        return now.overflow
+    }
+
+    /** The at-end band in px: [TranscriptFollow.INTERRUPTION_THRESHOLD] dp at [density] px a dp. */
+    fun atEndPx(density: Double): Double = TranscriptFollow.INTERRUPTION_THRESHOLD * density
+
+    /** A pixel of rounding: the settle lands the bottom on the room's end to the pixel, not below it. */
+    const val AT_END_SLOP_PX = 1
 }

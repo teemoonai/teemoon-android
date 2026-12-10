@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/OllamaModelDownloadView.swift @ v1.0.1 — the sections in its order, its copy, and the
+// ports: teemoon/Views/Settings/OllamaModelDownloadView.swift (iOS v1.2.0) — the sections in its order, its copy, and the
 //        start / completion contract; the pull itself is OllamaDownloadCenter (providers)
 package ai.teemoon.app
 
@@ -99,7 +99,7 @@ fun OllamaDownloadScreen(
     LaunchedEffect(current?.phase) { if (current?.phase == OllamaDownloadCenter.Download.Phase.Done) startedRef?.let { onCompleted(it); onBack() } }
 
     GroupedPage(header = { NavBar("download a model", leading = { PillButton(if (isPulling) "close" else "cancel", onBack) },
-        trailing = { PillButton("download", onClick = ::startPull, tint = if (trimmed.isEmpty() || isPulling) TeemoonColors.tertiaryLabel else TeemoonColors.tint, enabled = trimmed.isNotEmpty() && !isPulling) }) }, topInset = 6.dp) {
+        trailing = { PillButton("download", onClick = ::startPull, tint = if (trimmed.isEmpty() || isPulling) TeemoonColors.secondaryLabel else chromeTint(), enabled = trimmed.isNotEmpty() && !isPulling) }) }, topInset = 6.dp) {
 
         // shortlistSection — "pick by the memory you can spare"
         if (!isPulling) {
@@ -113,13 +113,13 @@ fun OllamaDownloadScreen(
                             Text(m.tag.lowercase(), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (m.isMixtureOfExperts) Text("MoE", style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 10.sp), color = TeemoonColors.secondaryLabel,
-                                    modifier = Modifier.border(1.dp, TeemoonColors.secondaryLabel.copy(alpha = 0.4f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+                                    modifier = Modifier.border(1.dp, TeemoonColors.secondaryLabel.copy(alpha = 0.4f), ContinuousCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
                                 // One metadata run, both figures labelled: two bare numbers in the same unit, one a range, is what made the row ambiguous.
                                 // "installed" REPLACES the download size — for a model already on the machine the size describes nothing the user is about to do.
                                 Text(if (have == null) "${m.vramLabel} · ${m.downloadLabel} download" else "${m.vramLabel} · installed", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
                             }
                         }
-                        if (trimmed == m.tag) Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.tint, modifier = Modifier.width(18.dp).height(18.dp))
+                        if (trimmed == m.tag) Icon(Icons.Filled.Check, "selected", tint = TeemoonColors.label, modifier = Modifier.width(18.dp).height(18.dp))
                     }
                 }
             }
@@ -161,7 +161,7 @@ fun OllamaDownloadScreen(
                     Text(failure.message, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))   // the CLASSIFIED message, not Ollama's raw one
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.clickable { center.start(d.id, baseUrl) }.testTag("ollamaPull.retry"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { RefreshGlyph(TeemoonColors.tint, 16.dp); Text("retry", style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.tint) }
-                        Text("dismiss", style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.red, modifier = Modifier.clickable { center.dismiss(d.id); startedRef = null })
+                        Text("dismiss", style = MaterialTheme.typography.bodyLarge, color = DestructiveInk.of(TeemoonColors.palette), modifier = Modifier.clickable { center.dismiss(d.id); startedRef = null })
                     }
                 }
                 failure.hint?.let { GroupFooter(it) }   // quant advice is advice only when the model exists
@@ -169,14 +169,14 @@ fun OllamaDownloadScreen(
                 InsetGroup(Modifier.padding(top = 16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val f = d.fraction
-                        if (f != null && phase == OllamaDownloadCenter.Download.Phase.Active) LinearProgressIndicator(progress = { f.toFloat() }, modifier = Modifier.fillMaxWidth().height(4.dp), color = TeemoonColors.tint, trackColor = TeemoonColors.fill)
-                        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), color = if (phase == OllamaDownloadCenter.Download.Phase.Reconnecting) TeemoonColors.orange else TeemoonColors.tint, trackColor = TeemoonColors.fill)
+                        if (f != null && phase == OllamaDownloadCenter.Download.Phase.Active) LinearProgressIndicator(progress = { f.toFloat() }, modifier = Modifier.fillMaxWidth().height(4.dp), color = TeemoonColors.tintFill, trackColor = TeemoonColors.fill)
+                        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), color = if (phase == OllamaDownloadCenter.Download.Phase.Reconnecting) TeemoonColors.warning else TeemoonColors.tintFill, trackColor = TeemoonColors.fill)
                         Row(Modifier.fillMaxWidth()) {
                             Text(d.status.lowercase(), style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel); Spacer(Modifier.weight(1f))
                             d.bytes?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel) }
                         }
                     }
-                    InsetRow("stop", onClick = { center.cancel(d.id); startedRef = null }, titleColor = TeemoonColors.red)
+                    InsetRow("stop", onClick = { center.cancel(d.id); startedRef = null }, titleColor = DestructiveInk.of(TeemoonColors.palette))
                 }
                 GroupFooter("the pull runs on the server — close this sheet and keep using teemoon; it keeps downloading.")
             }

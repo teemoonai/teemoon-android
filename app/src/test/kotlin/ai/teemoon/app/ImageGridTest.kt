@@ -1,4 +1,4 @@
-// ports: teemoonTests/MessageImageGridTests.swift @ 760ba58f, teemoon/Views/Chat/MessageImages.swift @ 85451a58 (the thumbnail row's tiles and the viewer's page indicator)
+// ports: teemoonTests/MessageImageGridTests.swift (iOS v1.2.0), teemoon/Views/Chat/MessageImages.swift (iOS v1.2.0; the thumbnail row's tiles and the viewer's page indicator)
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals

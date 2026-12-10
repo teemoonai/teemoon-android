@@ -1,5 +1,5 @@
-// ports: teemoon/Views/CodeBlock.swift @ v1.0.1, teemoon/Views/Chat/SelfVerifyScriptCard.swift @ 8c524172 (the card and its
-//        comment/string highlighter and line-number gutter), teemoon/Views/MoonPhase.swift @ v1.0.1, teemoon/Views/Haptics.swift @ v1.0.1
+// ports: teemoon/Views/CodeBlock.swift (iOS v1.2.0), teemoon/Views/Chat/SelfVerifyScriptCard.swift (iOS v1.2.0; the card and its
+//        comment/string highlighter and line-number gutter), teemoon/Views/MoonPhase.swift (iOS v1.2.0), teemoon/Views/Haptics.swift (iOS v1.2.0)
 package ai.teemoon.app
 
 import androidx.compose.foundation.clickable
@@ -111,8 +111,8 @@ fun highlightedScript(code: String): AnnotatedString = buildAnnotatedString {
 fun SelfVerifyScriptCard(script: String, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
     var copied by remember { mutableStateOf(false) }
     val mono = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
-    Column(modifier.fillMaxWidth().background(codeBG, RoundedCornerShape(12.dp))) {
-        val bar = Modifier.fillMaxWidth().background(codeBarBG, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
+    Column(modifier.fillMaxWidth().background(codeBG, ContinuousCornerShape(12.dp))) {
+        val bar = Modifier.fillMaxWidth().background(codeBarBG, ContinuousCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomEnd = 0.dp, bottomStart = 0.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
         // Filename · language tag · filled copy pill (green when copied), as SelfVerifyScriptCard.header draws them.
         val fileName: @Composable (Modifier) -> Unit = { m -> Text("teemoon_verify.py", style = mono, color = Color(0xFFADB5C4), modifier = m, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
         val languageTag: @Composable () -> Unit = {
@@ -128,7 +128,7 @@ fun SelfVerifyScriptCard(script: String, onCopy: (String) -> Unit, modifier: Mod
             }
         }
         // At accessibility sizes one line is wider than the phone (iOS measured 528pt in a 361pt column at AX5, which
-        // widened the whole sheet): stack it (iOS 8c524172). Compose squeezes rather than widens, so here the filename
+        // widened the whole sheet): stack it (iOS). Compose squeezes rather than widens, so here the filename
         // collapsed to "te…y" and the copy pill met the card's edge at 200%.
         if (isAccessibilitySize()) {
             Column(bar, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,10 +158,11 @@ fun SelfVerifyScriptCard(script: String, onCopy: (String) -> Unit, modifier: Mod
 fun CodeBlock(label: String, code: String, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
     var copied by remember { mutableStateOf(false) }
     val mono = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
-    Card(modifier.fillMaxWidth()) {
+    // Material's Card takes MaterialTheme.shapes.medium (12dp, a circular arc) unless told: iOS's continuous corner
+    Card(modifier.fillMaxWidth(), shape = ContinuousCornerShape(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("⌘ $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
-            TextButton(onClick = { onCopy(code); copied = true }) { Text(if (copied) "✓" else "⧉", color = if (copied) TrustTone.OK.color() else MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text("⌘ $label", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.weight(1f), maxLines = 1)
+            TextButton(onClick = { onCopy(code); copied = true }) { Text(if (copied) "✓" else "⧉", color = if (copied) TrustTone.OK.color() else TeemoonColors.secondaryLabel) }
         }
         HorizontalDivider()
         val dimmed = buildAnnotatedString { ScriptHighlighter.commentLines(code).forEachIndexed { i, (line, comment) -> withStyle(SpanStyle(color = if (comment) Color.Gray else Color.Unspecified)) { append(line); if (i < code.count { it == '\n' }) append("\n") } } }

@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ThinkingContentParser.swift @ v1.0.1
+// ports: teemoon/Inference/ThinkingContentParser.swift (iOS v1.2.0)
 package ai.teemoon.inference
 
 object ThinkingContentParser {

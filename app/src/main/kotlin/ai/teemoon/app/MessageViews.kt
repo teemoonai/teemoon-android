@@ -1,7 +1,8 @@
-// ports: teemoon/Views/Chat/MessageView.swift @ 2fd9f7e — the assistant row (the thinking disclosure, the answer, the
+// ports: teemoon/Views/Chat/MessageView.swift (iOS v1.2.0) — the assistant row (the thinking disclosure, the answer, the
 //        sources rule, copy), the user bubble's geometry and retry, TimeInterval.formatted, DisclosureState
 package ai.teemoon.app
 
+import androidx.compose.ui.draw.drawBehind
 import android.os.SystemClock
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -13,6 +14,7 @@ import ai.teemoon.inference.ThinkingContentParser
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +122,7 @@ fun AssistantMessageView(
     /** "think harder", only on the newest finished reply (ConversationView.thinkHarderAction); null elsewhere. */
     onThinkHarder: (() -> Unit)? = null,
     /**
-     * Whether the provider can be asked for more (ReasoningControl, iOS 7cd8c10), asked when the menu OPENS: what it
+     * Whether the provider can be asked for more (ReasoningControl, iOS), asked when the menu OPENS: what it
      * depends on — the server kind a probe records, the saved /models row — is not Compose state, so a value read at
      * composition went stale (the AVD gate, 2026-10-22: an Ollama box learned on the Where sheet offered nothing until
      * a relaunch).
@@ -187,14 +189,14 @@ fun AssistantMessageView(
         if (thinking != null) Column(Modifier.clickable(onClick = ::toggle), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chevron(down = !collapsed, TeemoonColors.secondaryLabel)
-                Text(thinkingHeader(isThinking, thinkingElapsedMs, generatingTimeMs), style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic), color = TeemoonColors.secondaryLabel)
+                EllipsisText(thinkingHeader(isThinking, thinkingElapsedMs, generatingTimeMs), style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic), color = TeemoonColors.secondaryLabel)
             }
             if (!collapsed && thinking.isNotBlank()) Row(Modifier.padding(start = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 1.dp).clip(CircleShape).background(TeemoonColors.fill))
                 CompositionLocalProvider(LocalContentColor provides TeemoonColors.secondaryLabel) { MarkdownBody(thinking, streaming = streaming) }
             }
         }
-        // Every reply with sources shows its chip, a thinking block or not (pm sources-ui, the maintainer 2026-10-16; iOS 2fd9f7e):
+        // Every reply with sources shows its chip, a thinking block or not (pm sources-ui, the maintainer 2026-10-16; iOS):
         // the chip is that answer's receipt. Gating it on `thinking == null` hid the stored sources of a model that writes
         // <think> into its answer. Never while streaming, as before.
         val hasSources = sources.isNotEmpty()
@@ -256,9 +258,31 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
     Column(modifier.fillMaxWidth().padding(start = 48.dp, bottom = if (onRetry != null) 8.dp else 0.dp), horizontalAlignment = Alignment.End) {
         if (images.isNotEmpty()) ImageThumbRow(images, onOpenImage, Modifier.padding(bottom = if (text.isNotEmpty()) 6.dp else 0.dp), imageActions)
         if (text.isNotEmpty()) Box {
-            Text(text, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label,
-                modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(TeemoonColors.secondaryBackground)
-                    .combinedClickable(onClick = {}, onLongClick = { if (onCopy != null) menu = true }).padding(horizontal = 16.dp, vertical = 12.dp))
+            val bubbleShape = ContinuousCornerShape(drawnShape().let { it.radius(it.bubbleRadius) })
+            // the poster layout: the user's turn as a tilted sticker with a hard shadow, in the palette's sticker inks
+            if (drawnLayout() == ThemeLayout.POSTER) { val b = blockInks()
+                Sticker(b.sticker, b.stickerShadow) { HeavyText(text.lowercase(), heavyStyle(17.sp, 1.2f), b.sticker.ink,
+                    modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { if (onCopy != null) menu = true }).padding(horizontal = 10.dp, vertical = 6.dp)) } }
+            else {
+                // light (Lift): the only bubble is a white object — the hairline edge and a 2dp shadow; dark as before
+                // the theme's corner and, for an outlined bubble, its outline (ThemeShape); the default's are 24dp and none
+                val ls = LocalLightStyle.current
+                val outlined = LocalThemeAxes.current.shape.bubble == BubbleStyle.OUTLINE && LocalThemeAxes.current.shape.outlineWidth > 0.dp
+                if (ls != null || outlined) Text(text, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label,
+                    modifier = (ls?.let { Modifier.shadow(it.bubbleElevation, bubbleShape, clip = false, ambientColor = it.shadowColor, spotColor = it.shadowColor)
+                        .clip(bubbleShape).background(it.bubbleFill).border(it.hairlineWidth, it.bubbleEdge, bubbleShape) }
+                        ?: Modifier.clip(bubbleShape).background(TeemoonColors.palette.bubble)).themeOutline(bubbleShape, outlined)
+                        .combinedClickable(onClick = {}, onLongClick = { if (onCopy != null) menu = true }).padding(horizontal = 16.dp, vertical = 12.dp))
+                else {
+                    // dark, no outline: the fill and the ink read in the draw phase (LocalThemeColors), so a colour preview
+                    // (the theme row's slide, iOS) redraws the bubble and never re-runs it
+                    val colours = LocalThemeColors.current
+                    androidx.compose.foundation.text.BasicText(text, style = MaterialTheme.typography.bodyLarge,   // as Text(style = ...): the style alone
+                        color = { colours.palette.label },
+                        modifier = Modifier.clip(bubbleShape).drawBehind { drawRect(colours.palette.bubble) }   // as background(colour) under the clip
+                            .combinedClickable(onClick = {}, onLongClick = { if (onCopy != null) menu = true }).padding(horizontal = 16.dp, vertical = 12.dp))
+                }
+            }
             CopyContextMenu(expanded = menu, onDismiss = { menu = false }, onCopy = { onCopy?.invoke(text) })
             AppearFade(onRetry, "chat.retryFade", Modifier.align(Alignment.BottomEnd)) {
                 Box(Modifier.offset(x = (-10).dp, y = 8.dp).size(16.dp).clip(CircleShape).background(TeemoonColors.secondaryBackground)
@@ -271,7 +295,7 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
 }
 
 /**
- * iOS MessageImagesRow and ImageViewer (MessageImages.swift @ 85451a58; the grid MessageImageGrid.swift @ 760ba58f),
+ * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS v1.2.0); the grid MessageImageGrid.swift (iOS v1.2.0)),
  * sized by IMAGES.md §4d (the 1.1.0 image flow, the maintainer 2026-11-14 for both apps): at most [SHOWN] tiles, [PER_ROW] to a
  * row; the last carries "+(count − 3)" when there are more and opens at its own index; each is "image n of count",
  * that one "images 4 to count of count". The viewer pages through every image of the message with page dots when
@@ -313,7 +337,7 @@ fun ImageThumbRow(images: List<ChatImage>, onOpen: (Int) -> Unit, modifier: Modi
             // a tap opens the viewer; a long press opens the image's menu on the photo, with combinedClickable's long-press
             // haptic when the setting allows it, and never the viewer too (iOS S42; the maintainer 2026-11-12: a Material menu on every Android)
             val longPress: (() -> Unit)? = if (actions.any) ({ menuFor = tile.index }) else null
-            Box(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(16.dp)).background(TeemoonColors.secondaryBackground)
+            Box(Modifier.size(w.dp, h.dp).clip(ContinuousCornerShape(16.dp)).background(TeemoonColors.secondaryBackground)
                 .combinedClickable(onClick = { onOpen(tile.index) }, onLongClick = longPress, hapticFeedbackEnabled = actions.haptics)
                 .semantics { contentDescription = tile.label }.testTag("chat.image"), contentAlignment = Alignment.Center) {
                 ImageContextMenu(expanded = menuFor == tile.index, onDismiss = { menuFor = null }, image = img, actions = actions)
@@ -334,12 +358,17 @@ fun ImageThumbRow(images: List<ChatImage>, onOpen: (Int) -> Unit, modifier: Modi
  */
 @Composable
 fun CopyContextMenu(expanded: Boolean, onDismiss: () -> Unit, onCopy: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(14.dp), containerColor = TeemoonColors.secondaryBackground,
+    // composed from its first opening on: a closed menu that never opened reads no colour, so a re-theme re-runs it not at all
+    if (!openedOnce(expanded)) return
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = themeCorners(14.dp), containerColor = TeemoonColors.secondaryBackground,
         modifier = Modifier.width(250.dp).testTag("chat.copyMenu")) {
         DropdownMenuItem(text = { Text("copy", style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label) },
             trailingIcon = { CopyGlyph(TeemoonColors.label) }, onClick = { onDismiss(); onCopy() },
             contentPadding = PaddingValues(horizontal = 16.dp))
     }
+}
 }
 
 /** What an image's menu offers; a null action is left out (iOS S42: copy, save, share). */
@@ -371,9 +400,12 @@ object ImageMenu {
  */
 @Composable
 fun ImageContextMenu(expanded: Boolean, onDismiss: () -> Unit, image: ChatImage, actions: ImageActions) {
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("chat.imageMenu")) {
         ImageMenuItems(image, actions, onDismiss)
     }
+}
 }
 
 /** The menu's rows, apart from its popup so the golden can draw them (Paparazzi does not render popups). */
@@ -400,12 +432,15 @@ object ReplyMenu {
 
 /**
  * A reply's long-press menu (iOS MessageView's context menu): `Label("Think Harder", systemImage: "brain")` above
- * `Label("Copy", systemImage: "square.on.square")`; a double tap selects (iOS 8c19327 removed "select text" on both).
+ * `Label("Copy", systemImage: "square.on.square")`; a double tap selects (iOS removed "select text" on both).
  * Lowercase, as every menu here. Same shape as [CopyContextMenu].
  */
 @Composable
 fun ReplyContextMenu(expanded: Boolean, onDismiss: () -> Unit, onThinkHarder: (() -> Unit)?, onCopy: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(14.dp), containerColor = TeemoonColors.secondaryBackground,
+    if (!openedOnce(expanded)) return   // as CopyContextMenu
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = themeCorners(14.dp), containerColor = TeemoonColors.secondaryBackground,
         modifier = Modifier.width(250.dp).testTag("chat.replyMenu")) {
         onThinkHarder?.let { act ->
             DropdownMenuItem(text = { Text(ReplyMenu.THINK_HARDER, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label) },
@@ -417,11 +452,14 @@ fun ReplyContextMenu(expanded: Boolean, onDismiss: () -> Unit, onThinkHarder: ((
             contentPadding = PaddingValues(horizontal = 16.dp))
     }
 }
+}
 
 /** The where chip's menu: "model info" (info.circle) and "copy model id" (square.on.square), title leading, glyph trailing. */
 @Composable
 fun ChipMenu(expanded: Boolean, onDismiss: () -> Unit, onModelInfo: () -> Unit, onCopyModelID: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(14.dp), containerColor = TeemoonColors.secondaryBackground,
+    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
+    OnOwnSurface {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = themeCorners(14.dp), containerColor = TeemoonColors.secondaryBackground,
         modifier = Modifier.width(250.dp).testTag("chat.whereChipMenu")) {
         DropdownMenuItem(text = { Text("model info", style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label) },
             trailingIcon = { FilledCircleGlyph("i", TeemoonColors.label, size = 18.dp) }, onClick = { onDismiss(); onModelInfo() },
@@ -431,6 +469,7 @@ fun ChipMenu(expanded: Boolean, onDismiss: () -> Unit, onModelInfo: () -> Unit, 
             contentPadding = PaddingValues(horizontal = 16.dp))
     }
 }
+}
 
 /** A reply's marker (reply-markers): the approved line in the caption style, and "retry" when the reply didn't finish. */
 /**
@@ -439,7 +478,7 @@ fun ChipMenu(expanded: Boolean, onDismiss: () -> Unit, onModelInfo: () -> Unit, 
  * reply's first line (the maintainer's Pixel, 2026-11-07: "you stopped this reply." over a story's title).
  */
 @Composable
-internal fun ReplyWithMarkers(reply: @Composable () -> Unit, sentMark: Pair<String, Boolean>?, marker: String?, onRetry: (() -> Unit)?) = Column {
+internal fun ReplyWithMarkers(reply: @Composable () -> Unit, sentMark: Pair<String, Boolean>?, marker: String?, onRetry: (() -> Unit)?) = Column(Modifier.testTag("chat.turn.reply")) {
     reply()
     sentMark?.let { (id, failed) -> ReplyMarkerLine(id, failed = failed) }
     marker?.let { id -> ReplyMarkerLine(id, onRetry = onRetry) }
@@ -453,4 +492,16 @@ internal fun ReplyMarkerLine(markerId: String, onRetry: (() -> Unit)? = null, fa
         onRetry?.let { Text("retry", style = MaterialTheme.typography.bodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = TeemoonColors.tint,
             modifier = Modifier.clickable(onClick = it).semantics { contentDescription = "retry" }.testTag("chat.markerRetry")) }
     }
+}
+
+/**
+ * Whether a menu has been [expanded] at least once: until then it is not composed (DropdownMenu shows nothing closed, and
+ * composing it read the palette, so every closed menu in the transcript re-ran at each re-theme); from then on it stays
+ * composed, so its close still animates.
+ */
+@Composable
+internal fun openedOnce(expanded: Boolean): Boolean {
+    var opened by remember { mutableStateOf(false) }
+    if (expanded && !opened) opened = true
+    return opened || expanded
 }

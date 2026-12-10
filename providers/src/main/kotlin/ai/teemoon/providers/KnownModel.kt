@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/Provider.swift @ v1.0.1 (KnownModel value type, deprecationDate(fromProvider:),
-//        deprecationLabel, isRetiring), @ v1.0.4 (metaLabel, priceLabel)
+// ports: teemoon/Providers/Provider.swift (iOS v1.2.0; KnownModel value type, deprecationDate(fromProvider:),
+//        deprecationLabel, isRetiring), (metaLabel, priceLabel)
 package ai.teemoon.providers
 
 import java.time.Duration

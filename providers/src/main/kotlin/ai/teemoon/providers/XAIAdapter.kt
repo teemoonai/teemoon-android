@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/XAIAdapter.swift @ v1.0.4
+// ports: teemoon/Providers/Adapters/XAIAdapter.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.async
@@ -34,7 +34,7 @@ object XAIAdapter {
 
     /**
      * "grok-4.6" → "Grok 4.6"; "grok-4.20-0309-non-reasoning" → "Grok 4.20 Non Reasoning". A bare four-digit token
-     * is a build stamp, not part of the product's name, so it is dropped (iOS c3fb76d: the hand-kept grokDisplayNames
+     * is a build stamp, not part of the product's name, so it is dropped (iOS: the hand-kept grokDisplayNames
      * are gone — a list that drifted within days, and named only the models it knew).
      */
     fun displayName(forID: String): String =
@@ -106,7 +106,7 @@ object XAIAdapter {
                     createdEpochMs = if (entry.created > 0) entry.created * 1000L else null,
                     nowMs = nowMs,
                 ),
-                // Carried, not only badged (iOS c3fb76d): "newest" sorts on it, and a list read back from disk
+                // Carried, not only badged (iOS): "newest" sorts on it, and a list read back from disk
                 // recomputes its New badge from it.
                 created = if (entry.created > 0) Instant.ofEpochSecond(entry.created.toLong()) else null,
                 openWeights = false,   // grok's weights are xAI's
@@ -151,7 +151,7 @@ object XAIAdapter {
         apiKey: String,
         fetch: suspend (url: String, headers: Map<String, String>, timeoutMs: Long) -> Pair<Int, ByteArray>,
     ): Result<T> =
-        // The one fetch every catalogue shares (iOS dfc528b: "one list fetch"). xAI's own copy read a keyless 403 as
+        // The one fetch every catalogue shares (iOS: "one list fetch"). xAI's own copy read a keyless 403 as
         // "unauthorized" (fetchList: "forbidden" — the request carried no key to refuse), filed every transport error
         // as "offline" (fetchList separates nothing-listening and blocked cleartext), and swallowed cancellation.
         when (val r = EndpointModelCatalog.fetchList(url, apiKey, fetch = { u, h, _ -> fetch(u, h, CALL_TIMEOUT_MS) }) { json.decodeFromString(serializer, it) }) {

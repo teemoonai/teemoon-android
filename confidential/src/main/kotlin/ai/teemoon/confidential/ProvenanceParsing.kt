@@ -1,7 +1,7 @@
-// ports: teemoon/Confidential/ProvenanceService.swift @ v1.0.4 (the pure manifest parsers only: imageRefs,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; the pure manifest parsers only: imageRefs,
 //        tagPinnedImageRefs, fullImageRef, dockerfileBaseImage, hasInEnclaveEngineBuild, githubRepo,
 //        isNearAIImage. The GitHub-attestation fetch, verifyManifests and the caches are NOT here.)
-// ports: teemoon/Confidential/ProvenanceService.swift @ v1.0.4 (fallbackRepos, githubRepos(forImage:))
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; fallbackRepos, githubRepos(forImage:))
 //        + a5a3f6d3 (1.1.1 audit C5: repoAliases gains compose-manager-otelcol; internal so the alias tests pin it)
 package ai.teemoon.confidential
 
@@ -143,7 +143,10 @@ object ProvenanceParsing {
      * such service exists. Several → null; the caller shows no base rather
      * than confidently the wrong one.
      */
-    fun dockerfileBaseImage(manifest: String): ImageRef? {
+    fun dockerfileBaseImage(manifest: String): ImageRef? = baseImageMemo.get(manifest) { parseDockerfileBaseImage(manifest) }
+    private val baseImageMemo = TextMemo<String, ImageRef?>()
+
+    private fun parseDockerfileBaseImage(manifest: String): ImageRef? {
         val yaml = PlaintextExposure.dockerComposeYaml(manifest)
         val anchors = PlaintextExposure.anchorBlocks(yaml)
         val candidates = ArrayList<ImageRef>()
@@ -168,7 +171,10 @@ object ProvenanceParsing {
      * registry image (most of the fleet) must not get a row claiming something
      * was "built in-enclave".
      */
-    fun hasInEnclaveEngineBuild(manifest: String): Boolean {
+    fun hasInEnclaveEngineBuild(manifest: String): Boolean = engineBuildMemo.get(manifest) { parseHasInEnclaveEngineBuild(manifest) }
+    private val engineBuildMemo = TextMemo<String, Boolean>()
+
+    private fun parseHasInEnclaveEngineBuild(manifest: String): Boolean {
         val yaml = PlaintextExposure.dockerComposeYaml(manifest)
         val anchors = PlaintextExposure.anchorBlocks(yaml)
         return PlaintextExposure.serviceBlocks(yaml).any { raw ->

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- shiba's shiba (1.2.0 cute themes; the maintainer 2026-12-01 in pm, "Add to 1.2.0", themes-1.1.md lines 475-476). Converted by
+     hand-rolled script from the mock's M.shiba SVG (private notes, viewBox
+     0 0 100 100). The sticker is geometry, as the shipped mascots draw it: a shadow 1.5 down (black .16) and a white
+     edge 2.5 out round every element, then the art. The outer group fits the drawing to its box: never past
+     an edge (no clip at any frame), its lowest point on the box's foot (it stands on the composer's edge). Its ears are drawn again as
+     a part (jump_shiba_ears) that the reaction flicks. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+<group android:translateX="0.000" android:translateY="2.600" android:scaleX="1.0000" android:scaleY="1.0000">
+<group>
+<clip-path android:pathData="M-30,-30H130V62H89.75A39.75,30.75 0,0 0,10.25,62H-30Z"/>
+<!-- the sticker's white edge -->
+<path android:pathData="M17 50 L23 15 L45 34Z M83 50 L77 15 L55 34Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round" android:strokeLineCap="round"/>
+<path android:pathData="M24 40 L26 24 L37 34Z M76 40 L74 24 L63 34Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineJoin="round" android:strokeLineCap="round"/>
+<!-- the art -->
+<path android:pathData="M17 50 L23 15 L45 34Z M83 50 L77 15 L55 34Z" android:fillColor="#E8A15C" android:strokeColor="#3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<path android:pathData="M24 40 L26 24 L37 34Z M76 40 L74 24 L63 34Z" android:fillColor="#F7D6B5"/>
+</group>
+</group>
+</vector>

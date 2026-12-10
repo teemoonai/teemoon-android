@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Chat/TranscriptViewport.swift @ v1.0.1 (TranscriptAnchorGeometry, TranscriptViewport.resolve),
-//        teemoon/Views/Chat/TranscriptHandoffSizing.swift @ v1.0.1, teemoon/Views/Chat/TranscriptRowHeightCache.swift @ v1.0.1,
-//        teemoon/Views/Chat/TranscriptApplyPolicy.swift @ v1.0.1, teemoon/Views/Chat/FreshStartRule.swift @ v1.0.1 (FreshStart),
-//        teemoon/Views/Chat/FollowGlide.swift @ 6e45224d (the jump rule; jumpGlideDuration, TranscriptCollectionView.swift)
+// ports: teemoon/Views/Chat/TranscriptViewport.swift (iOS v1.2.0; TranscriptAnchorGeometry, TranscriptViewport.resolve),
+//        teemoon/Views/Chat/TranscriptHandoffSizing.swift (iOS v1.2.0), teemoon/Views/Chat/TranscriptRowHeightCache.swift (iOS v1.2.0),
+//        teemoon/Views/Chat/TranscriptApplyPolicy.swift (iOS v1.2.0), teemoon/Views/Chat/FreshStartRule.swift (iOS v1.2.0; FreshStart),
+//        teemoon/Views/Chat/FollowGlide.swift (iOS v1.2.0; the jump rule; jumpGlideDuration, TranscriptCollectionView.swift)
 //
 // The transcript CONTRACT (docs/UIKIT_TRANSCRIPT.md): the formulas the
 // UIKit transcript obeys, as pure values. The Compose transcript is a human
@@ -115,7 +115,7 @@ data class FollowGlide(val from: Double, val to: Double, val start: Double, val 
         /**
          * TranscriptCollectionView.jumpGlideDuration: a reserve-sized move takes 0.40 s, smoothstep (curve unchanged). At 0.25 s a
          * typical ~670 pt send moved up to 67 pt a frame at 60 Hz and read as a few big jumps; 0.40 s caps it at ~42 / ~21 pt
-         * (60 / 120 Hz), the time UIKit's own animated scroll takes. The maintainer's choice, 2026-11-19 (iOS 6e45224d).
+         * (60 / 120 Hz), the time UIKit's own animated scroll takes. The maintainer's choice, 2026-11-19 (iOS).
          */
         const val JUMP_GLIDE_DURATION = 0.40
         fun isJump(delta: Double) = delta > JUMP_THRESHOLD

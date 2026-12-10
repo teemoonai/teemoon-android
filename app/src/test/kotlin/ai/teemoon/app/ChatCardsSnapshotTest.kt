@@ -16,15 +16,15 @@ import app.cash.paparazzi.Paparazzi
 import org.junit.Rule
 import org.junit.Test
 
-class ChatCardsSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 1100, density = com.android.resources.Density.MEDIUM))
+abstract class ChatCardsLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 1100, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
 
     /**
      * The second tool round (StreamingMessageView's trailing chip): a model wrote a preamble, then called a tool, and the
      * follow-up is in flight — text on screen, nothing moving. The chip under the text says teemoon is still working.
      */
     @Test fun streamingReply_trailingChipDuringASecondToolRound() {
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) {
             AssistantMessageView(messageId = "m", content = "Let me check the latest forecast for you.", generatingTimeMs = null,
                 isLLMRunning = true, streaming = true, sources = emptyList(),
                 trailing = { ActivityChip(ActivityState.of(isExecutingTools = true, sourceCount = 0), elapsedSeconds = 7.0) },
@@ -37,7 +37,7 @@ class ChatCardsSnapshotTest {
      * 2fd9f7e; pm sources-ui). Gated on `thinking == null` until 1.1.0, so this reply drew no chip.
      */
     @Test fun finishedReply_withThinking_showsItsSourcesChip() {
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) {
             AssistantMessageView(messageId = "m", content = "<think>\nChecking the opening hours.\n</think>\nIt opens at ten.", generatingTimeMs = 1000,
                 isLLMRunning = false, streaming = false, sources = listOf(GroundingSource("https://example.com/a", "example.com", "A")))
         } } } }
@@ -51,15 +51,15 @@ class ChatCardsSnapshotTest {
         val info = LastRequestDebugInfo(providerName = "near.ai", modelID = "z-ai/glm-5.3-flash", url = "https://cloud-api.near.ai/v1/chat/completions",
             requestHeaders = mapOf("Content-Type" to "application/json"), requestBodyJson = "{ }", responseBody = "…", toolCalls = emptyList(),
             threadID = "t", totalDuration = 304.3, timeToFirstToken = 229.6, thinkingTime = 12.4, outputTokens = 11282, isE2EEActive = true, teeVerification = null)
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
     }
 
-    /** card-one-line (the maintainer, iOS 6fdcb43): the timing chain ends with the effort and the cache figure; no rows of their own. */
+    /** card-one-line (the maintainer, iOS): the timing chain ends with the effort and the cache figure; no rows of their own. */
     @Test fun debugCard_timingRowEndsWithEffortAndCache() {
         val info = LastRequestDebugInfo(providerName = "fireworks", modelID = "glm-5p3", url = "https://api.fireworks.ai/inference/v1/chat/completions",
             requestHeaders = mapOf("Content-Type" to "application/json"), requestBodyJson = "{\"reasoning_effort\":\"low\"}", responseBody = "…", toolCalls = emptyList(),
             threadID = "t", totalDuration = 6.9, timeToFirstToken = 1.4, outputTokens = 412, isE2EEActive = false, teeVerification = null, cacheLine = "cache 92%")
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
     }
 
     /**
@@ -72,7 +72,7 @@ class ChatCardsSnapshotTest {
             requestHeaders = mapOf("runtime" to "LiteRT-LM"), requestBodyJson = "[ ]", responseBody = "…", toolCalls = emptyList(),
             threadID = "t", totalDuration = 10.0, timeToFirstToken = 0.6, outputTokens = 899, isE2EEActive = false, teeVerification = null,
             localStats = ai.teemoon.inference.LocalTurnStats(backend = "gpu", speculative = true, prefillTokens = 1191, prefillTokensPerSecond = 2139.0))
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
     }
 
     /** The same card for an NPU turn without a drafter (Pixel 10 Pro): no "+ speculative". */
@@ -81,7 +81,7 @@ class ChatCardsSnapshotTest {
             requestHeaders = mapOf("runtime" to "LiteRT-LM"), requestBodyJson = "[ ]", responseBody = "…", toolCalls = emptyList(),
             threadID = "t", totalDuration = 14.2, timeToFirstToken = 0.5, outputTokens = 266, isE2EEActive = false, teeVerification = null,
             localStats = ai.teemoon.inference.LocalTurnStats(backend = "npu", speculative = false, prefillTokens = 1191, prefillTokensPerSecond = 2082.0))
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) { RequestDebugCard(info, onCopy = {}) } } } }
     }
 
     @Test fun chatCards_errorDebugChips() {
@@ -91,7 +91,7 @@ class ChatCardsSnapshotTest {
             requestHeaders = mapOf("Authorization" to "Bearer xai-abc123def456", "Content-Type" to "application/json"), requestBodyJson = "{ \"model\" : \"grok-4.3\" }",
             responseBody = "62°F, partly cloudy.", toolCalls = listOf(ToolCallRecord("web_search", "{\"query\":\"weather today San Francisco\"}", "<source index=\"1\"><url>https://sfgate.com/weather</url><title>SF Weather</title><content>62°F</content></source>")),
             threadID = "t", totalDuration = 4.137, timeToFirstToken = 0.821, outputTokens = 312, isE2EEActive = false, teeVerification = null)
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorCard(error, consoleRecovery = "https://cloud.near.ai/" to "near.ai", onDisableWebSearch = {}, onCopy = {})
             RequestDebugCard(info, onCopy = {})
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -106,9 +106,17 @@ class ChatCardsSnapshotTest {
         } } } }
     }
 
+    /** SourceStackChipView at one, two and three sources: dark's stack; light's one capsule (1.1.2 light polish, variant "b"). */
+    @Test fun sourcesChip_oneTwoThree() {
+        val all = listOf(GroundingSource("https://a.example", "a.example", "A"), GroundingSource("https://b.example", "b.example", "B"), GroundingSource("https://c.example", "c.example", "C"))
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            (1..3).forEach { n -> SourcesChip(all.take(n)) }
+        } } } }
+    }
+
     /** The engine's load line on the chip (EngineLoadLine): the long images line must sit whole in the capsule, cpu glyph leading. */
     @Test fun activityChip_engineLoadLines() {
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ActivityChip(ActivityState.LoadingModel(EngineLoadLine.PREPARING_FOR_IMAGES), 14.0)
             ActivityChip(ActivityState.LoadingModel(EngineLoadLine.LOADING), 4.0)
             ActivityChip(ActivityState.Thinking, 9.0)
@@ -117,7 +125,7 @@ class ChatCardsSnapshotTest {
 
     /** S32: the placeholder while the gate holds the send (no clock), beside thinking with its clock. */
     @Test fun activityChip_waitingForVerification() {
-        paparazzi.snapshot { TeemoonTheme { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ActivityChip(ActivityState.WaitingForVerification, 3.0)
             ActivityChip(ActivityState.Thinking, 9.0)
             ActivityChip(ActivityState.ThinkingHarder, 2.0)
@@ -134,6 +142,8 @@ class ChatCardsSnapshotTest {
                 "Python script that reads your Twitter archive and deletes tweets matching a date range or keyword. No API key required."),
             GroundingSource("https://redact.dev", "redact.dev", "Redact — mass delete posts and messages", ""),
         )
-        paparazzi.snapshot { TeemoonTheme { Surface(color = TeemoonColors.groupedBackground) { GroundingSourcesView(sources, onClose = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface(color = TeemoonColors.groupedBackground) { GroundingSourcesView(sources, onClose = {}) } } }
     }
 }
+
+class ChatCardsSnapshotTest : ChatCardsLooks(light = false, lightScale = null)

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Keychain.swift @ v1.0.4 — REBUILD (§5.3, §6.2): AndroidKeystore AES-256-GCM master key
+// ports: teemoon/Providers/Keychain.swift (iOS v1.2.0) — REBUILD (§5.3, §6.2): AndroidKeystore AES-256-GCM master key
 //        wrapping per-account ciphertext files under filesDir/keys/, atomic replace on write.
 package ai.teemoon.providers
 
@@ -138,7 +138,7 @@ class Keystore(
 
 /**
  * A per-install HMAC-SHA256 key in the Android Keystore, non-exportable: the secret behind each chat's provider routing
- * id (SessionAffinity, iOS ead8674 keeps its 32-byte secret in the Keychain). Generated on first use; gone with the app,
+ * id (SessionAffinity, iOS keeps its 32-byte secret in the Keychain). Generated on first use; gone with the app,
  * so a reinstall gets fresh ids. Null on any Keystore failure — the caller falls back to a random id for the launch.
  */
 fun androidKeystoreHmac(alias: String = "ai.teemoon.sessionAffinity"): (ByteArray) -> ByteArray? = { message ->

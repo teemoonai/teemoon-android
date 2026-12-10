@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/MeasuredConfig.swift @ v1.0.1
+// ports: teemoon/Confidential/MeasuredConfig.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 /**
@@ -66,7 +66,13 @@ data class MeasuredConfig(val lines: List<Line>) {
          * the flags themselves. null when the compose has no block matching the
          * role — the panel simply doesn't render rather than claiming anything.
          */
-        fun forRole(role: PlaintextExposure.Role, innerComposeYaml: String, yamlLink: RunLink? = null): MeasuredConfig? = when (role) {
+        fun forRole(role: PlaintextExposure.Role, innerComposeYaml: String, yamlLink: RunLink? = null): MeasuredConfig? =
+            forRoleMemo.get(Triple(role, innerComposeYaml, yamlLink ?: NO_LINK)) { forRoleUncached(role, innerComposeYaml, yamlLink) }
+        /** By role, text and link ([TextMemo]): the snapshot builds each toucher's panel on every change of the session. */
+        private val forRoleMemo = TextMemo<Triple<PlaintextExposure.Role, String, RunLink>, MeasuredConfig?>()
+        private val NO_LINK = RunLink("", "")
+
+        private fun forRoleUncached(role: PlaintextExposure.Role, innerComposeYaml: String, yamlLink: RunLink?): MeasuredConfig? = when (role) {
             PlaintextExposure.Role.MODEL_SERVER -> engineConfig(innerComposeYaml, yamlLink)
             PlaintextExposure.Role.E2EE_TERMINATOR -> proxyConfig(innerComposeYaml)
         }
@@ -184,7 +190,10 @@ data class MeasuredConfig(val lines: List<Line>) {
          * null when the outer manifest exposes no allowed_envs to check — teemoon
          * then makes no claim.
          */
-        fun allowedEnvsCaption(outerManifest: String): String? {
+        fun allowedEnvsCaption(outerManifest: String): String? = captionMemo.get(outerManifest) { allowedEnvsCaptionUncached(outerManifest) }
+        private val captionMemo = TextMemo<String, String?>()
+
+        private fun allowedEnvsCaptionUncached(outerManifest: String): String? {
             val envs = allowedEnvs(outerManifest) ?: return null
             val suspects = loggingSuspects(envs)
             if (suspects.isEmpty()) {

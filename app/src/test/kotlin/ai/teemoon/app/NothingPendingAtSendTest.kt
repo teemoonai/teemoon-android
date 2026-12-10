@@ -1,9 +1,9 @@
-// ports: teemoonTests/NothingPendingAtSendTests.swift @ 38647a07 (all 7)
+// ports: teemoonTests/NothingPendingAtSendTests.swift (iOS v1.2.0; all 7)
 //
 // S30 (the maintainer 2026-11-07): "the user feels like the e2ee is theater if status show verifying and the message still
 // goes out". Nothing leaves while anything is pending: a hard verdict, a stale record's refetch, image provenance, the near.ai
 // tier. At the settle timeout the send asks; provenance alone asks its own question. An inconclusive provenance lookup (T2b)
-// asks too. formal/ NothingPendingAtSend, ChipNeverVerifyingAtSend.
+// asks too. TLA+ NothingPendingAtSend, ChipNeverVerifyingAtSend.
 //
 // The Pixel log behind it (2026-11-07 15:07:30): a record 82 min past attestationMaxAge sent at once, sealed to the old key,
 // while its refetch ran; the new record landed ~0.7 s later and the chip read "verifying" for the rest of the reply.
@@ -87,7 +87,7 @@ class NothingPendingAtSendTest {
         val sent = mutableListOf<Sent>()
         val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { near }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, _, tee, _, _, _ -> sent += Sent(tee?.attestation?.gpuNonce, tee?.e2eePeer != null, session.chipState, session.sealedButHardwareUnconfirmed); transport })
+            makeTransport = { _, _, _, tee, _, _, _ -> sent += Sent(tee?.attestation?.gpuNonce, tee?.e2eePeer != null, session.chipState, session.sealedButHardwareUnconfirmed); transport })
         return Chat(vm, session, transport, sent)
     }
 
@@ -138,29 +138,23 @@ class NothingPendingAtSendTest {
         assertEquals("couldn't reach the attestation server.", c.session.e2eeDegradedReason)
     }
 
-    /** (b) Provenance alone still running at the timeout: nothing goes out; its own question; "send anyway" sends sealed, the chip off verifying. */
-    @Test fun provenanceInFlightAtTheTimeoutAsksItsOwnQuestion() = runTest(dispatcher) {
+    /** 1.1.2 (iOS, provenanceInFlightNeverHoldsTheSend): image provenance in flight never holds a send and never asks: it goes out sealed at once. */
+    @Test fun provenanceInFlightNeverHoldsTheSend() = runTest(dispatcher) {
         val c = chat("zai-org/S30-PROVENANCE-PROBE", settleMs = 300, services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true,
             verifyManifests = { awaitCancellation() }, fetchModelLayerManifest = null, now = { AttestationRecord.preview.fetchedAt })) { s ->
             s.verifyImageProvenance(s.attestation!!)
         }
         try {
+            assertFalse(c.session.sendPending)
+            assertEquals(TrustSendPolicy.ALLOW, c.session.sendPolicy)
             c.vm.send("hello"); advanceUntilIdle()
-            assertEquals("sent while provenance was in flight", 0, c.transport.calls)
-            assertTrue(c.vm.state.value.hardwareConfirmRequested)
-            assertEquals(ConfidentialSession.PendingKind.PROVENANCE, c.vm.state.value.pendingAskKind)
-            val ask = E2EEAsk.make(hardFailure = false, pendingAsk = c.vm.state.value.pendingAskKind, provenanceUnchecked = c.session.provenanceUncheckedAsks,
-                softButSealed = c.session.softButSealed, provenanceBlocked = c.session.provenanceBlockedButE2EEIntact, cause = null)
-            assertEquals(E2EEAsk.PROVENANCE_PENDING_TITLE, ask.title)
-            c.vm.answerStillChecking(sendIt = true); advanceUntilIdle()
-            assertEquals(1, c.transport.calls)
+            assertEquals("provenance held the send", 1, c.transport.calls)
             assertEquals(listOf(true), c.sent.map { it.sealed })
-            assertTrue("the chip read verifying as the request left: ${c.sent}", c.sent.none { it.chip == AttestationState.VERIFYING })
-            assertTrue("the answer is remembered for this record", c.session.hasConfirmed(pending = true))
+            assertFalse(c.vm.state.value.hardwareConfirmRequested)
         } finally { c.session.clearDerivedState(resetCounts = true) }
     }
 
-    /** (b) Provenance answering inside the wait: the send goes once it has, with no question and a verified chip. */
+    /** Provenance answering a little after the send (1.1.2: nothing waits for it): the send goes at once, with no question and a verified chip. */
     @Test fun provenanceAnsweringInsideTheWaitSendsWithoutAsking() = runTest(dispatcher) {
         val c = chat("zai-org/S30-PROVENANCE-QUICK-PROBE", services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true,
             verifyManifests = { kotlinx.coroutines.delay(300); ManifestProvenance.AllVerified(listOf(ai.teemoon.confidential.ImageRef("nearaidev/cloud-api", "a".repeat(64))), emptyList()) },
@@ -204,31 +198,13 @@ class NothingPendingAtSendTest {
         } finally { c.session.clearDerivedState(resetCounts = true) }
     }
 
-    /**
-     * T2b now asks: an inconclusive provenance lookup keeps the chip's look and asks "couldn't confirm near.ai's software"
-     * with the provenance-only choices. Once per (record, reason): a new record asks again.
-     */
-    @Test fun anInconclusiveProvenanceLookupAsksOncePerRecord() = runTest(dispatcher) {
+    /** 1.1.2 (iOS anInconclusiveProvenanceLookupNeverAsks): an inconclusive provenance lookup is information only: no question, the send goes out sealed. */
+    @Test fun anInconclusiveProvenanceLookupNeverAsks() = runTest(dispatcher) {
         val c = chat("zai-org/S30-T2B-PROBE") { s -> s.imageProvenance = null; s.provenanceUnchecked = true }
         val s = c.session
-        assertEquals("T2b keeps its approved look", AttestationState.OK, s.chipState)
-        assertEquals("an inconclusive lookup sent with no question", TrustSendPolicy.CONFIRM, s.sendPolicy)
-        val ask = E2EEAsk.make(hardFailure = false, pendingAsk = null, provenanceUnchecked = s.provenanceUncheckedAsks,
-            softButSealed = s.softButSealed, provenanceBlocked = s.provenanceBlockedButE2EEIntact, cause = s.e2eeDegradedReason)
-        assertEquals(E2EEAsk(E2EEAsk.PROVENANCE_UNCHECKED_TITLE, E2EEAsk.PROVENANCE_UNCHECKED_MESSAGE,
-            E2EESendChoice.choices(hardFailure = false, provenanceOnly = true)), ask)
-
-        c.vm.send("unanswered"); advanceUntilIdle()
-        assertEquals("the gate sent past an unanswered question", 0, c.transport.calls)
-        // the composer's "send anyway (still encrypted)": the degrade accepted, then the send
-        c.vm.send("hello", acceptedDegrade = true); advanceUntilIdle()
+        assertEquals(AttestationState.OK, s.chipState)
+        assertEquals("an inconclusive lookup asked", TrustSendPolicy.ALLOW, s.sendPolicy)
+        c.vm.send("hello"); advanceUntilIdle()
         assertEquals(1, c.transport.calls)
-        s.lastRequestUsedE2EE = true   // the test transport reports no seal on the wire
-        assertEquals("the same record asked twice", TrustSendPolicy.ALLOW, s.sendPolicyAfterConfirmations)
-        c.vm.send("again"); advanceUntilIdle()
-        assertEquals("a confirmed record's next send went nowhere", 2, c.transport.calls)
-        s.lastRequestUsedE2EE = true
-        s.attestation = s.attestation!!.copy(gpuNonce = "s30-next-record", fetchedAt = s.attestation!!.fetchedAt.plusSeconds(1))
-        assertEquals("a new record did not ask again", TrustSendPolicy.CONFIRM, s.sendPolicyAfterConfirmations)
     }
 }

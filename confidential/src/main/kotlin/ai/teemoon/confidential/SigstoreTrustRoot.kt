@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/SigstoreTrustRoot.swift @ v1.0.1
+// ports: teemoon/Confidential/SigstoreTrustRoot.swift (iOS v1.2.0)
 //
 // Pinned Sigstore (Fulcio) CA certificates — the trust anchor for verifying
 // GitHub Artifact Attestation signing certificates. These rotate rarely;

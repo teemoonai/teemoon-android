@@ -51,7 +51,7 @@ class OnDeviceVisionBenchTest {
         socModel = Build.SOC_MODEL.orEmpty(), hardware = Build.HARDWARE.orEmpty())
 
     /**
-     * The system's figures the memory-fit rule reads (iOS f3773d9 / 6017baf): totalMem for the "may not fit" floor,
+     * The system's figures the memory-fit rule reads (iOS): totalMem for the "may not fit" floor,
      * availMem for the load gate, and lmkd's threshold the gate used to subtract — logged so a Test Lab readout settles
      * the floor (6 GB vs 8 GB) and replaces the Pixel 8a stand-in in WhereGetPolicyTest.
      */

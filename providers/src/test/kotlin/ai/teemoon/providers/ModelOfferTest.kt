@@ -1,5 +1,5 @@
 // ports: android-only. iOS has no standalone ModelOffer suite — its labels are
-//        asserted through OpenRouterModelCardTests @ 835d7c8, which needs the
+//        asserted through OpenRouterModelCardTests (iOS v1.2.0), which needs the
 //        adapter and its fixture. The adapter is not ported yet, so the pure
 //        label logic is pinned here and the card's own cases come with it.
 //        The numbers below are the Swift suite's: 2.1 s, 37 tok/s, 91.6%.

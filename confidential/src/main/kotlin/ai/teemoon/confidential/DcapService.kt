@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/DCAPService.swift @ e86b13cd (1.1.1 audit A4 read: dcap-qvl's answer memoised by quote for one record's pass);
-//        teemoon/Confidential/DCAPVerifier.swift @ v1.0.6 (DCAPVerifier; the value types are in DcapVerification.kt)
-//        teemoon/Confidential/DCAPService.swift @ ba0842d1 (DCAPService; 1.1.1 audit A1: every listed enclave's quote goes through verifyQuote)
+// ports: teemoon/Confidential/DCAPService.swift (iOS v1.2.0; 1.1.1 audit A4 read: dcap-qvl's answer memoised by quote for one record's pass);
+//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.2.0; DCAPVerifier; the value types are in DcapVerification.kt)
+//        teemoon/Confidential/DCAPService.swift (iOS v1.2.0; DCAPService; 1.1.1 audit A1: every listed enclave's quote goes through verifyQuote)
 //
 // Real Intel TDX quote verification via Phala's dcap-qvl (the exact library
 // near.ai's own verifier uses), through the vendored Android binding. This
@@ -108,7 +108,7 @@ class DcapService(collateral: CollateralProvider, engine: DcapQvlEngine = Androi
 
     private suspend fun verifyHere(record: AttestationRecord, nowSecs: Long? = null): RecordDcapVerification {
         val now = nowSecs ?: record.fetchedAt.epochSecond
-        // dcap-qvl's answer per quote for this record (iOS DCAPService.forOneRecord, e86b13cd): a quote two legs carry, the read enclave being one of the
+        // dcap-qvl's answer per quote for this record (iOS DCAPService.forOneRecord, 52743e5f): a quote two legs carry, the read enclave being one of the
         // listed, goes to Intel once. teemoon's own checks, the advertised report_data and the cross-check still run per caller on that answer.
         val answers = HashMap<String, DcapVerification>()
         val listed = ArrayList<DcapVerification>()
@@ -120,7 +120,7 @@ class DcapService(collateral: CollateralProvider, engine: DcapQvlEngine = Androi
             listed.add(verifyQuote(answers, quote, "listed ${i + 1}", runCatching { TdxQuoteVerifier.verify(quote) }.getOrNull(), now, enclave.advertisedReportData)
                 ?: DcapVerification.Failed("listed enclave carries no quote"))
         }
-        // Each listed enclave's compose-manager quote, in the same pass (1.1.1 audit A4; iOS e86b13cd: each quote of a record goes to Intel once)
+        // Each listed enclave's compose-manager quote, in the same pass (1.1.1 audit A4; iOS: each quote of a record goes to Intel once)
         val listedManagers = (record.modelCandidates?.enclaves ?: emptyList()).mapIndexed { i, enclave ->
             val cm = enclave.report?.get("compose_manager_attestation") as? kotlinx.serialization.json.JsonObject
             val quote = (cm?.get("quote") as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content

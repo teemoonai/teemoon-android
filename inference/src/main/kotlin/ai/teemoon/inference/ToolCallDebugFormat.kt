@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/RequestDebugView.swift @ v1.0.1 (toolCallSignature, toolCallSubtitle,
+// ports: teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.0; toolCallSignature, toolCallSubtitle,
 //        sourcesJSONString, prettyJSONString, compactRequestBody — the pure formatters; the card is app UI)
 package ai.teemoon.inference
 

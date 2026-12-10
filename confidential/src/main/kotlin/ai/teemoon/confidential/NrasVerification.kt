@@ -1,6 +1,7 @@
-// ports: teemoon/Confidential/NRASService.swift @ 36d53c97 (1.1.1 audit A10: listedInconclusive(nvidia:), soft; worst-of order: hard > read inconclusive > listed inconclusive > verified)
-// ports: teemoon/Confidential/NRASService.swift @ 49608f08 (1.1.1 audit A10: listedFailed(nvidia:), hard, reason is the A10 line)
-// ports: teemoon/Confidential/NRASService.swift @ ceb05738 (the NRASVerification value type only; worst() is 1.1.1 audit A3), before that @ ee5d1b51
+// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.0; 1.1.2: listed(verdict, readInstance): the read enclave's own entry keeps its own verdict)
+// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.0; 1.1.1 audit A10: listedInconclusive(nvidia:), soft; worst-of order: hard > read inconclusive > listed inconclusive > verified)
+// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.0; 1.1.1 audit A10: listedFailed(nvidia:), hard, reason is the A10 line)
+// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.0; the NRASVerification value type only; worst() is 1.1.1 audit A3), before that
 package ai.teemoon.confidential
 
 /** NVIDIA NRAS outcome for a record's GPU evidence. */
@@ -12,7 +13,7 @@ sealed interface NrasVerification {
      * NVIDIA's answer is malformed (near-gate-nvidia-tls-split). HARD: blocks.
      */
     data class Failed(override val reason: String) : NrasVerification
-    /** A listed enclave's rejection (1.1.1 audit A10, iOS 49608f08): hard, reads the A10 line everywhere; only the expert GPU row adds NVIDIA's own. */
+    /** A listed enclave's rejection (1.1.1 audit A10, iOS): hard, reads the A10 line everywhere; only the expert GPU row adds NVIDIA's own. */
     data class ListedFailed(val nvidia: String) : NrasVerification {
         override val reason: String get() = ListedEnclaveReason.ENCLAVE_FAILED
     }
@@ -21,7 +22,7 @@ sealed interface NrasVerification {
      * blocks — a network blip must never be branded tamper.
      */
     data class Inconclusive(override val reason: String) : NrasVerification
-    /** A listed enclave's couldn't-check (1.1.1 audit A10, iOS 36d53c97): soft, reads A7's unfinished line; only the expert GPU row adds NVIDIA's. */
+    /** A listed enclave's couldn't-check (1.1.1 audit A10, iOS): soft, reads A7's unfinished line; only the expert GPU row adds NVIDIA's. */
     data class ListedInconclusive(val nvidia: String) : NrasVerification {
         override val reason: String get() = KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.UNFINISHED)
     }
@@ -34,13 +35,23 @@ sealed interface NrasVerification {
     val isHardFailure: Boolean get() = this is Failed || this is ListedFailed
 
     companion object {
+        /** One listed enclave's NRAS verdict as the record carries it. The read enclave's own entry keeps its own verdict (1.1.2, iOS). */
+        fun listed(verdict: NrasVerification, readInstance: Boolean): NrasVerification {
+            if (readInstance) return verdict
+            return when (verdict) {
+                is Failed -> ListedFailed(verdict.reason)
+                is Inconclusive -> ListedInconclusive(verdict.reason)
+                else -> verdict
+            }
+        }
+
         /**
          * The record's GPU verdict over the model leg and every listed enclave (1.1.1 audit A3): any failure, else any
          * couldn't-check, else verified; null with nothing to read. In input order, so the reason shown is stable.
          */
         fun worst(results: List<NrasVerification>): NrasVerification? =
             results.firstOrNull { it.isHardFailure } ?: results.firstOrNull { it is Inconclusive }
-                // the read enclave's own couldn't-check beats a listed one's (iOS 36d53c97)
+                // the read enclave's own couldn't-check beats a listed one's (iOS)
                 ?: results.firstOrNull { it is ListedInconclusive } ?: if (results.isEmpty()) null else Verified
         /** trust-verifier-error's approved line, for a check that failed inside teemoon. One string with VERIFIER_ERROR: no new words. */
         const val TEEMOON_FAULT = ConfidentialSession.VERIFIER_ERROR

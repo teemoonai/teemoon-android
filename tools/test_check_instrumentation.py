@@ -83,26 +83,39 @@ exit 0
 """
 
 
+# a device that answers tools/phone_settings.sh: reachable, its scales at 1, its night mode off (tools/test_phone_settings.py
+# holds that file's own rules)
+FAKE_ADB = """#!/bin/sh
+case "$*" in
+  get-state) echo device ;;
+  "shell settings get"*) echo 1 ;;
+  "shell cmd uimode night") echo "Night mode: no" ;;
+esac
+exit 0
+"""
+
+
 class ScriptTest(unittest.TestCase):
     """The scripts themselves, end to end, in a scratch tree: their exit status is the verdict a person acts on."""
 
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         (self.tmp / "tools").mkdir()
-        for f in ("device_suite.sh", "journey_goldens.sh", "check_instrumentation.py"):
+        for f in ("device_suite.sh", "journey_goldens.sh", "check_instrumentation.py", "phone_settings.sh"):
             if (TOOLS / f).exists():
                 shutil.copy(TOOLS / f, self.tmp / "tools" / f)
         src = self.tmp / "app/src/androidTest/kotlin/ai/teemoon/app"; src.mkdir(parents=True)
         for cls in ("FixtureTest", "UserJourneysTest", "GroundedTurnTest"):
             shutil.copy(SOURCE, src / f"{cls}.kt")
         (self.tmp / "gradlew").write_text(FAKE_GRADLEW); (self.tmp / "gradlew").chmod(0o755)
-        (self.tmp / "bin").mkdir(); (self.tmp / "bin" / "adb").write_text("#!/bin/sh\nexit 0\n"); (self.tmp / "bin" / "adb").chmod(0o755)
+        (self.tmp / "bin").mkdir(); (self.tmp / "bin" / "adb").write_text(FAKE_ADB); (self.tmp / "bin" / "adb").chmod(0o755)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_script(self, case, *argv):
-        env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", FAKE_FIXTURE=str(FIX / case))
+        env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", FAKE_FIXTURE=str(FIX / case),
+                   ANDROID_SERIAL="emulator-test", TEEMOON_DEVICE_SETTINGS_DIR=str(self.tmp / "saved"))
         env.pop("APP_ID", None); env.pop("GRADLE_EXTRA", None); env.pop("OUT", None)
         return subprocess.run(["bash", *argv], cwd=self.tmp, env=env, capture_output=True, text=True, timeout=120)
 

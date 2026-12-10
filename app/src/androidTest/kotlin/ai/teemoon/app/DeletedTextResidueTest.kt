@@ -89,7 +89,7 @@ class DeletedTextResidueTest {
     }
 
     /**
-     * iOS e871b7a: a delete that had not reached the disk when the app was killed came back on the next launch. Here the
+     * iOS: a delete that had not reached the disk when the app was killed came back on the next launch. Here the
      * Room delete commits before `delete` returns; the index removal and the scrub are queued jobs. This kills the
      * process "between the two": the queue's dispatcher drops every job, and nothing is closed (a close would
      * checkpoint, which a kill does not). Then a fresh launch: new connections, reconcile. The chat must stay deleted,

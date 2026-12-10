@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Belt and braces with allowBackup=false: nothing leaves the device via
-     cloud backup or device-to-device transfer. -->
+     cloud backup or device-to-device transfer. Every domain is named, not only
+     root (1.1.1 audit B1 read (3): the sent-sealed list lives in sharedpref);
+     BackupRulesTest holds it. -->
 <data-extraction-rules>
-    <cloud-backup><exclude domain="root" /></cloud-backup>
-    <device-transfer><exclude domain="root" /></device-transfer>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+    </device-transfer>
 </data-extraction-rules>

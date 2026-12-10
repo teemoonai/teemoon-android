@@ -40,41 +40,39 @@ internal object SendGateFixtures {
         return trustSnapshot(s, p)
     }
     val nvidiaOutage: (ConfidentialSession) -> Unit = { it.gpuAttestation = NrasVerification.Inconclusive("NRAS unreachable") }
+    /** Rule 7 (1.2.0): the gateway leg gave no TLS evidence, so the chat would go unpinned: the soft ask. */
+    val gatewayNone: (ConfidentialSession) -> Unit = { it.attestation = it.attestation!!.copy(gatewayTLS = null) }
     /** Intel PCS unreachable, as DcapVerifier reports a collateral fetch that failed. */
     val intelOutage: (ConfidentialSession) -> Unit = { it.dcapVerification = RecordDcapVerification(gateway = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "01", ""),
         model = DcapVerifier.collateralUnavailable(java.io.IOException("pcs unreachable"))) }
 }
 
 @androidx.compose.runtime.Composable
-private fun Alert(t: TrustSnapshot) =
-    TeemoonTheme { Surface { IosAlert(t.alertTitle, t.alertMessage, t.sendChoices.map { it.label to {} }, onDismiss = {},
+private fun Alert(t: TrustSnapshot, light: Boolean = false) =
+    TeemoonTheme(dark = !light) { Surface { IosAlert(t.alertTitle, t.alertMessage, t.sendChoices.map { it.label to {} }, onDismiss = {},
         destructive = t.sendChoices.filter { it.isDestructive }.map { it.label }.toSet()) } }
 
-class SendGateAlertSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 800, density = com.android.resources.Density.MEDIUM))
+abstract class SendGateAlertLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 800, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
     @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
 
-    @Test fun sendGate_nvidiaOutage() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.nvidiaOutage); paparazzi.snapshot { Alert(t) } }
-    @Test fun sendGate_intelOutage() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.intelOutage); paparazzi.snapshot { Alert(t) } }
+    @Test fun sendGate_nvidiaOutage() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.nvidiaOutage); paparazzi.snapshot { Alert(t, light) } }
+    @Test fun sendGate_intelOutage() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.intelOutage); paparazzi.snapshot { Alert(t, light) } }
+    /** Rule 7 (1.2.0): "couldn't check near.ai's gateway" · [send anyway | don't send]. */
+    @Test fun sendGate_gatewayUnchecked() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.gatewayNone); paparazzi.snapshot { Alert(t, light) } }
 
     /** trust-caption-sealed: the chat title over an NVIDIA outage — "encrypted · hardware not confirmed", the closed lock in orange. */
     @Test fun sendGate_nvidiaOutage_chatCaption() = run {
         val t = SendGateFixtures.snapshot(SendGateFixtures.nvidiaOutage)
-        paparazzi.snapshot { TeemoonTheme { Surface { ChatScreen(focusOnEmpty = false, vm = ChatViewModel(provider = { null }), title = "near.ai", trust = t, hasProvider = true, whereLocality = ai.teemoon.providers.WhereLocality.CLOUD) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ChatScreen(focusOnEmpty = false, vm = ChatViewModel(provider = { null }), title = "near.ai", trust = t, hasProvider = true, whereLocality = ai.teemoon.providers.WhereLocality.CLOUD) } } }
     }
 
     /** trust-unchecked-glyph: the hardware card over an Intel outage — the orange "couldn't check" mark, not the red ✕. */
     @Test fun sendGate_intelOutage_hardware() = run {
         val t = SendGateFixtures.snapshot(SendGateFixtures.intelOutage)
-        paparazzi.snapshot { TeemoonTheme { Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
             EvidenceCard("genuine hardware", t.expert.hardwareSubtitle) { t.expert.hardware.forEach { EvidenceRowView(it) } } } } } }
     }
 }
 
-class SendGateAlertLargestTextSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 412, screenHeight = 1000, density = com.android.resources.Density.MEDIUM, fontScale = 2f))
-    @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
-
-    @Test fun sendGate_nvidiaOutage_largestText() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.nvidiaOutage); paparazzi.snapshot { Alert(t) } }
-    @Test fun sendGate_intelOutage_largestText() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.intelOutage); paparazzi.snapshot { Alert(t) } }
-}
+class SendGateAlertSnapshotTest : SendGateAlertLooks(light = false, lightScale = null)

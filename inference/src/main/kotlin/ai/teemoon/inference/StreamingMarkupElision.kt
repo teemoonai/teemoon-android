@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ToolCallFormat.swift @ v1.0.1 (StreamingMarkupElision)
+// ports: teemoon/Inference/ToolCallFormat.swift (iOS v1.2.0; StreamingMarkupElision)
 package ai.teemoon.inference
 
 /**

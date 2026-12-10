@@ -1,0 +1,182 @@
+# The development gate in the cloud: the offline JVM suite, every screen's snapshot, the motion check and (on release
+# branches) the themes kept for later, on GitHub's Linux runners instead of the shared development Mac.
+#
+# PRIVATE REPO ONLY. Every job is guarded by `github.repository`, so where this file is copied into the public repo it
+# triggers nothing that runs (a skipped job costs no minutes). The public repo's receipt is test.yml, guarded the other
+# way round.
+#
+# MINUTES ARE THE BUDGET. The private repo runs on the account's free Actions minutes with a $0 spending limit: when
+# they run out, jobs stop starting. Hence:
+#   - per push only on release/**; the integration line gets ONE nightly gate (18:00 UTC), skipped when the line has
+#     not moved since the last green nightly; plus a hand run. Never pull_request (an open PR once re-ran CI on every
+#     push to its branch, ~1,770 minutes in 17 days), never every branch;
+#   - a newer push to the same branch cancels the run in progress;
+#   - documentation-only pushes do not run;
+#   - ONE gate job, not one job per suite: each job pays its own runner setup, NDK install, Gradle configuration and
+#     Kotlin compile (~3-4 minutes), and the suites themselves are minutes, so splitting them would buy a few minutes of
+#     wall time for ~40% more billed minutes on every run;
+#   - the later themes (a second compile with -Pteemoon.laterThemes=true) are their own job, beside the gate, on
+#     release/** pushes and hand runs only. The theme layout sweep and its job were cut 2026-12-05 (test-time cut C,
+#     The maintainer: "Ues", private notes): 0 real catches in 30 days, and its findings were the sweep's clock.
+#
+# THE NIGHTLY. GitHub runs `schedule:` only from the default branch's copy of this file, so the nightly checks out
+# NIGHTLY_BRANCH by name. It asks the API (read-only token) for that branch's tip and looks up a cache entry keyed by
+# the sha; the entry is saved only after a green nightly, so an unmoved, already-green line costs one short job. (An
+# unused cache entry expires after 7 days, so a line idle longer than that is re-gated once a week.)
+#
+# No secrets: the suites are offline and need no keys. The live tests (NearAILiveSmokeTest, the *LiveTest classes) skip
+# unless TEEMOON_LIVE=1 and a host key file are present, and neither exists on a runner. This file reads no secrets.*.
+#
+# What stays on a device: the journeys in app/src/androidTest, the smoke tours and the proof clips (tools/device_suite.sh,
+# tools/smoke_tour.sh). The full write-up, with the budget arithmetic, is docs/CI.md in the development repo.
+name: ci
+
+on:
+  push:
+    branches: ['release/**']
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
+  schedule:
+    - cron: '0 18 * * *'   # 18:00 UTC, 03:00 in Tokyo
+  workflow_dispatch:
+    inputs:
+      later_themes:
+        # off by default: the later themes' tests run on every release/** push; a hand run asks for them (cut C, Actions minutes per run)
+        description: also run the later themes' tests
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NIGHTLY_BRANCH: line/112   # the one integration line the nightly gates; change it here when the line moves on
+
+jobs:
+  gate:
+    if: github.repository == 'teemoonai/teemoon-android-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # What this run gates: the pushed or hand-run commit, or for the nightly NIGHTLY_BRANCH's tip.
+      - name: Target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = schedule ]; then
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$NIGHTLY_BRANCH" --jq .sha)
+          else
+            sha=$GITHUB_SHA
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "gating $sha"
+      - name: Was this sha already gated green by a nightly?
+        id: seen
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .nightly-green
+          key: nightly-green-${{ steps.target.outputs.sha }}
+          lookup-only: true
+      - name: Decide
+        id: go
+        run: |
+          if [ "${{ steps.seen.outputs.cache-hit }}" = true ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "$NIGHTLY_BRANCH is still ${{ steps.target.outputs.sha }}, green last night: skipped"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        if: steps.go.outputs.run == 'true'
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+      - name: Behavior ledger (wiring parity; seconds, before any Gradle)
+        if: steps.go.outputs.run == 'true'
+        run: python3 -I tools/behavior_ledger.py --gate
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        if: steps.go.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
+        if: steps.go.outputs.run == 'true'
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        if: steps.go.outputs.run == 'true'
+        with:
+          # v6 defaults to 'enhanced', the commercial gradle-actions-caching service; 'basic' is the open-source GitHub
+          # Actions cache that v4 used.
+          cache-provider: basic
+          # release/* is not the default branch; without this no push run would ever save the cache.
+          cache-read-only: false
+      # The library modules' unit tests and the motion check (Robolectric, its own JVM). The app's own unit suite is not
+      # here: the next step runs it.
+      - name: Unit tests (library modules) and the motion check
+        if: steps.go.outputs.run == 'true'
+        run: ./gradlew testDebugUnitTest -x :app:testDebugUnitTest :conformance:test :app:testDebugMotionCheck --continue --no-daemon --console=plain
+      # verifyPaparazziDebug IS :app:testDebugUnitTest with the verify flag set: the app's whole debug unit suite runs
+      # here, once, and every snapshot is compared with its golden. It runs in its own Gradle call: chained after
+      # testDebugUnitTest in one call, the test task is already done and verify compares nothing.
+      - name: App unit tests and snapshots (verifyPaparazziDebug)
+        if: steps.go.outputs.run == 'true' && (success() || failure())
+        run: ./gradlew :app:verifyPaparazziDebug --no-daemon --console=plain
+      - name: Keep the reports and snapshot deltas when a step fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-failures
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            app/build/paparazzi/failures
+            app/build/peak-dump
+            */build/reports/tests
+      - name: Mark the sha green for the next nightly
+        if: success() && github.event_name == 'schedule' && steps.go.outputs.run == 'true'
+        run: echo "${{ steps.target.outputs.sha }}" > .nightly-green
+      - if: success() && github.event_name == 'schedule' && steps.go.outputs.run == 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .nightly-green
+          key: nightly-green-${{ steps.target.outputs.sha }}
+
+  later-themes:
+    if: >-
+      github.repository == 'teemoonai/teemoon-android-dev' &&
+      (startsWith(github.ref, 'refs/heads/release/') || (github.event_name == 'workflow_dispatch' && inputs.later_themes))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: false
+      # The themes kept for later (app/src/laterThemes; the maintainer 2026-12-02, private notes) are not in the store
+      # build, so the gate above never compiles them. Here, so they do not rot: their unit, kit, contrast and snapshot tests
+      # and the motion check, all with -Pteemoon.laterThemes=true (docs/CI.md).
+      - name: The later themes' tests (-Pteemoon.laterThemes=true)
+        run: ./gradlew :app:verifyPaparazziDebug :app:testDebugMotionCheck -Pteemoon.laterThemes=true --no-daemon --console=plain
+      - name: Keep the reports and snapshot deltas when a step fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: later-themes-failures
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            app/build/paparazzi/failures
+            app/build/reports/tests

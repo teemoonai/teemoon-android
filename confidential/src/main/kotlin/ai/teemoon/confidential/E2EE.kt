@@ -1,11 +1,12 @@
-// ports: teemoon/Confidential/E2EEPeer.swift @ v1.0.1 (E2EEPeer, E2EEError, E2EEEnvelope, Ed25519ToX25519, Fe)
-//        teemoon/Confidential/E2EEStreamCodec.swift @ v1.0.1
+// ports: teemoon/Confidential/E2EEPeer.swift (iOS v1.2.0; E2EEPeer, E2EEError, E2EEEnvelope, Ed25519ToX25519, Fe)
+//        teemoon/Confidential/E2EEStreamCodec.swift (iOS v1.2.0)
+//        (iOS feat/e2ee-v3, not yet on iOS main; spec teemoon-ios docs/E2EE_V3.md and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
 //
-// The near.ai E2EE v2 protocol on top of XChaChaPoly.
-// Protocol: https://docs.near.ai/cloud/guides/e2ee-chat-completions/
+// near.ai E2EE v3 on top of XChaChaPoly (teemoon-ios docs/E2EE_V3.md (iOS, not yet public)). Requests bind each field to its label and the reply
+// key (E2EEV3.kt); replies use the same envelope with empty AAD.
 //   1. Ephemeral X25519 ECDH → shared secret
 //   2. HKDF-SHA256(shared, info: "ed25519_encryption") → 32-byte key
-//   3. XChaCha20-Poly1305 (see XChaChaPoly.kt)
+//   3. XChaCha20-Poly1305 (see XChaChaPoly.kt), AAD = the v3 field AAD for a request field, empty for a reply
 //   4. Wire format: ephemeral_pub (32) || nonce (24) || ciphertext+tag
 //
 // Ed25519→X25519 conversion (Ed25519ToX25519 + Fe) uses GF(2^255-19)
@@ -19,7 +20,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import org.bouncycastle.math.ec.rfc7748.X25519
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.security.MessageDigest
@@ -37,6 +37,10 @@ sealed class E2EEError(message: String) : Exception(message) {
     object LowOrderPublicKey : E2EEError("Model public key converts to a low-order point")
     /** A request that promised sealing could not be encrypted. Fail-closed: the transport throws this BEFORE anything touches the wire — plaintext is never sent as a fallback under an E2EE promise. */
     object EncryptionFailed : E2EEError("Encryption failed — the request was not sent")
+    /** A v3 request field was about to be sealed without the v3 field AAD (the v2 path). Nothing is sent. */
+    object MissingRequestAAD : E2EEError("A request field had no v3 binding — the request was not sent")
+    /** A protected reply container of the wrong type (v3 strictness). The reply is refused, not shown. */
+    class MalformedReply(val path: String) : E2EEError("The encrypted answer is malformed at $path")
 }
 
 // MARK: - E2EE peer
@@ -61,7 +65,8 @@ class E2EEPeer private constructor(
         signingSeed = ByteArray(32).also { SecureRandom().nextBytes(it) },
         modelEd25519PubKey = modelEd25519PubKey)
 
-    private constructor(signingSeed: ByteArray, modelEd25519PubKey: ByteArray) : this(
+    /** TEST SEAM: a fixed reply key (the kit's); production never passes it. */
+    internal constructor(signingSeed: ByteArray, modelEd25519PubKey: ByteArray) : this(
         signingSeed, Ed25519ToX25519.privateKey(signingSeed), Ed25519ToX25519.publicKey(modelEd25519PubKey), modelEd25519PubKey.toHex())
 
     companion object {
@@ -77,15 +82,19 @@ class E2EEPeer private constructor(
         }
     }
 
-    /** HTTP headers for E2EE requests. */
+    /** The v3 request AAD over this peer's reply key: the key in X-Client-Pub-Key. */
+    val requestAAD: E2EERequestAAD = E2EERequestAAD(E2EESuite.ED25519, clientPubKeyHex.hexToBytes())
+
+    /** HTTP headers for E2EE requests. The version is always [E2EEV3.VERSION]: never compute it from a server answer. */
     val headers: Map<String, String>
         get() = mapOf("X-Signing-Algo" to "ed25519", "X-Client-Pub-Key" to clientPubKeyHex, "X-Model-Pub-Key" to modelPubKeyHex,
-            "X-Encryption-Version" to "2", "X-Encrypt-All-Fields" to "true")
+            "X-Encryption-Version" to E2EEV3.VERSION, "X-Encrypt-All-Fields" to "true", "X-No-Aliasing" to "true")
 
-    /** Encrypts plaintext for the model. Returns hex-encoded wire format. */
-    fun encrypt(plaintext: String): String = E2EEEnvelope.seal(plaintext.toByteArray(Charsets.UTF_8), modelX25519PubKey).toHex()
+    /** Seals one request field for the model under its v3 label. Returns hex-encoded wire format. */
+    fun encrypt(plaintext: String, field: E2EEFieldLabel): String =
+        E2EEEnvelope.sealRequestField(plaintext.toByteArray(Charsets.UTF_8), modelX25519PubKey, requestAAD.field(field)).toHex()
 
-    /** Decrypts hex-encoded wire format from the model. */
+    /** Decrypts one reply field (empty AAD). Strictness lives in [E2EEReplyOpener]. */
     fun decrypt(hex: String): String {
         val data = hex.hexToBytesOrNull() ?: throw E2EEError.InvalidHex
         val decrypted = E2EEEnvelope.open(data, agreementPrivateKey)
@@ -93,76 +102,112 @@ class E2EEPeer private constructor(
     }
 
     /**
-     * Encrypts every field near.ai's E2EE spec puts behind
-     * `X-Encrypt-All-Fields: true`, which this client always sends: message
-     * `content`, `name`, `refusal`, `tool_calls[].function.{name, arguments}`,
-     * `tools[].function.{name, description, parameters}`, and
-     * `tool_choice.function.name`.
+     * Seals every request field the v3 table names (teemoon-ios docs/E2EE_V3.md (iOS, not yet public)), each under its own label. A protected field of a type with no
+     * sealed form throws [E2EEError.EncryptionFailed]: never send it in the clear. "" and null go as they are.
      *
-     * This used to seal only `tools[].function.name`, which bought nothing:
-     * `description` went out in the clear, so the gateway could identify the
-     * tool exactly despite the encrypted name. Asserting the header while
-     * leaving the fields it names in plaintext claims a property it does not have.
+     * `tools[].function.parameters` is a JSON schema, not a string: it is serialized and sealed whole (key-by-key would leave its
+     * shape readable), with sorted keys so the ciphertext is not gratuitously different per request for an identical schema. A
+     * message `content` that is an array of parts is sealed the same way. Sealing the whole `parameters` whatever its type, the
+     * reasoning, audio and legacy function-call fields, and the refusal of a wrong-typed protected field are new in v3.
      *
-     * `parameters` is a JSON schema, not a string: the spec says to serialize
-     * it and encrypt it whole — key-by-key would leave its shape readable.
-     * Serialised with sorted keys so the ciphertext is not gratuitously
-     * different per request for an identical schema.
-     *
-     * A body that does not parse, or has no `messages` array, is returned
-     * UNCHANGED — the stream codec turns that into a hard failure.
+     * A body that does not parse, or has no `messages` array of objects, is returned UNCHANGED — the stream codec turns that into a
+     * hard failure (nothing sealed, nothing sent). [sealing] is the kit's test seam; production never passes it.
      */
-    fun encryptRequestBody(body: ByteArray): ByteArray {
+    fun encryptRequestBody(body: ByteArray, sealing: FieldSeal? = null): ByteArray {
         val root = runCatching { Json.parseToJsonElement(String(body, Charsets.UTF_8)) as? JsonObject }.getOrNull() ?: return body
         val messages = root["messages"] as? JsonArray ?: return body
-        fun enc(s: String) = JsonPrimitive(encrypt(s))
-        fun str(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotEmpty() }
-        fun encFunction(fn: JsonObject, parameters: Boolean): JsonObject {
-            val m = fn.toMutableMap()
-            str(fn, "name")?.let { m["name"] = enc(it) }
-            str(fn, "arguments")?.let { m["arguments"] = enc(it) }
-            if (parameters) {
-                str(fn, "description")?.let { m["description"] = enc(it) }
-                (fn["parameters"] as? JsonObject)?.takeIf { it.isNotEmpty() }?.let { m["parameters"] = enc(Json.encodeToString(JsonElement.serializer(), sortedKeys(it))) }
-            }
-            return JsonObject(m)
+        if (messages.any { it !is JsonObject }) return body
+
+        fun seal(text: String, label: E2EEFieldLabel, pointer: String): JsonPrimitive {
+            val fixed = sealing?.invoke(pointer)
+            return JsonPrimitive(E2EEEnvelope.sealRequestField(text.toByteArray(Charsets.UTF_8), modelX25519PubKey, requestAAD.field(label), fixed?.first, fixed?.second).toHex())
         }
+        fun sealJSON(value: JsonElement, label: E2EEFieldLabel, pointer: String) =
+            seal(Json.encodeToString(JsonElement.serializer(), sortedKeys(value)), label, pointer)
+        /** A string field: absent, null and "" stay; any other type is refused. */
+        fun sealString(o: MutableMap<String, JsonElement>, key: String, label: E2EEFieldLabel, path: String) {
+            when (val v = o[key]) {
+                null, JsonNull -> Unit
+                is JsonPrimitive -> if (v.isString) { if (v.content.isNotEmpty()) o[key] = seal(v.content, label, "$path/$key") } else throw E2EEError.EncryptionFailed
+                else -> throw E2EEError.EncryptionFailed
+            }
+        }
+        fun objectField(o: JsonObject, key: String): JsonObject? = when (val v = o[key]) {
+            null, JsonNull -> null
+            is JsonObject -> v
+            else -> throw E2EEError.EncryptionFailed
+        }
+        fun sealFunction(fn: JsonObject, name: E2EEFieldLabel, arguments: E2EEFieldLabel?, path: String): JsonObject {
+            val f = fn.toMutableMap()
+            sealString(f, "name", name, path)
+            if (arguments != null) sealString(f, "arguments", arguments, path)
+            return JsonObject(f)
+        }
+
         val out = root.toMutableMap()
-        out["messages"] = JsonArray(messages.map { msgEl ->
-            val msg = msgEl as? JsonObject ?: return@map msgEl
+        out["messages"] = JsonArray(messages.mapIndexed { i, msgEl ->
+            val msg = msgEl as JsonObject
+            val path = "/messages/$i"
             val m = msg.toMutableMap()
-            // `content` is a string, or — an image message — an ARRAY of parts, sealed as its JSON encrypted whole, as
-            // near's SDK does (inference-sdk 4bb1de0, js/src/core/e2ee-chat.ts:271-273). Until 1.1.0 only a string was
-            // sealed, so an array went out in plain text beside a sealed system prompt and the body still "changed".
-            // Anything else can't be sealed: FAIL CLOSED, the request is not sent.
+            // `content` is a string, or — an image message — an ARRAY of parts, sealed as its JSON encrypted whole, as near's SDK does
+            // (inference-sdk 4bb1de0, js/src/core/e2ee-chat.ts:271-273). Anything else can't be sealed: FAIL CLOSED, the request is not sent.
             when (val content = msg["content"]) {
                 null, JsonNull -> Unit
-                is JsonArray -> m["content"] = enc(Json.encodeToString(JsonElement.serializer(), content))
-                is JsonPrimitive -> if (content.isString) { str(msg, "content")?.let { m["content"] = enc(it) } } else throw E2EEError.EncryptionFailed
+                is JsonArray -> m["content"] = sealJSON(content, E2EEFieldLabel.MESSAGES_CONTENT, "$path/content")
+                is JsonPrimitive -> if (content.isString) { if (content.content.isNotEmpty()) m["content"] = seal(content.content, E2EEFieldLabel.MESSAGES_CONTENT, "$path/content") } else throw E2EEError.EncryptionFailed
                 is JsonObject -> throw E2EEError.EncryptionFailed
             }
-            str(msg, "name")?.let { m["name"] = enc(it) }
-            str(msg, "refusal")?.let { m["refusal"] = enc(it) }
-            (msg["tool_calls"] as? JsonArray)?.let { calls ->
-                m["tool_calls"] = JsonArray(calls.map { tcEl ->
-                    val tc = tcEl as? JsonObject ?: return@map tcEl
-                    val fn = tc["function"] as? JsonObject ?: return@map tcEl
-                    JsonObject(tc.toMutableMap().also { it["function"] = encFunction(fn, parameters = false) })
+            sealString(m, "reasoning_content", E2EEFieldLabel.MESSAGES_REASONING_CONTENT, path)
+            sealString(m, "reasoning", E2EEFieldLabel.MESSAGES_REASONING, path)
+            sealString(m, "name", E2EEFieldLabel.MESSAGES_NAME, path)
+            sealString(m, "refusal", E2EEFieldLabel.MESSAGES_REFUSAL, path)
+            objectField(msg, "audio")?.let { audio ->
+                val a = audio.toMutableMap()
+                sealString(a, "data", E2EEFieldLabel.MESSAGES_AUDIO_DATA, "$path/audio")
+                m["audio"] = JsonObject(a)
+            }
+            when (val calls = msg["tool_calls"]) {
+                null, JsonNull -> Unit
+                is JsonArray -> m["tool_calls"] = JsonArray(calls.mapIndexed { j, raw ->
+                    val call = raw as? JsonObject ?: throw E2EEError.EncryptionFailed
+                    objectField(call, "function")?.let { fn ->
+                        JsonObject(call + ("function" to sealFunction(fn, E2EEFieldLabel.TOOL_CALL_NAME, E2EEFieldLabel.TOOL_CALL_ARGUMENTS, "$path/tool_calls/$j/function")))
+                    } ?: call
                 })
+                else -> throw E2EEError.EncryptionFailed
+            }
+            objectField(msg, "function_call")?.let { fn ->
+                m["function_call"] = sealFunction(fn, E2EEFieldLabel.MESSAGE_FUNCTION_CALL_NAME, E2EEFieldLabel.MESSAGE_FUNCTION_CALL_ARGUMENTS, "$path/function_call")
             }
             JsonObject(m)
         })
-        (root["tools"] as? JsonArray)?.let { tools ->
-            out["tools"] = JsonArray(tools.map { tEl ->
-                val t = tEl as? JsonObject ?: return@map tEl
-                val fn = t["function"] as? JsonObject ?: return@map tEl
-                JsonObject(t.toMutableMap().also { it["function"] = encFunction(fn, parameters = true) })
+
+        // Tool definitions: name, description, and the parameters schema serialized whole.
+        when (val tools = root["tools"]) {
+            null, JsonNull -> Unit
+            is JsonArray -> out["tools"] = JsonArray(tools.mapIndexed { i, raw ->
+                val tool = raw as? JsonObject ?: throw E2EEError.EncryptionFailed
+                objectField(tool, "function")?.let { fnObj ->
+                    val path = "/tools/$i/function"
+                    val fn = fnObj.toMutableMap()
+                    sealString(fn, "name", E2EEFieldLabel.TOOL_NAME, path)
+                    sealString(fn, "description", E2EEFieldLabel.TOOL_DESCRIPTION, path)
+                    fn["parameters"]?.takeIf { it !is JsonNull }?.let { fn["parameters"] = sealJSON(it, E2EEFieldLabel.TOOL_PARAMETERS, "$path/parameters") }
+                    JsonObject(tool + ("function" to JsonObject(fn)))
+                } ?: tool
             })
+            else -> throw E2EEError.EncryptionFailed
         }
+
+        // A named choice (an object); "auto"/"none" strings stay as they are.
         (root["tool_choice"] as? JsonObject)?.let { choice ->
-            val fn = choice["function"] as? JsonObject
-            val name = fn?.let { str(it, "name") }
-            if (fn != null && name != null) out["tool_choice"] = JsonObject(choice.toMutableMap().also { it["function"] = JsonObject(fn.toMutableMap().also { f -> f["name"] = enc(name) }) })
+            objectField(choice, "function")?.let { fn ->
+                out["tool_choice"] = JsonObject(choice + ("function" to sealFunction(fn, E2EEFieldLabel.TOOL_CHOICE_NAME, null, "/tool_choice/function")))
+            }
+        }
+        // The legacy named function choice: its name only.
+        (root["function_call"] as? JsonObject)?.let { fn ->
+            out["function_call"] = sealFunction(fn, E2EEFieldLabel.FUNCTION_CALL_NAME, null, "/function_call")
         }
         return Json.encodeToString(JsonElement.serializer(), JsonObject(out)).toByteArray(Charsets.UTF_8)
     }
@@ -175,13 +220,10 @@ class E2EEPeer private constructor(
 }
 
 /**
- * Thin wrapper around [E2EEPeer] for the streaming code paths. [decryptField]
- * returns null on failure; the generation engine treats that as fatal and
- * fails the stream — ciphertext is never rendered as content.
+ * Thin wrapper around [E2EEPeer] for the request path. Replies are opened by [E2EEReplyOpener].
  */
 class E2EEStreamCodec(val peer: E2EEPeer) {
     val headers: Map<String, String> get() = peer.headers
-    fun decryptField(ciphertext: String): String? = runCatching { peer.decrypt(ciphertext) }.getOrNull()
     /** Null when encryption left the body unchanged — callers never send E2EE headers alongside a plaintext body. */
     fun encryptedBodyIfChanged(body: ByteArray): ByteArray? {
         val encrypted = peer.encryptRequestBody(body)
@@ -191,30 +233,54 @@ class E2EEStreamCodec(val peer: E2EEPeer) {
 
 // MARK: - E2EE envelope (wire format)
 
-/** The near.ai v2 wire envelope: ephemeral-key hybrid encryption around XChaChaPoly. `ephemeral_pub (32) || nonce (24) || ciphertext+tag`. */
+/** The near.ai wire envelope: ephemeral-key hybrid encryption around XChaChaPoly. `ephemeral_pub (32) || nonce (24) || ciphertext+tag`. */
 object E2EEEnvelope {
     private const val HKDF_INFO = "ed25519_encryption"
 
-    fun seal(plaintext: ByteArray, recipientPubKey: ByteArray): ByteArray {
+    /**
+     * No AAD: the reply side's envelope (tests seal model replies with it). Never use it for a request field: a request field goes
+     * through [sealRequestField], which refuses to seal without the v3 field AAD.
+     */
+    fun seal(plaintext: ByteArray, recipientPubKey: ByteArray): ByteArray = seal(plaintext, recipientPubKey, ByteArray(0), null, null)
+
+    /**
+     * One v3 request field. [aad] must be a v3 field AAD (domain ‖ suite ‖ reply key ‖ 0x00 ‖ a label); anything else — empty, the
+     * request prefix alone, another domain — throws before anything is sealed. [ephemeral] and [nonce] are the kit's test seam.
+     */
+    fun sealRequestField(plaintext: ByteArray, recipient: ByteArray, aad: ByteArray, ephemeral: ByteArray? = null, nonce: ByteArray? = null): ByteArray {
+        if (!isV3FieldAAD(aad)) throw E2EEError.MissingRequestAAD
+        return seal(plaintext, recipient, aad, ephemeral, nonce)
+    }
+
+    fun isV3FieldAAD(aad: ByteArray): Boolean {
+        val domain = E2EEV3.DOMAIN.size
+        if (aad.size <= domain || !aad.copyOfRange(0, domain).contentEquals(E2EEV3.DOMAIN)) return false
+        val keyLength = when (aad[domain].toInt()) { E2EESuite.ED25519.id -> 32; E2EESuite.ECDSA.id -> 65; else -> return false }
+        val separator = domain + 1 + keyLength
+        return aad.size > separator + 1 && aad[separator] == 0.toByte()
+    }
+
+    private fun seal(plaintext: ByteArray, recipientPubKey: ByteArray, aad: ByteArray, ephemeralSecret: ByteArray?, nonce: ByteArray?): ByteArray {
         if (recipientPubKey.size != 32) throw E2EEError.InvalidKeyLength
-        val ephemeral = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val ephemeral = ephemeralSecret ?: ByteArray(32).also { SecureRandom().nextBytes(it) }
         val ephemeralPub = Ed25519ToX25519.x25519PublicKey(ephemeral)
         val shared = ByteArray(32)
         // A low-order recipient yields an all-zero secret: fail closed, nothing touches the wire.
         if (!X25519.calculateAgreement(ephemeral, 0, recipientPubKey, 0, shared, 0)) throw E2EEError.EncryptionFailed
         val key = deriveKey(shared)
         // XChaChaPoly.seal draws its nonce from the CSPRNG and throws on RNG failure — a predictable nonce is unrepresentable.
-        val box = XChaChaPoly.seal(plaintext, key)
+        val box = XChaChaPoly.seal(plaintext, key, nonce?.let { XChaChaPoly.Nonce.of(it) }, aad)
         return ephemeralPub + box.combined
     }
 
-    fun open(wireFormat: ByteArray, privateKey: ByteArray): ByteArray {
+    /** [aad] empty for a reply; a request field opens only under its own v3 field AAD. */
+    fun open(wireFormat: ByteArray, privateKey: ByteArray, aad: ByteArray = ByteArray(0)): ByteArray {
         if (wireFormat.size < 32 + 24 + 16) throw E2EEError.DecryptionFailed
         val ephPub = wireFormat.copyOfRange(0, 32)
         val box = XChaChaPoly.SealedBox.fromCombined(wireFormat.copyOfRange(32, wireFormat.size))
         val shared = ByteArray(32)
         if (!X25519.calculateAgreement(privateKey, 0, ephPub, 0, shared, 0)) throw E2EEError.DecryptionFailed
-        return try { XChaChaPoly.open(box, deriveKey(shared)) } catch (_: Exception) { throw E2EEError.DecryptionFailed }
+        return try { XChaChaPoly.open(box, deriveKey(shared), aad) } catch (_: Exception) { throw E2EEError.DecryptionFailed }
     }
 
     /** HKDF-SHA256(shared, salt: empty, info: "ed25519_encryption") → 32 bytes. */

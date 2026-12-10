@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderWaitTests.swift @ v1.0.6
+// ports: teemoonTests/ProviderWaitTests.swift (iOS v1.2.0)
 //
 // Fireworks held requests 2–69 s before headers and NVIDIA's free tier 4–5 min (2026-10-19), with "thinking..." on
 // screen the whole time. The chip now says the request is waiting on the provider, and only that.

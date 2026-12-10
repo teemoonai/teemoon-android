@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationPillarTests.swift @ v1.0.1
+// ports: teemoonTests/AttestationPillarTests.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -67,7 +67,7 @@ class AttestationPillarTest {
     }
 
     /**
-     * iOS 0c3708c: the phone traces the images the measured launch config names — compose-manager by its overridable
+     * iOS: the phone traces the images the measured launch config names — compose-manager by its overridable
      * default — not the manager the action log says started (read from 1.2). The verified line must not claim more.
      */
     @Test fun theVerifiedCodeLineClaimsTheLaunchConfigsImagesNotWhatBooted() {
@@ -81,7 +81,7 @@ class AttestationPillarTest {
     @Test fun e2eeDown_onlyPrivacyPillarNeedsAttention() {
         // E2EE failed on the last request, but hardware + code are fine — the
         // privacy failure must not drag the other pillars down. Hardware has its verdicts: a pending one is
-        // "checking", never "verified" (T1, iOS 2fe36fa3).
+        // "checking", never "verified" (T1, iOS).
         val s = summary(AttestationRecord.preview, state = AttestationState.DEGRADED, lastRequestUsedE2EE = false, imageProvenance = allVerified,
             dcap = RecordDcapVerification(gateway = upToDate), nras = NrasVerification.Verified)
         assertEquals(PillarState.ATTENTION, pillar(s, "private")?.state)
@@ -113,14 +113,14 @@ class AttestationPillarTest {
         assertTrue(pillar(s, "hardware")?.summaryLine?.contains("NVIDIA") == true)
     }
 
-    /** T1 (iOS 2fe36fa3): outside VERIFYING too, a pillar with an unanswered row is checking — "confirmed by Intel and NVIDIA" waits for both. */
+    /** T1 (iOS): outside VERIFYING too, a pillar with an unanswered row is checking — "confirmed by Intel and NVIDIA" waits for both. */
     @Test fun aPillarWithAPendingRowIsChecking() {
         val s = summary(AttestationRecord.preview.copy(nvidiaPayload = "{}"), state = AttestationState.DEGRADED, lastRequestUsedE2EE = false, imageProvenance = allVerified)
         assertEquals(PillarState.CHECKING, pillar(s, "hardware")?.state)
         assertFalse(pillar(s, "hardware")!!.summaryLine.contains("confirmed"))
     }
 
-    /** iOS AppStateTests.theGPURowSaysCheckingUntilNVIDIAAnswers (341a62a3; A2 @ 123d0b28): checking until NVIDIA answers, then NVIDIA's result. */
+    /** iOS AppStateTests.theGPURowSaysCheckingUntilNVIDIAAnswers (341a62a3; A2 (iOS v1.2.0)): checking until NVIDIA answers, then NVIDIA's result. */
     @Test fun theGPURowSaysCheckingUntilNVIDIAAnswers() {
         val record = AttestationRecord.preview.copy(nvidiaPayload = "{}")
         assertEquals("Checking GPU evidence with NVIDIA…", summary(record, state = AttestationState.VERIFYING).gpuRowDetail)
@@ -147,7 +147,7 @@ class AttestationPillarTest {
 
     @Test fun nrasRowAppearsOnlyWithGpuEvidence() {
         assertNull(summary(AttestationRecord.preview.copy(nvidiaPayload = null)).nrasState)
-        // S37 B4 (iOS d5e40fee): a verdict with no payload behind it is the missing-evidence couldn't-check, and the row shows it
+        // S37 B4 (iOS): a verdict with no payload behind it is the missing-evidence couldn't-check, and the row shows it
         assertEquals(StepState.UNCHECKED, summary(AttestationRecord.preview.copy(nvidiaPayload = null), nras = NrasVerification.Inconclusive(NrasVerification.EVIDENCE_ABSENT)).nrasState)
         val withEvidence = AttestationRecord.preview.copy(nvidiaPayload = "{}")
         assertEquals(StepState.DONE, summary(withEvidence, nras = NrasVerification.Verified).nrasState)
@@ -159,7 +159,7 @@ class AttestationPillarTest {
         assertEquals(StepState.LIVE, summary(withEvidence, state = AttestationState.VERIFYING).nrasState)
     }
 
-    /** The GPU node's own TDX line is no longer a row (A2, iOS 123d0b28 deleted the unreachable "GPU secure enclave" row). */
+    /** The GPU node's own TDX line is no longer a row (A2, iOS deleted the unreachable "GPU secure enclave" row). */
     @Test fun gpuRowIsSupplementaryAndNeverCounted() {
         val s = summary(AttestationRecord.preview)
         assertTrue(s.showGPURow)

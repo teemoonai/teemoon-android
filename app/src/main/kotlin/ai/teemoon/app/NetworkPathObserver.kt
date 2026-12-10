@@ -1,4 +1,4 @@
-// ports: teemoon/App/NetworkPathObserver.swift @ v1.0.4 — REBUILD over ConnectivityManager
+// ports: teemoon/App/NetworkPathObserver.swift (iOS v1.2.0) — REBUILD over ConnectivityManager
 //        (+isMobileData / +isConstrained, the two the download gate switches on)
 package ai.teemoon.app
 
@@ -46,6 +46,17 @@ class NetworkPathObserver private constructor(initial: Boolean, metered: Boolean
     fun uiTestOverrideSatisfied(value: Boolean?) { satisfiedOverride = value; _isSatisfied.value = value ?: systemSatisfied }
     private fun setSatisfied(value: Boolean) { systemSatisfied = value; _isSatisfied.value = satisfiedOverride ?: value }
 
+    /**
+     * Counts each return of a working network: a default network arriving, or the one in place passing Android's validation again
+     * (a DNS outage on wi-fi keeps the network and drops only VALIDATED; device review 2026-11-27). The attestation's display
+     * refetch listens to it (AppState, ConfidentialSession.refetchUnavailable).
+     */
+    private val _returns = MutableStateFlow(0L)
+    val returns: StateFlow<Long> = _returns
+    private var validated = initial
+    /** One validation reading: a false → true edge is a return. Internal for the edge test. */
+    internal fun noteValidated(now: Boolean) { if (now && !validated) _returns.value += 1; validated = now }
+
     /** Data Saver — the user asked for less traffic, on any interface. Android's Low Data Mode. */
     val isConstrained: Boolean get() = _isConstrained.value
 
@@ -54,9 +65,10 @@ class NetworkPathObserver private constructor(initial: Boolean, metered: Boolean
         runCatching {
             manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) { setSatisfied(true) }
-                override fun onLost(network: Network) { setSatisfied(false) }
+                override fun onLost(network: Network) { setSatisfied(false); noteValidated(false) }
                 override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                     setSatisfied(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                    noteValidated(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
                     _isMetered.value = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                     _isCellular.value = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
                     recompute()

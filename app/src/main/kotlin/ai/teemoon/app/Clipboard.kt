@@ -1,4 +1,4 @@
-// ports: teemoon/Views/PlatformChrome.swift @ v1.0.1 (Clipboard only)
+// ports: teemoon/Views/PlatformChrome.swift (iOS v1.2.0; Clipboard only)
 package ai.teemoon.app
 
 import android.app.AlarmManager
@@ -15,15 +15,24 @@ import android.os.PersistableBundle
 
 object Clipboard {
     fun copy(context: Context, text: String) {
-        revoke(); cancelPending(context.applicationContext)
+        revoke(); cancelPending(context.applicationContext); ownImageCopies = emptySet()
         manager(context)?.setPrimaryClip(ClipData.newPlainText("teemoon", text))
     }
 
     /** An image (the viewer's "copy"): replaces a pending key clear like a text copy does. */
     fun copy(context: Context, clip: ClipData) {
         revoke(); cancelPending(context.applicationContext)
+        ownImageCopies = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri?.toString() }.toSet()
         manager(context)?.setPrimaryClip(clip)
     }
+
+    /**
+     * The content URIs of our own images that teemoon itself last put on the clipboard (the viewer's "copy"): a paste
+     * reads our own provider only for these (PickedImages.readPasted, audit after 170ebae4). Kept in memory only, so after
+     * the process ends a paste of an older copy is the "couldn't be read" tile; any other copy here empties it.
+     */
+    @Volatile var ownImageCopies: Set<String> = emptySet()
+        private set
 
     /** How long a copied credential may sit on the clipboard, in seconds. iOS sets an expiration; here the clip is cleared. */
     const val SENSITIVE_LIFETIME_SECONDS = 120L
@@ -50,6 +59,7 @@ object Clipboard {
         val app = context.applicationContext; appContext = app
         watch(manager)
         val token = ++generation
+        ownImageCopies = emptySet()
         val clip = ClipData.newPlainText(labelFor(token), secret)
         clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
         owned = token

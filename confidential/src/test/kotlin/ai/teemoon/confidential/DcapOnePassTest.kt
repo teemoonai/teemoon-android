@@ -1,9 +1,9 @@
-// ports: teemoonTests/ListedTrustScopeTests.swift @ e86b13cd (1.1.1 audit A4 read: eachQuoteOfARecordGoesToIntelOnce). iOS verified every listed quote twice
+// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.2.0; 1.1.1 audit A4 read: eachQuoteOfARecordGoesToIntelOnce). iOS verified every listed quote twice
 //        (DCAPService.verify into RecordDCAPVerification.listed, then again as the trust scope's node DCAP) and fixed it with DCAPService.forOneRecord()'s
 //        memo. Android's listed scopes are derived from the one verification (ListedNearScopeTest), so that double pass never existed; what can still
 //        repeat is a quote two of the record's legs carry (the read enclave is itself one of the listed), and DcapService.verify now answers it once.
 //
-// Audit read of 1fe69e3d: one record's quotes each go to Intel once (listed nodes, compose managers, the record's own legs).
+// Audit read of 4503aad6: one record's quotes each go to Intel once (listed nodes, compose managers, the record's own legs).
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.runTest

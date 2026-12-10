@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedReviewedRowTests.swift @ c5e329f2 (1.1.1 audit A5), all nine tests, over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.2.0; 1.1.1 audit A5), all nine tests, over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
 //        fixtures, no network. Android's trust scope is NearTrustScope (its runningServices are iOS's running rows) and its audits index is built
 //        through AuditIndex(fixedIndex:) refreshed once so it is fresh for the everyday claim (iOS passes loadedAt).
 //

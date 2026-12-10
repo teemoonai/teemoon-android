@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift @ v1.0.4 (CloudKeysManageView's `.swipeActions(edge: .trailing)` and the
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.0; CloudKeysManageView's `.swipeActions(edge: .trailing)` and the
 //        confirm it insists on) — the interaction contract of a place row: the trailing swipe asks before it deletes.
 package ai.teemoon.app
 
@@ -52,15 +52,27 @@ class PlacesKeysContractTest {
     /** The settings page's "places & keys" is a section header AND the row under it: the row is the one that can be clicked. */
     private fun tapRow(label: String) { val m = hasText(label, substring = true) and hasClickAction(); compose.waitUntil(10_000) { compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }; compose.onAllNodes(m)[0].performClick(); compose.waitForIdle(); Thread.sleep(700) }
 
+    /**
+     * A near.ai chat raises near.ai's one-time incident sheet (b253688a) when the audits index carries an everyday incident;
+     * its scrim took the tap on "settings" when the LIVE index landed after the settle (AVD, 2026-12-06, recorded). The launch
+     * carries the committed clean index instead (AuditsFixture), in before the first frame: a sheet here is a regression.
+     */
+    private fun assertNoIncidentSheet() {
+        compose.waitForIdle()
+        org.junit.Assert.assertFalse("an incident sheet rose over a clean audits index", tagExists("incidentSheet.gotIt"))
+    }
+
     /** near.ai keyed, then settings → places & keys → cloud keys. */
     private fun openCloudKeys() {
         File(ctx.filesDir, UiTestSeeding.KEY_DIR).apply { mkdirs() }.let { File(it, ".NEAR_AI_API_KEY").apply { delete() }.writeText("uitest-near-key") }
         val intent = Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); putExtra(UiTestSeeding.EXTRA_FLAG, true); putExtra(UiTestSeeding.EXTRA_FRESH_STORE, true)
             putExtra(UiTestSeeding.EXTRA_PRESETS, "nearai"); putExtra(UiTestSeeding.EXTRA_NO_BRAVE_KEY, true)
+            AuditsFixture.clean().let { (k, v) -> putExtra(k, v as String) }   // the committed index: no live fetch, no incident sheet
         }
         scenario = ActivityScenario.launch(intent)
         compose.waitUntil(20_000) { tagExists("chat.composer") }; Thread.sleep(2_500)
+        assertNoIncidentSheet()
         tap("settings"); tapRow("places & keys"); tapRow("cloud keys")
         compose.waitUntil(10_000) { exists("saved") && exists("near.ai") }
     }

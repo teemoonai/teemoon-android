@@ -1,5 +1,5 @@
 // The reasoning design (the maintainer 2026-11-13, card composer-reasoning-chip, the approved preview JWAYcGCPNbRKdJEKe9eNpi;
-// docs/REASONING_LEVEL.md upstream @ 0e98aaf1 for the levels). Ahead of iOS's spec: pm asked Android to set the detail
+// docs/REASONING_LEVEL.md upstream (iOS v1.2.0) for the levels). Ahead of iOS's spec: pm asked Android to set the detail
 // (2026-11-13), iOS to match it or flag a difference.
 //
 // Developer mode only, everywhere: with it off no reasoning text appears on the chip, in the where sheet or on model

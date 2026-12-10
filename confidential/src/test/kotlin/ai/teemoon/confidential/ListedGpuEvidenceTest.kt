@@ -1,6 +1,6 @@
-// ports: teemoonTests/ListedGPUEvidenceTests.swift @ 36d53c97 (listed unreachable NVIDIA; worst-of ordering)
-// ports: teemoonTests/ListedGPUEvidenceTests.swift @ 49608f08 (1.1.1 audit A10: the expert row keeps NVIDIA's reason; every other line is the A10 line)
-// ports: teemoonTests/ListedGPUEvidenceTests.swift @ ceb05738 (1.1.1 audit A3). iOS replays NVIDIA's recorded answer through
+// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.0; listed unreachable NVIDIA; worst-of ordering)
+// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.0; 1.1.1 audit A10: the expert row keeps NVIDIA's reason; every other line is the A10 line)
+// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.0; 1.1.1 audit A3). iOS replays NVIDIA's recorded answer through
 //        NRASService; here the session's verifyNras seam is a stand-in that holds the one property under test, the nonce each
 //        payload is judged against (the NRAS service's own nonce check is NrasServiceTest's, over the kit).
 //
@@ -28,15 +28,15 @@ class ListedGpuEvidenceTest {
         else if (nonce == expected) NrasVerification.Verified else NrasVerification.Failed("nonce mismatch")
     }
 
-    private fun enclave(payload: String?) = ModelCandidates.Enclave("i", "c", "a", null, null, ModelCandidates.Result.Clean, nvidiaPayload = payload)
+    private fun enclave(payload: String?) = ModelCandidates.Enclave(SendGateRuleTest().iid("i"), "c", "a", null, null, ModelCandidates.Result.Clean, nvidiaPayload = payload)
 
     /** The model leg verified, then [listed] checked against [asked] (the nonce the list claims to have been asked with). */
-    private fun gpuVerdict(listed: List<String?>, asked: String? = listNonce, modelPayload: Boolean = true) = runTest {
+    private fun gpuVerdict(listed: List<String?>, asked: String? = listNonce, modelPayload: Boolean = true, readInstance: String? = null) = runTest {
         val preview = AttestationRecord.preview
         val p = Provider.nearAI.copy(id = preview.providerID, model = preview.model ?: Provider.nearAI.model)
         val s = ConfidentialSession(this, { p }, services = ConfidentialSession.Services(skipLiveAttestation = true, verifyNras = nras), sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()))
         val record = preview.copy(modelIntelQuote = "04", nvidiaPayload = if (modelPayload) "model-evidence" else null, modelNonce = modelNonce,
-            modelCandidates = ModelCandidates.Listed(listed.map(::enclave), asked))
+            modelCandidates = ModelCandidates.Listed(listed.map(::enclave), asked), gpuNodeReport = readInstance?.let { SendGateRuleTest().readReport(it) })
         s.attestation = record
         s.verifyGpu(record)
         advanceUntilIdle()
@@ -52,15 +52,28 @@ class ListedGpuEvidenceTest {
     @Test fun aListedEnclavesRejectedEvidenceFailsTheRecord() {
         gpuVerdict(listOf("listed-a", "listed-b"), asked = "00".repeat(32))
         assertTrue("$result", result?.isHardFailure == true)
-        // Audit 1.1.1 A10 (iOS 976543da): the rejection names the listed enclave, in the GPU row and in the reason line.
+        // Audit 1.1.1 A10 (iOS): the rejection names the listed enclave, in the GPU row and in the reason line.
         assertEquals(NrasVerification.ListedFailed("nonce mismatch"), result)
-        assertEquals("the verdict's reason stays the A10 line", "another enclave near.ai lists for this model failed verification.", result?.reason)
+        assertEquals("the verdict's reason stays the A10 line", "an enclave near.ai lists for this model failed verification.", result?.reason)
         val s = SendGateRuleTest().also { it.offline() }.baselineSession(
             AttestationRecord.preview.copy(modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean))))
         s.gpuAttestation = result
-        assertEquals("another enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
+        assertEquals("an enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
         s.gpuAttestation = NrasVerification.Failed("NVIDIA rejected the evidence")
         assertEquals("the read enclave's own line is unchanged", "nvidia gpu attestation failed verification.", s.e2eeDegradedReason)
+    }
+
+    /**
+     * 1.1.2 (iOS, theReadEnclavesListedEvidenceRejectedReadsItsOwnLine; audit trust1d): the read enclave's own listed entry is the read
+     * enclave: NVIDIA rejecting its evidence keeps the read leg's verdict, so the reason and the GPU row are the read enclave's, never "another enclave".
+     */
+    @Test fun theReadEnclavesListedEvidenceRejectedReadsItsOwnLine() {
+        gpuVerdict(listOf("listed-a"), asked = "00".repeat(32), readInstance = "i")
+        assertEquals(NrasVerification.Failed("nonce mismatch"), result)
+        // "an enclave near.ai lists…" since iOS no longer says "another": guard the listed line itself too
+        assertTrue(result?.reason?.contains("another enclave") != true && result?.reason != ListedEnclaveReason.ENCLAVE_FAILED)
+        gpuVerdict(listOf("listed-a"), asked = "00".repeat(32), readInstance = "j")
+        assertEquals("another instance keeps A10", NrasVerification.ListedFailed("nonce mismatch"), result)
     }
 
     @Test fun aListedEnclaveWithNoEvidenceCouldNotBeChecked() {
@@ -90,11 +103,11 @@ class ListedGpuEvidenceTest {
     }
 
     /**
-     * Audit 1.1.1 A10 (iOS 49608f08, pm): a listed enclave's NVIDIA rejection was stored as the A10 line alone, so NVIDIA's own
+     * Audit 1.1.1 A10 (iOS, pm): a listed enclave's NVIDIA rejection was stored as the A10 line alone, so NVIDIA's own
      * reason for that enclave was lost. Only the expert GPU row adds it back; every other line stays the A10 line.
      */
     @Test fun theExpertGpuRowKeepsNvidiasReasonBesideAListedEnclavesLine() {
-        val a10 = "another enclave near.ai lists for this model failed verification."
+        val a10 = "an enclave near.ai lists for this model failed verification."
         gpuVerdict(listOf("listed-a"), asked = "00".repeat(32))
         val verdict = result!!
         assertTrue(verdict.isHardFailure)
@@ -123,7 +136,7 @@ class ListedGpuEvidenceTest {
     }
 
     /**
-     * Audit 1.1.1 A10 (iOS 36d53c97, pm 2026-11-20): a listed enclave's unreachable NVIDIA check read exactly like the read
+     * Audit 1.1.1 A10 (iOS, pm 2026-11-20): a listed enclave's unreachable NVIDIA check read exactly like the read
      * enclave's. It names the listed enclaves (A7's unfinished line), asks, and only the expert GPU row adds NVIDIA's reason.
      */
     @Test fun aListedEnclavesUnreachableNvidiaNamesTheListedEnclaves() {
@@ -157,7 +170,7 @@ class ListedGpuEvidenceTest {
     }
 
     /**
-     * 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift @ 01a337a4 e2eeDegradedReason): beside a listed enclave's
+     * 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS v1.2.0) e2eeDegradedReason): beside a listed enclave's
      * GPU verdict, a TLS check that failed inside teemoon is named FIRST (iOS reads both teemoon-fault lines before the GPU verdict's
      * own), and the confirmation key's reason half is that same text, so one answer covers exactly what the ask said.
      */
@@ -175,6 +188,6 @@ class ListedGpuEvidenceTest {
         s.gpuAttestation = NrasVerification.Inconclusive(NrasVerification.TEEMOON_FAULT); s.tlsAttestation = null
         assertEquals(ConfidentialSession.VERIFIER_ERROR, s.e2eeDegradedReason)
         s.gpuAttestation = NrasVerification.ListedFailed("nonce mismatch")
-        assertEquals("another enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
+        assertEquals("an enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
     }
 }

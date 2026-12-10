@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.4 (the ListPriceSnapshot suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the ListPriceSnapshot suite).
 //        Prices read without decimals on whole dollars — the accepted divergence, so the Swift's
 //        prices print two decimals, as iOS does (kit 0.5.0; the short form was retired 2026-10-02).
 package ai.teemoon.providers
@@ -35,7 +35,7 @@ class ListPriceSnapshotTest {
         assertTrue(ListPriceSnapshot.price("api.openai.com", "").isEmpty())
     }
 
-    /** The 1.1.1 cut's refresh (iOS ff889422, snapshot 2026-11-19): new rows, repriced rows, 145 rows in all. */
+    /** The 1.1.1 cut's refresh (iOS, snapshot 2026-11-19): new rows, repriced rows, 145 rows in all. */
     @Test fun theOneOneOneRefreshIsCarried() {
         assertEquals("2026-11-19", ListPriceSnapshot.SNAPSHOT_DATE)
         assertEquals(145, ListPriceSnapshot.prices.size)

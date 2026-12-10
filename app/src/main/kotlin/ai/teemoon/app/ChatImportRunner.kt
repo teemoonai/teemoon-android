@@ -1,7 +1,7 @@
-// ports: teemoon/Chat/Import/ChatImportModel.swift + ChatImportText.swift @ 1440e4b, with the import page of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImportModel.swift + ChatImportText.swift (iOS v1.2.0), with the import page of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // AHEAD OF iOS (pm 2026-11-01, the maintainer approved the Safari-style layout): the file card's name/date/size, progress in
 // chats and the v2 placeholder strings are built from pm's canvas before iOS lands them; reconcile with iOS's commit.
-// The offer to delete the export after the import, and the card's empty note on "nothing new", are iOS 478b3bc3's
+// The offer to delete the export after the import, and the card's empty note on "nothing new", are iOS's
 // (local on iOS's near-import, not pushed yet, pm 2026-11-01): bump this file's sha in ports.json when it lands.
 // spec: docs/IMPORT_NEAR.md draft 8 §5, §6 and §8 (teemoon-ios 9ad6ebd): the entry point, the summary and its
 //       strings. The logic is chat.imports; this runs it off the main thread and words the result.
@@ -150,7 +150,7 @@ class ChatImportRunner(private val scope: CoroutineScope = CoroutineScope(Superv
 
     /**
      * The page is left — its back button or the system back gesture, which must agree. Not busy: the flow ends, and an
-     * arrival's cached copy in [cacheDir] goes with it (iOS 7a259ec5). Busy: the import keeps running on this scope and
+     * arrival's cached copy in [cacheDir] goes with it (iOS). Busy: the import keeps running on this scope and
      * the copy stays until it ends; coming back shows its progress or its summary.
      */
     fun leave(cacheDir: java.io.File) { if (!isBusy) { close(); IncomingExport.discard(cacheDir) } }
@@ -264,7 +264,7 @@ object ImportCopy {
         else -> null
     }
 
-    /** The file card's small line, only the parts that apply; null when none do, or nothing is new (iOS 478b3bc3). */
+    /** The file card's small line, only the parts that apply; null when none do, or nothing is new (iOS). */
     fun cardNote(s: ImportSummary): String? = if (s.chatsImported == 0) null else listOfNotNull(
         when { s.chatsAlreadyHere == 0 -> null; s.chatsAlreadyHere == 1 -> "1 chat already here stays as it is."
                else -> "${s.chatsAlreadyHere} chats already here stay as they are." },

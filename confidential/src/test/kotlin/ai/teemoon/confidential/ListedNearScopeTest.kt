@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedTrustScopeTests.swift @ 1fe69e3d (1.1.1 audit A4). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
+// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.2.0; 1.1.1 audit A4). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
 //        scopes are computed from the record and the one DCAP pass (ModelCandidates.trustScopes, ConfidentialSession.listedNearScopes), and
 //        that pass is already what the pending hold waits on, so listedScopesStillRunningHoldTheSend and
 //        adoptingARecordWithAListStartsItsScopes have no Android counterpart as such (adoptingARecordWithAListGivesItsScopes is the twin).
@@ -161,14 +161,15 @@ class ListedNearScopeTest {
         assertTrue(s.degradeIsHardFailure)
     }
 
-    @Test fun aListedEntryWithNoBootLogIsCouldntCheck() {
+    /** 1.1.2 (iOS ListedTrustScopeTests.aListedEntryWithNoBootLogBlocks; the SDK's event_log.rs: no IMR3 events is an error): a listed entry with no boot log blocks. */
+    @Test fun aListedEntryWithNoBootLogBlocks() {
         val c = LiveCandidates.load()
         val bare = LiveCandidates.editTcb(c.list[2]) { it.remove("event_log") }
         val scopes = ModelCandidates.trustScopes(listed(listOf(c.list[0], bare), c.nonce, c.key), allOk(2))
-        assertTrue(scopes[1].bootLogReplay == BootLogReplay.Absent && scopes[1].listedEvidenceAbsent && scopes[1].severity != NearTrustScope.Severity.HARD)
+        assertTrue(scopes[1].bootLogReplay == BootLogReplay.Absent)
         val s = session(Entry.CLEAN, Entry.BOOT_ABSENT)
-        assertEquals("no boot log read as clean", TrustSendPolicy.CONFIRM, s.sendPolicy)
-        assertFalse(s.degradeIsHardFailure)
+        assertEquals("no boot log read as clean or as couldn't-check", TrustSendPolicy.BLOCK, s.sendPolicy)
+        assertEquals(ListedEnclaveReason.ENCLAVE_FAILED, s.e2eeDegradedReason)
     }
 
     /** An entry with no compose-manager quote has nothing to bind: couldn't check, never clean. */
@@ -195,12 +196,11 @@ class ListedNearScopeTest {
         assertTrue(scopes[0].deployLogBinding is DeployLogBinding.NotBound && scopes[0].bootLogReplay == BootLogReplay.Absent && scopes[0].listedEvidenceAbsent)
     }
 
-    /** A listed hard break ends the unpublished-image exemption, as the read one's does (the send stays blocked, not softened). */
-    @Test fun aBrokenListedScopeEndsTheUnpublishedImageExemption() {
+    /** A listed hard break blocks beside an unpublished image too (1.1.2: the image is information only, the block is the scope's). */
+    @Test fun aBrokenListedScopeBlocksBesideAnUnpublishedImage() {
         val s = session(Entry.CLEAN, Entry.BINDING_MISMATCH)
         s.imageProvenance = ManifestProvenance.Incomplete(emptyList(), listOf(ProvenanceFailure(
             ImageRef("nearaidev/compose-manager-launcher", "d".repeat(64)), ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404")))), emptyList())
-        assertFalse(s.unpublishedOnlyButE2EEIntact)
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
     }
 
@@ -213,7 +213,7 @@ class ListedNearScopeTest {
         assertEquals(AttestationState.DEGRADED, s.attestationState)
         assertTrue(s.degradeIsHardFailure)
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
-        assertEquals("another enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
+        assertEquals("an enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
         // the read enclave's own line is unchanged
         s.nearScopeOverride = scope(DeployLogBinding.Mismatch(DeployLogBinding.Check.ACTIONS_HASH), BootLogReplay.Matches)
         assertEquals(NearTrustScope.ACTION_LOG_BROKEN, s.e2eeDegradedReason)
@@ -235,13 +235,14 @@ class ListedNearScopeTest {
         assertTrue(s.softButSealed)
     }
 
-    @Test fun aListedEnclaveWithNoBootLogOrNoManagerQuoteAsks() {
-        for (bad in listOf(Entry.BOOT_ABSENT, Entry.NO_MANAGER_QUOTE)) {
-            val s = session(Entry.CLEAN, bad)
-            assertFalse(s.degradeIsHardFailure)
-            assertEquals("$bad", TrustSendPolicy.CONFIRM, s.sendPolicy)
-            assertEquals(NrasVerification.EVIDENCE_ABSENT, s.e2eeDegradedReason)
-        }
+    /** 1.1.2 (iOS aListedEnclaveWithNoBootLogBlocksAndNoManagerQuotePasses): no boot log blocks (the SDK's rule); no compose-manager attestation passes (the SDK's rule). */
+    @Test fun aListedEnclaveWithNoBootLogBlocksAndNoManagerQuotePasses() {
+        val noBoot = session(Entry.CLEAN, Entry.BOOT_ABSENT)
+        assertEquals(TrustSendPolicy.BLOCK, noBoot.sendPolicy)
+        assertEquals(ListedEnclaveReason.ENCLAVE_FAILED, noBoot.e2eeDegradedReason)
+        val noManager = session(Entry.CLEAN, Entry.NO_MANAGER_QUOTE)
+        assertEquals(TrustSendPolicy.ALLOW, noManager.sendPolicy)
+        assertEquals(null, noManager.e2eeDegradedReason)
     }
 
     /** The session derives the scopes itself from the record and its DCAP pass (the twin of iOS's adopt-starts-its-scopes test). */
@@ -257,7 +258,7 @@ class ListedNearScopeTest {
     }
 
     /**
-     * Audit 1.1.1 A5 (iOS c5e329f2): a list entry names no host, so a listed scope resolves its chat path against the host the app connects to (the record's
+     * Audit 1.1.1 A5 (iOS): a list entry names no host, so a listed scope resolves its chat path against the host the app connects to (the record's
      * gpuNodeHost), as the read enclave's does; a host that no running service serves is ambiguous, and an ambiguous path counts every LEAKS page.
      */
     @Test fun aListedScopeResolvesItsChatPathAgainstTheHostTheAppConnectsTo() {
@@ -275,15 +276,16 @@ class ListedNearScopeTest {
     // the key-custody line
 
     @Test fun theListedStateReadsTheListedScopes() {
-        val r = AttestationRecord.preview.copy(modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)))
+        // the read enclave is the first listed: the SDK's rule (readInstanceUnlisted)
+        val r = AttestationRecord.preview.copy(modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)), gpuNodeReport = SendGateRuleTest().readReport("i0"))
         val d = RecordDcapVerification(model = ok, listed = listOf(ok, ok))
         fun state(scopes: List<NearTrustScope>?) = KeyCustodyCopy.listed(r, d, NrasVerification.Verified, scopes)
         assertEquals(KeyCustodyCopy.Listed.CHECKED, state(clean(2)))
         assertEquals(KeyCustodyCopy.Listed.CHECKING, state(null))
         assertEquals(KeyCustodyCopy.Listed.CHECKING, state(clean(1)))
-        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, state(listOf(clean, scope(DeployLogBinding.Bound, BootLogReplay.Absent))))
+        assertEquals(KeyCustodyCopy.Listed.FAILED, state(listOf(clean, scope(DeployLogBinding.Bound, BootLogReplay.Absent))))
         assertEquals(KeyCustodyCopy.Listed.UNFINISHED, state(listOf(clean, scope(DeployLogBinding.Unchecked, BootLogReplay.Matches))))
-        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, state(listOf(clean, scope(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG), BootLogReplay.Matches))))
+        assertEquals(KeyCustodyCopy.Listed.CHECKED, state(listOf(clean, scope(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG), BootLogReplay.Matches))))
         assertEquals(KeyCustodyCopy.Listed.FAILED, state(listOf(clean, scope(DeployLogBinding.Mismatch(DeployLogBinding.Check.NONCE), BootLogReplay.Matches))))
         assertEquals(KeyCustodyCopy.Listed.FAILED, state(listOf(scope(DeployLogBinding.Bound, BootLogReplay.Mismatch(BootLogReplay.What.COMPOSE_HASH)), clean)))
     }

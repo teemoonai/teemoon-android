@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift @ 9862a35 (anUnlistedIDIsNeverOwnFleetUntilTheCatalogueSaysSo)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.2.0; anUnlistedIDIsNeverOwnFleetUntilTheCatalogueSaysSo)
 //
 // Audit gardener #7 (the maintainer 2026-10-25): classify fell through to own fleet, so a new near.ai model wore "end-to-end
 // encrypted" — and had the attestation and E2EE capabilities — until the catalogue's owned_by arrived. An id no rule

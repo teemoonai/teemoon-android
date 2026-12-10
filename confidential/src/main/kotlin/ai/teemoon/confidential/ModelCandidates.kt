@@ -1,6 +1,11 @@
-// ports: teemoon/Confidential/ModelCandidates.swift @ 976543da (1.1.1 audit A10/A12/A13: ListedEnclaveReason, the card's five lines verbatim)
-// ports: teemoon/Confidential/ModelCandidates.swift @ c5e329f2 (1.1.1 audit A5: Enclave.osImageHash, trustScopes' host); @ 878ab019 (1.1.1 audit A13: sameKeyService, Why.KEY_PROVIDER_DIFFERS); @ 1fe69e3d (1.1.1 audit A4: Enclave.report, trustScopes); @ ceb05738 (1.1.1 audit A3: Enclave.nvidiaPayload, Listed.nonce); before that @ ba0842d1 (1.1.1 audit A1: each Enclave carries its own quote and advertised report_data
-//        for DcapService); before that @ 7814a0fd (SDK track C3a: list, check, enclaves; the AttestationRecord
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2 final wording: ReadEnclaveReason.notListed; ListedEnclaveReason.enclaveFailed reads "an enclave")
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: enclaves() names each entry by its replayed boot-log id)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: ReadEnclaveReason)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: Absent blocks through the enclave's trust scope, severity)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: instances() counts one instance once, its worst copy; the list request's x-no-aliasing is AttestationService.kt)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.1 audit A10/A12/A13: ListedEnclaveReason, the card's five lines verbatim)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.1 audit A5: Enclave.osImageHash, trustScopes' host); (iOS v1.2.0; 1.1.1 audit A13: sameKeyService, Why.KEY_PROVIDER_DIFFERS); (iOS v1.2.0; 1.1.1 audit A4: Enclave.report, trustScopes); (iOS v1.2.0; 1.1.1 audit A3: Enclave.nvidiaPayload, Listed.nonce); before that (1.1.1 audit A1: each Enclave carries its own quote and advertised report_data
+//        for DcapService); before that (SDK track C3a: list, check, enclaves; the AttestationRecord
 //        extension's candidatesBroken / candidatesReason are AttestationRecord.kt)
 //
 // SDK track C3 (docs/NEARAI_SDK_C.md §C3): every enclave near.ai lists for a model (gateway `?model=` →
@@ -65,7 +70,7 @@ object ModelCandidates {
         if (compose == null || !QuoteChecks.mrConfigCommits(qv.measurements.mrConfigId, AttestationRecord.sha256Hex(compose))) return Result.Mismatch(Why.MR_CONFIG)
         // the existing replay (NearTrustScope (b)): what is not a replay failure (no log, no node quote) is not evidence here
         if (Rtmr3Replay.check(tcb, quoteHex, info.str("os_image_hash")) is BindingCheck.Failed) return Result.Mismatch(Why.BOOT_LOG)
-        // an absent log is not clean: the enclave's trust scope (trustScopes) reads it as couldn't-check (1.1.1 audit A4)
+        // `Absent` blocks through the enclave's trust scope (trustScopes, ConfidentialSession.listedScopeBroken): no IMR3 events is an error in the SDK (1.1.2)
         return Result.Clean
     }
 
@@ -78,8 +83,13 @@ object ModelCandidates {
             val events = (tcbInfo(info)?.get("event_log") as? JsonArray)?.let { Rtmr3Replay.entries(it) } ?: emptyList()
             fun payload(name: String) = events.lastOrNull { it.imr == 3 && it.event == name }?.payload
             val provider = payload("key-provider")?.let { runCatching { Json.parseToJsonElement(String(it, Charsets.UTF_8)).jsonObject }.getOrNull() }
-            Enclave(info.str("instance_id").orEmpty(), info.str("compose_hash").orEmpty(), info.str("app_id").orEmpty(),
-                provider?.str("id"), payload("mr-kms")?.toHex(), check(c, sealedKey, nonce),
+            // The entry's id is the one its boot log replays to ("" when none); an unsigned info.instance_id naming another fails it (1.1.2, iOS)
+            val replayed = Rtmr3Replay.instanceID(info, c.str("intel_quote"))
+            val claimed = info.str("instance_id")?.takeIf { it.isNotBlank() }
+            var result = check(c, sealedKey, nonce)
+            if (result == Result.Clean && replayed != null && claimed != null && claimed != replayed) result = Result.Mismatch(Why.BOOT_LOG)
+            Enclave(replayed.orEmpty(), info.str("compose_hash").orEmpty(), info.str("app_id").orEmpty(),
+                provider?.str("id"), payload("mr-kms")?.toHex(), result,
                 c.str("intel_quote"), c.str("report_data"), payloadString(c["nvidia_payload"]), c, info.str("os_image_hash"))
         }), nonce)
     }
@@ -89,6 +99,16 @@ object ModelCandidates {
         is JsonPrimitive -> if (v.isString) v.content else null
         is JsonObject, is JsonArray -> v.toString()
         else -> null
+    }
+
+    /** One instance listed twice counts once: its worst copy. A failing copy must never be dropped for a clean one (1.1.2, iOS instances). */
+    fun instances(enclaves: List<Enclave>): List<Enclave> {
+        val out = ArrayList<Enclave>()
+        for (e in enclaves) {
+            val i = out.indexOfFirst { it.instanceID == e.instanceID }
+            if (i < 0) out.add(e) else if (out[i].result == Result.Clean) out[i] = out[i].copy(result = e.result)
+        }
+        return out
     }
 
     /**
@@ -106,7 +126,7 @@ object ModelCandidates {
     /**
      * The read enclave's trust scope on each listed enclave (iOS ModelCandidates.trustScopes, 1.1.1 audit A4): the entry's own
      * quote and compose manager's quote (their DCAP verdicts are [dcap]'s `listed` and `listedManagers`) and the list's nonce.
-     * An entry it can't read is not bound with no boot log: couldn't check, never clean. Running pairs read [fetched]; the chat path resolves
+     * An entry it can't read is not bound with no boot log, which blocks (1.1.2, the SDK's rule). Running pairs read [fetched]; the chat path resolves
      * against [host], the host the app connects to (a list entry carries none: iOS passes record.gpuNodeHost, A5), from [bodies]: unmatched, it is ambiguous
      * and every LEAKS page counts.
      */
@@ -131,12 +151,37 @@ object ModelCandidates {
 }
 
 /**
+ * The read enclave's own lines, for its listed copy as for its own legs (1.1.2, iOS ReadEnclaveReason). Existing wording, plus
+ * [NOT_LISTED] (iOS): until it, an unlisted read enclave borrowed [QUOTE_FAILED], the closest existing line.
+ */
+object ReadEnclaveReason {
+    const val QUOTE_FAILED = "the model's hardware attestation failed verification."
+    /** The read enclave is unnamed or not on near.ai's list (iOS ReadEnclaveReason.notListed, bc242b9a). */
+    const val NOT_LISTED = "this enclave isn't on near.ai's list for this model, so teemoon won't send to it."  // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    const val KEY_NOT_BOUND = "the encryption key isn't bound to verified hardware."
+    const val NONCE = "the attestation didn't echo this session's nonce (possible replay)."
+    const val DCAP = "the hardware quote failed intel dcap verification."
+    const val CODE = "the running code doesn't match the attested manifest."
+
+    /** The read enclave's line for its own listed entry failing [ModelCandidates.check]; null keeps the list's line (key services differing is about the list). */
+    fun entry(why: ModelCandidates.Why): String? = when (why) {
+        ModelCandidates.Why.QUOTE_INVALID -> QUOTE_FAILED
+        ModelCandidates.Why.KEY_NOT_IN_QUOTE, ModelCandidates.Why.KEY_DIFFERS -> KEY_NOT_BOUND
+        ModelCandidates.Why.NONCE -> NONCE
+        ModelCandidates.Why.QUOTE_POLICY -> DCAP
+        ModelCandidates.Why.MR_CONFIG -> CODE
+        ModelCandidates.Why.BOOT_LOG -> NearTrustScope.BOOT_LOG_BROKEN
+        ModelCandidates.Why.KEY_PROVIDER_DIFFERS -> null
+    }
+}
+
+/**
  * Card trust-copy-sweep-111 v4 (A10, A12, A13), verbatim: why a send is held over the enclaves near.ai lists
- * (iOS ListedEnclaveReason, 976543da). The read enclave's own lines are NOT these: a reader must learn it was another one.
+ * (iOS ListedEnclaveReason, 8bdb06e7). The read enclave's own lines are NOT these: a reader must learn it was another one.
  */
 object ListedEnclaveReason {
     const val LIST_FAILED = "teemoon couldn't load near.ai's list of enclaves for this model."
-    const val ENCLAVE_FAILED = "another enclave near.ai lists for this model failed verification."
+    const val ENCLAVE_FAILED = "an enclave near.ai lists for this model failed verification."  // Approved by the maintainer 2026-11-26 ("All ok", android session)
     const val BOOT_LOG = "another enclave near.ai lists for this model runs code its boot log doesn't match."
     const val OTHER_KEY = "near.ai lists an enclave for this model that holds a different key."
     const val OTHER_KEY_SERVICE = "near.ai's enclaves for this model name different key services for the same key."

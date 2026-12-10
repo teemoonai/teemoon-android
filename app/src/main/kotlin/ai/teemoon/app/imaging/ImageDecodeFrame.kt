@@ -40,6 +40,10 @@ sealed interface ImageDecodeFrame {
             if (d.readInt() != MAGIC) return Rejected(ImageRejection.DECODER_FAILED)
             val code = d.readInt()
             if (code >= 0) return ImageRejection.entries.getOrNull(code)?.let(::Rejected) ?: Rejected(ImageRejection.DECODER_FAILED)
+            // 1.1.1 audit B13: WebP, HEIF/HEIC, AVIF and TIFF are parsed by ImageDecoder (not memory-safe) and so live in
+            // the isolated process end to end: it re-encodes them to JPEG/PNG, and a reply naming any other type is not
+            // one it wrote. Every reply, whatever the input's format, then meets the same bounds below
+            // (ImageDecodeFrameTest).
             val mime = d.readUTF().takeIf { it == "image/jpeg" || it == "image/png" } ?: return Rejected(ImageRejection.DECODER_FAILED)
             val w = d.readInt(); val h = d.readInt()
             if (w !in 1..ImageCaps.MAX_LONG_SIDE || h !in 1..ImageCaps.MAX_LONG_SIDE) return Rejected(ImageRejection.DECODER_FAILED)

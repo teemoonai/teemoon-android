@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ImportFileScanner.swift @ v1.1.0 — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ImportFileScanner.swift (iOS v1.2.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 package ai.teemoon.chat.imports
 
 import kotlinx.serialization.json.Json

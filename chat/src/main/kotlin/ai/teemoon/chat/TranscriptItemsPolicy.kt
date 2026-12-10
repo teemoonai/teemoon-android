@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TranscriptItemsPolicy.swift @ v1.0.4
+// ports: teemoon/Views/Chat/TranscriptItemsPolicy.swift (iOS v1.2.0)
 //        Generic over the row type: iOS builds TranscriptItem cases directly, but that sealed
 //        interface lives in app/Transcript.kt, a `human` row (the transcript contract). Taking
 //        factories keeps the POLICY testable here without reaching into it.

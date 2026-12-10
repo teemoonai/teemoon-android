@@ -1,4 +1,4 @@
-// ports: teemoonTests/TurnPhasesTests.swift @ c76f3bd (+ aMissingFigureReadsByHost of 6fdcb43), teemoonTests/GenerationTransportTests.swift @ v1.1.0 (LateReplySignatureTests)
+// ports: teemoonTests/TurnPhasesTests.swift (iOS v1.2.0; + aMissingFigureReadsByHost of 6fdcb43), teemoonTests/GenerationTransportTests.swift (iOS v1.2.0; LateReplySignatureTests)
 // Pins for the 1.0.6 phase timings (TurnPhase): the engine times every request and tool round for every
 // transport alike, and the card's line reads as offsets from the send.
 package ai.teemoon.inference
@@ -112,7 +112,7 @@ class TurnPhasesTest {
         assertEquals(TurnPhase.Kind.VERIFIED, results.last().phases.last().kind)
     }
 
-    /** iOS ef5c272: the maintainer's 0% was a chat's first message, which has nothing to reuse yet. */
+    /** iOS: the maintainer's 0% was a chat's first message, which has nothing to reuse yet. */
     @Test fun theCardsCacheLineSaysWhyAFirstMessageHasNone() {
         val t0 = java.time.Instant.EPOCH
         fun resp(prompt: Int, cached: Int) = listOf(TurnPhase(TurnPhase.Kind.RESPONSE, t0, tokens = prompt, cachedTokens = cached))
@@ -123,7 +123,7 @@ class TurnPhasesTest {
         assertEquals(null, TurnPhase.cacheLine(emptyList(), firstMessage = true))
     }
 
-    /** iOS 6fdcb43: near.ai sends `prompt_tokens_details: null` on a miss, so a first near.ai message showed no cache line at all (the maintainer, GLM-5.3-Flash). */
+    /** iOS: near.ai sends `prompt_tokens_details: null` on a miss, so a first near.ai message showed no cache line at all (the maintainer, GLM-5.3-Flash). */
     @Test fun aMissingFigureReadsByHost() {
         val t0 = java.time.Instant.EPOCH
         fun line(host: String?, onDevice: Boolean = false, cached: Int? = null, prompt: Int? = 4_000, first: Boolean = false, e2ee: Boolean = false) =

@@ -1,4 +1,4 @@
-// IMAGES.md §1 (iOS b2c2ea2) and §6's residue case, the half the JVM can hold: rows cascade with their message, and
+// IMAGES.md §1 (iOS) and §6's residue case, the half the JVM can hold: rows cascade with their message, and
 // every delete path sweeps the files no row names. ChatMigrationTest (device) holds the real SQLite cascade.
 package ai.teemoon.chat
 

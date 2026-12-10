@@ -44,7 +44,7 @@ class NearTrustScopeTest {
     }
 
     /**
-     * The scope with every revision's file in hand (iOS 4d2a41e3, b3d90fac): each row carries per-service liveness —
+     * The scope with every revision's file in hand (iOS): each row carries per-service liveness —
      * on gpu04, rotate-token alone — and a host gets a chat path.
      */
     @Test fun withTheFilesInHandEachRowCarriesItsLivenessAndTheHostAPath() {
@@ -111,13 +111,16 @@ class NearTrustScopeTest {
         assertEquals(null, scope().hardBreakReason)
     }
 
-    @Test fun noBootLogIsAbsentAndSoft() {
+    /** 1.1.2 (iOS, TrustScope.hardBreak): no boot log is evidence for the read enclave too, as for a listed one (the SDK's rule). Was "AndSoft". */
+    @Test fun noBootLogIsAbsentAndHard() {
         val s = scope(withTcb(JsonObject(tcb - "event_log")))
         assertEquals(BootLogReplay.Absent, s.bootLogReplay)
-        assertEquals(NearTrustScope.Severity.SOFT, s.severity)
+        assertEquals(NearTrustScope.Severity.HARD, s.severity)
+        // missing is not a mismatch (iOS readScopeReason): its own line; a real mismatch keeps BOOT_LOG_BROKEN (eachReplayFailureHasItsName)
+        assertEquals(TrustScopeText.BOOT_RECORD_MISSING_BANNER, s.hardBreakReason)
     }
 
-    /** 1.1.1 audit integ read, item 2 (iOS TrustScope.swift @ 01a337a4 run(): info.tcb_info may be a STRING holding the JSON). */
+    /** 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.0) run(): info.tcb_info may be a STRING holding the JSON). */
     @Test fun aTcbInfoStringHoldingTheJsonReadsLikeTheObject() {
         val asString = JsonObject(report + ("info" to JsonObject(info + ("tcb_info" to JsonPrimitive(tcb.toString())))))
         val s = scope(asString); val o = scope()

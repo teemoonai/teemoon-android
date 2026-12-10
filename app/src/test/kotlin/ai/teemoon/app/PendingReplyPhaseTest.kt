@@ -1,10 +1,10 @@
-// ports: teemoonTests/PendingReplyPhaseTests.swift @ 59b9280e
+// ports: teemoonTests/PendingReplyPhaseTests.swift (iOS v1.2.0)
 //
 // S32 (the maintainer 2026-11-07, seen on this Pixel): since S30 prepareTurn can hold a send up to 15 s, and the reply
 // placeholder read "thinking…" the whole time although nothing had been sent — the log showed the tap at 28.796, the
 // last check at 30.626 and the request's first bytes at 30.791. While the gate holds the send it reads "waiting for
 // verification…"; once the request leaves, "thinking…" as before. A plain-TLS or on-device turn never waits at the gate
-// and never shows the waiting label. An engine load line keeps priority. formal/ ThinkingOnlyAfterSend,
+// and never shows the waiting label. An engine load line keeps priority. TLA+ ThinkingOnlyAfterSend,
 // WaitingOnlyWhenTheGateCanHold.
 package ai.teemoon.app
 
@@ -96,7 +96,7 @@ class PendingReplyPhaseTest {
         session.verifyTls(near)
         lateinit var vm: ChatViewModel
         val transport = Recorder { atSend += vm.state.value.waitingForVerification }
-        vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, _, _, _, _, _ -> transport })
+        vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, _, _, _, _, _, _ -> transport })
         return vm to transport
     }
 
@@ -123,7 +123,7 @@ class PendingReplyPhaseTest {
         lateinit var vm: ChatViewModel
         val transport = Recorder { atSend += vm.state.value.waitingForVerification }
         val fireworks = Provider.fireworks.copy(endpoint = "https://api.example.com/v1")
-        vm = ChatViewModel(provider = { fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _, _, _ -> transport })
+        vm = ChatViewModel(provider = { fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _, _, _, _ -> transport })
         vm.send("hello")
         assertFalse("a plain-TLS send showed the waiting label", vm.state.value.waitingForVerification)
         advanceUntilIdle()
@@ -137,7 +137,7 @@ class PendingReplyPhaseTest {
         val transport = Recorder { atSend += vm.state.value.waitingForVerification }
         val phone = Provider.fireworks.copy(id = "on-device-probe", localModelID = "gemma-probe")
         assertTrue("precondition: on-device", phone.isLocal)
-        vm = ChatViewModel(provider = { phone }, credential = { "" }, makeTransport = { _, _, _, _, _, _ -> transport })
+        vm = ChatViewModel(provider = { phone }, credential = { "" }, makeTransport = { _, _, _, _, _, _, _ -> transport })
         vm.send("hello")
         assertFalse("an on-device send showed the waiting label", vm.state.value.waitingForVerification)
         advanceUntilIdle()

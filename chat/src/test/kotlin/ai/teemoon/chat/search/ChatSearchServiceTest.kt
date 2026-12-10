@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchServiceTests.swift @ v1.0.1 (Message/ModelContext become ChatMessageRecord + the
+// ports: teemoonTests/ChatSearchServiceTests.swift (iOS v1.2.0; Message/ModelContext become ChatMessageRecord + the
 //        isPersisted flag; backup exclusion becomes the injected harden callback)
 package ai.teemoon.chat.search
 
@@ -137,6 +137,24 @@ class ChatSearchServiceTest {
         val service = ChatSearchService(this, SearchTestSupport.index(path()), log = { logged.add(it) })
         service.reconcile(broken)
         assertTrue(logged.any { it.contains("reconcile failed") })
+    }
+
+    /**
+     * 1.1.1 audit B12: the reconcile-failure line names the exception's class only. Its message (and a stack) can quote
+     * what the store was reading — SQLite errors quote indexed text — and this line goes to the system log.
+     */
+    @Test fun reconcile_failureLogsTheExceptionClassNotItsMessage() = runTest {
+        val marker = "MARKER-kettle-B12"
+        val broken = object : ChatSearchSource {
+            override suspend fun indexableMessageIDs(): Set<String> = throw IllegalStateException("near \"$marker\": syntax error")
+            override suspend fun records(ids: Set<String>) = emptyList<ChatMessageRecord>()
+        }
+        val logged = ArrayList<String>()
+        val service = ChatSearchService(this, SearchTestSupport.index(path()), log = { logged.add(it) })
+        service.reconcile(broken)
+        val line = logged.single { it.contains("reconcile failed") }
+        assertTrue(line, line.contains("IllegalStateException"))
+        assertFalse(line, line.contains(marker))
     }
 
     /**

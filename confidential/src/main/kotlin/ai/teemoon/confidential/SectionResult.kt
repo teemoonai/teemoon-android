@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/VerificationRun.swift @ v1.0.1 (the SectionResult value type only —
+// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.2.0; the SectionResult value type only —
 //        the run itself, RunStep / RunLink / VerificationSection and AttestationSummary.verificationRun,
 //        is its own row)
 package ai.teemoon.confidential

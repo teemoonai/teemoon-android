@@ -1,6 +1,6 @@
-// ports: teemoonTests/GPUNodeRoutingTests.swift @ v1.0.1 (9), teemoonTests/DirectHostDerivationTests.swift @ v1.0.1 (3),
-//        teemoonTests/HTTPSeamTests.swift @ v1.0.1 ("Attestation fetch is offline-testable"; the Brave and provider-key suites are :inference/:providers),
-//        teemoonTests/GuestOSProvenanceTests.swift @ v1.0.1 (the three os_image_hash wire-shape tests)
+// ports: teemoonTests/GPUNodeRoutingTests.swift (iOS v1.2.0; 9), teemoonTests/DirectHostDerivationTests.swift (iOS v1.2.0; 3),
+//        teemoonTests/HTTPSeamTests.swift (iOS v1.2.0; "Attestation fetch is offline-testable"; the Brave and provider-key suites are :inference/:providers),
+//        teemoonTests/GuestOSProvenanceTests.swift (iOS v1.2.0; the three os_image_hash wire-shape tests)
 //        + android-only fetch-path tests over the http seam (ProductLiveEndpointTests / E2EELiveSmokeTests are live-only)
 package ai.teemoon.confidential
 
@@ -50,6 +50,15 @@ class AttestationServiceTest {
         val slugs = AttestationService.derivedDirectHostSlugs("zai-org/GLM-5.1-FP8")
         assertTrue(slugs.size <= 3); for (s in slugs) { assertTrue(s.all { it.isLetterOrDigit() || it == '-' }); assertTrue(s.isNotEmpty()) }
         assertTrue("gpt-oss-120b" in AttestationService.derivedDirectHostSlugs("gpt-oss-120b"))
+    }
+
+    // MARK: - The served model name (iOS E2EEV4SendTests.theModelLegKeepsTheServedNameVerbatim, 9f488328)
+
+    /** The model leg keeps the `model_name` beside the key verbatim (the check against the requested id is case-blind); a v4 request names it. */
+    @Test fun theModelLegKeepsTheServedNameVerbatim() = runTest {
+        val stub = Stub { 200 to modelBody(name = "Z-AI/GLM-5.3-Flash", key = "ab".repeat(32)) }
+        val got = AttestationService.fetchModelAttestation("https://cloud-api.near.ai/v1", true, "z-ai/glm-5.3-flash", "", 1, "gateway", stub.http)
+        assertEquals("Z-AI/GLM-5.3-Flash", got?.servedModel)
     }
 
     // MARK: - Attestation fetch is offline-testable

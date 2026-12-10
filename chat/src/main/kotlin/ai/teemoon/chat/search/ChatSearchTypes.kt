@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchIndex.swift @ v1.0.1 (the value types and the ChatSearchIndexing seam)
+// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.2.0; the value types and the ChatSearchIndexing seam)
 package ai.teemoon.chat.search
 
 /** A message flattened into a value. Snapshot on the caller's side, hand the values over. */

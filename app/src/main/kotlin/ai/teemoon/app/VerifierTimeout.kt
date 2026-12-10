@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/TrustLadderView.swift @ v1.0.4 (the `.task(id: session.attestationState)` timer and
-//        the hero's reset on re-verify, TrustLadderView+Hero.swift @ v1.0.4)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.0; the `.task(id: session.attestationState)` timer and
+//        the hero's reset on re-verify, TrustLadderView+Hero.swift (iOS v1.2.0))
 package ai.teemoon.app
 
 import kotlinx.coroutines.delay

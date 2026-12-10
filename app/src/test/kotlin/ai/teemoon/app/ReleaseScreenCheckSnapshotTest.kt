@@ -1,13 +1,13 @@
 // The 1.1.0 release screen check: every trust state the maintainer approved on the review page on 2026-11-06 (near-trust-scope,
 // trust-pending-state q1–q5, trust-quote-failed, trust-stale-record, trust-verifier-error, trust-hardware-fail-lines,
 // trust-audit-claim, trust-audit-links-gated, trust-running-undecidable) and every state of the near.ai import page
-// (import-page-strings v5–v9, its own full-height sheet), each at text 100% and 200%, light and dark, on a 411 dp
-// phone. One golden per state × look, named <state>_<light|dark>_<100|200>. The import page is drawn at the phone's
+// (import-page-strings v5–v9, its own full-height sheet), dark at text 100%, on a 411 dp phone. One golden per state,
+// named <state>_dark_100 (the light and 200% looks were cut 2026-12-05, test-time cut C: the trust words are held by
+// this dark set and the unit copy tests, the largest size by LargestTextSnapshotTest). The import page is drawn at the phone's
 // full 891 dp so "choose file…" and "import" have to share the screen as they do on a Pixel; the trust pages are drawn
 // tall enough to show their whole scroll, since the words are what is being checked.
 //
-// Light is drawn though 1.1.0 ships dark only (Theme.kt FOLLOWS_SYSTEM_APPEARANCE = false): light is being designed
-// for this release and the approved light palette must not leave a trust tint or a word illegible when it turns on.
+// Light follows the system since 1.1.2 (Lift): no trust tint or word may be illegible in either appearance.
 package ai.teemoon.app
 
 import ai.teemoon.chat.imports.ImportSummary
@@ -56,9 +56,9 @@ class ReleaseScreenCheckSnapshotTest {
         NearAIModelCatalog.recordTiers(mapOf((AttestationRecord.preview.model ?: Provider.nearAI.model) to NearAIModelCatalog.Confidentiality.TEE_OWN)) }
 
     private class Look(val name: String, val dark: Boolean, val scale: Float)
-    private val looks = listOf(Look("light_100", false, 1f), Look("dark_100", true, 1f), Look("light_200", false, 2f), Look("dark_200", true, 2f))
+    private val looks = listOf(Look("dark_100", true, 1f))
 
-    /** Draws [content] in all four looks; [tall] is the height at 100%, doubled at 200% (null: the phone's 891 dp at both). */
+    /** Draws [content] in the kept look; [tall] is the height at 100% (null: the phone's 891 dp). */
     private fun shoot(tall: Int? = null, content: @Composable () -> Unit) = looks.forEach { l ->
         val h = tall?.let { (it * l.scale).toInt() } ?: phone.screenHeight
         paparazzi.unsafeUpdateConfig(deviceConfig = phone.copy(screenHeight = h, fontScale = l.scale))
@@ -84,7 +84,7 @@ class ReleaseScreenCheckSnapshotTest {
     /**
      * Answered DCAP, NVIDIA and TLS over the preview record, with [mutate] applied. Without [now] the record is fetched
      * "now": the hero's stamp reads the wall clock (AttestationSummary.timestampText) and the preview's fetchedAt is
-     * fixed when the class loads, so a suite running past a minute would draw "verified 1 min ago" against the golden.
+     * fixed when the class loads, so a suite running past a minute would draw "checked 1 min ago" against the golden.
      */
     private fun settled(base: AttestationRecord = AttestationRecord.preview.copy(nvidiaPayload = "{}"), now: java.time.Instant? = null,
                         mutate: (ConfidentialSession) -> Unit = {}): Pair<ConfidentialSession, Provider> {
@@ -111,9 +111,11 @@ class ReleaseScreenCheckSnapshotTest {
         val snap = trustSnapshot(s, p)
         val v = TrustVerdict.make(TrustVerdict.Input(attestationState = snap.state, modelName = snap.modelName, auditState = state))
         val claim = v.everydayClaims.first { it.id == "audit" }
-        return snap.copy(verdict = snap.verdict.copy(heroTitle = v.heroTitle, heroSubtitle = v.heroSubtitle,
+        return snap.copy(heroTone = heroTone(snap.summary.headerSeverity, state, incidentEveryday = false), verdict = snap.verdict.copy(heroTitle = v.heroTitle, heroSubtitle = v.heroSubtitle,
             everydayClaims = snap.verdict.everydayClaims.filter { it.id != "audit" }.let { c ->
-                c.take(c.indexOfFirst { it.id == "identity" } + 1) + claim + c.drop(c.indexOfFirst { it.id == "identity" } + 1) }))
+                c.take(c.indexOfFirst { it.id == "identity" } + 1) + claim + c.drop(c.indexOfFirst { it.id == "identity" } + 1) },
+            // 1.1.2 (1B): the screen draws the ladder and the slot; the review's warning (or the pointer) takes the slot
+            everydayFoot = v.everydayFoot))
     }
 
     @Composable private fun Everyday(snap: TrustSnapshot) = TrustScreen(snap, onBack = {}, onReverify = {})

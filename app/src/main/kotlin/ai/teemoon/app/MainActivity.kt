@@ -11,7 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.AnimatedContent
@@ -69,16 +68,15 @@ import ai.teemoon.providers.ModelBrowserQuery
 import ai.teemoon.providers.Provider
 import ai.teemoon.providers.ProviderPresets
 import ai.teemoon.chat.ThreadEntity
+import ai.teemoon.chat.ThreadListTitle
 import ai.teemoon.chat.search.TranscriptDeepLink
 import ai.teemoon.confidential.AuditIndex
 import ai.teemoon.confidential.ConfidentialSession
-import ai.teemoon.inference.BraveWebSearchTool
 import ai.teemoon.inference.GroundingSource
 import ai.teemoon.inference.LlmError
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.CellularDownloadGate
 import ai.teemoon.providers.KnownModel
-import ai.teemoon.providers.LocalModelDownloader
 import ai.teemoon.providers.PlacesKeysBadge
 import ai.teemoon.providers.ProviderCapability
 import ai.teemoon.providers.ProviderHealing
@@ -89,12 +87,10 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.util.Log
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
@@ -114,6 +110,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 internal sealed interface Route {
     data object Threads : Route
@@ -139,7 +136,7 @@ internal sealed interface Route {
      * it reads "switch to an end-to-end encrypted model on near.ai"; the unfiltered browser it opened until 2026-09-22
      * listed near.ai's proxied Claude and GPT rows under that sentence.
      * [imagesOnly]: the paperclip's "find a model that reads images" — the server's browser with "reads images" on
-     * (iOS b8457654, WhereSheetView.browseImagesIfAsked); cancel returns to the where sheet, as iOS's browser sheet does.
+     * (iOS, WhereSheetView.browseImagesIfAsked); cancel returns to the where sheet, as iOS's browser sheet does.
      * [showOnly]: a where-sheet row tapped with "show only" on opens its browser with the same filters (IMAGES.md §4e).
      */
     data class Browse(val providerId: String, val encryptedOnly: Boolean = false, val imagesOnly: Boolean = false, val showOnly: Set<ModelBrowserQuery.Filter> = emptySet()) : Route
@@ -213,7 +210,8 @@ internal object FormOpener {
     /** Sheet A for a route: under the form, its opener. */
     fun sheetA(route: Route?, opener: Route?): Route? = when (route) {
         null, is Route.Chat -> null
-        is Route.AddPlace, is Route.EditPlace -> parent(opener)
+        // a form the chat opened ("no api key" › "add a key") sits over the chat itself, as iOS presents it
+        is Route.AddPlace, is Route.EditPlace -> parent(opener).takeUnless { it is Route.Chat }
         is Route.Browse, is Route.Download -> Route.Where
         // under the import's own sheet, the page that opened it
         Route.NearImport -> Route.ChatsSettings
@@ -299,7 +297,7 @@ class MainActivity : ComponentActivity() {
     private val incomingShare = MutableStateFlow<ai.teemoon.app.imaging.ShareIn.Draft?>(null)
 
     /**
-     * Share to teemoon (ShareIn, SHARE_IN.md @ 1f60fe9c): photos are read NOW, while this activity holds the share's read
+     * Share to teemoon (ShareIn, SHARE_IN.md (iOS v1.2.0)): photos are read NOW, while this activity holds the share's read
      * grant, through the picker's path (PickedImages → the isolated decoder); over a cap nothing is read and the new chat
      * says so. The import keeps its intents (receiveExport): a single .json is never a draft.
      */
@@ -317,12 +315,14 @@ class MainActivity : ComponentActivity() {
         if (ai.teemoon.app.imaging.ShareIn.unusable(intent.action, kind)) { incomingShare.value = ai.teemoon.app.imaging.ShareIn.unusableDraft(); return }
         if (kind != ai.teemoon.app.imaging.ShareIn.Kind.DRAFT) return
         lifecycleScope.launch(Dispatchers.IO) {
-            val sizes = streams.map { uri -> runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length.takeIf { n -> n >= 0 } } }.getOrNull() }
+            // 1.1.1 audit B9: a stream that is not another app's content URI is not opened at all, not even for its size
+            val sizes = streams.map { uri -> if (!ai.teemoon.app.imaging.PickedImages.sharedStream(uri.scheme, uri.authority, packageName)) null
+                else runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length.takeIf { n -> n >= 0 } } }.getOrNull() }
             incomingShare.value = if (ai.teemoon.app.imaging.ShareIn.overCap(streams.size, sizes, text.length)) ai.teemoon.app.imaging.ShareIn.overCapDraft(ai.teemoon.app.imaging.ShareIn.overCapNote(streams.size, sizes, text.length))
                 else if (streams.isEmpty()) ai.teemoon.app.imaging.ShareIn.draft(text, emptyList())
                 // the chat opens NOW with a tile per photo; the reads run on while this activity holds the share's grant
                 else ai.teemoon.app.imaging.ShareIn.Draft(text, emptyList(), null, pending = streams.size,
-                    later = lifecycleScope.async(Dispatchers.IO) { streams.map { uri -> ai.teemoon.app.imaging.PickedImages.read(contentResolver, uri, shareDecoder) } })
+                    later = lifecycleScope.async(Dispatchers.IO) { streams.map { uri -> ai.teemoon.app.imaging.PickedImages.readShared(contentResolver, uri, packageName, shareDecoder) } })
         }
     }
     private val shareDecoder by lazy { ai.teemoon.app.imaging.IsolatedImageDecoder(applicationContext) }
@@ -346,7 +346,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // teemoonApp's scenePhase `.active` (iOS b42f5d8): launch and every return to the foreground. Backgrounding evicts
+    // teemoonApp's scenePhase `.active` (iOS): launch and every return to the foreground. Backgrounding evicts
     // the engine (TeemoonApplication.onTrimMemory), so coming back with the same on-device provider was a cold engine
     // until the first message. Warm it now — idempotent when resident (one build per key), and it stands down behind a
     // running turn (LocalGenerationGate).
@@ -354,10 +354,15 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { super.onStop(); foreground = false }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Edge-to-edge with LIGHT system bar icons while the app is pinned dark (Theme.kt): the default style, which reads
-        // the system's uiMode, would draw dark icons over the black ground on a light-mode phone.
+        // Edge-to-edge with bar icons for the resolved appearance (settings → appearance → mode), not the system's alone:
+        // a phone in light mode with teemoon in dark would otherwise draw dark icons over the black ground.
         applyBars()
         super.onCreate(savedInstanceState)
+        // Every return to the foreground asks near.ai again for a record that failed as unavailable, so the header stops
+        // reading the offline answer without a manual re-verify (device review 2026-11-27; ConfidentialSession.refetchUnavailable).
+        lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) (application as? TeemoonApplication)?.state?.session?.refetchUnavailable()
+        })
         if (savedInstanceState == null) intent?.getStringExtra(TurnService.EXTRA_OPEN_THREAD)?.let { openThread.value = it }
         if (savedInstanceState == null) { receiveExport(intent); receiveShare(intent) }
         val opened = ChatDatabase.open(this)
@@ -371,41 +376,11 @@ class MainActivity : ComponentActivity() {
         val holder = application as? TeemoonApplication
         val app = holder?.state ?: AppState(applicationContext, dao).also { holder?.state = it }
         // iOS's `--uitesting` seeding: a debuggable build launched with the extras configures its places from
-        // host key files pushed into the app's private directory, before the first frame (UiTestSeeding).
-        // once per launch: the scripts' marker is spent by the launch it arms (UiTestSeeding.consumeArm)
-        val seedingArmed = UiTestSeeding.consumeArm(this, intent)
-        if (seedingArmed && savedInstanceState == null) {
-            val extras = intent?.extras?.let { b -> b.keySet().associateWith { k -> @Suppress("DEPRECATION") b.get(k) } }.orEmpty()
-            UiTestSeeding.plan(extras)?.let { plan ->
-                // Off the main thread, as iOS's `.task` is: five Keystore writes and the attestation refreshes they
-                // trigger took the emulator past the input-dispatch deadline when run inline (ANR at launch, 2026-09-04).
-                // The harness waits for the "[uitest] seeded" line before it drives the screen.
-                val dir = File(filesDir, UiTestSeeding.KEY_DIR)
-                // A seeded launch starts the session from nothing: the AppState is the process's now, so the last
-                // journey's verdicts, flags and attested context would otherwise carry into this one.
-                app.session.uiTestReset()
-                if (plan.attestation == "degraded") app.session.uiTestSeededDegraded = true
-                if (plan.attestation == "verifyingPending") app.session.uiTestPlantsPendingVerifier = true
-                ConfidentialSession.UiTestSeed.of(plan.attestation)?.let { app.session.uiTestSeed = it }
-                (extras[UiTestSeeding.EXTRA_MODEL_HOST] as? String)?.takeIf { it.isNotBlank() }?.let { LocalModelDownloader.hostOverride = it }
-                (extras[UiTestSeeding.EXTRA_MOBILE_DATA] as? Boolean)?.let { app.network.uiTestOverrideMobileData(it) }   // before any place is selected, so the first refresh sees it
-                // every seeded launch sets it, so one journey's offline path never carries into the next in this process
-                app.network.uiTestOverrideSatisfied(if (extras[UiTestSeeding.EXTRA_OFFLINE] == true) false else null)
-                // seed_config: the planted file is the whole world — synchronous, so the first frame already shows the problem
-                val planted = (extras[UiTestSeeding.EXTRA_CONFIG] as? String)?.takeIf { it.isNotBlank() }
-                if (planted != null) {
-                    app.uiTestReloadConfig { f -> Log.w("teemoon", "[uitest] seeded: config $planted " + (if (UiTestSeeding.plantConfig(planted, f)) "planted" else "unknown")) }
-                } else app.uiTestClearConfigNotices()
-                if (planted == null) CoroutineScope(Dispatchers.IO).launch {
-                    val log = UiTestSeeding.apply(plan, app.providerStore, key = { UiTestSeeding.readKey(dir, it) }, setBraveKey = app::setBraveKey, setGroundingEnabled = app::setGroundingEnabled,
-                        installedLocal = { app.localCatalog.firstOrNull(app.localStorage::isInstalled) }) +
-                        // seed_download: the general bundle through the app's own downloader (onInstalled then equips it)
-                        (if (plan.download) { val m = app.localCatalog.first(); if (app.localStorage.isInstalled(m)) listOf("download: ${m.id} already installed") else { app.localDownloads.start(m); listOf("download started: ${m.id}") } } else emptyList()) + listOfNotNull(plan.attestation?.let { "attestation $it" })
-                    if (plan.localKind == "ollama" && plan.localEndpoint != null) app.seedServerKind("uitest-local", ai.teemoon.providers.ServerKind.OLLAMA)
-                    Log.w("teemoon", "[uitest] seeded: " + log.joinToString("; ") + (plan.localKind?.let { "; local kind $it" } ?: ""))
-                }
-            }
-        }
+        // host key files pushed into the app's private directory, before the first frame (LaunchSeeding, UiTestSeeding).
+        // once per launch: the scripts' marker is spent by the launch it arms (UiTestSeeding.consumeArm). A release build
+        // compiles the no-op LaunchSeeding of src/seedingOff: it never reads the extras (tools/check_release_seeds.py).
+        val seedingArmed = LaunchSeeding.armed(this, intent)
+        if (seedingArmed && savedInstanceState == null) LaunchSeeding.beforeRepo(this, app, intent)
         // after a delete the store scrubs its files (ChatDatabase.maintenance): deleted text must not stay readable there
         val attachmentFiles = ai.teemoon.chat.AttachmentFiles(java.io.File(filesDir, "attachments"))
         val repo = ChatRepository(dao, app.search, maintenance = ChatDatabase.maintenance(chatDb, CoroutineScope(Dispatchers.IO)), files = attachmentFiles)
@@ -421,81 +396,67 @@ class MainActivity : ComponentActivity() {
             }
         }
         // The long-thread seed needs the repository, so it runs here rather than in the block above.
-        if (seedingArmed && savedInstanceState == null) {
-            val extras = intent?.extras?.let { b -> b.keySet().associateWith { k -> @Suppress("DEPRECATION") b.get(k) } }.orEmpty()
-            // `-scrollTrace`: the transcript's geometry trace, debuggable builds only (ScrollTrace.kt)
-            if (extras["scroll_trace"] == true) ScrollTraceFile.enable(this)
-            // `--es seed_route <encoded>`: open straight onto one screen, for the crawl. Debuggable builds only,
-            // and only a string RouteCodec already knows how to decode — it is the same codec the app restores
-            // itself with after process death, so a route the crawl can reach is a route the app can restore.
-            (extras["seed_route"] as? String)?.takeIf { it.isNotBlank() }?.let { seedRoute = RouteCodec.decode(it) }
-            // A journey starts from an empty store, as a fresh install would; synchronous so the first frame never sees the old threads.
-            if (extras[UiTestSeeding.EXTRA_FLAG] == true && extras[UiTestSeeding.EXTRA_NO_BRAVE_KEY] == true) { app.setBraveKey(""); app.setGroundingEnabled(false) }
-            // Set either way, as every other seeded setting is: a journey on a phone whose owner keeps developer mode on
-            // drew the debug card under every reply, and seven of its twelve step goldens drifted (Pixel, 2026-09-24).
-            if (extras[UiTestSeeding.EXTRA_FLAG] == true) app.setDeveloperMode(extras[UiTestSeeding.EXTRA_DEVELOPER] == true)
-            if (extras[UiTestSeeding.EXTRA_FLAG] == true && extras[UiTestSeeding.EXTRA_FRESH_STORE] == true) {
-                runBlocking { repo.deleteAll() }
-                // a fresh store is a fresh install: on iOS every --uitesting launch is a new process, so the session's
-                // remembered list search (ChatListSearchMemory) is empty; here the journeys share one, and a search
-                // journey's "lighthouse" stood in the chats sheet of every later one ("no results", 2026-10-06)
-                app.listSearchMemory.query = ""
-            }
-            // the phone's free memory, pinned for the get section: the first-run journeys failed on the user's own phone
-            // whenever its other apps left under ~4 GB free (the start-here card offers only a model that fits)
-            if (extras[UiTestSeeding.EXTRA_FLAG] == true) {
-                app.uiTestAvailableMB = (extras[UiTestSeeding.EXTRA_AVAILABLE_MB] as? Int)
-                app.uiTestTotalBytes = (extras[UiTestSeeding.EXTRA_RAM_GB] as? Int)?.let { it * 1_073_741_824L }
-            }
-            // set either way, as above: one seeded launch's scripted reply must not answer the next launch's turns
-            if (extras[UiTestSeeding.EXTRA_FLAG] == true) app.uiTestScriptedReply = StreamingReplyFixture.MARKDOWN.takeIf { extras[UiTestSeeding.EXTRA_STREAM_REPLY] == true }
-            // Behind the uitesting flag like every other seed: it was read on the debuggable check alone, so any app could
-            // point a debug build's Brave key and the model's queries at its own host (the local audit, 2026-10-13).
-            // The flag is consistency, not a barrier — a caller can set it too. Debug builds live on test devices and
-            // the e2e app is uninstalled after its run (tools/journey_goldens.sh); that is what keeps this off a phone.
-            if (extras[UiTestSeeding.EXTRA_FLAG] == true)
-                (extras[UiTestSeeding.EXTRA_BRAVE_ENDPOINT] as? String)?.takeIf { it.isNotBlank() }?.let { BraveWebSearchTool.endpoint = it }
-            val seedPlan = UiTestSeeding.plan(extras)
-            // UITestStoreSeeding: the long thread WINS and returns — it is the scroll fixture, where the whole
-            // question is how much transcript there is, and the design fixtures beside it would change the answer.
-            if (seedPlan?.longThread != null) {
-                CoroutineScope(Dispatchers.IO).launch { Log.w("teemoon", "[uitest] " + UiTestSeeding.seedLongThread(repo, seedPlan.longThread)) }
-            } else if (seedPlan?.threads == true) {
-                CoroutineScope(Dispatchers.IO).launch { Log.w("teemoon", "[uitest] " + UiTestSeeding.seedFixtureThreads(repo)) }
-            }
-            // beside either: the macrobenchmark's list fixture (UiTestSeeding.seedManyThreads), older than the long thread
-            seedPlan?.manyThreads?.let { n -> CoroutineScope(Dispatchers.IO).launch { Log.w("teemoon", "[uitest] " + UiTestSeeding.seedManyThreads(repo, n)) } }
-        }
+        if (seedingArmed && savedInstanceState == null) LaunchSeeding.afterRepo(this, app, repo, intent)?.let { seedRoute = it }
         // A saved near.ai setup can outlive its model: move it to what near.ai serves (iOS ContentView's .task,
         // guarded the same way — a UI test's world is seeded and must not be rewritten by a live list). Outside the
         // debuggable block above: a release build is where the retired setups are.
-        val uiTesting = seedingArmed && intent?.extras?.getBoolean(UiTestSeeding.EXTRA_FLAG) == true
+        val uiTesting = seedingArmed && LaunchSeeding.uiTestingFlag(intent)
         if (!uiTesting) app.healRetiredNearAIModelsFromLive()
         val storeFailure = (opened as? ChatDatabase.Open.Failed)?.reason
         val startRoute = seedRoute
         setContent {
             val appearance by app.settings.appearanceChanges.collectAsState()
             @Suppress("UNUSED_VARIABLE") val v = appearance
-            val dark = !FOLLOWS_SYSTEM_APPEARANCE || isSystemInDarkTheme()
-            TeemoonTheme(dark = dark, tint = app.settings.appTintColor, fontDesign = app.settings.appFontDesign, fontSize = app.settings.appFontSize, fontWidth = app.settings.appFontWidth) { Root(app, repo, storeFailure, startRoute, openThread, incomingExport, incomingShare) }
+            // settings → appearance → mode: automatic follows the phone, dark / light override it (resolvesDark)
+            val dark = resolvesDark(app.settings.appAppearanceMode, isSystemInDarkTheme())
+            // the bars follow the resolved appearance, so a mode picked in settings restyles them at once
+            LaunchedEffect(dark) { applyBars(dark) }
+            // the theme (1.2.0): theme cards replace the tint, so the tint is no longer passed (a saved one maps to a theme, AppSettings.appTheme)
+            // the chat's quick theme switch (JumpCharacter.kt) previews over the saved theme and saves through the same setter
+            // as the appearance page's theme cards
+            val themeSwitcher = remember { ThemeSwitcher(saved = { app.settings.appTheme }, save = { app.settings.appTheme = it }) }
+            TeemoonTheme(dark = dark, theme = themeSwitcher.shownSpec, materialFrom = themeSwitcher.savedSpec, fontDesign = app.settings.appFontDesign, fontSize = app.settings.appFontSize, fontWidth = app.settings.appFontWidth) {
+                CompositionLocalProvider(LocalThemeSwitcher provides themeSwitcher) { ThemeRowHost { Root(app, repo, storeFailure, startRoute, openThread, incomingExport, incomingShare) } }
+            }
         }
     }
 
     private companion object {
         /** Transparent bars with light icons, regardless of the system theme. */
         val DARK_BARS: SystemBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        /** Transparent bars whose icons follow the system theme: dark icons on the light ground. */
-        val SYSTEM_BARS: SystemBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        /** Transparent bars with dark icons, for the light ground. */
+        val LIGHT_BARS: SystemBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
     }
 
-    private fun applyBars() {
-        val style = if (FOLLOWS_SYSTEM_APPEARANCE) SYSTEM_BARS else DARK_BARS
+    /** The mode against the system's uiMode now; before AppState exists (the very first frame) the mode reads as automatic. */
+    private fun resolvedDark(): Boolean {
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val mode = (application as? TeemoonApplication)?.state?.settings?.appAppearanceMode ?: AppAppearanceMode.AUTOMATIC
+        return resolvesDark(mode, systemDark)
+    }
+
+    private fun applyBars(dark: Boolean = resolvedDark()) {
+        val style = if (dark) DARK_BARS else LIGHT_BARS
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        // the manifest theme's ground is dark (the launch frame); the window takes the mode's own at once
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) 0xFF000000.toInt() else 0xFFF5F4F2.toInt()))
+        applySplashTheme()
+    }
+
+    /**
+     * The launch frame follows the mode (no black flash in light, no white flash in dark). Before the app runs only the
+     * theme draws: automatic reads values / values-night; a mode picked in settings tells the system which theme the NEXT
+     * start's splash takes (API 33+; below, the system theme decides — docs/ANDROID_NATIVE.md).
+     */
+    private fun applySplashTheme() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val mode = (application as? TeemoonApplication)?.state?.settings?.appAppearanceMode ?: return
+        runCatching { splashScreen.setSplashScreenTheme(splashThemeFor(mode)) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyBars()   // uiMode changed: pinned dark keeps the dark-styled bars; following the system re-reads it
+        applyBars()   // uiMode changed: automatic re-reads it; a picked mode keeps its bars
     }
 }
 
@@ -520,6 +481,12 @@ private fun SheetContent(bottomInset: Dp, fraction: Float? = null, content: @Com
     Box(Modifier.fillMaxSize().onGloballyPositioned { topPx = it.boundsInWindow().top }) {
         Box(Modifier.fillMaxWidth().height(visible).padding(bottom = bottomInset).consumeWindowInsets(WindowInsets.statusBars)) { content() }
     }
+}
+
+/** A seeded journey's near.ai key check (UiTestSeeding.EXTRA_NEAR_KEY_CHECK) answers without asking near.ai; null leaves the live check. */
+private fun AddEditProviderModel.uiTestKeyCheck(app: AppState) {
+    val status = app.uiTestNearKeyCheck ?: return
+    probeCatalog = probeCatalog.copy(checkAttestation = { _, _ -> status })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -583,7 +550,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
         sharedDraft = draft; newChatCount++; route = Route.Chat(newChat())
     }
     // WhereSheetView.firstRunPush: a first-run row pushed settings' own screens. While it is up, back returns to the
-    // sheet (not places & keys) and a SAVE ends the sheet in chat (iOS cf251b5).
+    // sheet (not places & keys) and a SAVE ends the sheet in chat (iOS).
     var firstRunPush by rememberSaveable { mutableStateOf(false) }
     // The screen that opened the key form, which it returns to (FormOpener). TrustLadderView's "add a near.ai key"
     // presents the form OVER THE TRUST SHEET and returns to it, where the button has flipped to "switch" in place (iOS
@@ -611,9 +578,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
         }
     }
     var showStoreFailure by remember { mutableStateOf(storeFailure != null) }
-    if (showStoreFailure) AlertDialog(onDismissRequest = { showStoreFailure = false }, title = { Text("couldn't open your conversations") },
-        text = { Text("your chat history is still on this device — nothing was deleted — but this build couldn't open it, so it is running without history. error: ${storeFailure ?: "unknown"}") },
-        confirmButton = { TextButton(onClick = { showStoreFailure = false }) { Text("ok") } })
+    if (showStoreFailure) AlertFor(storeFailureAlert(storeFailure) { showStoreFailure = false })
     // `remember`, because `.map` in composition builds a NEW Flow on every recomposition, which restarts
     // collectAsState and drops back to the `false` initial — so the "threads have loaded" edge below could fire
     // more than once, and the first-launch branch re-runs `newChat()`. Lint names it FlowOperatorInvokedInComposition.
@@ -643,7 +608,8 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             else when (val r = route) { is Route.Chat -> route = Route.Threads; null -> Unit; else -> parentOf(r)?.let { route = it } }
         } finally { backActive = false; backProgress = 0f }
     }
-    val backOffset by animateFloatAsState(backProgress, label = "back")
+    // the back gesture's offset settles on the quick spring (teemoon's: Compose's default spring(), unchanged)
+    val backOffset by animateFloatAsState(backProgress, Motion.quick(), label = "back")
     val providers by app.providers.collectAsState()
     val selectedId by app.selectedId.collectAsState()
     val catalogRevision by app.catalogStore.revision.collectAsState()
@@ -658,10 +624,14 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
     val attestationState = remember(sessionVersion) { app.session.attestationState }
     LaunchedEffect(attestationState) { VerifierTimeout.run({ app.session.awaitsFirstRecord }) { verifierTimedOut = it } }
     val reverify = { verifierTimedOut = false; app.reverify() }
-    // The snapshot reads "now" for its ages ("refreshed 1 min ago", "verified just now"): remembered without a clock it
+    val retryVerification = { verifierTimedOut = false; app.retryVerification() }
+    // The snapshot reads "now" for its ages ("refreshed 1 min ago", "checked just now"): remembered without a clock it
     // said "1 min ago" for days (pm audit-index sweep 2026-11-06, #3). A minute's tick re-reads it.
     val minute by produceState(0L) { while (true) { kotlinx.coroutines.delay(60_000); value += 1 } }
-    val trust = remember(sessionVersion, place, auditRevision, verifierTimedOut, minute) { place?.let { trustSnapshot(app.session, it, timedOut = verifierTimedOut, audit = AuditIndex.shared) } }
+    // the one-time incident sheet's "seen" (IncidentSheetSeen): a close re-derives the sheet and the lock in the snapshot
+    val incidentSeenRevision by app.incidentSheets.revision.collectAsState()
+    val trust = remember(sessionVersion, place, auditRevision, verifierTimedOut, minute, incidentSeenRevision) {
+        place?.let { trustSnapshot(app.session, it, timedOut = verifierTimedOut, audit = AuditIndex.shared, incidentSeen = app.incidentSheets::isSeen) } }
     val networkSatisfied by app.network.isSatisfied.collectAsState()
     val mergeNotice by app.mergeNotice.collectAsState()
     val pulls by app.downloads.downloads.collectAsState()
@@ -675,7 +645,31 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
     var deleteFailure by remember { mutableStateOf<String?>(null) }
     val hostContext = LocalContext.current
     val previews by repo.previews().collectAsState(initial = emptyList())
+    val firstUsers by repo.firstUserTexts().collectAsState(initial = emptyList())
     val developerMode by app.developerMode.collectAsState()
+    // 1.1.2 exposure filter (4A / D1 / Q1): the published, unheld near.ai incidents, and which chats the rule marks — read off the
+    // main thread from the chats with a sealed message inside a window; re-read when the index or the list changes, and each minute
+    val exposureIncidents = remember(auditRevision) { ai.teemoon.chat.ExposureFilter.incidents(AuditIndex.shared) }
+    var exposure by remember { mutableStateOf(ai.teemoon.chat.ExposureFilter.State.NONE) }
+    // The filter is offered to any near.ai user (iOS; the maintainer, pm 2026-12-06 12:30): a near.ai place or key, a sealed
+    // message, or an imported near.ai chat. The store is read even with no incident loaded: history alone loads the audits index too.
+    val hasNearAI = providers.any { it.isNearAI }
+    var nearaiHistory by remember { mutableStateOf(ai.teemoon.chat.NearAIHistory.History(sealed = false, imported = false)) }
+    LaunchedEffect(visibleThreads, minute) { nearaiHistory = withContext(Dispatchers.IO) { repo.nearAIHistory() } }
+    val nearaiUser = ai.teemoon.chat.ExposureFilter.isNearAIUser(configured = hasNearAI, sealedHistory = nearaiHistory.sealed, importedHistory = nearaiHistory.imported)
+    LaunchedEffect(exposureIncidents, visibleThreads, minute, nearaiUser) {
+        val now = System.currentTimeMillis()
+        exposure = if (exposureIncidents.isEmpty()) ai.teemoon.chat.ExposureFilter.State.NONE
+        else withContext(Dispatchers.IO) { ai.teemoon.chat.ExposureFilter.state(exposureIncidents, repo.exposureCandidates(ai.teemoon.chat.ExposureFilter.windows(exposureIncidents, now)), nearaiUser = nearaiUser, nowMs = now) }
+    }
+    // The incident sheet and the filter read the audits index the trust sheet loads (same host, its 1 h TTL and ETag): a near.ai
+    // setup or near.ai history loads it with the chat, not only when the trust sheet opens, or a published incident never reaches the chat or the list
+    LaunchedEffect(nearaiUser) { if (nearaiUser) app.loadAuditIndex() }
+    val deleteScope = rememberCoroutineScope()
+    // Q1: the expert view's incidents row opens the list already filtered; any other way in opens it unfiltered
+    // (ChatsListEntry: the incident sheet's and the expert row's link open it on the exposure filter; ChatFilterBTest drives it)
+    val listEntry = remember { ChatsListEntry() }
+    LaunchedEffect(route) { if (route != Route.Threads) listEntry.left() }
     val reasoningPicks by app.reasoningPicks.collectAsState()
     // developer mode's reasoning for the selected model: the chip's level, the where sheet's bar, the levels page
     val reasoningUi = remember(place, developerMode, reasoningPicks, catalogRevision) { app.reasoningUi(place, developerMode) }
@@ -704,6 +698,19 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
         null -> Unit   // the store has not answered yet
         Route.Threads -> ThreadsScreen(
             threads = visibleThreads,
+            // the list's filters (ChatFilter): the exposure filter is the first and only one; the incidents row and the sheet open on it
+            exposure = exposure, filters = listOf(exposure.chatFilter()),
+            initialFilter = listEntry.initialFilter,
+            // "delete these chats", confirmed: each goes as a single delete does (the open chat cleared first)
+            onDeleteMany = { ids ->
+                // off the main thread (audit 2026-11-26): the open turns are told first, then the store deletes on IO, then the
+                // kept conversations are forgotten and an open deleted chat is replaced — the single delete's order
+                deleteScope.launch {
+                    ExposureDelete.run(ids, tellOpen = { id -> app.openChats[id]?.threadDeleted() }, delete = { id -> repo.delete(id) }, io = Dispatchers.IO)
+                    app.forgetKeptConversations()
+                    if (currentThreadId in ids) { currentThreadId = null; route = Route.Chat(newChat()) }
+                }
+            },
             onOpen = { currentThreadId = it; route = Route.Chat(it) },
             onNew = { newChatCount++; route = Route.Chat(newChat())
                 // ask for a review if appropriate (iOS's "+"): Play's card in the Play bundle, nothing in the GitHub APK
@@ -718,10 +725,13 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                 // a chat still answering is told first: its turn stops and writes nothing to the deleted thread (A4)
                 app.openChats[id]?.threadDeleted()
                 runBlocking { repo.delete(id) }
-                app.forgetKeptConversations()   // its text must not outlive it in a kept on-device conversation (iOS fc09a91)
+                app.forgetKeptConversations()   // its text must not outlive it in a kept on-device conversation (iOS)
                 if (id == currentThreadId) { currentThreadId = null; route = Route.Chat(newChat()) }
             },
+            // the row menu's rename (the maintainer's pick, via pm, 2026-11-30): the name, or none when cleared, source manual
+            onRename = { id, name -> deleteScope.launch { repo.rename(id, name) } },
             previews = previews.associate { it.threadId to it.content },
+            firstUsers = firstUsers.associateBy { it.threadId },
             initialQuery = app.listSearchMemory.query, onQueryChanged = { app.listSearchMemory.query = it }, freshOpen = app.listSearchMemory.freshOpens,
             onOpenHit = { id, hit ->
                 // The transcript lands where the match is: the fraction is computed against the message's content.
@@ -737,6 +747,8 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                 // created the view model, and a captured `place` sent a turn to the previous provider after a switch.
                 ChatViewModel(repo = repo, threadId = r.threadId, provider = { app.providers.value.firstOrNull { it.id == app.selectedId.value } }, credential = app::credentialFor, groundingKey = app::groundingKey, searchKeyTurnedOff = app::searchKeyTurnedOff, localContextTokens = app::localContextTokens, session = app.session, onFirstToken = app::recordUse,
                     systemPrompt = { app.settings.systemPrompt }, onBraveKey = { app.setBraveKey(it) }, makeTransport = app::transportFor,
+                    // generated titles (CHAT_TITLES.md): the setting read per use; the chat's own transport (cloud only in 1.2.0)
+                    generatedTitlesEnabled = { app.settings.generatedTitlesEnabled }, makeTitleTransport = app::titleTransportFor,
                     reasoningControl = app::reasoningControl, beforeSend = app.firstSendKind::beforeSend,
                     canSeeImages = app::canSeeImages, recheckHomeImages = app::recheckHomeImages, isOnline = { app.network.isSatisfied.value }, imageBytes = { repo.attachmentBytes(it.path) },
                     saveImages = { id, images -> repo.addAttachments(id, images.map { ChatRepository.NewAttachment(it.mime, it.width, it.height, it.image, it.thumbnail) })
@@ -753,6 +765,15 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             val askNotifications = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()) { }
             var asked by rememberSaveable { mutableStateOf(false) }
+            // The title request that follows a reply keeps the reply's service until it ends (fix/120-bg-title); released only if held.
+            val titleHeld = remember(vm) { java.util.concurrent.atomic.AtomicBoolean(false) }
+            vm.onTitleWork = { holding ->
+                if (holding) titleHeld.set(TurnService.holdForTitle())
+                else if (titleHeld.getAndSet(false)) TurnService.releaseTitle(appContext)
+            }
+            // Opening the chat, or coming back to it from the background, retries a title that dropped on the wire, once (ON_START is
+            // replayed when the observer is added, so the open counts).
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { vm.retryDroppedTitle() }
             vm.onTurn = { inFlight, outcome, _ ->
                 if (TurnNotificationPolicy.serviceRuns(inFlight)) {
                     if (!asked && Build.VERSION.SDK_INT >= 33 &&
@@ -784,7 +805,8 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> pendingShot?.complete(ok); pendingShot = null }
             val hasCamera = remember { android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(hostContext.packageManager) != null }
             val saveScope = rememberCoroutineScope()
-            ChatScreen(focusEpoch = focusEpoch, vm = vm, sharedDraft = sharedDraft, onSharedDraftTaken = { sharedDraft = null },
+            // not while the near.ai incident sheet is up: the keyboard would rise over it (it focuses once the sheet closes)
+            ChatScreen(focusEpoch = focusEpoch, focusOnEmpty = trust?.incidentSheet == null, vm = vm, sharedDraft = sharedDraft, onSharedDraftTaken = { sharedDraft = null },
                 takePhoto = if (!hasCamera) null else ({ taken ->
                     val dir = java.io.File(hostContext.cacheDir, "camera").apply { mkdirs() }
                     val shot = java.io.File(dir, java.util.UUID.randomUUID().toString() + ".jpg")
@@ -823,7 +845,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                     ai.teemoon.app.imaging.ComposerPaste.dataUrlBytes(url)?.let { imageDecoder.decode(it) }
                         ?: ai.teemoon.app.imaging.ImageDecodeFrame.Rejected(ai.teemoon.app.imaging.ImageRejection.UNSUPPORTED_FORMAT)
                 } },
-                pasteImages = { uris -> kotlinx.coroutines.withContext(Dispatchers.IO) { ai.teemoon.app.imaging.PickedImages.readPasted(appContext.contentResolver, uris, imageDecoder) } },
+                pasteImages = { uris -> kotlinx.coroutines.withContext(Dispatchers.IO) { ai.teemoon.app.imaging.PickedImages.readPasted(appContext.contentResolver, uris, appContext.packageName, imageDecoder, Clipboard.ownImageCopies) } },
                 pickImages = { max, onChosen ->
                     val chosen = kotlinx.coroutines.CompletableDeferred<List<android.net.Uri>>().also { pendingPick = it }
                     photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -834,14 +856,16 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                     val uris = chosen.await().take(max + 1); onChosen(uris.size)
                     uris.map { ai.teemoon.app.imaging.PickedImages.read(appContext.contentResolver, it, imageDecoder) }
                 },
-                // ChatView.title: the first user message, else "chat". The place lives in the where chip.
-                title = threads.firstOrNull { it.id == r.threadId }?.title?.takeIf { it.isNotBlank() } ?: "chat",
+                // ChatView.chatTitle (iOS): the same rule as the list row (kit rowtitle), else "chat". The place lives in the where chip.
+                title = ThreadListTitle.header(threads.firstOrNull { it.id == r.threadId }?.title, firstUsers.firstOrNull { it.threadId == r.threadId }),
+                renameTo = renameInitial(threads.firstOrNull { it.id == r.threadId }?.title, firstUsers.firstOrNull { it.threadId == r.threadId }),
+                onRename = { name -> deleteScope.launch { repo.rename(r.threadId, name) } },
                 whereModel = place?.let { WhereProviderPresentation.modelLabel(it) },
                 wherePlace = place?.let { WhereProviderPresentation.chipPlace(it) },
                 whereLocality = place?.let { WhereLocality.of(it) },
                 whereProgress = place?.localModelID?.let { id -> localJobs[id]?.fraction },
                 whereProgressLabel = place?.localModelID?.let { id -> localJobs[id]?.let { j -> CellularDownloadGate.waitingLabel(j.network, j.parked) } },
-                // The chip's long-press menu (iOS 835d7c8): the card for the model answering now, and its id.
+                // The chip's long-press menu (iOS): the card for the model answering now, and its id.
                 onModelInfo = if (place?.model?.isNotEmpty() == true) ({ activeModelCard = app.activeModelCard() }) else null,
                 onCopyModelID = { place?.model?.let { Clipboard.copy(hostContext, it) } },
                 whereNeedsDownload = place?.localModelID?.let { id -> localJobs[id] == null && id !in localRunnable } ?: false,
@@ -849,11 +873,18 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                 // Re-read when the place or the route changes: a key is saved from a settings route, never mid-chat.
                 hasKey = remember(place, route) { place?.let(app.credentials::hasCredential) ?: true },
                 onBack = { route = Route.Threads },
+                // D1: the exposure divider after this chat's last marked message (the incident's one-time sheet is the root's, below)
+                exposureDivider = remember(persisted, exposureIncidents, minute) { persisted?.let { ai.teemoon.chat.ExposureFilter.divider(it, exposureIncidents, System.currentTimeMillis()) } },
                 onOpenSettings = { route = Route.Settings },
                 onOpenWhere = { route = Route.Where },
+                // "no api key" › "add a key": THIS setup's form, over the chat; save and cancel return to the chat (iOS ChatView,
+                // keylessProviderToEdit). It opened the where sheet, and the form's save landed there (proof clip, 2026-11-28).
+                onAddKey = place?.let { p -> { formOpener = route; route = Route.EditPlace(p.id) } },
+                // near.ai rejected the key (1.1.2): the active setup's form, which holds its key; save and cancel return to the where sheet
+                onFixKey = place?.let { p -> { formOpener = null; route = Route.EditPlace(p.id) } },
                 singleTurn = place?.answersSingleTurnOnly == true,
                 onOpenTrust = { route = Route.Trust },
-                onRetryVerification = reverify,
+                onRetryVerification = retryVerification,
                 developerMode = developerMode,
                 whereLevel = reasoningUi.chipLevel,
                 webSearchState = webSearchChipState(hasProvider = place != null, hasKey = app.hasBraveKey(), groundingEnabled = groundingEnabled),
@@ -940,7 +971,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             val model = remember(r) {
                 AddEditProviderModel(AddEditProviderModel.Mode.Add,
                     startsCustom = r.custom != null, customStart = r.custom ?: AddEditProviderModel.CustomStart.COMPUTER,
-                    initialPreset = r.presetName?.let { n -> Provider.presets.firstOrNull { it.name == n } }).also { it.store = app.providerStore; it.catalogStore = app.catalogStore }
+                    initialPreset = r.presetName?.let { n -> Provider.presets.firstOrNull { it.name == n } }).also { it.store = app.providerStore; it.catalogStore = app.catalogStore; it.uiTestKeyCheck(app) }
             }
             // A setup SAVED from a first-run push ends the sheet, not just the push: the user came to start chatting, and
             // the composer with the chip naming their new model is that (the save made it current). Popping to the picker
@@ -953,7 +984,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             val p = providers.firstOrNull { it.id == r.providerId }
             if (p == null) route = Route.Where
             else {
-                val model = remember(r) { AddEditProviderModel(AddEditProviderModel.Mode.Edit(p)).also { it.store = app.providerStore; it.catalogStore = app.catalogStore } }
+                val model = remember(r) { AddEditProviderModel(AddEditProviderModel.Mode.Edit(p)).also { it.store = app.providerStore; it.catalogStore = app.catalogStore; it.uiTestKeyCheck(app) } }
                 val pulls by app.downloads.downloads.collectAsState()
                 AddEditProviderScreen(model, onDone = { route = formParent() }, onDownload = { route = Route.Download(p.id) }, downloads = pulls, onCancelDownload = { app.downloads.cancel(it) }, showOnly = whereShowOnly)
             }
@@ -967,6 +998,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             else {
                 val context = LocalContext.current
                 TrustScreen(snapshot = t, onBack = { toChat() }, onReverify = reverify,
+                    onShowExposed = if (exposure.reachableFromExpert) ({ listEntry.showExposed(); route = Route.Threads }) else null,
                     onCopyScript = { script ->
                         val cm = context.getSystemService(ClipboardManager::class.java)
                         cm.setPrimaryClip(ClipData.newPlainText("teemoon_verify.py", script))
@@ -1032,7 +1064,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
         Route.Credits -> CreditsScreen(onBack = { route = Route.Settings })
         Route.PlacesHub -> PlacesKeysHubScreen(
             machineCount = providers.count { WhereLocality.of(it) == WhereLocality.HOME },
-            // PlacesKeysBadge COUNTS KEYS, NOT RECORDS (iOS 148a131): a keyless cloud setup cannot send. Both lookups, as the rows use.
+            // PlacesKeysBadge COUNTS KEYS, NOT RECORDS (iOS): a keyless cloud setup cannot send. Both lookups, as the rows use.
             cloudBadge = providers.filter { WhereLocality.of(it) == WhereLocality.CLOUD }.let { cloud ->
                 val keyed = cloud.count { app.credentials.hasCredential(it) || !app.credentials.credential(it.endpoint).isNullOrBlank() }
                 PlacesKeysBadge.cloud(keyed = keyed, unkeyed = cloud.size - keyed)
@@ -1093,7 +1125,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
     attachSheet?.let { attachShown = it }
     var sourcesShown by remember { mutableStateOf<List<GroundingSource>>(emptyList()) }
     sourcesSheet?.let { sourcesShown = it }
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(TeemoonColors.background)) {
         val screenHeightDp = maxHeight.value
         // UIKit at the large detent: the presenter recedes — scaled to 0.92 from its top edge, pushed down under the
         // sheet's top, 10pt corners — so the chat's bar is not visible above a large sheet (measured on the tag).
@@ -1109,7 +1141,9 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             scaleX = s; scaleY = s
             transformOrigin = TransformOrigin(0.5f, 0f)
             translationY = liftPush * l
-            if (l > 0f || b > 0f) { shape = RoundedCornerShape(10.dp); clip = true }
+            // the chat under an open sheet is clipped every frame the sheet scrolls: Android's native round rect, not the continuous
+            // path (HWUI's fast path; the maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown")
+            if (l > 0f || b > 0f) { shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp); clip = true }
         }) { CompositionLocalProvider(LocalSourcesPresenter provides { sourcesSheet = it }, LocalAttachPresenter provides { attachSheet = it }) { screen(chatRoute) } }
         // Every sheet is presented on the ELEVATED palette (Theme.kt: what UIKit resolves inside a sheet in dark mode).
         // ContentView: "Resign focus when the sheet opens" — the keyboard leaves before a sheet rises over the composer.
@@ -1136,7 +1170,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             IosSheet(visible = child != null, tops = listOf(SheetDetents.LARGE), onDismiss = { if (route == Route.NearImport) importLeft(app.chatImport.cancel(importContext.cacheDir)) else route = formParent() }, grabber = false, scrimAlpha = 0.3f, containerColor = TeemoonColors.groupedBackground, back = { if (backKind == BackPreview.CHILD) backOffset else 0f }, traceLabel = "sheet:" + NavTrace.name(child ?: sheetBShown)) {
                 (child ?: sheetBShown)?.let { screen(it) }
             }
-            IosSheet(visible = activeModelCard != null, tops = listOf(SheetDetents.LARGE), onDismiss = { activeModelCard = null }, grabber = false, containerColor = TeemoonColors.groupedBackground, traceLabel = "sheet:modelcard") {
+            ModelCardSheet(visible = activeModelCard != null, onDismiss = { activeModelCard = null }) {
                 activeModelShown?.let { (model, door) ->
                     ModelDetailScreen(model, confidentiality = model.confidentialityNote, onCopyID = { Clipboard.copy(hostContext, it) }, onBack = { activeModelCard = null },
                         liveLoader = door.liveLoader?.let { load -> suspend { load()?.firstOrNull { it.id == model.id } } },
@@ -1153,6 +1187,17 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                 attachShown?.let { AttachSheet(it, onDismiss = { attachSheet = null }) }
             }
         }
+        // The near.ai incident's one-time sheet (1.1.2, the maintainer's pick "B + lock tweak", private notes): over
+        // a near.ai chat (any model) while this device hasn't seen it, on the chat's own palette as the picked render has it. Every way
+        // out counts as seen (IncidentSheetSeen); "show chats that may have been exposed" opens the list filtered, as the expert row does.
+        val incidentSheet = trust?.incidentSheet?.takeIf { route is Route.Chat && sourcesSheet == null && attachSheet == null && activeModelCard == null }
+        IncidentSheetHost(incidentSheet, exposedCount = exposure.count, onClosed = { app.incidentSheets.markSeen(it) },
+            onShowExposed = { listEntry.showExposed(); route = Route.Threads })
     }
 }
 
+
+/** The store couldn't open, as data (AlertSpec): one "ok"; outside tap or back is "ok" (pm 2026-12-09, match iOS: IosAlert, was Material's). */
+internal fun storeFailureAlert(storeFailure: String?, onOk: () -> Unit) = AlertSpec("couldn't open your conversations",
+    "your chat history is still on this device — nothing was deleted — but this build couldn't open it, so it is running without history. error: ${storeFailure ?: "unknown"}",
+    listOf("ok" to onOk), onDismiss = onOk)

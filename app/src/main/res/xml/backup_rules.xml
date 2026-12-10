@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- API 29-30 (fullBackupContent): with allowBackup=false nothing is backed up;
+     every domain is excluded by name as well (1.1.1 audit B1 read (3)).
+     BackupRulesTest holds it. -->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e @ c69b3492 — the where-sheet filter over the kit's `wherefilter` class (0.7.0): every
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.2.0) — the where-sheet filter over the kit's `wherefilter` class (0.7.0): every
 // scenario × tab/filter cell iOS generated must come out of WhereFilter field for field (count, control, ready, recents,
 // get with its trailing text, the empty line).
 package ai.teemoon.providers

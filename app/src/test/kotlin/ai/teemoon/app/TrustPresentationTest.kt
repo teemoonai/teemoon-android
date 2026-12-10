@@ -31,7 +31,7 @@ import org.junit.Before
 import org.junit.Test
 
 class TrustPresentationTest {
-    /** Models near.ai set up with its list loaded: see [ai.teemoon.providers.NearAIModelCatalog.tierListSeen] (iOS ea19232). */
+    /** Models near.ai set up with its list loaded: see [ai.teemoon.providers.NearAIModelCatalog.tierListSeen] (iOS). */
     init { ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf("nearai/tier-list-seen-by-tests" to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN)) }
 
 
@@ -49,7 +49,8 @@ class TrustPresentationTest {
     @Test fun chip_captionAndToneFollowTheMode() {
         assertEquals(TrustChipModel("end-to-end encrypted", TrustTone.OK, TrustChipMode.VERIFIED), TrustChipModel.from(TrustChipMode.VERIFIED, AttestationState.OK, false))
         assertEquals(TrustChipModel("verification failed — sending blocked", TrustTone.FAILED, TrustChipMode.HARD_BLOCK), TrustChipModel.from(TrustChipMode.HARD_BLOCK, AttestationState.DEGRADED, false))
-        assertEquals(TrustChipModel("encrypted — image unpublished", TrustTone.ADVISORY, TrustChipMode.SOFT_DEGRADE), TrustChipModel.from(TrustChipMode.SOFT_DEGRADE, AttestationState.DEGRADED, true))
+        // 1.1.2 (iOS): no "encrypted — image unpublished" caption any more; a soft state whose send is sealed reads "hardware not confirmed"
+        assertEquals(TrustChipModel("encrypted · hardware not confirmed", TrustTone.ADVISORY, TrustChipMode.SOFT_DEGRADE, sealed = true), TrustChipModel.from(TrustChipMode.SOFT_DEGRADE, AttestationState.DEGRADED, true))
         assertEquals(TrustChipModel("not end-to-end encrypted", TrustTone.ADVISORY, TrustChipMode.SOFT_DEGRADE), TrustChipModel.from(TrustChipMode.SOFT_DEGRADE, AttestationState.DEGRADED, false))
         assertEquals(TrustTone.NEUTRAL, TrustChipModel.from(TrustChipMode.ON_DEVICE, AttestationState.NONE, false).tone)
         assertEquals("on your own machine", TrustChipModel.from(TrustChipMode.SELF_HOSTED, AttestationState.NONE, false).label)
@@ -91,7 +92,7 @@ class TrustPresentationTest {
         assertEquals(TrustChipMode.NONE, s.chip.mode)
     }
 
-    /** 1.1.1 audit A9 (iOS 37de10d9): the no-encryption row says what is not sealed, not what "only the model" could open. */
+    /** 1.1.1 audit A9 (iOS): the no-encryption row says what is not sealed, not what "only the model" could open. */
     @Test fun snapshot_plainCloudProvider_noEncryptionRowCopy() {
         val p = Provider(id = "x", name = "acme", endpoint = "https://api.acme.example/v1", model = "acme/big-model")
         val row = trustSnapshot(session(p), p).none!!.rows.first { it.title == "not end-to-end to a sealed model" }
@@ -211,7 +212,7 @@ class TrustPresentationTest {
         sess.gpuAttestation = ai.teemoon.confidential.NrasVerification.Verified
         val answered = trustSnapshot(sess, p)
         assertEquals(ChainNode.Status.OK, answered.expertNodes.first { it.id == "target" }.status)
-        // iOS e9e2e747 (design review): the sealed row and the "bound" node also follow the listed enclaves; this record carries no
+        // iOS (design review): the sealed row and the "bound" node also follow the listed enclaves; this record carries no
         // list, so they stay pending beside "teemoon is checking the enclaves near.ai listed…" (the mapping: KeyCustodyListedStatesTest)
         assertEquals(ai.teemoon.confidential.TrustClaim.Status.PENDING, answered.verdict.everydayClaims.first { it.id == "sealed" }.status)
         assertEquals(ChainNode.Status.PENDING, answered.expertNodes.first { it.id == "bound" }.status)
@@ -305,7 +306,7 @@ class TrustPresentationTest {
         assertEquals(true, preview.e2eeKeyBoundToModelTEE)
         assertNotEquals("end-to-end encryption unavailable", s.alertTitle)
         assertFalse(s.sendChoices.contains(E2EESendChoice.SendAnyway(stillEncrypted = false)))
-        // near-send-gate-words (the maintainer 2026-11-06), from iOS 1cef8d95
+        // near-send-gate-words (the maintainer 2026-11-06), from iOS
         assertEquals("still checking near.ai's hardware", s.alertTitle)
         assertEquals(listOf("send anyway", "wait"), s.sendChoices.map { it.label })
     }
@@ -326,16 +327,15 @@ class TrustPresentationTest {
 
     /**
      * trust-provenance-unchecked (the maintainer 2026-11-06): no image was checked (GitHub didn't answer the first pass). The chip
-     * keeps "end-to-end encrypted" and nothing is asked at send; the trust screen says so — header A, step B.
+     * keeps "end-to-end encrypted" and nothing is asked at send; the trust screen says so in step B. 1.1.2 (iOS TrustReviewEntriesTests (iOS v1.2.0)): the
+     * HEADLINE no longer speaks for the code check, so header A is the plain sealed sentence.
      */
     @Test fun aProvenancePassThatCouldNotRunIsSaidOnTheTrustScreen() {
         tierKnown()
         val t = SendGateFixtures.snapshot { it.imageProvenance = null; it.provenanceUnchecked = true }
         assertEquals("end-to-end encrypted", t.chip.label)
         assertEquals(ai.teemoon.confidential.TrustSendPolicy.ALLOW, t.verdict.sendPolicy)
-        assertEquals("sealed to the model's hardware on the way in. teemoon couldn't check the running code against public source just now.", t.verdict.heroSubtitle)
-        // the title's "— only it can read this" isn't backed while no image was checked: the same words, the tail dropped (pm)
-        assertEquals("encrypted to ${t.modelName}", t.verdict.heroTitle)
+        assertTrue("1.1.2: the headline never speaks for the code check: ${t.verdict.heroSubtitle}", !t.verdict.heroSubtitle.contains("running code"))
         val step = "couldn't check the running code right now — github didn't answer. teemoon will try again."
         assertEquals(step, t.verdict.everydayClaims.first { it.id == "identity" }.title)
         assertEquals(ai.teemoon.confidential.StepState.UNCHECKED, t.summary.provenanceState)

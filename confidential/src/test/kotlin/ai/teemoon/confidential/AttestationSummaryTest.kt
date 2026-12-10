@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationSummaryTests.swift @ v1.0.1 (AttestationSummaryTests + AttestationSummaryProvenanceTests)
+// ports: teemoonTests/AttestationSummaryTests.swift (iOS v1.2.0; AttestationSummaryTests + AttestationSummaryProvenanceTests)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AttestationFixtures.clone
@@ -33,17 +33,6 @@ class AttestationSummaryTest {
         attestationFetchFailed = attestationFetchFailed, imageProvenance = imageProvenance,
     )
 
-    /**
-     * pm sweep 2026-11-06 (Android-only): timed out with no record, nothing is encrypted to anything yet, so the
-     * timed-out subtitle may not say "messages are encrypted". It falls through to the plain verifying line (no new
-     * words); the replacement wording is on pm's review page.
-     */
-    @Test fun timedOutWithNoRecordClaimsNoEncryption() {
-        val none = makeSummary(attestation = null, state = AttestationState.VERIFYING, timedOut = true)
-        assertFalse(none.headerSubtitle.contains("encrypted"))
-        assertEquals("confirming this conversation runs inside sealed hardware.", none.headerSubtitle)
-    }
-
     /** The maintainer's approved copy (2026-11-21), character for character: no model key, so the privacy pillar names the gateway's ordinary TLS. */
     @Test fun noModelKeyPrivacyLineIsTheApprovedCopy() {
         val pillar = makeSummary(clone(AttestationRecord.preview).copy(modelEd25519PubKey = null)).pillars.single { it.id == "private" }
@@ -67,8 +56,7 @@ class AttestationSummaryTest {
         assertEquals(7, summary.checksTotal)
         assertEquals(7, summary.checksPassed)
         assertTrue(summary.allChecksPassed)
-        assertEquals("end-to-end encrypted", summary.headerTitle)
-        assertEquals("verified just now", summary.timestampText())
+        assertEquals("checked just now", summary.timestampText())
     }
 
     @Test fun allChecksPass_includesResponseSignaturesOnceSeen() {
@@ -98,7 +86,6 @@ class AttestationSummaryTest {
         assertEquals(7, summary.checksTotal)
         assertEquals(6, summary.checksPassed)
         assertFalse(summary.allChecksPassed)
-        assertEquals("verified hardware", summary.headerTitle)
     }
 
     @Test fun e2eeFailed_lastRequestPlaintext_withoutReason() {
@@ -122,7 +109,7 @@ class AttestationSummaryTest {
 
     @Test fun attestationFetchFailed_appendsStaleNote() {
         val summary = makeSummary(clone(AttestationRecord.preview), attestationFetchFailed = true)
-        assertEquals("verified just now (refresh failed)", summary.timestampText())
+        assertEquals("checked just now (refresh failed)", summary.timestampText())
         // Fetch failure alone doesn't flip the checks — they reflect the last record.
         assertTrue(summary.allChecksPassed)
     }
@@ -163,7 +150,8 @@ class AttestationSummaryTest {
         val text = summary.shareText(e2eeMessageCount = 14, verifiedResponseCount = 7, mismatchedResponseCount = 0)
         val lines = text.split("\n")
 
-        assertEquals("near.ai TEE Attestation (VERIFIED)", lines[0])
+        // DCAP, NVIDIA, TLS and provenance never ran here, so not every check passed (1.2.0, ApprovedAttestationClaims120Test)
+        assertEquals("near.ai TEE Attestation (NOT FULLY VERIFIED)", lines[0])
         assertEquals("Fetched: ${AttestationSummary.mediumDateShortTime.format(record.fetchedAt)}", lines[1])
         assertEquals("", lines[2])
         assertEquals("E2EE messages this session: 14", lines[3])
@@ -205,9 +193,9 @@ class AttestationSummaryTest {
     @Test fun timestampTextCountsMinutesThenFallsBackToTheClock() {
         val now = Instant.parse("2026-09-02T10:00:00Z")
         fun at(secondsAgo: Long) = makeSummary(clone(AttestationRecord.preview, fetchedAt = now.minusSeconds(secondsAgo))).timestampText(now)
-        assertEquals("verified 1 min ago", at(60))
-        assertEquals("verified 5 mins ago", at(330))
-        assertTrue(at(7200).startsWith("verified ") && !at(7200).contains("ago"))
+        assertEquals("checked 1 min ago", at(60))
+        assertEquals("checked 5 mins ago", at(330))
+        assertTrue(at(7200).startsWith("checked ") && !at(7200).contains("ago"))
     }
 }
 

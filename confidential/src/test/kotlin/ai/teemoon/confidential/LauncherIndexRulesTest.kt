@@ -1,6 +1,6 @@
-// ports: teemoonTests/LauncherIndexWiringTests.swift @ 8cbd15c3 (the rules of conformance/nearai-trust/launcher-index-rules.json:
+// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.0; the rules of conformance/nearai-trust/launcher-index-rules.json:
 //        the signer, the child's linux/amd64 entry, the bytes' hash, a registry that does not answer; and the search order);
-//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift @ 83fbc0a3, the rules file at its bytes there
+//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.0), the rules file at its bytes there
 //
 // Trust scope (d): the launcher's measured child has no attestation of its own; its multi-platform index does. The
 // same inputs give iOS's answer (the maintainer 2026-11-07: "1.1 must match").
@@ -176,7 +176,7 @@ class LauncherIndexRulesTest {
         }
     }
 
-    /** GitHub not answering for the index's own attestation keeps GitHub's words (iOS 83fbc0a3). */
+    /** GitHub not answering for the index's own attestation keeps GitHub's words (iOS). */
     @Test fun gitHubDownForTheIndexAttestationStillSaysGitHub() = runTest {
         assertEquals("couldn\u2019t reach GitHub (rate-limited or offline)", reason("fetchTransient_gitHub"))
         val hub = Hub(tags = null, digestOf = { if (it == "prod") index else null }, bodies = mapOf(index to indexBytes), attestation = attestation,

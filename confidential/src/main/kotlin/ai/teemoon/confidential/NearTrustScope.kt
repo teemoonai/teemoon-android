@@ -1,7 +1,9 @@
-// ports: teemoon/Confidential/TrustScope.swift @ 01a337a4 (1.1.1 audit integ read item 2: run(): info.tcb_info as an object or a string holding the JSON)
-// ports: teemoon/Confidential/TrustScope.swift @ 976543da (1.1.1 audit A10 (listedHardBreakReason): a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
-// ports: teemoon/Confidential/RunningPairCheck.swift @ 9d21baba (1.1.1 audit cut review item 3: FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
-// ports: teemoon/Confidential/TrustScope.swift @ 71f83846 (activeRunning: the sheet's running list is active infrastructure only;
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS v1.2.0; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; 1.1.1 audit integ read item 2: run(): info.tcb_info as an object or a string holding the JSON)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; 1.1.1 audit A10 (listedHardBreakReason): a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.0; 1.1.1 audit cut review item 3: FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; activeRunning: the sheet's running list is active infrastructure only;
 //        runningSection)
 package ai.teemoon.confidential
 
@@ -55,7 +57,7 @@ data class ComposeManagerSeat(val declared: String, val running: String?, val so
  */
 data class RunningService(val service: String, val file: String?, val fileSHA256: String?, val commit: String?, val tag: String?, val since: String?,
                           val undecidable: Boolean = false,
-                          /** The log entry that attributed it (its index): liveness asks what came after (iOS 4d2a41e3). */
+                          /** The log entry that attributed it (its index): liveness asks what came after (iOS). */
                           val entry: Int = 0)
 
 /** (d) The measured launcher found through its multi-platform index ([ImageIndexResolution]). */
@@ -82,9 +84,11 @@ data class NearTrustScope(
     val wholeFileSources: List<DeployLog.Source> = emptyList(),
     /** Which running services this chat's requests pass through, from the host the app connected to (ChatPath). */
     val chatPath: ChatPath.Result? = null,
+    /** The image every running service runs, from the same files; null when any is unread, or none is running ([IncidentWarning]). */
+    val runningImages: List<ImageRef>? = null,
 ) {
     /**
-     * The sheet's "running now" list: active infrastructure only (the maintainer 2026-11-08, iOS 71f83846) — the rows the log
+     * The sheet's "running now" list: active infrastructure only (the maintainer 2026-11-08, iOS) — the rows the log
      * vouches for (not undecidable) plus this chat's path; with no path, every row. Display only: the hash checks, the
      * hard break and the LEAKS rollup read [runningServices] and the path.
      */
@@ -93,7 +97,7 @@ data class NearTrustScope(
         return runningServices.filter { r -> !r.undecidable || hops.any { it.service == r.service && it.source == ChatPath.sourceOf(r) } }
     }
 
-    /** A listed enclave's log teemoon couldn't check: no compose-manager quote, or no boot log. Soft, never clean (1.1.1 audit A4). */
+    /** No compose-manager quote or no boot log: the audit rollup's coverage only (TrustPresentation's reviewed row). The gate reads the boot log itself (1.1.2). */
     val listedEvidenceAbsent: Boolean get() = deployLogBinding is DeployLogBinding.NotBound || bootLogReplay is BootLogReplay.Absent
 
     enum class Severity { NONE, SOFT, HARD }
@@ -102,6 +106,9 @@ data class NearTrustScope(
     val hardBreakReason: String? get() = when {
         deployLogBinding is DeployLogBinding.Mismatch -> ACTION_LOG_BROKEN
         bootLogReplay is BootLogReplay.Mismatch -> BOOT_LOG_BROKEN
+        // no boot log blocks the read enclave too (1.1.2, the SDK's rule). A missing record is not a mismatch: its own line, never
+        // BOOT_LOG_BROKEN (iOS bootRecordMissingBanner; until then it borrowed the mismatch line)
+        bootLogReplay is BootLogReplay.Absent -> TrustScopeText.BOOT_RECORD_MISSING_BANNER
         composeFiles.any { it.check is ComposeFileCheck.Mismatch } -> RECIPE_UNVERIFIED
         else -> null
     }
@@ -110,18 +117,20 @@ data class NearTrustScope(
     val listedHardBreakReason: String? get() = when {
         deployLogBinding is DeployLogBinding.Mismatch -> ListedEnclaveReason.ENCLAVE_FAILED
         bootLogReplay is BootLogReplay.Mismatch -> ListedEnclaveReason.BOOT_LOG
+        // no boot log blocks a listed enclave too (the SDK's rule, 1.1.2); the read enclave's own line is not this one
+        bootLogReplay is BootLogReplay.Absent -> ListedEnclaveReason.ENCLAVE_FAILED
         composeFiles.any { it.check is ComposeFileCheck.Mismatch } -> ListedEnclaveReason.ENCLAVE_FAILED
         else -> null
     }
 
     /**
-     * (a) or (b) mismatch is a hard break (red, blocks); not bound / absent is soft (orange, doesn't block). (d)'s
+     * (a) or (b) mismatch, or no boot log (1.1.2), is a hard break (red, blocks); not bound is soft (orange, doesn't block). (d)'s
      * notFound is the existing non-blocking provenance failure and is reported there, not here.
      */
     val severity: Severity get() = when {
-        deployLogBinding is DeployLogBinding.Mismatch || bootLogReplay is BootLogReplay.Mismatch -> Severity.HARD
+        deployLogBinding is DeployLogBinding.Mismatch || bootLogReplay is BootLogReplay.Mismatch || bootLogReplay is BootLogReplay.Absent -> Severity.HARD
         composeFiles.any { it.check is ComposeFileCheck.Mismatch } -> Severity.HARD
-        deployLogBinding is DeployLogBinding.NotBound || deployLogBinding == DeployLogBinding.Unchecked || bootLogReplay is BootLogReplay.Absent -> Severity.SOFT
+        deployLogBinding is DeployLogBinding.NotBound || deployLogBinding == DeployLogBinding.Unchecked -> Severity.SOFT
         composeFiles.any { it.check == ComposeFileCheck.Unpublished } -> Severity.SOFT
         else -> Severity.NONE
     }
@@ -171,7 +180,7 @@ data class NearTrustScope(
                  fetched: Map<Pair<String, String>, ComposeFileFetch> = emptyMap(), hardwareUnchecked: Boolean = false,
                  bodies: Map<DeployLog.Source, String> = emptyMap(), host: String? = null): NearTrustScope {
             val cm = report["compose_manager_attestation"] as? JsonObject
-            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift @ 01a337a4 run()): tcb_info is an object, or a string
+            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.0) run()): tcb_info is an object, or a string
             // holding that object's JSON (a node that serialises it twice); read the string as the object, never as absent.
             val tcbElement = (report["info"] as? JsonObject)?.get("tcb_info")
             val tcbInfo = tcbElement as? JsonObject
@@ -196,24 +205,30 @@ data class NearTrustScope(
             return NearTrustScope(binding, bootLogReplay(tcbInfo, nodeQuoteHex, osImageHash), seat, services, launcherIndex,
                 if (bound) ComposeFiles.pairs(services, fetched) else emptyList(),
                 if (bound) (DeployLog.wholeFileSources(actions) + DeployLog.upRevisionSources(actions)).distinct() else emptyList(),
-                path)
+                path, if (bound) runningImages(services, bodies) else null)
         }
 
         /**
          * (c) from a bound log: every running row with its liveness, and this chat's path (iOS TrustScope.runningSection
-         * @ 71f83846). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
+         * (iOS v1.2.0)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
          */
         fun runningSection(actions: JsonArray, servicesIn: (DeployLog.Source) -> List<String>?, bodies: Map<DeployLog.Source, String>,
                            model: String?, host: String?): Pair<List<RunningService>, ChatPath.Result?> {
             val walked = DeployLog.runningServices(actions, servicesIn)
             // The proxy that answered this report is alive: its MODEL_NAME is the report's model, matched EXACTLY — a prefix
-            // also catches the -abliterated proxy (iOS 4d2a41e3).
+            // also catches the -abliterated proxy (iOS).
             val alive = if (model == null) emptyList() else walked.filter { s ->
                 ChatPath.sourceOf(s)?.let(bodies::get)?.let { ChatPath.Compose(it).services[s.service]?.modelName == model } == true
             }
             val undecidable = DeployLog.undecidableServices(actions, walked, servicesIn, alive)
             val services = walked.map { it.copy(undecidable = it.service.isNotEmpty() && it.service in undecidable) }
             return services to host?.let { h -> ChatPath.resolve(h, services) { bodies[it] } }
+        }
+
+        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS v1.2.0)). */
+        fun runningImages(services: List<RunningService>, bodies: Map<DeployLog.Source, String>): List<ImageRef>? {
+            if (services.isEmpty()) return null
+            return services.map { s -> ChatPath.sourceOf(s)?.let(bodies::get)?.let { ChatPath.Compose(it).services[s.service]?.image } ?: return null }
         }
 
         /** [ComposeManagerBinding.check]'s outcome as (a)'s field. */
@@ -306,6 +321,33 @@ object ComposeFiles {
     const val CAP = 10
 
     fun url(commit: String, file: String) = "https://raw.githubusercontent.com/$MODEL_COMPOSE_REPO/$commit/$file"
+
+    /*
+     * 1.1.1 audit B15 (iOS ActionLogReading.rawGitHubURL (iOS v1.2.0)): an action log's `commit` and `file` were spliced
+     * into a GitHub URL as they came. Every URL built from them now takes only a commit of exactly 40 lowercase hex and
+     * a file that is a relative path of [A-Za-z0-9._-+@~/] with no empty, `.` or `..` segment — so no leading `/`, no
+     * scheme, query, fragment, `%` escape or backslash. Anything else is never put in a URL: a fetch ends as a failed
+     * one does (Inconclusive — no verdict), a link is not shown. Every value in the vendored logs passes.
+     */
+    fun isCommit(s: String): Boolean = s.length == 40 && s.all { it in '0'..'9' || it in 'a'..'f' }
+    private const val PATH_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-+@~/"
+    fun isPath(s: String): Boolean = s.isNotEmpty() && s.all { it in PATH_CHARS } && s.split('/').none { it.isEmpty() || it == "." || it == ".." }
+    fun fetchable(commit: String, file: String): Boolean = isCommit(commit) && isPath(file)
+    /*
+     * 1.1.1 audit B15 follow-up (iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS v1.2.0)): the
+     * log's `tag` was spliced into the release link as it came. A plain tag name such as v0.0.296 — non-empty,
+     * [A-Za-z0-9._-] only, not "." or ".." — becomes a link; anything else (a '/', a scheme, query, fragment, escape,
+     * whitespace) is shown in the step's text but never put in a URL. The one ref in the vendored logs with a '/' is a
+     * branch name, which has no release page.
+     */
+    private const val TAG_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+    fun isPlainTag(s: String): Boolean = s.isNotEmpty() && s != "." && s != ".." && s.all { it in TAG_CHARS }
+    /** The tag's release page on github.com under [isPlainTag]; null is no link. */
+    fun releaseUrl(tag: String): String? =
+        if (isPlainTag(tag)) "https://github.com/$MODEL_COMPOSE_REPO/releases/tag/$tag" else null
+    /** The file's page on github.com, for display, under the same rule; null is no link. */
+    fun blobUrl(commit: String, file: String): String? =
+        if (fetchable(commit, file)) "https://github.com/$MODEL_COMPOSE_REPO/blob/$commit/$file" else null
 
     /** The distinct (commit, file) pairs, newest attributing compose_up first, the first [CAP] to fetch. */
     fun toFetch(services: List<RunningService>): List<Pair<String, String>> = pairs(services, emptyMap()).take(CAP).map { it.key }

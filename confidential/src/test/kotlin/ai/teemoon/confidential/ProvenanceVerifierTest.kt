@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift @ v1.0.1 — the "ImageProvenance" suite. Its fixture
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.0) — the "ImageProvenance" suite. Its fixture
 //        (nearai_cloudapi_attestation.json) crosses only as the kit's sigstore class, so realAttestation_verifies,
 //        wrongDigest, untrustedRepo, tamperedSignature and emptyBundle are the kit's positive + four negatives;
 //        orgPolicy and sanExtraction are portable.

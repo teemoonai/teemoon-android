@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAICatalogParseTests.swift @ v1.0.4
+// ports: teemoonTests/NearAICatalogParseTests.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest

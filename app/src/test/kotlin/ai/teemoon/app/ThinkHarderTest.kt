@@ -1,4 +1,4 @@
-// ports: teemoonTests/ThinkHarderTests.swift @ 9801827, ChatView.canThinkHarder @ 7cd8c10 (itReasksTheQuestionTheReplyAnswered,
+// ports: teemoonTests/ThinkHarderTests.swift (iOS v1.2.0), ChatView.canThinkHarder (iOS v1.2.0; itReasksTheQuestionTheReplyAnswered,
 //        itAsksForHighEffortAndRoomToThink — in :inference's ReasoningEffortTest — and
 //        thinkHarderRestampsTheQuestionAndARetryDoesNot), over the view model rather than SwiftData.
 //        + android-only: the newest-finished-reply gate (iOS ConversationView.thinkHarderAction, UI-tested there), and
@@ -46,7 +46,7 @@ class ThinkHarderTest {
     private val efforts = ArrayList<ReasoningEffort?>()
     private fun vm(wire: Wire, place: Provider = Provider.fireworks, control: ((Provider) -> ai.teemoon.inference.ReasoningControl)? = null) = ChatViewModel(provider = { place },
         reasoningControl = control ?: { ai.teemoon.inference.ReasoningControl.resolve(it, null, null) }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock },
-        makeTransport = { _, _, _, _, effort, _ -> efforts += effort; wire })
+        makeTransport = { _, _, _, _, _, effort, _ -> efforts += effort; wire })
     private fun ChatViewModel.texts() = state.value.messages.map { it.role to it.text }
 
     @Test fun itReasksTheQuestionTheReplyAnswered() = runTest(dispatcher) {
@@ -129,7 +129,7 @@ class ThinkHarderTest {
         assertEquals("the stored messages are as typed", listOf("first", "second", "third"), vm.state.value.messages.filter { it.role == "user" }.map { it.text })
     }
 
-    /** The card's "cache — first message" needs to know the chat's first message from a later one (iOS ef5c272). */
+    /** The card's "cache — first message" needs to know the chat's first message from a later one (iOS). */
     @Test fun onlyAChatsFirstMessageIsMarkedFirst() = runTest(dispatcher) {
         val vm = vm(Wire())
         vm.send("first"); advanceUntilIdle()

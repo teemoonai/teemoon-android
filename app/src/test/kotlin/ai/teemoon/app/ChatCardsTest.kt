@@ -1,5 +1,5 @@
-// ports: teemoonTests/DebugCopyRedactionTests.swift @ v1.0.1 (errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
-//        teemoonTests/TurnPhasesTests.swift @ 6fdcb43 (theCardsTimingRowEndsWithEffortAndCache),
+// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.0; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
+//        teemoonTests/TurnPhasesTests.swift (iOS v1.2.0; theCardsTimingRowEndsWithEffortAndCache),
 //        plus Kotlin-self pins for consoleAction, webSearchChipState, the activity label and the path crumb (no Swift tests exist)
 package ai.teemoon.app
 
@@ -79,7 +79,7 @@ class ChatCardsTest {
     @Test fun activityLabel_followsTheStreamState() {
         assertEquals("thinking\u2026", activityLabel(ActivityState.of(false, 0), 0.4))
         assertEquals("thinking\u2026 45s", activityLabel(ActivityState.Thinking, 45.7))
-        // Think Harder (iOS 14b2974): the same counter, while the old reply waits dimmed above.
+        // Think Harder (iOS): the same counter, while the old reply waits dimmed above.
         assertEquals("thinking harder\u2026", activityLabel(ActivityState.of(false, 0, thinkingHarder = true), 0.4))
         assertEquals("thinking harder\u2026 12s", activityLabel(ActivityState.ThinkingHarder, 12.9))
         assertEquals("a running search still wins", ActivityState.Searching, ActivityState.of(true, 0, thinkingHarder = true))
@@ -88,7 +88,7 @@ class ChatCardsTest {
         assertEquals("3 sources", sourcesChipLabel(3))
     }
 
-    /** iOS 9e090f8 + 4510788: a running tool wins, then a request past 5 s without headers, then thinking; the number is the turn's. */
+    /** iOS + 4510788: a running tool wins, then a request past 5 s without headers, then thinking; the number is the turn's. */
     @Test fun theWaitingChipShowsFromFiveSecondsWithTheTurnsCount() {
         val wait = ProviderWait(turn = 2, sentAtMs = 10_000, providerName = "fireworks")
         assertEquals(ActivityState.Thinking, ActivityState.of(false, 0, wait, nowMs = 14_999))
@@ -132,12 +132,29 @@ class ChatCardsTest {
         assertEquals(listOf(SheetDetents.LARGE), sourcesSheetTops(7, 800f))
     }
 
-    /** A key exists exactly when the web chip is on or off; then the offer cards go (iOS 008cc19). */
+    /** A key exists exactly when the web chip is on or off; then the offer cards go (iOS). */
     @Test fun searchIsConfiguredWhenTheChipIsOnOrOff() {
         assertEquals(listOf(true, true, false, false), listOf(WebSearchChipState.ON, WebSearchChipState.OFF, WebSearchChipState.UNCONFIGURED, WebSearchChipState.DISABLED).map { it.searchConfigured })
     }
 
-    /** the maintainer (card-one-line, iOS 6fdcb43): effort and cache go on the timing row; the copied text keeps its own lines. */
+    /**
+     * The maintainer's iPhone, 2026-11-30 ("gen 0.0s · 11tok · 4114tok/s"): a reply read in one gulp has a generation window that rounds
+     * to nothing, and dividing by it printed a speed nobody got. Under 0.1 s the speed is unknown, and an unknown is left out,
+     * as the chain leaves out every other figure it does not have. The turn's card and the title's row share this formatter.
+     */
+    @Test fun aGenerationTimeUnderATenthOfASecondShowsNoSpeed() {
+        val info = LastRequestDebugInfo(providerName = "fireworks", url = "https://api.fireworks.ai/inference/v1/chat/completions", requestHeaders = null,
+            requestBodyJson = null, responseBody = null, toolCalls = emptyList(), threadID = "t",
+            totalDuration = 0.503, timeToFirstToken = 0.5, outputTokens = 11, isE2EEActive = false, teeVerification = null)
+        assertEquals(0.003, info.generationTime!!, 1e-9)
+        assertNull("no speed from a 3 ms window", info.tokensPerSecond)
+        assertEquals("0.5s · ttft 0.5s · gen 0.0s · 11tok", info.timingLine)
+        // a fifth of a second is measured
+        val measured = info.copy(totalDuration = 0.7)
+        assertEquals("0.7s · ttft 0.5s · gen 0.2s · 11tok · 55tok/s", measured.timingLine)
+    }
+
+    /** the maintainer (card-one-line, iOS): effort and cache go on the timing row; the copied text keeps its own lines. */
     @Test fun theCardsTimingRowEndsWithEffortAndCache() {
         val info = LastRequestDebugInfo(providerName = "fireworks", url = "https://api.fireworks.ai/inference/v1/chat/completions", requestHeaders = null,
             requestBodyJson = """{"reasoning_effort":"low"}""", responseBody = null, toolCalls = emptyList(), threadID = "t",
@@ -147,7 +164,7 @@ class ChatCardsTest {
         val copied = RequestDebugText.debugText(info)
         assertTrue(copied.contains("\n6.9s · ttft 1.4s · gen 5.5s · 412tok · 75tok/s\n")); assertTrue(copied.contains("\neffort low\n"))
         assertFalse("the copy keeps its own lines", copied.contains("effort low · cache"))
-        // On device the level is the runtime's switch, read from the card's "thinking" header (iOS 7cd8c10).
+        // On device the level is the runtime's switch, read from the card's "thinking" header (iOS).
         val onDevice = info.copy(url = null, requestHeaders = mapOf("thinking" to "on"), requestBodyJson = "[]")
         assertEquals("thinking on", onDevice.effortLevel)
     }

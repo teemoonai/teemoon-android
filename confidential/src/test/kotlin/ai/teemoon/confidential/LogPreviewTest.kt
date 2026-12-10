@@ -1,4 +1,4 @@
-// ports: teemoonTests/LogBodyPreviewTests.swift @ v1.0.1
+// ports: teemoonTests/LogBodyPreviewTests.swift (iOS v1.2.0)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

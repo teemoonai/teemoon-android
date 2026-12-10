@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConfirmPendingSendAnywayTests.swift @ fe7194f0 (composerReturnFollowsTheKit only; the rest of
+// ports: teemoonTests/ConfirmPendingSendAnywayTests.swift (iOS v1.2.0; composerReturnFollowsTheKit only; the rest of
 // that suite drives ChatViewModel and moves with the view model's wiring)
 package ai.teemoon.chat
 

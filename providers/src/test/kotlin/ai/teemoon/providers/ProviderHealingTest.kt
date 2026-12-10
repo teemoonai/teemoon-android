@@ -1,5 +1,5 @@
-// ports: teemoonTests/DuplicateMachineTests.swift @ v1.0.1 (9 of 10 — healingOnlyTouchesRecordsWithNoStoredKey is over
-//        the Keychain; its rule is pinned with a credential seam), teemoonTests/EquippedModelsTests.swift @ v1.0.1
+// ports: teemoonTests/DuplicateMachineTests.swift (iOS v1.2.0; 9 of 10 — healingOnlyTouchesRecordsWithNoStoredKey is over
+//        the Keychain; its rule is pinned with a credential seam), teemoonTests/EquippedModelsTests.swift (iOS v1.2.0)
 //        (the 6 Provider-level tests; the Codable and store tests are ConfigStore's and the app's).
 package ai.teemoon.providers
 

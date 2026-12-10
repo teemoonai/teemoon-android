@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift @ cdea210c (the summary's and the confirm's
+// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.2.0; the summary's and the confirm's
 // lines, the progress line, the page's state walk), plus
 // Android's own: every failure's reason, and an imported answer's sources in the app's own encoding.
 package ai.teemoon.app
@@ -96,7 +96,7 @@ class ChatImportRunnerTest {
         assertTrue(!ImportCopy.empty(ImportSummary(chatsAlreadyHere = 3)) && !ImportCopy.empty(ImportSummary(1, 1)))
         assertTrue(!ImportCopy.nothingNew(ImportSummary(1, 1, 2)))
         assertEquals("nothing new: the card line says it all", null, ImportCopy.cardNote(ImportSummary(chatsAlreadyHere = 3)))
-        assertEquals("nothing new: no skipped note either, nothing is imported (iOS 478b3bc3)", null, ImportCopy.cardNote(ImportSummary(chatsAlreadyHere = 3, itemsSkipped = 1)))
+        assertEquals("nothing new: no skipped note either, nothing is imported (iOS)", null, ImportCopy.cardNote(ImportSummary(chatsAlreadyHere = 3, itemsSkipped = 1)))
         assertEquals("an empty file's card has no count line: the body says it", null, ImportCopy.cardLine(ImportSummary()))
         assertEquals("3 of 7 chats", ImportCopy.progress(3, 7))
         assertEquals("0 of 1 chat", ImportCopy.progress(0, 1))
@@ -205,7 +205,7 @@ class ChatImportRunnerTest {
         dir.deleteRecursively()
     }
 
-    /** The delete offer (pm 2026-11-01, iOS 478b3bc3): only after an import that wrote chats, only for a file we may delete. */
+    /** The delete offer (pm 2026-11-01, iOS): only after an import that wrote chats, only for a file we may delete. */
     @Test fun theDeleteOfferNeedsChatsWrittenAndADeletableFile() = runTest {
         assertTrue(ChatImportRunner.offersDelete(ImportSummary(2, 5), deletable = true))
         assertTrue("nothing new written", !ChatImportRunner.offersDelete(ImportSummary(chatsAlreadyHere = 3), deletable = true))

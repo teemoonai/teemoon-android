@@ -1,4 +1,4 @@
-// ports: teemoonTests/SSEParserTests.swift @ v1.0.1 (suppression cases)
+// ports: teemoonTests/SSEParserTests.swift (iOS v1.2.0; suppression cases)
 package ai.teemoon.inference
 
 import org.junit.Assert.assertEquals

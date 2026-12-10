@@ -1,5 +1,5 @@
-// ports: teemoonTests/LocalServerLiveTests.swift @ v1.0.1 (LocalServerFailureClassificationTests)
-//        teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.4 (badKeyIsRecognizedFromTheBodyWhenTheStatusLies, sourceResolvesByHost)
+// ports: teemoonTests/LocalServerLiveTests.swift (iOS v1.2.0; LocalServerFailureClassificationTests)
+//        teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; badKeyIsRecognizedFromTheBodyWhenTheStatusLies, sourceResolvesByHost)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/Keccak256.swift @ v1.0.1
+// ports: teemoon/Confidential/Keccak256.swift (iOS v1.2.0)
 //
 // Keccak-256 (the pre-NIST original with 0x01 domain padding, as used by
 // Ethereum — NOT SHA3-256, whose padding byte is 0x06). Needed for EIP-191

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchHighlightTests.swift @ v1.0.1 (the three `attributed` tests assert on
+// ports: teemoonTests/ChatSearchHighlightTests.swift (iOS v1.2.0; the three `attributed` tests assert on
 //        AttributedString runs — here they assert on `segments`, which is what the Compose builder consumes)
 package ai.teemoon.chat.search
 

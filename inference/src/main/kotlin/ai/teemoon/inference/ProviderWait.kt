@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ProviderWait.swift @ v1.0.6
+// ports: teemoon/Inference/ProviderWait.swift (iOS v1.2.0)
 package ai.teemoon.inference
 
 /**

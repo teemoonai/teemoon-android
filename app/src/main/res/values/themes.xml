@@ -1,7 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Edge-to-edge is applied from the activity (enableEdgeToEdge); the theme only sets the ground. -->
-    <style name="Theme.Teemoon" parent="android:Theme.Material.NoActionBar">
+    <!-- Edge-to-edge is applied from the activity (enableEdgeToEdge); the theme only sets the ground. Light (1.1.2, Lift):
+         a light framework theme, so what the framework draws (the text selection toolbar, Toast, autofill) follows the
+         system as the app does; values-night keeps the dark one the app always had. -->
+    <!-- The manifest theme: the system draws the first frame from it before any app code runs, so it can't know the
+         settled mode. Its ground is dark whatever the phone says, so an upgrade (which keeps dark) never opens light
+         (the maintainer on the 81c12253 dev build, 2026-11-27); automatic hands the next start to the phone (Theme.Teemoon.Auto,
+         MainActivity.applySplashTheme, API 33+), and MainActivity repaints the window for the mode at once. -->
+    <style name="Theme.Teemoon" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- The launch frame for a mode picked in settings (dark / light), whatever the system says. Only API 33+ applies them
+         (values-v31 adds the splash ground); they live here too so every API level resolves the names. -->
+    <style name="Theme.Teemoon.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Teemoon.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_light</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- Automatic's launch frame from the second start on (MainActivity.applySplashTheme, API 33+): the phone's ground,
+         values / values-night @color/window. -->
+    <style name="Theme.Teemoon.Auto" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

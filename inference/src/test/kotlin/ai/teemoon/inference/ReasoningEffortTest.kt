@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningEffortTests.swift @ 09dcb6e (per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift @ 7cd8c10
+// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.2.0; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.2.0)
 //        + Android-only: the transport's body with no effort is pinned byte-for-byte to the 1.0.5 shape, and a set
 //        effort lands in that body, every round alike.
 //
@@ -151,7 +151,7 @@ class ReasoningEffortTest {
 
     /**
      * No effort leaves every provider's request body byte-identical to the shape 1.0.5 sent — keys sorted since 3917.8
-     * (iOS bbfeb0f, conformance/requests.json), the same fields in a fixed order.
+     * (iOS, conformance/requests.json), the same fields in a fixed order.
      */
     @Test fun anUnsetEffortLeavesTheBodyByteIdentical() {
         val pinned = """{"max_tokens":512,"messages":[{"content":"hi","role":"user"}],"model":"m","stream":true,"stream_options":{"include_usage":true}}"""
@@ -207,7 +207,7 @@ class ReasoningEffortTest {
         assertEquals("near.ai's default is unmeasured", 8192, (ReasoningEffort.THINK_HARDER.bodyFields(near)?.get("max_tokens") as? JsonPrimitive)?.content?.toInt())
     }
 
-    /** The card's words read the body that went out: "effort low/high" or "thinking off/on" (iOS 7cd8c10). */
+    /** The card's words read the body that went out: "effort low/high" or "thinking off/on" (iOS). */
     @Test fun theCardReadsTheLevelFromTheBody() {
         assertEquals("effort low", ReasoningEffort.sentLevel("""{"model":"m","reasoning_effort":"low"}"""))
         assertEquals("effort high", ReasoningEffort.sentLevel("""{"model":"m","reasoning":{"effort":"high"}}"""))
@@ -224,7 +224,7 @@ class ReasoningEffortTest {
     @Test fun onlyA400NamingTheParameterIsARefusal() {
         assertTrue(ReasoningEffort.isRefusal(400, """{"error":"Invalid reasoning effort."}"""))
         assertTrue(ReasoningEffort.isRefusal(400, """{"error":{"message":"Unknown field reasoning_effort"}}"""))
-        // xAI, grok-build-0.1 (2026-10-22): camel case. Missed in 3917.8 (iOS 58), so every send failed (iOS 09dcb6e).
+        // xAI, grok-build-0.1 (2026-10-22): camel case. Missed in 3917.8 (iOS 58), so every send failed (iOS).
         assertTrue(ReasoningEffort.isRefusal(400, """{"code":"invalid-argument","error":"Model grok-build-0.1 does not support parameter reasoningEffort."}"""))
         assertTrue(ReasoningEffort.isRefusal(400, """{"error":"unknown field enableThinking"}"""))
         assertTrue(!ReasoningEffort.isRefusal(400, """{"error":"context length exceeded"}"""))
@@ -260,7 +260,7 @@ class ReasoningEffortTest {
         assertEquals(2, server.bodies.size)
         assertTrue(server.bodies.first().contains(""""reasoning_effort":"low""""))
         assertTrue(!server.bodies.last().contains("reasoning_effort"))
-        // The retry builds its body through the same makeBody, so it is sorted too (iOS bbfeb0f; the audit, 3917.8).
+        // The retry builds its body through the same makeBody, so it is sorted too (iOS; the audit, 3917.8).
         assertEquals("""{"messages":[{"content":"hi","role":"user"}],"model":"grok-x","stream":true,"stream_options":{"include_usage":true}}""", server.bodies.last())
         // The next turn on that model does not try again.
         transport.runTurn(listOf(mapOf("role" to "user", "content" to "hi")), false, emptyList()) {}
@@ -269,7 +269,7 @@ class ReasoningEffortTest {
         assertTrue("another model on the host is unaffected", ReasoningEffort.FAST.bodyFields(other) != null)
     }
 
-    /** android-only, through the transport: xAI's camel-case 400 (iOS 09dcb6e) retries without the field and answers. */
+    /** android-only, through the transport: xAI's camel-case 400 (iOS) retries without the field and answers. */
     @Test fun xAIsCamelCaseRefusalIsRetriedWithoutTheField() = runBlocking {
         val server = EffortRefusing("""{"code":"invalid-argument","error":"Model grok-build-0.1 does not support parameter reasoningEffort."}""")
         val out = refusingTransport("https://api.x.ai/v1", server, model = "grok-build-0.1")

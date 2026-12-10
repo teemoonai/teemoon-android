@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/VerificationRun.swift @ v1.0.1 (everything but SectionResult, its own file)
+// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.2.0; everything but SectionResult, its own file)
 package ai.teemoon.confidential
 
 /*
@@ -256,9 +256,10 @@ private val AttestationSummary.engineStep: RunStep?
             null -> RunStepStatus.PENDING to "verifying…"
         }
         val tag = att.modelComposeTag?.let { " · $it" } ?: ""
-        val source = "https://github.com/$MODEL_COMPOSE_REPO/blob/$commit/$path"
-        val links = arrayListOf(RunLink("source", source))
-        att.modelComposeTag?.let { links.add(RunLink("release", "https://github.com/$MODEL_COMPOSE_REPO/releases/tag/$it")) }
+        val source = ComposeFiles.blobUrl(commit, path)   // 1.1.1 audit B15: null — the step stays, unlinked
+        val links = ArrayList<RunLink>().apply { source?.let { add(RunLink("source", it)) } }
+        // 1.1.1 audit B15 follow-up: a tag that is not a plain release tag gives no link; the step and its source stay
+        att.modelComposeTag?.let(ComposeFiles::releaseUrl)?.let { links.add(RunLink("release", it)) }
         return RunStep(
             label = "inference engine (built in-enclave)",
             detail = "runs on model · $path$tag @ ${commit.take(7)} · $note",

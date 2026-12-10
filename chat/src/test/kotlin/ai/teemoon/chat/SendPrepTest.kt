@@ -1,4 +1,4 @@
-// ports: teemoonTests/SendPrepTests.swift @ v1.0.1
+// ports: teemoonTests/SendPrepTests.swift (iOS v1.2.0)
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.TrustSendPolicy

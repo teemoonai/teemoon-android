@@ -38,6 +38,9 @@ jobs:
       - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
+      # bundleRelease runs tools/check_release_seeds.py on the AAB it packs (checkReleaseSeedsReleaseBundle) and fails on a
+      # finding. It needs python3 (the image has it) and dexdump from the build-tools the build resolves, which AGP installs
+      # for aidl anyway; nothing to add here.
       - name: rebuild the tag
         run: ./gradlew -q :app:bundleRelease -Pteemoon.abi=arm64
       - name: bundletool 1.18.3, pinned by checksum

@@ -1,4 +1,5 @@
-// ports: teemoon/Views/Chat/ChatsListView.swift @ v1.0.1 — REBUILD in Compose (the list, search with the 150 ms debounce and the
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.0; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.2.0)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
+//        docs/CHAT_TITLES.md (iOS, not yet public; ANDROID LEADS, the maintainer's pick via pm 2026-11-30: a long-press on a row opens rename / delete; search by the title the row shows)
 //        remembered query, the index-unavailable fallback, the delete confirmation, swipe-to-delete, the deep link on open; no store review prompt)
 package ai.teemoon.app
 
@@ -7,6 +8,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 
 import ai.teemoon.chat.ThreadEntity
+import ai.teemoon.chat.ThreadFirstUser
+import ai.teemoon.chat.ThreadListTitle
 import ai.teemoon.chat.search.ChatSearchHighlight
 import ai.teemoon.chat.search.ChatSearchResult
 import androidx.compose.foundation.layout.Arrangement
@@ -15,13 +18,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,11 +47,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlinx.coroutines.delay
 
@@ -65,6 +73,8 @@ fun ThreadsScreen(
     onDelete: (String) -> Unit = {},
     /** The list row's preview line, by thread. */
     previews: Map<String, String> = emptyMap(),
+    /** Each thread's first user text, for the row's title (ThreadListTitle, kit rowtitle); a thread missing here has no user message. */
+    firstUsers: Map<String, ThreadFirstUser> = emptyMap(),
     /** The search box survives leaving the list (ChatListSearchMemory). */
     initialQuery: String = "",
     /**
@@ -81,15 +91,41 @@ fun ThreadsScreen(
     /** Opening a search hit: the hit rides along so the transcript can land on it. */
     onOpenHit: (String, ChatSearchResult) -> Unit = { id, _ -> onOpen(id) },
     nowMs: () -> Long = { System.currentTimeMillis() },
+    /** 4A: the exposure filter's state (which chats are marked, whether the chips show); NONE draws the list as before. */
+    exposure: ai.teemoon.chat.ExposureFilter.State = ai.teemoon.chat.ExposureFilter.State.NONE,
+    /** Q1: opened from the expert view's incidents row, already filtered. */
+    initialFiltering: Boolean = false,
+    /** The list's filters (ChatFilter): "may have been exposed" is the first and, for now, the only one. */
+    filters: List<ai.teemoon.chat.ChatFilter> = listOf(exposure.chatFilter()),
+    /** The filter the list opens on, by id; none is the whole list. An id not in [filters] is none. */
+    initialFilter: String? = if (initialFiltering) ai.teemoon.chat.ExposureFilter.CHAT_FILTER_ID else null,
+    /** "delete these chats", after its confirm: never a default, never automatic. */
+    onDeleteMany: (Set<String>) -> Unit = {},
+    /**
+     * A chat's rename: (id, the name or null when cleared), written with the source manual (CHAT_TITLES.md). When set, a long-press
+     * opens the row menu (rename · delete) in place of going straight to delete's confirm; the swipe still deletes, and the confirm
+     * stays behind "delete" (the maintainer's pick, via pm, 2026-11-30).
+     */
+    onRename: ((String, String?) -> Unit)? = null,
 ) {
     var query by remember(freshOpen) { mutableStateOf(initialQuery) }
+    var activeId by remember(initialFilter) { mutableStateOf(initialFilter) }
+    // B (the maintainer's pick, "i like B", 2026-12-01 in pm): a filter button in the top bar, its menu, the active filter as a token in search
+    val bar = ChatFilterBar(filters, activeId)
+    var filterMenu by remember { mutableStateOf(false) }
+    // an active filter that left the list resets the list to none (ChatFilters.resolve)
+    val activeFilter = bar.active
+    LaunchedEffect(activeFilter == null) { if (activeFilter == null) activeId = null }
+    var confirmDeleteMany by remember { mutableStateOf(false) }
     val listState = remember(freshOpen) { androidx.compose.foundation.lazy.LazyListState() }
-    val seeded = initialHits?.takeIf { initialQuery.isNotBlank() }
+    val seeded = screenshotSeam(initialHits)?.takeIf { initialQuery.isNotBlank() }   // null in a release build (1.1.1 audit B19)
     var hits by remember { mutableStateOf(seeded) }
     var hitsQuery by remember { mutableStateOf(if (seeded != null) initialQuery else "") }
     var indexUnavailable by remember { mutableStateOf(false) }
     var fallbackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingDeletion by remember { mutableStateOf<ThreadEntity?>(null) }
+    var menuFor by remember { mutableStateOf<ThreadEntity?>(null) }
+    var renaming by remember { mutableStateOf<ThreadEntity?>(null) }
     LaunchedEffect(query) {
         onQueryChanged(query)
         if (query.isBlank()) { hits = null; indexUnavailable = false; hitsQuery = ""; return@LaunchedEffect }
@@ -99,65 +135,126 @@ fun ThreadsScreen(
         hits = answer; indexUnavailable = answer == null; hitsQuery = query
         if (answer == null) fallbackIds = onFallbackSearch(query)
     }
-    val titles = threads.associate { it.id to (it.title ?: "untitled") }
+    val titles = threads.associate { it.id to ThreadListTitle.text(it.title, firstUsers[it.id]) }
+    // searched by the title the row shows (see ChatListTitleSearch.searchTitle): a never-renamed chat has none stored since 1.2.0
+    val titleOf = { t: ThreadEntity -> ChatListTitleSearch.searchTitle(t.title, firstUsers[t.id]) }
     // NO INDEX MEANS NO SEARCH, NOT AN EMPTY SEARCH: a null answer falls back to a content scan, never to "no matches".
+    // 4A: the active filter narrows the list (the exposure filter: to the marked chats), and search works inside it
+    val base = ai.teemoon.chat.ChatFilters.apply(threads, activeFilter)
     val shown: List<ThreadEntity> = when {
-        query.isBlank() -> threads
+        query.isBlank() -> base
         // titles match too (chat-search-titles): the index holds message text only, and an imported chat's title is in none of it
-        hits != null -> ChatListTitleSearch.shown(threads, query, hits!!)
-        indexUnavailable -> ChatListTitleSearch.fallbackShown(threads, query, fallbackIds)
-        else -> threads   // awaiting the index's first answer — never scan here
+        hits != null -> ChatListTitleSearch.shown(base, query, hits!!, titleOf)
+        indexUnavailable -> ChatListTitleSearch.fallbackShown(base, query, fallbackIds, titleOf)
+        else -> base   // awaiting the index's first answer — never scan here
     }
     fun snippet(t: ThreadEntity): String? = if (hitsQuery == query) hits?.firstOrNull { it.threadID == t.id }?.snippet else null
     val sections = ChatListBuckets.sections(shown, searching = query.isNotBlank(), nowMs = nowMs())
 
     // ChatsListView: xmark / "chats" / plus, date-bucketed inset groups, the search pill at the foot. A sheet over the chat, as on iOS.
+    // the list scrolls UNDER the header's band and the search pill's (SheetHeaderBand; the maintainer via pm 2026-12-09, his chats
+    // sheet scrolled on both phones): it was cut at the bar's edge and again above the pill
+    val listUnderHeader by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val listUnderPill by remember(listState) { derivedStateOf { listState.canScrollForward } }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var pillHeight by remember { mutableStateOf(60.dp) }
+    val ground = TeemoonColors.groupedBackground
     GroupedPage(scroll = false) {
+      SheetHeaderScaffold(header = {
         NavBar(title = "chats",
-            // ChatsListView ends in `.tint(settings.appTintColor.getColor())`: the xmark and plus are drawn in the accent
-            leading = { CircleButton(Icons.Filled.Close, "close", onClose, tint = TeemoonColors.tint) },
-            trailing = { CircleButton(Icons.Filled.Add, "new chat", onNew, tint = TeemoonColors.tint) })
+            // chrome is ink (chromeTint; pm 2026-11-29, pick 1), where iOS's ChatsListView tints its xmark and plus
+            leading = { CircleButton(Icons.Filled.Close, "close", onClose) },
+            trailing = {
+                if (!bar.buttonShown) CircleButton(Icons.Filled.Add, "new chat", onNew)
+                else Row(horizontalArrangement = Arrangement.spacedBy(ChatFilterLayout.BUTTON_GAP)) {
+                    Box {
+                        ChatFilterButton(bar.buttonTinted, onClick = { filterMenu = true })
+                        // a surface of its own (OnOwnSurface), as the row menu; sized to its rows, so no label is cut at the largest text
+                        OnOwnSurface {
+                            androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }, shape = themeCorners(14.dp),
+                                containerColor = TeemoonColors.secondaryBackground, modifier = Modifier.testTag("threads.filterMenu")) {
+                                ChatFilterMenuRows(bar.menu) { id -> activeId = id; filterMenu = false }
+                            }
+                        }
+                    }
+                    CircleButton(Icons.Filled.Add, "new chat", onNew)
+                }
+            })
+      }, scrolled = { listUnderHeader }, modifier = Modifier.weight(1f).fillMaxWidth()) { top ->
+      Box(Modifier.fillMaxSize()) {
+      Column(Modifier.fillMaxSize()) {
+        val lead = bar.qualifier != null || threads.isEmpty() || (query.isNotBlank() && shown.isEmpty())
+        if (lead) Spacer(Modifier.height(top))
 
-        if (threads.isEmpty()) EmptyChatsState(Modifier.padding(top = 120.dp))
+        // the active filter's approved qualifier and link (its qualified empty state at 0) at the top of the list; kept nothing, they are the result
+        bar.qualifier?.let { ChatFilterQualifier(it, bar.link, result = bar.emptyResult(threads), onClear = { activeId = null }) }
+
+        // iOS: with a filter on and no search, the qualifier is the answer, so no placeholder under it ("no chats yet" / "no results" overclaim)
+        if (threads.isEmpty()) { if (!(activeFilter != null && query.isBlank())) EmptyChatsState(Modifier.padding(top = 120.dp)) }
         else if (query.isNotBlank() && shown.isEmpty()) Text("no results", style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("threads.list"), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
-            sections.forEach { section ->
-                item(key = "h-" + section.title) { SectionLabel(section.title, uppercase = true) }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("threads.list"), state = listState, contentPadding = PaddingValues(top = if (lead) 0.dp else top, bottom = 16.dp + pillHeight)) {
+            sections.forEachIndexed { sectionIndex, section ->
+                item(key = "h-" + section.title) { if (drawnTitle() == TitleStyle.BANNER) BannerSection(section.title, sectionIndex) else SectionLabel(section.title, first = sectionIndex == 0 && !lead) }   // settings' header style (iOS listSectionHeader, 61746cb7): lowercase, never an uppercase label of its own
                 itemsIndexed(section.threads, key = { _, t -> t.id }) { i, t ->
                     val bucket = DateBucket.of(t.timestamp, nowMs())
                     val hit = if (hitsQuery == query) hits?.firstOrNull { it.threadID == t.id } else null
                     val first = i == 0; val last = i == section.threads.lastIndex
-                    val shape = RoundedCornerShape(topStart = if (first) 20.dp else 0.dp, topEnd = if (first) 20.dp else 0.dp, bottomStart = if (last) 20.dp else 0.dp, bottomEnd = if (last) 20.dp else 0.dp)
+                    // the shape axis: square corners square the cards; a flat shape drops their shadow
+                    val cardShape = drawnShape()
+                    val r = ChatListCard.radius(cardShape, LocalLightStyle.current)
+                    // the row's share of the card: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md)
+                    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomEnd = if (last) r else 0.dp, bottomStart = if (last) r else 0.dp)
                     // Swipe from the trailing edge to delete (the iOS swipe action, and Android's own gesture); long-press does the same.
                     val haptic = LocalHapticFeedback.current
-                    TrailingSwipe("delete", { pendingDeletion = t }, modifier = Modifier.padding(horizontal = 16.dp).clip(shape)) {
+                    // light (Lift): the rows are one floating card, as the settings groups are — its shadow and hairline on the outer edges
+                    // the theme's outline round the card (ThemeShape.outlineWidth: the cute themes), drawn per row as one card
+                    TrailingSwipe("delete", { pendingDeletion = t }, modifier = Modifier.padding(horizontal = 16.dp).liftCardSegment(LocalLightStyle.current?.let { ls -> ls.copy(cardRadius = r, cardElevation = if (cardShape.flat) 0.dp else ls.cardElevation) }, first, last).clip(shape).themeOutlineSegment(r, first, last)) {
                     Column(Modifier.fillMaxWidth().background(TeemoonColors.groupedCard)
-                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); pendingDeletion = t })) {
+                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })) {
+                        if (onRename != null) RowsMenu(menuFor?.id == t.id, { menuFor = null }, chatRowMenu(onRename = { renaming = t }, onDelete = { pendingDeletion = t }), tag = "threads.rowMenu")
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // a title match is marked as the reason the row is here, as a snippet's terms are
-                                val markedTitle = if (query.isBlank()) null else ChatListTitleSearch.highlightedTitle(t.title, query)
-                                Text(markedTitle?.let { highlighted(it, SearchMatch.color(TeemoonColors.palette)) } ?: AnnotatedString(titles[t.id] ?: "untitled"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = SearchMatch.titleWeight(searching = query.isNotBlank())), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                // themed as settings (the maintainer via pm 2026-12-06, "the chat list looks half themed"; iOS): the title in the
+                                // theme's body font at a settings label's weight (regular; a match still shows bold), date and preview in the body
+                                // font and ink2 (the date was Lift's mono key in light)
+                                val markedTitle = if (query.isBlank()) null else ChatListTitleSearch.highlightedTitle(titleOf(t), query)
+                                Text(markedTitle?.let { highlighted(it, SearchMatch.color(TeemoonColors.palette)) } ?: AnnotatedString(titles[t.id] ?: ThreadListTitle.UNTITLED), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 Text(ChatListBuckets.compactTime(t.timestamp, bucket), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
                             }
                             val sn = snippet(t)
                             if (sn != null) Text(highlighted(ChatSearchHighlight.centred(sn), SearchMatch.color(TeemoonColors.palette)), style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             else Text(previews[t.id]?.takeIf { it.isNotEmpty() } ?: " ", style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // 4A: the orange capsule on each marked chat while the warning runs (Q1: gone after it); filtered, every row is one
+                            if (activeFilter?.id != ai.teemoon.chat.ExposureFilter.CHAT_FILTER_ID && exposure.badge(t.id, filtering = false)) ExposureCapsule()
                         }
-                        if (!last) InsetDivider()
+                        if (!last) InsetDivider(modifier = Modifier.testTag("threads.rowDivider"))
                     }
                     }
                 }
             }
+            // 4A: deleting the marked chats is a separate, deliberate action, offered only while filtered, behind a confirm; on iOS
+            // a Section of its own at the list's end, so it scrolls with the list
+            if (bar.deleteOffered) item(key = "deleteExposed") { DeleteTheseRow(onClick = { confirmDeleteMany = true }) }
         }
-        SearchPill(query, { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+      }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("sheet.footerBand").onSizeChanged { pillHeight = with(density) { it.height.toDp() } }.sheetFooterBand(ground) { listUnderPill }) {
+        SearchPill(query, { query = it }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            // the token takes up to three quarters of the field, the typed text the rest; at the largest text its label is cut there
+            token = bar.token?.let { f -> { ChatFilterToken(f, onClear = { activeId = null }, modifier = Modifier.weight(3f, fill = false)) } })
+        }
+      }
+      }
     }
+    if (confirmDeleteMany && activeFilter != null) {
+        val ids = ai.teemoon.chat.ChatFilters.apply(threads, activeFilter).map { it.id }.toSet()
+        AlertFor(ThreadsAlerts.deleteMany(ids.size, onDelete = { confirmDeleteMany = false; activeId = null; onDeleteMany(ids) }, onCancel = { confirmDeleteMany = false }))
+    }
+    renaming?.let { t -> onRename?.let { save ->
+        RenameSheet(visible = true, state = remember(t.id) { RenameState(renameInitial(t.title, firstUsers[t.id])) }, onDismiss = { renaming = null }, onSave = { saved -> save(t.id, saved.title) }) } }
     pendingDeletion?.let { t ->
-        AlertDialog(onDismissRequest = { pendingDeletion = null }, title = { Text("delete this chat?") },
-            text = { Text("this conversation is removed from this device. it cannot be undone.") },
-            confirmButton = { TextButton(onClick = { onDelete(t.id); pendingDeletion = null }) { Text("delete", color = TeemoonColors.red) } },
-            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text("cancel") } })
+        AlertFor(ThreadsAlerts.deleteChat(onDelete = { onDelete(t.id); pendingDeletion = null }, onCancel = { pendingDeletion = null }))
     }
 }
 
@@ -166,13 +263,79 @@ fun ThreadsScreen(
  * secondary snippet around them without the accent (the maintainer 2026-11-12, "yes to the search match change"; it was
  * the tint, chat-search-titles-highlight 2026-11-06).
  */
+/**
+ * The chats list's card corner. iOS draws the list `.insetGrouped` (PosterViews.swift PosterListStyle, iOS), so
+ * its card is the system's: 26 pt on iOS 26, read r45 26.00 pt off the chats list's card in a native 3x still
+ * (ElementCornerProfileTest's card edge, private notes). Android drew 20 dp until
+ * 2026-12-09 (pm's go under the maintainer's match-iOS direction: 20 -> 26). Light too (the maintainer 2026-12-09: "26, like iOS today"): Lift's
+ * 14 no longer applies here. A square theme squares it (ThemeShape.radius), as iOS's poster list draws square rows.
+ */
+object ChatListCard {
+    val RADIUS = 26.dp
+    @Suppress("UNUSED_PARAMETER") fun radius(shape: ThemeShape, light: LightStyle?) = shape.radius(RADIUS)
+}
+
+/**
+ * "delete these chats" as iOS draws it (the maintainer 2026-12-09: "iOS's red row in a group"; teemoon-ios 424e4640 ChatsListView.swift:271,
+ * a `role: .destructive` Button, full width, in a Section of its own after the list): the red label centred in a row of its own
+ * inset group (26, continuous), a section's gap under the last chats. It was an outlined 20 dp capsule under the list. The words,
+ * the confirm it opens and what that deletes are as they were.
+ */
+@Composable
+internal fun DeleteTheseRow(onClick: () -> Unit) {
+    InsetGroup(Modifier.padding(top = 32.dp).testTag("threads.deleteExposedGroup")) {
+        Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).testTag("threads.deleteExposed"),
+            contentAlignment = Alignment.Center) {
+            Text(ai.teemoon.chat.ExposureFilterCopy.DELETE_THESE, style = MaterialTheme.typography.bodyLarge, color = DestructiveInk.of(TeemoonColors.palette), textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * The red of a destructive row on a sheet's card (pm 2026-12-09): iOS's Increase-Contrast system red. The Pixel smoke on 32b9b10f
+ * read the system red #FF453A at 4.09:1 on the dark sheet's card #2C2C2E (teemoon dark), under the 4.5:1 text floor. pm named
+ * #FF6961 / #D70015 (UIColor.systemRed's accessibilityHighContrast before iOS 26); Apple's HIG colour table (2026-12-09) gives
+ * Increased contrast red as R255 G97 B101 dark and R233 G21 B45 light, so those are used: #FF6165 reads 4.74:1 on #2C2C2E,
+ * #E9152D 4.56:1 on white. Drawn by "delete these chats" (baf08937), then (pm 2026-12-09 "Yes") "delete all chats", "remove
+ * key", "delete this setup" / "forget this computer", "stop" and the failed pull's "dismiss" (the same pair, 4.09). Only the
+ * system red is replaced: a theme's own danger, already re-solved for its cards (4.51-5.65), stays, and the IC red would fall
+ * under the floor there (#FF6165 on mochi's #4A3240, 3.9:1). Menus take it in dark only ([menu]); not alerts (their buttons sit on the ground, where the system red reads). DestructiveRedContrastTest holds
+ * every destructive control, every theme, light and dark, with SmokeTourTest's measure.
+ */
+internal object DestructiveInk {
+    /** UIKit's systemRed as the palettes carry it ([TeemoonPalette.dark] / [TeemoonPalette.light]). */
+    val SYSTEM_DARK = androidx.compose.ui.graphics.Color(0xFFFF453A); val SYSTEM_LIGHT = androidx.compose.ui.graphics.Color(0xFFD70015)
+    /** Apple HIG, systemRed, Increased contrast: dark R255 G97 B101, light R233 G21 B45. */
+    val HIGH_CONTRAST_DARK = androidx.compose.ui.graphics.Color(0xFFFF6165); val HIGH_CONTRAST_LIGHT = androidx.compose.ui.graphics.Color(0xFFE9152D)
+    fun of(p: TeemoonPalette): androidx.compose.ui.graphics.Color = when (p.red) {
+        SYSTEM_DARK -> HIGH_CONTRAST_DARK
+        SYSTEM_LIGHT -> HIGH_CONTRAST_LIGHT
+        else -> p.red
+    }
+    /**
+     * A context menu's "delete" (the chats list's long-press, the places row's): the IC red in dark only (the chats sheet's
+     * menu #2C2C2E read the system red at 4.09); light keeps the palette's red, 4.35-4.48 on the menus' light fills, as iOS's
+     * own menus draw it — Apple's IC light red reads lower there (3.8). pm 2026-12-09.
+     */
+    fun menu(p: TeemoonPalette): androidx.compose.ui.graphics.Color = if (p.dark) of(p) else p.red
+}
+
+/**
+ * The chats list's two confirms, as data (AlertSpec). They were Material AlertDialogs (confirm trailing, dismiss leading;
+ * stacked, Material puts the confirm on top); IosAlert stacks them in that stacked order, the delete above the cancel,
+ * with the same labels, the same red delete, and an outside tap or back doing what cancel does (pm 2026-12-09, match iOS).
+ */
+internal object ThreadsAlerts {
+    fun deleteMany(count: Int, onDelete: () -> Unit, onCancel: () -> Unit) = AlertSpec(
+        ai.teemoon.chat.ExposureFilterCopy.deleteTitle(count), ai.teemoon.chat.ExposureFilterCopy.deleteMessage(count),
+        listOf(ai.teemoon.chat.ExposureFilterCopy.DELETE to onDelete, ai.teemoon.chat.ExposureFilterCopy.CANCEL to onCancel),
+        onDismiss = onCancel, destructive = setOf(ai.teemoon.chat.ExposureFilterCopy.DELETE))
+    fun deleteChat(onDelete: () -> Unit, onCancel: () -> Unit) = AlertSpec("delete this chat?", "this conversation is removed from this device. it cannot be undone.",
+        listOf("delete" to onDelete, "cancel" to onCancel), onDismiss = onCancel, destructive = setOf("delete"))
+}
+
 object SearchMatch {
     fun color(palette: TeemoonPalette): androidx.compose.ui.graphics.Color = palette.label
-    /**
-     * A row title's weight: regular while searching, so a title match's bold words show (the maintainer 2026-11-12,
-     * "Regular titles in search"); semibold otherwise, as before.
-     */
-    fun titleWeight(searching: Boolean): FontWeight = if (searching) FontWeight.Normal else FontWeight.SemiBold
 }
 
 /** The `attributed` half of ChatSearchHighlight: matched runs in bold, everything else inherited. */

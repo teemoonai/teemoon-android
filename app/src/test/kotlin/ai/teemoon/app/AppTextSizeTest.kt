@@ -1,4 +1,4 @@
-// ports: teemoonTests/AppTextSizeTests.swift @ 407ea0b
+// ports: teemoonTests/AppTextSizeTests.swift (iOS v1.2.0)
 //
 // 1.1.0 (the maintainer, 2026-10-30): the size setting follows the phone. Each choice is a step on top of the phone's font
 // scale; "large" became "system" and keeps its stored name; an install that never chose gets system.

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#000000</color>
-    <!-- The window ground before Compose draws: black in every system theme, because the app is pinned dark (Theme.kt). -->
-    <color name="window">#000000</color>
+    <!-- The window ground before Compose draws (and the splash's): 1.2.0's warm ground in light; black in values-night. -->
+    <color name="window">#F5F4F2</color>
+    <!-- A mode picked in settings → appearance: the NEXT start's launch frame, whatever the system says
+         (MainActivity.applySplashTheme, API 33+). Lift's ground and the dark one, as @color/window has them. -->
+    <color name="window_light">#F5F4F2</color>
+    <color name="window_dark">#000000</color>
 </resources>

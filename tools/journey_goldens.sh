@@ -2,8 +2,9 @@
 # Step goldens for the user journeys (app/src/androidTest/.../Goldens.kt).
 #   tools/journey_goldens.sh record   — run the journeys in record mode and pull every capture into the assets
 #   tools/journey_goldens.sh verify   — run the journeys against the recorded goldens; on drift, pull actual + diff
-# Baselines are per AVD: record and verify on the same `teemoon` AVD (see tools/parity_capture_compose.sh), with the
-# gemma bundle pushed (~/bin/teemoon-emulator does that) — the where sheet golden shows it as already downloaded.
+# Baselines are per AVD: record and verify on the same `teemoon` AVD (see tools/parity_capture_compose.sh). The AVD set's
+# connect.where-sheet is recorded WITHOUT the gemma bundle ("download · 2.4 gb"), since 2026-12-06: tools/avd_boot.sh
+# clears the apps on every boot (pm clear takes the on-device model with it), so no run that boots that way has one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home}"
@@ -13,9 +14,21 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/
 app_id="${APP_ID:-ai.teemoon}"
 # The e2e app is a debuggable build that takes test seeds, so it does not outlive the run, pass or fail (the local
 # audit, 2026-10-13: the uninstall had lived only in comments). EXIT runs after the pulls below.
-if [ "$app_id" = ai.teemoon.e2e ]; then
-  trap 'adb uninstall ai.teemoon.e2e.test >/dev/null 2>&1; adb uninstall ai.teemoon.e2e >/dev/null 2>&1; echo "uninstalled ai.teemoon.e2e"' EXIT
-fi
+# The journeys' step goldens are dark, and the app follows the system's appearance since 1.1.2 (Lift): the run pins the
+# device dark; tools/phone_settings.sh saves the night mode and the animation scales (which Gradle's animationsDisabled
+# zeroes for each run) to a host file first and puts them back on every exit, pass, fail, interrupt or a dead run.
+source tools/phone_settings.sh
+ps_begin || exit $?
+adb shell cmd uimode night yes >/dev/null
+cleanup() {
+  local s=$?
+  trap '' INT TERM HUP   # a second signal must not skip the restore below (2026-12-09)
+  if [ "$app_id" = ai.teemoon.e2e ]; then adb uninstall ai.teemoon.e2e.test >/dev/null 2>&1; adb uninstall ai.teemoon.e2e >/dev/null 2>&1; echo "uninstalled ai.teemoon.e2e"; fi
+  ps_end || exit 4
+  exit $s
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
 mode="${1:-verify}"; assets=app/src/androidTest/assets/goldens; remote=/sdcard/Android/data/$app_id/files/journeys/goldens
 adb shell rm -rf "$remote" >/dev/null 2>&1 || true
 # Baselines are per screen profile (goldens/<w>x<h>/): record on EACH device the journeys run on — the teemoon AVD

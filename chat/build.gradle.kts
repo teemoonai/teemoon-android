@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // The send gate consumes TrustSendPolicy; the verdict that produces it lives in :confidential.
     implementation(project(":confidential"))
+    // ChatTitlePrompt/ChatTitleSanitiser drop reasoning with the one ThinkingContentParser (iOS parses it the same way).
+    implementation(project(":inference"))
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     implementation(libs.kotlinx.coroutines.core)

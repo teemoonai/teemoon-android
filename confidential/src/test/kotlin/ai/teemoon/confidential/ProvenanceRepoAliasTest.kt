@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift @ a5a3f6d3 (ProvenanceRepoAliasTests, 1.1.1 audit C5)
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.0; ProvenanceRepoAliasTests, 1.1.1 audit C5)
 //        Fixtures are GitHub's keyless repo-level answers (fetched 2026-11-22), vendored byte-identical from iOS
 //        teemoonTests/Fixtures/github_attestation_<name>.json. Saved responses only: no live network.
 package ai.teemoon.confidential

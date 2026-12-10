@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogValidationTests.swift @ v1.0.4 (fireworksPricesAreWellFormed; the four gates over the
+// ports: teemoonTests/ProviderCatalogValidationTests.swift (iOS v1.2.0; fireworksPricesAreWellFormed; the four gates over the
 //        captured near.ai lists are OWED — see below)
 package ai.teemoon.providers
 

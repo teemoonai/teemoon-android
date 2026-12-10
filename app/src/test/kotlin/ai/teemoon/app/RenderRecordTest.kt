@@ -66,9 +66,9 @@ class RenderRecordTest {
 
     /** A choice of three in 1.0.6's alert (the maintainer 2026-10-31, "Revert all to 1.0.6"): stacked pills, the unencrypted send red. */
     @Test fun emitThreeChoiceAlert() {
-        val choices = E2EESendChoice.choices(hardFailure = false, provenanceOnly = false)
+        val choices = listOf(E2EESendChoice.RetryVerification, E2EESendChoice.SendAnyway(stillEncrypted = false), E2EESendChoice.DontSend)
         emit(record("chat.alert.e2ee") {
-            IosAlert("end-to-end encryption unavailable", E2EESendChoice.message(hardFailure = false, provenanceOnly = false, cause = null), choices.map { it.label to {} }, onDismiss = {},
+            IosAlert("end-to-end encryption unavailable", E2EESendChoice.message(hardFailure = false, cause = null), choices.map { it.label to {} }, onDismiss = {},
                 destructive = choices.filter { it.isDestructive }.map { it.label }.toSet())
         })
     }

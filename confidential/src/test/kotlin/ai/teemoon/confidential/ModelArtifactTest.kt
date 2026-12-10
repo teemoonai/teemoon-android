@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelArtifactTests.swift @ v1.1.0 (+ hfCachePathNamesTheRepoNotTheSnapshot d1ac2be, realGLM53FlashComposeNamesTheModel 3936c43)
+// ports: teemoonTests/ModelArtifactTests.swift (iOS v1.2.0; + hfCachePathNamesTheRepoNotTheSnapshot d1ac2be, realGLM53FlashComposeNamesTheModel 3936c43)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/LocalRuntime.swift @ v1.0.4 (LocalInferenceError, LocalGenerationGate, LocalEngineResidency;
+// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.2.0; LocalInferenceError, LocalGenerationGate, LocalEngineResidency;
 //        LocalMemory lives in :providers, LocalMemoryPressure is the app's onTrimMemory hook),
-//        teemoon/Inference/LocalLanguageModel.swift @ v1.0.1 (LocalModelRef, the defaults)
+//        teemoon/Inference/LocalLanguageModel.swift (iOS v1.2.0; LocalModelRef, the defaults)
 //
 // The parts of on-device inference that are not specific to one runtime: the
 // error type, the one-generation-at-a-time lock, the residency mirror, and the
@@ -113,7 +113,7 @@ data class LocalConversationSpec(
      */
     val userImages: List<ByteArray> = emptyList(),
     /**
-     * IMAGES.md §4b @ 00f72739: each [history] turn's images, same order and length as [history] (empty for a turn with
+     * IMAGES.md §4b (iOS v1.2.0): each [history] turn's images, same order and length as [history] (empty for a turn with
      * none) — the chat's earlier images, seeded with their turns so the model still has them (it kept text only, and a
      * question about two earlier photos found neither: the maintainer's Pixel, 2026-11-12).
      */
@@ -150,7 +150,7 @@ interface LocalEngineHandle {
     val holdsConversation: Boolean get() = false
     /** Drops a kept conversation (its KV and its transcript copy); the engine and its weights stay. See LocalEngineCache.forgetKeptConversations. */
     fun dropKept() {}
-    /** How the last turn started, for the developer card: "reused (N turns)" or "rebuilt" (iOS fcfdfb0); null before any turn. */
+    /** How the last turn started, for the developer card: "reused (N turns)" or "rebuilt" (iOS); null before any turn. */
     val lastConversation: String? get() = null
     /** Whether this engine was built with its vision backend and can take [LocalConversationSpec.userImages]. */
     val sees: Boolean get() = false

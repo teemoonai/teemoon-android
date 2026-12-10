@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustLadderSupport.swift @ v1.0.1 (the value types and pure rules only —
+// ports: teemoon/Views/Chat/TrustLadderSupport.swift (iOS v1.2.0; the value types and pure rules only —
 //        EnclaveGroup, ImageEntry, ProjectLink, NodeFinding, severityRank, splitNodeFindings, isRecipeImage,
 //        partitionRecipeRows. The SwiftUI rows and cards are Compose's to rebuild; URLs are Strings.)
 package ai.teemoon.confidential

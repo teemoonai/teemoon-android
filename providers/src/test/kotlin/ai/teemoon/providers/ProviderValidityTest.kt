@@ -1,6 +1,6 @@
-// ports: teemoonTests/ProviderTests.swift @ v1.0.4 (the suites not already in ProviderTest/ProviderHealingTest/
+// ports: teemoonTests/ProviderTests.swift (iOS v1.2.0; the suites not already in ProviderTest/ProviderHealingTest/
 //        NearAIModelCatalogTest: sameEndpoint, openAIBaseURL, isValid, console recovery, codable, equatable, deprecation),
-//        teemoonTests/teemoonTests.swift @ v1.0.4 (the two endpoint-scheme tests; splitEndpoint is EndpointScheme.split)
+//        teemoonTests/teemoonTests.swift (iOS v1.2.0; the two endpoint-scheme tests; splitEndpoint is EndpointScheme.split)
 package ai.teemoon.providers
 
 import kotlinx.serialization.json.Json
@@ -35,11 +35,11 @@ class ProviderValidityTest {
     @Test fun openAIBaseURL_nullForEmptyEndpoint() { assertNull(p(endpoint = "").openAIBaseUrl) }
     @Test fun openAIBaseURL_schemelessFails() {
         assertNull(p(endpoint = "192.168.1.1:8080/v1").openAIBaseUrl)
-        assertNull(p(endpoint = "192.168.88.7:1234/v1").openAIBaseUrl)
+        assertNull(p(endpoint = "192.0.2.7:1234/v1").openAIBaseUrl)
     }
     @Test fun openAIBaseURL_httpScheme() {
-        val base = p(endpoint = "http://192.168.88.7:1234/v1").openAIBaseUrl
-        assertNotNull(base); assertTrue(base!!.startsWith("http://")); assertEquals("192.168.88.7", URI(base).host)
+        val base = p(endpoint = "http://192.0.2.7:1234/v1").openAIBaseUrl
+        assertNotNull(base); assertTrue(base!!.startsWith("http://")); assertEquals("192.0.2.7", URI(base).host)
     }
     @Test fun isValid_trueForProperProvider() { assertTrue(p("OpenAI", "https://api.openai.com/v1").isValid) }
     @Test fun isValid_falseForEmptyName() { assertFalse(p("", "https://api.openai.com/v1").isValid) }
@@ -83,8 +83,8 @@ class ProviderValidityTest {
 
     @Test fun capabilities_trueForNearAI() {
         assertTrue(ProviderCapability.ATTESTATION in p("near.ai", "https://cloud-api.near.ai/v1", "z-ai/glm-5.3-flash").capabilities)
-        // An id no rule names claims no e2ee until the catalogue says own fleet (iOS 9862a35, audit gardener #7), but its
-        // send still goes through the attested gate, never plain without asking (iOS cdcae74b, pm's option A, 2026-10-31).
+        // An id no rule names claims no e2ee until the catalogue says own fleet (iOS, audit gardener #7), but its
+        // send still goes through the attested gate, never plain without asking (iOS, pm's option A, 2026-10-31).
         val unlisted = p("near.ai", "https://cloud-api.near.ai/v1", "test")
         assertFalse(unlisted.claimsEndToEndEncryption)
         assertTrue(ProviderCapability.ATTESTATION in unlisted.capabilities)

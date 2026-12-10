@@ -1,13 +1,14 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift @ e9e2e747 (design review: the expert bound node takes TrustVerdict.sealedStatus)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift @ 37de10d9 (1.1.1 audit A9: the ladder step 'sealed to <model>'s enclave key')
-// ports: teemoon/Views/Chat/TrustLadder.swift @ v1.0.4 (ChainNode, TrustRung), teemoon/Views/Chat/TrustLadderView+Hero.swift @ v1.0.4
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; design review: the expert bound node takes TrustVerdict.sealedStatus)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A9: the ladder step 'sealed to <model>'s enclave key')
+// ports: teemoon/Views/Chat/TrustLadder.swift (iOS v1.2.0; ChainNode, TrustRung), teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0)
 //        (everydayChain, expertChain, dimDownstream, metaLine) — the ladder's chain as data, pure over the session's record.
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift @ a6f11ac7 (1.1.1 audit A7: the bound node reads summary.listedEnclaves); TrustLadder.swift, TrustLadderView+Hero.swift @ 5b56b7b4 (key-custody copy: KeyCustodyCopy.kt)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A7: the bound node reads summary.listedEnclaves); TrustLadder.swift, TrustLadderView+Hero.swift (iOS v1.2.0; key-custody copy: KeyCustodyCopy.kt)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord
 import ai.teemoon.confidential.AttestationState
 import ai.teemoon.confidential.AttestationSummary
+import ai.teemoon.confidential.E2EEVersionCopy
 import ai.teemoon.confidential.KeyCustodyCopy
 import ai.teemoon.confidential.ModelArtifact
 import ai.teemoon.confidential.RunLink
@@ -61,7 +62,7 @@ object TrustChain {
      */
     fun expert(
         attestation: AttestationRecord?, state: AttestationState, summary: AttestationSummary, artifact: ModelArtifact?,
-        modelName: String, deviceBoundary: String = "your phone", deviceSubject: String = "your phone",
+        modelName: String, deviceBoundary: String = "your phone", deviceSubject: String = "your phone", sealedVersion: String? = null,
     ): List<ChainNode> {
         val verifying = state == AttestationState.VERIFYING
         val nodes = ArrayList<ChainNode>()
@@ -71,7 +72,8 @@ object TrustChain {
             val hex = key.toHex()
             // the seal is not proven until DCAP and NVIDIA answer (trust-pending-state Q4, iOS hardwareChecksPending)
             nodes += ChainNode("target", if (summary.hardwareChecksPending) ChainNode.Status.PENDING else ChainNode.Status.OK, "encryption target · Ed25519 public key",
-                "your device seals this chat to $modelName's public key before it ever leaves $deviceBoundary.",
+                "your device seals this chat to $modelName's public key before it ever leaves $deviceBoundary." +
+                    (E2EEVersionCopy.expertLine(sealedVersion)?.let { "\n$it" } ?: ""),
                 value = "ed25519:${hex.take(12)}…", copyValue = hex,
                 everydayTitle = "$deviceSubject locks this chat to $modelName", everydayDetail = "before anything leaves your device, it's sealed to $modelName's enclave key.")
         } else {

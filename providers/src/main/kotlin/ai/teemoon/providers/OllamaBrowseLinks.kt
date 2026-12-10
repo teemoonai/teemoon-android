@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e "Into a provider's models" @ 7c141b4a (the pull sheet's links)
+// spec: teemoon-ios docs/IMAGES.md §4e "Into a provider's models" (iOS v1.2.0; the pull sheet's links)
 package ai.teemoon.providers
 
 /**

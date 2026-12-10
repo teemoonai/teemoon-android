@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LocalModelDownloadSession.swift @ v1.0.4 (the RESUME behaviour only —
+// ports: teemoon/Providers/LocalModelDownloadSession.swift (iOS v1.2.0; the RESUME behaviour only —
 //        iOS gets it from a background URLSession and opaque resume data, which has no Android
 //        equivalent; here it is a ranged request against the .part file. See docs/ANDROID_NATIVE.md.)
 package ai.teemoon.providers

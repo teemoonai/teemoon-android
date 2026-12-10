@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelBrowserQueryTests.swift @ v1.0.6 (all 13)
+// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS v1.2.0; all 13)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -81,7 +81,7 @@ class ModelBrowserQueryTest {
             model("third/one", "V", "$2.00/$4.00"),
             model("new/one", "V", "$1.50/$3.00"))
         val grouped = listing(models, ModelBrowserQuery(), tiered = true)
-        // A tier the catalogue has not confirmed is listed under its own header, never dropped (iOS 94488f2).
+        // A tier the catalogue has not confirmed is listed under its own header, never dropped (iOS).
         assertEquals(listOf("TEE_OWN", "TEE_THIRD_PARTY", "UNKNOWN", "PROXIED"), grouped.sections.map { it.id })
         assertEquals("not yet confirmed", grouped.sections.first { it.id == "UNKNOWN" }.header)
         assertEquals("every model is listed", models.size, grouped.sections.sumOf { it.rows.size })

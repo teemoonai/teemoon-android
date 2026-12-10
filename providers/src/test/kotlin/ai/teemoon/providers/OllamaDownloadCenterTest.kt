@@ -1,4 +1,4 @@
-// ports: teemoonTests/OllamaShortlistTests.swift @ v1.0.1 (the "Ollama pull failures" suite: the three classifier
+// ports: teemoonTests/OllamaShortlistTests.swift (iOS v1.2.0; the "Ollama pull failures" suite: the three classifier
 //        tests; the two refProblem tests there are OllamaAdapterTest's). The resilient loop has no iOS unit tests
 //        — the loop tests below are android-only, over the injected pull seam.
 package ai.teemoon.providers

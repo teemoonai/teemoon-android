@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/XChaChaPoly.swift @ v1.0.1
+// ports: teemoon/Confidential/XChaChaPoly.swift (iOS v1.2.0)
 //
 // XChaCha20-Poly1305 AEAD. XChaCha20 = HChaCha20 subkey derivation (pure
 // Kotlin, below) + ChaCha20-Poly1305 for the actual AEAD, so all

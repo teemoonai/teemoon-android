@@ -1,13 +1,14 @@
-// ports: teemoon/Providers/ProviderStore+Healing.swift @ v1.0.4 (healAutoLabels, generatedLabelPlace,
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; healAutoLabels, generatedLabelPlace,
 //        isGeneratedLabel, looksLikeAModelRef, fuzzyModelKey, healSelfHostedKeyFlags, mergeDuplicateEndpoints,
-//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift @ v1.0.4 (machineIdentity,
+//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS v1.2.0; machineIdentity,
 //        unequipping). Pure functions over the provider list; the app's store applies the results and owns the log.
-// ports: teemoon/Providers/ProviderStore+Healing.swift @ v1.0.4 (isGeneratedLabel's catalogue words: the saved live list)
-// ports: teemoon/Providers/ProviderStore+Healing.swift @ v1.0.4 (healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
-// ports: teemoon/Providers/ProviderStore+Healing.swift @ v1.0.4 (nearAIProvider: the active near.ai setup first)
-// ports: teemoon/Providers/ProviderStore.swift @ v1.0.4 (addProvider: the fold, the on-device exemption, the union)
-// ports: teemoon/Providers/ProviderStore+Healing.swift @ ffcfc00 (fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
-// ports: teemoon/Providers/ProviderStore+Healing.swift @ 5d2fb66 (FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; isGeneratedLabel's catalogue words: the saved live list)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; nearAIProvider: the active near.ai setup first)
+// ports: teemoon/Providers/ProviderStore.swift (iOS v1.2.0; addProvider: the fold, the on-device exemption, the union)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
 package ai.teemoon.providers
 
 import java.net.URI
@@ -66,7 +67,7 @@ object ProviderHealing {
     }
 
     fun generatedLabelPlace(provider: Provider): String? {
-        if (provider.isSelfHosted) provider.openAIBaseUrl?.let { runCatching { URI(it).host }.getOrNull() }?.let { return HostLabel.friendly(it).lowercase() }
+        if (provider.isSelfHosted) Provider.parsedHost(provider.openAIBaseUrl)?.let { return HostLabel.friendly(it).lowercase() }
         return Provider.presets.firstOrNull { ProviderAccounts.endpointKey(it.endpoint) == ProviderAccounts.endpointKey(provider.endpoint) }?.name?.lowercase()
     }
 
@@ -196,29 +197,72 @@ object ProviderHealing {
     }
 
     /**
+     * A near.ai model that left, and the one its setups move to (iOS NearAIRetirement, 586c764e). Only REVIEWED pairs: the gateway answering for
+     * an old id with a new one is not a review, and a guess moves someone to a model they never chose.
+     */
+    data class NearAIRetirement(val retired: String, val successor: String, val retiredName: String, val successorName: String)
+
+    val nearAIRetirements: List<NearAIRetirement> = listOf(
+        // Gone from /v1/models 2026-12-04; its dsv4-flash host no longer answers TLS.
+        NearAIRetirement(retired = "deepseek-ai/DeepSeek-V4-Flash", successor = "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+            retiredName = "deepseek v4 flash", successorName = "deepseek v4.1 flash 1017"),
+    )
+
+    /**
      * near.ai retires models; a saved setup keeps pointing at one and every
      * send through it is refused (GLM-5.2, 2026-09-11: every 1.0.3 iOS user's
      * setup, after a 15 s wait, and nothing moved it). Given the ids near.ai
-     * serves right now, move such a setup — and prune its equipped list — to
-     * the preset's default, or the first served model if the default is gone
-     * too. Returns the whole list and the setups it moved; an empty [served]
-     * list moves nothing.
+     * serves right now, move such a setup to its reviewed successor when that
+     * is served, else to the preset's default, or the first served model if the
+     * default is gone too; prune its equipped list; and say each move once
+     * through the notice (iOS: the default heal is no longer silent).
+     * [names] are the names the browser showed (lowercased by the notice).
+     * Returns the whole list, the setups it moved and the notices; an empty
+     * [served] list moves nothing.
      */
-    fun healRetiredNearAIModels(providers: List<Provider>, served: List<String>): Pair<List<Provider>, List<Provider>> {
-        val first = served.firstOrNull() ?: return providers to emptyList()
+    fun healRetiredNearAIModels(providers: List<Provider>, served: List<String>, names: Map<String, String> = emptyMap()): NearAIHeal {
+        val first = served.firstOrNull() ?: return NearAIHeal(providers, emptyList(), emptyList())
         val servedSet = served.map { it.lowercase() }.toSet()
         val fallback = if (Provider.nearAI.model.lowercase() in servedSet) Provider.nearAI.model else first
-        val moved = ArrayList<Provider>()
+        fun name(id: String): String =
+            (names[id.lowercase()] ?: ModelCatalog.productName(ModelCatalog.displayName(id), vendor = ModelCatalog.vendorLabel(id))).lowercase()
+        fun reviewed(id: String) = nearAIRetirements.firstOrNull { it.retired.lowercase() == id.lowercase() && it.successor.lowercase() in servedSet }
+        val moved = ArrayList<Provider>(); val notices = ArrayList<String>()
+        val replaced = LinkedHashMap<String, String>()
         val healed = providers.map { p ->
             if (WhereProviderPresentation.liveCatalogSource(p) != EndpointModelCatalog.Source.NEAR_AI || p.model.isEmpty()) return@map p
-            val model = if (p.model.lowercase() in servedSet) p.model else fallback
-            val equipped = p.equippedModels?.let { list -> list.filter { it.lowercase() in servedSet }.ifEmpty { listOf(model) } }
+            var model = p.model
+            var notice: String? = null
+            if (p.model.lowercase() !in servedSet) {
+                val r = reviewed(p.model)
+                model = r?.successor ?: fallback
+                replaced[p.model] = model
+                notice = retirementNotice(r?.retiredName ?: name(p.model), r?.successorName ?: name(model), place = "near.ai")
+            }
+            val equipped = p.equippedModels?.let { list ->
+                val kept = list.map { id -> reviewed(id)?.successor?.also { replaced[id] = it } ?: id }.filter { it.lowercase() in servedSet }.distinctBy { it.lowercase() }
+                kept.ifEmpty { listOf(model) }
+            }
             val h = p.copy(equippedModels = equipped).withModel(model)
-            if (h != p) moved += h
+            if (h == p) return@map p
+            moved += h
+            if (notice != null && notice !in notices) notices += notice
             h
         }
-        return healed to moved
+        return NearAIHeal(healed, moved, notices, replaced)
     }
+
+    /**
+     * The whole list, the setups the heal moved, and the retirement notices to say (one per distinct move; iOS says each once).
+     * [replaced]: each retired id the heal moved a setup off, and the id it now uses — what the caller carries the
+     * "was sent sealed" mark across (`SealedModels.carry`), so the downgrade ask still fires if the replacement runs outside
+     * near.ai's enclaves (audit 1.2.0 whole-cut LOW, 2026-12-09).
+     */
+    data class NearAIHeal(val providers: List<Provider>, val moved: List<Provider>, val notices: List<String>, val replaced: Map<String, String> = emptyMap())
+
+    /** The approved retirement wording (iOS retirementNotice). Do not reword without the maintainer's go: it is user-visible copy. */
+    fun retirementNotice(retiredName: String, successorName: String, place: String): String =
+        "$retiredName is no longer on $place, so your $place setup now uses $successorName."
 
     fun noteMerge(count: Int, reason: String): String {
         val subject = if (count == 1) "one duplicate setup" else "$count duplicate setups"
@@ -236,21 +280,21 @@ object ProviderHealing {
         val successorName: String,
         /** The retired id's last shipped price, said in the notice so a dearer successor is never a silent change. Empty where no price is shown. */
         val retiredPrice: String,
-        /** Whose setups move (iOS ffcfc00: the table names its provider, so NVIDIA's retirement rides the same heal). */
+        /** Whose setups move (iOS: the table names its provider, so NVIDIA's retirement rides the same heal). */
         val source: EndpointModelCatalog.Source = EndpointModelCatalog.Source.FIREWORKS,
         val place: String = "fireworks",
     ) {
         val notice: String
-            get() = if (retiredPrice.isEmpty()) "$retiredName is no longer on $place, so your $place setup now uses $successorName."
+            get() = if (retiredPrice.isEmpty()) retirementNotice(retiredName, successorName, place)
                 else "$retiredName is no longer on $place, so your $place setup now uses $successorName " +
                     "(${FireworksAdapter.fireworksPrices[successor].orEmpty()} per 1M tokens, was $retiredPrice)."
     }
 
-    /** kimi-k2p6 left serverless 2026-10-15 while it was the shipped default (iOS 5d2fb66; the user chose "switch and tell"). */
+    /** kimi-k2p6 left serverless 2026-10-15 while it was the shipped default (iOS; the user chose "switch and tell"). */
     val fireworksRetirements: List<FireworksRetirement> = listOf(
         FireworksRetirement(retired = "accounts/fireworks/models/kimi-k2p6", successor = "accounts/fireworks/models/kimi-k3",
             retiredName = "kimi k2.6", successorName = "kimi k3", retiredPrice = "$0.95/$4.00"),
-        // 404 on NVIDIA since 2026-10 (the maintainer picked lightning, 2026-10-22; iOS ffcfc00).
+        // 404 on NVIDIA since 2026-10 (the maintainer picked lightning, 2026-10-22; iOS).
         FireworksRetirement(retired = "nvidia/nemotron-3-super-120b-a12b", successor = "nvidia/nemotron-3.5-lightning-30b-a3b",
             retiredName = "nemotron 3 super", successorName = "nemotron 3.5 lightning", retiredPrice = "",
             source = EndpointModelCatalog.Source.NVIDIA, place = "nvidia"),
@@ -269,7 +313,7 @@ object ProviderHealing {
         for (r in fireworksRetirements) {
             var touched = false
             list = list.map { p ->
-                val host = p.openAIBaseUrl?.let { runCatching { URI(it).host }.getOrNull() }
+                val host = Provider.parsedHost(p.openAIBaseUrl)
                 if (EndpointModelCatalog.Source.resolve(host) != r.source) return@map p
                 val equipped = p.equippedModels?.map { if (it == r.retired) r.successor else it }?.distinct()
                 val healed = (if (p.model == r.retired) p.withModel(r.successor) else p).copy(equippedModels = equipped)

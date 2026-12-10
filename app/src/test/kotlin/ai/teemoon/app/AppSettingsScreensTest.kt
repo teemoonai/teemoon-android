@@ -10,6 +10,7 @@ import ai.teemoon.inference.BraveWebSearchTool
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,6 +39,13 @@ class AppSettingsScreensTest {
         for (d in CREDITS) { assertTrue(d.url.startsWith("https://")); assertTrue(d.license.isNotEmpty()); assertTrue(d.role == d.role.lowercase()) }
         assertTrue(CREDITS.any { it.name.contains("dcap-qvl") }); assertTrue(CREDITS.any { it.name.contains("secp256k1") })
     }
+    /**
+     * 1.1.1 audit B16: credits list what the app redistributes. Coil is in the version catalog but no module depends on
+     * it, so it is not on the release runtime classpath and not in the APK.
+     */
+    @Test fun creditsDoNotListCoilWhichIsNotShipped() {
+        assertFalse(CREDITS.any { it.name.contains("Coil", ignoreCase = true) || it.url.contains("coil-kt") })
+    }
     @Test fun deleteAllChatsClearsTheStoreAndTheIndex() = runTest {
         // The repository seam: a fake DAO records the sweep; the search service is told after.
         var swept = 0
@@ -57,16 +65,22 @@ class AppSettingsScreensTest {
             override suspend fun deleteMessages(ids: List<String>) {}
             override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int = 0
             override suspend fun setTimestamp(id: String, timestamp: Long) {}
+            override suspend fun setSealed(id: String, sealed: Boolean) {}
             override suspend fun indexableMessageIds() = emptyList<String>()
             override suspend fun messagesByIds(ids: List<String>) = emptyList<MessageEntity>()
             override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
+            override fun observeFirstUserTexts() = flowOf(emptyList<ai.teemoon.chat.ThreadFirstUser>())
             override suspend fun threadIdsWithContent(needle: String) = emptyList<String>()
+            override suspend fun threadIdsSealedBetween(fromMs: Long, untilMs: Long) = emptyList<String>()
             override suspend fun threadExists(id: String) = false
             override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {}
             override suspend fun attachmentsFor(messageIds: List<String>) = emptyList<ai.teemoon.chat.AttachmentEntity>()
             override fun observeAttachments(threadId: String) = kotlinx.coroutines.flow.flowOf(emptyList<ai.teemoon.chat.AttachmentEntity>())
             override suspend fun attachmentPaths() = emptyList<String>()
             override suspend fun setTitleIfNone(id: String, title: String) {}
+            override suspend fun thread(id: String): ai.teemoon.chat.ThreadEntity? = null
+            override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int = 0
+            override suspend fun rename(id: String, title: String?): Int = 0
             override suspend fun insertThread(thread: ThreadEntity) {}
             override suspend fun insertMessages(messages: List<MessageEntity>) {}
         }

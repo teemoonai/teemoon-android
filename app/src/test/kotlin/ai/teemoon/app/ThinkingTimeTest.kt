@@ -51,12 +51,18 @@ class ThinkingTimeTest {
         override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids } }
         override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
         override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
+        override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
         override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
+        override fun observeFirstUserTexts() = flowOf(emptyList<ai.teemoon.chat.ThreadFirstUser>())
         override suspend fun threadIdsWithContent(needle: String) = emptyList<String>()
+        override suspend fun threadIdsSealedBetween(fromMs: Long, untilMs: Long) = emptyList<String>()
         override suspend fun indexableMessageIds() = emptyList<String>()
         override suspend fun messagesByIds(ids: List<String>) = messages.filter { it.id in ids }
         override suspend fun startThread(thread: ThreadEntity, first: MessageEntity) {}
         override suspend fun setTitleIfNone(id: String, title: String) {}
+        override suspend fun thread(id: String): ai.teemoon.chat.ThreadEntity? = null
+        override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int = 0
+        override suspend fun rename(id: String, title: String?): Int = 0
         override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {}
         override suspend fun attachmentsFor(messageIds: List<String>) = emptyList<ai.teemoon.chat.AttachmentEntity>()
         override fun observeAttachments(threadId: String) = kotlinx.coroutines.flow.flowOf(emptyList<ai.teemoon.chat.AttachmentEntity>())
@@ -87,7 +93,7 @@ class ThinkingTimeTest {
 
     @Test fun theThinkingTimeIsStampedWhenTheAnswerBeginsAndKept() = runTest(dispatcher) {
         val dao = InMemoryChatDao()
-        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _ -> Reasoner() })
+        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> Reasoner() })
         vm!!.send("which is heavier?"); advanceUntilIdle()
         assertNull("still thinking: no figure yet (the row ticks from the turn clock)", seen[0])
         assertEquals("the answer began: 2 s of thinking", 2_000L, seen[1])
@@ -102,7 +108,7 @@ class ThinkingTimeTest {
                 onPartial("Hi"); clock += 4_000; onPartial("Hi there."); return TurnResult(content = "Hi there.")
             }
         }
-        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _ -> plain })
+        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> plain })
         vm!!.send("hello"); advanceUntilIdle()
         assertEquals(4_000L, vm!!.state.value.messages.last().generatingTimeMs)
     }

@@ -1,5 +1,6 @@
-// ports: teemoonTests/ChatFadeBandTests.swift @ v1.0.1 — all 15 tests (the retired "band must land on the chrome" is a
-//        comment there and here: the requirement was aimed at the wrong object; the inset's own background covers the chrome)
+// ports: teemoonTests/ChatFadeBandTests.swift (iOS v1.2.0; composer edge v2, the maintainer's pick B 2026-12-03; tests 2868c112) — the 15 tests of
+//        81107be that stand, plus the iOS edge-v2 set (the retired "band must land on the chrome" is a comment there and here:
+//        the requirement was aimed at the wrong object; the inset's own background covers the chrome)
 package ai.teemoon.app
 
 import kotlin.math.abs
@@ -100,50 +101,91 @@ class ChatFadeBandTest {
     @Test fun topOverlayIsTheMeasuredTitle_notStatusPlusAConstant() {
         val chrome = ChatChrome(bottom = band)
         assertEquals(118.0, chrome.topChromeHeight(118.0))
-        assertEquals(118.0 + ChatGlassFade.TOP_APPROACH, chrome.topOverlayHeight(118.0))
-        assertEquals(96.0 + ChatGlassFade.TOP_APPROACH, chrome.topOverlayHeight(96.0))
+        assertEquals(118.0 - ChatGlassFade.TOP_LIFT + ChatGlassFade.TOP_APPROACH, chrome.topOverlayHeight(118.0))
+        assertEquals(96.0 - ChatGlassFade.TOP_LIFT + ChatGlassFade.TOP_APPROACH, chrome.topOverlayHeight(96.0))
         assertEquals(0.0, chrome.topOverlayHeight(0.0)); assertEquals(0.0, chrome.topOverlayHeight(0.4))
     }
 
     @Test fun theTallerOfHostAndMeasuredTitleIsTheOverlay() {
         val chrome = ChatChrome(topInset = 130.0, bottom = band)
         assertEquals(130.0, chrome.topChromeHeight(96.0))
-        assertEquals(140.0 + ChatGlassFade.TOP_APPROACH, chrome.topOverlayHeight(140.0))
+        assertEquals(140.0 - ChatGlassFade.TOP_LIFT + ChatGlassFade.TOP_APPROACH, chrome.topOverlayHeight(140.0))
+    }
+
+    /** The maintainer's pick B (2026-12-03): behind the title bar the transcript is blurred under the ground at 0.8; the blur ends in the run-out just under the bar, so the text below the title is sharp. */
+    @Test fun theTopBlursBehindTheTitleOnly() {
+        val stops = ChatGlassFade.topStops(106.0)
+        val held = (106 - ChatGlassFade.TOP_LIFT) / (106 - ChatGlassFade.TOP_LIFT + ChatGlassFade.TOP_APPROACH)
+        assertTrue(stops.filter { it.location <= held + 0.0001 }.all { it.blur == 1.0 })
+        assertEquals(ChatGlassFade.TOP_DIM, stops.first().dim)
+        assertTrue(stops.last().location == 1.0 && stops.last().dim == 0.0 && stops.last().blur == 0.0)
+    }
+
+    /** The run-out starts 6 pt above the bar's measured bottom and runs 10 pt (the maintainer 2026-11-14: text clears the buttons, no wide strip under the bar). */
+    @Test fun textClearsTheButtons() {
+        assertEquals(6.0, ChatGlassFade.TOP_LIFT); assertEquals(10.0, ChatGlassFade.TOP_APPROACH)
+        assertEquals(110.0, ChatChrome(topInset = 0.0, bottom = band).topOverlayHeight(106.0))
     }
 
     /**
-     * The dim RUNS OUT BELOW THE TITLE, it does not stop on its edge.
-     *
-     * This reverses the earlier rule that the first body line under the header is full brightness. That was fine while
-     * whatever sat there was arbitrary; the anchor now parks the prompt at `U.minY - topFade`, so there is always body
-     * text on that boundary and it read as the previous reply colliding with the header (measured 147/255 at the
-     * title's edge on the capture fixture).
-     *
-     * The two bounds below are the ones that stay: never an opaque shelf, never a hard edge. Both were tried on device
-     * and reverted.
+     * The maintainer 2026-12-04 (via pm, "show chat text between the composer bottom margin and the screen bottom"): the band starts at the
+     * panel's top, with no blur and no ground until the panel covers it; from the panel's bottom down the text is blurred, never
+     * dimmed or filled. The blur starts at the panel's middle, its ramp hidden under the panel. Since 2026-12-05 (the maintainer via pm, "Match"
+     * Claude iOS's faint strip) the margin's blur is 6-8 dp and the ground washes it, rising with the blur weight (no tint but the ground).
      */
-    @Test fun theGlassTopFadeRunsOutBelowTheTitle_notOnItsEdge() {
-        // A run-out, not a body-line band: 64pt was rejected for that.
-        assertTrue(ChatGlassFade.TOP_APPROACH > 16); assertTrue(ChatGlassFade.TOP_APPROACH < 40)
-        val stops = ChatGlassFade.topStops(118.0)
-        assertTrue(stops.first().dim < 0.85); assertTrue(stops.first().blur > 0.5)   // never the opaque shelf
-        assertEquals(0.0, stops.last().dim); assertEquals(0.0, stops.last().blur)   // never a hard edge
-        assertTrue(stops.all { it.dim < 1 })
-        // Still substantially dimmed where the title ends — this is the assertion that changed, and the whole point of the change.
-        val titleEnd = stops.first { abs(it.location - 118 / (118 + ChatGlassFade.TOP_APPROACH)) < 0.02 }
-        assertTrue(titleEnd.dim > 0.3); assertTrue(titleEnd.dim < 0.6)
-        // The peak sits under the title, and every stop after it falls.
-        val dims = stops.map { it.dim }
-        assertEquals(dims.max(), dims[1]); assertTrue(dims[1] > dims[2] && dims[2] > dims[3]); assertTrue(dims.dropLast(1).all { it > 0 })
+    @Test fun nothingAboveThePanel_blurOnlyBelowIt() {
+        val stops = ChatGlassFade.bottomStops(band.ramp, band.hidden, 34.0)
+        assertEquals(band.total, band.overlayHeight())
+        assertEquals(band.total + 34, band.overlayHeight(34.0))
+        val h = band.ramp + band.hidden + 34
+        assertEquals(ChatGlassFade.Stop(0.0, 0.0, 0.0), stops.first())
+        assertTrue(stops.filter { it.location <= 0.5 * band.ramp / h + 0.0001 }.all { it.blur == 0.0 })
+        assertTrue(stops.filter { it.location >= band.ramp / h - 0.0001 }.all { it.blur == 1.0 })
+        val wash = stops.last().dim
+        assertTrue(wash > 0.5 && wash < 1.0)
+        assertTrue(stops.all { abs(it.dim - it.blur * wash) < 1e-9 })
+        assertTrue(ChatGlassFade.MARGIN_BLUR_RADIUS in 6.0..8.0)
+        assertEquals(12.0, ChatGlassFade.BOTTOM_BLUR_RAMP)
+        assertEquals(44.0, ChatGlassFade.PANEL_RAMP)
     }
 
-    /** The fade starts above the chip so the last line dissolves into the glass; from the chip down the dim is high. */
-    @Test fun theGlassBottomFadeStartsAboveTheChip_andDoesNotEatTheAnswer() {
-        assertTrue(ChatGlassFade.BOTTOM_APPROACH > 0)
-        val stops = ChatGlassFade.bottomStops(band.ramp, band.hidden, 34.0)
-        assertEquals(0.0, stops.first().dim); assertEquals(0.0, stops.first().blur)
-        assertTrue(stops.last().dim > 0.9); assertTrue(stops.last().dim < 1)
-        assertEquals(ChatGlassFade.BOTTOM_APPROACH + band.total, band.overlayHeight())
-        assertNotNull(stops.firstOrNull { it.location > 0.2 && it.dim > 0.8 }, "dim must jump once the overlay reaches the chip")
+    /**
+     * Android's own SOLID mode (API 29-30; pm 2026-12-04): sharp to the panel's top, the ground whole across the panel's rows,
+     * and in the margin under the panel it eases to the strip's faint read (the maintainer via pm 2026-12-05, "Match": at most 0.12 of the text's
+     * contrast, as the blurred strip), so the text shows faint, not hidden. Was half (pm 2026-12-04).
+     */
+    @Test fun solidMarginShowsTheTextFaint() {
+        val h = 100.0; val margin = 8.0
+        val stops = ChatGlassFade.solidBottomStops(h, margin)
+        val dim = ChatGlassFade.SOLID_MARGIN_DIM
+        org.junit.Assert.assertTrue("the solid margin leaves ${1 - dim} of the text", 1 - dim <= 0.12 && 1 - dim >= 0.04)
+        assertTrue(stops.all { it.blur == 0.0 })
+        assertEquals(1.0, stops.first().dim)
+        assertEquals(dim, stops.last().dim)
+        val panelBottom = (h - margin) / h
+        assertTrue(stops.filter { it.location >= panelBottom - 1e-9 }.all { it.dim == dim })
+        assertTrue(stops.filter { it.location <= (h - margin - ChatGlassFade.BOTTOM_BLUR_RAMP) / h + 1e-9 }.all { it.dim == 1.0 })
+    }
+
+    /** Reduce Transparency: no blur anywhere; the ground is solid from the panel's top down and behind the title. */
+    @Test fun reduceTransparencyIsSolid() {
+        val bottom = ChatGlassFade.bottomStops(band.ramp, band.hidden, 34.0, reduceTransparency = true)
+        assertTrue(bottom.all { it.blur == 0.0 })
+        assertTrue(bottom.all { it.dim == 1.0 })   // from the panel's top down (iOS: the 12 pt ramp above it went with the band)
+        val top = ChatGlassFade.topStops(106.0, reduceTransparency = true)
+        assertTrue(top.all { it.blur == 0.0 })
+        assertTrue(top.dropLast(1).all { it.dim == 1.0 })
+    }
+
+    /** The panel is a tinted surface over its glass (the maintainer 2026-11-14: "85 is fine"), between Claude iOS's opaque composer and Grok's clear glass. */
+    @Test fun thePanelFillIs85Percent() { assertEquals(0.85, ChatGlassFade.PANEL_FILL) }
+
+    /** The composer panel's corner radius (docs/COMPOSER_PANEL.md spacing table). */
+    @Test fun thePanelCornerRadiusIs30() { assertEquals(30.0, ChatGlassFade.PANEL_CORNER_RADIUS) }
+
+    /** The fade reserves the home indicator only where it lies inside the view: with the keyboard up the view ends at the keyboard. */
+    @Test fun theHomeIndicatorCountsOnlyInsideTheView() {
+        assertEquals(34.0, ChatGlassFade.homeIndicatorInView(34.0, 0.0)); assertEquals(0.0, ChatGlassFade.homeIndicatorInView(34.0, 336.0))
+        assertEquals(24.0, ChatGlassFade.homeIndicatorInView(34.0, 10.0)); assertEquals(0.0, ChatGlassFade.homeIndicatorInView(0.0, 0.0))
     }
 }

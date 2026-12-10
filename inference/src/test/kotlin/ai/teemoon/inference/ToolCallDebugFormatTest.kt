@@ -1,4 +1,4 @@
-// ports: teemoonTests/ToolCallDebugRowFormatTests.swift @ v1.0.1, teemoonTests/ToolCallDisplayTruncationTests.swift @ v1.0.1
+// ports: teemoonTests/ToolCallDebugRowFormatTests.swift (iOS v1.2.0), teemoonTests/ToolCallDisplayTruncationTests.swift (iOS v1.2.0)
 package ai.teemoon.inference
 
 import ai.teemoon.inference.ToolCallDebugFormat.toolCallSignature
@@ -77,7 +77,7 @@ class ApiErrorMessageTest {
         assertEquals("x server error (http 503). the service may be down for a moment.", LlmError.apiErrorMessage("<html>", 503, "x"))
     }
 
-    // LLMErrorTests @ v1.0.6 — the problem-details body.
+    // LLMErrorTests (iOS v1.2.0) — the problem-details body.
 
     /** NVIDIA lists models its chat endpoint no longer serves; the 404 is the model, not the URL — and the ids stay out. */
     @Test fun nvidiaUnservedModel404NamesTheModelNotTheURL() {

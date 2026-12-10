@@ -1,11 +1,11 @@
-// ports: teemoon/Inference/ReasoningEffort.swift @ 5f015a9 (ReasoningControl.classifyIfNeeded, the launch's probed answers)
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.2.0; ReasoningControl.classifyIfNeeded, the launch's probed answers)
 package ai.teemoon.providers
 
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The first send to an unclassified self-hosted server asks once whether it is Ollama (the maintainer, 1.0.6 build 58:
- * "Include"; iOS 5f015a9). A server added before 1.0.6, or never opened in Where, had no stored kind, so it got no
+ * "Include"; iOS). A server added before 1.0.6, or never opened in Where, had no stored kind, so it got no
  * reasoning effort and no Think Harder (ReasoningControl reads the kind; found by the 3917.8 keep-reply gate). Before
  * the first send, a self-hosted server with no kind is asked GET /api/version (2 s). Yes is recorded like the Where
  * probe, and counted for the launch where the store keeps nothing; no is remembered for the launch. Cloud hosts are

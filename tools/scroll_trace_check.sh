@@ -5,6 +5,12 @@
 #   tools/scroll_trace_check.sh [outdir]
 set -u
 A=${ADB:-adb}; OUT=${1:-/tmp/teemoon-scrolltrace}; PKG=ai.teemoon; mkdir -p "$OUT"; status=0
+# The phone's settings (tools/phone_settings.sh): saved to a host file before the run, put back on every exit, end-checked.
+source "$(dirname "$0")/phone_settings.sh"
+ps_begin || exit $?
+finish() { local s=$?; trap '' INT TERM HUP; ps_end || exit 4; exit $s; }
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
 ./gradlew -q :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ai.teemoon.app.FollowContractTest#streamingAtTheEndOfALongThreadStaysPinnedToTheBottom -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true >/dev/null 2>&1 || echo "pinned driver reported a failure; judging the trace anyway"
 $A shell "run-as $PKG cat files/scrolltrace.log" > "$OUT/pinned.log"; echo "-- pinned ($(wc -l < "$OUT/pinned.log" | tr -d ' ') lines)"
 python3 tools/check_scroll_trace.py "$OUT/pinned.log" || status=1

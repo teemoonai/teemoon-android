@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.4 (the BraveAnswersFormatTests suite only)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the BraveAnswersFormatTests suite only)
 package ai.teemoon.inference
 
 import org.junit.Assert.assertEquals

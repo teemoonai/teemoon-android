@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/ModelBrowserQuery.swift @ v1.0.4
+// ports: teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 /**
@@ -111,7 +111,7 @@ data class ModelBrowserListing(
                 // seal, then what near.ai attests elsewhere, then what the
                 // catalogue has not yet tiered, then plain proxies. The tag is
                 // left off the rows because the header above says it. One order
-                // with ordered(), so no tier can match no section (iOS 94488f2).
+                // with ordered(), so no tier can match no section (iOS).
                 tiered -> NearAIModelCatalog.Confidentiality.displayOrder.mapNotNull { want ->
                     val rows = ordered.filter { tierOf(it) == want }
                     if (rows.isEmpty()) null

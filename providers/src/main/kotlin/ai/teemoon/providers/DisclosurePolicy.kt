@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/DisclosurePolicy.swift @ 868edec6 — the time slice (docs/DISCLOSURE.md; the maintainer 2026-11-12)
+// ports: teemoon/Confidential/DisclosurePolicy.swift (iOS v1.2.0) — the time slice (docs/DISCLOSURE.md; the maintainer 2026-11-12)
 package ai.teemoon.providers
 
 import java.time.Instant

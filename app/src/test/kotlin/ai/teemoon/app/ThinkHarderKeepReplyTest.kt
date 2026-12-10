@@ -1,4 +1,4 @@
-// ports: teemoonTests/ThinkHarderKeepReplyTests.swift @ 14b2974, over the view model and ChatRepository rather than
+// ports: teemoonTests/ThinkHarderKeepReplyTests.swift (iOS v1.1.1), over the view model and ChatRepository rather than
 //        SwiftData. + android-only: a stop after the new reply showed text (the partial goes, the old reply comes back),
 //        and the restored reply keeps its own generating time.
 //
@@ -81,12 +81,18 @@ class ThinkHarderKeepReplyTest {
         override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids } }
         override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
         override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
+        override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
         override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
+        override fun observeFirstUserTexts() = flowOf(emptyList<ai.teemoon.chat.ThreadFirstUser>())
         override suspend fun threadIdsWithContent(needle: String) = emptyList<String>()
+        override suspend fun threadIdsSealedBetween(fromMs: Long, untilMs: Long) = emptyList<String>()
         override suspend fun indexableMessageIds() = emptyList<String>()
         override suspend fun messagesByIds(ids: List<String>) = messages.filter { it.id in ids }
         override suspend fun startThread(thread: ThreadEntity, first: MessageEntity) {}
         override suspend fun setTitleIfNone(id: String, title: String) {}
+        override suspend fun thread(id: String): ai.teemoon.chat.ThreadEntity? = null
+        override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int = 0
+        override suspend fun rename(id: String, title: String?): Int = 0
         override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {}
         override suspend fun attachmentsFor(messageIds: List<String>) = emptyList<ai.teemoon.chat.AttachmentEntity>()
         override fun observeAttachments(threadId: String) = kotlinx.coroutines.flow.flowOf(emptyList<ai.teemoon.chat.AttachmentEntity>())
@@ -99,14 +105,14 @@ class ThinkHarderKeepReplyTest {
     private val askedAt = 1_770_000_000_000L
     private var clock = askedAt + 3_600_000
 
-    private inner class Rig(val transport: Transport) {
+    private inner class Rig(val transport: Transport, sealed: Boolean = false) {
         val dao = Dao()
         val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks },
-            systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _, _, _ -> transport })
+            systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> transport })
         init {
             dao.threads += ThreadEntity(id = "t", title = "why is the sky blue", timestamp = askedAt)
-            dao.messages += MessageEntity(id = "q", threadId = "t", role = "user", content = "why is the sky blue", timestamp = askedAt)
-            dao.messages += MessageEntity(id = "old", threadId = "t", role = "assistant", content = "OLD ANSWER", timestamp = askedAt + 5_000, generatingTimeMs = 5_000)
+            dao.messages += MessageEntity(id = "q", threadId = "t", role = "user", content = "why is the sky blue", timestamp = askedAt, isE2EE = sealed)
+            dao.messages += MessageEntity(id = "old", threadId = "t", role = "assistant", content = "OLD ANSWER", timestamp = askedAt + 5_000, generatingTimeMs = 5_000, isE2EE = sealed)
             vm.restore(dao.messages.toList())
         }
         fun thinkHarder() = vm.thinkHarder("old")
@@ -129,6 +135,29 @@ class ThinkHarderKeepReplyTest {
         val wire = rig.transport.sent.first().mapNotNull { it["content"] as? String }
         assertTrue("the model is never sent the reply it replaces", wire.none { it.contains("OLD ANSWER") })
         assertEquals("nor the question twice", 1, wire.count { it.startsWith("why is the sky blue") })
+    }
+
+    /**
+     * Audit 1.2.0 LOW (2026-12-09; iOS red 0242483f, fix 6f73984f): a Think Harder tapped after an incident's window, here to a place that
+     * doesn't seal, must not move the original sealed question out of the window, nor re-read its sealed flag. The exposure filter reads
+     * the stored timestamp and isE2EE, so the restamp took the chat off the "may have been exposed" list. A plain question is restamped as before.
+     */
+    @Test fun thinkHarderAfterTheIncidentWindowKeepsTheSealedQuestionInIt() = runTest(dispatcher) {
+        // the original send was sealed (near.ai, inside the window); the rig's place is now fireworks, which doesn't seal
+        val rig = Rig(Transport(Transport.Mode.ANSWER), sealed = true)
+        clock = askedAt + 30L * 86_400_000L   // a month later: well after the window closed
+        val incident = ai.teemoon.confidential.AuditIndex.Incident("closed", "summary", listOf(ai.teemoon.confidential.AuditIndex.Incident.Scope("provider", "nearai")),
+            ai.teemoon.confidential.AuditIndex.Incident.Window("2026-02-01", "2026-02-03"))
+        fun marked() = ai.teemoon.chat.IncidentExposure.exposure(ai.teemoon.chat.IncidentExposure.turns(rig.dao.messages.filter { it.threadId == "t" }), listOf(incident), clock).affected
+        assertTrue("the chat is marked before think harder", marked())
+        rig.thinkHarder(); advanceUntilIdle()
+        assertEquals(listOf("why is the sky blue", "NEW ANSWER"), rig.stored())
+        val q = rig.dao.messages.first { it.id == "q" }
+        assertEquals("the question keeps the time it was first sent", askedAt, q.timestamp)
+        assertTrue("the question keeps the original send's sealed flag", q.isE2EE)
+        assertTrue("the chat stays marked", marked())
+        val turns = ai.teemoon.chat.IncidentExposure.turns(rig.dao.messages.filter { it.threadId == "t" })
+        assertEquals(listOf(0, 1), ai.teemoon.chat.IncidentExposure.exposure(turns, listOf(incident), clock).marked)
     }
 
     @Test fun aFailureKeepsTheOldReply() = runTest(dispatcher) {
@@ -199,7 +228,7 @@ class ThinkHarderKeepReplyTest {
         // The next launch reads the store: the question has its answer, so nothing is left to resume.
         assertEquals(listOf("user", "assistant"), rig.dao.messages("t").map { it.role })
         val relaunched = ChatViewModel(repo = ChatRepository(rig.dao), threadId = "t", provider = { Provider.fireworks }, now = { clock },
-            makeTransport = { _, _, _, _, _, _ -> transport })
+            makeTransport = { _, _, _, _, _, _, _ -> transport })
         relaunched.restore(rig.dao.messages("t")); advanceUntilIdle()
         assertEquals(listOf("why is the sky blue", "OLD ANSWER"), relaunched.state.value.messages.map { it.text })
         assertEquals("asked once, and never again", 1, transport.sent.size)

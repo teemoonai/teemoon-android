@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatModels.swift @ v1.0.1 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS b2c2ea2)
+// ports: teemoon/Chat/ChatModels.swift (iOS v1.2.0), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
 package ai.teemoon.chat
 
 import androidx.room.ColumnInfo
@@ -12,6 +12,11 @@ data class ThreadEntity(
     @PrimaryKey val id: String,
     val title: String? = null,
     val timestamp: Long,
+    /**
+     * Where `title` came from (V4, iOS `Thread.titleSourceRaw`): `generated`, `manual` or `imported`
+     * ([ChatTitleSource.raw]). null with a title = written before V4, which reads as imported; null with no title = none.
+     */
+    val titleSource: String? = null,
 )
 
 @Entity(
@@ -109,3 +114,9 @@ data class AttachmentEntity(
 
 /** A list-row projection: the thread and its latest assistant reply. */
 data class ThreadPreview(val threadId: String, val content: String)
+
+/**
+ * What a row's title needs from the messages, in one query for every thread ([ChatDao.observeFirstUserTexts]): the first
+ * user message with text (null when the user sent none), and whether the user sent anything at all.
+ */
+data class ThreadFirstUser(val threadId: String, val content: String?, val sawUser: Boolean)

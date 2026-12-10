@@ -1,4 +1,5 @@
-// ports: teemoonTests/E2EETests.swift @ v1.0.1 (Hex → covered by Hex.kt's own contract; KATs → CryptoKitVectorsTest;
+// ports: teemoonTests/E2EETests.swift (iOS v1.2.0; v3: request fields open under their v3 AAD, version "3", X-No-Aliasing; the codec's
+//        decryptField is gone with the parser hook — replies are opened by E2EEReplyOpener, E2EEV3ConformanceTest) (Hex → covered by Hex.kt's own contract; KATs → CryptoKitVectorsTest;
 //        isE2EEActive propagation → GenerationReport, an :inference type). Randomness-is-the-property tests kept as Kotlin-self tests.
 package ai.teemoon.confidential
 
@@ -32,7 +33,8 @@ object E2EETestSupport {
     /** A model keypair: Ed25519 seed → its public key and its X25519 private half. */
     class Model { val seed = seed(); val edPub = ByteArray(32).also { Ed25519.generatePublicKey(seed, 0, it, 0) }; val xPriv = Ed25519ToX25519.privateKey(seed) }
     fun x25519Key() = seed().let { Ed25519ToX25519.privateKey(it) }
-    fun open(hex: String, priv: ByteArray) = String(E2EEEnvelope.open(hex.hexToBytes(), priv), Charsets.UTF_8)
+    /** [aad] is the request field's v3 AAD (`peer.requestAAD.field(label)`); empty opens a reply. */
+    fun open(hex: String, priv: ByteArray, aad: ByteArray = ByteArray(0)) = String(E2EEEnvelope.open(hex.hexToBytes(), priv, aad), Charsets.UTF_8)
     fun json(body: JsonObject) = Json.encodeToString(JsonObject.serializer(), body).toByteArray()
     fun parse(bytes: ByteArray) = Json.parseToJsonElement(String(bytes)).jsonObject
 }
@@ -92,7 +94,7 @@ class WireFormatTest {
 class E2EEPeerTest {
     @Test fun sessionEncryptDecrypt_roundTrip() {
         val m = E2EETestSupport.Model(); val session = E2EEPeer(m.edPub)
-        assertEquals("Hello from the client!", E2EETestSupport.open(session.encrypt("Hello from the client!"), m.xPriv))
+        assertEquals("Hello from the client!", E2EETestSupport.open(session.encrypt("Hello from the client!", E2EEFieldLabel.MESSAGES_CONTENT), m.xPriv, session.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT)))
     }
     @Test fun sessionDecrypt_modelResponse() {
         val session = E2EEPeer(E2EETestSupport.Model().edPub)
@@ -101,8 +103,8 @@ class E2EEPeerTest {
     }
     @Test fun headers_containRequiredFields() {
         val h = E2EEPeer(E2EETestSupport.Model().edPub).headers
-        assertEquals("ed25519", h["X-Signing-Algo"]); assertEquals("2", h["X-Encryption-Version"]); assertEquals(64, h["X-Client-Pub-Key"]!!.length); assertEquals(64, h["X-Model-Pub-Key"]!!.length)
-        assertEquals("true", h["X-Encrypt-All-Fields"])
+        assertEquals("ed25519", h["X-Signing-Algo"]); assertEquals("3", h["X-Encryption-Version"]); assertEquals(64, h["X-Client-Pub-Key"]!!.length); assertEquals(64, h["X-Model-Pub-Key"]!!.length)
+        assertEquals("true", h["X-Encrypt-All-Fields"]); assertEquals("true", h["X-No-Aliasing"])
     }
     @Test fun sessionStoresModelPubKeyHex_forVerification() {
         val m = E2EETestSupport.Model(); val session = E2EEPeer(m.edPub)
@@ -122,7 +124,7 @@ class RequestBodyEncryptionTest {
         assertEquals(2, msgs.size); assertEquals("system", msgs[0]["role"]!!.jsonPrimitive.content)
         val encSystem = msgs[0]["content"]!!.jsonPrimitive.content; val encUser = msgs[1]["content"]!!.jsonPrimitive.content
         assertNotEquals("You are helpful.", encSystem); assertNotEquals("What is 2+2?", encUser)
-        assertEquals("You are helpful.", E2EETestSupport.open(encSystem, m.xPriv)); assertEquals("What is 2+2?", E2EETestSupport.open(encUser, m.xPriv))
+        assertEquals("You are helpful.", E2EETestSupport.open(encSystem, m.xPriv, session.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT))); assertEquals("What is 2+2?", E2EETestSupport.open(encUser, m.xPriv, session.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT)))
     }
 
     /**
@@ -140,7 +142,7 @@ class RequestBodyEncryptionTest {
         val out = String(session.encryptRequestBody(E2EETestSupport.json(body)), Charsets.UTF_8)
         assertFalse("image parts went out unsealed: $out", out.contains("what is in this picture") || out.contains("base64") || out.contains("image_url"))
         val user = E2EETestSupport.parse(out.toByteArray())["messages"]!!.jsonArray[1].jsonObject
-        assertEquals(Json.parseToJsonElement(Json.encodeToString(JsonElement.serializer(), parts)), Json.parseToJsonElement(E2EETestSupport.open(user["content"]!!.jsonPrimitive.content, m.xPriv)))
+        assertEquals(Json.parseToJsonElement(Json.encodeToString(JsonElement.serializer(), parts)), Json.parseToJsonElement(E2EETestSupport.open(user["content"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT))))
     }
 
     /** Fail closed: a `content` that is neither a string nor an array of parts cannot be sealed, so nothing is sent. */
@@ -177,7 +179,7 @@ class RequestBodyEncryptionTest {
         assertEquals(4, msgs.size)
         assertNotEquals("You are helpful.", msgs[0]["content"]!!.jsonPrimitive.content)
         assertEquals("", msgs[2]["content"]!!.jsonPrimitive.content)   // assistant empty content stays empty
-        assertEquals("SOURCE weather.com | https://weather.com\nSunny, 72F", E2EETestSupport.open(msgs[3]["content"]!!.jsonPrimitive.content, m.xPriv))
+        assertEquals("SOURCE weather.com | https://weather.com\nSunny, 72F", E2EETestSupport.open(msgs[3]["content"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT)))
     }
 
     @Test fun encryptRequestBody_preservesStreamAndAllFields() {
@@ -198,14 +200,14 @@ class RequestBodyEncryptionTest {
         }
         val r = E2EETestSupport.parse(session.encryptRequestBody(E2EETestSupport.json(body)))
         val fn = r["messages"]!!.jsonArray[1].jsonObject["tool_calls"]!!.jsonArray[0].jsonObject["function"]!!.jsonObject
-        assertEquals("brave_search", E2EETestSupport.open(fn["name"]!!.jsonPrimitive.content, m.xPriv))
-        assertEquals("{\"query\":\"weather today\"}", E2EETestSupport.open(fn["arguments"]!!.jsonPrimitive.content, m.xPriv))
+        assertEquals("brave_search", E2EETestSupport.open(fn["name"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.TOOL_CALL_NAME)))
+        assertEquals("{\"query\":\"weather today\"}", E2EETestSupport.open(fn["arguments"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.TOOL_CALL_ARGUMENTS)))
         val tool = r["tools"]!!.jsonArray[0].jsonObject["function"]!!.jsonObject
-        assertEquals("brave_search", E2EETestSupport.open(tool["name"]!!.jsonPrimitive.content, m.xPriv))
-        assertEquals("Search the web", E2EETestSupport.open(tool["description"]!!.jsonPrimitive.content, m.xPriv))
+        assertEquals("brave_search", E2EETestSupport.open(tool["name"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.TOOL_NAME)))
+        assertEquals("Search the web", E2EETestSupport.open(tool["description"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.TOOL_DESCRIPTION)))
         // The schema is sealed WHOLE, with sorted keys.
-        assertEquals("""{"properties":{"query":{"type":"string"}},"type":"object"}""", E2EETestSupport.open(tool["parameters"]!!.jsonPrimitive.content, m.xPriv))
-        assertEquals("brave_search", E2EETestSupport.open(r["tool_choice"]!!.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content, m.xPriv))
+        assertEquals("""{"properties":{"query":{"type":"string"}},"type":"object"}""", E2EETestSupport.open(tool["parameters"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.TOOL_PARAMETERS)))
+        assertEquals("brave_search", E2EETestSupport.open(r["tool_choice"]!!.jsonObject["function"]!!.jsonObject["name"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.TOOL_CHOICE_NAME)))
     }
 }
 
@@ -226,7 +228,7 @@ class StreamingAndFollowUpTest {
         val body = buildJsonObject { put("model", "test-model"); put("stream", true); putJsonArray("messages") { addJsonObject { put("role", "system"); put("content", "You are helpful.") }; addJsonObject { put("role", "user"); put("content", "What is 2+2?") } } }
         val enc = E2EETestSupport.parse(session.encryptRequestBody(E2EETestSupport.json(body)))
         assertTrue(enc["stream"]!!.jsonPrimitive.boolean)
-        for (msg in enc["messages"]!!.jsonArray.map { it.jsonObject }) assertTrue(E2EETestSupport.open(msg["content"]!!.jsonPrimitive.content, m.xPriv).isNotEmpty())
+        for (msg in enc["messages"]!!.jsonArray.map { it.jsonObject }) assertTrue(E2EETestSupport.open(msg["content"]!!.jsonPrimitive.content, m.xPriv, session.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT)).isNotEmpty())
         var accumulated = ""
         for (chunk in listOf("First search found 3 results.", "Second search refined the answer.", "Here is the final answer.")) accumulated += session.decrypt(E2EEEnvelope.seal(chunk.toByteArray(), session.agreementPublicKey).toHex())
         assertTrue(accumulated.endsWith("final answer."))
@@ -242,9 +244,5 @@ class E2EEStreamCodecTest {
         assertTrue(codec.encryptedBodyIfChanged(plain) == null)
         assertTrue(codec.encryptedBodyIfChanged(E2EETestSupport.json(buildJsonObject { putJsonArray("messages") { addJsonObject { put("role", "user"); put("content", "hi") } } })) != null)
         assertEquals(peer.headers, codec.headers)
-    }
-    @Test fun decryptField_returnsNullOnFailure() {
-        val codec = E2EEStreamCodec(E2EEPeer(E2EETestSupport.Model().edPub))
-        assertTrue(codec.decryptField("zz") == null); assertTrue(codec.decryptField(ByteArray(80).toHex()) == null)
     }
 }

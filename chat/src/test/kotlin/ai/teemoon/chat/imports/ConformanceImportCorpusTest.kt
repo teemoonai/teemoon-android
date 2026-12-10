@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImportCorpusTests.swift @ 8d0b76c, @ 3258473a (37 cases: the image shapes and the ~10 MB recipe) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoonTests/ImportCorpusTests.swift (iOS v1.2.0), (37 cases: the image shapes and the ~10 MB recipe) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md draft 8 §7 tests 1, 5, 6 and 10 (teemoon-ios 8d0b76c, sha256 86fdcb37…ff7b): every case in
 // conformance/import/near/cases.json, vendored byte for byte under conformance/vendor/import/near/. The expected
 // results are iOS's reference_import.py output; Android never certifies its importer against vectors it wrote.

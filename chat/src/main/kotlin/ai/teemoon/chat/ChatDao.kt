@@ -43,6 +43,21 @@ interface ChatDao {
     @Query("UPDATE threads SET title = :title WHERE id = :id AND (title IS NULL OR title = '')")
     suspend fun setTitleIfNone(id: String, title: String)
 
+    @Query("SELECT * FROM threads WHERE id = :id")
+    suspend fun thread(id: String): ThreadEntity?
+
+    /**
+     * A generated title's write, compare-and-set (iOS ChatViewModel.storeTitle, ChatTitleWrite): it lands only if the row
+     * still holds the [oldTitle] and [oldSource] the rule was applied to, so a rename or import between the read and the
+     * write wins. `IS` compares null to null. Returns the rows changed (0 or 1).
+     */
+    @Query("UPDATE threads SET title = :title, titleSource = :source WHERE id = :id AND title IS :oldTitle AND titleSource IS :oldSource")
+    suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int
+
+    /** A person's rename: the title ([null] when the field was cleared) and the source `manual` (CHAT_TITLES.md "Storage"). */
+    @Query("UPDATE threads SET title = :title, titleSource = 'manual' WHERE id = :id")
+    suspend fun rename(id: String, title: String?): Int
+
     @Query("DELETE FROM threads WHERE id = :id")
     suspend fun deleteThread(id: String)
 
@@ -66,6 +81,10 @@ interface ChatDao {
     @Query("UPDATE messages SET timestamp = :timestamp WHERE id = :id")
     suspend fun setTimestamp(id: String, timestamp: Long)
 
+    /** The question's sealed flag, set when its turn ends from what was sent (an UPDATE: a REPLACE would cascade its images away). */
+    @Query("UPDATE messages SET isE2EE = :sealed WHERE id = :id")
+    suspend fun setSealed(id: String, sealed: Boolean)
+
     /** Think Harder's new reply lands (iOS ReplySupersession .replace): the old one goes, in the same save. */
     @Transaction
     suspend fun supersede(oldIds: List<String>, questionId: String, askedAt: Long, reply: MessageEntity) {
@@ -80,7 +99,21 @@ interface ChatDao {
     @Query("SELECT threadId, content FROM messages WHERE role = 'assistant' AND id IN (SELECT id FROM messages WHERE role = 'assistant' GROUP BY threadId HAVING MAX(timestamp)) ")
     fun observePreviews(): Flow<List<ThreadPreview>>
 
+    /**
+     * ThreadListTitle's input, for every thread in one read: the earliest user message with text (trimmed of ASCII
+     * whitespace in SQL; ThreadListTitle trims again), and whether any user message exists. Reads no reply.
+     */
+    @Query("SELECT t.id AS threadId, " +
+        "(SELECT m.content FROM messages m WHERE m.threadId = t.id AND m.role = 'user' " +
+        "AND TRIM(m.content, ' ' || char(9) || char(10) || char(11) || char(12) || char(13)) <> '' ORDER BY m.timestamp ASC LIMIT 1) AS content, " +
+        "EXISTS(SELECT 1 FROM messages m WHERE m.threadId = t.id AND m.role = 'user') AS sawUser FROM threads t")
+    fun observeFirstUserTexts(): Flow<List<ThreadFirstUser>>
+
     /** The no-index fallback: threads with a message containing the text (iOS ChatsListView.fallbackFilteredThreads). */
+    /** The exposure filter's candidates (1.1.2): chats holding a sealed message inside one incident window, [fromMs] inclusive, [untilMs] exclusive. */
+    @Query("SELECT DISTINCT threadId FROM messages WHERE isE2EE = 1 AND timestamp >= :fromMs AND timestamp < :untilMs")
+    suspend fun threadIdsSealedBetween(fromMs: Long, untilMs: Long): List<String>
+
     @Query("SELECT DISTINCT threadId FROM messages WHERE content LIKE '%' || :needle || '%'")
     suspend fun threadIdsWithContent(needle: String): List<String>
 

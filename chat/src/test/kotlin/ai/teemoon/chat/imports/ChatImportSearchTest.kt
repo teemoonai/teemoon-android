@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImportBehaviorTests.swift @ abe841b — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoonTests/ImportBehaviorTests.swift (iOS v1.2.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md §7 test 9 (teemoon-ios, draft 7): imported messages are findable. Android's writer hands
 // each one to the index as a sent message is (ChatRepository.insertChat), and the launch reconcile backs that up.
 package ai.teemoon.chat.imports

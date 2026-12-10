@@ -1,7 +1,7 @@
-// ports: teemoonTests/ResponseSignatureTests.swift @ v1.0.1 (Keccak256 and the ContentBinding shape; the ecrecover suite and
+// ports: teemoonTests/ResponseSignatureTests.swift (iOS v1.2.0; Keccak256 and the ContentBinding shape; the ecrecover suite and
 //        the production-exchange binding tests are byte-locked by crypto.json where the kit carries them — the exchange itself
 //        (nearai_signed_response.json) is not vendored, so those four run over synthetic exchanges here)
-//        teemoonTests/TEESignatureVerifierTests.swift @ v1.0.1, rewritten for the 1.0.6 verifier (iOS 97b2ca9: the
+//        teemoonTests/TEESignatureVerifierTests.swift (iOS v1.2.0), rewritten for the 1.0.6 verifier (iOS: the
 //        non-ECDSA and rotation passes are gone; their negatives are SignatureVerdictTest)
 package ai.teemoon.confidential
 
@@ -72,7 +72,7 @@ class TeeSignatureTest {
         }
     }
 
-    /** No captured exchange means nothing to bind: never a verdict from the signature alone (iOS 97b2ca9). */
+    /** No captured exchange means nothing to bind: never a verdict from the signature alone (iOS). */
     @Test fun noExchangeIsAContentMismatch_beforeAnyFetch() = runTest {
         val r = TEESignatureVerifier.verify("id", record(gpu = "0xabc"), null, fetchSignature = { _, _ -> error("must not fetch") }, sleepMs = {})
         assertEquals("no captured exchange to bind", ((r as ResponseVerification.Unverified).reason as UnverifiedReason.ContentMismatch).detail)
@@ -106,7 +106,7 @@ class TeeSignatureTest {
         assertEquals("signed request hash does not match observed content", ((r as ResponseVerification.Unverified).reason as UnverifiedReason.ContentMismatch).detail)
     }
 
-    /** iOS 441cecf: ed25519 first when the model key is attested, ecdsa otherwise; a gateway-kind ed25519 answer is refetched as ecdsa. */
+    /** iOS: ed25519 first when the model key is attested, ecdsa otherwise; a gateway-kind ed25519 answer is refetched as ecdsa. */
     @Test fun ed25519IsAskedFirst_andAGatewayAnswerIsRefetchedAsEcdsa() = runTest {
         val asked = ArrayList<String>()
         val gatewayEd = """{"text":"t","signature":"00","signing_address":"k","signing_algo":"ed25519","signature_kind":"gateway"}""".toByteArray()

@@ -1,4 +1,4 @@
-// ports: teemoonTests/EncryptedModelCTATests.swift @ v1.1.0 (all 4)
+// ports: teemoonTests/EncryptedModelCTATests.swift (iOS v1.2.0; all 4)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider

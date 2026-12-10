@@ -1,6 +1,6 @@
-// ports: teemoon/Presentation/WhereGetPolicy.swift @ v1.0.4
-// ports: teemoon/Presentation/WhereGetPolicy.swift @ v1.0.4 (catalogCount, presetTrailingText, canBrowse by live source)
-// ports: teemoon/Presentation/WhereGetPolicy.swift @ f3773d9 (recommendedPhoneModel reads the RAM floor)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.0)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.0; catalogCount, presetTrailingText, canBrowse by live source)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.0; recommendedPhoneModel reads the RAM floor)
 package ai.teemoon.providers
 
 /**
@@ -98,7 +98,7 @@ class WhereGetPolicy(
         if (provider.isFixedAnswerService) return false
         if (!hasKey(provider)) return false
         // A known catalogue is browsable; a custom endpoint only when its setup says so, since its `/models` may not
-        // exist and a 401 there reads as a bad key (iOS ac11ef2). There is no "search-first" class any more: every
+        // exist and a 401 there reads as a bad key (iOS). There is no "search-first" class any more: every
         // cloud catalogue browses the same way (df74f65).
         val source = WhereProviderPresentation.liveCatalogSource(provider)
         return provider.supportsModelBrowsing || (source != null && source != EndpointModelCatalog.Source.GENERIC)
@@ -252,7 +252,7 @@ class WhereGetPolicy(
     companion object {
         /**
          * Catalog leader unless the phone is below its RAM floor; null means do not hero a download that would fail.
-         * The same rule as the "may not fit" label, never free memory at the moment the sheet draws (iOS f3773d9).
+         * The same rule as the "may not fit" label, never free memory at the moment the sheet draws (iOS).
          * `totalBytes <= 0` is "API silent" — do not block (previews).
          */
         fun recommendedPhoneModel(

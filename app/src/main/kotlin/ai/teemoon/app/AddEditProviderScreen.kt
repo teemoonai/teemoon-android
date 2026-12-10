@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Settings/AddEditProviderView.swift @ v1.0.4 (identity / preset / connection / model / edit
+// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.2.0; identity / preset / connection / model / edit
 //        actions, section for section; the sheets, confirmations and the scheme chip — the actions themselves live
-//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift @ v1.0.1,
-//        teemoon/Views/Settings/ProviderPresetSection.swift @ v1.0.4 (rows, not tiles: fcf4d93 + cf251b5),
-//        teemoon/Views/Settings/ProviderIdentityTile.swift @ v1.0.1, teemoon/Views/Settings/DownloadingModelRow.swift @ v1.0.1
+//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.2.0),
+//        teemoon/Views/Settings/ProviderPresetSection.swift (iOS v1.2.0; rows, not tiles: fcf4d93 + cf251b5),
+//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.2.0), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.2.0)
 //
 // This used to cite AddEditProviderView+Sections.swift and +Actions.swift, which iOS deleted in 9a87ab7 on
 // 2026-08-30 — two days BEFORE the 2026-09-01 baseline this header pins to, so they never existed at the sha it
@@ -101,6 +101,7 @@ fun AddEditProviderScreen(
     /** The where sheet's filters when it opened this form (IMAGES.md §4e "Into a provider's models"): the model rows carry them. */
     showOnly: Set<ai.teemoon.providers.ModelBrowserQuery.Filter> = emptySet(),
 ) {
+    val motion = Motion
     // The model is plain Kotlin; a version counter re-reads it after every mutation. The counter only invalidates THIS
     // scope — the sections below take the model by reference and are marked non-skippable, or a fetch result would
     // never reach the screen (strong skipping compares the unchanged instance and skips them).
@@ -117,6 +118,7 @@ fun AddEditProviderScreen(
     var endpointFocused by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var keyCopied by remember { mutableStateOf(false) }
+    var savedUnchecked by remember { mutableStateOf(false) }
     val preset = model.initialPreset
 
     // navTitle
@@ -128,7 +130,9 @@ fun AddEditProviderScreen(
         else -> "add provider"
     }
     GroupedPage(header = { NavBar(title, leading = { PillButton("cancel", onDone) },
-            trailing = { PillButton("save", onClick = { mutate { if (model.save()) onDone() } }, tint = if (model.isValid) TeemoonColors.tint else TeemoonColors.tertiaryLabel, enabled = model.isValid) }) },
+            // 1.1.2: save checks the key once first (AddEditProviderModel.saveChecked); a key it couldn't check saves and says so before closing
+            trailing = { PillButton("save", onClick = { scope.launch { val saved = model.saveChecked(); version++; if (saved && model.keyUncheckedNotice == null) onDone() else if (saved) savedUnchecked = true } },
+                tint = if (model.isValid && !model.checkingKeyForSave) chromeTint() else TeemoonColors.secondaryLabel, enabled = model.isValid && !model.checkingKeyForSave) }) },
         topInset = if (!model.isEditing && preset == null) 8.dp else 35.dp) {   // a new custom place starts with a label that fills Form's inset; a keyed preset or an edit starts with a card
 
         // formCore, in order: identity (edit) · preset grid (add, nothing named yet) · connection · model · edit actions
@@ -157,7 +161,7 @@ fun AddEditProviderScreen(
                     textStyle = style, singleLine = true, cursorBrush = SolidColor(TeemoonColors.tint),
                     // a URL, not a credential — no password autofill; no autocorrect
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    decorationBox = { inner -> Box { if (model.endpointHost.isEmpty()) Text("api.example.com/v1", style = style, color = TeemoonColors.tertiaryLabel); inner() } })
+                    decorationBox = { inner -> Box { if (model.endpointHost.isEmpty()) Text("api.example.com/v1", style = style, color = TeemoonColors.secondaryLabel); inner() } })
             }
             if (model.endpointHost.isNotBlank() && model.fullEndpointURL == null)
                 Text("that doesn't look like a valid url", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.red, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
@@ -166,18 +170,18 @@ fun AddEditProviderScreen(
                 InsetRow(sg.hostPath.lowercase(), onClick = { mutate { model.applySuggestion(sg) } }, leading = { RefreshGlyph(TeemoonColors.secondaryLabel, sizeDp = 14.dp) })
             }
             if (model.showKeyField) {
-                // The refusal lands ON this row (ProviderConnectionSection, iOS 148a131): red prompt, mark, one shake, focus.
+                // The refusal lands ON this row (ProviderConnectionSection, iOS): red prompt, mark, one shake, focus.
                 val keyFocus = remember { FocusRequester() }
                 val shake = remember { Animatable(0f) }
                 LaunchedEffect(model.keyFocusRequest) {
                     if (model.keyFocusRequest == 0) return@LaunchedEffect
                     runCatching { keyFocus.requestFocus() }
-                    shake.snapTo(0f); shake.animateTo(1f, Motion.shake())
+                    shake.snapTo(0f); shake.animateTo(1f, motion.shake())
                 }
                 InsetField(model.apiKey, { mutate { model.apiKey = it } }, model.apiKeyPlaceholder, secret = !model.showAPIKey, sensitive = true, singleLine = !model.showAPIKey,
                     // ShakeEffect: 8pt · sin(t · 3π) across the 0.4 s — one horizontal "no"
                     modifier = Modifier.graphicsLayer { translationX = 8.dp.toPx() * sin(shake.value * Math.PI.toFloat() * 3f) },
-                    placeholderColor = if (model.keyFieldError != null) TeemoonColors.red else TeemoonColors.tertiaryLabel, focusRequester = keyFocus, trailing = {
+                    placeholderColor = if (model.keyFieldError != null) TeemoonColors.red else TeemoonColors.secondaryLabel, focusRequester = keyFocus, trailing = {
                     if (model.keyFieldError != null) Box(Modifier.testTag("provider.keyFieldErrorMark").semantics { contentDescription = "key required" }) { FilledCircleGlyph("!", TeemoonColors.red, size = 18.dp) }
                     // the key row ends in square.on.square (a checkmark for 1.5 s once copied) and the eye
                     if (model.apiKey.isNotEmpty()) Box(Modifier.clickable { Clipboard.copySensitive(context, model.apiKey); keyCopied = true; scope.launch { delay(1_500); keyCopied = false } }.semantics { contentDescription = A11yLabels.COPY_KEY }) {
@@ -188,7 +192,7 @@ fun AddEditProviderScreen(
                 // WHERE TO GET THE VALUE, next to the field asking for it — gated on the FIELD BEING EMPTY, not on adding:
                 // with a key present the identity tile's quieter "{vendor} console" takes over.
                 if (model.apiKey.isBlank()) model.providerConsoleURL?.let { url ->
-                    InsetRow("get ${model.consoleDisplayName.lowercase()} api key", onClick = { uri.openUri(url) }, titleColor = TeemoonColors.tint, leading = { OpenLinkGlyph() })
+                    InsetRow("get ${model.consoleDisplayName.lowercase()} api key", onClick = { uri.openUri(url) }, titleColor = TeemoonColors.tint, leading = { OpenLinkGlyph(rowIconTint()) })
                 }
             }
         }
@@ -197,7 +201,7 @@ fun AddEditProviderScreen(
         GroupFooter(buildString {
             // Arriving with the preset chosen hides the preset section and, with it, the description that section's
             // footer shows — including brave's line that it needs a different key than the grounding api. Said here
-            // instead, beside the field it is about (iOS cf251b5).
+            // instead, beside the field it is about (iOS).
             model.initialPreset?.presetDescription?.let { append(it).append("\n") }
             if (model.scheme == EndpointScheme.HTTP) append("http is unencrypted — use only on a trusted network. ")
             // Every clause checked against Keystore.kt, as iOS checks its own against Keychain.swift: the master key is in the
@@ -227,11 +231,11 @@ fun AddEditProviderScreen(
             }
             // TWO destructive actions, because they are different sizes: revoking a key at the vendor means clearing it here
             if (model.apiKey.isNotBlank()) {
-                InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow("remove key", onClick = { mutate { model.apiKey = "" } }, titleColor = TeemoonColors.red) }
+                InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow("remove key", onClick = { mutate { model.apiKey = "" } }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
                 GroupFooter("clears the key and keeps the setup — save to apply.")
             }
             // Names what LEAVES: "delete provider" is a data-model word for a row the user thinks of as a key or a computer.
-            InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow(if (model.isSelfHosted) "forget this computer" else "delete this setup", onClick = { showDeleteConfirm = true }, titleColor = TeemoonColors.red) }
+            InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow(if (model.isSelfHosted) "forget this computer" else "delete this setup", onClick = { showDeleteConfirm = true }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
             GroupFooter(if (model.isSelfHosted) "removes it from teemoon. the machine and its models are untouched." else "removes the endpoint, its key, and the models equipped on it.")
         }
     }
@@ -244,7 +248,11 @@ fun AddEditProviderScreen(
     }
     // Surfaced rather than swallowed: the provider is saved but has no credential, and silence there only reappears later
     // as an unexplained unauthorized request.
-    model.keySaveError?.let { reason -> IosAlert("couldn't save the api key", "the provider was saved, but the key could not be written to the keystore — $reason", listOf("ok" to { mutate { model.keySaveError = null } }), onDismiss = { mutate { model.keySaveError = null } }) }
+    if (savedUnchecked) model.keyUncheckedNotice?.let { notice ->
+        val close = { savedUnchecked = false; model.keyUncheckedNotice = null; onDone() }
+        IosAlert(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, notice, listOf("ok" to close), onDismiss = close)
+    }
+        model.keySaveError?.let { reason -> IosAlert("couldn't save the api key", "the provider was saved, but the key could not be written to the keystore — $reason", listOf("ok" to { mutate { model.keySaveError = null } }), onDismiss = { mutate { model.keySaveError = null } }) }
     model.modelDeleteError?.let { reason -> IosAlert("couldn't delete the model", reason, listOf("ok" to { mutate { model.modelDeleteError = null } }), onDismiss = { mutate { model.modelDeleteError = null } }) }
 }
 
@@ -267,7 +275,7 @@ private fun IdentitySection(model: AddEditProviderModel, onConsole: (String) -> 
 /** ProviderIdentityTile: a 58pt rounded tile — a logo when there is one, server.rack for a machine, else the monogram. No logo assets here yet. */
 @Composable
 fun ProviderIdentityTile(name: String, isSelfHosted: Boolean, size: Dp = 58.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(TeemoonColors.fill), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(ContinuousCornerShape(size * 0.28f)).background(TeemoonColors.fill), contentAlignment = Alignment.Center) {
         if (isSelfHosted) LocalityGlyph(WhereLocality.HOME, tint = TeemoonColors.secondaryLabel, sizeDp = size * 0.4f)
         else Text(name.trim().take(1).lowercase(), style = MaterialTheme.typography.headlineLarge, color = TeemoonColors.secondaryLabel)
     }
@@ -282,7 +290,7 @@ fun ProviderIdentityTile(name: String, isSelfHosted: Boolean, size: Dp = 58.dp) 
 @NonSkippableComposable   // reads the plain model by reference: strong skipping would compare the same instance and skip the fetch result
 private fun PresetSection(model: AddEditProviderModel, onSelect: (String) -> Unit) {
     // Rows, like every other list of things to pick in the app — the Where sheet's `get` section in particular, which
-    // offers the same presets (iOS fcf4d93 + cf251b5). The tile grid this replaces was the one surface that looked like
+    // offers the same presets (iOS + cf251b5). The tile grid this replaces was the one surface that looked like
     // a different app. One glyph for every hosted provider, brave included: the row is a place you send a key to, and
     // the caption says what comes back. Tapping a row fills the fields below; editing the endpoint moves to custom.
     InsetGroup(Modifier.padding(top = 12.dp), dividerInset = 52.dp) {
@@ -290,12 +298,12 @@ private fun PresetSection(model: AddEditProviderModel, onSelect: (String) -> Uni
             val selected = model.selectedPresetName == p.name
             InsetRow(p.name.lowercase(), subtitle = WhereProviderPresentation.presetCaption(p)?.lowercase(),
                 onClick = { if (!selected) onSelect(p.name) },
-                leading = { LocalityGlyph(WhereLocality.CLOUD, tint = TeemoonColors.tint) },
+                leading = { LocalityGlyph(WhereLocality.CLOUD, tint = rowIconTint()) },
                 titleTags = if (p.claimsEndToEndEncryption) ({ E2EETag() }) else null,
                 trailing = { if (selected) SelectedCheck() })
         }
         InsetRow("custom", subtitle = "any endpoint serving /v1/chat/completions", onClick = { if (model.selectedPresetName.isNotEmpty()) onSelect("") },
-            leading = { LocalityGlyph(WhereLocality.HOME, tint = TeemoonColors.tint) },   // server.rack
+            leading = { LocalityGlyph(WhereLocality.HOME, tint = rowIconTint()) },   // server.rack
             trailing = { if (model.selectedPresetName.isEmpty()) SelectedCheck() })
     }
     val desc = Provider.presets.firstOrNull { it.name == model.selectedPresetName }?.presetDescription
@@ -314,7 +322,7 @@ private fun ConnectionCheckSection(model: AddEditProviderModel, onProbe: () -> U
             AddEditProviderModel.ConnState.Connected -> InsetRow("key accepted", titleColor = TeemoonColors.secondaryLabel, leading = { Box(Modifier.size(18.dp).clip(CircleShape).background(TeemoonColors.verified), contentAlignment = Alignment.Center) { Text("✓", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = TeemoonColors.background) } })
             else -> {
                 val blocked = model.probeBlockedOnMissingKey
-                InsetRow("test connection", onClick = if (blocked) null else onProbe, titleColor = TeemoonColors.tint, leading = { RefreshGlyph(TeemoonColors.tint) }, modifier = Modifier.alpha(if (blocked) 0.4f else 1f))
+                InsetRow("test connection", onClick = if (blocked) null else onProbe, titleColor = TeemoonColors.tint, leading = { RefreshGlyph(rowIconTint()) }, modifier = Modifier.alpha(if (blocked) 0.4f else 1f))
                 if (c is AddEditProviderModel.ConnState.Failed) InlineError(model.failureMessage(c.kind))
             }
         }
@@ -341,7 +349,7 @@ private fun ModelListSection(
         downloadingHere.forEach { d -> DownloadingModelRow(d) { onCancelDownload(d.id) } }   // in-flight pulls sit at the TOP — the most active item
         val fetchRow: @Composable () -> Unit = {
             InsetRow(if (model.fetchedModels.isEmpty()) "fetch models" else "refresh models", onClick = if (blocked) null else onProbe, titleColor = TeemoonColors.tint,
-                leading = { RefreshGlyph(TeemoonColors.tint) }, modifier = Modifier.alpha(if (blocked) 0.4f else 1f))   // EXPLICIT DIM: 40%, one dim across the app meaning "you cannot tap this"
+                leading = { RefreshGlyph(rowIconTint()) }, modifier = Modifier.alpha(if (blocked) 0.4f else 1f))   // EXPLICIT DIM: 40%, one dim across the app meaning "you cannot tap this"
         }
         val picker: @Composable () -> Unit = {
             val shown = model.shownModels(showAll, showOnly)
@@ -357,7 +365,7 @@ private fun ModelListSection(
                 if (model.fetchedModels.isEmpty()) Text(if (model.isOllama) "no models installed on this server yet" else "this server returned no models", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 else picker()
                 fetchRow()   // acts as "refresh models"
-                if (model.isOllama && onDownload != null) InsetRow("download a model", onClick = onDownload, titleColor = TeemoonColors.tint, leading = { DownloadGlyph(TeemoonColors.tint) })
+                if (model.isOllama && onDownload != null) InsetRow("download a model", onClick = onDownload, titleColor = TeemoonColors.tint, leading = { DownloadGlyph(rowIconTint()) })
             }
             else -> {
                 if (model.fetchedModels.isEmpty()) {
@@ -378,7 +386,7 @@ private fun ModelListSection(
 private fun SpinnerRow(text: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         CircularProgressIndicator(Modifier.size(16.dp), color = TeemoonColors.secondaryLabel, strokeWidth = 2.dp)
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel)
+        EllipsisText(text, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel)
     }
 }
 
@@ -421,7 +429,7 @@ fun ConfidentialityTag(tier: NearAIModelCatalog.Confidentiality) {
         // NOT "unverified": it IS attested, just on hardware that isn't near.ai's own. Name the fact, not a verdict.
         NearAIModelCatalog.Confidentiality.TEE_THIRD_PARTY -> Text("tee · third-party", style = small, color = TeemoonColors.secondaryLabel, modifier = Modifier.border(1.dp, TeemoonColors.secondaryLabel.copy(alpha = 0.35f), CircleShape).padding(horizontal = 6.dp, vertical = 3.dp))
         NearAIModelCatalog.Confidentiality.PROXIED -> Text("proxied", style = small, color = TeemoonColors.secondaryLabel)
-        // Claims nothing, as proxied reads: the catalogue has not tiered it yet (iOS 9862a35; the words are pending
+        // Claims nothing, as proxied reads: the catalogue has not tiered it yet (iOS; the words are pending
         // the maintainer's review). It comes from the tier's own label, so the tag and the section header cannot disagree.
         NearAIModelCatalog.Confidentiality.UNKNOWN -> Text(tier.label, style = small, color = TeemoonColors.secondaryLabel)
     }
@@ -443,12 +451,12 @@ fun DownloadingModelRow(d: OllamaDownloadCenter.Download, onCancel: (() -> Unit)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(name.lowercase(), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val f = d.fraction
-            if (f != null && !reconnecting) LinearProgressIndicator(progress = { f.toFloat() }, modifier = Modifier.fillMaxWidth().height(4.dp), color = TeemoonColors.tint, trackColor = TeemoonColors.fill)
-            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), color = if (reconnecting) TeemoonColors.orange else TeemoonColors.tint, trackColor = TeemoonColors.fill)
+            if (f != null && !reconnecting) LinearProgressIndicator(progress = { f.toFloat() }, modifier = Modifier.fillMaxWidth().height(4.dp), color = TeemoonColors.tintFill, trackColor = TeemoonColors.fill)
+            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), color = if (reconnecting) TeemoonColors.warning else TeemoonColors.tintFill, trackColor = TeemoonColors.fill)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (reconnecting) "reconnecting…" else "downloading", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.tertiaryLabel)
-            d.bytes?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = TeemoonColors.tertiaryLabel) }
+            EllipsisText(if (reconnecting) "reconnecting…" else "downloading", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel)
+            d.bytes?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel) }
         }
         onCancel?.let { Box(Modifier.size(22.dp).clip(CircleShape).background(TeemoonColors.secondaryLabel).clickable(onClick = it), contentAlignment = Alignment.Center) { Text("×", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = TeemoonColors.background) } }
     }

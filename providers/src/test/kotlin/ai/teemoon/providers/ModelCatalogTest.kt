@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.1 (the "ModelCatalog — vendor, slug,
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the "ModelCatalog — vendor, slug,
 //        formatting" suite: the five helper tests and productNameReadsLikeTheRestOfTheCatalogue, ported 2026-09-08)
 package ai.teemoon.providers
 
@@ -129,7 +129,7 @@ class ModelCatalogTest {
     }
 
     /**
-     * One model must read the same everywhere it appears (iOS fbedb79). A whole-dollar rate printed "$1/$5" in a
+     * One model must read the same everywhere it appears (iOS). A whole-dollar rate printed "$1/$5" in a
      * browse row and "$1.00/$5.00" from a generated snapshot, which is the same model looking like two. Kit 0.5.0
      * pins the two-decimal form.
      */

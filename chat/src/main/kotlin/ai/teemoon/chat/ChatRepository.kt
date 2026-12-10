@@ -39,8 +39,22 @@ class ChatRepository(
     }
     fun messages(threadId: String): Flow<List<MessageEntity>> = dao.observeMessages(threadId)
     fun previews(): Flow<List<ThreadPreview>> = dao.observePreviews()
+    /** Each thread's first user text, for ThreadListTitle (the list row and the header). */
+    fun firstUserTexts(): Flow<List<ThreadFirstUser>> = dao.observeFirstUserTexts()
     /** Only when the index cannot answer: a plain substring scan over message content. */
     suspend fun fallbackThreadsMatching(query: String): Set<String> = dao.threadIdsWithContent(query).toSet()
+
+    /**
+     * The exposure filter's input (1.1.2, [ExposureFilter]): each chat with a sealed message inside one of [windows], with all its
+     * stored messages. Reads only those chats; the rule decides which of them are marked.
+     */
+    suspend fun exposureCandidates(windows: List<ai.teemoon.confidential.IncidentWindow.TimeWindow>): Map<String, List<MessageEntity>> {
+        val ids = windows.flatMap { dao.threadIdsSealedBetween(it.fromMs, it.untilMs) }.toSortedSet()
+        return ids.associateWith { dao.messages(it) }
+    }
+
+    /** Whether near.ai was used here, by what the store holds (a sealed message, an imported chat): the exposure filter's show rule ([NearAIHistory]). */
+    suspend fun nearAIHistory(): NearAIHistory.History = NearAIHistory.read(dao)
 
     suspend fun createThread(id: String, now: Long): ThreadEntity =
         ThreadEntity(id = id, title = null, timestamp = now).also { dao.upsertThread(it) }
@@ -60,19 +74,42 @@ class ChatRepository(
 
     suspend fun updateContent(id: String, content: String) = dao.updateContent(id, content)
 
+    /** A question's sealed flag as its turn sent it (ChatViewModel's settle at the turn's end); no row, no write. */
+    suspend fun setSealed(id: String, sealed: Boolean) = dao.setSealed(id, sealed)
+
     /**
-     * The thread title is the first user message, trimmed to a line. iOS derives
-     * it rather than asking, so an unnamed thread is still findable.
-     *
-     * Only when the thread has none (the maintainer, 2026-10-25, "a"): until 1.1.0 every send rewrote it, so the list showed the
-     * newest question rather than the first, and continuing an imported near chat replaced its own title.
+     * SEEDING ONLY (UiTestSeeding: a seeded chat stands for one written before 1.2.0). The send path no longer calls this:
+     * iOS stores no title at send (it derives "first user text, else image" at display, ThreadListTitle, 1ba8d236), and a
+     * stored first-words title with no source reads as IMPORTED to the generated-title rules (ChatTitleWrite.effectiveSource),
+     * so a chat that carried one could never be titled. 1.2.0 (the maintainer via pm, 2026-11-30): new chats store nothing at send;
+     * chats written before keep their stored title and source (no backfill, no migration).
      */
     suspend fun titleFromFirstMessage(threadId: String, text: String) {
         titleFrom(text)?.let { dao.setTitleIfNone(threadId, it) }
     }
 
+    /** The row's title and source as stored NOW, for the generated-title trigger (a chat that is gone reads as null). */
+    suspend fun thread(threadId: String): ThreadEntity? = dao.thread(threadId)
+
     /**
-     * SentBeforeConfirmed.settle (iOS a27f0621): when [recordKey]'s verdict settles, every row still pending on it is
+     * Writes a generated [title], checked against the row at WRITE time (iOS ChatViewModel.storeTitle): a rename or an
+     * import that landed while the request ran wins ([ChatTitleWrite.apply]), and the write itself is a compare-and-set on
+     * what the rule read, so a rename between the read and the write wins too. True when the title was stored.
+     */
+    suspend fun storeGeneratedTitle(threadId: String, title: String): Boolean {
+        val row = dao.thread(threadId) ?: return false
+        val write = ChatTitleWrite.apply(title, row.title, ChatTitleSource.fromRaw(row.titleSource)) ?: return false
+        return dao.setTitleIf(threadId, write.title, write.source.raw, row.title, row.titleSource) == 1
+    }
+
+    /**
+     * A person's rename (the rename sheet): the trimmed name, or no title when the field is blank; the source is `manual`
+     * either way, so a cleared chat shows the first-words rule and is never auto-titled (CHAT_TITLES.md "Storage").
+     */
+    suspend fun rename(threadId: String, name: String?) { dao.rename(threadId, name?.trim()?.ifEmpty { null }) }
+
+    /**
+     * SentBeforeConfirmed.settle (iOS): when [recordKey]'s verdict settles, every row still pending on it is
      * rewritten — pass clears the mark, a hard fail turns it into "failed|". Unsettled (or a soft outcome) changes nothing.
      */
     suspend fun settleSentBeforeConfirmed(recordKey: String, outcome: SentBeforeConfirmed.Outcome): Int {
@@ -187,8 +224,11 @@ class ChatRepository(
     }
 
     companion object {
-        /** A chat's title from a message: its first line, trimmed, at most 60 characters; null when that is empty. */
-        fun titleFrom(text: String): String? = text.trim().lineSequence().firstOrNull().orEmpty().take(60).takeIf { it.isNotEmpty() }
+        /**
+         * A chat's title from a message: its first line, trimmed, at most 60 Characters (grapheme clusters, as iOS's
+         * `prefix(60)` cuts — iOS, 2026-11-30: a UTF-16 cut could split an emoji); null when that is empty.
+         */
+        fun titleFrom(text: String): String? = Graphemes.prefix(text.trim().lineSequence().firstOrNull().orEmpty(), 60).takeIf { it.isNotEmpty() }
 
         /**
          * A message of images alone, where a title or a preview needs words (IMAGES.md §5, approved): "image" / "N images".

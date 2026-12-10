@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningLevelTests.swift @ 0e98aaf1 (all but aChoiceCountsOnlyInDeveloperMode, which is
+// ports: teemoonTests/ReasoningLevelTests.swift (iOS v1.2.0; all but aChoiceCountsOnlyInDeveloperMode, which is
 //        app/src/test/.../ReasoningLevelStoreTest.kt: the storage is AppSettings' here)
 //
 // Developer mode's per-model reasoning level (docs/REASONING_LEVEL.md, the maintainer 2026-11-13): low unless chosen, the

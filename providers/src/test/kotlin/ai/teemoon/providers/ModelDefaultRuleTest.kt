@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelDefaultRuleTests.swift @ v1.0.6
+// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS v1.2.0)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

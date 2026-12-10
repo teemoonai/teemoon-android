@@ -1,4 +1,4 @@
-// The import page's bottom button, as iOS's matches Safari (teemoon-ios a919ff53, S26; pm/evidence/1.1-ui/ios/
+// The import page's bottom button, as iOS's matches Safari (teemoon-ios a919ff53, S26; private notes
 // import-button-safari-match): the button's bottom 34pt above the screen's edge, 30pt in from each side, iOS's 54pt
 // pill (the maintainer: "pill is fine"), the same place on every step; D7's tiles outlined 1.5pt in the accent.
 package ai.teemoon.app

@@ -1,4 +1,4 @@
-// ports: teemoonTests/StreamSuppressionTests.swift @ v1.0.1 (all 8) — END TO END: real SSE bytes through SseStreamParser,
+// ports: teemoonTests/StreamSuppressionTests.swift (iOS v1.2.0; all 8) — END TO END: real SSE bytes through SseStreamParser,
 //        its Content events through StreamingMarkupElision, composed exactly as OpenAiTransport composes them. The
 //        elision's own cases are StreamingMarkupElisionTest; what this adds is the pair, and the tool call's recovery.
 package ai.teemoon.inference

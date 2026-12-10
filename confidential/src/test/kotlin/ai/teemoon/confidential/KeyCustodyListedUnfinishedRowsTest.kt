@@ -1,12 +1,12 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift @ cb690537 (aRunningFileThatCouldntBeComparedIsUnfinished), on real sessions
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
+//        listedStates table in sendgate.json 0.7.0 says every running outcome leaves CHECKED), on real sessions
 //
-// Audit LOW (1.1.1, on 9951e20d): KeyCustodyCopy.listed read CHECKED ("teemoon checked every enclave near.ai listed.") while a
-// listed enclave's scope still had running compose rows teemoon never compared. Four causes, one named test each: the file's
-// fetch failed (Inconclusive); the log's 200-fetch FetchBudget was spent (the session marks the file Failed, so Inconclusive);
-// the pair was past the 10-pair cap (NotFetched); the file 404s at the pinned commit (Unpublished, "no published attestation";
-// audit ruled it in too). The send gate is right here; only the sentence over-claimed. The fix iOS lands first: .listed reads
-// UNFINISHED ("teemoon couldn't finish checking the enclaves near.ai listed.") when any listed scope has a running row that is
-// inconclusive, not fetched or unpublished.
+// History: the 1.1.1 audit (LOW, on 9951e20d) made KeyCustodyCopy.listed read UNFINISHED while a listed enclave's scope had running compose rows teemoon
+// never compared: the file's fetch failed (Inconclusive); the log's 200-fetch FetchBudget was spent; the pair was past the 10-pair cap (NotFetched); the
+// file 404s at the pinned commit (Unpublished). 1.1.2 reverses it (the near.ai SDK's rule: every listed enclave passes the hardware and key checks, and
+// the running comparison is information only). The cause-by-cause setups stay, because they are the real-session path to each outcome, and each now
+// pins that the sentence stays "checked" (the KeyCustodyListedStatesTest vector table holds the same rule on constructed scopes). A listed running
+// file that DOES hash differently is evidence: FAILED (SendGateRuleTest listedScope/runningMismatch).
 //
 // The listed scopes come from a real record: the live list, each entry's compose-manager action log replaced by a small log
 // and its quote's report data re-signed over it (as ConfidentialSessionTest's budget tests do), so the session binds each log
@@ -33,8 +33,10 @@ class KeyCustodyListedUnfinishedRowsTest {
     private fun sha(tag: String) = java.security.MessageDigest.getInstance("SHA-256").digest(tag.toByteArray()).toHex()
 
     /** One compose_up naming its service, its own (commit, file) and a pinned hash; newer [i] is newer in the log. */
+    /** A plain 40-hex commit for a short test tag: 1.1.1 audit B15 fetches only a plain commit and path (ComposeFiles.fetchable). */
+    private fun hex40(tag: String) = java.security.MessageDigest.getInstance("SHA-1").digest(tag.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun up(enclave: Int, i: Int) = buildJsonObject {
-        put("action", JsonPrimitive("compose_up")); put("commit", JsonPrimitive("e${enclave}c$i"))
+        put("action", JsonPrimitive("compose_up")); put("commit", JsonPrimitive(hex40("e${enclave}c$i")))
         put("file", JsonPrimitive("prod/e${enclave}f$i.yaml")); put("file_sha256", JsonPrimitive(sha("e$enclave/$i")))
         put("services", JsonArray(listOf(JsonPrimitive("svc$enclave-$i"))))
         put("timestamp", JsonPrimitive("2026-11-20T%05d".format(i)))
@@ -91,6 +93,18 @@ class KeyCustodyListedUnfinishedRowsTest {
         logs.flatten().associate { (it.str("commit") to it.str("file")) to ComposeFileFetch.Digest(it.str("file_sha256")) }
     private fun JsonObject.str(k: String) = getValue(k).jsonPrimitive.content
 
+    /**
+     * 1.1.2 (sendgate.json listedScope runningMismatch; iOS SendGateRuleTests): a two-entry live list whose second log's one running file
+     * was fetched at its pinned commit and doesn't hash to its pin, with [dcap] answering for both entries and their managers, and the fetches to plant.
+     */
+    internal fun listedWithARunningMismatch(dcap: RecordDcapVerification): Triple<ModelCandidates.Listed, RecordDcapVerification, Map<Pair<String, String>, ComposeFileFetch>> {
+        val logs = listOf(log(0, 2), log(1, 3))
+        val c = LiveCandidates.load()
+        val listed = ListedNearScopeTest.listed(logs.mapIndexed { i, log -> entryWithLog(c, i, log) }, c.nonce, c.key)
+        val bad = logs[1][1].let { it.str("commit") to it.str("file") }
+        return Triple(listed, dcap.copy(listed = List(2) { ok }, listedManagers = List(2) { ok }), matching(logs) + (bad to ComposeFileFetch.Digest("0".repeat(64))))
+    }
+
     /** The control: every listed running row was fetched and matches the log, so "checked every enclave" holds. */
     @Test fun everyListedRunningRowComparedAndMatchingReadsChecked() {
         val logs = listOf(log(0, 2), log(1, 3))
@@ -100,17 +114,17 @@ class KeyCustodyListedUnfinishedRowsTest {
     }
 
     /** (a) One listed running file's fetch failed (network, rate limit): never compared. */
-    @Test fun aListedRunningRowWhoseFetchFailedReadsUnfinished() {
+    @Test fun aListedRunningRowWhoseFetchFailedStaysChecked() {
         val logs = listOf(log(0, 2), log(1, 3))
         val failed = logs[1][1].let { it.str("commit") to it.str("file") }
         val s = session(logs, matching(logs) + (failed to ComposeFileFetch.Failed))
         val scope = s.listedNearScopes!![1]
         assertEquals(ComposeFileCheck.Inconclusive, scope.composeFiles.single { it.key == failed }.check)
-        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, listed(s))
+        assertEquals(KeyCustodyCopy.Listed.CHECKED, listed(s))
     }
 
     /** (b) One listed log names more than [ComposeFiles.CAP] running pairs: the one past the cap is never fetched. */
-    @Test fun aListedRunningRowPastTheCapReadsUnfinished() {
+    @Test fun aListedRunningRowPastTheCapStaysChecked() {
         val logs = listOf(log(0, 2), log(1, ComposeFiles.CAP + 1))
         // newest up first, so the oldest (index 0) is the pair past the cap: the session never fetches it (ComposeFiles.toFetch)
         val pastCap = logs[1][0].let { it.str("commit") to it.str("file") }
@@ -120,7 +134,7 @@ class KeyCustodyListedUnfinishedRowsTest {
         assertEquals(ComposeFiles.CAP + 1, files.size)
         assertEquals(ComposeFileCheck.NotFetched, files.single { it.key == pastCap }.check)
         assertTrue(files.filter { it.key != pastCap }.all { it.check == ComposeFileCheck.Matches })
-        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, listed(s))
+        assertEquals(KeyCustodyCopy.Listed.CHECKED, listed(s))
     }
 
     /**
@@ -128,27 +142,27 @@ class KeyCustodyListedUnfinishedRowsTest {
      * fetched (no entry yet, so the pair reads Checking); iOS awaits every fetch before it publishes a scope. Still being
      * compared is not "checked every enclave".
      */
-    @Test fun aListedRunningRowStillBeingComparedReadsUnfinished() {
+    @Test fun aListedRunningRowStillBeingComparedStaysChecked() {
         val logs = listOf(log(0, 2), log(1, 3))
         val pending = logs[1][2].let { it.str("commit") to it.str("file") }
         val s = session(logs, matching(logs) - pending)
         val scope = s.listedNearScopes!![1]
         assertEquals(ComposeFileCheck.Checking, scope.composeFiles.single { it.key == pending }.check)
-        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, listed(s))
+        assertEquals(KeyCustodyCopy.Listed.CHECKED, listed(s))
     }
 
     /**
      * (c) One listed running file 404s at the pinned commit: ProvenanceService.fetchComposeFile maps 404 to ComposeFileFetch.NotFound,
      * which ComposeFiles.pairs reads as Unpublished ("no published attestation"). Soft for the gate; never compared.
      */
-    @Test fun aListedRunningRowThatIsUnpublishedReadsUnfinished() {
+    @Test fun aListedRunningRowThatIsUnpublishedStaysChecked() {
         val logs = listOf(log(0, 2), log(1, 3))
         val gone = logs[1][1].let { it.str("commit") to it.str("file") }
         val s = session(logs, matching(logs) + (gone to ComposeFileFetch.NotFound))
         val scope = s.listedNearScopes!![1]
         assertEquals(ComposeFileCheck.Unpublished, scope.composeFiles.single { it.key == gone }.check)
         assertTrue(scope.composeFiles.filter { it.key != gone }.all { it.check == ComposeFileCheck.Matches })
-        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, listed(s))
+        assertEquals(KeyCustodyCopy.Listed.CHECKED, listed(s))
     }
 
     /**
@@ -157,14 +171,14 @@ class KeyCustodyListedUnfinishedRowsTest {
      * up is past the budget: the session marks it Failed (ConfidentialSession.verifyComposeFiles' overBudget), so Inconclusive.
      * Enclave 0's log is served and matches.
      */
-    @Test fun aListedRunningRowPastTheFetchBudgetReadsUnfinished() = runTest {
+    @Test fun aListedRunningRowPastTheFetchBudgetStaysChecked() = runTest {
         fun body(path: String) = "# $path\nservices:\n  svc:\n    image: nearaidev/x@sha256:abc\n".toByteArray()
         fun path(commit: String, file: String) = ComposeFiles.url(commit, file).substringAfter("githubusercontent.com")
         fun servedUp(enclave: Int, i: Int) = up(enclave, i).let { a ->
             JsonObject(a + ("file_sha256" to JsonPrimitive(sha256(body(path(a.str("commit"), a.str("file")))))))
         }
         val down = { i: Int -> buildJsonObject {
-            put("action", JsonPrimitive("compose_down")); put("commit", JsonPrimitive("d$i")); put("file", JsonPrimitive("prod/d$i.yaml"))
+            put("action", JsonPrimitive("compose_down")); put("commit", JsonPrimitive(hex40("d$i"))); put("file", JsonPrimitive("prod/d$i.yaml"))
             put("timestamp", JsonPrimitive("2026-11-21T%05d".format(i)))
         } }
         val logs = listOf(listOf(servedUp(0, 0), servedUp(0, 1)), listOf(servedUp(1, 0)) + (0 until ComposeFiles.FETCH_BUDGET).map(down))
@@ -180,7 +194,7 @@ class KeyCustodyListedUnfinishedRowsTest {
             val c = LiveCandidates.load()
             val listedRecord = ListedNearScopeTest.listed(logs.mapIndexed { i, log -> entryWithLog(c, i, log) }, c.nonce, c.key)
             val verdict = RecordDcapVerification(model = ok, manager = ok, listed = List(logs.size) { ok }, listedManagers = List(logs.size) { ok })
-            val record = AttestationRecord.preview.copy(modelCandidates = listedRecord)
+            val record = AttestationRecord.preview.copy(modelCandidates = listedRecord, gpuNodeReport = SendGateRuleTest().dstackReport(listedRecord.enclaves.first().instanceID))
             val p = Provider.nearAI.copy(id = record.providerID, model = record.model ?: Provider.nearAI.model)
             val s = ConfidentialSession(this, { p }, credentialFor = { "" },
                 services = ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { verdict }),
@@ -194,7 +208,7 @@ class KeyCustodyListedUnfinishedRowsTest {
             assertListedClean(s, logs.size)
             assertEquals(ComposeFileCheck.Inconclusive, s.listedNearScopes!![1].composeFiles.single { it.key == running }.check)
             assertTrue(s.listedNearScopes!![0].composeFiles.all { it.check == ComposeFileCheck.Matches })
-            assertEquals(KeyCustodyCopy.Listed.UNFINISHED, listed(s))
+            assertEquals(KeyCustodyCopy.Listed.CHECKED, listed(s))
         } finally {
             ProvenanceService.default = saved
         }

@@ -1,5 +1,5 @@
-// ports: teemoonTests/EnclaveListAskTests.swift @ 997bc7bf (A8 body says retry verification)
-// ports: teemoonTests/EnclaveListAskTests.swift @ beb43b71 (the ask selection and its copy; the wire half is confidential's EnclaveListReverifyTest)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.0; A8 body says retry verification)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.0; the ask selection and its copy; the wire half is confidential's EnclaveListReverifyTest)
 //
 // Audit 1.1.1 A8 (card trust-copy-sweep-111 v4): when near.ai's list of enclaves failed and nothing is in flight, the send
 // asks to re-verify the list — not "still checking … wait", which waited on nothing.
@@ -33,8 +33,7 @@ class EnclaveListAskTest {
 
     /** The ask exactly as TrustPresentation builds it, with no settle-timeout ask up. */
     private fun ask(s: ConfidentialSession) = E2EEAsk.make(hardFailure = s.degradeIsHardFailure, pendingAsk = null,
-        provenanceUnchecked = s.provenanceUncheckedAsks, softButSealed = s.softButSealed, provenanceBlocked = s.provenanceBlockedButE2EEIntact,
-        cause = s.e2eeDegradedReason, tierGaveUp = s.tierGaveUp, enclaveListFailed = s.enclaveListFailedAsks)
+        softButSealed = s.softButSealed, cause = s.e2eeDegradedReason, tierGaveUp = s.tierGaveUp, enclaveListFailed = s.enclaveListFailedAsks)
 
     /** A verified session on a model of its own whose near.ai tier is known (an unknown tier is itself a check in flight), the list [listFailed]. */
     private fun TestScope.session(listFailed: Boolean = true): ConfidentialSession {
@@ -54,22 +53,28 @@ class EnclaveListAskTest {
         return s
     }
 
-    @Test fun aFailedListAsksToReverifyWithTheExistingButtons() = runTest {
+    /** 1.1.2 (iOS, aFailedListOffersRetryOrDontSend): a failed list is no sealed send. The ask offers retry or don't send, never "send anyway". */
+    @Test fun aFailedListOffersRetryOrDontSend() = runTest {
         val s = session()
         assertFalse(s.verdictsPending)
         assertEquals("teemoon couldn't load near.ai's list of enclaves for this model.", s.e2eeDegradedReason)
-        assertTrue("sealed: ${s.softButSealed}", s.enclaveListFailedAsks)
-        assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
+        assertTrue(s.enclaveListFailedAsks)
+        assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+        assertFalse("near.ai's list not loading is not tamper", s.degradeIsHardFailure)
         val ask = ask(s)
         assertEquals("couldn't load near.ai's list of enclaves", ask.title)
-        assertEquals("your message would still be sealed to the model's key, but teemoon couldn't check the other enclaves near.ai lists for this model, which hold the same key. retry verification to ask near.ai for the list again.", ask.message)
-        assertEquals(listOf(E2EESendChoice.RetryVerification, E2EESendChoice.SendSealedUnconfirmed, E2EESendChoice.DontSend), ask.choices)
-        assertEquals(listOf("retry verification", "send anyway", "don't send"), ask.choices.map { it.label })
+        assertEquals(E2EESendChoice.LIST_FAILED_MESSAGE, ask.message)
+        assertEquals(listOf(E2EESendChoice.RetryVerification, E2EESendChoice.DontSend), ask.choices)
+        assertEquals(listOf("retry verification", "don't send"), ask.choices.map { it.label })
     }
 
-    /** Something still in flight, or a worse soft cause named first: the existing asks, unchanged. */
-    @Test fun otherwiseTheExistingAsksStand() = runTest {
-        // an NVIDIA check that has not answered: the verdict is pending, so there is something to wait for
+    /**
+     * 1.1.2 (iOS aFailedListNeverOffersASend): something else in flight or another couldn't-check beside it: still no sealed send, still the
+     * list's ask. (iOS also holds a refetch in flight here; Android's attestationFetchInFlight is private to the session, and the gate has no
+     * refetching term to test.)
+     */
+    @Test fun aFailedListNeverOffersASend() = runTest {
+        // an NVIDIA check that has not answered
         val gate = CompletableDeferred<NrasVerification>()
         val held = ConfidentialSession(this, { Provider.nearAI.copy(id = AttestationRecord.preview.providerID, model = "zai-org/A8-LIST-PROBE") }, credentialFor = { "" },
             services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, verifyNras = { _, _ -> gate.await() }), sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()))
@@ -80,30 +85,28 @@ class EnclaveListAskTest {
         held.dcapVerification = RecordDcapVerification(gateway = upToDate, model = upToDate); held.tlsAttestation = TlsAttestation.Verified
         held.verifyGpu(rec); runCurrent()
         assertTrue(held.verdictsPending)
-        assertFalse(held.enclaveListFailedAsks)
-        assertEquals(E2EESendChoice.STILL_CHECKING_TITLE, ask(held).title)
-        gate.complete(NrasVerification.Verified); runCurrent()
-
         val intel = session()
         intel.dcapVerification = RecordDcapVerification(gateway = upToDate, model = DcapVerification.Unchecked("collateral: pcs unreachable"))
-        assertFalse(intel.enclaveListFailedAsks)
-        assertEquals(E2EESendChoice.STILL_CHECKING_TITLE, ask(intel).title)
-
+        for ((name, s) in listOf("pending" to held, "intel" to intel)) {
+            assertEquals(name, TrustSendPolicy.BLOCK, s.sendPolicy)
+            assertTrue(name, s.enclaveListFailedAsks)
+            assertFalse("$name offered send anyway", ask(s).choices.contains(E2EESendChoice.SendSealedUnconfirmed))
+        }
+        gate.complete(NrasVerification.Verified); runCurrent()
         val clean = session(listFailed = false)
         assertFalse(clean.enclaveListFailedAsks)
     }
 
-    /** A hard verdict is never softened into a list ask, and a settle-timeout ask still names what was pending. */
-    @Test fun theNewAskNeverOutranksAHardBreakOrAPendingAsk() {
-        val soft = E2EEAsk.make(hardFailure = true, pendingAsk = null, provenanceUnchecked = false, softButSealed = false, provenanceBlocked = false,
-            cause = "x", enclaveListFailed = true)
+    /** A hard verdict is never softened into a list ask; a failed list outranks a settle-timeout ask (nothing may send, 1.1.2). */
+    @Test fun theNewAskNeverOutranksAHardBreakButOutranksAPendingAsk() {
+        val soft = E2EEAsk.make(hardFailure = true, pendingAsk = null, softButSealed = false, cause = "x", enclaveListFailed = true)
         assertEquals("verification failed — sending blocked", soft.title)
-        val pendingAsk = E2EEAsk.make(hardFailure = false, pendingAsk = ConfidentialSession.PendingKind.HARDWARE, provenanceUnchecked = false,
-            softButSealed = true, provenanceBlocked = false, cause = null, enclaveListFailed = true)
-        assertEquals(E2EESendChoice.STILL_CHECKING_TITLE, pendingAsk.title)
+        val pendingAsk = E2EEAsk.make(hardFailure = false, pendingAsk = ConfidentialSession.PendingKind.HARDWARE, softButSealed = true, cause = null, enclaveListFailed = true)
+        assertEquals(E2EESendChoice.LIST_FAILED_TITLE, pendingAsk.title)
+        assertEquals(listOf(E2EESendChoice.RetryVerification, E2EESendChoice.DontSend), pendingAsk.choices)
     }
 
-    /** iOS e9e2e747: the expert "bound" node and the everyday sealed row follow the listed state, so no green mark beside "couldn't load near.ai's list". */
+    /** iOS: the expert "bound" node and the everyday sealed row follow the listed state, so no green mark beside "couldn't load near.ai's list". */
     @Test fun theSealedAndBoundMarksFollowAFailedList() = runTest {
         val failed = session()
         val near = Provider.nearAI.copy(id = AttestationRecord.preview.providerID, model = "zai-org/A8-LIST-PROBE")

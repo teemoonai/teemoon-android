@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mochi's bunny (1.2.0 themes; pm's "Cute themes" mascot, drawn by pm, ships as-is: themes-1.1.md DECISION 2026-11-29).
+     Hand-converted from the SVG in the private theme notes (THEME_VALUES.md, 1.2.0) (viewBox 0 0 100 100): ears
+     ellipse (36,26) rx9 ry22 rotated -12° and its mirror at 64 rotated 12°, inner ears (x,28) rx4 ry13 #FFC2CE, body
+     ellipse (50,66) rx38 ry28 #FFFDF8, outline #3B2A24 3.5 with round joins; face(64): eyes r3.4 at (40,64) (60,64),
+     blush (31,71) (69,71) rx6 ry3.6 #FF9DB0 at 0.85, mouth M45 70 q2.5 3 5 0 q2.5 3 5 0 stroke 2.4 round. The sticker:
+     a 2.5 white edge outside the outline (a white stroke 3.5 + 2 × 2.5 = 8.5 under it) and a soft drop shadow (the
+     silhouette at 1.5 lower, black at 16%). No text glyphs. Decorative: ThemeMascotImage gives it no description. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+<!-- the drop shadow -->
+<group android:translateY="1.5">
+<group android:rotation="-12" android:pivotX="36" android:pivotY="26">
+<path android:pathData="M27,26a9,22 0,1 0,18,0a9,22 0,1 0,-18,0Z" android:fillColor="#FF000000" android:fillAlpha="0.16" android:strokeAlpha="0.16" android:strokeColor="#FF000000" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+</group>
+<group android:rotation="12" android:pivotX="64" android:pivotY="26">
+<path android:pathData="M55,26a9,22 0,1 0,18,0a9,22 0,1 0,-18,0Z" android:fillColor="#FF000000" android:fillAlpha="0.16" android:strokeAlpha="0.16" android:strokeColor="#FF000000" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+</group>
+<path android:pathData="M12,66a38,28 0,1 0,76,0a38,28 0,1 0,-76,0Z" android:fillColor="#FF000000" android:fillAlpha="0.16" android:strokeAlpha="0.16" android:strokeColor="#FF000000" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+</group>
+<!-- the sticker's white edge -->
+<group android:rotation="-12" android:pivotX="36" android:pivotY="26">
+<path android:pathData="M27,26a9,22 0,1 0,18,0a9,22 0,1 0,-18,0Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+</group>
+<group android:rotation="12" android:pivotX="64" android:pivotY="26">
+<path android:pathData="M55,26a9,22 0,1 0,18,0a9,22 0,1 0,-18,0Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+</group>
+<path android:pathData="M12,66a38,28 0,1 0,76,0a38,28 0,1 0,-76,0Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+<!-- the bunny: ears (outlined, inner pink), then the body over their feet -->
+<group android:rotation="-12" android:pivotX="36" android:pivotY="26">
+<path android:pathData="M27,26a9,22 0,1 0,18,0a9,22 0,1 0,-18,0Z" android:fillColor="#FFFFFDF8" android:strokeColor="#FF3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<path android:pathData="M32,28a4,13 0,1 0,8,0a4,13 0,1 0,-8,0Z" android:fillColor="#FFFFC2CE"/>
+</group>
+<group android:rotation="12" android:pivotX="64" android:pivotY="26">
+<path android:pathData="M55,26a9,22 0,1 0,18,0a9,22 0,1 0,-18,0Z" android:fillColor="#FFFFFDF8" android:strokeColor="#FF3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<path android:pathData="M60,28a4,13 0,1 0,8,0a4,13 0,1 0,-8,0Z" android:fillColor="#FFFFC2CE"/>
+</group>
+<path android:pathData="M12,66a38,28 0,1 0,76,0a38,28 0,1 0,-76,0Z" android:fillColor="#FFFFFDF8" android:strokeColor="#FF3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<!-- the face -->
+<path android:pathData="M36.6,64a3.4,3.4 0,1 0,6.8,0a3.4,3.4 0,1 0,-6.8,0Z" android:fillColor="#FF3B2A24"/>
+<path android:pathData="M56.6,64a3.4,3.4 0,1 0,6.8,0a3.4,3.4 0,1 0,-6.8,0Z" android:fillColor="#FF3B2A24"/>
+<path android:pathData="M25,71a6,3.6 0,1 0,12,0a6,3.6 0,1 0,-12,0Z" android:fillColor="#FFFF9DB0" android:fillAlpha="0.85"/>
+<path android:pathData="M63,71a6,3.6 0,1 0,12,0a6,3.6 0,1 0,-12,0Z" android:fillColor="#FFFF9DB0" android:fillAlpha="0.85"/>
+<path android:pathData="M45,70q2.5,3 5,0q2.5,3 5,0" android:strokeColor="#FF3B2A24" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

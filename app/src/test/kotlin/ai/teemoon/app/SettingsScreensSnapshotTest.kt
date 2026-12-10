@@ -8,23 +8,23 @@ import app.cash.paparazzi.Paparazzi
 import org.junit.Rule
 import org.junit.Test
 
-class SettingsScreensSnapshotTest {
-    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 900, density = com.android.resources.Density.MEDIUM))
+abstract class SettingsScreensLooks(private val light: Boolean, private val lightScale: Float?) {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 900, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
 
-    /** Settings › appearance: color, then the font group (design, width, size), each row's value beside its chevron. */
+    /** Settings › appearance: mode and color (a new install shows automatic), then the font group (design, width, size), each row's value beside its chevron. */
     @Test fun appearance() {
-        paparazzi.snapshot { TeemoonTheme { Surface { AppearanceSettingsScreen(AppSettings(InMemoryPrefs()), onBack = {}) } } }
+        paparazzi.snapshot { SnapshotLanding { TeemoonTheme(dark = !light) { Surface { AppearanceSettingsScreen(AppSettings(InMemoryPrefs()), onBack = {}) } } } }
     }
 
     @Test fun settingsRoot() {
-        paparazzi.snapshot { TeemoonTheme { Surface { SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {}) } } }
     }
     /** IMPORT_NEAR.md §5/§8: "import chats" and its footer between haptics and delete all chats. */
     @Test fun chatsSettings_importRow() {
-        paparazzi.snapshot { TeemoonTheme { Surface { ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {}) } } }
     }
     /** The import page (iOS NearImportView, cdea210c) at each step, with its placeholder words. */
-    private fun importPage(state: ChatImportUi) = paparazzi.snapshot { TeemoonTheme { Surface {
+    private fun importPage(state: ChatImportUi) = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         NearImportScreen(state, onChooseFile = {}, onConfirm = {}, onDone = {}, onDismissFailure = {}, onBack = {}) } } }
     // The Safari-style import page's six states (pm canvas, 2026-11-01), plus the dry run reading the file.
     private val file = ImportFile("private-chat-export-2026-10-15.json", 24_300, null)
@@ -37,20 +37,22 @@ class SettingsScreensSnapshotTest {
     @Test fun nearImport_importing() = importPage(ChatImportUi.Importing(read = 4, total = 6))
     @Test fun nearImport_done() = importPage(ChatImportUi.Finished(summary))
     @Test fun nearImport_notAnExport() = importPage(ChatImportUi.Failed(ChatImportUi.Failed.Reason.WRONG_FILE))
-    // the offer to delete the export over the done step, and its failure (pm 2026-11-01, iOS 478b3bc3)
+    // the offer to delete the export over the done step, and its failure (pm 2026-11-01, iOS)
     // the offer to delete the export, asked once the page has closed to the chats settings (v9, D4), and its failure
-    @Test fun nearImport_deleteOffer() = paparazzi.snapshot { TeemoonTheme { Surface {
+    @Test fun nearImport_deleteOffer() = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {})
         ExportDeleteAlert(ExportDelete.Offer(file.name), onDelete = {}, onNotNow = {}, onDismissFailure = {}) } } }
-    @Test fun nearImport_deleteFailed() = paparazzi.snapshot { TeemoonTheme { Surface {
+    @Test fun nearImport_deleteFailed() = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {})
         ExportDeleteAlert(ExportDelete.Failed, onDelete = {}, onNotNow = {}, onDismissFailure = {}) } } }
     /** UI audit #10: the system prompt's own screen, edited (so "reset to default" is live). */
     @Test fun systemPrompt_edited() {
         val settings = AppSettings(InMemoryPrefs()).apply { systemPrompt = "You are terse. Today's date is {{date}}." }
-        paparazzi.snapshot { TeemoonTheme { Surface { SystemPromptScreen(settings, onBack = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SystemPromptScreen(settings, onBack = {}) } } }
     }
     @Test fun searchSettings_noKeyYet() {
-        paparazzi.snapshot { TeemoonTheme { Surface { SearchSettingsScreen(activeProviderHasBuiltInGrounding = false, storedKey = null, groundingEnabled = false, onSaveKey = { null }, onSetEnabled = {}, onCopySensitive = {}, onBack = {}) } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SearchSettingsScreen(activeProviderHasBuiltInGrounding = false, storedKey = null, groundingEnabled = false, onSaveKey = { null }, onSetEnabled = {}, onCopySensitive = {}, onBack = {}) } } }
     }
 }
+
+class SettingsScreensSnapshotTest : SettingsScreensLooks(light = false, lightScale = null)

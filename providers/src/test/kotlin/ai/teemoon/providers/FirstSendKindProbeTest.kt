@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningEffortTests.swift @ 5f015a9 (anUnclassifiedServerIsAskedOnceAndAnOllamaAnswerCounts,
+// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.2.0; anUnclassifiedServerIsAskedOnceAndAnOllamaAnswerCounts,
 //        aNoIsRememberedAndACloudHostIsNeverAsked)
 package ai.teemoon.providers
 

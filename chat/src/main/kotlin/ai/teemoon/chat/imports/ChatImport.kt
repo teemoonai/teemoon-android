@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImporter.swift @ 8d0b76c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImporter.swift (iOS v1.2.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 package ai.teemoon.chat.imports
 
 import java.io.InputStream

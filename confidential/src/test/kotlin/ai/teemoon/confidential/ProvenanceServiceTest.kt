@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift @ v1.0.4 (aCleanMissIsNotAskedAgainWithinTheHour) and @ 1102bc8 (the fetch suite and the four-answer 404) and @ v1.0.1 — the "ProvenanceService parsing" (the fetch/cache
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.0; aCleanMissIsNotAskedAgainWithinTheHour) and (the fetch suite and the four-answer 404) — the "ProvenanceService parsing" (the fetch/cache
 //        tests; the parser tests are ProvenanceParsingTest), "legacy cache upgrade" and "404 classification" suites.
 //        The stub GitHub is the ProvenanceHttp seam; the fixture body is the kit's positive attestation.
 package ai.teemoon.confidential
@@ -104,13 +104,13 @@ class ProvenanceServiceTest {
     @Test fun modelLayerManifest_triStateDistinguishesMatchMismatchAndFetchFailure() = runTest {
         val yaml = "services:\n  proxy:\n    image: nearaidev/vllm-proxy-rs@sha256:${"a".repeat(64)}\n"
         val sha = MessageDigest.getInstance("SHA-256").digest(yaml.toByteArray()).toHex()
-        val ok = service(Scripted(step(200, yaml.toByteArray()))).fetchModelLayerManifest("prod/x.yaml", "c545c95", sha)
+        val ok = service(Scripted(step(200, yaml.toByteArray()))).fetchModelLayerManifest("prod/x.yaml", "c545c95545dba47d8bea293aaae317089ea52f4d", sha)
         assertEquals(ModelLayerFetch.Verified(yaml), ok)
         // hash mismatch → HashMismatch (adversarial), NEVER unverified content; distinct from a fetch failure so the UI can fail LOUD on tamper.
-        val mismatch = service(Scripted(step(200, yaml.toByteArray()))).fetchModelLayerManifest("prod/x.yaml", "c545c95", "0".repeat(64))
+        val mismatch = service(Scripted(step(200, yaml.toByteArray()))).fetchModelLayerManifest("prod/x.yaml", "c545c95545dba47d8bea293aaae317089ea52f4d", "0".repeat(64))
         assertTrue(mismatch.toString(), mismatch is ModelLayerFetch.HashMismatch)
         // non-200 (throttled/unreachable) → FetchFailed — transient, NOT tamper.
-        assertEquals(ModelLayerFetch.FetchFailed, service(Scripted(step(403))).fetchModelLayerManifest("prod/x.yaml", "c545c95", sha))
+        assertEquals(ModelLayerFetch.FetchFailed, service(Scripted(step(403))).fetchModelLayerManifest("prod/x.yaml", "c545c95545dba47d8bea293aaae317089ea52f4d", sha))
     }
 
     // MARK: - 404 classification under rate pressure (live regression 2026-07-19)
@@ -357,6 +357,8 @@ class ProvenanceServiceTest {
 
     // --- 1.1.1 audit cut review item 3 (iOS RunningPairBudgetTests, 9d21baba): one GitHub budget per action log ---
 
+    /** A plain 40-hex commit for a short test tag: 1.1.1 audit B15 fetches only a plain commit and path (ComposeFiles.fetchable). */
+    private fun hex40(tag: String) = java.security.MessageDigest.getInstance("SHA-1").digest(tag.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun composePath(commit: String, file: String) = "/${MODEL_COMPOSE_REPO}/$commit/$file"
     private fun composeBody(path: String) = "# $path\nservices:\n  svc:\n    image: nearaidev/x@sha256:abc\n".toByteArray()
     private fun sha256Of(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
@@ -367,12 +369,12 @@ class ProvenanceServiceTest {
         val cache = InMemoryProvenanceCacheStore()
         val svc = service({ url, _ -> asked += URI(url).path; ProvenanceResponse(200, emptyMap(), composeBody(URI(url).path)) }, cache)
         val budget = FetchBudget(1)
-        assertTrue(svc.fetchComposeFile("c0", "prod/f0.yaml", budget) is ComposeFileFetch.Digest)
-        assertEquals(ComposeFileFetch.Failed, svc.fetchComposeFile("c1", "prod/f1.yaml", budget))
-        assertNull(svc.fetchComposeBody(DeployLog.Source("c2", "prod/f2.yaml", ""), budget))
+        assertTrue(svc.fetchComposeFile(hex40("c0"), "prod/f0.yaml", budget) is ComposeFileFetch.Digest)
+        assertEquals(ComposeFileFetch.Failed, svc.fetchComposeFile(hex40("c1"), "prod/f1.yaml", budget))
+        assertNull(svc.fetchComposeBody(DeployLog.Source(hex40("c2"), "prod/f2.yaml", ""), budget))
         assertEquals("only the first fetch went to the network", 1, asked.size)
-        assertEquals("an over-budget answer was kept", listOf(ProvenanceService.COMPOSE_FILE_KEY + "c0/prod/f0.yaml"), cache.load().keys.toList())
-        assertTrue("an over-budget answer was cached", svc.fetchComposeFile("c1", "prod/f1.yaml") is ComposeFileFetch.Digest)
+        assertEquals("an over-budget answer was kept", listOf(ProvenanceService.COMPOSE_FILE_KEY + hex40("c0") + "/prod/f0.yaml"), cache.load().keys.toList())
+        assertTrue("an over-budget answer was cached", svc.fetchComposeFile(hex40("c1"), "prod/f1.yaml") is ComposeFileFetch.Digest)
     }
 
     /** The chat path's body fetches draw on the same budget as the pairs: 10 pairs + 1000 bodies = the budget, no more. */
@@ -380,9 +382,9 @@ class ProvenanceServiceTest {
         val asked = ArrayList<String>()
         val svc = service({ url, _ -> asked += URI(url).path; ProvenanceResponse(200, emptyMap(), composeBody(URI(url).path)) })
         val budget = FetchBudget()
-        for (i in 0 until 10) svc.fetchComposeFile("p$i", "prod/p$i.yaml", budget)
+        for (i in 0 until 10) svc.fetchComposeFile(hex40("p$i"), "prod/p$i.yaml", budget)
         val sources = (0 until ComposeFiles.FETCH_BUDGET * 5).map { i ->
-            DeployLog.Source("b$i", "prod/f$i.yaml", sha256Of(composeBody(composePath("b$i", "prod/f$i.yaml"))))
+            DeployLog.Source(hex40("b$i"), "prod/f$i.yaml", sha256Of(composeBody(composePath(hex40("b$i"), "prod/f$i.yaml"))))
         }
         val bodies = sources.mapNotNull { svc.fetchComposeBody(it, budget) }
         assertEquals("pairs + bodies made ${asked.size} GitHub fetches", ComposeFiles.FETCH_BUDGET, asked.size)

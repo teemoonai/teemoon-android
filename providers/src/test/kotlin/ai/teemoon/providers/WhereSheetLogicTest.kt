@@ -1,4 +1,4 @@
-// ports: teemoonTests/WherePresentationTests.swift @ v1.0.4 (the "Ready rows ordering", "Home server probe", "Home model deletion"
+// ports: teemoonTests/WherePresentationTests.swift (iOS v1.2.0; the "Ready rows ordering", "Home server probe", "Home model deletion"
 //        and "Server outlives its models" suites; the presentation suites not already in WhereGetPolicyTest/PlaceLabelTest)
 package ai.teemoon.providers
 

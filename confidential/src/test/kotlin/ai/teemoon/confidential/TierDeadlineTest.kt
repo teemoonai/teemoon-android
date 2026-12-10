@@ -59,7 +59,7 @@ class TierDeadlineTest {
         assertEquals("past the deadline: a verdict", AttestationState.DEGRADED, s.attestationState)
         assertFalse("the soft one: the send asks, it is not blocked", s.degradeIsHardFailure)
         assertFalse("the tier no longer holds the send as a verdict still running", s.verdictsPending)
-        // iOS VerdictDeadlineTests @ 622e3619: out of the pending ask, and the send asks through the soft degrade
+        // iOS VerdictDeadlineTests (iOS v1.2.0): out of the pending ask, and the send asks through the soft degrade
         assertEquals(null, s.pendingKind)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         assertEquals(ConfidentialSession.TIER_REASON, s.e2eeDegradedReason)
@@ -67,10 +67,8 @@ class TierDeadlineTest {
     }
 
     /**
-     * A given-up tier ends the unpublished-image exemption (TLC: a given-up tier beside an unpublished image was waved
-     * through; iOS CouldntCheckAsks). The binding is intact and the degrade soft, so `!tierGaveUp` in
-     * [ConfidentialSession.unpublishedOnlyButE2EEIntact] is the only thing that makes this send ask (audit mutation pass
-     * on 05c07fa: removing it survived every test).
+     * A given-up tier asks beside an unpublished image (TLC: it was once waved through; iOS CouldntCheckAsks). The binding is
+     * intact and the degrade soft; 1.1.2 made the image information only, so the tier alone makes this send ask.
      */
     @Test fun aGivenUpTierBesideAnUnpublishedImageStillAsks() = runTest {
         val s = session()
@@ -80,7 +78,6 @@ class TierDeadlineTest {
         assertTrue(s.tierGaveUp)
         assertTrue("the binding itself is intact", s.e2eeBindingIntact)
         assertFalse("the soft degrade, not a hard one", s.degradeIsHardFailure)
-        assertFalse("a given-up tier is not covered by the unpublished-image exemption", s.unpublishedOnlyButE2EEIntact)
         assertTrue(s.requiresE2EEConfirmation)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         s.clearDerivedState(resetCounts = true)

@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ReasoningEffort.swift @ 0e98aaf1 (ReasoningEffort, ReasoningControl)
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.2.0; ReasoningEffort, ReasoningControl)
 //
 // How long the SAME model on the SAME provider thinks. Never a model or
 // provider switch. Chat sends [FAST] (the maintainer, 2026-10-19, after pm's eval:
@@ -13,7 +13,6 @@ import ai.teemoon.providers.ProviderCapability
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.net.URI
 
 enum class ReasoningEffort {
     FAST,
@@ -21,7 +20,7 @@ enum class ReasoningEffort {
 
     /**
      * Request-body fields for this effort, or null where the provider takes no such parameter. Which field, if any, is
-     * [ReasoningControl]'s call (iOS 7cd8c10). Never "none": GLM 5.3 on Fireworks and grok-4.7 reject it, so fast is
+     * [ReasoningControl]'s call (iOS). Never "none": GLM 5.3 on Fireworks and grok-4.7 reject it, so fast is
      * "low" everywhere a level is sent.
      */
     fun bodyFields(provider: Provider): Map<String, JsonElement>? = bodyFields(provider, ReasoningLevel.chosen(provider))
@@ -90,7 +89,7 @@ enum class ReasoningEffort {
         fun isRefusal(status: Int, body: String?): Boolean {
             if (status != 400) return false
             // xAI names fields in camel case ("does not support parameter reasoningEffort", grok-build-0.1, 2026-10-22),
-            // so the match is on the text with separators removed (iOS 09dcb6e). Missed in 58 and 3917.8: every send to
+            // so the match is on the text with separators removed (iOS). Missed in 58 and 3917.8: every send to
             // such a model failed closed instead of retrying without the field; 1.0.5 never sent it.
             val text = body.orEmpty().lowercase().replace("_", "").replace(".", "").replace(" ", "")
             return text.contains("reasoningeffort") || text.contains("chattemplatekwargs") || text.contains("enablethinking")
@@ -106,7 +105,7 @@ enum class ReasoningEffort {
 
 /**
  * How a provider's model is told how hard to think, from what is known about it: a documented host, OpenRouter's
- * `supported_parameters`, or an Ollama server (iOS 7cd8c10, measured 2026-10-22). A server that might silently ignore
+ * `supported_parameters`, or an Ollama server (iOS, measured 2026-10-22). A server that might silently ignore
  * the field gets nothing, so Think Harder is never a plain re-ask dressed up as more thinking.
  */
 sealed interface ReasoningControl {
@@ -124,7 +123,7 @@ sealed interface ReasoningControl {
         fun resolve(provider: Provider, serverKind: LocalServerKind?, modelParameters: List<String>?): ReasoningControl {
             if (provider.isLocal) return OnDevice
             if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities) return None
-            val host = provider.openAIBaseUrl?.let { runCatching { URI(it).host }.getOrNull() }?.lowercase() ?: return None
+            val host = Provider.parsedHost(provider.openAIBaseUrl) ?: return None
             if (Provider.isNearAIHost(host)) return Effort(ReasoningEffort.THINK_HARDER_OUTPUT_TOKENS)
             if (host == "api.fireworks.ai" || host == "api.x.ai") return Effort(null)
             if (host == "openrouter.ai") return if (modelParameters?.contains("reasoning") == true) OpenRouter else None

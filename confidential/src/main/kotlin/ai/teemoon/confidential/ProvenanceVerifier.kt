@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ImageProvenance.swift @ v1.0.1 (BuildIdentityPolicy, ProvenanceVerifier, the bundle model;
+// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.2.0; BuildIdentityPolicy, ProvenanceVerifier, the bundle model;
 //        the ImageProvenance value type is ImageProvenance.kt)
 //
 // Verifies that a container image running inside the enclave was built and

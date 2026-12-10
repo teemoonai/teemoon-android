@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceErrorCopyVectors.swift @ 3f26a3e (the consuming half, against conformance/errorcopy.json)
+// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS v1.2.0; the consuming half, against conformance/errorcopy.json)
 //
 // The error card's words, approved by the maintainer on the review page 2026-10-28 (error-card-lowercase, network-error-copy).
 // Each line in the fixture is declared, not computed, so a wording change fails here and on iOS. The fixture keys rows on

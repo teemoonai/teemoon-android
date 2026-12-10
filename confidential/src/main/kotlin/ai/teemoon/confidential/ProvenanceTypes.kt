@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ProvenanceService.swift @ v1.0.4 (ModelLayerVerification and the nested
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; ModelLayerVerification and the nested
 //        ImageRef / Failure / ManifestProvenance value types only, hoisted to top level; the service
 //        that fetches GitHub attestations is ProvenanceService.kt)
 package ai.teemoon.confidential

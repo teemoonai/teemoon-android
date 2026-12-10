@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- nap cat's sleepy cat (1.2.0 themes; pm's "Cute themes" mascot, ships as-is: themes-1.1.md DECISION 2026-11-29).
+     Hand-converted from the SVG in the private theme notes (THEME_VALUES.md, 1.2.0) (viewBox 0 0 100 100): ears
+     M20 52 L24 22 L42 40Z and M80 52 L76 22 L58 40Z #E9E1D3, body ellipse (50,64) rx38 ry29 #E9E1D3, outline #3B2A24 3.5
+     round; closed eyes M35 62 q5 4 10 0 / M55 62 q5 4 10 0 stroke 2.6; blush (31,70) (69,70) rx6 ry3.6 #FFB3A7 at 0.8;
+     mouth M46 70 q4 3 8 0 stroke 2.4. The two "z" glyphs (74,22) 14px and (84,12) 10px are drawn as paths (a
+     VectorDrawable has no text): a top bar, the diagonal, a bottom bar, stroked in the outline colour. Sticker edge and
+     shadow as the bunny's. Decorative: ThemeMascotImage gives it no description. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+<!-- the drop shadow -->
+<group android:translateY="1.5">
+<path android:pathData="M20,52L24,22L42,40Z" android:fillColor="#FF000000" android:fillAlpha="0.16" android:strokeColor="#FF000000" android:strokeWidth="8.5" android:strokeLineJoin="round" android:strokeAlpha="0.16"/>
+<path android:pathData="M80,52L76,22L58,40Z" android:fillColor="#FF000000" android:fillAlpha="0.16" android:strokeColor="#FF000000" android:strokeWidth="8.5" android:strokeLineJoin="round" android:strokeAlpha="0.16"/>
+<path android:pathData="M12,64a38,29 0,1 0,76,0a38,29 0,1 0,-76,0Z" android:fillColor="#FF000000" android:fillAlpha="0.16" android:strokeColor="#FF000000" android:strokeWidth="8.5" android:strokeLineJoin="round" android:strokeAlpha="0.16"/>
+</group>
+<!-- the sticker's white edge -->
+<path android:pathData="M20,52L24,22L42,40Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+<path android:pathData="M80,52L76,22L58,40Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+<path android:pathData="M12,64a38,29 0,1 0,76,0a38,29 0,1 0,-76,0Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8.5" android:strokeLineJoin="round"/>
+<!-- the cat -->
+<path android:pathData="M20,52L24,22L42,40Z" android:fillColor="#FFE9E1D3" android:strokeColor="#FF3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<path android:pathData="M80,52L76,22L58,40Z" android:fillColor="#FFE9E1D3" android:strokeColor="#FF3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<path android:pathData="M12,64a38,29 0,1 0,76,0a38,29 0,1 0,-76,0Z" android:fillColor="#FFE9E1D3" android:strokeColor="#FF3B2A24" android:strokeWidth="3.5" android:strokeLineJoin="round"/>
+<!-- the face, asleep -->
+<path android:pathData="M35,62q5,4 10,0M55,62q5,4 10,0" android:strokeColor="#FF3B2A24" android:strokeWidth="2.6" android:strokeLineJoin="round" android:strokeLineCap="round"/>
+<path android:pathData="M25,70a6,3.6 0,1 0,12,0a6,3.6 0,1 0,-12,0Z" android:fillColor="#FFFFB3A7" android:fillAlpha="0.8"/>
+<path android:pathData="M63,70a6,3.6 0,1 0,12,0a6,3.6 0,1 0,-12,0Z" android:fillColor="#FFFFB3A7" android:fillAlpha="0.8"/>
+<path android:pathData="M46,70q4,3 8,0" android:strokeColor="#FF3B2A24" android:strokeWidth="2.4" android:strokeLineJoin="round" android:strokeLineCap="round"/>
+<!-- "z z" -->
+<path android:pathData="M74,13.88h7.28l-7.28,8.12h7.28" android:strokeColor="#FF3B2A24" android:strokeWidth="2.2" android:strokeLineJoin="round" android:strokeLineCap="round"/>
+<path android:pathData="M84,6.2h5.2l-5.2,5.8h5.2" android:strokeColor="#FF3B2A24" android:strokeWidth="1.8" android:strokeLineJoin="round" android:strokeLineCap="round"/>
+</vector>

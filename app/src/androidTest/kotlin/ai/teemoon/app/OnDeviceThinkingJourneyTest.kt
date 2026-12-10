@@ -165,6 +165,7 @@ class OnDeviceThinkingJourneyTest {
      * the user comes back — the decode is not dropped under them, and nothing half-parsed is left in the bubble.
      */
     @Test fun aTurnThatGoesToTheBackgroundFinishesWhileAway() {
+        assumeEmulator("home sends the app to the background")
         launchOnDevice()
         send("Think step by step: is 221 a prime number? Answer in one sentence.")
         waitFor("the turn to start streaming", 120_000) { streaming }
@@ -183,8 +184,7 @@ class OnDeviceThinkingJourneyTest {
      */
     private fun openWhere() {
         repeat(3) {
-            if (ins.uiAutomation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD })
-                ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK).also { Thread.sleep(600) }
+            if (ins.uiAutomation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) hideKeyboard(settleMs = 600)
             compose.onAllNodes(hasTestTag("chat.whereChip"))[0].performClick()
             val until = System.currentTimeMillis() + 3_000
             while (System.currentTimeMillis() < until) { if (Regex("(?m)^where$").containsMatchIn(screenText())) return; Thread.sleep(150) }
@@ -218,7 +218,8 @@ class OnDeviceThinkingJourneyTest {
         // trim is delivered here as the system would; pressing home took the test's own activity out from under it.
         ins.runOnMainSync { (ctx.applicationContext as TeemoonApplication).onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) }
         Thread.sleep(1_500)
-        ins.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(800)
+        // the where sheet's own xmark, not a system back (StayInApp)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("close")).let { it[it.fetchSemanticsNodes().size - 1] }.performClick(); Thread.sleep(800)
         openWhere()
         waitFor("the phone row to read cold after the engine was evicted", 15_000) { screenText().contains("cold") }
     }
@@ -269,6 +270,7 @@ class OnDeviceThinkingJourneyTest {
 
     /** I1: a turn that finishes while the app is away posts "your answer is ready", and nothing is lost. */
     @Test fun aTurnFinishedWhileAwayPostsItsNotification() {
+        assumeEmulator("home sends the app to the background")
         launchOnDevice()
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.cancelAll()

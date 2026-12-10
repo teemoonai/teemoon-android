@@ -1,4 +1,4 @@
-// ports: teemoonTests/DataModelTests.swift @ v1.0.1 (the four message_groundingSources cases — Message.groundingSources
+// ports: teemoonTests/DataModelTests.swift (iOS v1.2.0; the four message_groundingSources cases — Message.groundingSources
 //        decodes Message.sourcesJSON; here the stored column is MessageEntity.sourcesJson and GroundingSource.decodeList
 //        is its reader). The Room half of the suite is app/androidTest ChatDataModelTest.
 package ai.teemoon.inference

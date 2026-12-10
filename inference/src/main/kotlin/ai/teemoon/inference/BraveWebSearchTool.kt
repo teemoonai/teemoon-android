@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/BraveWebSearchTool.swift @ v1.0.4 (the tool, GroundingBudget,
+// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.0; the tool, GroundingBudget,
 //        BraveGroundingResponse, parseSources, parseMarkdownLinks, contextXML, checkKey. AHEAD of iOS: the result
 //        carries CITATION_ASK after the sources (2026-10-02; near.ai's GLM ignored the description-only ask).
 //        NOT here: ChatGeneration offer lifetime; GenerationEngine.sourcesInToolResult now IS parseSources, as iOS —
 //        the wiring seam lives in that file.)
-//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift @ 8494cdb9
+//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.0)
 package ai.teemoon.inference
 
 import ai.teemoon.providers.TeemoonHttp
@@ -207,7 +207,7 @@ class BraveWebSearchTool(
     var onUnconfiguredSearch: ((String) -> Unit)? = null,
     clock: () -> Instant = { Instant.now() },
     /**
-     * The "Today is …" day, as the request's DisclosurePolicy renders it (docs/DISCLOSURE.md, iOS 868edec6): a minimised
+     * The "Today is …" day, as the request's DisclosurePolicy renders it (docs/DISCLOSURE.md, iOS): a minimised
      * destination gets the UTC day. null: this phone's day, as a private destination's.
      */
     today: String? = null,
@@ -667,7 +667,7 @@ class BraveWebSearchTool(
  * The keyless `web_search` for an on-device model: the offer trigger only, so only `query` (iOS WebSearchOfferTool).
  * The full [BraveWebSearchTool] schema is ~400 prefill tokens — measured on the iPhone 16 Pro (Gemma 4 E2B), a new chat
  * with the default system prompt prefilled 157 tokens and streamed its first chunk at 0.30 s; with the full keyless
- * schema, 559 and 1.60–1.70 s (iOS 8494cdb9). Keyless the tool can only raise the offer, so the rest is pure cost.
+ * schema, 559 and 1.60–1.70 s (iOS). Keyless the tool can only raise the offer, so the rest is pure cost.
  * Same name, same keyless policy reply, same offer callback.
  */
 class WebSearchOfferTool(var onUnconfiguredSearch: ((String) -> Unit)? = null) : Tool {

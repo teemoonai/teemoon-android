@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift @ v1.0.1 (the live-catalogue routing suite:
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the live-catalogue routing suite:
 //        everyCloudProviderResolvesToItsOwnCatalogue, theOtherTwoTiersHaveNothingLiveToBrowse,
 //        aRejectedKeyIsNotAnEmptyCatalogue. NOT ported: the three fixture-backed Grok/Fireworks row
 //        tests, which read teemoonTests/Fixtures/xai_*.json and fireworks_serverless_models.json)

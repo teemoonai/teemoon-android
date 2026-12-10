@@ -1,6 +1,6 @@
-// ports: teemoonTests/AttestationLegIndependenceTests.swift @ 39ba0919 (A7 read: anEmptyModelYieldsNoKeyAndAsksNoList (AttestationLegRetryTaxonomyTest))
-// ports: teemoonTests/AttestationLegIndependenceTests.swift @ bf762777 (1.1.1 audit A15: gateway401DoesNotDiscardTheModelKey's list-failed asserts);
-//        teemoonTests/AttestationLegIndependenceTests.swift @ v1.0.4 (both suites, whole: "Attestation legs are independent"
+// ports: teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.0; A7 read: anEmptyModelYieldsNoKeyAndAsksNoList (AttestationLegRetryTaxonomyTest))
+// ports: teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.0; 1.1.1 audit A15: gateway401DoesNotDiscardTheModelKey's list-failed asserts);
+//        teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.0; both suites, whole: "Attestation legs are independent"
 //        and "Attestation leg retry taxonomy"). Until 2026-09-23 only the key-orphan vector was ported and the rest waived as
 //        "covered by the existing retry tests" — three of them were not: an undecodable gateway 200 threw away the model key,
 //        a GPU-only record was refused, and a GPU 401 body decoded into empty "evidence".
@@ -71,7 +71,8 @@ private object Fixture {
     const val NOT_JSON = "<html><body>502 Bad Gateway</body></html>"
 
     const val GATEWAY_REPORT = """{"gateway_attestation":{"intel_quote":"","signing_address":"0xgateway","info":{"compose_hash":"hash-compose","os_image_hash":"hash-os","tcb_info":{"mrtd":"hash-mrtd","app_compose":"services: {}"}}}}"""
-    val ED25519_REPORT = """{"signing_public_key":"$KEY_HEX","nvidia_payload":"{\"arch\":\"HOPPER\"}","info":{"os_image_hash":"hash-model-os"}}"""
+    val ED25519_REPORT = """{"model_name":"$MODEL","signing_public_key":"$KEY_HEX","nvidia_payload":"{\"arch\":\"HOPPER\"}","info":{"os_image_hash":"hash-model-os"}}"""
+    val ED25519_REPORT_NO_NAME = """{"signing_public_key":"$KEY_HEX","nvidia_payload":"{\"arch\":\"HOPPER\"}","info":{"os_image_hash":"hash-model-os"}}"""
     const val GPU_REPORT = """{"signing_address":"0xgpu","nvidia_payload":"{\"arch\":\"AMPERE\"}","info":{"compose_hash":"gpu-compose"}}"""
 }
 
@@ -100,7 +101,7 @@ class AttestationLegIndependenceTest {
         assertNull(record.composeManifest); assertNull(record.gpuSigningAddress)
 
         assertEquals("a 401 cannot succeed on retry", 1, r.count(Leg.GATEWAY))
-        // Audit 1.1.1 A15 (iOS bf762777): a key with no list of the enclaves holding it is a couldn't-check, never nothing to check.
+        // Audit 1.1.1 A15 (iOS): a key with no list of the enclaves holding it is a couldn't-check, never nothing to check.
         assertNull(record.modelCandidates)
         assertTrue(record.modelCandidatesListFailed)
     }
@@ -200,6 +201,25 @@ class AttestationLegRetryTaxonomyTest {
         assertEquals(2, r.count(Leg.MODEL))
     }
 
+    /**
+     * 2026-12-04 (sendgate 0.9.3 modelNameRule; iOS modelLeg200WithKeyAndNoModelNameYieldsNoKey): a 200 report with a key but no
+     * model_name doesn't say which model it serves, so it gives no key; the record reads key absent and the send asks retry or don't send.
+     */
+    @Test fun modelLeg200WithKeyAndNoModelNameYieldsNoKey() = runTest {
+        val r = Routed { _, _ -> 200 to Fixture.ED25519_REPORT_NO_NAME }
+        val result = AttestationService.fetchModelAttestation(Fixture.NEAR_AI, true, Fixture.MODEL, "sk", 2, "gateway", r.http)
+        assertNull(result)
+        assertEquals("the host answered: not retried", 1, r.count(Leg.MODEL))
+    }
+
+    /** Another model's name is rejected at once, before the key check, with no retry (iOS: unchanged by 0.9.3, pinned here). */
+    @Test fun modelLegAnotherModelsNameIsRejectedAtOnce() = runTest {
+        val r = Routed { _, _ -> 200 to Fixture.ED25519_REPORT.replace(Fixture.MODEL, "zai-org/GLM-4.6-FP8") }
+        val result = AttestationService.fetchModelAttestation(Fixture.NEAR_AI, true, Fixture.MODEL, "sk", 8, "gateway", r.http)
+        assertNull(result)
+        assertEquals(1, r.count(Leg.MODEL))
+    }
+
     /** The incident's shape with a model set: every source of the model leg asks once and the whole fetch fails at once. */
     @Test fun blackoutWithModelLegAsksEachSourceOnce() = runTest {
         val r = Routed { _, _ -> 401 to Fixture.MISSING_AUTHORIZATION }
@@ -212,7 +232,7 @@ class AttestationLegRetryTaxonomyTest {
     }
 
     /**
-     * iOS 39ba0919 (anEmptyModelYieldsNoKeyAndAsksNoList), audit 1.1.1 A7 read: the list is asked only for a non-empty model, so a
+     * iOS (anEmptyModelYieldsNoKeyAndAsksNoList), audit 1.1.1 A7 read: the list is asked only for a non-empty model, so a
      * key with an empty model would leave the listed state "checking" forever. It cannot happen: an empty model asks no model
      * leg, so there is no key (and with no key, no list).
      */

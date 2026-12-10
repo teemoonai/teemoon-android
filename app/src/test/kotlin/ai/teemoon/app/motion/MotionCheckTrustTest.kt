@@ -56,7 +56,7 @@ class MotionCheckTrustTest {
         val pulse = androidx.compose.animation.core.Animatable(1f)
         val clock = androidx.compose.ui.test.TestMonotonicFrameClock(this)
         val seen = ArrayList<Pair<Long, Float>>()
-        val job = launch(clock) { ai.teemoon.app.lockBreath(pulse) }
+        val job = launch(clock) { ai.teemoon.app.lockBreath(pulse, ai.teemoon.app.MotionSpecs.of(ai.teemoon.app.ThemeMotion.STANDARD).breathHalf()) }
         repeat(220) { testScheduler.advanceTimeBy(16); testScheduler.runCurrent(); seen += testScheduler.currentTime to pulse.value }
         job.cancel()
         val low = seen.minBy { it.second }; val values = seen.map { it.second }

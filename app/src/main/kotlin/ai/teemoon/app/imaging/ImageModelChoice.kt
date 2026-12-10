@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/ImageModelChoice.swift @ b8457654 (the marker words and serverReads; the note, its
+// ports: teemoon/Presentation/ImageModelChoice.swift (iOS v1.2.0; the marker words and serverReads; the note, its
 //        alternative and "switch to …" are gone — IMAGES.md §4d @ teemoon-ios f04a55d2, the 1.1.0 image flow: a model
 //        that can't see images opens the where sheet filtered to ones that can, CantSeeRoute)
 package ai.teemoon.app.imaging
