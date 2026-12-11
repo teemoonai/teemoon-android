@@ -19,10 +19,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme-private.png" width="200" alt="Play screenshot headed “private by design. no teemoon server. no account. verified E2EE with near.ai.” The trust sheet “who can read this?” on Android: a green shield and “encrypted to GLM-5.3-Flash-W4AFP8”, sealed to the model's hardware on the way in, with a note that not everything that handles it inside has been reviewed.">
-  <img src="assets/readme-models.png" width="200" alt="Play screenshot headed “500+ models. no subscription. Claude, GPT, Gemini, DeepSeek & local models—live provider prices.” The browse models sheet listing Anthropic models, each with its input and output price and context length.">
-  <img src="assets/readme-themes.png" width="200" alt="Play screenshot headed “from minimal to mochi. themes in light and dark—each with its own colours, fonts, and character.” A chat in the light mochi theme, end-to-end encrypted on glm-5.3-flash, asking which is less sweet, a honeycrisp or a granny smith, with the theme characters above the composer.">
-  <img src="assets/readme-background.png" width="200" alt="Play screenshot headed “lock your phone. it keeps going. long replies finish in the background and notify you when done.” A lock screen with the notification “your answer is ready”.">
+  <img src="assets/readme-private.png" width="200" alt="The “who can read this?” sheet for a chat on glm-5.3-flash on near.ai: an orange shield, “encrypted to glm-5.3-flash”, a note that a review of this exact build found FLUX images kept on the server's disk, the near.ai incident card for 6–8 November, and the start of the everyday proof: your message, sealed to glm-5.3-flash's enclave key using near.ai's encryption (v4).">
+  <img src="assets/readme-models.png" width="200" alt="The browse models sheet listing Anthropic models, each with its input and output price and context length.">
+  <img src="assets/readme-themes.png" width="200" alt="A chat in the mochi light theme, end-to-end encrypted on glm-5.3-flash, asking which is less sweet, a honeycrisp or a granny smith, with the theme characters above the composer.">
+  <img src="assets/readme-background.png" width="200" alt="A lock screen with the notification “your answer is ready”.">
 </p>
 
 ---
