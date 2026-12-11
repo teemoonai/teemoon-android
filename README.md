@@ -1,10 +1,42 @@
-# teemoon for Android
+<p align="center">
+  <img src="assets/icon.png" alt="teemoon" width="96" />
+</p>
 
-**private AI chat, your key.**
+<h1 align="center">teemoon for Android</h1>
 
-[teemoon.ai](https://teemoon.ai) · [Google Play](https://play.google.com/store/apps/details?id=ai.teemoon) · [changelog](CHANGELOG.md) · [audit](https://github.com/teemoonai/audits/tree/main/client/teemoon-android) · Android 10+, 64-bit
+<p align="center"><strong>private AI chat, your key.</strong></p>
+
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=ai.teemoon">Google Play</a> · <a href="https://github.com/teemoonai/teemoon-android/releases/latest">apk</a> · <a href="https://teemoon.ai">teemoon.ai</a> · <a href="CHANGELOG.md">changelog</a> · <a href="https://github.com/teemoonai/audits/blob/main/client/teemoon-android/v1.2.0-3920-0f23a0b.md">audit</a> · <a href="https://github.com/teemoonai/teemoon-ios">iOS</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-666666?labelColor=333333" alt="AGPL-3.0 license" /></a>
+  <a href="https://github.com/teemoonai/teemoon-android/releases/latest"><img src="https://img.shields.io/github/v/release/teemoonai/teemoon-android?label=release&labelColor=333333&color=666666" alt="latest release" /></a>
+  <a href="https://github.com/teemoonai/audits/blob/main/client/teemoon-android/v1.2.0-3920-0f23a0b.md"><img src="https://img.shields.io/badge/audit-qualified--pass-666666?labelColor=333333" alt="1.2.0 audit: QUALIFIED-PASS" /></a>
+  <a href="docs/REPRODUCIBLE.md"><img src="https://img.shields.io/badge/build-reproducible-666666?labelColor=333333" alt="reproducible builds" /></a>
+  <img src="https://img.shields.io/badge/Android-10%2B%2C%2064--bit-666666?labelColor=333333" alt="Android 10 or later, 64-bit" />
+</p>
+
+<p align="center">
+  <img src="assets/readme-private.png" width="200" alt="Play screenshot headed “private by design. no teemoon server. no account. verified E2EE with near.ai.” The trust sheet “who can read this?” on Android: a green shield and “encrypted to GLM-5.3-Flash-W4AFP8”, sealed to the model's hardware on the way in, with a note that not everything that handles it inside has been reviewed.">
+  <img src="assets/readme-models.png" width="200" alt="Play screenshot headed “500+ models. no subscription. Claude, GPT, Gemini, DeepSeek & local models—live provider prices.” The browse models sheet listing Anthropic models, each with its input and output price and context length.">
+  <img src="assets/readme-themes.png" width="200" alt="Play screenshot headed “from minimal to mochi. themes in light and dark—each with its own colours, fonts, and character.” A chat in the light mochi theme, end-to-end encrypted on glm-5.3-flash, asking which is less sweet, a honeycrisp or a granny smith, with the theme characters above the composer.">
+  <img src="assets/readme-background.png" width="200" alt="Play screenshot headed “lock your phone. it keeps going. long replies finish in the background and notify you when done.” A lock screen with the notification “your answer is ready”.">
+</p>
+
+---
 
 teemoon is a private AI chat app with no teemoon server: your phone talks directly to the model you pick — on the phone, on a computer you own, or in a cloud with your own key. no account, no analytics; keys are kept encrypted on the phone under a key the Android Keystore holds, and chats stay on the device. this is the Android client. it follows [teemoon-ios](https://github.com/teemoonai/teemoon-ios)'s design and checks; where Android does something its own way, [`docs/ANDROID_NATIVE.md`](docs/ANDROID_NATIVE.md) lists it.
+
+- **three places to run a model** — Gemma 4 on the phone, offline, on the NPU, GPU or CPU. ollama, LM Studio or llama.cpp on a computer you own. or your own key for near.ai, Grok, Fireworks, OpenRouter, NVIDIA, Brave Answers and any OpenAI-compatible cloud. [features →](#features)
+- **verified end-to-end encryption, on near.ai** — the phone checks the enclave itself before a message is sealed: Intel TDX quote, NVIDIA GPU evidence, the host's certificate. every other provider is plain TLS, and the app says so.
+- **audited each release since 1.0.4 (3912)** — each release's tagged commit is reviewed for any way your keys or messages could reach anyone but the provider you chose. teemoon's own AI-assisted review, not an outside firm. [1.2.0 audit →](https://github.com/teemoonai/audits/blob/main/client/teemoon-android/v1.2.0-3920-0f23a0b.md)
+- **reproducible** — every GitHub apk is rebuilt from its tag on a clean runner and compared entry by entry; the verdict is in each release's notes. [check it yourself →](docs/REPRODUCIBLE.md)
+- **no Google Play needed** — the GitHub apk has no Play libraries, is signed with the same key as the Play build, and updates through Obtainium. [install →](#install)
+- **7 themes, light and dark** — each with its own colours, background pattern, fonts and a character on the composer.
+- **answers that finish in the background** — leave the app during a long cloud reply and it keeps going; a notification says it's ready, never what it says.
+- **fast on the phone** — Gemma 4 picks the NPU, GPU or CPU per phone and proves it with a test token first. [numbers →](#only-on-android)
 
 ## new in 1.2.0
 
@@ -17,7 +49,6 @@ new in 1.1.1: every enclave near.ai lists is checked before a sealed send. new i
 
 full list: [`CHANGELOG.md`](CHANGELOG.md).
 
-<img src="assets/readme-private.png" alt="Play screenshot headed “private by design. no teemoon server. no account. verified E2EE with near.ai.” The trust sheet “who can read this?” on Android: a green shield and “encrypted to GLM-5.3-Flash-W4AFP8”, sealed to the model's hardware on the way in, with a note that not everything that handles it inside has been reviewed." width="300">
 
 ## install
 
@@ -46,7 +77,7 @@ the GitHub apk contains no Google Play libraries; the Play build is the same sou
 ### only on Android
 
 - **fast.** on-phone Gemma 4 E2B decodes at 96.9 tok/s on a Galaxy S26 Ultra's GPU when editing code with speculative decoding (Gemma's own drafter; 56–59 tok/s for summaries, long retellings and short answers; Samsung Remote Test Lab, 2026-10-15, medians of 3), and a Galaxy S25 Ultra's NPU prefills a 1,024-token prompt at 8,661 tok/s with the first token in 0.14 s (Samsung Remote Test Lab, 2026-10-14, Google's benchmark method, medians of 3); both on LiteRT-LM 0.18 (LiteRT 2.3), the version 1.1.0 ships. teemoon turns speculative decoding on where it measured faster — Snapdragon GPUs — and picks the NPU, GPU or CPU for each phone, proving each with a test token before using it. NPU support follows the Gemma 4 bundles Google publishes: Google Tensor G5 and G6 (Pixel 10 and 11 series, except the Pixel 10a) and the Snapdragon 8 Elite (Galaxy S25, S25+, S25 Ultra, S25 Edge, Z Fold7, OnePlus 13, Xiaomi 15 series and other 8 Elite phones; not the S25 FE or Z Flip7, which use Exynos). every other phone runs on its GPU or CPU.
-- **answers that finish in the background.** a large cloud model can take minutes to answer. leave the app and it keeps going under a foreground service, then a notification says it's ready — never what it says, and not the chat's title. (iOS can't hold a streaming connection in the background.)
+- **answers that finish in the background.** a large cloud model can take minutes to answer. leave the app and it keeps going under a foreground service, then a notification says it's ready — never what it says, and not the chat's title.
 - **reproducible builds.** every GitHub release is rebuilt from its tag on a clean runner and compared with the published apk, entry by entry with the signature set aside; the verdict is in the release notes, and [`docs/REPRODUCIBLE.md`](docs/REPRODUCIBLE.md) shows how to check it yourself.
 
 ## security and audits
@@ -75,7 +106,12 @@ bug reports and pull requests are welcome; fixes come with a regression test. co
 
 ## cryptography notice
 
+<details>
+<summary>export and import notice for the cryptography in this app</summary>
+
 this distribution includes cryptographic software. the country in which you currently reside may have restrictions on the import, possession, use, and/or re-export to another country of encryption software. before using it, check your country's laws and regulations concerning the import, possession, use, and re-export of encryption software. teemoon uses only standard, published algorithms (X25519/Ed25519, XChaCha20-Poly1305, HKDF, SHA-2, ECDSA, AES-GCM, TLS).
+
+</details>
 
 ## license
 
