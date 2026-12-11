@@ -17,7 +17,7 @@ new in 1.1.1: every enclave near.ai lists is checked before a sealed send. new i
 
 full list: [`CHANGELOG.md`](CHANGELOG.md).
 
-<img src="assets/photo.png" alt="teemoon on Android: a photo of a cheese case sent to glm-5.3-flash on near.ai, end-to-end encrypted, with the model's answer and a second photo waiting in the composer" width="300">
+<img src="assets/readme-private.png" alt="Play screenshot headed “private by design. no teemoon server. no account. verified E2EE with near.ai.” The trust sheet “who can read this?” on Android: a green shield and “encrypted to GLM-5.3-Flash-W4AFP8”, sealed to the model's hardware on the way in, with a note that not everything that handles it inside has been reviewed." width="300">
 
 ## install
 
