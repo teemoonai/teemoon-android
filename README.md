@@ -40,7 +40,7 @@ the GitHub apk contains no Google Play libraries; the Play build is the same sou
 - **bring your near.ai chats.** import near.ai Private Chat's export file: your chats' text, and their images where the export embeds them. imported chats keep their near.ai titles.
 - **web search.** Brave's LLM context API, streaming, with sources beside the reply. on near.ai the tool call, query and results stay end-to-end encrypted; Brave sees only the search itself, sent from your phone with your key. with no Brave key, a model that wants the web offers to add one, and nothing is sent to Brave until you do.
 - **chat search.** on the phone and offline, across messages and chat titles.
-- **the request, as sent.** developer mode shows each reply's request, keys masked.
+- **the request, as sent.** developer mode shows each reply's request, headers included. your API key shows in full there, and in the details of any failed reply (developer mode or not); it's masked only when you copy the request.
 - **one permission prompt.** notifications, to say a reply is ready. the rest are granted at install and ask nothing: internet, network state, a foreground service (two grants) so a reply or a download can finish after you leave the app, and the app's own guard on its internal broadcasts. a photo is taken by the system camera app, so teemoon asks for no camera permission.
 
 ### only on Android
