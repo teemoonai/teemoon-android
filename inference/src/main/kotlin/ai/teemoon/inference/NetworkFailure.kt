@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LLMError.swift (iOS v1.2.0; NetworkFailure), teemoon/Inference/ChatGeneration.swift (iOS v1.2.0; cardMessage)
+// ports: teemoon/Inference/LLMError.swift (iOS v1.2.1; NetworkFailure), teemoon/Inference/ChatGeneration.swift (iOS v1.2.1; cardMessage)
 package ai.teemoon.inference
 
 import java.io.EOFException

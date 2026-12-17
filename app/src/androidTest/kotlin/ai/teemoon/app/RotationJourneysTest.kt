@@ -15,7 +15,7 @@ package ai.teemoon.app
 // Rotation is a SYSTEM setting on the phone the run is on (the owner's Pixel too): every test here reads
 // accelerometer_rotation and user_rotation before it rotates and writes back exactly those values after, pass or fail
 // (keepingRotation). UiAutomation's ROTATION_UNFREEZE is never used: it turns auto-rotate ON whatever the owner had.
-// tools/device_suite.sh records and restores the same two settings around the whole run, for a run killed mid-test.
+// tools/device.sh records and restores the same two settings around the whole run, for a run killed mid-test.
 
 import android.app.Activity
 import android.content.Intent
@@ -134,7 +134,7 @@ class RotationJourneysTest {
      * The recording starts only with the e2e app in front and must end with it in front (ProofClipsTest.Clip's rule).
      */
     @Test fun rotateKeyboardClip() {
-        // a no-op unless the script asks: an assumption would be reported as a failure in the suite's XML (device_suite.sh)
+        // a no-op unless the script asks: an assumption would be reported as a failure in the suite's XML (device.sh)
         if (InstrumentationRegistry.getArguments().getString("clip") != "rotate-keyboard") return
         val s = FakeSseServer(lines = 12).also { server = it }
         launch(s)

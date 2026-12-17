@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; InlineThoughtFilter)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; InlineThoughtFilter)
 package ai.teemoon.inference
 
 /**

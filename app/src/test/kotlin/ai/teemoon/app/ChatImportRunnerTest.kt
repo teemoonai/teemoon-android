@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.2.0; the summary's and the confirm's
+// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.2.1; the summary's and the confirm's
 // lines, the progress line, the page's state walk), plus
 // Android's own: every failure's reason, and an imported answer's sources in the app's own encoding.
 package ai.teemoon.app

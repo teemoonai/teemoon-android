@@ -63,7 +63,9 @@ abandons a decode after 15 s.
 ## What comes out
 
 Only pixels this process produced, re-encoded: JPEG at quality 85, or PNG when the image is transparent, long side
-≤ 2048 (short side rounded half up), plus a ≤ 256-px JPEG thumbnail. EXIF orientation is read by our own bounded parser
+≤ 2048 (short side rounded half up), plus a ≤ 256-px JPEG thumbnail. The thumbnail is an exact area average of the
+decoded pixels (`ImageResample`, streamed a row at a time; backlog #16), as iOS's ImageIO thumbnail filters: a bilinear
+scale at that ~8× reduction aliased fine detail into streaks (`ThumbnailStripeTest`). EXIF orientation is read by our own bounded parser
 (`ExifOrientation`) and applied first. Then nothing of the input remains: no EXIF, XMP or ICC profile, and no camera GPS
 (`aJpegIsDecodedReencodedAndStrippedOfItsMetadata`). Those re-encoded bytes are what the store keeps, what a provider
 is sent, and what the on-device model reads.

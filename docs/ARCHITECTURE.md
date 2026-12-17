@@ -54,16 +54,18 @@ File → screen (the names that mislead):
 | file | holds |
 |---|---|
 | `SettingsScreen.kt` | the **Where** sheet (`WhereSheet` composable, `WhereRowView`). Not settings. |
-| `AppSettingsScreens.kt` | the real settings pages (appearance, chats, search, credits) |
+| `AppSettingsScreens.kt` | the real settings pages (appearance, chats, search, credits); the root's foot is the version line (`VersionLine.kt`, backlog #64: "teemoon 1.2.1 (47)", " · dev <sha>" on debug and dev builds from `BuildConfig.DEV_SHA`, null in release; long press copies) |
 | `PlacesKeysScreens.kt` | places hub, manage, cloud-key picker |
 | `TrustScreen.kt`, `TrustLadderViews.kt`, `TrustPresentation.kt` | the trust sheet: presentation (pure) → screen |
 | `ExpertPresentation.kt`, `ExpertViews.kt` | 1.1.2 (android leads): the expert rung after pm's mock (2A: near.ai's checks, who can read your message, incidents, details), the incident card (3A), the chats list's exposure capsule (4A), the transcript's exposure divider (D1); `TrustUi112Layout` holds the picked gaps |
 | `ChatFilterBar.kt` | 1.2.0 (android leads, the maintainer's pick B 2026-12-01): the chats list's filters over `ChatFilter` (chat module): the top bar's filter button, its menu, the active filter as a token in search (it replaced 4A's chips); `ChatsListEntry` is how the incident sheet and the expert row open the list filtered |
-| `IncidentSheet.kt` | 1.1.2 (android leads, the maintainer's pick "B + lock tweak" 2026-11-27): the near.ai incident's one-time half sheet over a near.ai chat (no band under the title any more). `IncidentSheetSeen` keeps "seen" per incident record (page, status, window) in a settings key; `IncidentSheetRule` reads every everyday record for `TrustSnapshot.incidentSheet` (first unseen, open first) and `incidentLockOrange` (any unseen, or any open); the root (`MainActivity`) presents it and every way out counts as seen |
+| `IncidentCardDismissal.kt` | backlog #60 (iOS): the X on the trust sheet's incident card. A prefs key `incidentCardDismissed.<page>|<revision>` (revision: `updated`, else status, window end, FNV-1a-64 of the summary); the root (`MainActivity`) hands `TrustScreen` the strongest everyday notice not dismissed. The snapshot, locks, tint, verdicts, the one-time sheet and the send gate never read it (`IncidentCardDismissalTest`'s scan) |
+| `IncidentSheet.kt` | 1.1.2 (android leads, the maintainer's pick "B + lock tweak" 2026-11-27): the near.ai incident's one-time half sheet over a near.ai chat (no band under the title any more). `IncidentSheetSeen` keeps "seen" per incident record (page, status, window) in a settings key; `IncidentSheetRule` reads every everyday record for `TrustSnapshot.incidentSheet` (first unseen, open first); the incident no longer colours the title lock, the hero or the stamp (backlog #8, the maintainer 2026-12-12: informational); the root (`MainActivity`) presents it and every way out counts as seen; its triangle, every orange MARK (the trust hero's shield, the title lock, the other warning triangles) is `Palette.warningMark` (systemOrange, one token; `TrustTone.markColor`), orange text keeps #A84D08 (backlog #9), its link the theme's link colour |
 | `ChatScreen.kt`, `ChatCards.kt`, `MessageViews.kt`, `ChatViewModel.kt`, `ChatGeneration.kt` | the chat |
+| `SearchKeyRetry.kt` | 1.2.1 (android leads, #67): the web-search offer's question, re-asked once when a key Brave accepted arrives from settings › search (the card re-asks on its own); AppState holds the one instance, MainActivity calls `returnedToChat` when a settings page closes. Only a key added or changed during the settings visit is saved, checked and re-asked for (`SearchKeyVisit` in `AppSettingsScreens.kt`, pm 2026-12-16): an unchanged stored key with search off stays off |
 | `AppState.kt` | the process's one state holder: providers, keys, session, catalogues, downloads, engines |
 | `DesignKit.kt`, `Theme.kt`, `IosSheet.kt` | the iOS design system in Compose; sheets that track the finger |
-| `ThemeEngine.kt`, `Themes.kt`, `ThemeDecor.kt`, `ThemePoster.kt`, `ThemeBlocks.kt`, `ThemeCards.kt`, `JumpCharacter.kt`, `ThemeRow.kt` | 1.2.0 themes (android leads): `ThemeSpec` is values on ten independent axes — palette (light/dark → `TeemoonPalette`, plus `BlockInks`), typography (display, body, block face), shape (radii, outline, corners, flat), background (pattern + art layer), layout (plain / poster), title (plain / sticker / banner), replies (lead, numbers, markers, headings), character, hero art, motion — as data in `Themes.kt`; the engine reads fields only and names no theme (`ThemeAxesTest`). `ThemeDecor.kt`: the title, background and placement drawing; `ThemePoster.kt`: the poster layout and the banner title; `ThemeBlocks.kt`: heavy lettering, banners, the lead line, markers. The trust rules are the engine's (`drawnLayout`/`drawnTitle`/`drawnReplies`/`drawnShape`, `themeDecorAllowed`, `SealStamp`, `BannerCaption`): trust screens mark themselves (`TrustSurface`). `JumpCharacter.kt`: the theme's jump character (`ThemeSpec.character`, data) at the composer's corner — the jump to latest when it would show (badge cue, a reaction from `JumpReactions`), the quick theme switch on a long press (`ThemeSwitcher`, provided by `MainActivity`, saving through `AppSettings.appTheme` as the theme cards do; the long press opens `ThemeRow.kt`'s row: every theme's character pops up from behind the composer in equal slots along its top edge, the slot nearest the finger re-themes live through a colour crossfade, the lift keeps it; drawn over the whole app by `ThemeRowHost` at the root, clipped to what the opaque panel leaves, from the panel and seat `ThemeRowAnchor` holds); a character with mascot slots is the mascot; never hidden by the keyboard (`JumpCharacterGeometry.fit`) |
+| `ThemeEngine.kt`, `Themes.kt`, `ThemeDecor.kt`, `ThemeCards.kt`, `JumpCharacter.kt`, `ThemeRow.kt` | 1.2.0 themes (android leads): `ThemeSpec` is values on seven independent axes — palette (light/dark → `TeemoonPalette`), typography (display, body), shape (radii, outline, bubble, send), background (pattern + art layer), title (plain / sticker), character, motion — as data in `Themes.kt` (the poster layout, banner title, reply treatments, hero art, block face and square / flat shapes were the hidden coconut can's alone and were deleted with the hidden themes, the maintainer 2026-12-09: "Delete them"; tag `archive/hidden-themes`; a saved hidden id still reads through `ThemeMigration.hidden`); the engine reads fields only and names no theme (`ThemeAxesTest`). `ThemeDecor.kt`: the title, background and placement drawing; `ThemeCards.kt`: the theme page's words. The trust rules are the engine's (`drawnTitle`/`drawnShape`, `themeDecorAllowed`): trust screens mark themselves (`TrustSurface`). `JumpCharacter.kt`: the theme's jump character (`ThemeSpec.character`, data) at the composer's corner — the jump to latest when it would show (badge cue, a reaction from `JumpReactions`), the quick theme switch on a long press (`ThemeSwitcher`, provided by `MainActivity`, saving through `AppSettings.appTheme` as the theme cards do; the long press opens `ThemeRow.kt`'s row: every theme's character pops up from behind the composer in equal slots along its top edge, the slot nearest the finger re-themes live through a colour crossfade, the lift keeps it; drawn over the whole app by `ThemeRowHost` at the root, clipped to what the opaque panel leaves, from the panel and seat `ThemeRowAnchor` holds; #13: at the end (no jump) a TAP opens the same row sticky — up after the lift until a pick, a tap on the character again or a tap outside, which `ThemeRowHost`'s catcher swallows so nothing under it fires; with the jump available a tap still jumps); a character with mascot slots is the mascot; never hidden by the keyboard (`JumpCharacterGeometry.fit`) |
 | `UiTestSeeding.kt`, `LaunchSeeding.kt` (src/seeding; a no-op `LaunchSeeding` in src/seedingOff for release) | what an armed debuggable launch may plant (journeys only); not compiled into the store build (tools/check_release_seeds.py) |
 
 CompositionLocals: `LocalTeemoonPalette` (DesignKit), `LocalTheme`, `LocalOnTrustSurface`, `LocalTrustPresence` (ThemeEngine), `LocalSheetBottomInset`,
@@ -72,7 +74,7 @@ CompositionLocals: `LocalTeemoonPalette` (DesignKit), `LocalTheme`, `LocalOnTrus
 
 Guards: unit tests per pure object; Paparazzi snapshots for every screen
 (`./gradlew :app:verifyPaparazziDebug`); the device journeys
-(`app/src/androidTest`, `tools/device_suite.sh`) with step goldens per screen
+(`app/src/androidTest`, `tools/device.sh`) with step goldens per screen
 profile. Anything that moves a sheet or changes a wait is a device change.
 
 ## providers — places, keys, catalogues
@@ -137,7 +139,7 @@ Guards: `GenerationEngineTest`, `TurnTextBeforeVerifyTest` and
 `run()` changes. `SseStreamParserTest` pins framing, `[DONE]`, the reasoning
 keys and first-token timing; `OpenAiTransportE2EETest` pins that a decrypt
 failure kills the stream and never renders ciphertext. Under near.ai E2EE v3
-(docs/E2EE_V3.md in teemoon-ios) a sealed reply is opened line by line by
+(iOS design notes (not published), E2EE v3) a sealed reply is opened line by line by
 `E2EEReplyOpener` before the parser sees it, and no answer sends a request again
 under v2: `OpenAiTransportE2EEV3Test` and the kit test `E2EEV3ConformanceTest`
 (`conformance/vendor/e2ee-v3.json`) pin both.
@@ -183,6 +185,28 @@ Guards: `ConfidentialSessionTest` (three Swift suites in one file),
 `AttestationServiceTest`, `AttestationLegIndependenceTest`, the kit classes
 (`CryptoKitVectorsTest`, quotes, collateral, sigstore, NRAS).
 `DcapQvlDeviceTest` in `:app` is the only run of the real engine.
+
+Re-verify values (backlog #10 part 2, iOS; display only): `VerifyOutcome.kt` types each verifier's answer by catalogue row
+(iOS design notes (not published), rows 31-39 `DcapOutcome`, 47-56 `NrasOutcome`, 57-69 `TlsProbeOutcome` in `TlsProbeCheck`);
+`verification` is the verdict the gates read, byte for byte what the verifier returned before (`VerifyOutcomeTest` freezes the strings).
+Match on the case or on `row`, never on a reason string. `VerifyValues.kt` holds what one context recorded (`ConfidentialSession.verifyValues`,
+cleared with the context): the fetch legs' host, address and status (`FetchLegLog`, `LegRecordingHttp`, `LegConnectionTap`), the list's
+failure, the probe's two keys, the recipe digests. `LastPassing.kt` is `nearai-last-passing.json`, written once per passing record from
+`trustSnapshot` and dropped with a provider's host. Nothing in the verdict sections reads any of it (`VerifyValuesGateGuardTest`'s scan).
+
+Intel's per-FMSPC collateral and NVIDIA's key set are kept across launches in
+`PublicAttestationCache.kt` (two files in `noBackupFilesDir`, public signed data
+only; backlog #52 part 2). A hit only skips a fetch: dcap-qvl and the NRAS token
+check still verify every use. The collateral's window is read from the signed
+bytes on every load, never from a stored date; a dcap-qvl rejection removes the
+disk copy; `AppState.remove` clears both files with the last near.ai setup.
+Guards: `CollateralDiskCacheTest`, `CollateralDiskPcsStatusTest`,
+`NrasKeysDiskCacheTest`, `:app` `AppStateClearsAttestationCacheTest`.
+
+Backlog #52's head starts on top of the re-verify values: the enclave list is asked the moment the model key arrives and rides
+`listHttp`, so a bound `FetchLegLog` still records it; the TLS head start runs through `ConfidentialSession.tlsSeam()` (the typed
+`checkTls` the app wires, else `verifyTls`) and hands `verifyTls` a `TlsProbeRun`, so the probe values land as they would at adopt.
+Guard: `AttestLegLogParallelTest`.
 
 `IncidentWarning.kt` is the provider-incident warning (1.1.2): which published incidents match this chat by the
 narrowest scope (image on the path, else model, else provider), and whether they warn everyday (open, or closed until the widened window end
@@ -243,5 +267,5 @@ the QNN runtime. Measured only on hardware (`OnDeviceDecodeBenchTest`).
 | wiring parity in `app/` | `python3 tools/behavior_ledger.py` |
 | copy still says what the Swift said | `python3 tools/copy_audit.py --ios ../teemoon-ios` |
 | use-case coverage | `python3 tools/use_case_coverage.py` |
-| a journey on a device | `tools/device_suite.sh` (one class per call; `--record` keeps video) |
+| a journey on a device | `tools/device.sh` (one class per call; `--record` keeps video) |
 | move a file's citation after porting an iOS commit | `python3 tools/bump_port_sha.py` |

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatModels.swift (iOS v1.2.0), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
+// ports: teemoon/Chat/ChatModels.swift (iOS v1.2.1), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
 package ai.teemoon.chat
 
 import androidx.room.ColumnInfo

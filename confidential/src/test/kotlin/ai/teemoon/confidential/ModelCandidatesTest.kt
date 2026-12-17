@@ -1,6 +1,6 @@
-// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.0; 1.1.1 audit A15: aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
-//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.2.0; theListIsCheckedAgainstTheNonceItWasAskedWith)
-// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.2.0; 1.1.1 audit A13: the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.2.0; both suites: "Every listed enclave (C3a)" and "Every listed enclave in the gate (C3a)")
+// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.1; 1.1.1 audit A15: aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
+//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.2.1; theListIsCheckedAgainstTheNonceItWasAskedWith)
+// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.2.1; backlog #11: aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS v1.2.1; 1.1.1 audit A13: the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.2.1; both suites: "Every listed enclave (C3a)" and "Every listed enclave in the gate (C3a)")
 //
 // SDK track C3a (docs/NEARAI_SDK_C.md §C3): every enclave near.ai lists for a model holds the key a sealed request goes to,
 // so each must pass the checks the one teemoon read always passed. Live capture 2026-11-19: three glm-5.3-flash enclaves,
@@ -204,11 +204,11 @@ class ModelCandidatesGateTest {
 
     /**
      * 1.1.2 (iOS, aReadEnclaveNearAIDoesntListBlocks; audit trust1c): the SDK seals only to a listed entry that passed (inference-sdk 9cc67f72
-     * inference.rs:1025-1038), so a read enclave near.ai doesn't list blocks, every listed entry clean. A read report naming no instance, or none at
-     * all, fails closed the same way.
+     * inference.rs:1025-1038), so a read enclave near.ai doesn't list blocks, every listed entry clean. A read report naming no instance fails
+     * closed the same way; no report at all is an outage (aReadNodeThatNeverAnsweredIsARetryNotUnlisted, iOS).
      */
     @Test fun aReadEnclaveNearAIDoesntListBlocks() {
-        for (read in listOf(SendGateRuleTest().readReport("i9"), SendGateRuleTest().readReport(null), null)) {
+        for (read in listOf(SendGateRuleTest().readReport("i9"), SendGateRuleTest().readReport(null))) {
             val s = session(listed(listOf(clean, clean, clean)))
             val record = s.attestation!!.copy(gpuNodeReport = read)
             s.attestation = record
@@ -224,6 +224,39 @@ class ModelCandidatesGateTest {
         ok.attestation = ok.attestation!!.copy(gpuNodeReport = SendGateRuleTest().readReport("i2"))
         assertEquals("any listed instance, not only the first", TrustSendPolicy.ALLOW, ok.sendPolicy)
         assertFalse("no list: nothing to be listed in (listFailed gates that)", AttestationRecord.preview.readInstanceUnlisted)
+    }
+
+    /**
+     * iOS (backlog #11; docs/VERIFY_FAILURES.md rows 11 and 24, gap 6): the direct GPU-node leg gave no report at all (3 tries of transport
+     * errors, 5xx, an undecodable body or a misrouted node: the GPU fetch returns null) while near.ai's list loaded. That is an outage, not a node
+     * near.ai doesn't list: before the fix it read `readInstanceUnlisted` and showed the hard "this enclave isn't on near.ai's list …" with the
+     * tamper ask. It must still send nothing (fail closed: nothing names the read enclave), but as a retryable failure: re-verify or don't send,
+     * never "send anyway", never red. The ask itself (its buttons, title and body) is the app's: SendGateChoicesKitTest runs the kit's
+     * outage/read-node-unreached vector through it.
+     */
+    @Test fun aReadNodeThatNeverAnsweredIsARetryNotUnlisted() {
+        val s = session(listed(listOf(clean, clean, clean)))
+        var record = s.attestation!!.copy(gpuNodeReport = null, gpuIntelQuote = null)
+        s.attestation = record
+        s.nearScopeOverride = null   // no read-node trust scope runs without a report
+        assertFalse(record.readInstanceUnlisted)
+        assertEquals(AttestationState.DEGRADED, s.attestationState)
+        assertEquals("nothing names the read enclave: nothing is sent", TrustSendPolicy.BLOCK, s.sendPolicy)
+        assertFalse("an outage is never the tamper block", s.degradeIsHardFailure)
+        assertEquals("couldn't reach the attestation server.", s.e2eeDegradedReason)
+        assertNotEquals(ReadEnclaveReason.NOT_LISTED, s.e2eeDegradedReason)
+        assertFalse(s.e2eeBindingIntact)
+        assertFalse(s.sealedButHardwareUnconfirmed)
+        val upToDate = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
+        val listedDcap = s.dcapVerification!!.copy(listed = List(3) { upToDate })
+        val scope = NearTrustScope(DeployLogBinding.Bound, BootLogReplay.Matches, null, emptyList(), LauncherIndex.NotChecked)
+        assertEquals("the read enclave isn't matched to a listed one: never \"checked\", never \"failed\"",
+            KeyCustodyCopy.Listed.UNFINISHED, KeyCustodyCopy.listed(record, listedDcap, NrasVerification.Verified, List(3) { scope }))
+        // The node answers on re-verify: the same listed record with its report allows.
+        record = record.copy(gpuNodeReport = SendGateRuleTest().dstackReport(record.modelCandidates!!.enclaves.first().instanceID))
+        s.attestation = record
+        s.nearScopeOverride = scope
+        assertEquals(TrustSendPolicy.ALLOW, s.sendPolicy)
     }
 
     /**
@@ -470,7 +503,7 @@ class CandidateListFetchTest {
         assertFalse(record.candidatesBroken)
     }
 
-    // the request itself (iOS CandidateListFetchTests (iOS v1.2.0), A15 pins (iOS v1.2.0)); 6c23e9bf's caps and cancellation are not part of this commit
+    // the request itself (iOS CandidateListFetchTests (iOS v1.2.1), A15 pins (iOS v1.2.1)); 6c23e9bf's caps and cancellation are not part of this commit
 
     private fun body(entries: Int) = JsonObject(mapOf("model_attestations" to JsonArray(List(entries) { JsonObject(mapOf("signing_public_key" to JsonPrimitive("ab"))) }))).toString().toByteArray()
 

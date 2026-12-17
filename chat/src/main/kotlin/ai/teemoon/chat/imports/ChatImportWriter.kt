@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.2.0; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.2.1; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.AttachmentEntity
@@ -144,7 +144,7 @@ class ChatImportWriter(
         val first = messages.firstOrNull { it.role == "user" } ?: messages.first()
         val title = chat.title ?: ChatRepository.titleFrom(first.content)
             ?: attachments.count { it.messageId == first.id }.takeIf { it > 0 }?.let(ChatRepository::imagesTitle)
-        // iOS: a title with text is marked imported, so a generated title never overwrites it (docs/CHAT_TITLES.md).
+        // iOS: a title with text is marked imported, so a generated title never overwrites it (iOS design notes (not published), chat titles).
         // Android also marks the title its own rule derived (the first user message, "n images") — it is stored here as the
         // chat's title, and with no source it would read as imported anyway (ChatTitleWrite.effectiveSource).
         val thread = ThreadEntity(id = threadId, title = title, timestamp = last,

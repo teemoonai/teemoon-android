@@ -1,16 +1,17 @@
 // design: Android leads (1.2.0 themes; the maintainer, pm 2026-11-29: "Lets include themes in 1.2"; scope private notes,
 //         "themes are the 1.3 headline" and its DECISION lines; the token roles and R1 in private notes).
 //         iOS ports from this commit. No Swift source yet: this file is the definition.
-// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.2.0; previewing(colorsFrom:)),
-//         teemoon/Settings/AppSettings.swift (iOS v1.2.0; shownTokens: the saved theme, or the preview's colours over it).
+// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.2.1; previewing(colorsFrom:)),
+//         teemoon/Settings/AppSettings.swift (iOS v1.2.1; shownTokens: the saved theme, or the preview's colours over it).
 //
 // A theme is the unit of the whole look: values on independent axes (ThemeSpec) — palette (a light and a dark token set on
-// the existing roles, with their block inks), typography (a display, a body and a block face), shape (corners, the outline,
-// the bubble and the send), background (a pattern and a big art layer), layout (plain or poster), title (plain, sticker or
-// banner), reply treatment (lead, numbers, markers, headings), character (the jump character), hero art and motion. The
+// the existing roles), typography (a display and a body face), shape (the radii, the outline, the bubble and the send),
+// background (a pattern and a big art layer), title (plain or sticker), character (the jump character) and motion. The
 // engine reads fields only: no theme id is ever checked, and any theme may take any value on any axis (ThemeAxesTest
 // proves it with two themes that exist only in the tests). The trust rules are the engine's, not a theme's
-// (drawnLayout and its kin). Themes are data (Themes.kt). There is no accent override inside a theme: it would break the theme's tuned
+// (drawnTitle and its kin). The poster layout, the banner title, the reply treatments, the hero art, the block face and
+// square / flat shapes were the coconut can's alone and were deleted with the hidden themes (the maintainer 2026-12-09: "Delete
+// them"; the tag archive/hidden-themes holds them). Themes are data (Themes.kt). There is no accent override inside a theme: it would break the theme's tuned
 // contrast (pm DECISION 2026-11-29, "one picker, theme cards only").
 package ai.teemoon.app
 
@@ -41,9 +42,7 @@ import kotlin.math.pow
  * cute themes' (WORDING GO 2026-12-01, themes-1.1.md line 476: pond, slow sloth, axolotl, shiba). ApprovedThemeWording120Test
  * pins them.
  *
- * A class, not an enum: the store build defines the shipping seven here, and the later themes (src/laterThemes,
- * LaterThemeIds) add theirs only when they are compiled in, so the store build carries none of their names. Equal by
- * [stored].
+ * A class, not an enum (a stored value is read through [from], never by name). Equal by [stored].
  */
 class ThemeId internal constructor(val stored: String, val label: String) {
     override fun equals(other: Any?) = other is ThemeId && other.stored == stored
@@ -53,18 +52,18 @@ class ThemeId internal constructor(val stored: String, val label: String) {
     companion object {
         val TEEMOON = ThemeId("teemoon", "teemoon"); val MOCHI = ThemeId("mochi", "mochi")
         val NAP_CAT = ThemeId("napCat", "nap cat")
-        // cloud sheep's id is LaterThemeIds.CLOUD_SHEEP since 2026-12-03 (kept for later: the maintainer in pm, "with the body its the odd man out")
+        // cloud sheep's id left 2026-12-03 (kept for later: the maintainer in pm, "with the body its the odd man out"); deleted 2026-12-09
         // the cute themes of round 2: WORDING GO 2026-12-01 (the maintainer in pm, "Yes, as written"; themes-1.1.md line 476)
         val POND = ThemeId("pond", "pond"); val SLOW_SLOTH = ThemeId("slowSloth", "slow sloth")
         val AXOLOTL = ThemeId("axolotl", "axolotl"); val SHIBA = ThemeId("shiba", "shiba")
 
-        /** Every id this build defines, shown and hidden, in order (Themes.defined). */
-        val entries: List<ThemeId> get() = Themes.defined.map { it.id }
+        /** Every theme's id, in order (Themes.all). */
+        val entries: List<ThemeId> get() = Themes.all.map { it.id }
 
         /**
          * A stored id as the theme it reads as, case-insensitively; always a SHOWN theme. A shown theme's id reads as
-         * itself; a hidden or removed one's goes through [ThemeMigration.hidden] (in the store build the hidden themes are
-         * not defined at all, and read the same way); anything else is null (the caller falls back to the tint, then the
+         * itself; a hidden or removed one's goes through [ThemeMigration.hidden] (the hidden themes are deleted, so their
+         * saved ids read only this way); anything else is null (the caller falls back to the tint, then the
          * default). The stored value itself is never rewritten here, so a theme that comes back brings its users with it.
          */
         fun from(stored: String?): ThemeId? {
@@ -107,16 +106,7 @@ data class ThemeColors(
     val rim: Color? = null,
     /** Word-art: the chat title's characters cycle these colours, spaces skipped (the coconut can); empty: the one [title]. Other titles take [title]. */
     val titleCycle: List<Color> = emptyList(),
-    /**
-     * The block inks (ThemePoster.kt): the colours of everything drawn as a solid block (a banner title, the poster's panels,
-     * stickers, columns and face, heading and section banners, markers, the lead line). Null: derived from the roles above
-     * ([BlockInks.derive]), so every palette can wear every layout, title and reply treatment.
-     */
-    val blocks: BlockInks? = null,
 ) {
-    /** This set's block inks: its own, or derived from its roles. */
-    fun blockInks(): BlockInks = blocks ?: BlockInks.derive(this)
-
     /** The palette every screen reads. The default theme's equals [TeemoonPalette.light] / [TeemoonPalette.dark] of orange (ThemeEngineTest). */
     fun toPalette(dark: Boolean): TeemoonPalette = TeemoonPalette(
         dark = dark, background = ground, secondaryBackground = panel, tertiaryBackground = raised,
@@ -146,43 +136,27 @@ enum class BubbleStyle { FILL, OUTLINE }
 enum class SendShape { DISC, RINGED }
 /**
  * The title axis: how a title is lettered. [PLAIN] (the display face, word-art where the palette has a cycle), [STICKER]
- * (a stroke under the fill, and a soft shadow in light), [BANNER] (the chat's title block as a framed block of heavy
- * lettering with the cells strip and the trust stamp, ThemePoster.kt; list section labels as banners). Any layout takes any
- * title.
+ * (a stroke under the fill, and a soft shadow in light). The kit's `banner` title left with the coconut can, its only theme
+ * (deleted with the hidden themes, the maintainer 2026-12-09: "Delete them"; archive/hidden-themes holds it).
  */
-enum class TitleStyle { PLAIN, STICKER, BANNER }
+enum class TitleStyle { PLAIN, STICKER }
 
 /**
- * The corners of the shape axis: [ROUND] (the radii below, as the kit gives them) or [SQUARE] (every corner the theme draws
- * is square: controls, cards, the composer, the bubble, the search pill).
- */
-enum class Corners { ROUND, SQUARE }
-
-/**
- * The shape axis: corners, the outline and the two shaped controls. The default's values are today's (bubble 24, composer 30).
- * [corners] SQUARE squares every radius ([radius]); [flat] drops the floating chrome (no shadow under a card or a control,
- * no disc under the title bar's glyphs).
+ * The shape axis: the radii, the outline and the two shaped controls. The default's values are today's (bubble 24, composer
+ * 30). Every corner is round and every chrome floats: the kit's `corners: square` and `flat: true` were the coconut can's
+ * alone and left with it (the maintainer 2026-12-09: "Delete them"; DesignTokensKitTest holds every theme here at round / not flat).
  */
 data class ThemeShape(
     val bubbleRadius: Dp = 24.dp, val panelRadius: Dp = ComposerSpacing.PANEL_RADIUS,
     val outlineWidth: Dp = 0.dp, val bubble: BubbleStyle = BubbleStyle.FILL, val send: SendShape = SendShape.DISC,
-    val corners: Corners = Corners.ROUND, val flat: Boolean = false,
-) {
-    /** [r] as this shape draws it: itself, or 0 when the corners are square. */
-    fun radius(r: Dp): Dp = if (corners == Corners.SQUARE) 0.dp else r
-}
+)
 
 /**
  * The fonts: bundled OFL files in res/font (app/src/main/assets/licenses/fonts holds each licence and sha256). Null is the
  * system font. Sizes stay in sp, so the phone's font scale applies; a script a bundled font lacks falls back to the
  * system's font for it (Android's font fallback chain: the Latin subsets name only Latin).
  */
-data class ThemeType(val display: FontFamily? = null, val body: FontFamily? = null,
-    /**
-     * The block face: banners, the lead line, enlarged numbers, the poster's hero lettering and stickers (heavy lettering on
-     * a solid block). Null: the display face, else the system font at [heavyWeight].
-     */
-    val heavy: FontFamily? = null, val heavyWeight: FontWeight = FontWeight.Black)
+data class ThemeType(val display: FontFamily? = null, val body: FontFamily? = null)
 
 /**
  * The background's tiled layer: procedural patterns drawn in a Canvas from [ThemePattern]'s params, never an image file.
@@ -336,50 +310,24 @@ data class ThemeCharacter(@DrawableRes val drawable: Int, val reaction: JumpReac
 }
 
 /**
- * The layout axis: how the chat is arranged. [PLAIN] (the transcript between the title and the composer, bubbles and bare
- * replies); [POSTER] (the packed poster, ThemePoster.kt: each reply on a block panel in the palette's panel cycle with its fine
- * print, the user's turns as tilted stickers, columns of the chat's own facts down both edges, the composer on a framed
- * block, the empty chat as a poster face). Any palette, title or reply treatment goes with either.
- */
-enum class ThemeLayout { PLAIN, POSTER }
-
-/**
- * The reply axis: what a reply's text wears, combinable (none: as written). [LEAD]: its first sentence as a heavy lead
- * line; [NUMBERS]: digit runs with their units enlarged, and bold, in the number colour; [MARKERS]: square bullets, numbers
- * on blocks, a block bar beside a quote, inline code on a block; [HEADINGS]: # and ## headings as banners.
- */
-enum class ReplyMark { LEAD, NUMBERS, MARKERS, HEADINGS }
-
-/** The hero art axis: the empty chat's big art ([full]) and its head-and-shoulders crop for a banner title's right end ([peek]). */
-data class HeroArt(@DrawableRes val full: Int, @DrawableRes val peek: Int)
-
-/**
  * The whole look, as values on independent axes: [light] / [dark] (palette), [type] (typography), [shape], [background],
- * [layout], [title], [replies], [character], [hero] and [motion]. The engine reads only these fields: nothing anywhere asks
- * which theme is in force, and any theme may take any value on any axis. What a theme never sets are the trust rules
- * ([themeDecorAllowed], [drawnLayout] and their kin): those are the engine's. [identity] is the colour a theme reads as,
- * which the tint migration matches against.
+ * [title], [character] and [motion]. The engine reads only these fields: nothing anywhere asks which theme is in force, and
+ * any theme may take any value on any axis. What a theme never sets are the trust rules ([themeDecorAllowed], [drawnTitle]
+ * and their kin): those are the engine's. [identity] is the colour a theme reads as, which the tint migration matches
+ * against. Every theme defined is offered: the kit's `hidden` themes were deleted (the maintainer 2026-12-09: "Delete them"), and a
+ * saved one reads as [ThemeMigration.hidden] says.
  */
 @Stable
 data class ThemeSpec(
     val id: ThemeId,
-    /**
-     * Kept for later, not offered (kit 0.2.2 `hidden`; the maintainer 2026-12-02, private notes). Off [Themes.all],
-     * so the grid, the row and TalkBack's next / previous never reach it, and a saved one reads as [ThemeMigration.hidden]
-     * says. Only the later themes (src/laterThemes) set it.
-     */
-    val hidden: Boolean = false,
     val identity: Color,
     val light: ThemeColors, val dark: ThemeColors,
     val type: ThemeType = ThemeType(),
     val shape: ThemeShape = ThemeShape(),
     val background: ThemeBackground = ThemeBackground(),
-    val layout: ThemeLayout = ThemeLayout.PLAIN,
     val title: TitleStyle = TitleStyle.PLAIN,
-    val replies: Set<ReplyMark> = emptySet(),
     /** The jump character (JumpCharacter.kt); null keeps the plain jump button. */
     val character: ThemeCharacter? = null,
-    val hero: HeroArt? = null,
     /**
      * The theme's motion tokens (Motion.kt). Every theme ships teemoon's set in 1.2.0 (pm 2026-11-30, after the maintainer on the feel
      * clips: "I honestly cant tell much difference"): the plumbing lets a theme set motion; personality comes later as
@@ -399,7 +347,7 @@ data class ThemeSpec(
 
     /**
      * The row's slide preview (the maintainer 2026-12-03, "they shouldt distort the screen when changing"): [colorsFrom]'s colours,
-     * identity and ground over this theme's fonts, shape, layout, title, replies, character and motion, so a slide never
+     * identity and ground over this theme's fonts, shape, title, character and motion, so a slide never
      * re-wraps the transcript. Port of iOS ThemeTokens.previewing(colorsFrom:) at 1b95aace (2026-12-06: "Each slot change
      * re-themed fonts too and the 0.2 s crossfade dissolved two wraps of the transcript"); the fonts change once, on the
      * lift that keeps a pick. The colour axis here is [light] / [dark], light's chrome ([lightStyle], derived from the light
@@ -414,7 +362,7 @@ data class ThemeSpec(
 val LocalTheme = androidx.compose.runtime.compositionLocalOf { Themes.TEEMOON }   // dynamic: see LocalLightStyle
 
 /**
- * The theme's axes other than its colours (type, shape, layout, title, replies, character, hero, motion, id), for the
+ * The theme's axes other than its colours (type, shape, title, character, motion, id), for the
  * composables that read only those. While the theme row previews another theme's colours ([ThemeSpec.previewing], iOS
  * 1b95aace) these are the saved theme's, so this value does not change at a slot change and none of its readers re-run;
  * [LocalTheme] carries the previewed colours and ground. Outside a preview both are the same theme.
@@ -446,37 +394,26 @@ fun themeDecorAllowed(): Boolean = !LocalOnTrustSurface.current && LocalTrustPre
 
 /*
  * The trust rules for the structural axes. These are the engine's, never a theme's: a trust screen takes the theme's
- * palette and type and nothing else (the decorations above, and here the layout, the title, the reply treatment and the
- * shape's corners, flatness and outline all take their plain values). Over the chat while a trust screen is up only the
- * decorations go (themeDecorAllowed: the background, the character, the hero art): the layout, title and replies are the
- * chat's structure and hold under the screen's scrim. The poster's own trust rules (the "sealed" stamp only on a verified
- * chat, the caption off a banner when degraded) are SealStamp and BannerCaption, read from the trust snapshot.
+ * palette and type and nothing else (the decorations above, and here the title and the shape's outline take their plain
+ * values). Over the chat while a trust screen is up only the decorations go (themeDecorAllowed: the background and the
+ * character): the title is the chat's structure and holds under the screen's scrim.
  */
 
-/** The layout this place draws: the theme's, or [ThemeLayout.PLAIN] on a trust screen. */
-@Composable
-fun drawnLayout(): ThemeLayout = if (LocalOnTrustSurface.current) ThemeLayout.PLAIN else LocalThemeAxes.current.layout
-
 /**
- * The composer as it is drawn, so its inks are measured against the fill actually under them (pm 2026-12-01: the coconut
- * can's dark composer is the white block, and a check read the dark set's ink2 against it). A [ThemeLayout.POSTER] block
- * holds the palette's LIGHT set in both modes ([PosterComposerTheme]); otherwise the mode's own set. The fill is that
- * set's composer surface: light, the light style's surface (white in every theme); dark, the panel.
+ * The composer as it is drawn, so its inks are measured against the fill actually under them (pm 2026-12-01: a check read
+ * the dark set's ink2 against a fill that was not under it). The mode's own set; the fill is that set's composer surface:
+ * light, the light style's surface (white in every theme); dark, the panel.
  */
 object ComposerSurface {
     /** Whether the composer's inks come from the dark set, for [theme] drawn in [dark]. */
-    fun dark(theme: ThemeSpec, dark: Boolean): Boolean = dark && theme.layout != ThemeLayout.POSTER
+    @Suppress("UNUSED_PARAMETER") fun dark(theme: ThemeSpec, dark: Boolean): Boolean = dark
     /** The set the composer's placeholder, ink, ink2 and chip text are drawn from. */
     fun colors(theme: ThemeSpec, dark: Boolean): ThemeColors = theme.colors(dark(theme, dark))
     /** The composer's fill under its text. */
     fun fill(theme: ThemeSpec, dark: Boolean): Color = if (dark(theme, dark)) theme.colors(true).panel else theme.lightStyle.surface
-    /**
-     * The chips' fill on the composer: on a poster block its block chip; else TeemoonColors.panelChip (dark: the raised
-     * rung; light: the fill), composited over [fill].
-     */
+    /** The chips' fill on the composer: TeemoonColors.panelChip (dark: the raised rung; light: the fill), composited over [fill]. */
     fun chipFill(theme: ThemeSpec, dark: Boolean): Color {
         val c = colors(theme, dark)
-        if (theme.layout == ThemeLayout.POSTER) return c.blockInks().chip.compositeOver(fill(theme, dark))
         return (if (dark(theme, dark)) c.raised else c.fill).compositeOver(fill(theme, dark))
     }
 }
@@ -485,28 +422,14 @@ object ComposerSurface {
 @Composable
 fun drawnTitle(): TitleStyle = if (LocalOnTrustSurface.current) TitleStyle.PLAIN else LocalThemeAxes.current.title
 
-/** The reply treatment this place draws: the theme's, or none on a trust screen. */
-@Composable
-fun drawnReplies(): Set<ReplyMark> = if (LocalOnTrustSurface.current) emptySet() else LocalThemeAxes.current.replies
-
-/**
- * The shape this place draws: the theme's; on a trust screen without its outline (the outline is decoration). Corners and
- * flatness hold there too: the maintainer's "square corners everywhere except palm, moon and art" (themes-1.1.md) is the theme's
- * geometry, not decoration, so a square theme's trust ladder cards are square.
- */
+/** The shape this place draws: the theme's; on a trust screen without its outline (the outline is decoration). */
 @Composable
 fun drawnShape(): ThemeShape = LocalThemeAxes.current.shape.let { if (LocalOnTrustSurface.current) it.copy(outlineWidth = 0.dp) else it }
 
 /**
- * A card's, group's, menu's or alert's corner of radius [r] as this theme draws it: [r], or square. Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md).
+ * A card's, group's, menu's or alert's corner of radius [r]. Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md).
  */
-@Composable
-fun themeCorners(r: Dp): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(drawnShape().radius(r))
-
-/** A control's shape: a circle, or a square when the shape's corners are square. */
-@Composable
-fun controlShape(): androidx.compose.ui.graphics.Shape =
-    if (drawnShape().corners == Corners.SQUARE) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.CircleShape
+fun themeCorners(r: Dp): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(r)
 
 /** OKLCH (Björn Ottosson's OKLab, polar), for the migration's hue match. */
 object Oklch {
@@ -655,7 +578,6 @@ object ThemeFonts {
         Font(R.font.m_plus_rounded_1c_medium, FontWeight.Medium),
         Font(R.font.m_plus_rounded_1c_bold, FontWeight.Bold),
     )
-    // Archivo Black and Noto Sans SC Black, the coconut can's alone, are LaterFonts (src/laterThemes): not in the store build.
 
     /**
      * The faces whose U+2026 is the Japanese one: three dots at mid-height across a full em, not on the baseline (measured

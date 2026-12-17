@@ -2,6 +2,55 @@
 
 Every public release of teemoon for Android, newest first. Each GitHub release is the source of the Google Play build with the same number, rebuilt from its tag on a clean GitHub Actions runner; the reproducibility line says whether that rebuild matched the published APK. Full detail for 1.1.1 is in [docs/releases/1.1.1.md](docs/releases/1.1.1.md), and for 1.1.0 in [docs/releases/1.1.0.md](docs/releases/1.1.0.md).
 
+## 1.2.1 (3921) — 2026-12-16
+
+### Added
+
+- Settings ends with a version line, "teemoon 1.2.1 (3921)". A long press copies it.
+- The near.ai incident card on the trust screen has an X. It hides the card for that incident on this device; the card comes back when the incident's published record changes (its status, its end or its summary). The X is display only: the one-time sheet, the expert view's incidents list, the locks and the send checks never read it.
+- A tap on the theme's character, when the chat is at its end, opens the row of themes and leaves it open: a tap on a theme applies it; a tap on the character again, a tap anywhere else, or Back closes it and changes nothing. Scrolled back, a tap is still the jump to the latest message. In 1.2.0 a tap at the end only played the character's reaction.
+- Saving a key says more. A key the provider accepts for an account with no credit (HTTP 402) is saved with "key saved, no credit" (near.ai, OpenRouter, Fireworks, xAI and custom servers; in 1.2.0 it was saved with no word, and the first message failed). NVIDIA and Brave Answers have no free request that can tell a wrong key from a right one, so the key is saved with "key saved, not checked"; a Brave Answers key that just passed your own "test connection" is saved without it. A key the provider rejects is still not saved, with one exception: a Brave Search key typed in Settings → search is stored before Brave answers, and stays stored if Brave rejects it.
+- A Brave key added or changed in Settings → search re-asks the question that was waiting for web search, once, when Brave accepts the key and you are back on the chat. In 1.2.0 only the setup card under the reply re-asked.
+- Before an on-device model download starts (2.4 to 3.4 GB), teemoon checks the phone's free space: what is left to fetch plus 500 MB. With too little, nothing is downloaded, the Where sheet stays open and the model's row says "not enough free space", with both figures.
+
+### Security
+
+- A question waiting for web search, re-asked after a key is accepted in Settings → search, goes only to the place it was asked of: the same provider, model and server address, path included. If any of them changed, the waiting question is dropped and sent nowhere. The setup card's re-ask is your own tap in the chat, and asks the place selected at that moment.
+- Web search you turned off stays off. In 1.2.0, leaving the key field in Settings → search with the stored key unchanged saved it again, which turned search back on, and sent one fixed test search ("teemoon key check") to Brave with the key. Now only a key added or changed on that visit is saved, checked and re-asked for.
+- Review findings and the chat's path through a near.ai enclave:
+  - a finding whose reach depends on which services handle the chat is held as "not reviewed" (it doesn't turn the lock orange) only while teemoon is still tracing the path. In 1.2.0 it counted before any trace had run;
+  - when the path can't be traced (the action log isn't bound to the hardware proof or couldn't be checked, it lists no actions, no host is named, a listed enclave has no report, or the files didn't load), a finding of the "leaks" class counts: the trust screen and the lock are orange, with "couldn't trace which services handle this chat on this node; a finding elsewhere on it may apply". A lesser finding is counted the same way, but the result stays "not reviewed" while anything there is uncovered, such as a listed enclave with no report. Every revision the log names as running is counted there too, which 1.2.0 did not do for a log that isn't bound;
+  - on a traced path, a review page scoped to a service or image the chat doesn't pass through no longer colours the lock, whatever its class. In 1.2.0 only pages of the "leaks" class dropped out;
+  - the trace follows a router to the engines its command line names, reads nginx's `server_name` the way nginx does (only the first `server_name` line of a server block is read), and is "ambiguous" when another location in the same server block proxies elsewhere or an engine has no revision in the log.
+- A near.ai enclave whose own report never arrived, beside a list that loaded, is no longer reported as "not on near.ai's list". Nothing is sent either way; the ask is now "retry verification" or "don't send", and the trust screen says it couldn't finish the check, not that one failed. A report that names no listed enclave still blocks as before.
+- After a message that went out without end-to-end encryption, a re-verification that brings back a new attestation record clears that message's block, whether or not the record then passes: the new record's own checks decide the next send. One that brings back no record leaves it.
+- When Intel's collateral fails verification, the cached copy is dropped, so "retry verification" asks Intel again. In 1.2.0 the cached copy was reused and the failure repeated until the app was relaunched.
+- Three new files in the app's no-backup storage: Intel's collateral (public, signed data; verified again on every use and never used past its validity), NVIDIA's key set (public; it comes over TLS with no signature of its own to check, and is used for at most an hour), both deleted when the last near.ai setup is removed, and the last passing near.ai check per host and model (the gateway's attested and served TLS keys, the model's signing key, the model server's TLS key, both enclaves' measurements, the compose hash, the model's file hash with its recipe's commit and path, Intel's TCB status and a time; no message, API key, nonce or IP address; an entry older than 30 days is ignored, and leaves the file at the next write; nothing reads it yet).
+
+### Changed
+
+- near.ai's incident notice is information only. It no longer turns the title lock or the trust screen's verdict orange, whether or not the sheet was read and whether or not the incident is open; a plain near.ai chat shows no lock for it. The lock takes the colour of the trust screen's verdict. The one-time sheet, the card and the chats filter are unchanged.
+- Orange warning marks (the incident sheet's triangle, the orange lock, the trust screen's shield and triangles, the chats filter) are one orange in every theme, #FF9500 in light and #FF9F0A in dark. Orange text is unchanged.
+- near.ai's checks start earlier. Coming back to the app, or sharing into it, starts the re-check a send would start when the last check is over 10 minutes old or has no key. The check of the model server's TLS key starts beside the attestation fetch, the list of enclaves is asked for as soon as the model's key arrives, and Intel's collateral files are fetched side by side. Intel's collateral and NVIDIA's key set are kept across launches (above). What a send requires is unchanged.
+- Themes that were never offered, and unreferenced code, are deleted. Nothing visible changes.
+- List prices are refreshed (2026-12-16); one new Fireworks model is priced.
+
+### Fixed
+
+- Retrying a question that has photos keeps the photos and sends them again. In 1.2.0 the retry sent the text alone and the photos were deleted from the chat and the phone. If the model can't read images, the retry is refused before anything is deleted: the question, its photos and the old reply stay. (Android only: on iOS the photos were never at risk)
+- Markdown: a "$" in a reply is always text and never swallows bold text. (Android only)
+- The model chip shows the model's name as the provider's model list gives it, not its raw id. (Android only)
+- The title capsule is one line high when a chat has no trust caption; "browse models" opened from the trust screen closes with an X, not "cancel", and opened from the Where sheet it leads with a back arrow; a sheet's header buttons sit concentric with the sheet's corner. (Android only)
+- An on-device model with no network and no Brave key no longer shows the Brave key setup card in the middle of an answer.
+- Turning the developer card off after a reply no longer leaves an empty gap under it.
+- A chat whose first reply went out on "send anyway" gets its generated title with the first later reply whose send needs no ask. In 1.2.0 it never got one. The owed title is remembered in memory only: if the app is restarted first, the chat gets no generated title.
+- A streamed reply is drawn once per network read. A sealed near.ai reply used to redraw once per piece of text, which made scrolling stutter while it streamed. (Android only)
+- A photo's thumbnail in the chat is an average of the photo's pixels; fine patterns no longer turn into streaks. (Android only)
+- The Where sheet's phone tab no longer shows an empty "get" section, or its memory line, when both on-device models are downloaded. (Android only)
+- With the keyboard down, a press on the theme's character wakes it at once, so a long press opens the row of themes. (Android only)
+
+[`v1.2.1-3921`](https://github.com/teemoonai/teemoon-android/tree/v1.2.1-3921) · [GitHub release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.2.1-3921) · [audit](https://github.com/teemoonai/audits/tree/main/client/teemoon-android) · reproducible: the verdict is on the [GitHub release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.2.1-3921).
+
 ## 1.2.0 (3920) — 2026-12-09
 
 ### Added

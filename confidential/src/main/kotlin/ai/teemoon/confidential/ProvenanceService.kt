@@ -1,13 +1,13 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; the fetch service, verifyManifests,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; the fetch service, verifyManifests,
 //        fetchModelLayerManifest and the verified-digest cache; the parsers are ProvenanceParsing.kt and
 //        the value types ProvenanceTypes.kt)
-//        teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; recentMisses: a clean miss is not asked again within the hour)
-// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.0; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; fetchAndVerify asks the guessed repo, then the compose repo)
-//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS v1.2.0; the launcher's child → index: prod,
+//        teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; recentMisses: a clean miss is not asked again within the hour)
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.1; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; fetchAndVerify asks the guessed repo, then the compose repo)
+//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS v1.2.1; the launcher's child → index: prod,
 //        latest, the newest 200 of one list; the index signed by its builder; a registry that doesn't answer is T2b);
-//        teemoon/Confidential/LauncherIndex.swift (iOS v1.2.0; an in-org signer that isn't the build is worded apart),
-//        teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; the registry's outage is worded as Docker Hub's)
+//        teemoon/Confidential/LauncherIndex.swift (iOS v1.2.1; an in-org signer that isn't the build is worded apart),
+//        teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; the registry's outage is worded as Docker Hub's)
 //
 // Fetches GitHub Artifact Attestations for the image digests named in an
 // attested compose manifest and verifies each with ProvenanceVerifier.
@@ -142,7 +142,7 @@ class ProvenanceService(
         /** Tags tried before any listing, in this order (the maintainer 2026-10-31: "prod/latest first"; iOS LauncherIndex.firstTags). */
         val FIRST_TAGS = listOf("prod", "latest")
 
-        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS v1.2.0)). */
+        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS v1.2.1)). */
         const val BUILDER_REPOSITORY = "https://github.com/nearai/compose-manager"
         const val BUILDER_REF = "refs/heads/master"
         const val BUILDER = "$BUILDER_REPOSITORY/.github/workflows/build.yml@$BUILDER_REF"
@@ -323,7 +323,7 @@ class ProvenanceService(
             }
         }
         // A measured CHILD whose attestation was made for its multi-platform index (the launcher, audit 2026-10-30):
-        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS v1.2.0)). Content addressing
+        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS v1.2.1)). Content addressing
         // makes the lookup safe; Docker Hub not answering is GitHub not answering — never unpublished.
         if (dockerHubRepo(ref.image) in INDEX_REPOS) when (val lookup = resolveIndex(ref)) {
             is IndexLookup.Found -> verifyThroughIndex(ref, lookup.indexDigest, repos)?.let { return it }
@@ -335,7 +335,7 @@ class ProvenanceService(
         return ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404"))
     }
 
-    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS v1.2.0)
+    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS v1.2.1)
 
     /** What the launcher's child → index lookup found (iOS LauncherIndex.Result). */
     sealed interface IndexLookup {

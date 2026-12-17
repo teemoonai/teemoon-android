@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.2.0; buildModels, listModels,
+// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.2.1; buildModels, listModels,
 //        control-plane paging, generic-probe fallback)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; fireworksPrices, 1.2.0 refresh; before it 5b40a389 — iOS release-1.0.6's table: 54617ce's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; fireworksPrices, 1.2.1 refresh; before it d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
 //        serverless refresh, cddc5e6's 1.0.6 prices)
 package ai.teemoon.providers
 
@@ -228,6 +228,7 @@ object FireworksAdapter {
         "accounts/fireworks/models/ember-1" to "$3.00/$15.00",   // live and priced on the page since iOS's table was cut (2026-10-02)
         "accounts/fireworks/models/deepseek-v4p1-flash" to "$0.30/$1.20",   // docs.fireworks.ai/serverless/pricing, 2026-10-02 (was $0.22/$0.66)
         "accounts/fireworks/models/deepseek-v4p1-flash-1017" to "$0.30/$1.20",   // iOS (1.0.6 price refresh)
+        "accounts/fireworks/models/deepseek-v4p1-flash-1214" to "$0.15/$0.60",   // iOS (1.2.1 price refresh, re-read 2026-12-16)
         "accounts/fireworks/models/muse-spark-open" to "$1.25/$4.25",            // iOS
         "accounts/fireworks/models/glm-5p3" to "$1.40/$4.40",
         "accounts/fireworks/models/glm-5p3-flash" to "$0.15/$0.50",

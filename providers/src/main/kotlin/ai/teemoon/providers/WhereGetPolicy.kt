@@ -1,6 +1,6 @@
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.0)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.0; catalogCount, presetTrailingText, canBrowse by live source)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.0; recommendedPhoneModel reads the RAM floor)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.1)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.1; catalogCount, presetTrailingText, canBrowse by live source)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.1; recommendedPhoneModel reads the RAM floor)
 package ai.teemoon.providers
 
 /**
@@ -104,12 +104,6 @@ class WhereGetPolicy(
         return provider.supportsModelBrowsing || (source != null && source != EndpointModelCatalog.Source.GENERIC)
     }
 
-    val addProviderLabel: String
-        get() = when (filter) {
-            WhereLocality.HOME -> "connect a computer"
-            WhereLocality.CLOUD -> "add a cloud key"
-            else -> "add a provider"
-        }
 
     val addProviderGlyph: String
         get() = when (filter) {

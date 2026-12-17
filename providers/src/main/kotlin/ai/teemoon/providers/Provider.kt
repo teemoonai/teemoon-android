@@ -1,8 +1,8 @@
-// ports: teemoon/Providers/Provider.swift (iOS v1.2.0)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; the four presets + presets array; Fireworks leads with kimi-k3)
-// ports: teemoon/Providers/WhereLocality.swift (iOS v1.2.0; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; the grok and openrouter fallback models; matchingPreset by match key)
+// ports: teemoon/Providers/Provider.swift (iOS v1.2.1)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; the four presets + presets array; Fireworks leads with kimi-k3)
+// ports: teemoon/Providers/WhereLocality.swift (iOS v1.2.1; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; the grok and openrouter fallback models; matchingPreset by match key)
 package ai.teemoon.providers
 
 import kotlinx.serialization.Serializable

@@ -1,6 +1,6 @@
-// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.0; the rules of conformance/nearai-trust/launcher-index-rules.json:
+// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.1; the rules of conformance/nearai-trust/launcher-index-rules.json:
 //        the signer, the child's linux/amd64 entry, the bytes' hash, a registry that does not answer; and the search order);
-//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.0), the rules file at its bytes there
+//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.1), the rules file at its bytes there
 //
 // Trust scope (d): the launcher's measured child has no attestation of its own; its multi-platform index does. The
 // same inputs give iOS's answer (the maintainer 2026-11-07: "1.1 must match").

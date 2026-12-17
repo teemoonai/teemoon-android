@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.0; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.2.0)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
-//        docs/CHAT_TITLES.md (iOS, not yet public; ANDROID LEADS, the maintainer's pick via pm 2026-11-30: a long-press on a row opens rename / delete; search by the title the row shows)
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.1; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.2.1)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
+//        iOS design notes (not published), chat titles (ANDROID LEADS, the maintainer's pick via pm 2026-11-30: a long-press on a row opens rename / delete; search by the title the row shows)
 //        remembered query, the index-unavailable fallback, the delete confirmation, swipe-to-delete, the deep link on open; no store review prompt)
 package ai.teemoon.app
 
@@ -169,12 +169,10 @@ fun ThreadsScreen(
                 else Row(horizontalArrangement = Arrangement.spacedBy(ChatFilterLayout.BUTTON_GAP)) {
                     Box {
                         ChatFilterButton(bar.buttonTinted, onClick = { filterMenu = true })
-                        // a surface of its own (OnOwnSurface), as the row menu; sized to its rows, so no label is cut at the largest text
-                        OnOwnSurface {
-                            androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }, shape = themeCorners(14.dp),
-                                containerColor = TeemoonColors.secondaryBackground, modifier = Modifier.testTag("threads.filterMenu")) {
-                                ChatFilterMenuRows(bar.menu) { id -> activeId = id; filterMenu = false }
-                            }
+                        // as the row menu; sized to its rows, so no label is cut at the largest text
+                        androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }, shape = themeCorners(14.dp),
+                            containerColor = TeemoonColors.secondaryBackground, modifier = Modifier.testTag("threads.filterMenu")) {
+                            ChatFilterMenuRows(bar.menu) { id -> activeId = id; filterMenu = false }
                         }
                     }
                     CircleButton(Icons.Filled.Add, "new chat", onNew)
@@ -195,21 +193,19 @@ fun ThreadsScreen(
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("threads.list"), state = listState, contentPadding = PaddingValues(top = if (lead) 0.dp else top, bottom = 16.dp + pillHeight)) {
             sections.forEachIndexed { sectionIndex, section ->
-                item(key = "h-" + section.title) { if (drawnTitle() == TitleStyle.BANNER) BannerSection(section.title, sectionIndex) else SectionLabel(section.title, first = sectionIndex == 0 && !lead) }   // settings' header style (iOS listSectionHeader, 61746cb7): lowercase, never an uppercase label of its own
+                item(key = "h-" + section.title) { SectionLabel(section.title, first = sectionIndex == 0 && !lead) }   // settings' header style (iOS listSectionHeader, 61746cb7): lowercase, never an uppercase label of its own
                 itemsIndexed(section.threads, key = { _, t -> t.id }) { i, t ->
                     val bucket = DateBucket.of(t.timestamp, nowMs())
                     val hit = if (hitsQuery == query) hits?.firstOrNull { it.threadID == t.id } else null
                     val first = i == 0; val last = i == section.threads.lastIndex
-                    // the shape axis: square corners square the cards; a flat shape drops their shadow
-                    val cardShape = drawnShape()
-                    val r = ChatListCard.radius(cardShape, LocalLightStyle.current)
+                    val r = ChatListCard.RADIUS
                     // the row's share of the card: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md)
                     val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomEnd = if (last) r else 0.dp, bottomStart = if (last) r else 0.dp)
                     // Swipe from the trailing edge to delete (the iOS swipe action, and Android's own gesture); long-press does the same.
                     val haptic = LocalHapticFeedback.current
                     // light (Lift): the rows are one floating card, as the settings groups are — its shadow and hairline on the outer edges
                     // the theme's outline round the card (ThemeShape.outlineWidth: the cute themes), drawn per row as one card
-                    TrailingSwipe("delete", { pendingDeletion = t }, modifier = Modifier.padding(horizontal = 16.dp).liftCardSegment(LocalLightStyle.current?.let { ls -> ls.copy(cardRadius = r, cardElevation = if (cardShape.flat) 0.dp else ls.cardElevation) }, first, last).clip(shape).themeOutlineSegment(r, first, last)) {
+                    TrailingSwipe("delete", { pendingDeletion = t }, modifier = Modifier.padding(horizontal = 16.dp).liftCardSegment(LocalLightStyle.current?.let { ls -> ls.copy(cardRadius = r) }, first, last).clip(shape).themeOutlineSegment(r, first, last)) {
                     Column(Modifier.fillMaxWidth().background(TeemoonColors.groupedCard)
                         .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })) {
                         if (onRename != null) RowsMenu(menuFor?.id == t.id, { menuFor = null }, chatRowMenu(onRename = { renaming = t }, onDelete = { pendingDeletion = t }), tag = "threads.rowMenu")
@@ -268,11 +264,10 @@ fun ThreadsScreen(
  * its card is the system's: 26 pt on iOS 26, read r45 26.00 pt off the chats list's card in a native 3x still
  * (ElementCornerProfileTest's card edge, private notes). Android drew 20 dp until
  * 2026-12-09 (pm's go under the maintainer's match-iOS direction: 20 -> 26). Light too (the maintainer 2026-12-09: "26, like iOS today"): Lift's
- * 14 no longer applies here. A square theme squares it (ThemeShape.radius), as iOS's poster list draws square rows.
+ * 14 no longer applies here.
  */
 object ChatListCard {
     val RADIUS = 26.dp
-    @Suppress("UNUSED_PARAMETER") fun radius(shape: ThemeShape, light: LightStyle?) = shape.radius(RADIUS)
 }
 
 /**
@@ -322,7 +317,7 @@ internal object DestructiveInk {
 
 /**
  * The chats list's two confirms, as data (AlertSpec). They were Material AlertDialogs (confirm trailing, dismiss leading;
- * stacked, Material puts the confirm on top); IosAlert stacks them in that stacked order, the delete above the cancel,
+ * stacked, Material puts the confirm on top); AlertFor stacks them in that stacked order, the delete above the cancel,
  * with the same labels, the same red delete, and an outside tap or back doing what cancel does (pm 2026-12-09, match iOS).
  */
 internal object ThreadsAlerts {

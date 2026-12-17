@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.2.0; + tierListSeen (iOS v1.2.0))
+// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.2.1; + tierListSeen (iOS v1.2.1))
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName
@@ -218,14 +218,6 @@ object NearAIModelCatalog {
         if (a == null || b == null) return false
         return !vendorLabel(a).equals(vendorLabel(b), ignoreCase = true)
     }
-
-    /**
-     * Slug = last path component, lowercased, minus a quant suffix — the
-     * vendor-agnostic model key used to match live ids to curated metadata.
-     * (A curated "glm-5.1-fp8" and a live "glm-5.1" must produce the SAME slug;
-     * that drift is what made the default model flicker.) See [ModelCatalog].
-     */
-    fun slug(id: String): String = ModelCatalog.slug(id)
 
     /**
      * The rows an "end-to-end encrypted" pick may offer: near.ai's own fleet

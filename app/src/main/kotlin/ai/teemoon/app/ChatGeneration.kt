@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.2.0; the per-turn state; generate()'s prologue and epilogue),
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.2.0),
-//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.2.0; the callback folds; the model factory is GenerationEngine's transport seam),
-//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.2.0),
-//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.2.0; LastRequestDebugInfo; ToolCallRecord is in :inference)
-//        teemoon/Inference/GenerationTransport.swift (iOS v1.2.0) — PromptBudget lives in :inference (GenerationReport.kt)
+// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.2.1; the per-turn state; generate()'s prologue and epilogue),
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.2.1; iOS fix/121-offline-brave-card, unmerged),
+//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.2.1; the callback folds; the model factory is GenerationEngine's transport seam),
+//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.2.1),
+//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.2.1; LastRequestDebugInfo; ToolCallRecord is in :inference)
+//        teemoon/Inference/GenerationTransport.swift (iOS v1.2.1) — PromptBudget lives in :inference (GenerationReport.kt)
 //
 // The generation STATE, pure. iOS keeps the stream loop in this class; here
 // the loop is GenerationEngine (so there is one loop to keep in step with the
@@ -142,8 +142,25 @@ class ChatGeneration {
     /** Offer cards outlive the turn that raised them: the answer stands; the card explains it. */
     val offerByMessageID = LinkedHashMap<String, String>()
     val declinedOfferThreadIDs = HashSet<String>()
+    /**
+     * Whether the phone has a network (iOS fix/121-offline-brave-card 0df3d8d). The app reads NetworkPathObserver
+     * (ChatViewModel's isOnline); tests replace it. Read at attach and again when the keyless offer would raise its card.
+     */
+    @Volatile var isNetworkSatisfied: () -> Boolean = { true }
 
-    data class PendingSearchRetry(val threadID: String, val userMessageID: String)
+    /**
+     * The question a search offer was raised for, and the place it was asked of: [placeID] and [model] are the turn's own
+     * provider, read once at its send. A re-ask goes to that place and model or nowhere (1.2.1 audit F1): the retry
+     * recorded only the thread and the question, and a question asked on the device was re-asked of a cloud setup added
+     * in the same settings visit — the question, its photos and the chat history, with no tap. No defaults: a pending
+     * retry without its place cannot be made.
+     *
+     * [endpoint] is the address that turn was sent to, as SearchKeyRetry.endpointOf reads it (the provider store's endpointKey:
+     * the whole address, path included).
+     * The edit form changes a place's address and keeps its id and model (pm 2026-12-16): without it, the id and the
+     * model still matched and the re-ask went to the new address.
+     */
+    data class PendingSearchRetry(val threadID: String, val userMessageID: String, val placeID: String, val model: String, val endpoint: String)
     /** Set when the user taps set-it-up; consumed (even keyless) the moment the key screen closes. A generation reset does not clear it. */
     var pendingSearchRetry: PendingSearchRetry? = null
 
@@ -216,13 +233,17 @@ class ChatGeneration {
                            searchTurnedOff: Boolean = false): List<Tool> {
         val offerDeclined = synchronized(this) { threadID in declinedOfferThreadIDs }
         val keyless = groundingAPIKey.isNullOrEmpty()
-        if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities || !provider.modelSupportsTools || (keyless && offerDeclined)
+        if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities || !provider.modelSupportsTools
+            // keyless + offline (backlog #15, iOS fix/121-offline-brave-card 0df3d8d): the offer tool could only raise a
+            // setup card for a key the phone cannot use; offline Gemma drew it under its answer. With a key, nothing changes.
+            || (keyless && (offerDeclined || !isNetworkSatisfied()))
             || (provider.isLocal && searchTurnedOff)) return emptyList()
         val madeFor = turn
         val onUnconfiguredSearch: (String) -> Unit = { query ->
             synchronized(this) {
-                // a stopped turn's search, still running on the device, raises no offer in the next turn
-                if (turn == madeFor && unconfiguredSearchQuery == null) { unconfiguredSearchQuery = query; unconfiguredSearchThreadID = threadID }
+                // a stopped turn's search, still running on the device, raises no offer in the next turn;
+                // nor does a search after the network dropped mid-turn (the attach-time check above saw it online)
+                if (turn == madeFor && unconfiguredSearchQuery == null && isNetworkSatisfied()) { unconfiguredSearchQuery = query; unconfiguredSearchThreadID = threadID }
             }
         }
         if (provider.isLocal && keyless) return listOf(WebSearchOfferTool(onUnconfiguredSearch))

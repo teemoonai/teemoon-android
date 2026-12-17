@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MarkdownStreamSplitter.swift (iOS v1.2.0)
+// ports: teemoon/Views/Chat/MarkdownStreamSplitter.swift (iOS v1.2.1)
 //
 // Splits streaming markdown into SETTLED blocks (never re-rendered) and a
 // TAIL that changes every frame, and stabilises the tail so half-typed links,
@@ -38,7 +38,6 @@ object MarkdownStreamSplitter {
             else -> 0.8 to 0.0
         }
     }
-    fun collapsedSpacingEm(previous: String, next: String): Double = maxOf(spacingEm(previous).second, spacingEm(next).first)
 
     fun split(markdown: String): Split {
         if (markdown.isEmpty()) return Split(emptyList(), "")

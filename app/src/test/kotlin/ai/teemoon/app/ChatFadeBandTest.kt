@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatFadeBandTests.swift (iOS v1.2.0; composer edge v2, the maintainer's pick B 2026-12-03; tests 2868c112) — the 15 tests of
+// ports: teemoonTests/ChatFadeBandTests.swift (iOS v1.2.1; composer edge v2, the maintainer's pick B 2026-12-03; tests 2868c112) — the 15 tests of
 //        81107be that stand, plus the iOS edge-v2 set (the retired "band must land on the chrome" is a comment there and here:
 //        the requirement was aimed at the wrong object; the inset's own background covers the chrome)
 package ai.teemoon.app
@@ -180,7 +180,7 @@ class ChatFadeBandTest {
     /** The panel is a tinted surface over its glass (the maintainer 2026-11-14: "85 is fine"), between Claude iOS's opaque composer and Grok's clear glass. */
     @Test fun thePanelFillIs85Percent() { assertEquals(0.85, ChatGlassFade.PANEL_FILL) }
 
-    /** The composer panel's corner radius (docs/COMPOSER_PANEL.md spacing table). */
+    /** The composer panel's corner radius (iOS design notes (not published), composer panel spacing table). */
     @Test fun thePanelCornerRadiusIs30() { assertEquals(30.0, ChatGlassFade.PANEL_CORNER_RADIUS) }
 
     /** The fade reserves the home indicator only where it lies inside the view: with the keyboard up the view ends at the keyboard. */

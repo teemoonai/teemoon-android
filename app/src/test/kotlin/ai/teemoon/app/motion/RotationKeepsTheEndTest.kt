@@ -13,7 +13,6 @@ import ai.teemoon.app.AppSettings
 import ai.teemoon.app.ChatScreen
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.TeemoonTheme
-import ai.teemoon.app.ThemeLayout
 import ai.teemoon.app.ThemeSpec
 import ai.teemoon.app.Themes
 import ai.teemoon.app.WebSearchChipState
@@ -87,7 +86,7 @@ class RotationKeepsTheEndTest {
     }
 
     private fun surfaceTop(theme: ThemeSpec) =
-        rule.onNodeWithTag(if (theme.layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        rule.onNodeWithTag("chat.panel", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
     private fun lastBottom(): Float? = rule.onAllNodesWithText("That is the end of this chat", substring = true, useUnmergedTree = true).fetchSemanticsNodes().maxOfOrNull { it.boundsInRoot.bottom }
 
     /** Keyboard up at the end, turned to landscape (the keyboard there at its landscape height) and back: the last line is where it was. */

@@ -1,8 +1,11 @@
 // The design-token kit (conformance/vendor/design/tokens.json, iOS (fix/kit-ink-rows, merged into release/1.1.2 as 99a4ed54), kit 0.2.8; iOS
-// docs/DESIGN_SYSTEM.md, "How Android consumes the kit") held against Themes.kt: every theme × mode × colour role and block
-// ink, and every axis (type, shape, layout, title, replies, background, character, hero) and engine constant where Android
-// has a value for it. The kit wins: a difference here is a parity question for the maintainer, never a reason to edit the
-// kit. The mapping follows iOS's own cross-check, tools/conformance/design_tokens_vs_android.py (iOS v1.2.0), and the kit's
+// docs/DESIGN_SYSTEM.md, "How Android consumes the kit") held against Themes.kt: every theme × mode × colour role, and
+// every axis (type, shape, layout, title, replies, background, character, hero) and engine constant where Android has a
+// value for it. The kit's eight hidden themes, its block inks, block face, poster layout, banner title, square / flat shape,
+// reply treatments and hero art were Android's coconut can's (and its siblings'), deleted 2026-12-09 (the maintainer: "Delete them"):
+// Android's themes are held at the kit's plain value on each of those axes, and the kit's own entries for them are
+// [deletedWithTheHiddenThemes]. The kit wins: a difference here is a parity question for the maintainer, never a reason to edit the
+// kit. The mapping follows iOS's own cross-check, tools/conformance/design_tokens_vs_android.py (iOS v1.2.1), and the kit's
 // `roles.<role>.android` names. What Android draws that kit 0.2.0 does not carry yet is listed in [androidAhead] (Android
 // leads visible changes; each waits for iOS), never deleted to match.
 package ai.teemoon.app
@@ -96,34 +99,29 @@ class DesignTokensKitTest {
     )
 
     /**
-     * Android-only, pending iOS (Android leads visible changes; kit 0.2.0 does not carry these yet, iOS calls each its
-     * own gap). Held here as Android's values so a kit that adds one fails [theAndroidOnlyItemsAreNotInTheKitYet] and is
-     * mapped then. Also Android-only and not a kit gap: ThemeColors.blue and .gray (no iOS screen draws a theme blue or gray).
+     * Kit entries Android maps to nothing since the hidden themes were deleted (2026-12-09, the maintainer: "Delete them"; the tag
+     * archive/hidden-themes holds the code that drew them). The kit is iOS's and is not edited here: these stay in it until
+     * iOS drops them. Android's seven themes are held at the plain value of each axis ([everyAxisIsAndroids]).
      */
-    private val androidAhead = mapOf(
-        "coconutCan.replies.headings" to "the coconut can's # and ## headings as banners (ReplyMark.HEADINGS); iOS draws no poster headings yet",
-        "engine.poster.blockGap" to "PosterGeometry.BLOCK_GAP 0.65: the gap between a reply's blocks on the poster",
-        "engine.poster.offPanelLeadScale" to "the lead line off a poster panel at 1.3× (leadStyle, ThemeBlocks' lead)",
-        "engine.poster.face.heroSide" to "HERO_SIDE 12: the poster face's hero lettering's side margin",
+    private val deletedWithTheHiddenThemes = mapOf(
+        "themes.<hidden>" to "blue, mono, coconutCan, cloudSheep, littleBao, momo, onigiri, boba: deleted; each reads as its ThemeMigration.hidden row",
+        "themes.*.{light,dark}.blocks" to "the block inks: no Android theme draws a block (every shown theme's is null in the kit)",
+        "themes.*.typography.block" to "the block face: no Android theme sets one (null for every shown theme)",
+        "themes.*.layout poster, title banner, shape corners square / flat, replies, hero" to "held at plain / sticker, round, not flat, none, null",
+        "engine.poster" to "the poster layout's sizes and approved copy: no poster is drawn",
+        "contrast.blocksPairs" to "the block ink pairs: no block is drawn",
     )
 
     private val fonts: Map<String, FontFamily> = mapOf(
         "mochiyPopOne" to ThemeFonts.mochiyPopOne, "mPlusRounded1c" to ThemeFonts.mPlusRounded1c,
-        // the coconut can's archivoBlack and notoSansSCBlack (kit 0.2.0's block face; Android's res file keeps its own name,
-        // noto_sans_sc_black) come with the later themes (src/laterThemes)
-    ) + ExtraThemes.fonts
-
-    /**
-     * A kit asset name → Android's drawable: iOS's catalog name in snake case without the "Theme" prefix (JumpCoconutSplash →
-     * jump_coconut_splash, ThemeMascotMochi → mascot_mochi, ThemeBackdropCoconutPalm → backdrop_coconut_palm; iOS took the
-     * Jump* names from Android in 9492c7a0), except the names below, which the two catalogs keep apart.
-     */
-    private val assetNamedApart = mapOf(
-        "ThemePosterPinup" to "poster_art_pinup", "ThemePosterPinupPeek" to "poster_art_pinup_peek",
     )
 
+    /**
+     * A kit asset name → Android's drawable: iOS's catalog name in snake case without the "Theme" prefix (ThemeMascotMochi →
+     * mascot_mochi, JumpShibaEars → jump_shiba_ears; iOS took the Jump* names from Android in 9492c7a0).
+     */
     private fun drawable(asset: String): Int {
-        val name = assetNamedApart[asset] ?: Regex("(?<!^)(?=[A-Z])").replace(asset, "_").lowercase().removePrefix("theme_")
+        val name = Regex("(?<!^)(?=[A-Z])").replace(asset, "_").lowercase().removePrefix("theme_")
         return runCatching { R.drawable::class.java.getField(name).getInt(null) }.getOrElse { error("kit asset $asset: no drawable $name") }
     }
 
@@ -162,18 +160,18 @@ class DesignTokensKitTest {
     }
 
     /**
-     * Kit 0.2.0 carries all 15 of Android's themes (the round-2 cute themes, proposed from Android, joined at 0.2.0), in order.
-     * Seven are kept for later since 2026-12-02 (private notes), and cloud sheep since 2026-12-03: the store
-     * build defines the other seven, and each kit theme it does not define has a migration row; with -Pteemoon.laterThemes=true all fifteen are held here.
+     * Kit 0.2.0 carries all 15 of Android's themes of the time (the round-2 cute themes, proposed from Android, joined at 0.2.0),
+     * in order. Seven were kept for later from 2026-12-02 (private notes), and cloud sheep from 2026-12-03; all
+     * eight were deleted 2026-12-09 (the maintainer: "Delete them"): Android defines the other seven, in the kit's order, and each kit
+     * theme it does not define has a migration row.
      */
     @Test fun theKitsThemesAreAndroidsInOrder() {
         val order = kit.getValue("order").jsonArray.map { it.jsonPrimitive.content }
-        val defined = Themes.defined.map { it.id.stored }
+        val defined = Themes.all.map { it.id.stored }
         assertEquals(order.filter { it in defined }, defined)
         assertEquals(themes.keys, order.toSet())
         for (id in order - defined.toSet()) assertTrue("$id: not defined here, so it has a migration row", id in ThemeMigration.hidden)
-        if (LaterInTests.on) assertEquals(order, defined)
-        for (t in Themes.defined) { val i = order.indexOf(t.id.stored)
+        for (t in Themes.all) { val i = order.indexOf(t.id.stored)
             val kt = themes.obj(t.id.stored)
             assertEquals("${t.id.stored}.order", i, kt.getValue("order").jsonPrimitive.int)
             assertEquals("${t.id.stored}.name", kt.str("name"), t.name)
@@ -185,14 +183,14 @@ class DesignTokensKitTest {
      * closed maps a saved hidden or removed id and a 1.1.x tint read through. Kit 0.2.3 (iOS) adds cloud sheep
      * (the maintainer 2026-12-03: "with the body its the odd man out"): hidden, its row → teemoon, and purple → teemoon. Both
      * tables are Android's own, row for row, with no exceptions:
-     * ThemeSpec.hidden for every theme this build defines (a kit theme it does not define must be a hidden one),
+     * every theme Android defines is a shown one (a kit theme it does not define must be a hidden one),
      * ThemeMigration.hidden (butter tin has no theme record, only its row) and ThemeMigration.tints over every AppTintColor.
      */
     @Test fun theKitsHiddenThemesAndMigrationAreAndroids() {
         val hiddenInKit = themes.filterValues { (it.jsonObject["hidden"]?.jsonPrimitive?.boolean) == true }.keys
         for ((id, kt) in themes) kt.jsonObject["hidden"]?.let { assertEquals("$id.hidden is true or absent", true, it.jsonPrimitive.boolean) }
-        for (t in Themes.defined) assertEquals("${t.id.stored}.hidden", t.id.stored in hiddenInKit, t.hidden)
-        for (id in themes.keys - Themes.defined.map { it.id.stored }.toSet()) assertTrue("$id: not compiled in, so hidden in the kit", id in hiddenInKit)
+        for (t in Themes.all) assertTrue("${t.id.stored} is shown in the kit", t.id.stored !in hiddenInKit)
+        for (id in themes.keys - Themes.all.map { it.id.stored }.toSet()) assertTrue("$id: not compiled in, so hidden in the kit", id in hiddenInKit)
         val migration = kit.obj("themeMigration")
         fun table(name: String) = migration.obj(name).mapValues { it.value.jsonPrimitive.content }
         assertEquals("themeMigration.hidden", ThemeMigration.hidden.mapValues { it.value.stored }, table("hidden"))
@@ -236,9 +234,9 @@ class DesignTokensKitTest {
             assertTrue("$id.dark.$r is set in the kit", kt.jsonObject.obj("dark").obj("color")[r].orNull() != null)
         }
         val defaults = Themes.TEEMOON.light
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             assertEquals("${t.name}: the light sheet control's ground", t.light.ground, SheetControlSurface.ground(t, dark = false))
-            val disc = SheetControlSurface.fill(t, dark = false, pill = true)
+            val disc = SheetControlSurface.fill(t, dark = false)
             assertEquals("${t.name}: the light sheet control's disc", t.lightStyle.surface, disc)
             for ((r, f) in listOf<Pair<String, (ThemeColors) -> Color>>("sheetGround" to { it.sheetGround }, "sheetCard" to { it.sheetCard }, "sheetRaised" to { it.sheetRaised }))
                 assertEquals("${t.name}: no light $r of its own", f(defaults), f(t.light))
@@ -249,7 +247,7 @@ class DesignTokensKitTest {
         val note = roles.obj("placeholder").str("\$description")
         assertTrue("roles.placeholder no longer marks the dark values as iOS's glass: drop [iosGlassDark] and map them\n$note", iosGlassNote in note)
         // Android's own dark placeholders hold Android's rule on its opaque panel (the full check is ThemeContrastTest's)
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val drawn = ComposerSurface.fill(t, dark = true); val c = ComposerSurface.colors(t, dark = true)
             val r = contrastRatio(c.placeholder, drawn)
             assertTrue("${t.name} dark placeholder %.2f on Android's composer".format(r), r in 3.0..3.3 && r < contrastRatio(c.ink2, drawn))
@@ -267,7 +265,7 @@ class DesignTokensKitTest {
             if (kitLeaf == null || android == null) { diffs += "$where: kit ${kitLeaf?.let { hex(kitArgb(it)) }} vs android ${android?.let { hex(it.toArgb()) }}"; return }
             if (!same(kitLeaf, android)) diffs += "$where: kit ${hex(kitArgb(kitLeaf))} vs android ${hex(android.toArgb())}"
         }
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val id = t.id.stored
             val kt = themes.obj(id)
             cmp("$id.identity", kt["identity"], t.identity)
@@ -289,56 +287,17 @@ class DesignTokensKitTest {
             }
         }
         assertTrue("compared $compared colours; differences:\n" + diffs.joinToString("\n"), diffs.isEmpty())
-        assertEquals("one dark placeholder per theme left to iOS's glass", Themes.defined.size, glass)
-        // every defined theme × (identity + light: 27 roles less the 3 dark-only + 10 chrome; dark: 27 less the glass
-        // placeholder + 7 chrome) plus, with the later themes, the coconut can's rim and four-colour word-art in each mode
-        assertEquals(Themes.defined.size * (1 + (27 - 3 + 10) + (27 - 1 + 7)) + (if (LaterInTests.coconutCan != null) 2 + 8 else 0), compared)
+        assertEquals("one dark placeholder per theme left to iOS's glass", Themes.all.size, glass)
+        // every theme × (identity + light: 27 roles less the 3 dark-only + 10 chrome; dark: 27 less the glass placeholder + 7
+        // chrome); no shown theme has a rim or word-art (those were the coconut can's)
+        assertEquals(Themes.all.size * (1 + (27 - 3 + 10) + (27 - 1 + 7)), compared)
     }
 
-    /** The block inks (the palette axis's `blocks`): null derives them (rules.blocksDerived); the coconut can carries its own. */
-    @Test fun theBlockInksAreAndroids() {
-        val diffs = mutableListOf<String>()
-        fun walk(where: String, k: JsonElement?, a: Any?) {
-            val kv = k.orNull()
-            when (a) {
-                null -> if (kv != null) diffs += "$where: kit set vs android none"
-                is Color -> if (kv == null || !same(kv.jsonObject, a)) diffs += "$where: kit ${kv?.let { hex(kitArgb(it.jsonObject)) }} vs android ${hex(a.toArgb())}"
-                is List<*> -> {
-                    val arr = (kv as? JsonArray) ?: run { diffs += "$where: kit $kv vs android a list of ${a.size}"; return }
-                    if (arr.size != a.size) diffs += "$where: kit ${arr.size} vs android ${a.size}"
-                    a.forEachIndexed { i, x -> walk("$where[$i]", arr.getOrNull(i), x) }
-                }
-                is Map<*, *> -> {
-                    val o = (kv as? JsonObject) ?: run { diffs += "$where: kit $kv vs android an object"; return }
-                    if (o.keys != a.keys) diffs += "$where: kit keys ${o.keys.sorted()} vs android ${a.keys.map { "$it" }.sorted()}"
-                    for ((key, x) in a) walk("$where.$key", o[key as String], x)
-                }
-                else -> error("$where: $a")
-            }
-        }
-        for (t in Themes.defined) for (dark in listOf(false, true)) {
-            val mode = if (dark) "dark" else "light"
-            val kb = themes.obj(t.id.stored).obj(mode)["blocks"].orNull()
-            val own = t.colors(dark).blocks
-            if (kb == null || own == null) { if ((kb == null) != (own == null)) diffs += "${t.id.stored}.$mode.blocks: kit ${if (kb == null) "derived" else "own"} vs android ${if (own == null) "derived" else "own"}"; continue }
-            walk("${t.id.stored}.$mode.blocks", kb, tree(own))
-        }
-        assertTrue("differences:\n" + diffs.joinToString("\n"), diffs.isEmpty())
+    /** The block inks (the palette axis's `blocks`): no Android theme draws a block, so every shown theme's is null in the kit. */
+    @Test fun noShownThemeCarriesBlockInks() {
+        for (t in Themes.all) for (mode in listOf("light", "dark"))
+            assertTrue("${t.id.stored}.$mode.blocks is null in the kit", themes.obj(t.id.stored).obj(mode)["blocks"].orNull() == null)
     }
-
-    private fun ink(i: Ink) = mapOf("fill" to i.fill, "ink" to i.ink)
-    private fun banner(b: BannerInk) = mapOf("fill" to b.fill, "ink" to b.ink, "frame" to b.frame)
-    private fun tree(b: BlockInks): Map<String, Any?> = mapOf(
-        "frame" to b.frame, "outline" to b.outline, "title" to ink(b.title), "providerCell" to ink(b.providerCell),
-        "captionCell" to ink(b.captionCell), "dateCell" to ink(b.dateCell), "stamp" to ink(b.stamp),
-        "panels" to b.panels.map { mapOf("fill" to it.fill, "ink" to it.ink, "ink2" to it.ink2, "link" to it.link, "lead" to it.lead,
-            "leadOutline" to it.leadOutline, "number" to it.number, "finePrint" to ink(it.finePrint)) },
-        "sticker" to ink(b.sticker), "stickerShadow" to b.stickerShadow, "leftColumn" to ink(b.leftColumn), "rightColumn" to ink(b.rightColumn),
-        "hero" to ink(b.hero), "heroShadow" to b.heroShadow, "faceProvider" to ink(b.faceProvider), "faceCaption" to ink(b.faceCaption),
-        "faceGround" to b.faceGround, "faceClaims" to b.faceClaims.map(::ink), "composer" to b.composer, "chip" to b.chip,
-        "headings" to b.headings.map(::banner), "sections" to b.sections.map(::banner),
-        "marker" to b.marker, "markerNumber" to ink(b.markerNumber), "quoteBar" to b.quoteBar, "code" to ink(b.code), "lead" to b.lead,
-    )
 
     private fun camel(enumName: String) = enumName.lowercase().split("_").let { w -> w.first() + w.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) } }
 
@@ -357,20 +316,20 @@ class DesignTokensKitTest {
             if (where in pendingThemeRows) { if (kitV == android) diffs += "$where: the kit agrees now (kit $kitV); remove the pending entry \"${pendingThemeRows[where]}\""; return }
             if (kitV != android) diffs += "$where: kit $kitV vs android $android"
         }
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val id = t.id.stored
             val kt = themes.obj(id)
-            assertEquals("$id: theme keys", setOf("background", "character", "dark", "hero", "identity", "layout", "light", "name", "order", "replies", "shape", "title", "typography") + (if (t.hidden) setOf("hidden") else emptySet()), kt.keys)  // kit 0.2.2: `hidden` on a hidden theme only
-            // type: the font by id (typography.*.postScriptName is listed unmapped); the block face with its weight
+            assertEquals("$id: theme keys", setOf("background", "character", "dark", "hero", "identity", "layout", "light", "name", "order", "replies", "shape", "title", "typography") , kt.keys)  // kit 0.2.2: `hidden` on a hidden theme only, and Android defines none
+            // type: the font by id (typography.*.postScriptName is listed unmapped); no block face ([deletedWithTheHiddenThemes])
             val ty = kt.obj("typography")
             assertEquals(setOf("block", "body", "display"), ty.keys)
-            for ((slot, android) in listOf("display" to t.type.display, "body" to t.type.body, "block" to t.type.heavy)) {
+            for ((slot, android) in listOf("display" to t.type.display, "body" to t.type.body)) {
                 val k = ty[slot].orNull()?.jsonObject
-                k?.let { assertEquals(if (slot == "block") setOf("id", "postScriptName", "weight") else setOf("id", "postScriptName"), it.keys) }
+                k?.let { assertEquals(setOf("id", "postScriptName"), it.keys) }
                 val kitFont = k?.let { fonts[it.str("id")] ?: error("$id.typography.$slot: unknown font id ${it.str("id")}") }
                 if (kitFont !== android) diffs += "$id.typography.$slot: kit ${k?.str("id")} vs android ${fonts.entries.firstOrNull { it.value === android }?.key ?: android}"
-                if (slot == "block" && k != null) check("$id.typography.block.weight", k.num("weight").toInt(), t.type.heavyWeight.weight)
             }
+            check("$id.typography.block", ty["block"].orNull(), null)
             // shape
             val s = kt.obj("shape")
             assertEquals(setOf("bubbleStyle", "corners", "flat", "outlineWidth", "radius", "sendShape"), s.keys)
@@ -379,17 +338,16 @@ class DesignTokensKitTest {
             check("$id.shape.outlineWidth", s.num("outlineWidth"), t.shape.outlineWidth.value.toDouble())
             check("$id.shape.bubbleStyle", s.str("bubbleStyle"), t.shape.bubble.name.lowercase())
             check("$id.shape.sendShape", s.str("sendShape"), t.shape.send.name.lowercase())
-            check("$id.shape.corners", s.str("corners"), t.shape.corners.name.lowercase())
-            check("$id.shape.flat", s.getValue("flat").jsonPrimitive.boolean, t.shape.flat)
-            // layout and title (word-art is the palette's titleCycle on a plain title; no 0.2.0 theme places one)
-            check("$id.layout", kt.str("layout"), t.layout.name.lowercase())
+            // every corner round and every chrome floating (square / flat left with the coconut can)
+            check("$id.shape.corners", s.str("corners"), "round")
+            check("$id.shape.flat", s.getValue("flat").jsonPrimitive.boolean, false)
+            // layout (plain: the poster left with the coconut can) and title (word-art is the palette's titleCycle on a plain title)
+            check("$id.layout", kt.str("layout"), "plain")
             val ti = kt.obj("title")
             check("$id.title.style", ti.str("style"), t.title.name.lowercase())
             check("$id.title.wordArtPlace", ti["wordArtPlace"].orNull()?.jsonPrimitive?.content, if (t.title == TitleStyle.PLAIN && t.light.titleCycle.isNotEmpty()) "chat" else null)
-            // replies: the kit's set, and Android's beyond it only where [androidAhead] lists it
-            val kr = kt.getValue("replies").jsonArray.map { it.jsonPrimitive.content }.toSet()
-            val ar = t.replies.map { camel(it.name) }.toSet()
-            check("$id.replies (kit's)", kr, ar.filter { "$id.replies.$it" !in androidAhead }.toSet())
+            // replies: none (the reply treatments left with the coconut can)
+            check("$id.replies", kt.getValue("replies").jsonArray.map { it.jsonPrimitive.content }.toSet(), emptySet<String>())
             // background: two layers, the tiled pattern and the art
             val kb = kt.obj("background")
             assertEquals(setOf("art", "pattern"), kb.keys)
@@ -450,26 +408,10 @@ class DesignTokensKitTest {
                 check("$id.character drawn in a chat", ks?.num("peek") ?: kc.num("size"), drawn.first)
                 check("$id.character drawn on the empty chat", ks?.num("empty") ?: kc.num("size"), drawn.second)
             }
-            // hero: {full, peek} asset names (the hidden theme art's are named apart: [assetNamedApart]) or null
-            val kh = kt["hero"].orNull()?.jsonObject; val h = t.hero
-            if (kh == null || h == null) check("$id.hero", kh != null, h != null)
-            else {
-                assertEquals(setOf("full", "peek"), kh.keys)
-                check("$id.hero.full", drawable(kh.str("full")), h.full)
-                check("$id.hero.peek", drawable(kh.str("peek")), h.peek)
-            }
+            // hero: none (the hero art left with the coconut can)
+            check("$id.hero", kt["hero"].orNull(), null)
         }
         assertTrue("differences:\n" + diffs.joinToString("\n"), diffs.isEmpty())
-    }
-
-    /** What [androidAhead] lists is Android's today and absent from the kit: once the kit carries one, map it and drop it here. */
-    @Test fun theAndroidOnlyItemsAreNotInTheKitYet() {
-        LaterInTests.coconutCan?.let { assertTrue(ReplyMark.HEADINGS in it.replies) }
-        assertTrue("headings" !in themes.obj("coconutCan").getValue("replies").jsonArray.map { it.jsonPrimitive.content })
-        val poster = kit.obj("engine").obj("poster")
-        assertTrue("blockGap" !in poster && "offPanelLeadScale" !in poster && "heroSide" !in poster.obj("face"))
-        assertEquals(0.65f, PosterGeometry.BLOCK_GAP, 0f)
-        assertEquals(12f, HERO_SIDE.value, 0f)
     }
 
     @Test fun theEngineConstantsAreAndroids() {
@@ -496,54 +438,16 @@ class DesignTokensKitTest {
         assertEquals("mascot.bobPeriod (s)", e.obj("mascot").num("bobPeriod"), MascotMotion.PERIOD_MS / 1000.0, tol)
         assertEquals("migrationAchromaticChroma", e.num("migrationAchromaticChroma"), ThemeMigration.ACHROMATIC, tol)
 
-        // engine.poster (kit 0.2.0): the poster layout's sizes and its approved copy (PosterCopy, the maintainer pm 2026-11-30)
-        val p = e.obj("poster")
-        assertEquals("engine.poster keys: map or list the new one",
-            setOf("captionSp", "column", "copy", "face", "frame", "leadScale", "numberScale", "peek", "stamp", "sticker", "title"), p.keys)
-        fun eq(what: String, k: Double, a: Number) = assertEquals("poster.$what", k, a.toDouble(), tol)
-        eq("captionSp", p.num("captionSp"), CAPTION_SP)
-        eq("column", p.num("column"), PosterGeometry.COLUMN.value)
-        eq("frame", p.num("frame"), PosterGeometry.FRAME.value)
-        eq("leadScale", p.num("leadScale"), PosterGeometry.LEAD_SCALE)
-        eq("numberScale", p.num("numberScale"), PosterGeometry.NUMBER_SCALE)
-        val face = p.obj("face")
-        assertEquals(setOf("artMin", "heroFloorSp", "heroMaxSp"), face.keys)
-        eq("face.artMin", face.num("artMin"), ART_MIN.value)
-        eq("face.heroFloorSp", face.num("heroFloorSp"), HERO_FLOOR_SP)
-        eq("face.heroMaxSp", face.num("heroMaxSp"), HERO_MAX_SP)
-        val peek = p.obj("peek")
-        assertEquals(setOf("besideStamp", "max"), peek.keys)
-        eq("peek.besideStamp", peek.num("besideStamp"), PEEK_BESIDE_STAMP.value)
-        eq("peek.max", peek.num("max"), PEEK_MAX.value)
-        val stamp = p.obj("stamp")
-        assertEquals(setOf("min", "size", "textSp", "tilt"), stamp.keys)
-        eq("stamp.min", stamp.num("min"), STAMP_MIN.value)
-        eq("stamp.size", stamp.num("size"), STAMP.value)
-        eq("stamp.textSp", stamp.num("textSp"), STAMP_TEXT_SP)
-        eq("stamp.tilt", stamp.num("tilt"), PosterGeometry.STAMP_TILT)
-        val sticker = p.obj("sticker")
-        assertEquals(setOf("shadow", "tilt"), sticker.keys)
-        eq("sticker.shadow", sticker.num("shadow"), PosterGeometry.STICKER_SHADOW.value)
-        eq("sticker.tilt", sticker.num("tilt"), PosterGeometry.STICKER_TILT)
-        val title = p.obj("title")
-        assertEquals(setOf("maxLines", "maxSp", "minSp"), title.keys)
-        eq("title.maxLines", title.num("maxLines"), TITLE_MAX_LINES)
-        eq("title.maxSp", title.num("maxSp"), PosterGeometry.TITLE_MAX_SP)
-        eq("title.minSp", title.num("minSp"), PosterGeometry.TITLE_MIN_SP)
-        val copy = p.obj("copy")
-        assertEquals(setOf("faceClaims", "hero", "sideLine", "stampWord"), copy.keys)
-        assertEquals(copy.getValue("faceClaims").jsonArray.map { it.jsonPrimitive.content }, PosterCopy.FACE_CLAIMS)
-        assertEquals(copy.str("hero"), PosterCopy.HERO)
-        assertEquals(copy.str("sideLine"), PosterCopy.SIDE_LINE)
-        assertEquals(copy.str("stampWord"), PosterCopy.STAMP_WORD)
+        // engine.poster (kit 0.2.0): the poster layout's sizes and its approved copy; no poster is drawn ([deletedWithTheHiddenThemes])
+        assertTrue("engine.poster" in deletedWithTheHiddenThemes)
     }
 
     /**
-     * The kit's contrast pairs are the set ThemeContrastTest (roles) and ThemeAxesTest (block inks) measure on Android's
-     * values, and every colour above equals the kit's, so the ratios are not measured twice here. This holds what those
-     * cannot see: every pair names a role this test maps, the sheet control's rule is Android's, and the pairs and block pairs
-     * expand over Android's themes to the kit's own count (iOS DesignTokensKit.measure: a pair's `when` is the theme's title
-     * style; "pattern" is the pattern layer, else the art; block pairs over the theme's own blocks or the derived ones).
+     * The kit's contrast pairs are the set ThemeContrastTest measures on Android's values, and every colour above equals the
+     * kit's, so the ratios are not measured twice here. This holds what that cannot see: every pair names a role this test
+     * maps, the sheet control's rule is Android's, and the pairs expand over Android's themes (iOS DesignTokensKit.measure: a
+     * pair's `when` is the theme's title style; "pattern" is the pattern layer, else the art). The kit's pairCount is over its
+     * fifteen themes and its block pairs, which Android no longer defines or draws ([deletedWithTheHiddenThemes]).
      */
     @Test fun theKitsContrastPairsNameMappedRolesAndExpandToItsCount() {
         val c = kit.obj("contrast")
@@ -564,28 +468,15 @@ class DesignTokensKitTest {
                 for (mode in modes) assertTrue("pair ${p}: $side $role has no kit value in $mode", mode in modesOf(role) || role == "pattern")
             }
             p["control"]?.jsonPrimitive?.content?.let { assertEquals("sheetCloseBack", it) }
-            for (t in Themes.defined) for (mode in modes) {
+            for (t in Themes.all) for (mode in modes) {
                 val w = p["when"]?.jsonPrimitive?.content
                 if (w != null && w != t.title.name.lowercase()) continue
                 if (p.str("bg") == "pattern" && t.background.pattern == null && t.background.art == null) continue
                 expanded += if (p.str("fg") == "titleCycle") t.colors(mode == "dark").titleCycle.size else 1
             }
         }
-        val bp = c.obj("blocksPairs")
-        val bModes = bp.getValue("modes").jsonArray.map { it.jsonPrimitive.content }
-        val specs = bp.getValue("pairs").jsonArray.map { it.jsonPrimitive.content }
-        for (t in Themes.defined) for (mode in bModes) {
-            val b = t.colors(mode == "dark").blockInks()
-            val lists = mapOf("faceClaims" to b.faceClaims.size, "headings" to b.headings.size, "sections" to b.sections.size)
-            for (s in specs) expanded += when {
-                s.endsWith("/ground") -> 1
-                s.startsWith("panels[*].") -> b.panels.size
-                s.endsWith("[*]") -> lists[s.removeSuffix("[*]")] ?: error("blocksPairs $s: no Android list")
-                else -> 1
-            }
-        }
-        // the kit's count is over its fifteen themes: held with the later themes compiled in
-        if (LaterInTests.on) assertEquals("pairCount", c.getValue("pairCount").jsonPrimitive.int, expanded) else assertTrue(expanded > 0)
+        assertTrue("contrast.blocksPairs" in deletedWithTheHiddenThemes)
+        assertTrue("the kit's pairCount covers more than Android's seven themes", expanded in 1 until c.getValue("pairCount").jsonPrimitive.int)
     }
 
     private fun JsonObject.obj(k: String) = getValue(k).jsonObject

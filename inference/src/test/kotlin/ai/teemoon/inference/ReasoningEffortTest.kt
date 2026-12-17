@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.2.0; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.2.0)
+// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.2.1; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.2.1)
 //        + Android-only: the transport's body with no effort is pinned byte-for-byte to the 1.0.5 shape, and a set
 //        effort lands in that body, every round alike.
 //

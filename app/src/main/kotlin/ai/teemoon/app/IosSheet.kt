@@ -262,6 +262,10 @@ fun IosSheet(
         val rise = sheetLift(topPx / screenPx, tops)
         val sideInset = SHEET_SIDE_INSET * (1f - rise)
         val corner = (screenCorner() - sideInset).coerceAtLeast(0.dp)
+        // the header's buttons nest in this corner (SheetButtons): read through a state so the bar re-lays, not recomposes
+        val cornerNow = remember { mutableStateOf(corner) }
+        SideEffect { cornerNow.value = corner }   // applied before this frame's layout
+        val readCorner = remember { { cornerNow.value } }
         // the bottom inset goes with the sides: edge to edge at the large detent reaches the screen's bottom too
         val heightDp = with(density) { (screenPx - topPx - margin * (1f - rise)).coerceAtLeast(0f).toDp() }
         Box(
@@ -291,7 +295,7 @@ fun IosSheet(
             Box(Modifier.fillMaxSize()) {
                 // read RAW here, before the consumption below reaches the content: that is the height a page must end above
                 val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-                CompositionLocalProvider(LocalSheetBottomInset provides navBottom, LocalSheetPatternFrame provides patternFrame) {
+                CompositionLocalProvider(LocalSheetBottomInset provides navBottom, LocalSheetPatternFrame provides patternFrame, LocalSheetCorner provides readCorner) {
                     // ONE inset, grabber or not: on iOS 26 a sheet's bar title sits ~27pt under its top edge either way. 18/6
                     // put the chats title 2dp low and every settings page's 10dp high (parity capture, 2026-10-05).
                     Box(Modifier.fillMaxSize().padding(top = SHEET_CONTENT_TOP)) { content() }
@@ -321,7 +325,31 @@ private fun screenCorner(): Dp {
 }
 
 /** The content's inset under the sheet's top edge (a page's pattern fills it: [SheetPatternFrame.top]). */
-private val SHEET_CONTENT_TOP = 16.dp
+internal val SHEET_CONTENT_TOP = 16.dp
+
+/**
+ * A sheet's round header buttons, concentric with its corner (backlog #63, the maintainer 2026-12-13: "in ios the corners are designed
+ * so that they look correct next to each other but in android, we're using the standard rounded corner and it doesnt look
+ * right next to the circle buttons"; pm's decision 2026-12-14, variant B). The corner stays the display's radius less the
+ * float inset; the buttons go [inset] from the top AND the side, so a 44 dp disc's centre is the corner arc's centre (screen →
+ * sheet → button, iOS's nesting). Worked out per device and per frame of a drag: at the large detent the corner is the
+ * display's own and the inset grows with it, the side inset shrinking by as much, so the button stays put across the screen.
+ * Below Android 12 (no display radius: 52 − 8 = 44 at rest) it is 22. SheetButtonInsetTest holds the centres.
+ * The same native round rect draws the corner as before (Outline.Rounded, HWUI's fast path): only where the buttons sit moved.
+ */
+object SheetButtons {
+    /** The header's round buttons' radius: [CircleButton] is a 44 dp disc, [PillButton] 44 tall with round ends. */
+    val RADIUS = 22.dp
+    /** A corner too tight to nest a button in (a display with almost no radius) keeps the 8 dp the bar always had. */
+    val MIN_INSET = 8.dp
+    fun inset(sheetCorner: Dp): Dp = (sheetCorner - RADIUS).coerceAtLeast(MIN_INSET)
+}
+
+/**
+ * The corner of the sheet this content is in, read when the header lays out (a lambda, so a drag that moves the corner
+ * re-lays the bar without recomposing it). Null outside a sheet: the chat's own bar keeps its 8 dp.
+ */
+internal val LocalSheetCorner = androidx.compose.runtime.staticCompositionLocalOf<(() -> Dp)?> { null }
 
 /** The sheet's settle spring: Compose's own medium-low stiffness, critically damped (no bounce). */
 /** Motion.spatial's stiffness: the fling cap above is worked out from it. */

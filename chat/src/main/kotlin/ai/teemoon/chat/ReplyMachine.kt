@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ReplyMachine.swift (iOS v1.2.0)
+// ports: teemoon/Chat/ReplyMachine.swift (iOS v1.2.1)
 //
 // The reply (turn) lifecycle of conformance/reply-machine.json. `handle` is the only writer of reply state; it
 // returns effects and never touches Room (or anything else). Change the kit first, then this file.
@@ -232,6 +232,12 @@ class ReplyMachine(highest: ReplyGeneration = ReplyGeneration(0)) {
     private var current: Live? = null
 
     val live: ReplyGeneration? get() = current?.id
+    /**
+     * The live generation's text as the machine holds it (Swift `live.text`): what `firstToken`/`token` appended. The
+     * machine appends, as the kit's vectors do ("Part" + " more"); a caller that holds the whole reply so far sends it
+     * once, as iOS does, and never per chunk (ChatViewModel). Read-only; null when no generation is live.
+     */
+    val liveText: String? get() = current?.text
 
     fun handle(event: ReplyEvent): List<ReplyEffect> {
         event.speaksFor?.let { g -> if (g != current?.id) return listOf(ReplyEffect.IgnoreStale(g)) }

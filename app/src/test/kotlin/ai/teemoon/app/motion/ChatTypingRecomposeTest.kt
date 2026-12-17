@@ -90,7 +90,7 @@ class ChatTypingRecomposeTest {
     @Test fun aKeystrokeReRunsTheComposerNotTheChatScreen() {
         val vm = vm()
         val trust = TrustUi112Fixtures.snapshot()
-        assertTrue("the fixture is a near.ai chat under the incident", trust.incidentLockOrange)
+        assertTrue("the fixture is a near.ai chat under the incident", trust.everydayIncident != null)
         rule.setContent { TeemoonTheme {
             ChatScreen(focusOnEmpty = false, vm = vm, title = "is it private?", trust = trust, hasProvider = true, onOpenSettings = {}, webSearchState = WebSearchChipState.OFF,
                 whereModel = "glm-5.3-flash", wherePlace = "near.ai", whereLocality = WhereLocality.CLOUD, onOpenWhere = {}, pickImages = { _, _ -> emptyList() })

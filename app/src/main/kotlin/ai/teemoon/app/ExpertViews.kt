@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +37,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,6 +51,12 @@ object TrustUi112Layout {
     val CARD_RADIUS = 12.dp
     val CARD_PAD = 12.dp
     val CARD_GLYPH = 16.dp
+    /** The card's X (backlog #60, iOS): a 44 target in the card's corner, so the glyph centres 22 in from both edges. */
+    val DISMISS_TARGET = 44.dp
+    /** The text column's trailing padding beside the X: 44 − the card's padding, the target's width past the padding already there. */
+    val DISMISS_TEXT_END = DISMISS_TARGET - CARD_PAD
+    /** The xmark glyph inside the target, at 100% text (it grows with the text to 1.5×). */
+    val DISMISS_GLYPH = 12.dp
     /** The 1B slot: a hairline, then the slot, 14 apart as the chain's rows. */
     val FOOT_GAP = 14.dp
     /** The divider (D1): a 1 dp orange rule dashed 4 on, 3 off; 4 between the rule, the sentence and the link. */
@@ -86,7 +99,7 @@ internal fun ExpertIncidentsCard(incidents: List<IncidentNotice.Notice>, onShowE
         incidents.forEach { n ->
             Row(Modifier.testTag("incident." + n.page), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.width(markW).padding(top = 2.dp)) {
-                    if (n.everyday) TriangleGlyph(TeemoonColors.orange) else Text("i", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = TeemoonColors.secondaryLabel)
+                    if (n.everyday) TriangleGlyph(TeemoonColors.warningMark) else Text("i", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = TeemoonColors.secondaryLabel)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(IncidentNoticeCopy.title(n), style = MaterialTheme.typography.bodyMedium)
@@ -104,20 +117,38 @@ internal fun ExpertIncidentsCard(incidents: List<IncidentNotice.Notice>, onShowE
 
 // ── 3A: the incident card ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** The orange card above the proof (3A): the title, the index's summary verbatim, "what happened". */
+/**
+ * The orange card above the proof (3A): the title, the index's summary verbatim, "what happened".
+ *
+ * [onDismiss] non-null draws the X (backlog #60, iOS TrustUi112Views.swift (iOS v1.2.1)): top right, a [TrustUi112Layout.DISMISS_TARGET]
+ * target whose box sits in the card's corner, so the glyph centres 22 in from both edges; `xmark` in the secondary colour, labelled
+ * "dismiss" ([IncidentNoticeCopy.DISMISS]). The text column keeps 44 − cardPad clear at its end so a wrapped title (largest text)
+ * never runs under it. What a tap stores, and which card shows after, is the root's (the dismissal store); this view only calls back.
+ */
 @Composable
-internal fun IncidentCard(n: IncidentNotice.Notice) {
+internal fun IncidentCard(n: IncidentNotice.Notice, onDismiss: (() -> Unit)? = null) {
     val tint = TeemoonColors.orange
     val l = TrustUi112Layout
     // no fill, the 40% orange edge only: on the 10% orange tint the orange title read 4.33-4.46:1 in light and blue's link
     // 4.26:1 (the sheet-contrast sweep, rendered pixels, 2026-11-30); on the sheet's own ground both read as their tokens do
-    Row(Modifier.fillMaxWidth().clip(ContinuousCornerShape(l.CARD_RADIUS)).border(1.dp, tint.copy(alpha = 0.40f), ContinuousCornerShape(l.CARD_RADIUS))
-        .padding(l.CARD_PAD).testTag("trust.incidentCard"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.padding(top = 2.dp)) { TriangleGlyph(tint, l.CARD_GLYPH) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(IncidentNoticeCopy.title(n), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tint)
-            n.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.label) }
-            LinkLine(IncidentExposureCopy.DIVIDER_LINK, n.url)
+    Box(Modifier.fillMaxWidth().clip(ContinuousCornerShape(l.CARD_RADIUS)).border(1.dp, tint.copy(alpha = 0.40f), ContinuousCornerShape(l.CARD_RADIUS))
+        .testTag("trust.incidentCard")) {
+        Row(Modifier.fillMaxWidth().padding(l.CARD_PAD), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.warningMark, l.CARD_GLYPH) }   // the mark (backlog #9); the title is text: the text orange
+            Column(Modifier.weight(1f).padding(end = if (onDismiss != null) l.DISMISS_TEXT_END else 0.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(IncidentNoticeCopy.title(n), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tint,
+                    modifier = Modifier.testTag("trust.incidentCard.title"))
+                n.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.label) }
+                LinkLine(IncidentExposureCopy.DIVIDER_LINK, n.url)
+            }
+        }
+        if (onDismiss != null) {
+            Box(Modifier.align(Alignment.TopEnd).size(l.DISMISS_TARGET).clickable(onClick = onDismiss)
+                .semantics { contentDescription = IncidentNoticeCopy.DISMISS; role = Role.Button }.testTag("trust.incidentCard.dismiss"),
+                contentAlignment = Alignment.Center) {
+                // the glyph follows the text size (to 1.5×, as the expert row's mark); the 44 target and its place never move
+                LightGlyph(lightGlyphFor(Icons.Filled.Close)!!, TeemoonColors.secondaryLabel, l.DISMISS_GLYPH * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))
+            }
         }
     }
 }

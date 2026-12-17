@@ -151,4 +151,52 @@ class ReplyLifecycleWiringTest {
         assertEquals("this reply was cut short.", ReplyMarkerCopy.text("marker.cutShort"))
         assertEquals("this reply couldn't be decrypted, so it isn't shown.", ReplyMarkerCopy.text("marker.decryptFailed"))
     }
+
+    /**
+     * The engine reports the WHOLE reply so far on every chunk. The machine appends what it is sent (the kit's vectors
+     * send deltas), so a per-chunk event made its held text grow as the sum of every prefix — N chunks, N-fold
+     * memory churn on every provider (#51 follow-up). iOS sends the machine `.firstToken` once
+     * (ChatViewModel.swift:607/:702) and keeps the streaming text out of it; the saved row still has the full reply.
+     */
+    private class Cumulative(val chunks: List<String>) : GenerationTransport {
+        val release = CompletableDeferred<Unit>()
+        override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
+            var so = ""
+            for (c in chunks) { so += c; onPartial(so) }
+            release.await()
+            return TurnResult(content = so)
+        }
+    }
+    private val chunks = listOf("word1") + (2..60).map { " word$it" }
+    private val whole = chunks.joinToString("")
+
+    private fun setupCumulative(t: Cumulative): Pair<FakeChatDao, ChatViewModel> {
+        val dao = FakeChatDao(); dao.threads += ThreadEntity(id = "t", title = null, timestamp = 0)
+        return dao to ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _, _ -> t })
+    }
+
+    @Test fun theMachineDoesNotHoldEveryPrefixOfACumulativeStream() = runTest(dispatcher) {
+        val t = Cumulative(chunks); val (_, vm) = setupCumulative(t)
+        vm.send("a question"); advanceUntilIdle()
+        val held = vm.replyMachineText ?: ""
+        assertTrue("bounded by the reply so far, not ${chunks.size}-fold: ${held.length} > ${whole.length}", held.length <= whole.length)
+        assertTrue("a prefix of the reply so far", whole.startsWith(held) && held.isNotEmpty())
+        t.release.complete(Unit); advanceUntilIdle()
+    }
+
+    @Test fun aStopAfterACumulativeStreamSavesTheWholeTextSoFar() = runTest(dispatcher) {
+        val t = Cumulative(chunks); val (dao, vm) = setupCumulative(t)
+        vm.send("a question"); advanceUntilIdle()
+        vm.stop(); advanceUntilIdle()
+        assertEquals("stopped", dao.reply().status)
+        assertEquals(whole, dao.reply().content)
+    }
+
+    @Test fun aFinishAfterACumulativeStreamSavesTheWholeText() = runTest(dispatcher) {
+        val t = Cumulative(chunks); val (dao, vm) = setupCumulative(t)
+        vm.send("a question"); advanceUntilIdle()
+        t.release.complete(Unit); advanceUntilIdle()
+        assertEquals("complete", dao.reply().status)
+        assertEquals(whole, dao.reply().content)
+    }
 }

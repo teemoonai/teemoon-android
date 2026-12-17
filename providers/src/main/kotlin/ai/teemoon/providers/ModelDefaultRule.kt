@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelDefaultRule.swift (iOS v1.2.0)
+// ports: teemoon/Providers/ModelDefaultRule.swift (iOS v1.2.1)
 package ai.teemoon.providers
 
 /**

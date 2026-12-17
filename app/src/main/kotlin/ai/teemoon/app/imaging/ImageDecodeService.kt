@@ -104,14 +104,32 @@ class ImageDecodeService : Service() {
         }
 
         /** Pixels this process holds, at the stored size and as a thumbnail: JPEG, or PNG when [alpha]. */
-        private fun reencoded(bmp: Bitmap, alpha: Boolean, maxLongSide: Int, thumbLongSide: Int): ImageDecodeFrame {
+        internal fun reencoded(bmp: Bitmap, alpha: Boolean, maxLongSide: Int, thumbLongSide: Int): ImageDecodeFrame {
             val (tw, th) = ImageCaps.targetSize(bmp.width, bmp.height, maxLongSide)
             val stored = if (tw == bmp.width && th == bmp.height) bmp else Bitmap.createScaledBitmap(bmp, tw, th, true)
             val image = encode(stored, png = alpha)
             val (sw, sh) = ImageCaps.targetSize(stored.width, stored.height, thumbLongSide)
-            val small = Bitmap.createScaledBitmap(stored, sw, sh, true)
+            val small = thumbnail(bmp, sw, sh)
             val thumb = encode(if (alpha) onWhite(small) else small, png = false)
             return ImageDecodeFrame.Decoded(if (alpha) "image/png" else "image/jpeg", stored.width, stored.height, image, thumb)
+        }
+
+        /**
+         * Backlog #16: the bubble's thumbnail, filtered as iOS's ImageIO thumbnail is (CGImageSourceCreateThumbnailAtIndex
+         * with a max pixel size). It was one bilinear Bitmap.createScaledBitmap from the stored image: a 2-tap filter
+         * that, at a ~8× reduction, samples instead of averaging and folds fine detail into streaks (moiré, since 1.1.x;
+         * ThumbnailStripeTest measured sd 74 levels on 1-px stripes where a filter gives ~3). Now an exact area average
+         * ([ImageResample]) from the DECODED pixels — not the stored image, which a bilinear pass over 2048 may already
+         * have folded. Memory: [src] is read a row at a time and the result written a row at a time into the
+         * thumbnail-sized bitmap, so nothing full-size is allocated here (createScaledBitmap allocated the same output).
+         */
+        private fun thumbnail(src: Bitmap, w: Int, h: Int): Bitmap {
+            if (w == src.width && h == src.height) return src
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            ImageResample.areaAverage(src.width, src.height, w, h,
+                readRow = { y, row -> src.getPixels(row, 0, src.width, 0, y, src.width, 1) },
+                writeRow = { y, row -> out.setPixels(row, 0, w, 0, y, w, 1) })
+            return out
         }
 
         private fun hasTransparency(rgba: ByteArray): Boolean {

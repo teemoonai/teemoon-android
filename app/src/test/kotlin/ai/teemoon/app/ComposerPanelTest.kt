@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public; the maintainer 2026-11-12, "One panel, in 1.1.0")
+// spec: iOS design notes (not published), composer panel (the maintainer 2026-11-12, "One panel, in 1.1.0")
 package ai.teemoon.app
 
 import ai.teemoon.app.ComposerPanel.Item

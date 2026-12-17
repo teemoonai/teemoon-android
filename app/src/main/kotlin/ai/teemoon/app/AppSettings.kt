@@ -1,6 +1,6 @@
-// ports: teemoon/Settings/AppSettings.swift (iOS v1.2.0; appFontSize's default (iOS v1.2.0); searchKeyTurnedOff (iOS v1.2.0)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.0),
-//        teemoon/Settings/AppSettings.swift (iOS v1.2.0; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.0)
-//        teemoon/Settings/Appearance.swift (iOS v1.2.0; the four appearance enums only)
+// ports: teemoon/Settings/AppSettings.swift (iOS v1.2.1; appFontSize's default (iOS v1.2.1); searchKeyTurnedOff (iOS v1.2.1)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.1),
+//        teemoon/Settings/AppSettings.swift (iOS v1.2.1; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.1)
+//        teemoon/Settings/Appearance.swift (iOS v1.2.1; the four appearance enums only)
 // The mode (AppAppearanceMode, settleAppearanceDefault): Android leads in 1.1.2, iOS ports from this commit; key and
 // values are iOS's `appColorScheme` (reverted there in 941da701 for 1.1.0).
 //
@@ -26,23 +26,13 @@ interface Prefs {
     fun putInt(key: String, value: Int)
 }
 
-class InMemoryPrefs : Prefs {
-    val map = HashMap<String, Any>()
-    override fun getString(key: String) = map[key] as? String
-    override fun putString(key: String, value: String) { map[key] = value }
-    override fun getBoolean(key: String) = map[key] as? Boolean
-    override fun putBoolean(key: String, value: Boolean) { map[key] = value }
-    override fun getInt(key: String) = map[key] as? Int
-    override fun putInt(key: String, value: Int) { map[key] = value }
-}
-
 object UserDefaultsKey {
     const val SYSTEM_PROMPT = "systemPrompt"; const val APP_TINT_COLOR = "appTintColor"; const val APP_FONT_DESIGN = "appFontDesign"
     const val APP_FONT_SIZE = "appFontSize"; const val APP_FONT_WIDTH = "appFontWidth"; const val SHOULD_PLAY_HAPTICS = "shouldPlayHaptics"
     const val NUMBER_OF_VISITS = "numberOfVisits"; const val NUMBER_OF_VISITS_OF_LAST_REQUEST = "numberOfVisitsOfLastRequest"
     const val BRAVE_GROUNDING_ENABLED = "braveGroundingEnabled"; const val DEVELOPER_MODE_ENABLED = "developerModeEnabled"
     const val SYSTEM_PROMPT_VERSION = "systemPromptVersion"
-    /** docs/CHAT_TITLES.md (iOS `UserDefaultsKey.generatedTitlesEnabled`): after the first reply, ask the chosen model for a short title. Absent reads as on. */
+    /** iOS design notes (not published), chat titles (iOS `UserDefaultsKey.generatedTitlesEnabled`): after the first reply, ask the chosen model for a short title. Absent reads as on. */
     const val GENERATED_TITLES_ENABLED = "generatedTitlesEnabled"
     /** Settings → appearance → mode: "automatic" | "dark" | "light" (iOS's key and raw values). */
     const val APP_COLOR_SCHEME = "appColorScheme"
@@ -72,9 +62,6 @@ enum class AppAppearanceMode(val stored: String) {
     AUTOMATIC("automatic"), DARK("dark"), LIGHT("light");
     val label: String get() = stored
 }
-
-/** An upgrade from a dark-only build keeps dark until changed (the maintainer 2026-10-30). Must ship true; false makes upgrades automatic too. */
-const val UPGRADES_KEEP_DARK = true
 
 class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = {}) {
     /** Bumped on every appearance write so the theme recomposes (iOS: @AppStorage drives the view tree). */
@@ -140,7 +127,8 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
      */
     fun settleAppearanceDefault(isUpgrade: Boolean) {
         if (prefs.getString(UserDefaultsKey.APP_COLOR_SCHEME) != null) return
-        appAppearanceMode = if (isUpgrade && UPGRADES_KEEP_DARK) AppAppearanceMode.DARK else AppAppearanceMode.AUTOMATIC
+        // An upgrade from a dark-only build keeps dark until changed (the maintainer 2026-10-30; was the always-true UPGRADES_KEEP_DARK).
+        appAppearanceMode = if (isUpgrade) AppAppearanceMode.DARK else AppAppearanceMode.AUTOMATIC
     }
 
     /** A launch, in order: settle the mode against the history, THEN count this launch (AppState). */
@@ -198,7 +186,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     }
 
     /**
-     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.2.0)). Not the same as keyless: there is no
+     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.2.1)). Not the same as keyless: there is no
      * offer to trigger, so an on-device turn sends no tool at all.
      */
     fun searchKeyTurnedOff(hasStoredKey: Boolean): Boolean = !braveGroundingEnabled && hasStoredKey

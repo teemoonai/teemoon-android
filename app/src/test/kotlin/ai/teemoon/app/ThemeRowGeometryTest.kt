@@ -189,4 +189,15 @@ class ThemeRowGeometryTest {
     private fun frame(home: Rect = Rect(330 * d, 1400f, 392 * d, 1400f + 62 * d),
         fractions: List<Float> = List(n) { 0.78f }) =
         ThemeRowFrame(panel, radius, home, ThemeRowGeometry.size(home.width, panel.width, n), 412 * d, n, fractions, d)
+
+    /** #13: a tap on the sticky row picks the slot under it on the band above the panel's top; anywhere else is outside. */
+    @Test fun aTapsSlotIsOnTheBandAboveThePanel() {
+        val panel = Rect(16f, 800f, 396f, 900f); val size = 50f; val hop = 16f
+        assertEquals(0, ThemeRowGeometry.tapSlot(Offset(20f, 790f), panel, size, hop, 7))
+        assertEquals(6, ThemeRowGeometry.tapSlot(Offset(395f, 760f), panel, size, hop, 7))
+        assertEquals(3, ThemeRowGeometry.tapSlot(Offset(206f, 800f), panel, size, hop, 7))
+        org.junit.Assert.assertNull("on the composer", ThemeRowGeometry.tapSlot(Offset(206f, 801f), panel, size, hop, 7))
+        org.junit.Assert.assertNull("above the hopped one", ThemeRowGeometry.tapSlot(Offset(206f, 800f - size * ThemeRowGeometry.HOVER_SCALE - hop - 1f), panel, size, hop, 7))
+        org.junit.Assert.assertNull("beside the panel", ThemeRowGeometry.tapSlot(Offset(10f, 790f), panel, size, hop, 7))
+    }
 }

@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A9: the ladder intro)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; 1.1.1 audit A9: the ladder intro)
 // Renders a TrustSnapshot: the hero verdict, then the everyday chain and
 // pillars or the expert evidence — what you still trust, and the self-verify
 // script. (The documented verification run itself is VerificationRun.kt's
@@ -78,6 +78,18 @@ fun TrustTone.color(palette: TeemoonPalette): Color = when (this) {
     TrustTone.VERIFYING, TrustTone.NEUTRAL -> palette.secondaryLabel
 }
 
+/**
+ * The tone as a MARK — the hero's shield, the title lock, a warning triangle — rather than text (backlog #9, pm's call for 1.2.1
+ * after the maintainer 2026-12-10 "Why is the color that awful" and 2026-12-12 "the attestation lock and the title lock should have same
+ * color"): the orange state is the one warning orange, [Palette.warningMark] (systemOrange #FF9500 / #FF9F0A); orange TEXT keeps
+ * [color] (#A84D08 in light, for contrast). The title lock is this colour of the hero (TitleLockTint), so lock == hero holds.
+ */
+fun TrustTone.markColor(palette: TeemoonPalette): Color = if (this == TrustTone.ADVISORY) Palette.warningMark.of(palette.dark) else color(palette)
+
+/** [markColor] in the current palette. */
+@Composable
+fun TrustTone.markColor(): Color = markColor(TeemoonColors.palette)
+
 enum class TrustRung(val label: String) { EVERYDAY("everyday"), EXPERT("expert"); val showsValues get() = this == EXPERT; val showsLinks get() = this == EXPERT }
 
 @Composable
@@ -101,6 +113,13 @@ fun TrustScreen(
     initialRung: TrustRung = TrustRung.EVERYDAY,
     /** Q1: the expert view's incidents row opens the chats list filtered to the chats that may have been exposed; null hides it. */
     onShowExposed: (() -> Unit)? = null,
+    /**
+     * The everyday incident card (3A) to draw: the root passes the dismissal rule's card (the strongest everyday notice not dismissed,
+     * backlog #60). The default is the snapshot's own, undismissable; the expert incidents card always reads [TrustSnapshot.incidents].
+     */
+    incidentCard: ai.teemoon.confidential.IncidentNotice.Notice? = snapshot.everydayIncident,
+    /** The card's X; null draws none. */
+    onDismissIncidentCard: ((ai.teemoon.confidential.IncidentNotice.Notice) -> Unit)? = null,
 ) {
     // TrustLadderView.body (81107be, unchanged on main): hero, the rung picker, the chain, then known code / hardware /
     // transport / disclosed limits / residual trust / re-verify — the sections read the rung themselves. Nothing else:
@@ -121,11 +140,11 @@ fun TrustScreen(
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = barHeight + 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {   // the hero sits 30pt under the bar on the tag
         val none = snapshot.none
         if (none != null) {
-            NoneView(none, rung, if (none.offersEncryptedModels) encryptedModelCTA else null, onEncryptedModelCTA, incident = snapshot.everydayIncident)
+            NoneView(none, rung, if (none.offersEncryptedModels) encryptedModelCTA else null, onEncryptedModelCTA, incident = incidentCard, onDismissIncident = onDismissIncidentCard)
         } else {
             Hero(snapshot, onReverify)
             // 3A: an incident in its everyday period is an orange card above the proof, its summary verbatim
-            if (rung == TrustRung.EVERYDAY) snapshot.everydayIncident?.let { IncidentCard(it) }
+            if (rung == TrustRung.EVERYDAY) incidentCard?.let { n -> IncidentCard(n, onDismissIncidentCard?.let { d -> { d(n) } }) }
             RungPicker(rung) { rung = it }
             val uri = LocalUriHandler.current
             // an incident's link leaves for its page; every other jump is "see the proof", the expert rung
@@ -198,7 +217,7 @@ internal fun RungPicker(rung: TrustRung, onPick: (TrustRung) -> Unit) {
 @Composable
 internal fun Hero(s: TrustSnapshot, onReverify: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HeroGlyph(s.summary.headerIcon, s.heroTone.color())
+        HeroGlyph(s.summary.headerIcon, s.heroTone.markColor())   // a mark: the warning orange when orange (backlog #9)
         Text(s.verdict.heroTitle, style = MaterialTheme.typography.headlineLarge)   // TrustLadderView+Hero: .title.weight(.bold), 28pt
         Text(s.verdict.heroSubtitle, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
@@ -321,7 +340,7 @@ private fun StatusIcon(node: ChainNode) {
             Icon(Icons.Filled.Lock, null, tint = TeemoonColors.secondaryLabel, modifier = Modifier.size(12.dp))
         }
         ChainNode.Status.OK -> FilledCircleGlyph("✓", if (node.dimmed) TeemoonColors.secondaryLabel else TeemoonColors.verified)
-        ChainNode.Status.ALERT -> Text("⚠", color = TeemoonColors.orange, style = MaterialTheme.typography.titleMedium)
+        ChainNode.Status.ALERT -> Text("⚠", color = TeemoonColors.warningMark, style = MaterialTheme.typography.titleMedium)
         ChainNode.Status.INFO -> FilledCircleGlyph("i", TeemoonColors.secondaryLabel)
         ChainNode.Status.FAIL -> FilledCircleGlyph("×", TeemoonColors.red)
         // the spoke wheel, whole in every frame: Material's arc is a "," in a still (trust-pending-state Q5, the maintainer 2026-11-06)
@@ -406,6 +425,7 @@ private fun NoneView(
     onCTA: ((EncryptedModelCTA) -> Unit)? = null,
     /** 3A on a plain near.ai chat: the incident's card under the hero, at both rungs (the none view has no incidents section). */
     incident: ai.teemoon.confidential.IncidentNotice.Notice? = null,
+    onDismissIncident: ((ai.teemoon.confidential.IncidentNotice.Notice) -> Unit)? = null,
 ) {
     // TrustLadderView+None: lock.iphone / lock.laptopcomputer at 40pt in teeVerified (lock.open in secondary for an
     // unsealed cloud model), the title at title size, the lead, then the rows with checkmark.circle.fill / minus.circle.
@@ -419,7 +439,7 @@ private fun NoneView(
         Text(n.heroTitle, style = MaterialTheme.typography.headlineLarge)   // TrustLadderView+None: .title.weight(.bold), 28pt
         Text(n.heroLead, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel)
     }
-    incident?.let { IncidentCard(it) }
+    incident?.let { n -> IncidentCard(n, onDismissIncident?.let { d -> { d(n) } }) }
     Section("what this means", "the whole picture — nothing hidden.") {
         n.rows.forEach { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

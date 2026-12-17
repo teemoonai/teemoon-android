@@ -55,6 +55,14 @@ import kotlin.math.floor
 
 // ── the title ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+
+/**
+ * The drawable a theme's art image draws (the character, the background art), on its node, so the theme sweep can see what
+ * is drawn: never a placeholder or a stock fallback (pm 2026-11-30).
+ */
+val ThemeArtRes = androidx.compose.ui.semantics.SemanticsPropertyKey<Int>("ThemeArtRes")
+var androidx.compose.ui.semantics.SemanticsPropertyReceiver.themeArtRes by ThemeArtRes
+
 /**
  * A screen's title in the theme's display font and title colour; [TitleStyle.STICKER] draws it as outlined lettering —
  * a stroke under the fill ([StickerEdge]: white, [STICKER_STROKE] wide with a soft shadow in light; a thin unshadowed
@@ -70,7 +78,7 @@ fun ThemeTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, te
     sticker: Boolean = true,
     /**
      * The system's title: the text colour in the body face, no sticker — where iOS draws a plain navigationTitle (the model
-     * card, ModelDetailView (iOS v1.2.0); the maintainer 2026-12-09 in pm: "Yes match ios").
+     * card, ModelDetailView (iOS v1.2.1); the maintainer 2026-12-09 in pm: "Yes match ios").
      */
     plain: Boolean = false) {
     val theme = LocalThemeAxes.current
@@ -90,7 +98,6 @@ fun ThemeTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, te
     // never on a trust screen, whatever asks for it (trust screens are decoration-free)
     val cycle = if (wordArt && !LocalOnTrustSurface.current) TeemoonColors.palette.titleCycle else emptyList()
     val shrink = titleShrink(themed)
-    // a banner title is the chat's title block (BannerTitleBar); anywhere else its lettering is the plain title's
     if (theme.title != TitleStyle.STICKER || !sticker) {
         if (cycle.isNotEmpty()) BasicText(wordArt(text, cycle), style = themed, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink, modifier = modifier.testTag(TITLE_TEXT_TAG))
         else BasicText(text, style = themed, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink, modifier = modifier.testTag(TITLE_TEXT_TAG))

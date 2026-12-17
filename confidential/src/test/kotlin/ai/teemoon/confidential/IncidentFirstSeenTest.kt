@@ -1,4 +1,4 @@
-// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.2.0; theFirstLoadIsRecordedOnceAndNeverOverwritten, aClosedIncidentFirstSeenToday…,
+// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.2.1; theFirstLoadIsRecordedOnceAndNeverOverwritten, aClosedIncidentFirstSeenToday…,
 //        theWindowPlusThirtyDaysNoLongerEndsItEarly; iOS feat/incident-month-per-device, kit incidentwarning 0.4.0)
 //
 // The maintainer 2026-12-08: "The incident screen should stay for a month after launch, not dismiss tomorrow." The month runs from this

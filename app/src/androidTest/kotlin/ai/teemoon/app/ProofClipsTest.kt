@@ -374,17 +374,27 @@ class ProofClipsTest {
      * it and it bobs; with nothing else touched it finishes its cycle on its seat ~4.8 s later and stays still; a second tap
      * wakes it and the bob starts again from the seat. The stillness is checked on the screen (the character's box, two
      * screenshots apart); the wake is read from the recording. Fake local endpoint, nothing is sent. ≤ 11 s recorded.
+     *
+     * Since #13 (pm 2026-12-12) a tap at the end of a chat opens the theme row, so the wakes are taps where the jump to
+     * latest is offered: a seeded 6-turn thread scrolled up (the jump), the first tap jumps to the end and wakes it; once
+     * the rest is read the thread is scrolled up again (the jump offered again, itself activity) and the second tap jumps.
      */
     @Test fun idleRest() {
         val url = fakeServer(FakeSseServer(lines = 2, delayMs = 10))
-        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to url, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model")
+        launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to url, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_LONG_THREAD to 6)
         pickLook(ThemeId.SHIBA, AppAppearanceMode.DARK); still(800)
         waitFor(hasTestTag("chat.jumpCharacter"), "no character in shiba's chat")
         // an empty chat opens with the composer focused: put the keyboard down (charSize's way), the character on its seat
         if (imeShown()) main?.onActivity { a -> androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
         check(until(5_000) { !imeShown() }) { "the keyboard did not go down" }
         still(1_200)
+        // away from the end, so a tap on the character is the jump (at the end it opens the theme row, #13)
+        val transcript = compose.onAllNodes(hasTestTag("chat.transcript"))[0]
+        fun away() = transcript.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -600f * ctx.resources.displayMetrics.density) }
+        away(); still(1_200)
         val target = compose.onAllNodesWithTag("chat.jumpCharacter")[0]
+        fun offersJump() = target.fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull() == JUMP_TO_LATEST_LABEL
+        check(offersJump()) { "the jump is not offered after scrolling up: the tap would open the theme row" }
         val box = target.fetchSemanticsNode().let { n ->
             val p = runCatching { n.layoutInfo.coordinates.positionOnScreen() }.getOrNull() ?: n.boundsInWindow.topLeft
             android.graphics.Rect(p.x.toInt(), p.y.toInt(), (p.x + n.size.width).toInt(), (p.y + n.size.height).toInt()) }
@@ -417,8 +427,9 @@ class ProofClipsTest {
         val restA = crop(); pump(500); val restB = crop(); pump(0)
         val moved = changed(restA, restB)
         Log.w(TAG, "[clip] idle-rest: $moved px changed between ${(SystemClock.uptimeMillis() - woke - 500) / 1000.0} s and +0.5 s after the wake")
-        pump(1_200)
-        wakeTap(clip)                                          // ~7.7 s: awake again, the bob from the seat
+        away(); pump(1_200)                                    // the jump offered again (itself activity)
+        check(offersJump()) { "the jump is not offered for the second tap" }
+        wakeTap(clip)                                          // ~7.7 s: the jump again, the character awake
         pump(2_000)
         clip.finish()
         assertTrue("the character moved $moved px while it should rest", moved == 0)
@@ -431,7 +442,7 @@ class ProofClipsTest {
      * 90 pt/s) so its text passes under the composer into the margin below it: fully sharp down to the panel's top, a plain 2 dp blur
      * from there (Android 12+; the page's ground, half over the margin, on 10-11), the character sharp in front. Real frames; a 9 s recording (the proof-clip rule is 10 s), a 0.5 s lead-in. Seeded thread on
      * the fake local endpoint, nothing leaves the phone; the e2e app only. The Pixel runs the dark pass the app sets; iOS's clip
-     * also runs a light pass, and the tour check (SmokeTourTest.composerEdgeSharp) holds every theme, light and dark.
+     * also runs a light pass, and the tour check (SmokeTourTest.composerEdgeSharp) holds every theme, light and dark (teemoon's passes and each theme's guards).
      */
     @Test fun composerEdge() {
         val url = fakeServer(FakeSseServer(lines = 2, delayMs = 10))

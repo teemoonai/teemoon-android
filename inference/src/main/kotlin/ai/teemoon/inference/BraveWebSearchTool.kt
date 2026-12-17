@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.0; the tool, GroundingBudget,
+// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.1; the tool, GroundingBudget,
 //        BraveGroundingResponse, parseSources, parseMarkdownLinks, contextXML, checkKey. AHEAD of iOS: the result
 //        carries CITATION_ASK after the sources (2026-10-02; near.ai's GLM ignored the description-only ask).
 //        NOT here: ChatGeneration offer lifetime; GenerationEngine.sourcesInToolResult now IS parseSources, as iOS —
 //        the wiring seam lives in that file.)
-//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.0)
+//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.1)
 package ai.teemoon.inference
 
 import ai.teemoon.providers.TeemoonHttp
@@ -17,11 +17,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import java.net.URI
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -388,8 +385,6 @@ class BraveWebSearchTool(
                 run a search themselves.
                 """.trimIndent().replace("\\\n", "")
 
-        private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US)
-
         private val argsJson = Json { ignoreUnknownKeys = true }
         private val wire = Json { ignoreUnknownKeys = true }
 
@@ -460,7 +455,7 @@ class BraveWebSearchTool(
                 val url = match.groupValues[1]
                 GroundingSource(
                     url = url,
-                    domain = hostOf(url) ?: url,
+                    domain = BraveAnswersFormat.hostOf(url) ?: url,
                     title = match.groupValues[2],
                     snippet = match.groupValues[3],
                 )
@@ -479,7 +474,7 @@ class BraveWebSearchTool(
                 out.add(
                     GroundingSource(
                         url = url,
-                        domain = hostOf(url) ?: url,
+                        domain = BraveAnswersFormat.hostOf(url) ?: url,
                         title = match.groupValues[1],
                     ),
                 )
@@ -532,12 +527,6 @@ class BraveWebSearchTool(
 
         fun decode(body: String): BraveGroundingResponse =
             wire.decodeFromString(BraveGroundingResponse.serializer(), body)
-
-        private fun hostOf(url: String): String? = try {
-            URI(url).host
-        } catch (_: Exception) {
-            null
-        }
 
         // ON THE IO DISPATCHER, like every other synchronous OkHttp call in this port. The tool runs inside the
         // generation loop, which the view model drives on Main; a blocking call there is a

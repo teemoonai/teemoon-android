@@ -1,4 +1,6 @@
-// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.2.0; the verifier; TlsAttestation is its own file)
+// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.2.1; the verifier; TlsAttestation is its own file)
+//        teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.2.1; backlog #10 part 2: check / readResponse / bindingOutcome, the typed outcome per row 57-69 and the probe's values)
+//        teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.2.1; backlog #52 part 2: the probe quote's collateral from the disk cache)
 //
 // TLS attestation — proves the HTTPS connection terminates INSIDE the model
 // TEE, so nothing between the device and the enclave (network, load
@@ -105,30 +107,47 @@ class OkHttpTlsProbe : TlsProbe {
 class TlsAttestationVerifier(
     private val probe: TlsProbe = OkHttpTlsProbe(),
     private val log: (String) -> Unit = {},
+    /** Intel's collateral across launches (backlog #52 part 2, iOS `disk: .app`); null keeps it per check. */
+    private val collateralDisk: CollateralDiskCache? = null,
     /**
      * The probe quote goes through DCAP like the record's quotes (iOS): a quote that is only parsed binds a
      * fingerprint anyone could have written.
      */
-    private val quoteCheck: suspend (String) -> DcapVerification = { hex ->
-        DcapVerifier(IntelPcsCollateralProvider(), log = log).verify(hex, System.currentTimeMillis() / 1000)
+    private val quoteCheck: suspend (String) -> DcapOutcome = { hex ->
+        DcapVerifier(IntelPcsCollateralProvider(disk = collateralDisk), log = log).check(hex, System.currentTimeMillis() / 1000)
     },
 ) {
 
     /** Fetches attestation with `include_tls_fingerprint=true` over a fresh TLS connection to [directBaseUrl], captures that connection's certificate, and verifies the bindings. */
     /** Main-safe: the report's bindings and its quote's DCAP check run on [VerifyWork]. */
-    suspend fun verify(directBaseUrl: String): TlsAttestation = withContext(VerifyWork.dispatcher) { verifyHere(directBaseUrl) }
+    suspend fun verify(directBaseUrl: String): TlsAttestation = check(directBaseUrl).verification
 
-    private suspend fun verifyHere(directBaseUrl: String): TlsAttestation {
-        val nonce = randomNonce()
+    /**
+     * [verify], typed by catalogue row, with what the probe saw (both keys, the status, the host). The gates read only its
+     * `verification`. Main-safe, as [verify].
+     */
+    suspend fun check(directBaseUrl: String): TlsProbeCheck = withContext(VerifyWork.dispatcher) { checkHere(directBaseUrl) }
+
+    private suspend fun checkHere(directBaseUrl: String): TlsProbeCheck {
+        val nonce = AttestationService.randomNonce()
         val url = directBaseUrl.trimEnd('/') + "/attestation/report?include_tls_fingerprint=true&signing_algo=ecdsa&nonce=$nonce"
+        val probeCheck = TlsProbeCheck(TlsProbeOutcome.TeemoonFault, host = directBaseUrl.toHttpUrlOrNull()?.host)
         // An address teemoon can't build is teemoon's fault (iOS: URLComponents fails), not an outage: it asks with the approved line.
-        if (url.toHttpUrlOrNull() == null) return TlsAttestation.Inconclusive(NrasVerification.TEEMOON_FAULT)
-        val result = try { probe.get(url) } catch (e: CancellationException) { throw e } catch (_: Exception) { return TlsAttestation.Inconclusive("TLS attestation request failed") }
-        if (result.status != 200) return TlsAttestation.Inconclusive("TLS attestation request failed")
-        val (bindings, quote) = verifyResponse(result.body, result.leafCertificateDer, nonce)
-        val outcome = if (bindings == TlsAttestation.Verified && quote != null) withQuoteCheck(bindings, quoteCheck(quote)) else bindings
+        if (url.toHttpUrlOrNull() == null) return probeCheck
+        val result = try { probe.get(url) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            return probeCheck.copy(outcome = TlsProbeOutcome.RequestFailed, status = TransportStatus.of(e))
+        }
+        val answered = probeCheck.copy(status = TransportStatus.Http(result.status))
+        if (result.status != 200) return answered.copy(outcome = TlsProbeOutcome.RequestFailed)
+        val read = readResponse(result.body, result.leafCertificateDer, nonce)
+        var check = answered.copy(outcome = read.outcome, fingerprint = read.fingerprint, liveSPKI = read.liveSPKI)
+        if (read.outcome == TlsProbeOutcome.Verified && read.quote != null) {
+            val dcap = quoteCheck(read.quote)
+            check = check.copy(outcome = withQuoteCheck(read.outcome, dcap.verification), quoteDCAP = dcap)
+        }
+        val outcome = check.verification
         if (outcome is TlsAttestation.Failed) log("[tls] ${outcome.reason}")
-        return outcome
+        return check
     }
 
     companion object {
@@ -149,45 +168,62 @@ class TlsAttestationVerifier(
          */
         fun withQuoteCheck(bindings: TlsAttestation, dcap: DcapVerification): TlsAttestation {
             if (bindings != TlsAttestation.Verified) return bindings
+            return withQuoteCheck(TlsProbeOutcome.Verified, dcap).verification
+        }
+
+        /** [withQuoteCheck], typed: row 69's three cases. */
+        fun withQuoteCheck(bindings: TlsProbeOutcome, dcap: DcapVerification): TlsProbeOutcome {
+            if (bindings != TlsProbeOutcome.Verified) return bindings
             return when (dcap) {
                 // Not hard is not verified: a quote Intel couldn't check proves nothing about the connection (iOS)
-                is DcapVerification.Unchecked -> TlsAttestation.Inconclusive("TLS attestation quote couldn't be checked (${dcap.reason})")
-                is DcapVerification.Failed -> TlsAttestation.Failed("TLS attestation quote failed DCAP verification (${dcap.reason})")
-                is DcapVerification.Verified -> if (dcap.isHardFailure) TlsAttestation.Failed("TLS attestation quote TCB status ${dcap.tcbStatus.rawValue} is not accepted")
-                    else TlsAttestation.Verified
+                is DcapVerification.Unchecked -> TlsProbeOutcome.QuoteUnchecked(dcap.reason)
+                is DcapVerification.Failed -> TlsProbeOutcome.QuoteFailed(dcap.reason)
+                is DcapVerification.Verified -> if (dcap.isHardFailure) TlsProbeOutcome.QuoteTCB(dcap.tcbStatus) else TlsProbeOutcome.Verified
             }
         }
 
         /** The probe's 200 body against the live certificate; the quote comes back for the DCAP step. */
-        fun verifyResponse(body: ByteArray, liveCertDer: ByteArray?, nonceHex: String): Pair<TlsAttestation, String?> {
+        fun verifyResponse(body: ByteArray, liveCertDer: ByteArray?, nonceHex: String): Pair<TlsAttestation, String?> =
+            readResponse(body, liveCertDer, nonceHex).let { it.outcome.verification to it.quote }
+
+        /** [verifyResponse], typed, with both keys it read: the attested fingerprint and the live certificate's SPKI hash. */
+        data class ProbeRead(val outcome: TlsProbeOutcome, val quote: String?, val fingerprint: String?, val liveSPKI: String?)
+
+        fun readResponse(body: ByteArray, liveCertDer: ByteArray?, nonceHex: String): ProbeRead {
             // Not captured is our capture or the connection: soft. A captured certificate that won't parse is evidence.
-            if (liveCertDer == null) return TlsAttestation.Inconclusive("no server certificate captured") to null
+            if (liveCertDer == null) return ProbeRead(TlsProbeOutcome.NoCertCaptured, null, null, null)
+            // the live key is recorded even when the report is short (row 61 keeps it too)
+            val liveSpki = spkiSha256(liveCertDer)
             val report = runCatching { Json.parseToJsonElement(String(body, Charsets.UTF_8)) as? JsonObject }.getOrNull()
             fun field(k: String) = (report?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
             val quote = field("intel_quote"); val address = field("signing_address"); val fingerprint = field("tls_cert_fingerprint")
-            if (quote == null || address == null || fingerprint == null) return TlsAttestation.Failed("attestation response missing TLS fields") to null
-            return verifyBindings(quote, address, field("signing_algo") ?: "ecdsa", fingerprint, liveCertDer, nonceHex) to quote
+            if (quote == null || address == null || fingerprint == null) return ProbeRead(TlsProbeOutcome.MissingFields, null, null, liveSpki)
+            return ProbeRead(bindingOutcome(quote, address, field("signing_algo") ?: "ecdsa", fingerprint, liveCertDer, nonceHex), quote, fingerprint, liveSpki)
         }
 
         /** Verifies the three TLS-attestation bindings. Pure — no network. */
-        fun verifyBindings(quoteHex: String, signingAddress: String, signingAlgo: String, tlsCertFingerprintHex: String, liveCertDer: ByteArray, nonceHex: String): TlsAttestation {
+        fun verifyBindings(quoteHex: String, signingAddress: String, signingAlgo: String, tlsCertFingerprintHex: String, liveCertDer: ByteArray, nonceHex: String): TlsAttestation =
+            bindingOutcome(quoteHex, signingAddress, signingAlgo, tlsCertFingerprintHex, liveCertDer, nonceHex).verification
+
+        /** [verifyBindings], typed by catalogue row (62-68). */
+        fun bindingOutcome(quoteHex: String, signingAddress: String, signingAlgo: String, tlsCertFingerprintHex: String, liveCertDer: ByteArray, nonceHex: String): TlsProbeOutcome {
             // 1. The live certificate's SPKI hash must equal the attested value — this is what proves the connection terminates in the TEE.
             //    The hash covers the whole SPKI whatever its key type, so null here is malformed DER, never "unsupported".
-            val liveSpki = spkiSha256(liveCertDer) ?: return TlsAttestation.Failed("could not read the TLS certificate’s public key")
-            if (!liveSpki.equals(tlsCertFingerprintHex, ignoreCase = true)) return TlsAttestation.Failed("live TLS certificate does not match the attested fingerprint")
+            val liveSpki = spkiSha256(liveCertDer) ?: return TlsProbeOutcome.SpkiUnreadable
+            if (!liveSpki.equals(tlsCertFingerprintHex, ignoreCase = true)) return TlsProbeOutcome.LiveCertDiffers
             // 2. report_data[0:32] == SHA256(signing_address ‖ tls_cert_fingerprint)
             val reportData = runCatching { QuoteParser.parseHex(quoteHex).body.reportData }.getOrNull()
-                ?: return TlsAttestation.Failed("could not parse the attestation quote")
-            if (reportData.size < 64) return TlsAttestation.Failed("unexpected report_data length")
+                ?: return TlsProbeOutcome.QuoteUnparseable
+            if (reportData.size < 64) return TlsProbeOutcome.ReportDataShort
             val addrHex = if (signingAlgo.lowercase() == "ecdsa" && signingAddress.startsWith("0x")) signingAddress.substring(2) else signingAddress
             val addrBytes = addrHex.hexToBytesOrNull(); val fpBytes = tlsCertFingerprintHex.hexToBytesOrNull()
-            if (addrBytes == null || fpBytes == null) return TlsAttestation.Failed("bad signing address or fingerprint encoding")
+            if (addrBytes == null || fpBytes == null) return TlsProbeOutcome.Encoding
             val expected = MessageDigest.getInstance("SHA-256").digest(addrBytes + fpBytes)
-            if (!reportData.copyOfRange(0, 32).contentEquals(expected)) return TlsAttestation.Failed("report_data does not bind the signing key + TLS certificate")
+            if (!reportData.copyOfRange(0, 32).contentEquals(expected)) return TlsProbeOutcome.NotInReportData
             // 3. report_data[32:64] == nonce (freshness)
             val nonceBytes = nonceHex.hexToBytesOrNull()
-            if (nonceBytes == null || !reportData.copyOfRange(32, 64).contentEquals(nonceBytes)) return TlsAttestation.Failed("report_data nonce mismatch (possible replay)")
-            return TlsAttestation.Verified
+            if (nonceBytes == null || !reportData.copyOfRange(32, 64).contentEquals(nonceBytes)) return TlsProbeOutcome.Nonce
+            return TlsProbeOutcome.Verified
         }
 
         /**
@@ -227,7 +263,5 @@ class TlsAttestationVerifier(
             if (j + len > b.size) return null
             return Tlv(tag, j, len, j + len)
         }
-
-        private fun randomNonce(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }.toHex()
     }
 }

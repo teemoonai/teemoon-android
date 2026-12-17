@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceRequestVectors.swift (iOS v1.2.0; the consuming half, against conformance/requests.json)
+// ports: teemoonTests/ConformanceRequestVectors.swift (iOS v1.2.1; the consuming half, against conformance/requests.json)
 //
 // The rule (iOS, pm 2026-10-22): "A chat request body is a pure function of the turn: JSON with sorted keys and
 // no per-request values. Sending the same history twice gives identical bytes, and send N+1's body extends send N's

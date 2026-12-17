@@ -1,4 +1,4 @@
-// spec: docs/CHAT_TITLES.md; iOS SchemaV4MigrationTests (a V3 store opens under V4, every row intact, the new field persists)
+// spec: iOS design notes (not published), chat titles; iOS SchemaV4MigrationTests (a V3 store opens under V4, every row intact, the new field persists)
 package ai.teemoon.chat
 
 import androidx.sqlite.db.SupportSQLiteDatabase

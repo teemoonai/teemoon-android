@@ -14,16 +14,5 @@ class ChatListCardRadiusTest {
 
     @Test fun theChatsListsCardTakesIosRadius() {
         assertEquals(iosChatsListCard, ChatListCard.RADIUS)
-        assertEquals(iosChatsListCard, ChatListCard.radius(ThemeShape(), light = null))
-    }
-
-    @Test fun aSquareThemeSquaresIt() {
-        assertEquals(0.dp, ChatListCard.radius(ThemeShape(corners = Corners.SQUARE), light = null))
-        assertEquals(0.dp, ChatListCard.radius(ThemeShape(corners = Corners.SQUARE), light = LightStyle.LIFT))
-    }
-
-    /** Light too (the maintainer 2026-12-09: "26, like iOS today"): Lift's 14 no longer applies to the chats list. */
-    @Test fun liftTakesIosRadiusToo() {
-        assertEquals(iosChatsListCard, ChatListCard.radius(ThemeShape(), light = LightStyle.LIFT))
     }
 }

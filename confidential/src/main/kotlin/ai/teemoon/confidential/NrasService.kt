@@ -1,4 +1,6 @@
-// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.0; the service; NrasVerification is its own file)
+// ports: teemoon/Confidential/NRASService.swift (iOS v1.2.1; the service; NrasVerification is its own file)
+//        teemoon/Confidential/NRASService.swift (iOS v1.2.1; backlog #10 part 2: check / tokenOutcome, the typed outcome per row 47-56; a non-2xx keeps its status)
+//        teemoon/Confidential/NRASService.swift (iOS v1.2.1; backlog #52 part 2: LiveNrasKeys keeps the key set on disk, the hour on both clocks)
 //
 // Verifies the GPU attestation evidence (`nvidia_payload`) from a near.ai
 // model attestation against NVIDIA's Remote Attestation Service (NRAS) —
@@ -52,7 +54,6 @@ import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
 import java.util.Base64
 import java.util.concurrent.TimeUnit
-import java.io.IOException
 
 /** Minimal HTTP seam so tests can stub the NRAS response. Throws on transport failure or a non-2xx status. */
 fun interface NrasHttpClient {
@@ -63,7 +64,8 @@ class OkHttpNrasHttp(private val client: OkHttpClient = TeemoonHttp.builder().ca
     override suspend fun post(url: String, body: ByteArray): ByteArray = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())).header("Content-Type", "application/json").build()
         client.newCall(request).execute().use { r ->
-            if (r.code !in 200..299) throw IOException("HTTP ${r.code} from NRAS")
+            // the status is kept as a value (NrasOutcome.Unreachable); the message is the one this always threw
+            if (r.code !in 200..299) throw HttpStatusException(r.code, "HTTP ${r.code} from NRAS")
             r.body.bytes()
         }
     }
@@ -78,24 +80,53 @@ fun interface NrasKeySource {
     suspend fun jwks(refresh: Boolean): ByteArray
 }
 
-/** The live key set from NRAS itself (the §4 host already in use), cached for an hour. */
-object LiveNrasKeys : NrasKeySource {
-    const val URL = "https://nras.attestation.nvidia.com/.well-known/jwks.json"
-    private val client by lazy { TeemoonHttp.builder().callTimeout(60, TimeUnit.SECONDS).build() }
+/**
+ * The live key set from NRAS itself (the §4 host already in use), kept for an hour: memory, then disk (once per process),
+ * then NVIDIA. Both copies keep the 1 h rule on both clocks (backlog #52 part 2, iOS LiveNRASKeys (iOS v1.2.1)).
+ */
+class LiveNrasKeys(
+    /** GETs the key set; throws unless NVIDIA answered 200. */
+    private val fetch: suspend (String) -> ByteArray = ::fetchJwks,
+    private val disk: NrasKeysDiskCache? = null,
+    private val clock: AttestationClock = AttestationClock.system,
+) : NrasKeySource {
     private val lock = Mutex()
-    private var cached: Pair<ByteArray, Long>? = null
+    private var cached: Pair<ByteArray, AttestationClock.Reading>? = null
+    private var diskTried = false
 
     override suspend fun jwks(refresh: Boolean): ByteArray = lock.withLock {
-        val hit = cached
-        if (!refresh && hit != null && System.currentTimeMillis() - hit.second < 3_600_000) return@withLock hit.first
-        val data = withContext(Dispatchers.IO) {
-            client.newCall(Request.Builder().url(URL).get().build()).execute().use { r ->
-                if (r.code != 200) throw IOException("HTTP ${r.code} from NRAS JWKS")
+        if (!refresh) {
+            cached?.let { (data, fetched) -> if (usable(fetched, clock.read())) return@withLock data }
+            if (!diskTried) {
+                diskTried = true
+                disk?.keys()?.let { kept -> cached = kept.data to kept.fetched; return@withLock kept.data }
+            }
+        }
+        val data = fetch(URL)
+        val fetched = clock.read()
+        cached = data to fetched
+        disk?.store(data, fetched)
+        data
+    }
+
+    companion object {
+        const val URL = "https://nras.attestation.nvidia.com/.well-known/jwks.json"
+        /** Memory only, for callers not wired to the app's files (production passes the disk: AppState). */
+        val shared: LiveNrasKeys by lazy { LiveNrasKeys() }
+        private val client by lazy { TeemoonHttp.builder().callTimeout(60, TimeUnit.SECONDS).build() }
+
+        private suspend fun fetchJwks(url: String): ByteArray = withContext(Dispatchers.IO) {
+            client.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+                if (r.code != 200) throw HttpStatusException(r.code, "HTTP ${r.code} from NRAS JWKS")
                 r.body.bytes()
             }
         }
-        cached = data to System.currentTimeMillis()
-        data
+
+        /** The disk rule; with no boot to name on either side, the wall clock alone, as before. */
+        fun usable(fetched: AttestationClock.Reading, now: AttestationClock.Reading): Boolean {
+            if (fetched.boot == null && now.boot == null) return now.wall >= fetched.wall && now.wall - fetched.wall < NrasKeysDiskCache.MAX_AGE
+            return NrasKeysDiskCache.usable(fetched, now)
+        }
     }
 }
 
@@ -105,7 +136,7 @@ object LiveNrasKeys : NrasKeySource {
  */
 class NrasService(
     private val http: NrasHttpClient = OkHttpNrasHttp(),
-    private val keys: NrasKeySource = LiveNrasKeys,
+    private val keys: NrasKeySource = LiveNrasKeys.shared,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val log: (String) -> Unit = {},
 ) {
@@ -117,65 +148,71 @@ class NrasService(
      * own fault, it asks with the approved line rather than blocking.
      */
     /** Main-safe: the payload parse and the JWT check run on [VerifyWork]. */
-    suspend fun verify(payloadJson: String, expectedNonceHex: String?): NrasVerification = withContext(VerifyWork.dispatcher) { verifyHere(payloadJson, expectedNonceHex) }
+    suspend fun verify(payloadJson: String, expectedNonceHex: String?): NrasVerification = check(payloadJson, expectedNonceHex).verification
 
-    private suspend fun verifyHere(payloadJson: String, expectedNonceHex: String?): NrasVerification {
+    /** [verify], typed by catalogue row. The gates read only its `verification`. Main-safe, as [verify]. */
+    suspend fun check(payloadJson: String, expectedNonceHex: String?): NrasOutcome = withContext(VerifyWork.dispatcher) { checkHere(payloadJson, expectedNonceHex) }
+
+    private suspend fun checkHere(payloadJson: String, expectedNonceHex: String?): NrasOutcome {
         val payloadNonce = runCatching { (Json.parseToJsonElement(payloadJson) as? JsonObject)?.get("nonce") }.getOrNull()
             ?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull }
-            ?: return NrasVerification.Failed("GPU evidence payload unparseable")
+            ?: return NrasOutcome.PayloadUnparseable
         // teemoon lost its own nonce: our fault, not evidence and not an outage — soft, with the approved line
-        if (expectedNonceHex == null) return NrasVerification.Inconclusive(NrasVerification.TEEMOON_FAULT)
+        if (expectedNonceHex == null) return NrasOutcome.NonceNotRecorded
         if (!payloadNonce.equals(expectedNonceHex, ignoreCase = true)) {
             log("[nras] evidence nonce mismatch — possible replay")
-            return NrasVerification.Failed("GPU evidence nonce mismatch (possible replay)")
+            return NrasOutcome.PayloadNonce
         }
         val response = try { http.post(ENDPOINT, payloadJson.toByteArray(Charsets.UTF_8)) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             log("[nras] unreachable: $e")
-            return NrasVerification.Inconclusive("NVIDIA attestation service unreachable")
+            return NrasOutcome.Unreachable(TransportStatus.of(e))
         }
-        val jwt = overallJwt(response) ?: return NrasVerification.Failed("unrecognized NRAS response")
-        checkToken(jwt, payloadNonce)?.let { return it }
-        val verdict = overallVerdict(response) ?: return NrasVerification.Failed("unrecognized NRAS response")
-        if (!verdict) { log("[nras] NVIDIA verdict: FAIL"); return NrasVerification.Failed("NVIDIA attestation verdict: FAIL") }
+        val jwt = overallJwt(response) ?: return NrasOutcome.Response
+        tokenOutcome(jwt, payloadNonce)?.let { return it }
+        val verdict = overallVerdict(response) ?: return NrasOutcome.Response
+        if (!verdict) { log("[nras] NVIDIA verdict: FAIL"); return NrasOutcome.VerdictFail }
         log("[nras] GPU attestation verified — verdict PASS, nonce matched")
-        return NrasVerification.Verified
+        return NrasOutcome.Verified
     }
 
     /** null when the overall token is authentic, fresh and ours; otherwise the verdict to return. */
-    suspend fun checkToken(jwt: String, nonceHex: String): NrasVerification? {
+    suspend fun checkToken(jwt: String, nonceHex: String): NrasVerification? = tokenOutcome(jwt, nonceHex)?.verification
+
+    /** [checkToken], typed. */
+    suspend fun tokenOutcome(jwt: String, nonceHex: String): NrasOutcome? {
         val segments = jwt.split('.')
         val header = segments.takeIf { it.size == 3 }?.let { base64UrlDecode(it[0]) }
             ?.let { runCatching { Json.parseToJsonElement(String(it, Charsets.UTF_8)) as? JsonObject }.getOrNull() }
         val claims = decodeJwtClaims(jwt)
         val signature = segments.takeIf { it.size == 3 }?.let { base64UrlDecode(it[2]) }
-        if (header == null || claims == null || signature == null) return NrasVerification.Failed("unrecognized NRAS token")
-        if (string(header, "alg") != "ES384") return NrasVerification.Failed("NRAS token is not ES384-signed")
-        val kid = string(header, "kid") ?: return NrasVerification.Failed("NRAS token names no signing key")
-        if (string(claims, "iss") != ISSUER) return NrasVerification.Failed("NRAS token issuer is not NVIDIA")
+        if (header == null || claims == null || signature == null) return NrasOutcome.Token(NrasOutcome.TokenProblem.UNRECOGNIZED)
+        if (string(header, "alg") != "ES384") return NrasOutcome.Token(NrasOutcome.TokenProblem.NOT_ES384)
+        val kid = string(header, "kid") ?: return NrasOutcome.Token(NrasOutcome.TokenProblem.NO_KID)
+        if (string(claims, "iss") != ISSUER) return NrasOutcome.Token(NrasOutcome.TokenProblem.ISSUER)
         val nonce = string(claims, "eat_nonce")
-        if (nonce == null || !nonce.equals(nonceHex, ignoreCase = true)) return NrasVerification.Failed("NRAS token nonce mismatch (possible replay)")
+        if (nonce == null || !nonce.equals(nonceHex, ignoreCase = true)) return NrasOutcome.Token(NrasOutcome.TokenProblem.NONCE)
         val nbf = number(claims, "nbf"); val exp = number(claims, "exp")
-        if (nbf == null || exp == null || number(claims, "iat") == null) return NrasVerification.Failed("NRAS token has no validity window")
+        if (nbf == null || exp == null || number(claims, "iat") == null) return NrasOutcome.Token(NrasOutcome.TokenProblem.NO_WINDOW)
         val t = now()
-        if (!(t + LEEWAY >= nbf && t - LEEWAY <= exp)) return NrasVerification.Failed("NRAS token expired or not yet valid")
+        if (!(t + LEEWAY >= nbf && t - LEEWAY <= exp)) return NrasOutcome.Token(NrasOutcome.TokenProblem.OUTSIDE_WINDOW)
 
         var key: PublicKey? = null
         for (refresh in listOf(false, true)) {
             if (key != null) break
             val data = try { keys.jwks(refresh) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 log("[nras] signing keys unreachable: $e")
-                return NrasVerification.Inconclusive("NVIDIA signing keys unreachable")
+                return NrasOutcome.JwksUnreachable(TransportStatus.of(e))
             }
             key = publicKey(kid, data)
         }
-        if (key == null) return NrasVerification.Inconclusive("NRAS signing key $kid not in NVIDIA's key set")
+        if (key == null) return NrasOutcome.JwksKeyMissing(kid)
         val signed = "${segments[0]}.${segments[1]}".toByteArray(Charsets.UTF_8)
         val valid = joseToDer(signature)?.let { der ->
             runCatching { Signature.getInstance("SHA384withECDSA").run { initVerify(key); update(signed); verify(der) } }.getOrDefault(false)
         } ?: false
         if (!valid) {
             log("[nras] token signature invalid")
-            return NrasVerification.Failed("NRAS token signature invalid")
+            return NrasOutcome.Signature
         }
         return null
     }

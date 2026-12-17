@@ -1,6 +1,6 @@
-// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.0; listed unreachable NVIDIA; worst-of ordering)
-// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.0; 1.1.1 audit A10: the expert row keeps NVIDIA's reason; every other line is the A10 line)
-// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.0; 1.1.1 audit A3). iOS replays NVIDIA's recorded answer through
+// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.1; listed unreachable NVIDIA; worst-of ordering)
+// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.1; 1.1.1 audit A10: the expert row keeps NVIDIA's reason; every other line is the A10 line)
+// ports: teemoonTests/ListedGPUEvidenceTests.swift (iOS v1.2.1; 1.1.1 audit A3). iOS replays NVIDIA's recorded answer through
 //        NRASService; here the session's verifyNras seam is a stand-in that holds the one property under test, the nonce each
 //        payload is judged against (the NRAS service's own nonce check is NrasServiceTest's, over the kit).
 //
@@ -170,7 +170,7 @@ class ListedGpuEvidenceTest {
     }
 
     /**
-     * 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS v1.2.0) e2eeDegradedReason): beside a listed enclave's
+     * 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS v1.2.1) e2eeDegradedReason): beside a listed enclave's
      * GPU verdict, a TLS check that failed inside teemoon is named FIRST (iOS reads both teemoon-fault lines before the GPU verdict's
      * own), and the confirmation key's reason half is that same text, so one answer covers exactly what the ask said.
      */

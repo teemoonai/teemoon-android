@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/COMPOSER_PANEL.md (iOS, not yet public) — every state of the one-panel composer for the review card
+// spec: iOS design notes (not published), composer panel — every state of the one-panel composer for the review card
 // `composer-one-panel` (the maintainer 2026-11-12, "One panel, in 1.1.0"): default, choose where, photos with a note and
 // three lines, a long model name, sending (stop), downloading, a model that can't take tools, not downloaded, the line
 // cap; at the smallest width

@@ -12,7 +12,6 @@ import ai.teemoon.app.JUMP_TO_LATEST_LABEL
 import ai.teemoon.app.JumpReactions
 import ai.teemoon.app.MascotMotion
 import ai.teemoon.app.TeemoonTheme
-import ai.teemoon.app.ThemeLayout
 import ai.teemoon.app.ThemeSpec
 import ai.teemoon.app.Themes
 import ai.teemoon.app.WebSearchChipState
@@ -91,7 +90,7 @@ class LastBubbleClearTest {
     private fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
     private fun SemanticsNode.box() = layoutInfo.coordinates.let { c -> Rect(c.positionInRoot(), c.size.toSize()) }
     private fun art(theme: ThemeSpec) = node(if (theme.characterIsMascot) "theme.mascot" else "chat.jumpCharacter.art")
-    private fun surface(theme: ThemeSpec) = node(if (theme.layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel")
+    private fun surface(theme: ThemeSpec) = node("chat.panel")
     private fun jumpOffered() = node("chat.jumpCharacter").config.getOrNull(SemanticsProperties.ContentDescription) == listOf(JUMP_TO_LATEST_LABEL)
 
     /** The character's drawn part: its box above the edge, lifted by the idle's top and, while it beckons, the hop. */

@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -41,7 +39,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateFloatAsState
@@ -102,7 +99,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import java.io.File
 import java.net.URI
@@ -228,6 +224,30 @@ internal object FormOpener {
     }
 }
 
+/**
+ * The settings pages: while one is up the user has not come back to the chat, and the pending search retry (#67,
+ * AppState.returnedToChat) waits. The sheets over the chat (the list, where, trust) are not among them.
+ *
+ * The places pages are settings pages too — cloud keys and machines, the provider picker, and the add and edit forms
+ * (1.2.1 audit F1). They were missing: a key Brave accepted first was re-asked the moment settings › places went a
+ * page deeper, with the user still in settings and about to save a setup that becomes the current place. A form the
+ * where sheet or the chat opened counts as well; nothing is armed there, so it only ever waits.
+ *
+ * A RULE, not a list of pages (pm 2026-12-16): the user is back on the chat only at the chat itself or a sheet that
+ * sits directly over it — [backOnTheChat]. Every other route is a page pushed from one of those or from settings, and
+ * waits. The list missed Download and Browse, which the edit form pushes: the re-ask fired when one opened, still in
+ * settings. Navigation here is one `route`, with no stack to ask "is settings below this page", so the rule is the
+ * complement: a page added later waits until someone says it is the chat, which only ever delays a re-ask and never
+ * sends one from inside settings.
+ */
+internal object SettingsPages {
+    fun contains(route: Route?): Boolean = !backOnTheChat(route)
+
+    /** The chat, and the sheets over it that settings never pushes: the list, where (and its reasoning page), trust. */
+    fun backOnTheChat(route: Route?): Boolean =
+        route == null || route is Route.Chat || route == Route.Threads || route == Route.Where || route == Route.ReasoningLevels || route == Route.Trust
+}
+
 /** The route as saved state: the app comes back where it was after process death (docs/ANDROID_NATIVE.md). */
 internal object RouteCodec {
     fun encode(r: Route): String = when (r) {
@@ -297,7 +317,7 @@ class MainActivity : ComponentActivity() {
     private val incomingShare = MutableStateFlow<ai.teemoon.app.imaging.ShareIn.Draft?>(null)
 
     /**
-     * Share to teemoon (ShareIn, SHARE_IN.md (iOS v1.2.0)): photos are read NOW, while this activity holds the share's read
+     * Share to teemoon (ShareIn, SHARE_IN.md (iOS v1.2.1)): photos are read NOW, while this activity holds the share's read
      * grant, through the picker's path (PickedImages → the isolated decoder); over a cap nothing is read and the new chat
      * says so. The import keeps its intents (receiveExport): a single .json is never a draft.
      */
@@ -314,6 +334,9 @@ class MainActivity : ComponentActivity() {
         // offered to teemoon but nothing to take: a new chat says so, never the old chat without a word (design review)
         if (ai.teemoon.app.imaging.ShareIn.unusable(intent.action, kind)) { incomingShare.value = ai.teemoon.app.imaging.ShareIn.unusableDraft(); return }
         if (kind != ai.teemoon.app.imaging.ShareIn.Kind.DRAFT) return
+        // Before the composer appears (backlog #52, iOS ContentView.onOpenURL (iOS v1.2.1)): the photo's send waits on this check,
+        // not on a fetch started at the tap. A no-op when ON_START already asked (a fetch in flight is never doubled).
+        (application as? TeemoonApplication)?.state?.session?.refreshOnReturn()
         lifecycleScope.launch(Dispatchers.IO) {
             // 1.1.1 audit B9: a stream that is not another app's content URI is not opened at all, not even for its size
             val sizes = streams.map { uri -> if (!ai.teemoon.app.imaging.PickedImages.sharedStream(uri.scheme, uri.authority, packageName)) null
@@ -359,9 +382,11 @@ class MainActivity : ComponentActivity() {
         applyBars()
         super.onCreate(savedInstanceState)
         // Every return to the foreground asks near.ai again for a record that failed as unavailable, so the header stops
-        // reading the offline answer without a manual re-verify (device review 2026-11-27; ConfidentialSession.refetchUnavailable).
+        // reading the offline answer without a manual re-verify (device review 2026-11-27), and now also for a record past its
+        // 10 minutes or missing its key: the refetch the next send would start, started at the return (backlog #52, iOS
+        // teemoonApp scenePhase .active → refreshOnReturn (iOS v1.2.1)). ConfidentialSession.refreshOnReturn keeps both rules.
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) (application as? TeemoonApplication)?.state?.session?.refetchUnavailable()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) (application as? TeemoonApplication)?.state?.session?.refreshOnReturn()
         })
         if (savedInstanceState == null) intent?.getStringExtra(TurnService.EXTRA_OPEN_THREAD)?.let { openThread.value = it }
         if (savedInstanceState == null) { receiveExport(intent); receiveShare(intent) }
@@ -457,29 +482,6 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyBars()   // uiMode changed: automatic re-reads it; a picked mode keeps its bars
-    }
-}
-
-/** The visible part of a modal sheet: height = window height − the content's own top, measured as it moves. */
-@Composable
-private fun SheetContent(bottomInset: Dp, fraction: Float? = null, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    val windowHeightPx = LocalWindowInfo.current.containerSize.height
-    var topPx by remember { mutableFloatStateOf(0f) }
-    val visible = with(density) { (windowHeightPx - topPx).coerceAtLeast(0f).toDp() }
-    // A fixed-fraction detent (iOS `.fraction(0.76)`): the sheet's whole content is that tall, so "expanded" IS the detent.
-    if (fraction != null) {
-        // iOS's fraction is of the LARGE detent — the screen less the top gap a large sheet leaves (≈ 88% of the screen;
-        // measured: .fraction(0.76) puts the sheet top at 33% of the screen). The sheet's height is the grabber + this
-        // box + the navigation-bar inset, so those come off too.
-        Box(Modifier.fillMaxWidth().height(with(density) { (windowHeightPx * 0.88f * fraction).toDp() } - bottomInset - 28.dp).padding(bottom = bottomInset).consumeWindowInsets(WindowInsets.statusBars)) { content() }
-        return
-    }
-    // The OUTER box keeps the sheet's measured content height constant (full size): the sheet's detent anchors are
-    // computed from it, and a height that moved with the drag re-anchored mid-gesture and dismissed the sheet. Only
-    // the inner box, which holds the screen, is sized to the visible part.
-    Box(Modifier.fillMaxSize().onGloballyPositioned { topPx = it.boundsInWindow().top }) {
-        Box(Modifier.fillMaxWidth().height(visible).padding(bottom = bottomInset).consumeWindowInsets(WindowInsets.statusBars)) { content() }
     }
 }
 
@@ -666,6 +668,10 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
     // setup or near.ai history loads it with the chat, not only when the trust sheet opens, or a published incident never reaches the chat or the list
     LaunchedEffect(nearaiUser) { if (nearaiUser) app.loadAuditIndex() }
     val deleteScope = rememberCoroutineScope()
+    // a key Brave accepted in settings › search re-asks the offer's question once the user is back on the chat (#67): the
+    // chat or a sheet over it (the list, where, trust). Every other page waits; returnedToChat is a no-op until a key was accepted.
+    val onSettingsPage = SettingsPages.contains(route)
+    LaunchedEffect(currentThreadId, onSettingsPage) { if (!onSettingsPage) app.returnedToChat() }
     // Q1: the expert view's incidents row opens the list already filtered; any other way in opens it unfiltered
     // (ChatsListEntry: the incident sheet's and the expert row's link open it on the exposure filter; ChatFilterBTest drives it)
     val listEntry = remember { ChatsListEntry() }
@@ -748,7 +754,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                 ChatViewModel(repo = repo, threadId = r.threadId, provider = { app.providers.value.firstOrNull { it.id == app.selectedId.value } }, credential = app::credentialFor, groundingKey = app::groundingKey, searchKeyTurnedOff = app::searchKeyTurnedOff, localContextTokens = app::localContextTokens, session = app.session, onFirstToken = app::recordUse,
                     systemPrompt = { app.settings.systemPrompt }, onBraveKey = { app.setBraveKey(it) }, makeTransport = app::transportFor,
                     // generated titles (CHAT_TITLES.md): the setting read per use; the chat's own transport (cloud only in 1.2.0)
-                    generatedTitlesEnabled = { app.settings.generatedTitlesEnabled }, makeTitleTransport = app::titleTransportFor,
+                    generatedTitlesEnabled = { app.settings.generatedTitlesEnabled }, makeTitleTransport = app::titleTransportFor, searchRetry = app.searchRetry,
                     reasoningControl = app::reasoningControl, beforeSend = app.firstSendKind::beforeSend,
                     canSeeImages = app::canSeeImages, recheckHomeImages = app::recheckHomeImages, isOnline = { app.network.isSatisfied.value }, imageBytes = { repo.attachmentBytes(it.path) },
                     saveImages = { id, images -> repo.addAttachments(id, images.map { ChatRepository.NewAttachment(it.mime, it.width, it.height, it.image, it.thumbnail) })
@@ -860,7 +866,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
                 title = ThreadListTitle.header(threads.firstOrNull { it.id == r.threadId }?.title, firstUsers.firstOrNull { it.threadId == r.threadId }),
                 renameTo = renameInitial(threads.firstOrNull { it.id == r.threadId }?.title, firstUsers.firstOrNull { it.threadId == r.threadId }),
                 onRename = { name -> deleteScope.launch { repo.rename(r.threadId, name) } },
-                whereModel = place?.let { WhereProviderPresentation.modelLabel(it) },
+                whereModel = place?.let { WhereProviderPresentation.chipLabel(it, app.catalogStore) },
                 wherePlace = place?.let { WhereProviderPresentation.chipPlace(it) },
                 whereLocality = place?.let { WhereLocality.of(it) },
                 whereProgress = place?.localModelID?.let { id -> localJobs[id]?.fraction },
@@ -954,7 +960,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             installed = app.localStorage::isInstalled, localModelFor = app.localStorage::catalogEntry,
             installedBytesFor = { app.localStorage.installedBytes(it.id) }, availableMB = app.availableMBForUi(), totalMemBytes = app.totalMemBytes(),
             // On mobile data the sheet asks first and stays open (WhereSheetView+Actions); otherwise back to the chat.
-            onStartDownload = { app.startAndSelect(it); if (app.pendingCellularDownload.value == null) toChat() }, onCancelDownload = { app.localDownloads.cancel(it) }, onDeleteWeights = app::deleteWeights,
+            onStartDownload = { if (app.startAndSelect(it) && app.pendingCellularDownload.value == null) toChat() }, onCancelDownload = { app.localDownloads.cancel(it) }, onDeleteWeights = app::deleteWeights,
             cellularPrompt = cellularPrompt, onAnswerCellular = { net -> app.answerCellularDownload(net); if (net != null) toChat() },
             parkedDownloads = localJobs.filterValues { it.parked }.keys,
             reasoningBar = reasoningUi.bar, onOpenReasoning = { route = Route.ReasoningLevels },
@@ -997,7 +1003,12 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             if (t == null) toChat()
             else {
                 val context = LocalContext.current
+                // backlog #60: the card's X. The dismissal is read here, at the root, and nowhere in the snapshot: the lock, tint,
+                // verdict, sheet and send gate are built without it (IncidentCardDismissalTest's scan).
+                val cardDismissals by app.incidentCards.revision.collectAsState()
+                val incidentCard = remember(t, cardDismissals) { IncidentCardDismissal.card(t.incidents, app.incidentCards::isDismissed) }
                 TrustScreen(snapshot = t, onBack = { toChat() }, onReverify = reverify,
+                    incidentCard = incidentCard, onDismissIncidentCard = app.incidentCards::dismiss,
                     onShowExposed = if (exposure.reachableFromExpert) ({ listEntry.showExposed(); route = Route.Threads }) else null,
                     onCopyScript = { script ->
                         val cm = context.getSystemService(ClipboardManager::class.java)
@@ -1027,7 +1038,8 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
         Route.Settings -> SettingsRootScreen(
             managedCount = WhereLocality.managed(providers).size, developerMode = developerMode, onSetDeveloperMode = app::setDeveloperMode,
             onOpenAppearance = { route = Route.Appearance }, onOpenChats = { route = Route.ChatsSettings }, onOpenSearch = { route = Route.Search },
-            onOpenPlaces = { route = Route.PlacesHub }, onOpenCredits = { route = Route.Credits }, onBack = { toChat() })
+            onOpenPlaces = { route = Route.PlacesHub }, onOpenCredits = { route = Route.Credits }, onBack = { toChat() },
+            versionLine = VersionLine.current, onCopyVersion = { Clipboard.copy(hostContext, it) }, haptics = app.settings.shouldPlayHaptics)
         Route.Appearance -> AppearanceSettingsScreen(app.settings, onBack = { route = Route.Settings })
         // ChatsSettingsView.deleteAll: `currentThread = nil` — the chat under the sheet starts fresh, never left showing a
         // transcript the store no longer has (the delete-all journey caught it still drawn behind "no chats yet", 2026-10-04).
@@ -1059,7 +1071,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
         Route.SystemPrompt -> SystemPromptScreen(app.settings, onBack = { route = Route.ChatsSettings })
         Route.Search -> SearchSettingsScreen(
             activeProviderHasBuiltInGrounding = place?.let { ProviderCapability.BUILT_IN_GROUNDING in it.capabilities } == true,
-            storedKey = app.braveKey(), groundingEnabled = groundingEnabled, onSaveKey = { app.setBraveKey(it) }, onSetEnabled = app::setGroundingEnabled,
+            storedKey = app.braveKey(), groundingEnabled = groundingEnabled, onSaveKey = { app.setBraveKey(it) }, onSetEnabled = app::setGroundingEnabled, onKeyAccepted = app::braveKeyAccepted,
             onCopySensitive = { Clipboard.copySensitive(hostContext, it) }, onBack = { route = Route.Settings })
         Route.Credits -> CreditsScreen(onBack = { route = Route.Settings })
         Route.PlacesHub -> PlacesKeysHubScreen(
@@ -1101,7 +1113,8 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
             // What this server last answered with first, the live list behind it (WhereSheetView+Actions.browseSheet).
             // There is no shipped catalogue to fall back to: a server that has never answered opens empty and fills.
             else ModelBrowserScreen(app.browseDoor(p), selectedModel = p.model,
-                onSelect = { m -> app.applyBrowseSelection(p, m); toChat() }, onCancel = { route = Route.Where },
+                // pushed from the where sheet (WhereSheetView.swift:350's .navigationDestination): back pops to it, no cancel (#17)
+                onSelect = { m -> app.applyBrowseSelection(p, m); toChat() }, onCancel = { route = Route.Where }, onBack = { route = Route.Where },
                 onCopyID = { Clipboard.copy(hostContext, it) },
                 initialQuery = ModelBrowserQuery(filters = r.showOnly + (if (r.imagesOnly) setOf(ModelBrowserQuery.Filter.VISION) else emptySet())),
                 carriedFilters = r.showOnly, developerMode = developerMode)
@@ -1197,7 +1210,7 @@ private fun Root(app: AppState, repo: ChatRepository, storeFailure: String? = nu
 }
 
 
-/** The store couldn't open, as data (AlertSpec): one "ok"; outside tap or back is "ok" (pm 2026-12-09, match iOS: IosAlert, was Material's). */
+/** The store couldn't open, as data (AlertSpec): one "ok"; outside tap or back is "ok" (pm 2026-12-09, match iOS: AlertFor, was Material's). */
 internal fun storeFailureAlert(storeFailure: String?, onOk: () -> Unit) = AlertSpec("couldn't open your conversations",
     "your chat history is still on this device — nothing was deleted — but this build couldn't open it, so it is running without history. error: ${storeFailure ?: "unknown"}",
     listOf("ok" to onOk), onDismiss = onOk)

@@ -2,7 +2,7 @@ package ai.teemoon.app
 
 // android-only: I3 (docs/USE_CASES.md). The notification permission is asked at the FIRST SEND, and "don't allow" is
 // respected — the turn still finishes. Its own class because its precondition comes from OUTSIDE: revoking a runtime
-// permission kills the app's process, and an instrumentation test runs inside it. tools/device_suite.sh revokes it
+// permission kills the app's process, and an instrumentation test runs inside it. tools/device.sh revokes it
 // before this class runs. Needs on-device weights (a phone); skips without them.
 
 import android.content.Intent
@@ -67,7 +67,7 @@ class NotificationPermissionJourneyTest {
     @Test fun denyingNotificationsStillFinishesTheTurn() {
         assumeTrue("no on-device weights here", File(ctx.filesDir, "LocalModels").walkTopDown().any { it.name.endsWith(".litertlm") })
         assumeTrue("an emulator's CPU decode is too slow for this journey", !Build.FINGERPRINT.contains("generic") && !Build.MODEL.contains("SDK"))
-        assumeTrue("revoke POST_NOTIFICATIONS from the host first (tools/device_suite.sh does)",
+        assumeTrue("revoke POST_NOTIFICATIONS from the host first (tools/device.sh does)",
             ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
         scenario = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

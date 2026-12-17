@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.2.0; noIDIsOwnFleetBeforeTheTierListIsSeen, recording marks it seen); teemoonTests/ProviderCatalogValidationTests.swift (iOS v1.2.0; todaysAttestedThirdPartyIdsAreNeverOwnFleetOffline)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.2.1; noIDIsOwnFleetBeforeTheTierListIsSeen, recording marks it seen); teemoonTests/ProviderCatalogValidationTests.swift (iOS v1.2.1; todaysAttestedThirdPartyIdsAreNeverOwnFleetOffline)
 package ai.teemoon.providers
 
 import org.junit.After

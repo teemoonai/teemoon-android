@@ -33,7 +33,7 @@ mode="${1:-verify}"; assets=app/src/androidTest/assets/goldens; remote=/sdcard/A
 adb shell rm -rf "$remote" >/dev/null 2>&1 || true
 # Baselines are per screen profile (goldens/<w>x<h>/): record on EACH device the journeys run on — the teemoon AVD
 # (1080x2400) and the Pixel 10 Pro (1080x2410) each keep their own set. GroundedTurnTest carries a golden too.
-# ONE CLASS PER GRADLE CALL, as tools/device_suite.sh does. A comma list in the runner argument ran only the first
+# ONE CLASS PER GRADLE CALL, as tools/device.sh does. A comma list in the runner argument ran only the first
 # class: GroundedTurnTest's golden was never verified from 2026-09-16 until 2026-09-22, and drifted 14% unseen.
 # Pin ANDROID_SERIAL when a phone is plugged in too — a connected run targets every attached device.
 classes=(ai.teemoon.app.UserJourneysTest ai.teemoon.app.GroundedTurnTest)

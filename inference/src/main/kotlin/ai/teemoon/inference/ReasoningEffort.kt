@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.2.0; ReasoningEffort, ReasoningControl)
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.2.1; ReasoningEffort, ReasoningControl)
 //
 // How long the SAME model on the SAME provider thinks. Never a model or
 // provider switch. Chat sends [FAST] (the maintainer, 2026-10-19, after pm's eval:

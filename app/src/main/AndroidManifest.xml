@@ -108,7 +108,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
             </intent-filter>
-            <!-- Share to teemoon (teemoon-ios docs/SHARE_IN.md (iOS, not yet public)): photos, text and a URL (text/plain) land in a new
+            <!-- Share to teemoon (iOS design notes (not published), share-in): photos, text and a URL (text/plain) land in a new
                  chat as a draft, never sent. Never */*: teemoon appears only where it can take what is shared. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

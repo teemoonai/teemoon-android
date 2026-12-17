@@ -1,4 +1,4 @@
-// ports: teemoonTests/PendingReplyPhaseTests.swift (iOS v1.2.0)
+// ports: teemoonTests/PendingReplyPhaseTests.swift (iOS v1.2.1)
 //
 // S32 (the maintainer 2026-11-07, seen on this Pixel): since S30 prepareTurn can hold a send up to 15 s, and the reply
 // placeholder read "thinking…" the whole time although nothing had been sent — the log showed the tap at 28.796, the

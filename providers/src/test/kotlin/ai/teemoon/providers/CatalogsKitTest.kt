@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0) + ConformanceVectorsFixtures.swift (iOS v1.2.0; nearTiers with listSeen, attested and claimsE2EE; listModelsBuildsCompletePickerRows, rowsAreCompleteNamedAndVendored,
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1) + ConformanceVectorsFixtures.swift (iOS v1.2.1; nearTiers with listSeen, attested and claimsE2EE; listModelsBuildsCompletePickerRows, rowsAreCompleteNamedAndVendored,
 //        rowsCarryNameVendorContextAndQuant, grokRowsGainThePriceAndContextTheSnapshotNeverHad, fireworksRowsGainTheContext…,
 //        fireworksRowsAreNamedInTheHouseStyle) — over the kit's `catalogs` class (kit 0.4.0): the rows the Android adapters build
 //        from the recorded responses must equal iOS's, field for field, at the pinned instant.

@@ -318,6 +318,10 @@ class UserJourneysTest {
         val prompt = s.systemPrompt; val width = s.appFontWidth; val theme = s.appTheme; val size = s.appFontSize; val design = s.appFontDesign
         try { return block() } finally { s.systemPrompt = prompt; s.appFontWidth = width; s.appTheme = theme; s.appFontSize = size; s.appFontDesign = design }
     }
+    /** What the where chip says: its content description ("model · place", WhereChip) and any text merged into it. */
+    private fun chipText(): String = compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().firstOrNull()?.config?.let { c ->
+        (c.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + c.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" | ")
+    }.orEmpty()
     private fun countOf(label: String) = compose.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().size
     /** The LAST match: under a sheet the chat's own "chats" button is still in the tree, ahead of the sheet's row. */
     private fun tapLast(label: String) { compose.waitUntil(20_000) { exists(label) }; tap(label, index = compose.onAllNodes(hasText(label, substring = true) or hasContentDescription(label)).fetchSemanticsNodes().size - 1) }
@@ -1123,9 +1127,11 @@ class UserJourneysTest {
         compose.waitUntil(10_000) { tagExists("trust.encryptedModelCTA") }
         assertTrue("a keyless near.ai setup should be offered the key form", exists("end-to-end encryption is available on near.ai"))
         compose.onAllNodesWithTag("trust.encryptedModelCTA")[0].let { runCatching { it.performScrollTo() }; it.performClick() }; Thread.sleep(600)
-        compose.waitUntil(10_000) { exists("save") && compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 3 }
+        compose.waitUntil(10_000) { tagExists("provider.save") && compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 3 }
         sheetField(0).performTextInput("uitest-near-key"); Thread.sleep(400)
-        tap("save")
+        // by tag: a sheet page's body precedes its pinned bar in the tree (SheetHeaderScaffold, 1f849b08), and with a key
+        // typed the edit form's footer "clears the key and keeps the setup — save to apply." was the first "save"
+        tapTag("provider.save")
         compose.waitUntil(15_000) { exists("switch to an end-to-end encrypted model on near.ai") }
         assertTrue("the sheet did not stay up under the form", exists("who can read this?"))
         assertFalse("the key form is still offered after a key was saved", exists("end-to-end encryption is available on near.ai"))
@@ -1162,6 +1168,13 @@ class UserJourneysTest {
         tap("paste the link here")
         compose.onNode(isFocused()).performTextInput(ref); Thread.sleep(400)
     }
+
+    /**
+     * The pull screen's download button, by tag. Not by its word: a sheet page's body precedes its pinned bar in the tree
+     * (SheetHeaderScaffold, 1f849b08), so the first "download" is the shortlist's "… · 4.7 gb download" caption, and the tap
+     * filled the field with that row's tag and started nothing (C8's two reds on the AVD, 2026-12-14).
+     */
+    private fun tapDownload() = tapTag("ollamaPull.download")
 
     /** The where sheet's home rows, opened fresh (the sheet refreshes the machine's state on appearance). */
     private fun openHome() { if (exists("ready now")) tap("close"); tapTag("chat.whereChip"); tap("home"); Thread.sleep(800) }
@@ -1215,7 +1228,7 @@ class UserJourneysTest {
         tap("add a model to")
         compose.waitUntil(10_000) { exists("download a model") }
         typeLink("tinyllama")
-        tap("download")
+        tapDownload()
         compose.waitUntil(30_000) { "tinyllama" in server.ollamaModels }
         compose.waitUntil(15_000) { exists("installed") || !exists("downloading") }
         assertTrue("the pulled model was not equipped", appState.providers.value.any { p -> p.equipped.any { it.contains("tinyllama") } })
@@ -1225,7 +1238,7 @@ class UserJourneysTest {
         tap("add a model to")
         compose.waitUntil(10_000) { exists("download a model") }
         typeLink("smollm")
-        tap("download")
+        tapDownload()
         if (exists("close")) tap("close")
         openHome()
         compose.waitUntil(90_000) { exists("download failed — tap to retry") }   // eight attempts with no progress, then it says so
@@ -1302,7 +1315,15 @@ class UserJourneysTest {
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_PRESETS to "nearai")
         tapTag("chat.whereChip"); compose.waitUntil(10_000) { exists(NEAR_AI_ROW) }; golden("switch.where-sheet"); tap(NEAR_AI_ROW)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() }
-        assertTrue("the chip does not name $NEAR_AI_ROW after picking it", compose.onAllNodes(hasText(NEAR_AI_ROW, substring = true)).fetchSemanticsNodes().isNotEmpty())
+        // The chip reads chipLabel since backlog #45 (36d7a818, iOS WhereProviderPresentation.chipLabel): near.ai's own
+        // display name for the model when a /models list is saved, the row's id-derived label only without one. So the
+        // chip is held to chipLabel of the place now selected, read off the chip itself — not to the row's words.
+        val picked = appState.providers.value.firstOrNull { it.id == appState.selectedId.value }
+        assertTrue("picking $NEAR_AI_ROW did not select near.ai: ${picked?.endpoint}", picked != null && picked.presetMatchKey == Provider.nearAI.presetMatchKey)
+        // read each frame: a list saved while the chip redraws moves its name, and the chip follows it
+        fun chipSays() = WhereProviderPresentation.chipLabel(picked!!, appState.catalogStore)
+        runCatching { compose.waitUntil(10_000) { chipText().contains(chipSays()) } }
+        assertTrue("the chip does not name ${chipSays()} after picking $NEAR_AI_ROW; it says: ${chipText()}", chipText().contains(chipSays()))
         assertNoIncidentSheet()   // near.ai is the place now; the seeded index has no incident
         tapTag("chat.whereChip"); tap("fake-model")
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() }
@@ -1632,7 +1653,7 @@ class UserJourneysTest {
         tap("add a model to")
         compose.waitUntil(10_000) { exists("download a model") }
         typeLink("slowmodel")
-        tap("download")
+        tapDownload()
         // the sheet leaves at the start (OllamaDownloadScreen.startPull); the where row carries the pull from there —
         // "downloading N%" beside its cancel, as on iOS
         if (!exists("ready now")) openHome()

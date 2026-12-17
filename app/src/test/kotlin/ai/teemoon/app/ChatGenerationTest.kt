@@ -1,6 +1,6 @@
-// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.2.0; WebSearchOfferLifetime, PendingSearchRetry, GroundingToolAttachment;
+// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.2.1; WebSearchOfferLifetime, PendingSearchRetry, GroundingToolAttachment;
 //        the tool-level suite is BraveWebSearchToolTest, the settings-screen suites ported with AddEditProviderModel/ProviderHealing);
-//        GroundingToolAttachment's on-device rows: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.2.0)
+//        GroundingToolAttachment's on-device rows: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.2.1)
 package ai.teemoon.app
 
 import ai.teemoon.inference.BraveWebSearchTool
@@ -52,16 +52,16 @@ class WebSearchOfferLifetimeTest {
 
 class PendingSearchRetryTest {
     @Test fun tappingSetItUpRecordsTheThreadAndTheQuestion() {
-        val llm = ChatGeneration(); llm.pendingSearchRetry = ChatGeneration.PendingSearchRetry("t", "u")
+        val llm = ChatGeneration(); llm.pendingSearchRetry = ChatGeneration.PendingSearchRetry("t", "u", "p", "m", "on-device")
         assertEquals("t", llm.pendingSearchRetry?.threadID); assertEquals("u", llm.pendingSearchRetry?.userMessageID)
     }
     @Test fun aGenerationResetDoesNotClearThePendingRetry() {
-        val llm = ChatGeneration(); llm.pendingSearchRetry = ChatGeneration.PendingSearchRetry("t", "u")
+        val llm = ChatGeneration(); llm.pendingSearchRetry = ChatGeneration.PendingSearchRetry("t", "u", "p", "m", "on-device")
         llm.beginTurn(0); llm.endTurn()
         assertNotNull(llm.pendingSearchRetry)
     }
     @Test fun itIsThreadScopedSoItCannotFireInAnotherChat() {
-        val llm = ChatGeneration(); llm.pendingSearchRetry = ChatGeneration.PendingSearchRetry("intended", "u")
+        val llm = ChatGeneration(); llm.pendingSearchRetry = ChatGeneration.PendingSearchRetry("intended", "u", "p", "m", "on-device")
         assertEquals("intended", llm.pendingSearchRetry?.threadID); assertFalse(llm.pendingSearchRetry?.threadID == "other")
     }
 }
@@ -80,7 +80,7 @@ class GroundingToolAttachmentTest {
         assertEquals(1, llm.makeGroundingTools(Provider.fireworks, "k", "t").size)
     }
     /**
-     * iOS GroundingToolAttachmentTests (iOS v1.2.0). Measured there on the iPhone 16 Pro: the full schema is ~400 prefill
+     * iOS GroundingToolAttachmentTests (iOS v1.2.1). Measured there on the iPhone 16 Pro: the full schema is ~400 prefill
      * tokens and put a new on-device chat's first token at 1.65 s against 0.30 s without it. Keyless it cannot search,
      * so only `query` is sent.
      */
@@ -131,6 +131,41 @@ class GroundingToolAttachmentTest {
         llm.beginTurn(1)
         old.onUnconfiguredSearch!!("the stopped turn's query")
         assertNull(llm.unconfiguredSearchQuery)
+    }
+
+    /**
+     * Backlog #15 (iOS fix/121-offline-brave-card 0df3d8d): offline Gemma drew the Brave key setup card under its answer.
+     * Keyless, the offer tool was attached with no network; the model called it and the card asked for a key it could
+     * not use. Offline + keyless attaches no offer tool, and a drop mid-turn raises no card.
+     */
+    @Test fun offlineKeylessOnDeviceRaisesNoCard() = kotlinx.coroutines.runBlocking {
+        val llm = ChatGeneration(); llm.isNetworkSatisfied = { false }
+        val tools = llm.makeGroundingTools(Provider.local(LocalModelCatalog.all.first()), null, "t")
+        tools.forEach { it.execute("""{"query":"weather in tokyo"}""") }
+        assertTrue(tools.isEmpty()); assertNull(llm.unconfiguredSearchQuery)
+    }
+    @Test fun offlineKeylessCloudAttachesNothing() {
+        val llm = ChatGeneration(); llm.isNetworkSatisfied = { false }
+        assertTrue(llm.makeGroundingTools(Provider.fireworks, null, "t").isEmpty())
+    }
+    @Test fun networkLostMidTurnRaisesNoCard() = kotlinx.coroutines.runBlocking {
+        var online = true
+        val llm = ChatGeneration(); llm.isNetworkSatisfied = { online }
+        val tool = llm.makeGroundingTools(Provider.local(LocalModelCatalog.all.first()), null, "t").first()
+        online = false
+        tool.execute("""{"query":"weather in tokyo"}""")
+        assertNull(llm.unconfiguredSearchQuery)
+    }
+    @Test fun onlineKeylessOnDeviceRaisesCard() = kotlinx.coroutines.runBlocking {
+        val llm = ChatGeneration(); llm.isNetworkSatisfied = { true }
+        val tool = llm.makeGroundingTools(Provider.local(LocalModelCatalog.all.first()), null, "t").first()
+        tool.execute("""{"query":"weather in tokyo"}""")
+        assertEquals("weather in tokyo", llm.unconfiguredSearchQuery)
+    }
+    @Test fun offlineWithKeyStillAttaches() {
+        val llm = ChatGeneration(); llm.isNetworkSatisfied = { false }
+        assertTrue(llm.makeGroundingTools(Provider.local(LocalModelCatalog.all.first()), "k", "t").first() is BraveWebSearchTool)
+        assertTrue(llm.makeGroundingTools(Provider.fireworks, "k", "t").first() is BraveWebSearchTool)
     }
 }
 

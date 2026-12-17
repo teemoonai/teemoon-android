@@ -1,7 +1,7 @@
-// ports: teemoonTests/IncidentExposureTests.swift, ApprovedWording112Tests.swift (iOS v1.2.0; the open-incident wording pinned and guarded; the entry points pick open vs dated)
-// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.2.0; IncidentExposureCopyTests: audit's condition 3, the string guard; the qualifier list, the
+// ports: teemoonTests/IncidentExposureTests.swift, ApprovedWording112Tests.swift (iOS v1.2.1; the open-incident wording pinned and guarded; the entry points pick open vs dated)
+// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.2.1; IncidentExposureCopyTests: audit's condition 3, the string guard; the qualifier list, the
 //        empty state's pin, rendered literals); before that
-// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.2.0; ApprovedWording112EnclaveTests.exposureCopy, datesComeFromTheIncidentWindow)
+// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.2.1; ApprovedWording112EnclaveTests.exposureCopy, datesComeFromTheIncidentWindow)
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals

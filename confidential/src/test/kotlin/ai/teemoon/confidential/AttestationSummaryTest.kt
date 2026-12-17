@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationSummaryTests.swift (iOS v1.2.0; AttestationSummaryTests + AttestationSummaryProvenanceTests)
+// ports: teemoonTests/AttestationSummaryTests.swift (iOS v1.2.1; AttestationSummaryTests + AttestationSummaryProvenanceTests)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AttestationFixtures.clone

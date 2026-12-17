@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.0)
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.0; presets matched by presetMatchKey; a probe's list is recorded)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.1)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.1; presets matched by presetMatchKey; a probe's list is recorded)
 //
 // State and policy for the add/edit provider screen: the probe, preset
 // switching, the soft-gated save, and server-side model delete. The Compose
@@ -104,6 +104,8 @@ class AddEditProviderModel(
     var keySaveError: String? = null
     /** Set when [saveChecked] saved a key it could not check (offline, a timeout, a 5xx): the screen says so once, then dismisses. */
     var keyUncheckedNotice: String? = null
+    /** The alert's title for [keyUncheckedNotice]: "key saved, not checked", or the 402 warning's own (#66). */
+    val keyNoticeTitle: String get() = if (keyUncheckedNotice == KeySaveCopy.NO_CREDIT) KeySaveCopy.NO_CREDIT_TITLE else KeySaveCopy.UNCHECKED_TITLE
     /** True while [saveChecked]'s key check is out: the save button waits. */
     var checkingKeyForSave = false
         /** Set when a confirmed server-side model delete fails: the confirmation promised "can't be undone", so a failure must say so. */
@@ -279,7 +281,10 @@ class AddEditProviderModel(
                 existingModels = fetchedModels, defaultModelRule = preset?.defaultModelRule, keyValidationEndpoint = preset?.keyValidationEndpoint)
             if (EndpointProbe.needsNetwork(request)) onAnimatedChange { conn = ConnState.Testing }
             val result = EndpointProbe.run(request, probeCatalog)
-            if (current()) onAnimatedChange { applyProbe(result) }
+            if (current()) {
+                fixedKeyConfirmed = if (fixedModelID != null && request.keyValidationEndpoint != null && result.outcome == EndpointProbe.Outcome.Connected) askedKey.trim() else null
+                onAnimatedChange { applyProbe(result) }
+            }
             // a key edit starts no probe of its own: a dropped answer must not leave "testing" spinning
             else if (run == probeRun && conn == ConnState.Testing) onAnimatedChange { conn = ConnState.Idle }
         } finally { if (current()) hasProbed = true }
@@ -402,8 +407,15 @@ class AddEditProviderModel(
         return if (trimmedModel == loadedModel) editingProvider?.modelCapabilities else null
     }
 
-    /** What one save-time check of the key said (1.1.2). Only REJECTED refuses the save. */
-    enum class SaveKeyCheck { ACCEPTED, REJECTED, UNCHECKED }
+    /** What one save-time check of the key said (1.1.2). Only REJECTED refuses the save; NO_CREDIT saves with a warning. */
+    enum class SaveKeyCheck { ACCEPTED, REJECTED, NO_CREDIT, UNCHECKED }
+
+    /**
+     * The key a user-initiated "test connection" just confirmed on a fixed-model preset (Brave Answers), or null. That test is
+     * the one authenticated check Brave has — a paid web search the user asked for — so save does not repeat it, and does not
+     * call the key "not checked" when this exact key passed it. Any other key (an edit since) gets the alert.
+     */
+    private var fixedKeyConfirmed: String? = null
 
     /**
      * [save] behind ONE check of the key against the provider's own list (1.1.2, the maintainer via pm 2026-11-26: "keys save unchecked"). A key
@@ -416,13 +428,20 @@ class AddEditProviderModel(
      * - OpenRouter: /auth/key, which its form's fetch already asks;
      * - near.ai: the authenticated attestation report for the setup's model, the gateway request the session makes before every
      *   sealed send ([nearAttestationReportURL]).
+     * A 402 (no credit) saves WITH a warning ([KeySaveCopy.NO_CREDIT]; #66, onboarding map + pm scope change 2026-12-14). It used
+     * to count as accepted silently — iOS's reading still — and the user met the 402 at the first send. Not a refusal: the key is
+     * real and the user may be about to add credit. But messages WILL fail until they do (OpenRouter's docs: a zero balance still
+     * allows free models, a negative one — the 402 — blocks everything), and the copy says so. Android-first; the iOS side is
+     * the coordinator's to file.
      * Probed with a fake bearer, 2026-11-26 (coordinator; no real key): near.ai /v1/models 200 with a bad key and 200 with none;
      * near.ai /v1/attestation/report?model=z-ai/glm-5.3-flash 401 with a bad key, 200 with none; Fireworks /inference/v1/models 401;
      * OpenRouter /auth/key 401; xAI /v1/models 400 with a bad key ("incorrect api key", read as UNAUTHORIZED), 401 with none;
      * NVIDIA /v1/models 200 with a bad key. So near.ai is checked on its report, never /models, and NVIDIA is NOT checked at all:
      * a /models check there passes every key and would claim a check that never happened. Do not add one.
-     * Skipped, saving as before: no key; NVIDIA (above); a fixed model with no list (Brave Answers — its only check is a paid
-     * search); a detected Ollama or LM Studio, whose lists carry no key.
+     * Skipped: no key; a detected Ollama or LM Studio, whose lists carry no key. Saved UNCHECKED, with the same "key saved, not
+     * checked" alert a network failure shows (#66 — they used to save silently and fail at the first send): NVIDIA (above) and a
+     * fixed model with no list (Brave Answers — its only check is a paid search, so save never makes one; a "test connection"
+     * the user ran on this same key counts, [fixedKeyConfirmed]). No chat completion is ever sent as a check: it is billable.
      * A key or endpoint edited while the check was out saves nothing on the stale answer.
      */
     suspend fun saveChecked(): Boolean {
@@ -430,7 +449,11 @@ class AddEditProviderModel(
         if (!isValid || missingRequiredKey) return save()
         val base = probeBaseURL ?: return save()
         val key = apiKey.trim()
-        if (key.isEmpty() || fixedModelID != null || localKind != LocalServerKind.UNKNOWN || hasNoKeyCheck) return save()
+        if (key.isEmpty() || localKind != LocalServerKind.UNKNOWN) return save()
+        if (fixedModelID != null || hasNoKeyCheck) {
+            if (!(fixedModelID != null && fixedKeyConfirmed == key)) keyUncheckedNotice = KeySaveCopy.UNCHECKED
+            return save().also { if (!it) keyUncheckedNotice = null }
+        }
         val askedKey = apiKey; val before = conn
         checkingKeyForSave = true
         onAnimatedChange { conn = ConnState.Testing }
@@ -446,6 +469,7 @@ class AddEditProviderModel(
                 }
                 return false
             }
+            SaveKeyCheck.NO_CREDIT -> { conn = ConnState.Failed(EndpointModelCatalog.FailureKind.PAYMENT_REQUIRED); keyUncheckedNotice = KeySaveCopy.NO_CREDIT }
             SaveKeyCheck.UNCHECKED -> { conn = before; keyUncheckedNotice = KeySaveCopy.UNCHECKED }
             SaveKeyCheck.ACCEPTED -> conn = ConnState.Connected
         }
@@ -464,20 +488,22 @@ class AddEditProviderModel(
                 when (probeCatalog.checkAttestation(nearAttestationReportURL(base, model.trim()), mapOf("Authorization" to "Bearer $key"))) {
                     in 200..299 -> SaveKeyCheck.ACCEPTED
                     401, 403 -> SaveKeyCheck.REJECTED
+                    402 -> SaveKeyCheck.NO_CREDIT
                     else -> SaveKeyCheck.UNCHECKED
                 }
             else if (preset?.keyValidationEndpoint == ProviderKeyValidator.Endpoint.OPEN_ROUTER)
                 when (probeCatalog.validateKey(key, ProviderKeyValidator.Endpoint.OPEN_ROUTER)) {
                     ProviderKeyValidator.ValidationResult.UNAUTHORIZED -> SaveKeyCheck.REJECTED
-                    // a real key on an account with no credit is a real key: the 402 is the send's to explain
-                    ProviderKeyValidator.ValidationResult.SUCCESS, ProviderKeyValidator.ValidationResult.PAYMENT_REQUIRED -> SaveKeyCheck.ACCEPTED
+                    ProviderKeyValidator.ValidationResult.SUCCESS -> SaveKeyCheck.ACCEPTED
+                    // #66: no credit saves with a warning, rather than silently saving a setup that 402s at the first send
+                    ProviderKeyValidator.ValidationResult.PAYMENT_REQUIRED -> SaveKeyCheck.NO_CREDIT
                     ProviderKeyValidator.ValidationResult.RATE_LIMITED, ProviderKeyValidator.ValidationResult.OTHER_FAILURE -> SaveKeyCheck.UNCHECKED
                 }
             else when (val r = probeCatalog.checkModels(base, key, authHeaderName.trim().ifEmpty { null })) {
                 is EndpointModelCatalog.ProbeResult.Connected -> SaveKeyCheck.ACCEPTED
                 is EndpointModelCatalog.ProbeResult.Failed -> when (r.kind) {
                     EndpointModelCatalog.FailureKind.UNAUTHORIZED -> SaveKeyCheck.REJECTED
-                    EndpointModelCatalog.FailureKind.PAYMENT_REQUIRED -> SaveKeyCheck.ACCEPTED
+                    EndpointModelCatalog.FailureKind.PAYMENT_REQUIRED -> SaveKeyCheck.NO_CREDIT
                     else -> SaveKeyCheck.UNCHECKED
                 }
             }
@@ -524,6 +550,11 @@ class AddEditProviderModel(
         const val UNCHECKED_TITLE = "key saved, not checked"
         // approved: the maintainer 2026-11-26, typed in android ("Go"); same text as iOS
         const val UNCHECKED = "teemoon couldn't check this key with the provider, so it was saved as typed. if a message fails, check the key here."
+        // Final wording (#66, the maintainer 2026-12-16; iOS): change only with his go. The alert's title after a 402 at save; the key WAS saved.
+        const val NO_CREDIT_TITLE = "key saved, no credit"
+        // Final wording (#66, the maintainer 2026-12-16; iOS): change only with his go. No hedge: OpenRouter's docs say a zero balance still allows free
+        // models (50 a day) and a negative one blocks everything, so a 402 means messages will fail.
+        const val NO_CREDIT = "this account is out of credit, so messages will fail until you add credit with the provider."
     }
 
     companion object {

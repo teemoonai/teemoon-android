@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -112,16 +113,19 @@ class ModelCardSheetTest {
         // 4. the grabber
         rule.onNodeWithTag("sheet.grabber", useUnmergedTree = true).assertExists("the model card shows the sheet's grabber, as iOS's")
 
-        // 5. the header: the back control 16dp in from the sheet's side; the name a Form inset under the bar, not flush
+        // 5. the header: the back disc concentric with the sheet's corner (backlog #63, pm 2026-12-14: SheetButtons, the corner
+        // less 22 from the side and the top; it was iOS's 16 from the side, frame 16,78); the name a Form inset under the bar
         val back = rule.onNodeWithContentDescription("back").fetchSemanticsNode().boundsInRoot   // the round chevron button
-        assertEquals("the back button's leading edge is 16dp from the sheet's (iOS frame 16,78)", 16f, (back.left - left) / d, 1f)
+        val inset = SheetButtons.inset((r / d).dp).value
+        assertEquals("the back disc's leading edge is the corner (${r / d} dp) less 22 in from the sheet's side", inset, (back.left - left) / d, 1.5f)
+        assertEquals("and the same under the sheet's top", inset, (back.top - top) / d, 1.5f)
         val name = rule.onNodeWithText("gemini 4 hydrogen").fetchSemanticsNode().boundsInRoot
         assertTrue("a gap between the header and the model's name (${(name.top - back.bottom) / d} dp)", (name.top - back.bottom) / d >= 24f)
     }
 
     /**
      * The card's three remaining differences from iOS (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74
-     * (iOS v1.2.0) and the stills under private notes), in slow sloth dark, where the theme's
+     * (iOS v1.2.1) and the stills under private notes), in slow sloth dark, where the theme's
      * title colour is its accent and its dotted ground would show through a card that drew none:
      * 1. back is iOS's round chevron button — 44dp, no text, TalkBack "back" — not the "back" text pill;
      * 2. the "model" title is the text colour, not the theme's accent title;

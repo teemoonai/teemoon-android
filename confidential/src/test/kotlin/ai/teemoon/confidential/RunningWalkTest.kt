@@ -1,9 +1,9 @@
-// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.2.0; the (c) walk and liveness tests: theRunningPairsAreAuditsUnderTheWholeFileRule,
+// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.2.1; the (c) walk and liveness tests: theRunningPairsAreAuditsUnderTheWholeFileRule,
 //        theCapNeverChangesWhichPairsAreListed, aWholeFileUpRetiresServicesItsRevisionDropped, aNewerEntryDecidesBeforeAnOlderWholeFile,
 //        aWholeFileDownTakesTheFile, anUnreadableWholeFileStillSupersedesItsFile, onlyTheNewestWholeFileOfEachFileIsFetched,
 //        aDownIsHashCheckedAgainstAnUpOfTheSameRevision)
 //        and (rule 3: anyUpRetiresServicesItsRevisionLacks, everyUpRevisionIsFetchedOnce),
-//        (iOS v1.2.0; aMiddleRevisionThatDroppedAServiceRetiresIt), (per-service liveness:
+//        (iOS v1.2.1; aMiddleRevisionThatDroppedAServiceRetiresIt), (per-service liveness:
 //        livenessIsAuditsPerService, livenessMutations, aNameTheLaterFileAlsoDefinesIsNotAnOrphanAndDownsNeverCount,
 //        theAnsweringProxyRefutesAnEviction)
 //

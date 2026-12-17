@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.2.0; incidentWarning, incidentKnownImages)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.2.1; incidentWarning, incidentKnownImages)
 //
 // An extension in its own file, as iOS has it in +Verdict: SendGateTimeoutTest.theGateNeverReadsTheAuditsIndex (iOS's tripwire, "the audits
 // can't block a send") keeps ConfidentialSession.kt itself free of the audits index.

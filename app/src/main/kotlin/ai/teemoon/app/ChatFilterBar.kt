@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatFilter.swift (iOS v1.2.0; ChatFilterBar.link, emptyResult); teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.0; ChatFilterQualifier: the link, the result block; iOS merge 4631e8f7)
+// ports: teemoon/Chat/ChatFilter.swift (iOS v1.2.1; ChatFilterBar.link, emptyResult); teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.1; ChatFilterQualifier: the link, the result block; iOS merge 4631e8f7)
 // android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in pm; the variants at
 // private notes): iOS ports this file and ChatFilterBarTest from the commit that adds it.
 package ai.teemoon.app
@@ -75,7 +75,7 @@ data class ChatFilterBar(val filters: List<ChatFilter>, val activeId: String?) {
     val buttonTinted: Boolean = active != null
     val token: ChatFilter? get() = active
     val qualifier: String? get() = active?.qualifier
-    /** Ends the qualifier, at any count (iOS ChatFilterBar.link (iOS v1.2.0)); none without a qualifier. */
+    /** Ends the qualifier, at any count (iOS ChatFilterBar.link (iOS v1.2.1)); none without a qualifier. */
     val link: ai.teemoon.chat.Link? get() = if (active?.qualifier == null) null else active.link
     /** The active filter keeps none of [threads]: its qualifier and link are the result, never "no results" (iOS emptyResult). */
     fun emptyResult(threads: List<ai.teemoon.chat.ThreadEntity>): Boolean = active?.qualifier != null && ChatFilters.apply(threads, active).isEmpty()
@@ -113,7 +113,7 @@ fun ChatFilterButton(tinted: Boolean, onClick: () -> Unit, modifier: Modifier = 
     val l = ChatFilterLayout
     val ink = if (tinted) TeemoonColors.tint else chromeTint()
     val fill = if (tinted) TeemoonColors.tintFill.copy(alpha = 0.18f) else chromeBackground()
-    Box(modifier.size(l.BUTTON).let { if (drawnShape().flat && !tinted) it else it.floatingSurface(CircleShape, fill) }
+    Box(modifier.size(l.BUTTON).floatingSurface(CircleShape, fill)
         .clickable(onClick = onClick).semantics { contentDescription = ChatFilterCopy.BUTTON; role = Role.Button; selected = tinted }
         .testTag("threads.filterButton"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(l.GLYPH)) {
@@ -136,7 +136,7 @@ fun ChatFilterMenuRows(items: List<ChatFilterBar.MenuItem>, onSelect: (String?) 
             // the label takes the row's room: the menu is as wide as its widest row, so it wraps only past the screen, never truncates
             Text(it.label, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.label, modifier = Modifier.weight(1f))
             it.count?.let { n -> Text("$n", style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) }
-            if (it.warn) TriangleGlyph(TeemoonColors.orange, 14.dp)
+            if (it.warn) TriangleGlyph(TeemoonColors.warningMark, 14.dp)
         }
     }
 }
@@ -161,7 +161,7 @@ fun ChatFilterToken(filter: ChatFilter, onClear: () -> Unit, modifier: Modifier 
         .clickable(onClickLabel = ChatFilterCopy.CLEAR, role = Role.Button, onClick = onClear)
         .heightIn(min = l.TOKEN_HEIGHT).padding(start = 10.dp, end = 8.dp, top = 3.dp, bottom = 3.dp).testTag("threads.filterToken"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (filter.warn) TriangleGlyph(TeemoonColors.orange, 11.dp)
+        if (filter.warn) TriangleGlyph(TeemoonColors.warningMark, 11.dp)
         // wraps rather than cuts at the largest text (the sweep's clipped check); two lines is the most a 3/4-wide token needs
         Text(filter.label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium), color = TeemoonColors.label, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false))

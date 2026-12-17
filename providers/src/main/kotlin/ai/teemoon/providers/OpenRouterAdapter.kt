@@ -1,7 +1,7 @@
-// ports: teemoon/Providers/Adapters/OpenRouterAdapter.swift (iOS v1.2.0; the catalogue: handles,
+// ports: teemoon/Providers/Adapters/OpenRouterAdapter.swift (iOS v1.2.1; the catalogue: handles,
 //        listModels, buildModels, row, priceLabel, perMillion, features, extraCosts, productName
 //        and the wire contract), and the model-card `offers` half (offersURL, listOffers, buildOffers, zdrKey,
-//        zeroDataRetentionOffers, OffersResponse) (iOS v1.2.0).
+//        zeroDataRetentionOffers, OffersResponse) (iOS v1.2.1).
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName

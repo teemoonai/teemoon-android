@@ -1,4 +1,4 @@
-// ports: teemoonTests/UnknownTierStateTests.swift (iOS v1.2.0; everyVerdictVerifiedButTheTierUnknownReadsVerifying)
+// ports: teemoonTests/UnknownTierStateTests.swift (iOS v1.2.1; everyVerdictVerifiedButTheTierUnknownReadsVerifying)
 //
 // With the near.ai tier still unknown, a session whose every verdict verified must not read OK: the chip would say
 // "end-to-end encrypted" while the tier could still resolve to third-party (and the send go out plain). It reads

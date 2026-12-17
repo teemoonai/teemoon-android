@@ -59,7 +59,7 @@ class TierDeadlineTest {
         assertEquals("past the deadline: a verdict", AttestationState.DEGRADED, s.attestationState)
         assertFalse("the soft one: the send asks, it is not blocked", s.degradeIsHardFailure)
         assertFalse("the tier no longer holds the send as a verdict still running", s.verdictsPending)
-        // iOS VerdictDeadlineTests (iOS v1.2.0): out of the pending ask, and the send asks through the soft degrade
+        // iOS VerdictDeadlineTests (iOS v1.2.1): out of the pending ask, and the send asks through the soft degrade
         assertEquals(null, s.pendingKind)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         assertEquals(ConfidentialSession.TIER_REASON, s.e2eeDegradedReason)

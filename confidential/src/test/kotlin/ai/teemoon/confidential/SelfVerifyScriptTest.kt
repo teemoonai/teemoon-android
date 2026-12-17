@@ -1,4 +1,4 @@
-// ports: teemoonTests/SelfVerifyScriptTests.swift (iOS v1.2.0; + the FALLBACK_REPOS pin)
+// ports: teemoonTests/SelfVerifyScriptTests.swift (iOS v1.2.1; + the FALLBACK_REPOS pin)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider

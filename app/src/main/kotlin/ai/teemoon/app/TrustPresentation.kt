@@ -1,16 +1,20 @@
-// ports: teemoon/Confidential/TrustHero.swift, teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; one hero severity, read by the trust page and the title lock; unchecked provenance demotes it)
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.0; the summary takes deadlinePassed = session.tierGaveUp)
-// ports: teemoon/Views/Chat/ChatView.swift, E2EETitleBlock.swift, TrustLadderView.swift (iOS v1.2.0; 1.1.2: no unpublishedButSealed, no provenance ask inputs)
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; 1.1.1 audit A8: the ask is built with session.enclaveListFailedAsks)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A9: the LEAKS-demotion comment shrinks)
-// ports: teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.2.0; 1.1.1 audit A9: the no-encryption row)
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.0; summary / verdict / modelName / quant / isPaused derivations),
-//        teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; heroColor, metaLine), (modelNodeAudit), (modelNodeAudit over the listed enclaves, 1.1.1 audit A5),
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; ModelNodeAudit.rollup, listedState, worst),
-//        teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.2.0; the three not-attestable screens' copy),
-//        teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.0; the chip: TrustVerdict.chipMode + chipCaption),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; e2eeAlertTitle; the message and buttons are SendChoices.kt (iOS v1.2.0)),
-//        teemoon/Views/PlatformChrome.swift (iOS v1.2.0; DeviceNoun)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; iOS: comment only here, listedState's off-path page; the rule is ModelNodeAuditPath.onPath's)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; backlog #10 part 2: the verdict is remembered as passing when it is ok; LastPassingRule.isOk)
+// ports: teemoon/Confidential/TrustHero.swift, teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; one hero severity, read by the trust page and the title lock; unchecked provenance demotes it)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.1; the summary takes deadlinePassed = session.tierGaveUp)
+// ports: teemoon/Views/Chat/ChatView.swift, E2EETitleBlock.swift, TrustLadderView.swift (iOS v1.2.1; 1.1.2: no unpublishedButSealed, no provenance ask inputs)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; backlog #11: e2eeAsk passes session.readNodeUnreachedAsks to E2EEAsk.make)
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; 1.1.1 audit A8: the ask is built with session.enclaveListFailedAsks)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; 1.1.1 audit A9: the LEAKS-demotion comment shrinks)
+// ports: teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.2.1; 1.1.1 audit A9: the no-encryption row)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.1; summary / verdict / modelName / quant / isPaused derivations),
+//        teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; heroColor, metaLine), (modelNodeAudit), (modelNodeAudit over the listed enclaves, 1.1.1 audit A5),
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; ModelNodeAudit.rollup, listedState, worst), (rollup: a path not traced yet makes a path-scoped page a gap),
+//        teemoon/Confidential/TrustVerdict.swift, TrustHero.swift (iOS v1.2.1; 1.2.1 audit FIX 2: ModelNodeAudit.state / listedState / rollup take a PathTrace and the host; only .pending makes the gap),
+//        teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.2.1; the three not-attestable screens' copy),
+//        teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; the chip: TrustVerdict.chipMode + chipCaption),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; e2eeAlertTitle; the message and buttons are SendChoices.kt (iOS v1.2.1)),
+//        teemoon/Views/PlatformChrome.swift (iOS v1.2.1; DeviceNoun)
 //
 // SendPrep / prepareSend used to be duplicated here as well as in
 // chat/SendPrep.kt. The app called THIS copy, so chat's — the mapped one, the
@@ -134,8 +138,8 @@ data class TrustSnapshot(
     val incidents: List<ai.teemoon.confidential.IncidentNotice.Notice> = emptyList(),
     /** The one-time sheet to show over this chat ([IncidentSheetRule.sheet]): the everyday incident this device hasn't seen, or none. */
     val incidentSheet: ai.teemoon.confidential.IncidentNotice.Notice? = null,
-    /** The chat title's lock in orange for the incident ([IncidentSheetRule.lockOrange]): until its sheet is seen, and while it is open. */
-    val incidentLockOrange: Boolean = false,
+    // No incidentLockOrange (backlog #8, the maintainer 2026-12-12 via pm: "the hack notice is informational and shouldn't change to orange. the
+    // attestation lock and the title lock should have same color"): the incident tints neither the title lock nor the hero, nor hides the stamp.
 ) {
     /** The incident the everyday screen warns about: the strongest everyday one, or none. */
     val everydayIncident: ai.teemoon.confidential.IncidentNotice.Notice? get() = incidents.firstOrNull { it.everyday }
@@ -243,7 +247,6 @@ val RESIDUAL_TRUST: List<String> = listOf(
     "you trust that near.ai’s open-source code is benign — it’s public, so anyone can read it.",
     "you trust Intel’s and NVIDIA’s hardware roots and their attestation services.",
 )
-const val CLOUD_VERIFIER_URL = "https://github.com/nearai/nearai-cloud-verifier"
 
 /**
  * The plain-language primer, reached from a banner above the verification run.
@@ -320,14 +323,6 @@ object A11yLabels {
     const val COPY_MODEL_ID = "copy model id"
 }
 
-/** The banner that opens [GlossaryEntry.primer]. Two lines: the question a first-time reader is actually asking, then what they get. */
-object PrimerBanner {
-    const val TITLE = "new to this? how teemoon proves your privacy"
-    const val SUBTITLE = "a plain-language walkthrough"
-    /** The glossary sheet's one link out, to the vendor's documentation. */
-    const val LEARN_MORE = "learn more"
-}
-
 /** [incidentSeen]: whether this device has seen an incident's one-time sheet ([IncidentSheetSeen.isSeen]); unseen by default. */
 fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: Boolean = false, audit: AuditIndex? = null,
                   incidentSeen: (ai.teemoon.confidential.IncidentNotice.Notice) -> Boolean = { false },
@@ -363,10 +358,9 @@ fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: B
     val chip = TrustChipModel.from(chipMode, chipState, softButSealed = !session.degradeIsHardFailure && session.softButSealed)
     // A LEAKS review or unchecked code demotes green to orange, never red (the seal still passes); `incomplete` doesn't.
     // Computed once (iOS TrustHero.severity, b7eb3816): the trust page's hero AND the title lock (TitleLockTint) read this value.
-    val heroTone = heroTone(summary.headerSeverity, auditState, provenanceUnchecked = summary.provenanceState == ai.teemoon.confidential.StepState.UNCHECKED,
-        // the incident counts while it is OPEN or its sheet is unseen on this device; a CLOSED incident, once seen, leaves the hero (and the title
-        // lock) green — the card stays for the everyday period (the maintainer 2026-12-09 in pm: "Yes, green after the notice is read")
-        incidentEveryday = IncidentSheetRule.lockOrange(incidents, incidentSeen))
+    // A near.ai incident is not an input: it is informational (backlog #8, the maintainer 2026-12-12; it was orange while open or unseen since
+    // 2026-12-09). Its own surfaces — the one-time sheet, the trust card, the expert row, the capsule, the divider — carry it.
+    val heroTone = heroTone(summary.headerSeverity, auditState, provenanceUnchecked = summary.provenanceState == ai.teemoon.confidential.StepState.UNCHECKED)
     // Under "sending paused" a "checked just now" stamp (1.2.0; it said "verified" in every state) contradicts the verdict — the record was fetched, but verification did not pass.
     val metaLine = TrustChain.metaLine(state, isPaused, summary.timestampText(), session.attestation)
     val expertNodes = TrustChain.expert(session.attestation, state, summary, session.modelArtifact, modelName, sealedVersion = session.lastSealedE2EEVersion)
@@ -380,32 +374,35 @@ fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: B
     // Rule 7 (1.2.0, iOS): then the no-gateway-evidence question, when it is the only reason the send asks.
     val ask = session.tierDowngradeAsk?.let(E2EEAsk::tierDowngrade) ?: session.gatewayUncheckedAsk?.let(E2EEAsk::gatewayUnchecked) ?: E2EEAsk.make(hardFailure = hard, pendingAsk = null,
         softButSealed = session.softButSealed, cause = session.e2eeDegradedReason, tierGaveUp = session.tierGaveUp,
-        enclaveListFailed = session.enclaveListFailedAsks, keyRejected = session.keyRejectedAsks)
+        enclaveListFailed = session.enclaveListFailedAsks, keyRejected = session.keyRejectedAsks, readNodeUnreached = session.readNodeUnreachedAsks)
     val alertTitle = ask.title
     val sendChoices = ask.choices
     val alertMessage = ask.message
     val bypassLabel = sendChoices.firstOrNull { it is E2EESendChoice.SendAnyway }?.label
     val expert = if (state == AttestationState.NONE) ExpertSections() else ExpertSections.make(session, summary, modelName, providerName, audit ?: AuditIndex.shared)
+    val chainHalted = verdict.sendPolicy == TrustSendPolicy.BLOCK || session.recordStaleUnconfirmed
+    // the re-verify card's last passing record (iOS ConfidentialSession.trustVerdict → rememberIfPassing, 684ef588): written once per
+    // record when every check passed; it reads this verdict and changes nothing in it or in the gate
+    session.rememberIfPassing(ai.teemoon.confidential.LastPassingRule.isOk(verdict, chainHalted, summary.everyCheckPassed), provider)
     return TrustSnapshot(state, summary, verdict, chip, isPaused, modelName, providerName, heroTone, metaLine, none, alertTitle, alertMessage, bypassLabel, session.e2eeDegradedReason, sendChoices,
         proof = if (state == AttestationState.NONE) emptyList() else summary.verificationRun, expertNodes = expertNodes,
         reportText = summary.shareText(session.e2eeMessageCount, session.verifiedResponseCount, session.mismatchedResponseCount, session.gatewayTrustResponseCount),
         selfVerifyScript = summary.selfVerifyScript,
         expert = expert,
         composerPolicy = session.sendPolicyAfterConfirmations,
-        chainHalted = verdict.sendPolicy == TrustSendPolicy.BLOCK || session.recordStaleUnconfirmed,
+        chainHalted = chainHalted,
         askIsTierDowngrade = session.tierDowngradeAsk != null,
         incidents = incidents,
-        incidentSheet = IncidentSheetRule.sheet(incidents, incidentSeen),
-        incidentLockOrange = IncidentSheetRule.lockOrange(incidents, incidentSeen))
+        incidentSheet = IncidentSheetRule.sheet(incidents, incidentSeen))
 }
 
 /**
- * The hero shield's tint (iOS TrustVerdict.heroSeverity (iOS v1.2.0)). A review that warns (LEAKS or COMPROMISABLE, TrustVerdict.reviewWarns; coordinator 2026-11-26),
- * unchecked code (the provenance step UNCHECKED), or an incident in its everyday period (an open one always is), demotes green to orange, never red: the seal
- * still passes and the title keeps the key sentence (3A). The title lock is this colour when verified (TitleLockTint), so it is never greener than the hero.
+ * The hero shield's tint (iOS TrustVerdict.heroSeverity (iOS v1.2.1)). A review that warns (LEAKS or COMPROMISABLE, TrustVerdict.reviewWarns; coordinator 2026-11-26),
+ * or unchecked code (the provenance step UNCHECKED) demotes green to orange, never red: the seal still passes and the title keeps the key sentence (3A).
+ * A near.ai incident does not (backlog #8, the maintainer 2026-12-12: the notice is informational). The title lock is this colour when verified (TitleLockTint), so it is never greener than the hero.
  */
-fun heroTone(severity: AttestationSummary.HeaderSeverity, auditState: EverydayAuditState?, provenanceUnchecked: Boolean = false, incidentEveryday: Boolean): TrustTone {
-    if (severity == AttestationSummary.HeaderSeverity.OK && (TrustVerdict.reviewWarns(auditState) || provenanceUnchecked || incidentEveryday)) return TrustTone.ADVISORY
+fun heroTone(severity: AttestationSummary.HeaderSeverity, auditState: EverydayAuditState?, provenanceUnchecked: Boolean = false): TrustTone {
+    if (severity == AttestationSummary.HeaderSeverity.OK && (TrustVerdict.reviewWarns(auditState) || provenanceUnchecked)) return TrustTone.ADVISORY
     return when (severity) {
         AttestationSummary.HeaderSeverity.OK -> TrustTone.OK
         AttestationSummary.HeaderSeverity.ADVISORY -> TrustTone.ADVISORY
@@ -440,64 +437,85 @@ fun modelNodeAudit(session: ConfidentialSession, audit: AuditIndex?): ModelNodeA
     val group = EnclaveGrouping(session.attestation, session.imageProvenance, session.modelLayerManifest, session.modelLayerVerification, audit)
         .groups().firstOrNull { it.primary } ?: return none
     // the pages that judge THIS chat: its path's revisions and images, a sibling's recipe leak dropped (iOS)
+    // runningSources: what the log names as up even when it isn't bound (iOS TrustHero.modelNodeAudit (iOS v1.2.1), `trustScope.running`, which an
+    // unbound log still fills), so an untraceable path counts every running revision's page (audit of record M1)
     val scope = session.nearScope
-    return modelNodeAuditOver(group, hasAttestation = true, chatPath = scope?.chatPath,
-        runningSources = scope?.runningServices?.mapNotNull(ai.teemoon.confidential.ChatPath::sourceOf).orEmpty(), composeManager = scope?.composeManager,
-        listed = session.attestation?.modelCandidates, listFailed = session.attestation?.modelCandidatesListFailed == true, listedScopes = session.listedNearScopes, audit = audit)
+    return modelNodeAuditOver(group, hasAttestation = true, trace = session.chatPathTrace,
+        runningSources = scope?.runningSources.orEmpty(), composeManager = scope?.composeManager,
+        listed = session.attestation?.modelCandidates, listFailed = session.attestation?.modelCandidatesListFailed == true, listedScopes = session.listedNearScopes,
+        host = session.attestation?.gpuNodeHost, walking = session.chatPathWalking, audit = audit)
 }
 
-/** iOS ModelNodeAudit.state: the rollup over the model enclave [group], and the listed enclaves too (A5). Pure, so the rows can be tested on fixtures. */
+/**
+ * iOS ModelNodeAudit.state: the rollup over the model enclave [group], and the listed enclaves too (A5). Pure, so the rows can be tested on fixtures.
+ * [trace]: the read enclave's chat-path trace. [host]: the record's GPU-node host, which every listed scope's walk starts from too; [walking]: the
+ * session's fetches that could still trace a listed scope's path are in flight (android-only, audit F2: NearTrustScope.pathTrace).
+ */
 internal fun modelNodeAuditOver(
-    group: EnclaveGroup?, hasAttestation: Boolean, chatPath: ai.teemoon.confidential.ChatPath.Result?, runningSources: List<ai.teemoon.confidential.DeployLog.Source>,
+    group: EnclaveGroup?, hasAttestation: Boolean, trace: ai.teemoon.confidential.PathTrace, runningSources: List<ai.teemoon.confidential.DeployLog.Source>,
     composeManager: ai.teemoon.confidential.ComposeManagerSeat?, listed: ai.teemoon.confidential.ModelCandidates.Listed? = null, listFailed: Boolean = false,
-    listedScopes: List<ai.teemoon.confidential.NearTrustScope>? = null, audit: AuditIndex,
+    listedScopes: List<ai.teemoon.confidential.NearTrustScope>? = null, host: String?, walking: Boolean, audit: AuditIndex,
 ): ModelNodeAudit {
     val none = ModelNodeAudit(null, null)
     if (!hasAttestation || group == null) return none
     val relevant = group.images.filter { it.plaintextRole != null || it.kind == ImageEntry.Kind.LOCAL || it.kind == ImageEntry.Kind.GUEST_OS }
     if (relevant.isEmpty()) return none
     val all = mutableListOf(nodeAuditRollup(relevant.mapNotNull { it.auditURL } + listOfNotNull(group.configAuditURL, group.recipe?.auditURL),
-        covered = relevant.all(::coversForEveryday), chatPath = chatPath, runningSources = runningSources, wholeHost = false, composeManager = composeManager, audit = audit))
+        covered = relevant.all(::coversForEveryday), trace = trace, runningSources = runningSources, wholeHost = false, composeManager = composeManager, audit = audit))
     // A list that failed names no holder; a scope not in yet is not a review.
     if (listFailed) all += ModelNodeAudit(EverydayAuditState.INCOMPLETE, null)
     val enclaves = listed?.enclaves.orEmpty()
     if (enclaves.isNotEmpty()) {
         val scopes = listedScopes?.takeIf { it.size == enclaves.size }
-        for ((i, enclave) in enclaves.withIndex()) all += listedAuditState(enclave, scopes?.get(i), audit)
+        for ((i, enclave) in enclaves.withIndex()) all += listedAuditState(enclave, scopes?.get(i), host, walking, audit)
     }
     return worstAudit(all)
 }
 
 /** The read enclave's computation, on one enclave's pages (iOS ModelNodeAudit.rollup, extracted in A5 so each listed enclave runs the same code). */
-private fun nodeAuditRollup(
-    base: List<String>, covered: Boolean, chatPath: ai.teemoon.confidential.ChatPath.Result?, runningSources: List<ai.teemoon.confidential.DeployLog.Source>,
+internal fun nodeAuditRollup(
+    base: List<String>, covered: Boolean, trace: ai.teemoon.confidential.PathTrace, runningSources: List<ai.teemoon.confidential.DeployLog.Source>,
     wholeHost: Boolean, composeManager: ai.teemoon.confidential.ComposeManagerSeat?, audit: AuditIndex,
 ): ModelNodeAudit {
-    val urls = ai.teemoon.confidential.ModelNodeAuditPath.onPath(base, chatPath, runningSources, audit, wholeHost)
+    val chatPath = trace.path
+    // Untraceable is judged as ambiguous (kit sendgate 0.9.7 lockScopeRule): every running revision's page counts, so a page anywhere on the
+    // node colours. Pending adds none: this attempt's walk will say which pages are this chat's.
+    val walked = if (trace == ai.teemoon.confidential.PathTrace.Untraceable) ai.teemoon.confidential.ChatPath.Result.Ambiguous("untraceable") else chatPath
+    val urls = ai.teemoon.confidential.ModelNodeAuditPath.onPath(base, walked, runningSources, audit, wholeHost)
     // A week-old index is no index for the everyday claim; the expert stamp still shows its age (trust-audit-claim).
     if (!audit.isFreshForEveryday) return ModelNodeAudit(EverydayAuditState.INCOMPLETE, null)
     // a page with no class, or one this build doesn't know, stays in as a gap (null) — it used to be dropped
-    val classes = urls.map { audit.verdictClass(it) }
+    // A path not traced yet (Pending: near.ai's checks still running) is no ambiguous path: a page whose reach depends on the path is a gap
+    // (grey), not a finding, so a sibling service's recipe leak can't turn the lock orange before any trace ran. A page that doesn't
+    // depend on the path still counts (iOS).
+    // Only Pending makes that gap. A path this record can never be traced from (Untraceable: unbound log, no actions, no host, a listed enclave
+    // with no report, a fetch that failed) counts the finding like an ambiguous one, never green: before, every null read as pending, and a
+    // gap never demotes the hero or the lock, so a LEAKS page showed green with the not-reviewed text (1.2.1 audit FIX 2, iOS; 1.2.0 showed orange).
+    val classes = urls.map { url ->
+        val c = audit.verdictClass(url)
+        if (trace == ai.teemoon.confidential.PathTrace.Pending && (c == ai.teemoon.confidential.AuditVerdictClass.LEAKS || c == ai.teemoon.confidential.AuditVerdictClass.COMPROMISABLE) &&
+            ai.teemoon.confidential.ModelNodeAuditPath.pathScoped(audit.exposure(url))) null else c
+    }
     val managerUnreviewed = ai.teemoon.confidential.TrustScopeText.runningManagerUnreviewed(composeManager) { audit.imageAuditURL("nearaidev/compose-manager", "sha256:$it") }
     val state = ai.teemoon.confidential.withRunningManager(everydayAuditState(classes, allTouchersCovered = covered), managerUnreviewed)!!
-    val exposure = if (state == EverydayAuditState.LEAKS)
-        urls.firstOrNull { audit.verdictClass(it) == ai.teemoon.confidential.AuditVerdictClass.LEAKS }?.let(audit::exposureSummary) else null
+    // off a resolved path a path-scoped page's sentence is never quoted (kit exposurescope quoteRule, iOS)
+    val exposure = if (state == EverydayAuditState.LEAKS) ai.teemoon.confidential.ModelNodeAuditPath.leaksQuote(urls, chatPath, audit) else null
     return ModelNodeAudit(state, exposure)
 }
 
 /**
  * One listed enclave, scoped by everything its host runs: its measured compose (only over a clean entry), its guest OS and every running revision must
- * have a review. An off-path LEAKS page still drops out (onPath). A null scope is pending: not a review.
+ * have a review. An off-path page still drops out (onPath). A null scope is pending ((a)(b) not back yet): not a review.
  */
-private fun listedAuditState(enclave: ai.teemoon.confidential.ModelCandidates.Enclave, scope: ai.teemoon.confidential.NearTrustScope?, audit: AuditIndex): ModelNodeAudit {
+internal fun listedAuditState(enclave: ai.teemoon.confidential.ModelCandidates.Enclave, scope: ai.teemoon.confidential.NearTrustScope?, host: String?, walking: Boolean, audit: AuditIndex): ModelNodeAudit {
     if (scope == null) return ModelNodeAudit(EverydayAuditState.INCOMPLETE, null)
     val measured = if (enclave.result == ai.teemoon.confidential.ModelCandidates.Result.Clean) audit.measuredAuditURL(enclave.composeHash) else null
     val os = enclave.osImageHash?.let(audit::osAuditURL)
-    val sources = scope.runningServices.mapNotNull(ai.teemoon.confidential.ChatPath::sourceOf)
+    val sources = scope.runningSources
     // a running row the log gave no commit or file for names no page that could review it: not covered
     val covered = measured != null && os != null && !scope.listedEvidenceAbsent &&
-        scope.runningServices.all { r -> ai.teemoon.confidential.ChatPath.sourceOf(r)?.let { audit.manifestAuditURL(it.file, it.fileSha256) } != null }
-    return nodeAuditRollup(listOfNotNull(measured, os), covered, scope.chatPath, sources, wholeHost = true, composeManager = scope.composeManager, audit = audit)
+        scope.rollupRunning.all { r -> ai.teemoon.confidential.ChatPath.sourceOf(r)?.let { audit.manifestAuditURL(it.file, it.fileSha256) } != null }
+    return nodeAuditRollup(listOfNotNull(measured, os), covered, scope.pathTrace(host, walking), sources, wholeHost = true, composeManager = scope.composeManager, audit = audit)
 }
 
 /** leaks > incomplete > reviewedWithCaveat > reviewed; the first leaking enclave's sentence. */

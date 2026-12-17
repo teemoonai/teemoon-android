@@ -1,6 +1,6 @@
-// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.2.0; isOpen; an open record marks up to now whatever its window.to says; exposure kit 0.4.0)
-// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.2.0; iOS release/1.1.2, the merge of feature/exposure-filter: 1f8e88a2 of 1565906a, then 49259b8d red + 12919d94, audit 2026-11-25; the file is byte-identical to 12919d94)
-//        teemoon/Confidential/AuditIndex.swift (iOS v1.2.0; Incident, Incidents.unreadable: see ai.teemoon.confidential.AuditIndex)
+// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.2.1; isOpen; an open record marks up to now whatever its window.to says; exposure kit 0.4.0)
+// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.2.1; iOS release/1.1.2, the merge of feature/exposure-filter: 1f8e88a2 of 1565906a, then 49259b8d red + 12919d94, audit 2026-11-25; the file is byte-identical to 12919d94)
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.2.1; Incident, Incidents.unreadable: see ai.teemoon.confidential.AuditIndex)
 // Android difference (the only one): iOS tells an imported row by its v5 UUID id (ImportKey); Android's import row id IS the key string
 // "<source>:<chat sourceId>:<message sourceId>" (ChatImportWriter), so [wasImported] reads the id's shape instead.
 package ai.teemoon.chat

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.0; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.1; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
 //        REBUILD over the app-private files dir and OkHttp; the catalog itself is LocalModelCatalog.kt)
 package ai.teemoon.providers
 
@@ -86,7 +86,6 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
      */
     fun markNpuUnusable(repoID: String, reason: String) { directory(repoID).mkdirs(); File(directory(repoID), NPU_UNUSABLE).writeText(reason) }
     fun npuUnusable(repoID: String): Boolean = File(directory(repoID), NPU_UNUSABLE).isFile
-    fun clearNpuUnusable(repoID: String) { File(directory(repoID), NPU_UNUSABLE).delete() }
 
     /** An NPU bundle sits beside the general one in the same repo directory; the file names differ, so they cannot collide. */
     fun npuFile(model: LocalModel, bundle: NpuBundle): File = File(directory(model.id), bundle.fileName)
@@ -172,7 +171,25 @@ class LocalModelDownloader(
      * it goes false: iOS's URLSession `allowsExpensiveNetworkAccess = false`, which Android has no equivalent of.
      */
     private val onMobileData: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Free bytes where the model would land. Test seam; production measures the nearest folder that exists ([usableBytes]). */
+    private val freeBytes: (File) -> Long = ::usableBytes,
+    /** Bytes a stopped download already left in its `.part` (they resume, so they need no new room). Test seam. */
+    private val partialBytes: (File) -> Long = { if (it.isFile) it.length() else 0L },
 ) {
+    /**
+     * Why [model] can't be downloaded now for want of room, or null when it fits (#68, onboarding map 2026-12-14). A 2.4–3.1 GB
+     * download started on a full phone ran for minutes and then died with ENOSPC — having first filled the disk the rest of
+     * the phone needs. Needed = what is left to fetch (the file's size less any partial already on disk, which resumes) plus
+     * [SPACE_HEADROOM_BYTES]. The finished file is renamed from its `.part` in the same folder, so it never needs room twice.
+     */
+    fun spaceShortfall(model: LocalModel, npu: NpuBundle? = null): String? {
+        val destination = if (npu != null) storage.npuFile(model, npu) else storage.file(model)
+        val sizeBytes = (npu?.sizeMB ?: model.sizeMB).toLong() shl 20
+        val partial = partialBytes(File(destination.parentFile, "${npu?.fileName ?: model.fileName}.part")).coerceIn(0L, sizeBytes)
+        val needed = sizeBytes - partial + SPACE_HEADROOM_BYTES
+        val free = freeBytes(destination.parentFile ?: destination)
+        return if (free >= needed) null else LocalDownloadCopy.notEnoughSpace(needed, free)
+    }
     /** [parked]: a WIFI_ONLY job waiting out mobile data — CellularDownloadGate.waitingLabel says so on its row. */
     data class Job(val id: String, val fraction: Double, val model: LocalModel,
                    val network: DownloadNetwork = DownloadNetwork.ANY, val parked: Boolean = false)
@@ -198,14 +215,17 @@ class LocalModelDownloader(
      *   because a user downloading "Gemma 4 E2B" does not care which file it is, and two downloads of one model at
      *   once is exactly what the serial design exists to prevent.
      */
-    @Synchronized fun start(model: LocalModel, npu: NpuBundle? = null, network: DownloadNetwork = DownloadNetwork.ANY) {
+    @Synchronized fun start(model: LocalModel, npu: NpuBundle? = null, network: DownloadNetwork = DownloadNetwork.ANY): Boolean {
         if (tasks.containsKey(model.id)) {
             // Already running — the one change a second start may make is the allowance: a parked wi-fi-only job whose
             // row was tapped and answered "download now" (iOS, "tapping re-asks"). The parked wait wakes on
             // it and the transfer resumes from its partial.
             _jobs.value[model.id]?.takeIf { it.network != network }?.let { j -> _jobs.value = _jobs.value + (model.id to j.copy(network = network)) }
-            return
+            return true
         }
+        // Too little room: say so on the row and move no bytes. Checked here, so every door (Where's download, the mobile-data
+        // answer, the image model's second download) is covered; AppState.startAndSelect asks first so the sheet can stay up.
+        spaceShortfall(model, npu)?.let { log("[local] ${model.id}: not started — $it"); recordFailure(model.id, it); return false }
         forgetFailure(model.id)
         _jobs.value = _jobs.value + (model.id to Job(model.id, 0.0, model, network))
         tasks[model.id] = scope.launch {
@@ -241,6 +261,7 @@ class LocalModelDownloader(
                 recordFailure(model.id, message(e))
             } finally { finish(model.id) }
         }
+        return true
     }
 
     private suspend fun downloadBundle(model: LocalModel, npu: NpuBundle?, onProgress: (Double) -> Unit) {
@@ -298,6 +319,19 @@ class LocalModelDownloader(
          * localhost. Only UiTestSeeding sets it, only on a debuggable build; null everywhere else.
          */
         @Volatile var hostOverride: String? = null
+        /**
+         * Room left over after the model lands. Android warns, then starts refusing writes app by app, as /data nears full;
+         * a model that leaves the phone at zero free has broken the phone it is meant to run on. 500 MB is a judgment, not a
+         * measurement.
+         */
+        const val SPACE_HEADROOM_BYTES = 500L shl 20
+
+        /** Usable bytes on the volume holding [dir]. `File.usableSpace` is 0 for a path that does not exist yet, so walk up. */
+        fun usableBytes(dir: File): Long {
+            var f: File? = dir.absoluteFile
+            while (f != null && !f.exists()) f = f.parentFile
+            return f?.usableSpace ?: 0L
+        }
 
         /**
          * Debug-only (journeys), beside [hostOverride]: the checksum a model id's file must match when the fake host

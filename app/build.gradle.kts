@@ -48,8 +48,8 @@ android {
         // teemoon-ios a411f18; drift 0 since 2026-10-02, kit 0.5.0) — and versionCode is that release's iOS build
         // number × 100 + the beta number, 99 for the release itself. 1.0.4 is iOS build 38: 1.0.4-beta.1 → 3801, beta.2 → 3802,
         // 1.0.4 → 3899, and iOS's next build starts above both, so Play's codes only ever rise.
-        versionCode = 3920   // 1.2.0 (renamed from 1.1.2, the maintainer in pm 2026-11-29: "Yes, 1.2.0 (Recommended)"): light mode that follows the phone (Lift), jump to the latest message, the key-rejected and stale-answer send asks, near.ai's 6–8 nov incident warning and the exposed-chats filter (3920); 1.1.1: every enclave near.ai lists is checked (C3a) and the trust screens say who holds the key (key-custody copy v2), a model key with no quote blocks (iOS 1.1.1 quick patch) (3919); 1.1.0: import chats from near.ai private chat (IMPORT_NEAR.md draft 8), a chat named once by its first question, the sources chip under a reply that thinks (iOS) (3918); 1.0.6 (internal track, then production): the near.ai signature verifier (ed25519 against the quote-bound key, gateway at most GatewayTrustOnly, NRAS JWT checked, TCB allow-list) and the 1.0.6 performance work — kept on-device conversation, shared connection pool, late reply-signature check, day-resolved {{datetime}} with the minute on the turn, Fireworks session affinity, streamed markdown recomposing only the typed block, Think Harder on the newest reply (high effort, 8192 out), low effort by default, per-turn "[Sent at …]" notes and {{date}}, a 600 s header wait (iOS 1.0.6 build 45) (3917); 1.0.5: saved Fireworks setups on kimi-k2p6 move to kimi-k3 with a notice (3916, iOS); the developer card shows decode and prefill for on-device turns, no drafter asked of the 8 Elite NPU (3914); 1.0.4 on LiteRT-LM 0.18.0 / LiteRT 2.3.0 (3913); 1.0.4 with the 2026-10-13/14 audit fixes: key hygiene, notification channels, clipboard expiry, seeding gate (3912); 3911 1.0.4 pinned dark and running LiteRT as iOS does (thinking off, 4800 cap), search payload sized to the bundle's window (3911); 3910 the first verified rebuild; 3908 the Play review build; 3899 the first 1.0.4
-        versionName = "1.2.0"
+        versionCode = 3921   // 1.2.1 (3921); 1.2.0 (renamed from 1.1.2, the maintainer in pm 2026-11-29: "Yes, 1.2.0 (Recommended)"): light mode that follows the phone (Lift), jump to the latest message, the key-rejected and stale-answer send asks, near.ai's 6–8 nov incident warning and the exposed-chats filter (3920); 1.1.1: every enclave near.ai lists is checked (C3a) and the trust screens say who holds the key (key-custody copy v2), a model key with no quote blocks (iOS 1.1.1 quick patch) (3919); 1.1.0: import chats from near.ai private chat (IMPORT_NEAR.md draft 8), a chat named once by its first question, the sources chip under a reply that thinks (iOS) (3918); 1.0.6 (internal track, then production): the near.ai signature verifier (ed25519 against the quote-bound key, gateway at most GatewayTrustOnly, NRAS JWT checked, TCB allow-list) and the 1.0.6 performance work — kept on-device conversation, shared connection pool, late reply-signature check, day-resolved {{datetime}} with the minute on the turn, Fireworks session affinity, streamed markdown recomposing only the typed block, Think Harder on the newest reply (high effort, 8192 out), low effort by default, per-turn "[Sent at …]" notes and {{date}}, a 600 s header wait (iOS 1.0.6 build 45) (3917); 1.0.5: saved Fireworks setups on kimi-k2p6 move to kimi-k3 with a notice (3916, iOS); the developer card shows decode and prefill for on-device turns, no drafter asked of the 8 Elite NPU (3914); 1.0.4 on LiteRT-LM 0.18.0 / LiteRT 2.3.0 (3913); 1.0.4 with the 2026-10-13/14 audit fixes: key hygiene, notification channels, clipboard expiry, seeding gate (3912); 3911 1.0.4 pinned dark and running LiteRT as iOS does (thinking off, 4800 cap), search payload sized to the bundle's window (3911); 3910 the first verified rebuild; 3908 the Play review build; 3899 the first 1.0.4
+        versionName = "1.2.1"
         testInstrumentationRunner = "ai.teemoon.app.TeemoonTestRunner"   // arms UiTestSeeding (UiTestSeeding.armed)
     }
     // The one emulator job (CONTRIBUTING.md): `./gradlew pixelDebugAndroidTest` runs the device suites on a
@@ -59,7 +59,7 @@ android {
     // shipping release's configuration (not debuggable, the same minify setting as release: none, signed with the debug key so
     // the test APK can instrument it, seeding armed by its build type), with `-Pteemoon.e2eId=true` installed as ai.teemoon.e2e.
     // A debuggable build runs the UI thread far slower than the release that ships (2026-10-12: p99 101 ms against 15 ms), so a
-    // frame budget is judged on this one. `tools/device_suite.sh --release` passes the flag and runs connectedBenchmarkAndroidTest
+    // frame budget is judged on this one. `tools/device.sh --release` passes the flag and runs connectedBenchmarkAndroidTest
     // (the Pixel, 2026-12-04: the jump's worst UI frame 64-84 ms debug, 23-30 ms here, pooled over 5 jumps).
     if (project.findProperty("teemoon.testRelease") == "true") testBuildType = "benchmark"
     testOptions {
@@ -196,6 +196,15 @@ abstract class CheckReleaseSeeds : DefaultTask() {
 }
 
 val benchmarkBuildTypes = setOf("benchmark", "nonMinifiedRelease", "benchmarkRelease")
+// The settings version line's sha (VersionLine, backlog #64): `git rev-parse --short HEAD` at configure time, "unknown" when
+// git is absent or this is not a checkout. Lazy: read only if a variant shows it (configuration still sees the debug variant on
+// a release build, so git may run then, but no release variant's value depends on what it answers).
+val devSha: String by lazy {
+    try {
+        providers.exec { commandLine("git", "rev-parse", "--short", "HEAD"); isIgnoreExitValue = true }
+            .standardOutput.asText.get().trim().ifEmpty { "unknown" }
+    } catch (e: Exception) { "unknown" }
+}
 androidComponents {
     // The Baseline Profile plugin's own build types (copies of `release`, which the plugin creates in ITS finalizeDsl, so a
     // buildTypes block never sees them): the same id and key as `benchmark`. Without this, generating a profile on the
@@ -209,6 +218,14 @@ androidComponents {
     onVariants { variant ->
         val on = variant.buildType in benchmarkBuildTypes
         variant.buildConfigFields?.put("BENCHMARK_SEEDING", com.android.build.api.variant.BuildConfigField("boolean", on.toString(), "measured build: the build type arms seeding"))
+        // DEV_SHA: the commit a debug or dev build was made from, for the settings version line (VersionLine). Every other
+        // variant, the store's `release` above all, gets the constant null, whatever git says. release-verify.yml rebuilds a
+        // tag and compares the APK byte for byte, so the release variant may embed nothing that varies (no timestamp, no sha).
+        // Even the tag's own sha is left out: a fresh clone and a dirty or detached checkout would disagree, and a dev build
+        // made with `-Pteemoon.devId=true` (the Pixel's release dev build, ai.teemoon.dev) is not a verified build anyway.
+        val showsSha = variant.buildType == "debug" || project.findProperty("teemoon.devId") == "true"
+        variant.buildConfigFields?.put("DEV_SHA", com.android.build.api.variant.BuildConfigField("String",
+            if (showsSha) "\"$devSha\"" else "null", "the settings version line's sha; null in a store build"))
         // UI-test seeding (UiTestSeeding, LaunchSeeding) compiles only into the variants that can arm it: debug, and the
         // measured build types above. Every other one — the store's `release` — takes the no-op LaunchSeeding, so a store
         // launch never reads a seed extra and its dex holds none of their keys (pm 2026-12-06, after seed_near_key_check
@@ -258,20 +275,6 @@ android.sourceSets.getByName("benchmark").baselineProfiles.directories.add("src/
 val playStore = project.findProperty("teemoon.store") == "play"
 android.sourceSets.getByName("main").kotlin.directories.addAll(
     if (playStore) listOf("src/store-play/kotlin", "src/play-review/kotlin") else listOf("src/store-github/kotlin"))
-// The themes kept for later (the maintainer 2026-12-02, private notes: "i want to keep them around just not in this
-// build"): blue, mono, the coconut can with its hidden theme art, little bao, momo, onigiri and boba, with their art, fonts and
-// notices, live in src/laterThemes and are compiled in only with `-Pteemoon.laterThemes=true`. The default, and every store
-// build, takes src/laterThemesOff (an empty ExtraThemes hook) instead, so the APK / AAB holds none of them
-// (tools/check_release_themes.py). A property and source directories, not a product flavour, for the reason the store
-// property above gives: every task name, output path and REPRODUCIBLE.md's recipe stay as they were. Their tests
-// (src/testLaterThemes) run with the same property: `./gradlew testDebugUnitTest -Pteemoon.laterThemes=true`.
-val laterThemes = project.findProperty("teemoon.laterThemes") == "true"
-android.sourceSets.getByName("main").kotlin.directories.add(if (laterThemes) "src/laterThemes/kotlin" else "src/laterThemesOff/kotlin")
-if (laterThemes) {
-    android.sourceSets.getByName("main").res.directories.add("src/laterThemes/res")
-    android.sourceSets.getByName("main").assets.directories.add("src/laterThemes/assets")
-    android.sourceSets.getByName("test").kotlin.directories.add("src/testLaterThemes/kotlin")
-}
 // the Play half is tested on every run (JVM: the rule and a refused request; device: FakeReviewManager), whichever
 // store the build is for
 android.sourceSets.getByName("test").kotlin.directories.add("src/play-review/kotlin")

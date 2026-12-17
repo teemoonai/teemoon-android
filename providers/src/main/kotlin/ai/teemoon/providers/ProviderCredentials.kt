@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.2.0; adds presetsWithoutKey)
-//        teemoon/Providers/ProviderStore.swift (iOS v1.2.0; endpointKey, and the key halves of connectProvider/removeProvider)
+// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.2.1; adds presetsWithoutKey)
+//        teemoon/Providers/ProviderStore.swift (iOS v1.2.1; endpointKey, and the key halves of connectProvider/removeProvider)
 //
 // Where a provider key lives in the Keystore, and how it is read and written.
 // ProviderStore itself is a human row; this is its credential half over an

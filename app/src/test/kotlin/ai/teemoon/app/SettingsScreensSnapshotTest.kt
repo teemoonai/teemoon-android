@@ -1,4 +1,4 @@
-// Paparazzi baselines: the settings root, the web-search setup with no key yet, the chats page with its import row,
+// Paparazzi baselines: the settings root (and its version line, backlog #64), the web-search setup with no key yet, the chats page with its import row,
 // and the import page at each step.
 package ai.teemoon.app
 
@@ -19,6 +19,13 @@ abstract class SettingsScreensLooks(private val light: Boolean, private val ligh
     @Test fun settingsRoot() {
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {}) } } }
     }
+    /** Backlog #64: the version line at the foot of settings, as a store build draws it. A fixed line, never BuildConfig's, so no commit moves it. */
+    @Test fun settingsRoot_versionLine() = versionLine(VersionLine.format("1.2.1", 47, devSha = null))
+    /** The same foot in a debug or dev build: the short sha after the code. */
+    @Test fun settingsRoot_versionLineDev() = versionLine(VersionLine.format("1.2.1", 47, devSha = "a1b2c3d"))
+    private fun versionLine(line: String) = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
+        SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {},
+            versionLine = line) } } }
     /** IMPORT_NEAR.md §5/§8: "import chats" and its footer between haptics and delete all chats. */
     @Test fun chatsSettings_importRow() {
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {}) } } }

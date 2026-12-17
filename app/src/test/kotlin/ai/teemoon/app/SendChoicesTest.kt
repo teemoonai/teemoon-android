@@ -1,5 +1,5 @@
-// ports: teemoonTests/SendChoicesTests.swift (iOS v1.2.0; 1.1.2: no provenance choices, questions or pending kind; thePendingAndListAsks)
-// ports: teemoonTests/SendChoicesTests.swift (iOS v1.2.0)
+// ports: teemoonTests/SendChoicesTests.swift (iOS v1.2.1; 1.1.2: no provenance choices, questions or pending kind; thePendingAndListAsks)
+// ports: teemoonTests/SendChoicesTests.swift (iOS v1.2.1)
 //
 // The E2EE send confirmation and the mobile-data question are action sheets (pm, 2026-10-25: HIG puts choices in an
 // action sheet, not an alert; Android draws them as bottom sheets). Same order on both platforms, the way out last; a
@@ -77,7 +77,7 @@ class TierGaveUpAskTest {
     }
 
     /**
-     * 1.1.1 audit integ read, item 6 (iOS SendChoices.swift (iOS v1.2.0) E2EEAsk.make), as 1.1.2 orders it (iOS): the gate test that pins
+     * 1.1.1 audit integ read, item 6 (iOS SendChoices.swift (iOS v1.2.1) E2EEAsk.make), as 1.1.2 orders it (iOS): the gate test that pins
      * which ask wins when several conditions hold at once. The failed list FIRST (nothing may send), THEN tier-unchecked (needs softButSealed and
      * no pending ask), THEN still-checking, else the hard/unavailable sheet. tierGaveUp is Android's deadlinePassed.
      */
@@ -125,7 +125,7 @@ class TierGaveUpAskTest {
         assertEquals(listOf("send anyway", "don't send"), t.sendChoices.map { it.label })
     }
 
-    /** Item 1 (iOS TierDowngradeTests (iOS v1.2.0)): the downgrade sheet is [send without encryption (red) | don't send], in the approved words. */
+    /** Item 1 (iOS TierDowngradeTests (iOS v1.2.1)): the downgrade sheet is [send without encryption (red) | don't send], in the approved words. */
     @Test fun theTierDowngradeSheetIsSendWithoutEncryptionThenDontSend() {
         val ask = E2EEAsk.tierDowngrade(ai.teemoon.confidential.TierDowngradeAsk(
             ai.teemoon.confidential.TierDowngrade.title("glm 5.3"), ai.teemoon.confidential.TierDowngrade.MESSAGE))

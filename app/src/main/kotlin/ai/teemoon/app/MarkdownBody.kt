@@ -47,35 +47,6 @@ import androidx.compose.ui.text.style.TextDecoration
 
 @Composable
 fun MarkdownBody(markdown: String, streaming: Boolean, fade: RevealFade? = null) {
-    // The reply axis, LEAD: the reply's first sentence as the lead line (ReplyLead's rule), the rest as it was; at most 3
-    // lines at this width and text size, measured with the real layout; else a clause, else no lead (pm 2026-11-30).
-    // (pm 2026-11-30, the maintainer on the iPhone: the coconut reply streamed plain and took its look only on landing) the lead is
-    // set mid-stream, as soon as the first sentence completes (ReplyLead.ready), by the same rule, and HELD: the split is
-    // measured once per reply and the rest of the stream runs on after it, so landing changes nothing and no token re-measures.
-    if (ReplyMark.LEAD in drawnReplies()) {
-        androidx.compose.foundation.layout.BoxWithConstraints {
-            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-            val style = leadStyle(MaterialTheme.typography.bodyLarge.fontSize)
-            val width = constraints.maxWidth
-            // the decision, once: null until the first sentence completes; then the lead (or none) and where the rest begins
-            val held = remember(width, style) { arrayOfNulls<ReplyLead.Held>(1) }
-            if (held[0]?.holds(markdown) == false) held[0] = null
-            if (held[0] == null && ReplyLead.ready(markdown, streaming)) held[0] = ReplyLead.Held.of(markdown, leadFor(markdown, measurer, style, width))
-            val decision = held[0]
-            val lead = decision?.lead
-            if (lead != null) Column {
-                ReplyLeadLine(lead, MaterialTheme.typography.bodyLarge.fontSize)
-                val rest = decision.restOf(markdown)
-                if (rest.isNotBlank()) { androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp)); MarkdownBodyCore(rest, streaming, fade) }
-            } else MarkdownBodyCore(markdown, streaming, fade)
-        }
-        return
-    }
-    MarkdownBodyCore(markdown, streaming, fade)
-}
-
-@Composable
-private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealFade? = null) {
     val motion = Motion
     if (markdown.isEmpty()) { EllipsisText(if (streaming) "…" else "", style = MaterialTheme.typography.bodyLarge, color = LocalContentColor.current); return }
     val blocks = remember { MarkdownBlocks() }
@@ -115,11 +86,8 @@ private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealF
     // (a top-aligned Column of MarkdownElement per top-level child).
     val components = remember {
         markdownComponents(
-            // the reply axis, HEADINGS: # / ## headings as banners, in turn by their place among the reply's headings
-            heading1 = { m -> if (ReplyMark.HEADINGS !in drawnReplies()) com.mikepenz.markdown.compose.elements.MarkdownHeader(m.content, m.node, m.typography.h1)
-                else BannerHeading(m.content.substring(m.node.startOffset, m.node.endOffset).trimStart('#', ' ').trim(), Regex("(?m)^#{1,2} ").findAll(m.content.substring(0, m.node.startOffset)).count()) },
-            heading2 = { m -> if (ReplyMark.HEADINGS !in drawnReplies()) com.mikepenz.markdown.compose.elements.MarkdownHeader(m.content, m.node, m.typography.h2)
-                else BannerHeading(m.content.substring(m.node.startOffset, m.node.endOffset).trimStart('#', ' ').trim(), Regex("(?m)^#{1,2} ").findAll(m.content.substring(0, m.node.startOffset)).count()) },
+            heading1 = { m -> com.mikepenz.markdown.compose.elements.MarkdownHeader(m.content, m.node, m.typography.h1) },
+            heading2 = { m -> com.mikepenz.markdown.compose.elements.MarkdownHeader(m.content, m.node, m.typography.h2) },
             // CODE WRAPS (the maintainer 2026-10-25 via pm, the same on iOS): the renderer's default scrolled a long line sideways
             // inside the vertically scrolling transcript, with nothing to say it was cut — "counts=wordCounts("the cat and t".
             // A sideways scroller in a vertical one is fiddly on a phone; wrapping hides nothing, and copy keeps the lines.
@@ -128,18 +96,11 @@ private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealF
             codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, _, style -> WrappedCode(code, style) } },
             // The bullet and the number sit on the item's first baseline, not its top: beside a CJK line (taller
             // ascent in the fallback font) a top-aligned "•" rode high (pm 2026-11-28, the reply-line-clip probe).
-            // the reply axis, MARKERS: a solid square per bullet, a number on a block
-            unorderedList = { if (ReplyMark.MARKERS in drawnReplies()) { val st = it.typography.bullet
-                    com.mikepenz.markdown.compose.elements.MarkdownListItems(it.content, it.node, it.listDepth, markerModifier = { Modifier.alignBy(FirstBaseline) }, listModifier = { Modifier.alignBy(FirstBaseline) }) { _, _, _ -> MarkerBullet(st) } }
-                else com.mikepenz.markdown.compose.elements.MarkdownBulletList(it.content, it.node, style = it.typography.bullet,
+            unorderedList = { com.mikepenz.markdown.compose.elements.MarkdownBulletList(it.content, it.node, style = it.typography.bullet,
                 depth = it.listDepth, markerModifier = { Modifier.alignBy(FirstBaseline) }, listModifier = { Modifier.alignBy(FirstBaseline) }) },
-            orderedList = { if (ReplyMark.MARKERS in drawnReplies()) { val st = it.typography.ordered
-                    com.mikepenz.markdown.compose.elements.MarkdownListItems(it.content, it.node, it.listDepth, markerModifier = { Modifier.alignBy(FirstBaseline) }, listModifier = { Modifier.alignBy(FirstBaseline) }) { index, listNumber, _ -> MarkerNumber(listNumber + index, st) } }
-                else com.mikepenz.markdown.compose.elements.MarkdownOrderedList(it.content, it.node, style = it.typography.ordered,
+            orderedList = { com.mikepenz.markdown.compose.elements.MarkdownOrderedList(it.content, it.node, style = it.typography.ordered,
                 depth = it.listDepth, markerModifier = { Modifier.alignBy(FirstBaseline) }, listModifier = { Modifier.alignBy(FirstBaseline) }) },
-            // MARKERS: a quote behind a thick block bar
-            blockQuote = { if (ReplyMark.MARKERS in drawnReplies()) MarkerQuote(it.content.substring(it.node.startOffset, it.node.endOffset).lines().joinToString("\n") { l -> l.trimStart().removePrefix(">").trimStart() }, it.typography.quote)
-                else com.mikepenz.markdown.compose.elements.MarkdownBlockQuote(it.content, it.node, it.typography.quote) },
+            blockQuote = { com.mikepenz.markdown.compose.elements.MarkdownBlockQuote(it.content, it.node, it.typography.quote) },
             image = { model ->
                 // Alt text only. The renderer would otherwise resolve the url; the guard above is why it never does.
                 Text(MarkdownImageAlt.altText(model.content.substring(model.node.startOffset, model.node.endOffset)),
@@ -147,45 +108,11 @@ private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealF
             })
     }
     val imageTransformer = remember { NoOpImageTransformerImpl() }
-    val replyMarks = drawnReplies()
-    val markers = ReplyMark.MARKERS in replyMarks
-    // The colours: read where the renderer draws its text (its paragraphs, headings, lists, code), not here. A plain reply
-    // (no poster panel) takes them from the theme root's colour state (LocalThemeColors) through MarkdownInk: a re-theme
-    // (the row's slide previews a theme's colours at each slot, iOS) re-runs only the renderer's text that reads
-    // them, with the new link, ink and code colours, and never this body (ThemeRowFrameCostTest: it re-ran for every reply
-    // at every slot change). A reply on a poster panel reads the panel's palette, as before.
+    // The colours: read where the renderer draws its text (its paragraphs, headings, lists, code), not here. A reply takes
+    // them from the theme root's colour state (LocalThemeColors) through MarkdownInk: a re-theme (the row's slide previews a
+    // theme's colours at each slot, iOS) re-runs only the renderer's text that reads them, with the new link, ink
+    // and code colours, and never this body (ThemeRowFrameCostTest: it re-ran for every reply at every slot change).
     val colours = LocalThemeColors.current
-    val onPanel = LocalPosterPanel.current != null || LocalSurfacePalette.current != null
-    val inks = if (onPanel || markers || ReplyMark.NUMBERS in replyMarks) blockInks() else null
-    // the poster layout: block gaps at the mock's margins (6 px under a heading, 6 + 8 px before the next)
-    val gapScale = if (drawnLayout() == ThemeLayout.POSTER) PosterGeometry.BLOCK_GAP else 1f
-    // the reply axis, NUMBERS: numbers jump in size (the can's "36年") in the number colour — the panel's on a poster panel,
-    // else the palette's lead colour — as does bold
-    val panel = LocalPosterPanel.current
-    // code (inline and fenced) draws a fill of its own: on a panel it takes the screen's ink with the screen's fill (OnOwnSurface's rule)
-    val codeInk = LocalSurfacePalette.current?.label
-    val numberInk = panel?.number ?: inks?.lead ?: androidx.compose.ui.graphics.Color.Unspecified
-    val numberStyle = if (ReplyMark.NUMBERS in replyMarks) SpanStyle(fontSize = body.fontSize * PosterGeometry.NUMBER_SCALE, fontWeight = FontWeight.Black, color = numberInk) else null
-    val annotator = if (numberStyle != null) com.mikepenz.markdown.model.markdownAnnotator(annotate = { content, child ->
-        // the numbers go INSIDE bold too (parity with iOS: bold was applied first and its numbers were missed);
-        // never in code, links, tables or headings — those never reach these two branches (a code span or a link is its own
-        // node, which the renderer draws; a heading is BannerHeading's plain text)
-        fun numbers(t: String) { var at = 0
-            if ('`' in t || '[' in t) { append(t); return }
-            for (n in ReplyNumbers.RUN.findAll(t)) { append(t.substring(at, n.range.first)); withStyle(numberStyle) { append(n.value) }; at = n.range.last + 1 }
-            append(t.substring(at)) }
-        if (child.type == org.intellij.markdown.MarkdownElementTypes.STRONG) {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = numberInk)) { numbers(content.substring(child.startOffset, child.endOffset).trim('*', '_')) }; true
-        } else if (child.type == org.intellij.markdown.MarkdownTokenTypes.TEXT && !ReplyNumbers.excluded(child)) {
-            val t = content.substring(child.startOffset, child.endOffset)
-            // a currency sign ends the token before the digits ("costs $" then "12"): it goes with the run that follows it
-            val sign = t.lastOrNull()?.takeIf { it in ReplyNumbers.CURRENCY && content.getOrNull(child.endOffset)?.isDigit() == true }
-            if (sign != null) { numbers(t.dropLast(1)); withStyle(numberStyle) { append(sign) } } else numbers(t); true
-        } else if (child.children.isEmpty() && child.endOffset - child.startOffset == 1 && content[child.startOffset] in ReplyNumbers.CURRENCY
-            && content.getOrNull(child.endOffset)?.isDigit() == true && !ReplyNumbers.excluded(child)) {
-            // the parser makes "$" a token of its own (not TEXT): it still goes with its digits
-            withStyle(numberStyle) { append(content[child.startOffset]) }; true
-        } else false }) else com.mikepenz.markdown.model.markdownAnnotator()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val itemGap = with(density) { (body.fontSize * MarkdownBlockSpacing.ITEM_EM).toDp() }
     Column {
@@ -195,12 +122,10 @@ private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealF
             // lazy list (unbounded) but eating everything under the reply in any bounded column — the trailing chip and
             // the sources chip vanished in a snapshot that way (2026-09-23).
             modifier = Modifier.fillMaxWidth(),
-            // MARKERS: inline code on the palette's code block
-            colors = if (onPanel || inks != null) markdownColor(text = TeemoonColors.label, codeBackground = TeemoonColors.secondaryBackground, inlineCodeBackground = if (markers) inks!!.code.fill else TeemoonColors.secondaryBackground, dividerColor = TeemoonColors.separator)
-                else remember(colours) { MarkdownInk.colors(colours) },
-            typography = MarkdownInk.typography(colours, if (onPanel || inks != null) TeemoonColors.link else null, markdownTypography(
+            colors = remember(colours) { MarkdownInk.colors(colours) },
+            typography = MarkdownInk.typography(colours, markdownTypography(
                 h1 = heading(2.353f), h2 = heading(1.882f), h3 = heading(1.647f), h4 = heading(1.412f), h5 = heading(1.294f), h6 = heading(1f),
-                text = body, paragraph = body, code = if (codeInk != null) mono.copy(color = codeInk) else mono, inlineCode = body.copy(fontFamily = FontFamily.Monospace).let { if (markers) it.copy(color = inks!!.code.ink) else if (codeInk != null) it.copy(color = codeInk) else it }, quote = body, bullet = body, list = body, textLink = TextLinkStyles(SpanStyle(textDecoration = LinkUnderline)),
+                text = body, paragraph = body, code = mono, inlineCode = body.copy(fontFamily = FontFamily.Monospace), quote = body, bullet = body, list = body, textLink = TextLinkStyles(SpanStyle(textDecoration = LinkUnderline)),
             )),
             dimens = com.mikepenz.markdown.model.markdownDimens(codeBackgroundCornerSize = 4.dp),
             // The renderer's own 2 dp a side per block and 4 dp a side per list item are zeroed: the gaps are iOS's,
@@ -208,7 +133,7 @@ private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealF
             padding = com.mikepenz.markdown.model.markdownPadding(block = 0.dp, list = 0.dp, listItemTop = itemGap, listItemBottom = 0.dp,
                 codeBlock = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)),
             imageTransformer = imageTransformer,
-            annotator = annotator,
+            annotator = com.mikepenz.markdown.model.markdownAnnotator(),
             // NO SIZE ANIMATION ON THE TEXT. The renderer's default wraps every text block in animateContentSize, so
             // a streamed word grew its paragraph's width and height over ~300 ms — several lines "typing" left to right
             // at once, the whole block clipped to the animating bounds (the user saw it on 2026-09-09). iOS paints the
@@ -229,7 +154,7 @@ private fun MarkdownBodyCore(markdown: String, streaming: Boolean, fade: RevealF
                         previous?.let { prev ->
                             // a list's first item carries its own item gap on top; the block gap includes it
                             val em = MarkdownBlockSpacing.gapEm(prev, type) - (if (type in MarkdownBlockSpacing.LISTS) MarkdownBlockSpacing.ITEM_EM else 0f)
-                            Spacer(Modifier.height(with(density) { (body.fontSize * em * gapScale).toDp() }))
+                            Spacer(Modifier.height(with(density) { (body.fontSize * em).toDp() }))
                         }
                         previous = type
                         if (fadeAt != null && block.node.startOffset >= fadeAt) Box(Modifier.graphicsLayer { this.alpha = alpha.value }) { MarkdownBlock(block, comps) }
@@ -434,7 +359,7 @@ object MarkdownInline {
 /**
  * A reply's colours for the markdown renderer, read where the renderer reads them (its text's composition), from the theme
  * root's colour state: [colors] and the link in [typography] are getters over [ThemeColorsState], so a re-theme re-runs
- * the renderer's text that reads them (a paragraph, a heading) with the new colours, and not MarkdownBodyCore. The values
+ * the renderer's text that reads them (a paragraph, a heading) with the new colours, and not MarkdownBody. The values
  * are TeemoonColors' (label, secondary background, separator, link): the same pixels.
  */
 internal object MarkdownInk {
@@ -451,12 +376,9 @@ internal object MarkdownInk {
         }
     }
 
-    /**
-     * [base] with its link underlined in the state's link colour, or in [fixedLink] (a poster panel's reply, or a theme
-     * with markers or numbers: those read their colours in composition, as before).
-     */
-    fun typography(c: ThemeColorsState, fixedLink: androidx.compose.ui.graphics.Color?, base: com.mikepenz.markdown.model.MarkdownTypography): com.mikepenz.markdown.model.MarkdownTypography =
+    /** [base] with its link underlined in the state's link colour. */
+    fun typography(c: ThemeColorsState, base: com.mikepenz.markdown.model.MarkdownTypography): com.mikepenz.markdown.model.MarkdownTypography =
         object : com.mikepenz.markdown.model.MarkdownTypography by base {
-            override val textLink: TextLinkStyles get() = TextLinkStyles(SpanStyle(color = fixedLink ?: c.palette.link, textDecoration = LinkUnderline))
+            override val textLink: TextLinkStyles get() = TextLinkStyles(SpanStyle(color = c.palette.link, textDecoration = LinkUnderline))
         }
 }

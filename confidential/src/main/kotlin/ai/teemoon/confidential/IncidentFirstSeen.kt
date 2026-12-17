@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.2.0; IncidentFirstSeen.key: scope + window, kit incidentwarning 0.5.0; audit LOW 2026-12-08;
+// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.2.1; IncidentFirstSeen.key: scope + window, kit incidentwarning 0.5.0; audit LOW 2026-12-08;
 //        iOS release/1.1.2 as 24497927)
 //        before it (IncidentFirstSeen; iOS feat/incident-month-per-device, kit incidentwarning 0.4.0)
 package ai.teemoon.confidential

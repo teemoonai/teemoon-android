@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.2.0; LocalInferenceError, LocalGenerationGate, LocalEngineResidency;
+// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.2.1; LocalInferenceError, LocalGenerationGate, LocalEngineResidency;
 //        LocalMemory lives in :providers, LocalMemoryPressure is the app's onTrimMemory hook),
-//        teemoon/Inference/LocalLanguageModel.swift (iOS v1.2.0; LocalModelRef, the defaults)
+//        teemoon/Inference/LocalLanguageModel.swift (iOS v1.2.1; LocalModelRef, the defaults)
 //
 // The parts of on-device inference that are not specific to one runtime: the
 // error type, the one-generation-at-a-time lock, the residency mirror, and the
@@ -113,7 +113,7 @@ data class LocalConversationSpec(
      */
     val userImages: List<ByteArray> = emptyList(),
     /**
-     * IMAGES.md §4b (iOS v1.2.0): each [history] turn's images, same order and length as [history] (empty for a turn with
+     * IMAGES.md §4b (iOS v1.2.1): each [history] turn's images, same order and length as [history] (empty for a turn with
      * none) — the chat's earlier images, seeded with their turns so the model still has them (it kept text only, and a
      * question about two earlier photos found neither: the maintainer's Pixel, 2026-11-12).
      */

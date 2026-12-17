@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/SHARE_IN.md (iOS, not yet public) — the new chat a share opens, for the review card share-to-teemoon
+// spec: iOS design notes (not published), share-in — the new chat a share opens, for the review card share-to-teemoon
 // (the maintainer 2026-11-12, "I want in 1.1.0"): photos and a link, text alone, over a cap, one photo unreadable.
 package ai.teemoon.app
 

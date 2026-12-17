@@ -1,12 +1,13 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS v1.2.0; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS v1.2.0; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS v1.2.0; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS v1.2.0; 1.1.2: the four *OnReadInstance vectors); (iOS v1.2.0; 1.1.2: evidence/boot-log-absent; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS v1.2.0; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS v1.2.0; listedScope bootAbsentOnReadInstance); (iOS v1.2.0; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.1 audit A13: candidates keyProviderDiffers, kit 0.6.7); (iOS v1.2.0; 1.1.1 audit A4: the listedScope changes, kit 0.6.6); (iOS v1.2.0; 1.1.1 audit A2/A1: aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
+// ports: iOS port pending (1.2.2) (baselineSessionWithStore: the harness session with a last-passing store, as iOS plants providers.lastPassing)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; backlog #11, kit 0.9.5: readInstance unreached — no read report beside a loaded list — the unavailable alert for a soft block, the-read-node-unreached listed row); (iOS v1.2.1; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS v1.2.1; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS v1.2.1; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS v1.2.1; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS v1.2.1; 1.1.2: the four *OnReadInstance vectors); (iOS v1.2.1; 1.1.2: evidence/boot-log-absent; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS v1.2.1; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS v1.2.1; listedScope bootAbsentOnReadInstance); (iOS v1.2.1; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; 1.1.1 audit A13: candidates keyProviderDiffers, kit 0.6.7); (iOS v1.2.1; 1.1.1 audit A4: the listedScope changes, kit 0.6.6); (iOS v1.2.1; 1.1.1 audit A2/A1: aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
 //        evidence/listed-enclave-dcap-rejected + outage/listed-enclave-intel-pcs; aForgedFirstEnclaveBlocksWhileIntelCannotBeReached is
 //        aForgedFirstEnclaveWithIntelUnreachableBlocksWithNoAsk here, same scenario, Android's name)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
 //        aConfirmIsAskedOncePerRecordAndReason; the settle-timeout table and the audits tripwire are the app's, SendGateTimeoutTest)
-//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS v1.2.0; kit 0.5.10)
+//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS v1.2.1; kit 0.5.10)
 //
 // near-send-gate-rule (the maintainer 2026-11-06), run from conformance/sendgate.json so both platforms hold the same table:
 // outages (Intel PCS, NVIDIA, the TLS probe, GitHub, near.ai) ask or pass, never block; every evidence case blocks; a
@@ -48,11 +49,15 @@ class SendGateRuleTest {
     /** The kit's baseline with [change] applied, as the vectors build it; DegradedClaimsTest sweeps the summary of each. */
     internal fun sessionWith(change: Map<String, String>): ConfidentialSession = session(change)
 
-    private fun session(change: Map<String, String>, record: AttestationRecord): ConfidentialSession {
+    /** The kit's baseline on a session that writes its last passing record to [store] (VerifyValuesTest). */
+    internal fun baselineSessionWithStore(store: LastPassingStore): ConfidentialSession = session(emptyMap(), AttestationRecord.preview, store)
+
+    private fun session(change: Map<String, String>, record: AttestationRecord, lastPassing: LastPassingStore? = null): ConfidentialSession {
         val stale = change["refetch"] == "failedStale"
         val now = if (stale) record.fetchedAt.plusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 1) else record.fetchedAt
         val p = Provider.nearAI.copy(id = record.providerID, model = record.model ?: Provider.nearAI.model)
-        val s = ConfidentialSession(CoroutineScope(Dispatchers.Unconfined), { p }, services = ConfidentialSession.Services(skipLiveAttestation = true, now = { now }), sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()))
+        val s = ConfidentialSession(CoroutineScope(Dispatchers.Unconfined), { p }, services = ConfidentialSession.Services(skipLiveAttestation = true, now = { now }), sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()),
+            lastPassingStore = lastPassing)
         s.attestation = record; s.lastRequestUsedE2EE = true
         s.imageProvenance = ManifestProvenance.AllVerified(listOf(ImageRef("nearaidev/cloud-api", "a".repeat(64))), emptyList())
         var dcap = RecordDcapVerification(gateway = upToDate, model = upToDate)
@@ -170,6 +175,12 @@ class SendGateRuleTest {
             // The read report's unsigned info.instance_id names another instance than its boot log replays to (iOS).
             "readInstance" to "claimsAnotherID" -> s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }),
                 gpuNodeReport = readReport("i0", claimed = iid("i9")))
+            // The direct GPU-node leg gave no report (fetchGPUData null) beside a loaded list: no read trust scope either (kit 0.9.5, iOS).
+            "readInstance" to "unreached" -> {
+                s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }),
+                    gpuNodeReport = null, gpuIntelQuote = null)
+                noReadScope = true
+            }
             // A read report with no node quote (no replayed id, no read trust scope) beside its listed copy (by the unsigned field) with no boot log (audit via android).
             "readInstance" to "noQuoteBesideListedBootAbsent" -> {
                 val (l, d) = ListedNearScopeTest.liveList(listOf(ListedNearScopeTest.Companion.Entry.CLEAN, ListedNearScopeTest.Companion.Entry.BOOT_ABSENT), dcap)
@@ -235,7 +246,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS v1.2.0)): what AttestationService.fetch leaves when
+     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS v1.2.1)): what AttestationService.fetch leaves when
      * near.ai answers `status` on `leg` — report (the gateway's own report), list (the enclave list), gateway (both), all (no leg gave
      * evidence, so no record: AttestationKeyRejected or a plain failure). NearKeyRejectedTest runs the fetch itself on each.
      */
@@ -488,8 +499,9 @@ class SendGateRuleTest {
 
     private fun alert(s: ConfidentialSession) = when (s.sendPolicy) {
         TrustSendPolicy.ALLOW -> "none"
-        // 0.8.0: a rejected key outranks the failed list (the list was asked with the same key), as E2EEAsk.make ranks them
-        TrustSendPolicy.BLOCK -> if (!s.keyRejectedAsks && s.enclaveListFailedAsks) "listFailed" else "blocked"
+        // 0.8.0: a rejected key outranks the failed list (the list was asked with the same key), as E2EEAsk.make ranks them.
+        // 0.9.5: a soft block that is neither the key nor the list (the read node unreached) is the unavailable ask (iOS).
+        TrustSendPolicy.BLOCK -> if (s.keyRejectedAsks || s.degradeIsHardFailure) "blocked" else if (s.enclaveListFailedAsks) "listFailed" else "unavailable"
         TrustSendPolicy.CONFIRM -> if (s.softButSealed) "stillChecking" else "unavailable"
     }
     private fun policyName(p: TrustSendPolicy) = when (p) { TrustSendPolicy.ALLOW -> "allow"; TrustSendPolicy.CONFIRM -> "confirm"; TrustSendPolicy.BLOCK -> "block" }
@@ -575,7 +587,8 @@ class SendGateRuleTest {
                 }
             }
             val readOf = i["readInstance"]?.jsonPrimitive?.content
-            val withRead = record.copy(gpuNodeReport = dstackReport(if (readOf == "unnamed") null else if (readOf == "unlisted") iid("i9") else ids.first()))
+            val withRead = record.copy(gpuNodeReport = if (readOf == "unreached") null
+                else dstackReport(if (readOf == "unnamed") null else if (readOf == "unlisted") iid("i9") else ids.first()))
             val scopes = if (i["scopesMissing"]?.jsonPrimitive?.content == "true") null else (strings("scopes") ?: results.map { "ok" }).map(::scope)
             val got = KeyCustodyCopy.listed(if (i["record"]?.jsonPrimitive?.content == "false") null else withRead, dcap, gpu, scopes)
             assertEquals(row.getValue("name").jsonPrimitive.content, row.getValue("listed").jsonPrimitive.content, when (got) { KeyCustodyCopy.Listed.LIST_FAILED -> "listFailed"; else -> got.name.lowercase() })
@@ -730,7 +743,7 @@ class SendGateRuleTest {
         assertTrue(http(404).isHardFailure); assertTrue(http(404, "/sgx/certification/v4/pckcrl").isHardFailure)
         // a 404 on what Intel serves everyone (QE identity, the root CRL) is Intel's problem, not the quote's
         assertTrue(http(404, "/tdx/certification/v4/qe/identity").isUnchecked); assertTrue(http(404, "/sgx/certification/v4/rootcacrl").isUnchecked)
-        // pm/the maintainer: 400/422 is hard only for a request built from the quote's own fields (the tcb by FMSPC, the PCK CRL
+        // private notes: 400/422 is hard only for a request built from the quote's own fields (the tcb by FMSPC, the PCK CRL
         // by CA) — QuoteFieldsInvalid's family; on any other endpoint it isn't the quote's doing.
         assertTrue(http(400).isHardFailure); assertTrue(http(422, "/sgx/certification/v4/pckcrl").isHardFailure)
         assertTrue(http(400, "/tdx/certification/v4/qe/identity").isUnchecked)

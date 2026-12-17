@@ -1,6 +1,8 @@
-// ports: teemoon/Confidential/DCAPService.swift (iOS v1.2.0; 1.1.1 audit A4 read: dcap-qvl's answer memoised by quote for one record's pass);
-//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.2.0; DCAPVerifier; the value types are in DcapVerification.kt)
-//        teemoon/Confidential/DCAPService.swift (iOS v1.2.0; DCAPService; 1.1.1 audit A1: every listed enclave's quote goes through verifyQuote)
+// ports: teemoon/Confidential/DCAPService.swift (iOS v1.2.1; 1.1.1 audit A4 read: dcap-qvl's answer memoised by quote for one record's pass);
+//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.2.1; DCAPVerifier; the value types are in DcapVerification.kt)
+//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.2.1; backlog #48 only: CollateralProvider.discardCollateral, called when dcap-qvl rejects)
+//        teemoon/Confidential/DCAPService.swift (iOS v1.2.1; DCAPService; 1.1.1 audit A1: every listed enclave's quote goes through verifyQuote)
+//        teemoon/Confidential/DCAPVerifier.swift, DCAPService.swift (iOS v1.2.1; backlog #10 part 2: check, the typed outcome per row 31-39; verify is check(...).verification)
 //
 // Real Intel TDX quote verification via Phala's dcap-qvl (the exact library
 // near.ai's own verifier uses), through the vendored Android binding. This
@@ -43,25 +45,31 @@ class DcapVerifier(
 ) {
     /** Verifies a hex-encoded TDX quote at [nowSecs] (the attestation's fetch time / a trusted time). */
     /** Main-safe: the parse and the native check run on [VerifyWork], never the caller's thread. */
-    suspend fun verify(quoteHex: String, nowSecs: Long): DcapVerification = withContext(VerifyWork.dispatcher) { verifyHere(quoteHex, nowSecs) }
+    suspend fun verify(quoteHex: String, nowSecs: Long): DcapVerification = check(quoteHex, nowSecs).verification
 
-    private suspend fun verifyHere(quoteHex: String, nowSecs: Long): DcapVerification {
-        val rawQuote = quoteHex.removePrefix("0x").hexToBytesOrNull() ?: return DcapVerification.Failed("quote hex undecodable")
+    /** [verify], typed by catalogue row. The gates read only its `verification`. Main-safe, as [verify]. */
+    suspend fun check(quoteHex: String, nowSecs: Long): DcapOutcome = withContext(VerifyWork.dispatcher) { checkHere(quoteHex, nowSecs) }
+
+    private suspend fun checkHere(quoteHex: String, nowSecs: Long): DcapOutcome {
+        val rawQuote = quoteHex.removePrefix("0x").hexToBytesOrNull() ?: return DcapOutcome.QuoteHex
         // A cancel stays a cancel: `catch (e: Exception)` turned it into Failed — a hard verdict — and the check ran
         // on (pm sweep 2026-11-06).
         val collateralJson = try { collateral.collateralJson(rawQuote) } catch (e: kotlin.coroutines.cancellation.CancellationException) { throw e } catch (e: Exception) {
             log("[dcap] collateral unavailable: $e")
-            return collateralUnavailable(e)
+            return collateralOutcome(e, PcsStatus.fmspcOf(rawQuote))
         }
         return try {
             val report = engine.verify(rawQuote, collateralJson, nowSecs)
             log("[dcap] verified — tcb=${report.status}")
-            DcapVerification.Verified(DcapTcbStatus.fromRaw(report.status), report.mrConfigIdHex, report.reportDataHex)
+            DcapOutcome.Verified(DcapTcbStatus.fromRaw(report.status), report.mrConfigIdHex, report.reportDataHex)
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (e: Exception) {
             log("[dcap] verification failed: $e")
-            DcapVerification.Failed(e.message ?: e.toString())
+            // A rejected copy (past its nextUpdate, or corrupted) must not be served to the re-verify: it would fail the same
+            // way until relaunch (iOS backlog #48, row 36). A fresh copy dcap-qvl also rejects still fails hard; a pass keeps the cache.
+            collateral.discardCollateral(rawQuote)
+            DcapOutcome.VerifyFailed(e.message ?: e.toString())
         }
     }
 
@@ -71,8 +79,14 @@ class DcapVerifier(
          * "couldn't check" (soft); a quote that can't be parsed, one missing its PCK chain, and anything unrecognised
          * are evidence and stay hard (near-send-gate-rule, the maintainer 2026-11-06; iOS DCAPVerifier.couldntCheck).
          */
-        fun collateralUnavailable(e: Exception): DcapVerification =
-            if (couldntCheck(e)) DcapVerification.Unchecked("collateral: ${e.message ?: e}") else DcapVerification.Failed("collateral: ${e.message ?: e}")
+        fun collateralUnavailable(e: Exception): DcapVerification = collateralOutcome(e, null).verification
+
+        /** [collateralUnavailable], typed: row 35 (outage, soft) or row 34 (evidence, hard), with Intel's answer as a value ([PcsStatus]). */
+        fun collateralOutcome(e: Exception, fmspc: String?): DcapOutcome {
+            val pcs = PcsStatus.of(e, fmspc)
+            val detail = "${e.message ?: e}"
+            return if (couldntCheck(e)) DcapOutcome.CollateralOutage(pcs, detail) else DcapOutcome.CollateralEvidence(pcs, detail)
+        }
 
         internal fun couldntCheck(e: Exception): Boolean = when (e) {
             is java.io.IOException -> true
@@ -104,52 +118,57 @@ class DcapService(collateral: CollateralProvider, engine: DcapQvlEngine = Androi
 
     /** [nowSecs] defaults to the record's fetch time — collateral is fetched fresh, so that time is inside its validity window. */
     /** Main-safe: teemoon's own quote checks and dcap-qvl run on [VerifyWork]. */
-    suspend fun verify(record: AttestationRecord, nowSecs: Long? = null): RecordDcapVerification = withContext(VerifyWork.dispatcher) { verifyHere(record, nowSecs) }
+    suspend fun verify(record: AttestationRecord, nowSecs: Long? = null): RecordDcapVerification = check(record, nowSecs).verification
 
-    private suspend fun verifyHere(record: AttestationRecord, nowSecs: Long? = null): RecordDcapVerification {
+    /** [verify], typed by catalogue row. The gates read only its `verification`. Main-safe, as [verify]. */
+    suspend fun check(record: AttestationRecord, nowSecs: Long? = null): RecordDcapOutcome = withContext(VerifyWork.dispatcher) { checkHere(record, nowSecs) }
+
+    private suspend fun checkHere(record: AttestationRecord, nowSecs: Long? = null): RecordDcapOutcome {
         val now = nowSecs ?: record.fetchedAt.epochSecond
         // dcap-qvl's answer per quote for this record (iOS DCAPService.forOneRecord, 52743e5f): a quote two legs carry, the read enclave being one of the
         // listed, goes to Intel once. teemoon's own checks, the advertised report_data and the cross-check still run per caller on that answer.
-        val answers = HashMap<String, DcapVerification>()
-        val listed = ArrayList<DcapVerification>()
+        val answers = HashMap<String, DcapOutcome>()
+        val listed = ArrayList<DcapOutcome>()
         for ((i, enclave) in (record.modelCandidates?.enclaves ?: emptyList()).withIndex()) {
             // A listed enclave with no quote is evidence, never skipped (ModelCandidates.check says so too). Each holds the sealed
             // key, so each quote goes through the model leg's own path and the same gates read it (audit 1.1.1 A1).
             val quote = enclave.quoteHex
-            if (quote.isNullOrEmpty()) { listed.add(DcapVerification.Failed("listed enclave carries no quote")); continue }
-            listed.add(verifyQuote(answers, quote, "listed ${i + 1}", runCatching { TdxQuoteVerifier.verify(quote) }.getOrNull(), now, enclave.advertisedReportData)
-                ?: DcapVerification.Failed("listed enclave carries no quote"))
+            if (quote.isNullOrEmpty()) { listed.add(DcapOutcome.ListedNoQuote); continue }
+            listed.add(checkQuote(answers, quote, "listed ${i + 1}", runCatching { TdxQuoteVerifier.verify(quote) }.getOrNull(), now, enclave.advertisedReportData)
+                ?: DcapOutcome.ListedNoQuote)
         }
         // Each listed enclave's compose-manager quote, in the same pass (1.1.1 audit A4; iOS: each quote of a record goes to Intel once)
         val listedManagers = (record.modelCandidates?.enclaves ?: emptyList()).mapIndexed { i, enclave ->
             val cm = enclave.report?.get("compose_manager_attestation") as? kotlinx.serialization.json.JsonObject
             val quote = (cm?.get("quote") as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-            verifyQuote(answers, quote, "listed ${i + 1} compose-manager", null, now)
+            checkQuote(answers, quote, "listed ${i + 1} compose-manager", null, now)
         }
-        return RecordDcapVerification(
+        return RecordDcapOutcome(
             listed = listed, listedManagers = listedManagers,
-            gateway = verifyQuote(answers, record.intelQuote, "gateway", record.quoteVerification, now, record.gatewayAdvertisedReportData),
-            model = verifyQuote(answers, record.modelIntelQuote, "model", record.modelQuoteVerification, now, record.modelAdvertisedReportData),
-            gpu = verifyQuote(answers, record.gpuIntelQuote, "gpu", record.gpuQuoteVerification, now, record.gpuAdvertisedReportData),
-            manager = verifyQuote(answers, record.managerQuote, "compose-manager", null, now))
+            gateway = checkQuote(answers, record.intelQuote, "gateway", record.quoteVerification, now, record.gatewayAdvertisedReportData),
+            model = checkQuote(answers, record.modelIntelQuote, "model", record.modelQuoteVerification, now, record.modelAdvertisedReportData),
+            gpu = checkQuote(answers, record.gpuIntelQuote, "gpu", record.gpuQuoteVerification, now, record.gpuAdvertisedReportData),
+            manager = checkQuote(answers, record.managerQuote, "compose-manager", null, now))
     }
 
-    private suspend fun verifyQuote(answers: MutableMap<String, DcapVerification>, quoteHex: String?, label: String, crossCheck: TdxVerificationResult?, nowSecs: Long, advertised: String? = null): DcapVerification? {
+    private suspend fun checkQuote(answers: MutableMap<String, DcapOutcome>, quoteHex: String?, label: String, crossCheck: TdxVerificationResult?, nowSecs: Long, advertised: String? = null): DcapOutcome? {
         if (quoteHex.isNullOrEmpty()) return null
         // teemoon's own evidence first (S37 B1/B2): it must not wait on Intel answering, nor lean on dcap-qvl's policy
-        QuoteChecks.failure(quoteHex, advertised)?.let { why -> log("[dcap] $label quote failed teemoon's own check: $why"); return DcapVerification.Failed(why) }
-        val outcome = answers.getOrPut(quoteHex) { verifier.verify(quoteHex, nowSecs) }
-        val verified = outcome as? DcapVerification.Verified ?: run { log("[dcap] $label quote failed: $outcome"); return outcome }
+        QuoteChecks.finding(quoteHex, advertised)?.let { finding ->
+            log("[dcap] $label quote failed teemoon's own check: ${(finding.verification as DcapVerification.Failed).reason}"); return finding
+        }
+        val outcome = answers.getOrPut(quoteHex) { verifier.check(quoteHex, nowSecs) }
+        val verified = outcome as? DcapOutcome.Verified ?: run { log("[dcap] $label quote failed: ${outcome.verification}"); return outcome }
         if (!QuoteChecks.advertisedMatches(advertised, verified.reportDataHex)) {
             log("[dcap] $label advertised report_data is not the verified quote's")
-            return DcapVerification.Failed(QuoteChecks.REPORT_DATA_DISAGREES)
+            return DcapOutcome.AdvertisedReportData
         }
         // Cross-check tripwire: the Kotlin parser and dcap-qvl must agree on the measurements. A disagreement means one of them
         // is wrong about security-critical bytes — fail the quote and say so.
         crossCheck?.measurements?.let { m ->
             if (m.mrConfigId.toHex() != verified.mrConfigIdHex.lowercase() || m.reportData.toHex() != verified.reportDataHex.lowercase()) {
                 log("[dcap] $label CROSS-CHECK MISMATCH — parser and dcap-qvl disagree on measurements")
-                return DcapVerification.Failed("measurement cross-check mismatch between verifiers")
+                return DcapOutcome.CrossCheck
             }
         }
         log("[dcap] $label quote verified — tcb=${verified.tcbStatus.rawValue}")

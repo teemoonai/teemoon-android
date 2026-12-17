@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.2.0; RetiredNearAIModelHealingTests.aHealOffASealedModelKeepsTheDowngradeAsk,
+// ports: teemoonTests/ProviderTests.swift (iOS v1.2.1; RetiredNearAIModelHealingTests.aHealOffASealedModelKeepsTheDowngradeAsk,
 //        aHealOffAPlainModelAddsNoMark; iOS fix/120-heal-keeps-sealed, red)
 //
 // Audit 1.2.0 whole-cut LOW (2026-12-09, also in 1.1.1): the launch heal moved a setup off a retired near.ai model a send had

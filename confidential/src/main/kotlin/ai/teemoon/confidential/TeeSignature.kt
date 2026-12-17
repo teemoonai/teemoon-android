@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.0; SignedExchange, ContentBinding, TEEMessageSignature,
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.1; SignedExchange, ContentBinding, TEEMessageSignature,
 //        SignedText, Ed25519Signature, and the verifier's decision over an injected fetch seam — TEEContext is the
 //        AttestationService row)
 package ai.teemoon.confidential

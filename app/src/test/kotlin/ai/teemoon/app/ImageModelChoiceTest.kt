@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageModelChoiceTests.swift (iOS v1.2.0; the marker words and a home row's ability; the note's
+// ports: teemoonTests/ImageModelChoiceTests.swift (iOS v1.2.1; the marker words and a home row's ability; the note's
 //        cases went with the note — IMAGES.md §4d @ teemoon-ios f04a55d2, held by CantSeeRouteTest instead)
 //
 // images-model-marker (the maintainer, review page 2026-11-01): which models read images, and the words for it.

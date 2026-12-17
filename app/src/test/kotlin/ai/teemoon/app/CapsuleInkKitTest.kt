@@ -52,7 +52,7 @@ class CapsuleInkKitTest {
         val cards = capsule.getValue("cards").jsonObject
         assertEquals(listOf("card", "sheetCard"), cards.getValue("dark").jsonArray.map { it.jsonPrimitive.content })
         assertEquals(listOf("card"), cards.getValue("light").jsonArray.map { it.jsonPrimitive.content })
-        for (t in Themes.defined) for (dark in listOf(false, true)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) {
             val c = t.colors(dark)
             val names = cards.getValue(if (dark) "dark" else "light").jsonArray.map { it.jsonPrimitive.content }
             assertEquals("${t.id.stored} ${if (dark) "dark" else "light"}", names.map { card(c, it) }.distinct(), CapsuleInk.cards(t, dark))
@@ -66,7 +66,7 @@ class CapsuleInkKitTest {
     @Test fun theResolvedTableIsAndroids() {
         val out = mutableListOf<String>()
         var listed = 0; var own = 0
-        for (t in Themes.defined) for (dark in listOf(false, true)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) {
             val mode = if (dark) "dark" else "light"
             val c = t.colors(dark)
             val p = t.palette(dark)

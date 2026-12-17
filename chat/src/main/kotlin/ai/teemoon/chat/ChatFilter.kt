@@ -1,4 +1,4 @@
-// ports: the link and the empty result of teemoon/Chat/ChatFilter.swift (iOS v1.2.0; ChatFilter.Link and link; iOS merge 4631e8f7)
+// ports: the link and the empty result of teemoon/Chat/ChatFilter.swift (iOS v1.2.1; ChatFilter.Link and link; iOS merge 4631e8f7)
 // android leads (1.2.0 chat filter model, the maintainer 2026-12-01: "did you build it in a generic way so that the filtering is generalizable
 // to other criteria?"): iOS ports this file from the commit that adds it, from the kit proposal
 // private notes (the kit is iOS's to cut; nothing here edits conformance/).
@@ -34,7 +34,7 @@ data class ChatFilter(
     val offersDeleteAll: Boolean = false,
 )
 
-/** An approved label and where it opens, drawn after the qualifier (iOS ChatFilter.Link (iOS v1.2.0)). */
+/** An approved label and where it opens, drawn after the qualifier (iOS ChatFilter.Link (iOS v1.2.1)). */
 data class Link(val label: String, val url: String)
 
 /** The list's side of [ChatFilter]: which chips show, which filter is active, what the list keeps. Pure. */

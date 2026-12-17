@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.0; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
-//        teemoon/Views/ThemeDecorViews.swift (iOS v1.2.0; ThemeTitle's `sticker` switch: no sticker edge in the pill)
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
+//        teemoon/Views/ThemeDecorViews.swift (iOS v1.2.1; ThemeTitle's `sticker` switch: no sticker edge in the pill)
 //        (the maintainer 2026-12-05 "Good", private notes; the pill is pm 2026-12-04, variant C, "Just copy [Claude iOS]")
 package ai.teemoon.app
 
@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 /**
  * The chat title's pill (iOS TitlePill): the title and its trust caption in ONE rounded shape, the round buttons' glass with the chat's ground at
  * 85% on top, so both lines read at 4.5:1 or better over whatever the transcript has scrolled under the bar (TitlePillTest, every theme, light
- * and dark). Not drawn for a banner title, which is its own block (ThemePoster.kt).
+ * and dark).
  *
  * Android's "glass" is the side buttons' own fill ([chromeBackground]: dark's secondary background, light's Lift surface): Compose has no
  * backdrop glass, so the pill is opaque and the transcript never shows through it. Where the screen draws no glass at all, the title bar's
@@ -37,9 +37,9 @@ internal object TitlePill {
     /**
      * The pill's edge, the side buttons' own ([floatingSurface]): in light (Lift) the controls' shadow and 0.5 dp hairline, which is what makes the pill read
      * as a capsule (its fill is the ground at 85% over white, almost the ground: iOS's glass pill has a lit rim and a soft edge; the first AVD crops showed
-     * Android's with none). Dark's buttons have no edge, so neither has the pill. Null where [light] is null (dark) or the theme's shape is flat.
+     * Android's with none). Dark's buttons have no edge, so neither has the pill. Null where [light] is null (dark).
      */
-    fun edge(light: LightStyle?, flat: Boolean): Edge? = if (light == null || flat) null else Edge(light.controlElevation, light.shadowColor, light.hairlineWidth, light.hairline)
+    fun edge(light: LightStyle?): Edge? = if (light == null) null else Edge(light.controlElevation, light.shadowColor, light.hairlineWidth, light.hairline)
 
     class Edge(val elevation: androidx.compose.ui.unit.Dp, val shadow: Color, val hairlineWidth: androidx.compose.ui.unit.Dp, val hairline: Color)
 

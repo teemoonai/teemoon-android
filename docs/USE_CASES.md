@@ -22,7 +22,7 @@ The Mac's own UI tests (menus, ⌘ shortcuts, windows) are not rows here: they a
 
 **On a phone** the test app installs BESIDE the installed store build, as `ai.teemoon.e2e`, so its app and data are
 never touched, and it is uninstalled when the run ends: `ANDROID_SERIAL=<phone> GRADLE_EXTRA=-Pteemoon.e2eId=true
-APP_ID=ai.teemoon.e2e tools/device_suite.sh OnDeviceThinkingJourneyTest NotificationPermissionJourneyTest`.
+APP_ID=ai.teemoon.e2e tools/device.sh OnDeviceThinkingJourneyTest NotificationPermissionJourneyTest`.
 
 The `sim` / `device` split is the answer to "where does this run": everything that only needs the app and a fake
 world runs on the simulator/emulator on every change; `device` is the short list a simulator cannot settle and is

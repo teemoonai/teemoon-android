@@ -1,6 +1,6 @@
-// The axes' render proof (pm 2026-11-30): the two test-only themes (AxisThemes: nap cat with the POSTER layout and BANNER
-// title; the coconut can's palette with the STICKER title, a rounded shape and the PLAIN layout) beside their bases, through
-// the same code as every theme — zero theme-specific code. The main screens under a Pixel's bars (24 dp status, 48 dp
+// The axes' render proof (pm 2026-11-30): the test-only themes (AxisThemes: nap cat with teemoon's plain title, type and
+// shape; teemoon with the animals' sticker title, type and shape) beside their bases, through the same code as every theme —
+// zero theme-specific code. (The poster / banner mixes left with the coconut can, deleted 2026-12-09.) The main screens under a Pixel's bars (24 dp status, 48 dp
 // gesture nav), dark and light: the chat with the keyboard down and up, the empty chat, the chats list, settings and
 // appearance. Asserted as PreinstallCheckTest asserts (from install/120-coconut-dev-2): the composer and send above the
 // keyboard; the chat's controls present, inside the window and below the status bar; nothing readable inside the status bar;
@@ -67,8 +67,8 @@ class ThemeAxesRenderTest {
     private enum class Screen(val key: String) { CHAT("chat"), CHAT_IME("chat_ime"), EMPTY("empty"), LIST("chats-list"), SETTINGS("settings"), APPEARANCE("appearance") }
 
     /** Each test theme beside its base: the rows of the contact sheets. */
-    private val rows: List<Pair<String, ThemeSpec>> = listOfNotNull("nap cat" to Themes.NAP_CAT, "nap cat poster" to AxisThemes.NAP_CAT_POSTER,
-        ai.teemoon.app.LaterInTests.coconutCan?.let { "coconut can" to it }, AxisThemes.COCONUT_STICKER?.let { "coconut sticker" to it })
+    private val rows: List<Pair<String, ThemeSpec>> = listOf("nap cat" to Themes.NAP_CAT, "nap cat plain" to AxisThemes.NAP_CAT_PLAIN,
+        "teemoon" to Themes.TEEMOON, "teemoon sticker" to AxisThemes.TEEMOON_STICKER)
 
     private var theme by mutableStateOf(Themes.TEEMOON)
     private var dark by mutableStateOf(true)

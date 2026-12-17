@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/BraveAnswersFormat.swift (iOS v1.2.0)
+// ports: teemoon/Inference/BraveAnswersFormat.swift (iOS v1.2.1)
 package ai.teemoon.inference
 
 import kotlinx.serialization.Serializable
@@ -110,7 +110,8 @@ object BraveAnswersFormat {
 
     private val citationJson = Json { ignoreUnknownKeys = true }
 
-    private fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()
+    /** A result URL's host, or null when it does not parse; BraveWebSearchTool's sources use it too. */
+    internal fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
     // MARK: - Scanning
 

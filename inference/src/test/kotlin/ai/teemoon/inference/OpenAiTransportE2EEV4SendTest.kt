@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EEV4SendTests.swift (iOS v1.2.0; iOS release/1.1.2, merge d26d1b8a; was 9f488328, implementation 35ee06f2)
+// ports: teemoonTests/E2EEV4SendTests.swift (iOS v1.2.1; iOS release/1.1.2, merge d26d1b8a; was 9f488328, implementation 35ee06f2)
 //
 // E2EE v4 on the send path, through OpenAiTransport: every sealed near.ai send is v4 and no answer sends it again as v3,
 // near.ai's unauthenticated `unsupported_encryption_version` (HTTP 400) included (the maintainer 2026-12-08, "Remove the fallback

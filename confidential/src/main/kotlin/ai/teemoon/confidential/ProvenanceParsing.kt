@@ -1,7 +1,7 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; the pure manifest parsers only: imageRefs,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; the pure manifest parsers only: imageRefs,
 //        tagPinnedImageRefs, fullImageRef, dockerfileBaseImage, hasInEnclaveEngineBuild, githubRepo,
 //        isNearAIImage. The GitHub-attestation fetch, verifyManifests and the caches are NOT here.)
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.0; fallbackRepos, githubRepos(forImage:))
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; fallbackRepos, githubRepos(forImage:))
 //        + a5a3f6d3 (1.1.1 audit C5: repoAliases gains compose-manager-otelcol; internal so the alias tests pin it)
 package ai.teemoon.confidential
 

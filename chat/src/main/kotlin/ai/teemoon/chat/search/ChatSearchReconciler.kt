@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchReconciler.swift (iOS v1.2.0)
+// ports: teemoon/Chat/Search/ChatSearchReconciler.swift (iOS v1.2.1)
 //
 // Brings the FTS5 sidecar back in line with the Room store.
 //

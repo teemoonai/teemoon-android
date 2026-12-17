@@ -1,7 +1,7 @@
 // The composer edge (the maintainer 2026-12-04 via pm; iOS's ComposerEdgeBlurTests, fix 6aa2bc9f): text stays fully sharp down to the composer's top,
 // with no band above it, and runs on faint and blurred (7 dp under the ground's wash, 2026-12-05) in the margin under the panel. The band's start is a 1 dp marker the transcript's host lays
 // (`chat.edgeBlurStart`), so the rule is read as geometry in the shipping ChatScreen: every shown theme, light and dark, font 1.0 and 2.0, keyboard
-// down and up (260 and 340 dp). The marker is AT the panel's top (the poster layout's composer is its own surface), the last line of a chat resting at
+// down and up (260 and 340 dp). The marker is AT the panel's top, the last line of a chat resting at
 // its end is above it, and with the keyboard down the margin under the panel is there to show text. The pixels (sharpness 1.00 above the panel, the
 // margin's contrast) are the device's (SmokeTourTest.composerEdgeSharp) and ComposerEdgeMarginTest's blur model; Robolectric does not blur. On Android 10-11 and with the high-contrast stand-in for Reduce Transparency, the band is a solid fade: no marker.
 package ai.teemoon.app.motion
@@ -12,7 +12,6 @@ import ai.teemoon.app.LocalEdgeModeOverride
 import ai.teemoon.app.ChatScreen
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.TeemoonTheme
-import ai.teemoon.app.ThemeLayout
 import ai.teemoon.app.ThemeSpec
 import ai.teemoon.app.Themes
 import ai.teemoon.app.WebSearchChipState
@@ -88,7 +87,7 @@ class ComposerEdgeBlurTest {
     }
 
     private fun SemanticsNode.box() = layoutInfo.coordinates.let { c -> Rect(c.positionInRoot(), c.size.toSize()) }
-    private fun surface(theme: ThemeSpec) = rule.onNodeWithTag(if (theme.layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel", useUnmergedTree = true).fetchSemanticsNode()
+    private fun surface(theme: ThemeSpec) = rule.onNodeWithTag("chat.panel", useUnmergedTree = true).fetchSemanticsNode()
     private fun marker() = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("chat.edgeBlurStart"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
     private fun lastLine() = rule.onAllNodesWithText("That is the end of this chat", substring = true, useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.box().bottom }
 

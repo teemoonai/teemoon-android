@@ -1,8 +1,8 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; EngineCache.engine's EngineConfig/initialize, enableExperimentalFeatures,
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; EngineCache.engine's EngineConfig/initialize, enableExperimentalFeatures,
 //        the createConversation calls, the sendMessageStream text extraction, getBenchmarkInfo) — REBUILD over
 //        com.google.ai.edge.litertlm:litertlm-android 0.18.0. Everything runtime-neutral is :inference's LiteRTTransport.
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; constrained decoding off, set per conversation)
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; EngineCache.build's load events and the 250 ms cache watch during initialize())
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; constrained decoding off, set per conversation)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; EngineCache.build's load events and the 250 ms cache watch during initialize())
 package ai.teemoon.ondevice
 
 import ai.teemoon.inference.LiteRTLiveTools
@@ -283,7 +283,7 @@ class LiteRtLmEngineFactory(
         override suspend fun stream(spec: LocalConversationSpec, onPiece: suspend (String) -> Unit) {
             toolRuns.set(0)
             // A request with any image, the question's or an earlier one, starts its own conversation and is not kept: the
-            // reuse key is the text transcript, which an image is not part of (IMAGES.md §4b (iOS v1.2.0)).
+            // reuse key is the text transcript, which an image is not part of (IMAGES.md §4b (iOS v1.2.1)).
             val reused = reuse && ConversationReuse.reusable(spec.requestImages) && conversation != null && ConversationReuse.canReuse(kept, spec)
             kept = null
             lastConversation = if (reused) "reused (${spec.history.size} turns)" else "rebuilt"
@@ -295,7 +295,7 @@ class LiteRtLmEngineFactory(
                 val id = liveTools.newConversation()
                 val config = ConversationConfig(
                     systemInstruction = spec.systemMessage?.let { Contents.of(it) },
-                    // earlier turns go in with their images, the images first as in the question (§4b (iOS v1.2.0))
+                    // earlier turns go in with their images, the images first as in the question (§4b (iOS v1.2.1))
                     initialMessages = spec.history.mapIndexed { i, (role, text) ->
                         val images = spec.historyImages.getOrNull(i).orEmpty().takeIf { sees && role == LocalRole.USER }.orEmpty()
                         if (images.isEmpty()) liteRtMessage(role, text)

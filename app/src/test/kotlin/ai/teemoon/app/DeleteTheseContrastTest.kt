@@ -20,7 +20,7 @@ class DeleteTheseContrastTest {
     @Test fun deleteTheseReadsOnItsCardInEveryThemeLightAndDark() {
         val floor = RenderedContrast.floor(large = false)   // bodyLarge, 17sp regular: text, not WCAG's large text
         val bad = mutableListOf<String>(); val table = mutableListOf<String>()
-        for (t in Themes.defined) for (dark in listOf(true, false)) {
+        for (t in Themes.all) for (dark in listOf(true, false)) {
             val ink = DestructiveInk.of(t.palette(dark).let { if (dark) it.elevated() else it }); val bg = card(t, dark)
             val r = ratio(ink, bg)
             val line = "${t.name} ${if (dark) "dark" else "light"}: ${RenderedContrast.hex(ink.toArgb())} on ${RenderedContrast.hex(bg.toArgb())} %.2f".format(r)

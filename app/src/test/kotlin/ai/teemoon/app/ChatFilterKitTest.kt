@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceChatFilterVectors.swift (iOS v1.2.0; iOS on release/1.1.2; kit chatfilter 0.2.0: filter and expected `link`,
+// ports: teemoonTests/ConformanceChatFilterVectors.swift (iOS v1.2.1; iOS on release/1.1.2; kit chatfilter 0.2.0: filter and expected `link`,
 // expected `emptyResult`, case 2 renamed exposed-not-nearai-user, cases 6-8, and the exposureShown table)
 //
 // conformance/vendor/chatfilter.json, byte for byte iOS's (sha256 ab666a0d…fa02f on both sides). Until 0.2.0 this repo held no copy:

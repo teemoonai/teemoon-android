@@ -1,5 +1,5 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.2.0; RetiredNearAIModelHealingTests: the reviewed successor and the notice on every move, iOS red / b605ce95)
-// ports: teemoonTests/ProviderTests.swift (iOS v1.2.0; the "ProviderStore heals retired near.ai models" suite, all 5 — over the
+// ports: teemoonTests/ProviderTests.swift (iOS v1.2.1; RetiredNearAIModelHealingTests: the reviewed successor and the notice on every move, iOS red / b605ce95)
+// ports: teemoonTests/ProviderTests.swift (iOS v1.2.1; the "ProviderStore heals retired near.ai models" suite, all 5 — over the
 //        pure step; the store applies it in AppState.healRetiredNearAIModelsFromLive)
 package ai.teemoon.providers
 

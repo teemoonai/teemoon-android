@@ -1,5 +1,5 @@
-// ports: teemoonTests/GatewayTLSBindingTests.swift (iOS v1.2.0; SDK track C1a/C2, docs/NEARAI_SDK_C.md)
-//        teemoonTests/GatewayTLSBindingTests.swift, ConformanceVectorsAttestation.swift (iOS v1.2.0; iOS release/1.1.2, the 1.2.0 gateway pin;
+// ports: teemoonTests/GatewayTLSBindingTests.swift (iOS v1.2.1; SDK track C1a/C2, docs/NEARAI_SDK_C.md)
+//        teemoonTests/GatewayTLSBindingTests.swift, ConformanceVectorsAttestation.swift (iOS v1.2.1; iOS release/1.1.2, the 1.2.0 gateway pin;
 //        first at d8fab4f8 / 6a87b724 on release/1.1.1): tls.json 0.7.2's `gateway` block, every case yields exactly its outcome
 //
 // The gateway's attested TLS key and boot log, against a live capture of cloud-api.near.ai on 2026-11-19

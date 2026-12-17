@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ScrollTrace.swift (iOS v1.2.0) — TranscriptTrace.geometry and ScrollTraceFile (the [scrolltrace]
+// ports: teemoon/Views/Chat/ScrollTrace.swift (iOS v1.2.1) — TranscriptTrace.geometry and ScrollTraceFile (the [scrolltrace]
 //        line, same columns in the same order); StreamTrace / WireTrace (the pacer and wire curves) are not ported yet
 package ai.teemoon.app
 

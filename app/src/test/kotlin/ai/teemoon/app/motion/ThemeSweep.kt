@@ -165,15 +165,11 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         mascotNode?.let { m ->
             // a stander is drawn whole, in front of the composer (the maintainer 2026-12-01): all of it counts; a peeker's part below
             // the composer's top edge is behind the opaque composer (the maintainer's pick 2026-12-01), so only the part above counts
-            val surface = nodes.firstOrNull { it.tag() == "poster.composer" }?.clipped() ?: panel
+            val surface = panel
             val r = m.unclipped().let { u -> if (surface != null) Rect(u.left, u.top, u.right, minOf(u.bottom, surface.top)) else u }
             if (r.height > 0f) decorations += "mascot" to r
         }
         nodes.firstOrNull { it.tag() == "chat.moon" }?.let { decorations += "moon" to it.unclipped() }
-        // the hero art (pm, final 2026-12-01: never covered by the jump character): the figure as drawn (clipped to its ground)
-        // and the plain layout's art. The banner's peek is PosterTrustTest's (its cell against the stamp and the date cell).
-        nodes.firstOrNull { it.tag() == "poster.figure" }?.let { n -> val r = n.clipped(); if (r.height > 0.5f && r.width > 0.5f) decorations += "hero art" to r }
-        nodes.firstOrNull { it.tag() == "chat.hero" }?.let { decorations += "hero art" to it.unclipped() }
         decorations.forEach { boxes += Box("decoration:${it.first}", it.second) }
 
         // ── keep-clear ──
@@ -230,12 +226,11 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
             }
         }
 
-        // ── the art: never a placeholder or a stock fallback; nothing at all for hero art none (pm 2026-11-30) ──
+        // ── the art: never a placeholder or a stock fallback (pm 2026-11-30) ──
         for (n in nodes) {
             val res = n.config.getOrNull(ai.teemoon.app.ThemeArtRes) ?: continue
             val name = runCatching { androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.getResourceEntryName(res) }.getOrDefault("?")
             if (Regex("placeholder|fallback|stock|default", RegexOption.IGNORE_CASE).containsMatchIn(name)) out += Finding(FindingKind.DECORATION, case, "placeholder art drawn: $name (${n.tag()})")
-            if (theme.hero == null && n.tag() in setOf("chat.hero", "poster.figure", "banner.peek")) out += Finding(FindingKind.DECORATION, case, "hero art drawn with hero art none: $name (${n.tag()})")
         }
 
         // ── the chat's title ──
@@ -279,14 +274,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         val bar = nodes.firstOrNull { it.tag() == "chat.titleBar" }
         val controls = nodes.filter { n -> bar != null && !inBlock(n) && n.config.contains(SemanticsActions.OnClick) &&
             generateSequence(n) { it.parent }.any { it.id == bar.id } }.map { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() to it.touch() }
-        val drawn = if (theme.title == TitleStyle.BANNER) run {
-            // a BANNER title (ThemePoster.kt) is LEFT-aligned heavy lettering, laid out in a line box taller than its slot (the
-            // block face's tall metrics): the centred estimate below does not describe it, so read the glyphs' own drawn bounds
-            // from its layout (the visible text, the ellipsis included)
-            val end = r.getLineEnd(r.lineCount - 1, visibleEnd = true)
-            val g = r.getPathForRange(0, end).getBounds()
-            Rect(box.left + g.left / d, box.top + g.top / d, box.left + g.right / d, box.top + g.bottom / d)
-        } else run {
+        val drawn = run {
             val line = minOf(r.getLineRight(0) - r.getLineLeft(0), r.size.width.toFloat()) / d
             Rect(box.left + box.width / 2 - line / 2 - edge, box.top, box.left + box.width / 2 + line / 2 + edge, box.bottom)
         }
@@ -336,9 +324,8 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         val p = theme.palette(dark)
         val ground = p.background
         val titleBar = firstTag("chat.titleBar") ?: return out
-        // the composer's outer edge: the panel, or the poster layout's composer block round it (its own fill, not the ground)
-        // (the block's semantics bounds are its edge; its layout coordinates are its content, inside its padding)
-        val panel = all().firstOrNull { it.tag() == "poster.composer" }?.clipped() ?: firstTag("chat.panel") ?: return out
+        // the composer's outer edge: the panel
+        val panel = firstTag("chat.panel") ?: return out
         return bands(case, theme, dark, frame, boxes, imeUp, ground, scale, titleBar, panel, patterned = true)
     }
 
@@ -444,7 +431,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         if (t.width < 47.5f || t.height < 47.5f) out += Finding(kind, case, "$what is ${fmt(t.width)}×${fmt(t.height)} dp with the keyboard up")
         val jump = theme?.character
         val art = nodes.firstOrNull { it.tag() == "chat.jumpCharacter.art" || it.tag() == "theme.mascot" }
-        val panel = nodes.firstOrNull { it.tag() == "poster.composer" } ?: nodes.firstOrNull { it.tag() == "chat.panel" }
+        val panel = nodes.firstOrNull { it.tag() == "chat.panel" }
         if (jump != null && art != null && panel != null) {
             val rest = jump.drawn.value; val restShown = JumpCharacterGeometry.visible(jump.drawn, jump.seat, jump.peek).value
             val a = art.unclipped(); val shown = panel.clipped().top - a.top
@@ -610,9 +597,8 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         val nodes = all()
         val art = nodes.firstOrNull { it.tag() == "chat.jumpCharacter.art" || it.tag() == "theme.mascot" } ?: return emptyList()
         val target = nodes.firstOrNull { it.tag() == CHARACTER_TAG } ?: return listOf(Finding(FindingKind.TARGET, case, "a character drawn with no target"))
-        val panel = nodes.firstOrNull { it.tag() == "poster.composer" } ?: nodes.firstOrNull { it.tag() == "chat.panel" } ?: return emptyList()
+        val panel = nodes.firstOrNull { it.tag() == "chat.panel" } ?: return emptyList()
         val out = ArrayList<Finding>()
-        // the panel by its semantics bounds: the poster block's tag sits inside its outer padding
         val whole = art.unclipped(); val shown = art.clipped(); val p = panel.clipped(); val t = target.unclipped()
         if (abs(whole.top - shown.top) > 0.5f || abs(whole.bottom - shown.bottom) > 0.5f || abs(whole.left - shown.left) > 0.5f || abs(whole.right - shown.right) > 0.5f)
             out += Finding(FindingKind.DECORATION, case, "the character is clipped: ${fmt(shown.width)}×${fmt(shown.height)} of ${fmt(whole.width)}×${fmt(whole.height)} dp shows")

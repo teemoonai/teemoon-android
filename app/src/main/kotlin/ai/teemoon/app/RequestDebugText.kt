@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.0; debugText — the copied form of the developer card)
+// ports: teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.1; debugText — the copied form of the developer card)
 package ai.teemoon.app
 
 import ai.teemoon.inference.ToolCallDebugFormat

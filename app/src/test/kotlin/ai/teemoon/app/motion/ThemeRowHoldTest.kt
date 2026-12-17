@@ -42,14 +42,18 @@ class ThemeRowHoldTest {
         c.target().performTouchInput { up() }; c.step(2_000)
     }
 
-    /** Released at 176 ms (11 frames): a tap, never the row. */
+    /**
+     * Released at 176 ms (11 frames): a tap, never the long press. Since #13 a tap at the end opens the row too, but as the
+     * tap's sticky row: it is still up after the lift (a long press lifted on its start closes).
+     */
     @Test fun aTapReleasedAt176msStaysATap() {
         c.open(Themes.TEEMOON)
         c.target().performTouchInput { down(center) }
         c.step(176)
         c.target().performTouchInput { up() }
-        c.step(600)
-        assertEquals("a tap opened the row", 0, c.count("themeRow"))
+        c.step(2_000)
+        assertEquals("the tap's row is up after the lift (a long press's would have closed)", ai.teemoon.app.ThemeRowSession.Phase.OPEN, c.switcher.row?.phase)
+        assertEquals(Themes.TEEMOON.id, c.settings.appTheme)
     }
 
     /**

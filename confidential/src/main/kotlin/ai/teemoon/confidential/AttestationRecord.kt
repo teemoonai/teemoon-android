@@ -1,16 +1,18 @@
-// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; 1.1.2: preview and previewDegraded are computed, stamped when read)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: readInstanceID is the replayed boot-log id; readInstanceIDContradicted, readInstanceBroken)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: isReadInstance, a blank id never matches; candidatesReason reads ReadEnclaveReason on the read copy)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: readInstanceUnlisted)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: candidatesReason gives the read enclave's boot line on its own entry's boot-log mismatch)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: readInstanceID)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: candidatesBroken and candidatesReason read each instance once, its worst copy)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.1 audit A10/A12/A13, card trust-copy-sweep-111 v4: candidatesReason reads ListedEnclaveReason)
-// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; the data model, its bindings, and the
+// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.2.1; 1.1.2: preview and previewDegraded are computed, stamped when read)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; backlog #11: readReportUnreached; readInstanceUnlisted needs a report to have arrived)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: readInstanceID is the replayed boot-log id; readInstanceIDContradicted, readInstanceBroken)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: isReadInstance, a blank id never matches; candidatesReason reads ReadEnclaveReason on the read copy)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: readInstanceUnlisted)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: candidatesReason gives the read enclave's boot line on its own entry's boot-log mismatch)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: readInstanceID)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: candidatesBroken and candidatesReason read each instance once, its worst copy)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.1 audit A10/A12/A13, card trust-copy-sweep-111 v4: candidatesReason reads ListedEnclaveReason)
+// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.2.1; the data model, its bindings, and the
 //        two preview records; the fetcher is AttestationService.kt)
-//        teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; candidatesReason's copy-card marker)
-//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; 1.1.1 C3a: modelCandidates, modelCandidatesListFailed, candidatesBroken, candidatesReason)
-//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.0; 1.1.1 C1a/C2: gatewayTLS, gatewayBootLog, gatewayTLSBinding, gatewayEvidenceBroken)
+//        teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; candidatesReason's copy-card marker)
+//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.1; 1.1.1 C3a: modelCandidates, modelCandidatesListFailed, candidatesBroken, candidatesReason)
+//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.1; 1.1.1 C1a/C2: gatewayTLS, gatewayBootLog, gatewayTLSBinding, gatewayEvidenceBroken)
+//        teemoon/Confidential/AttestationRecord.swift (iOS v1.2.1; backlog #10 part 2: fetchValues, display only)
 package ai.teemoon.confidential
 
 import java.security.MessageDigest
@@ -93,6 +95,8 @@ data class AttestationRecord(
     val keyRejected: Boolean = false,
     /** The gateway leg's TLS fingerprint and the key of the connection that served it (C1); null when not asked. */
     val gatewayTLS: GatewayTLSEvidence? = null,
+    /** Each leg's host, answering address and status (docs/REVERIFY.md). Display only: no check or gate reads it. */
+    val fetchValues: FetchValues? = null,
     /** The gateway leg's boot event log replayed against its quote (C2); null when there was no gateway leg. */
     val gatewayBootLog: BootLogReplay? = null,
     /** The model leg's measured compose (its info.tcb_info.app_compose), read from the attestation its quote came from (S37 B3). */
@@ -212,12 +216,24 @@ data class AttestationRecord(
     /**
      * The SDK seals only to a listed entry that passed (nearai/inference-sdk 9cc67f72 inference.rs:1025-1038): a read enclave near.ai doesn't list is
      * evidence, and so is a read report that names none (fail closed). No list: listFailed gates (1.1.2, iOS).
+     * No report at all is [readReportUnreached], an outage: never fold it in here (backlog #11, iOS).
      */
     val readInstanceUnlisted: Boolean
         get() {
             val enclaves = modelCandidates?.enclaves?.takeIf { it.isNotEmpty() } ?: return false
+            if (gpuNodeReport == null) return false
             val id = readInstanceID ?: return true
             return enclaves.none { isReadInstance(it.instanceID) }
+        }
+
+    /**
+     * The direct GPU-node leg gave no report beside a loaded list: nothing names the read enclave. No send, but retryable, never evidence
+     * (ConfidentialSession.readNodeUnreachedAsks; backlog #11, iOS).
+     */
+    val readReportUnreached: Boolean
+        get() {
+            if (modelCandidates?.enclaves.isNullOrEmpty()) return false
+            return gpuNodeReport == null
         }
 
     /** The read report's unsigned info.instance_id names another instance than its boot log: evidence, the boot-log line. */

@@ -1,4 +1,4 @@
-// ports: teemoonTests/VerificationRunTests.swift (iOS v1.2.0; the VerificationRun suite; RecipeClassification,
+// ports: teemoonTests/VerificationRunTests.swift (iOS v1.2.1; the VerificationRun suite; RecipeClassification,
 //        TagPinnedExtraction and RecipeRowPartition are iOS-only and belong to EnclaveGrouping / ProvenanceService)
 package ai.teemoon.confidential
 
@@ -192,7 +192,7 @@ class VerificationRunTest {
     }
 
     /*
-     * 1.1.1 audit B15 follow-up (iOS VerificationRunTests.engineStepLinksOnlyAPlainCommitPathAndTag (iOS v1.2.0)): the
+     * 1.1.1 audit B15 follow-up (iOS VerificationRunTests.engineStepLinksOnlyAPlainCommitPathAndTag (iOS v1.2.1)): the
      * engine step's `releases/tag/<tag>` link took the action log's tag as it came. A hostile tag drops the release link
      * and nothing else: the step, its status and its source link stay.
      */

@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.0) — REBUILD in Compose (PlacesKeysHubView, PlaceManageRow's title/subtitle rule,
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.1) — REBUILD in Compose (PlacesKeysHubView, PlaceManageRow's title/subtitle rule,
 //        MachinesPlaceManageView, CloudKeysManageView)
-//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.2.0; CloudKeyProviderPickerScreen)
+//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.2.1; CloudKeyProviderPickerScreen)
 package ai.teemoon.app
 
 import ai.teemoon.providers.LocalServerKind
@@ -188,6 +188,6 @@ fun CloudKeyProviderPickerScreen(
     }
 }
 
-/** Deleting a place, as data (AlertSpec): "delete" (red) above "keep"; outside tap or back keeps (pm 2026-12-09, match iOS: IosAlert, was Material's). */
+/** Deleting a place, as data (AlertSpec): "delete" (red) above "keep"; outside tap or back keeps (pm 2026-12-09, match iOS: AlertFor, was Material's). */
 internal fun placeDeleteAlert(title: String, message: String, onDelete: () -> Unit, onKeep: () -> Unit) =
     AlertSpec("delete $title?", message, listOf("delete" to onDelete, "keep" to onKeep), onDismiss = onKeep, destructive = setOf("delete"))

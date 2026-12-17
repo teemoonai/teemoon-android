@@ -6,6 +6,9 @@
 // (ThemeMigration.tints), the stored value is never rewritten (a theme that comes back brings its users back), every shown
 // id reads as itself, and an unknown id falls back as before. Written red first against line/112 9529634e, through the
 // settings API alone (AppSettings, ThemeId's shown constants), so the same file ran there and fails there.
+// The hidden themes were deleted 2026-12-09 (the maintainer: "Delete them"; the tag archive/hidden-themes holds them): the migration
+// stays (the counterpart of iOS ThemeMigration.hidden), and [everyDeletedThemeIdMapsToAShippingTheme] holds that every id
+// that ever named a removed theme reads as a theme the app ships, so no saved setting breaks.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -66,6 +69,30 @@ class HiddenThemeMigrationTest {
         assertEquals(shown, Themes.all.map { it.id.stored })
         for (id in shown) for (stored in variants(id))
             assertEquals(stored, id, AppSettings(InMemoryPrefs().apply { putString(UserDefaultsKey.APP_THEME, stored); putString(UserDefaultsKey.APP_TINT_COLOR, "pink") }).appTheme.stored)
+    }
+
+    /**
+     * The deletion's guarantee: every removed theme's stored id (the eight hidden ones and butter tin) has a row, each row
+     * lands on a theme in Themes.all (never a chain, never a removed id), no removed id is a theme the app defines, and their
+     * art and fonts are gone from the build's resources.
+     */
+    @Test fun everyDeletedThemeIdMapsToAShippingTheme() {
+        val deleted = setOf("blue", "mono", "coconutCan", "cloudSheep", "littleBao", "momo", "onigiri", "boba", "butterTin")
+        assertEquals("the migration names exactly the removed ids", deleted, ThemeMigration.hidden.keys)
+        assertEquals(hidden.mapValues { it.value.stored }, ThemeMigration.hidden.mapValues { it.value.stored })
+        for ((id, target) in ThemeMigration.hidden) {
+            assertTrue("$id → ${target.stored} is a shipping theme", Themes.all.any { it.id == target })
+            assertTrue("$id is not a theme the app defines", Themes.all.none { it.id.stored.equals(id, ignoreCase = true) })
+            assertEquals(id, target, ThemeId.from(id))
+            assertEquals(id, target, Themes.of(ThemeId.from(id)!!).id)   // resolves to a real spec, so the app can draw it
+        }
+        val drawables = R.drawable::class.java.fields.map { it.name }.toSet()
+        val fonts = R.font::class.java.fields.map { it.name }.toSet()
+        val gone = setOf("poster_art_pinup", "poster_art_pinup_peek", "backdrop_coconut_palm", "jump_coconut", "jump_coconut_splash",
+            "jump_boat", "jump_ink_drop", "jump_little_bao", "jump_little_bao_steam", "jump_momo", "jump_onigiri", "jump_boba",
+            "jump_boba_straw", "mascot_cloud_sheep")
+        assertEquals(emptySet<String>(), drawables intersect gone)
+        assertEquals(emptySet<String>(), fonts intersect setOf("archivo_black_regular", "noto_sans_sc_black"))
     }
 
     @Test fun anUnknownIdFallsBackToTheTintThenTheDefaultAndStaysStored() {

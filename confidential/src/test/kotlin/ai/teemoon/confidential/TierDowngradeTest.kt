@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.2.0; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
+// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.2.1; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
 //
 // A near.ai model a send went to sealed, now listed third-party or proxied, asks once before its first plain send.
 package ai.teemoon.confidential

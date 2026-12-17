@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/WebSearchOffer.swift (iOS v1.2.0),
-//        teemoon/Views/Settings/SearchSettingsView.swift (iOS v1.2.0; KeyCheckCopy only)
+// ports: teemoon/Views/Chat/WebSearchOffer.swift (iOS v1.2.1),
+//        teemoon/Views/Settings/SearchSettingsView.swift (iOS v1.2.1; KeyCheckCopy only)
 package ai.teemoon.app
 
 import ai.teemoon.inference.BraveWebSearchTool

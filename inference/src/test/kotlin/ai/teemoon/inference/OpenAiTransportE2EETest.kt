@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EESecurityExploitTests.swift (iOS v1.2.0; v3: e337b78a, request fields open under their v3 AAD) — "Exploit: Plaintext fallback fails closed", the two
+// ports: teemoonTests/E2EESecurityExploitTests.swift (iOS v1.2.1; v3: e337b78a, request fields open under their v3 AAD) — "Exploit: Plaintext fallback fails closed", the two
 //        HTTPTransport tests (the ChatViewModel refusal tests are in :app). + android-only: a full sealed round trip,
 //        a decrypt failure killing the stream, and a plain provider sending plaintext with no E2EE headers.
 package ai.teemoon.inference

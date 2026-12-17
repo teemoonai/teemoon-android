@@ -1,6 +1,6 @@
 // Android leads (the maintainer's pick, via pm, 2026-11-30; iOS ports the design from this file): renaming a chat from the chats list's row
 // menu and from the chat title's long-press, one shared sheet. Built for production from the throwaway variants/120-title-rename
-// (25e438ac). The words are final (the maintainer via pm, 2026-11-30); the rules it writes under are iOS docs/CHAT_TITLES.md (iOS, not yet public).
+// (25e438ac). The words are final (the maintainer via pm, 2026-11-30); the rules it writes under are iOS design notes (not published), chat titles.
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitleSource
@@ -133,17 +133,14 @@ fun MenuCard(rows: List<MenuRow>, modifier: Modifier = Modifier) {
 /** The same rows as a real popup, for the screens. */
 @Composable
 fun RowsMenu(expanded: Boolean, onDismiss: () -> Unit, rows: List<MenuRow>, tag: String) {
-    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
-    OnOwnSurface {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = themeCorners(14.dp), containerColor = TeemoonColors.secondaryBackground,
-        modifier = Modifier.width(250.dp).testTag(tag)) {
-        rows.forEach { r ->
-            DropdownMenuItem(text = { Text(r.title, style = MaterialTheme.typography.bodyLarge, color = r.color ?: TeemoonColors.label) },
-                trailingIcon = { Icon(r.glyph, null, tint = r.color ?: TeemoonColors.label) }, onClick = { onDismiss(); r.onClick() },
-                contentPadding = PaddingValues(horizontal = 16.dp))
-        }
+    modifier = Modifier.width(250.dp).testTag(tag)) {
+    rows.forEach { r ->
+        DropdownMenuItem(text = { Text(r.title, style = MaterialTheme.typography.bodyLarge, color = r.color ?: TeemoonColors.label) },
+            trailingIcon = { Icon(r.glyph, null, tint = r.color ?: TeemoonColors.label) }, onClick = { onDismiss(); r.onClick() },
+            contentPadding = PaddingValues(horizontal = 16.dp))
     }
-}
+    }
 }
 
 /** The chats list row's menu (long-press): rename, then the existing delete (red; its confirm stays behind it). */

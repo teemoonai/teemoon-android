@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
-//        (iOS v1.2.0; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.2.0; the context menus, the
-//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.0) — the interaction contract of the chat
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
+//        (iOS v1.2.1; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.2.1; the context menus, the
+//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.1) — the interaction contract of the chat
 //        screen, one test per control: what a tap opens, and what it must NOT open.
 package ai.teemoon.app
 

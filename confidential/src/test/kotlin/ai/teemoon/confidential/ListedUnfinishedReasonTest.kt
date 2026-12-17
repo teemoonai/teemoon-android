@@ -1,5 +1,5 @@
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.0; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.0)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.1; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.1)
 //
 // pm 2026-11-20 (reuses A7 copy): a LISTED enclave's DCAP that Intel couldn't check names the listed enclaves, never the
 // read enclave's "intel's hardware check couldn't be completed (service unreachable).", which keeps its own line.

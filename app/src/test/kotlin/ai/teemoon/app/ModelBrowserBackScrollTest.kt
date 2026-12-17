@@ -1,6 +1,6 @@
 // Back from a model's card returns to the list where it was (the maintainer, Pixel 4d7bec30, 2026-12-09: "Back doesn't go back to
 // where I was scrolled to in model browser"). iOS pushes the card on the browser's NavigationStack
-// (`.navigationDestination(item: $detailModel)`, ModelBrowserView.swift:90 (iOS v1.2.0)), so the List stays alive under it and
+// (`.navigationDestination(item: $detailModel)`, ModelBrowserView.swift:90 (iOS v1.2.1)), so the List stays alive under it and
 // keeps its offset, search text and filters. Android swapped the list out for the card, and the list's ScrollState —
 // remembered inside the list — was dropped with it: back landed at the top.
 package ai.teemoon.app

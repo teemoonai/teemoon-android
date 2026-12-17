@@ -1,5 +1,5 @@
-// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.0; A8 body says retry verification)
-// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.0; the ask selection and its copy; the wire half is confidential's EnclaveListReverifyTest)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.1; A8 body says retry verification)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.1; the ask selection and its copy; the wire half is confidential's EnclaveListReverifyTest)
 //
 // Audit 1.1.1 A8 (card trust-copy-sweep-111 v4): when near.ai's list of enclaves failed and nothing is in flight, the send
 // asks to re-verify the list — not "still checking … wait", which waited on nothing.

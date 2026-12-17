@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.2.0; 13 of 13 — the refresh/refreshAll four landed with
+// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.2.1; 13 of 13 — the refresh/refreshAll four landed with
 //        the store's fetch wiring, 2026-09-22), plus two Android-only cases on the read-back host rule.
 package ai.teemoon.providers
 

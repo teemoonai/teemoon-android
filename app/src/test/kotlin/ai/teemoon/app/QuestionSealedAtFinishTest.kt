@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; iOS reds 5bd2a5cc, c63a7c31: the question's sealed flag is what was sent,
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; iOS reds 5bd2a5cc, c63a7c31: the question's sealed flag is what was sent,
 //        set when the turn ends as the reply's is; only raised, never lowered by a later turn)
 //        + android-only (audit 1.2.0 whole review, relayed by release 2026-12-09): a fresh question whose send went out
 //        unsealed is NOT marked although the session could seal at the tap (iOS keeps canSeal's tap value); a plain retry

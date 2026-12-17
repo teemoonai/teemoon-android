@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/GatewayTLS.swift (iOS v1.2.0; GatewayTLSEvidence, GatewayTLSBinding, GatewayBootLog, PeerSPKICapture) and
-//        (iOS v1.2.0; GatewayPinRefused, GatewayPin, TEEContext.pinnedFingerprint)
+// ports: teemoon/Confidential/GatewayTLS.swift (iOS v1.2.1; GatewayTLSEvidence, GatewayTLSBinding, GatewayBootLog, PeerSPKICapture) and
+//        (iOS v1.2.1; GatewayPinRefused, GatewayPin, TEEContext.pinnedFingerprint)
 // docs/NEARAI_SDK_C.md C1, C1b, C2; inference-sdk 9cc67f72 attestation_gateway.py; TLA+ GatewayPin (iOS release/1.1.1; its rows are not yet in docs/TLA_MAPPING.md, see STATE.md).
 //
 // (iOS release/1.1.1 only, never on a shipped iOS line; on Android from 549e6415, brought to 1.2.0 on fix/120-gateway-pin.

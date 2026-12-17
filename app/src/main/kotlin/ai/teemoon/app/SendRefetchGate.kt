@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; refetchBeforeAsk, GateRefetch, refetchingBeforeAsk), teemoon/Views/Chat/ChatView.swift (iOS v1.2.0)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; refetchBeforeAsk, GateRefetch, refetchingBeforeAsk), teemoon/Views/Chat/ChatView.swift (iOS v1.2.1)
 //        (presentSend's again, generate(reread:), retry(reread:)): the composer's confirm/block tap asks near.ai again before its ask
 //        (sendgate.json sendRefetchRule 0.9.1; after-112 B_nearai). A state holder, so it is tested on the JVM (SendRefetchGateTest,
 //        ComposerRefetchKitTest); ChatScreen holds one per chat, as it holds a ReverifyGate.

@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.0; GlossaryEntry.primer, GlossarySheet, primerSection)
+// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.1; GlossaryEntry.primer, GlossarySheet, primerSection)
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -63,11 +63,8 @@ class GlossaryPrimerTest {
         assertTrue(primer.url.contains("docs.near.ai"))
     }
 
-    /** The banner asks the question a first-time reader is actually asking, and the sheet's title answers it. */
-    @Test fun theBannerAndTheSheetAgreeOnTheTitle() {
-        assertTrue(PrimerBanner.TITLE.contains(primer.title))
-        assertEquals(PrimerBanner.TITLE.lowercase(), PrimerBanner.TITLE)
-        assertEquals(PrimerBanner.SUBTITLE.lowercase(), PrimerBanner.SUBTITLE)
+    /** The sheet's title is lowercase, as every string is (the banner that echoed it was never drawn on Android). */
+    @Test fun theSheetTitleIsLowercase() {
         assertEquals(primer.title.lowercase(), primer.title)
     }
 

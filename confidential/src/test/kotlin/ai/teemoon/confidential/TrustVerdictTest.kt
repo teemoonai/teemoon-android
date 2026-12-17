@@ -1,7 +1,7 @@
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.0; theQuantFollowsTheModelsEnclaveKey)
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.0), (trust-leaks-wording: leaksReviewQualifiesTheHero,
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.1; theQuantFollowsTheModelsEnclaveKey)
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.1), (trust-leaks-wording: leaksReviewQualifiesTheHero,
 //        theReadingClaimNeedsAReviewedBuild, aReviewedLeakOutranksAnUnpublishedImage)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.2.0; everydayRollupWorstClassWins only)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.2.1; everydayRollupWorstClassWins only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AuditVerdictClass.COMPROMISABLE
@@ -52,6 +52,19 @@ class TrustVerdictTest {
         val bare = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS) })
         assertEquals("no exposure recorded: line A", AuditedSealText.NOT_REVIEWED, bare.heroSubtitle)
         assertEquals("audits never gate", TrustSendPolicy.ALLOW, bare.sendPolicy)
+    }
+
+    /**
+     * Backlog #7 (iOS, TrustVerdictTests.theAmbiguousCopyIsNotIntroducedAsAFinding, its three checks plus the exact hero): AmbiguousPathCopy is no reviewer's finding, so the
+     * hero never puts it after "a review of this exact build found:"; the audit row carries it as its title, still an alert.
+     */
+    @Test fun theAmbiguousCopyIsNotIntroducedAsAFinding() {
+        val v = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS, leaksExposure = AmbiguousPathCopy.FINDING) })
+        assertEquals("sealed to the model's hardware on the way in. couldn't trace which services handle this chat on this node; a finding elsewhere on it may apply.",
+            v.heroSubtitle)
+        assertFalse(v.heroSubtitle.contains(AuditedSealText.LEAKS_LEAD))
+        assertTrue(v.everydayClaims.any { it.id == "audit" && it.status == TrustClaim.Status.ALERT && it.title == AmbiguousPathCopy.FINDING })
+        assertEquals("sealed to the model's hardware on the way in.", AuditedSealText.SEALED_ON_THE_WAY_IN)
     }
 
     /**

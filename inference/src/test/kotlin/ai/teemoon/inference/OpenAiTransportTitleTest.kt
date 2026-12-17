@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.0; maxTokens, lowestEffort) + teemoonTests/ChatTitleRequestTests.swift (iOS v1.2.0)
+// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.1; maxTokens, lowestEffort) + teemoonTests/ChatTitleRequestTests.swift (iOS v1.2.1)
 //        (theHTTPBodyCarriesMaxTokensAndNoTools, anAttestedProvidersTitleGoesSealed; the title's body as the transport builds it)
 //
 // The chat-title request (CHAT_TITLES.md) is one transport call with two optional knobs: a token cap and the lowest reasoning level.

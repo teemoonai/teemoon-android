@@ -22,7 +22,7 @@ class DestructiveRedContrastTest {
     enum class Ground {
         /** An InsetGroup row in a sheet: dark, the sheet card; light, InsetGroup's floating card (the light style's card surface). */
         SHEET_CARD,
-        /** An IosAlert's destructive button: AlertColors' destructive on its button fill. */
+        /** An AlertFor's destructive button: AlertColors' destructive on its button fill. */
         ALERT,
         /** RowsMenu (the chats list's long-press menu, in the chats sheet): TeemoonColors.secondaryBackground under the sheet's palette. */
         SHEET_MENU,
@@ -166,7 +166,7 @@ class DestructiveRedContrastTest {
         assertTrue("exceptions name no registered control: $unknown", unknown.isEmpty())
         for (u in REGISTRY.filterIsInstance<Destructive>()) {
             val line = lines.first { (f, l) -> claims(u, f, l) }.second
-            for (t in Themes.defined) for (dark in listOf(true, false)) {
+            for (t in Themes.all) for (dark in listOf(true, false)) {
                 val (ink, bg) = pair(u, line, t, dark)
                 val r = ratio(ink, bg)
                 val row = "${u.name} | ${t.name} ${if (dark) "dark" else "light"} | ${RenderedContrast.hex(ink.toArgb())} on ${RenderedContrast.hex(bg.toArgb())} | %.2f".format(r)

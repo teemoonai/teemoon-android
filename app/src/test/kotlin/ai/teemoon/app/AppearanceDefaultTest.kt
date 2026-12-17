@@ -73,8 +73,6 @@ class AppearanceDefaultTest {
         assertEquals(R.style.Theme_Teemoon_Light, splashThemeFor(AppAppearanceMode.LIGHT))
     }
 
-    @Test fun theUpgradeHalfShipsOn() { assertTrue("The maintainer chose dark for upgrades (2026-10-30)", UPGRADES_KEEP_DARK) }
-
     @Test fun theRowsWordsAreTheApprovedOnes() {
         // theme-strings, approved on the review page 2026-10-30 22:45Z: "mode", "automatic · dark · light"
         assertEquals("mode", AppearanceCopy.MODE)

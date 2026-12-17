@@ -1,4 +1,9 @@
-// ports: teemoon/Confidential/CollateralService.swift (iOS v1.2.0)
+// ports: teemoon/Confidential/CollateralService.swift (iOS v1.2.1)
+//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; backlog #52: the four per-FMSPC requests at once, read in
+//        the serial order; one fetch in flight per FMSPC)
+//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; backlog #48 only: discardCollateral, the shared cache key)
+//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; backlog #52 part 2: the per-FMSPC fields kept on disk across
+//        launches, CollateralDiskCache; sorted-key JSON so dcap-qvl's input is byte-identical from disk or Intel)
 //
 // Fetches Intel PCS collateral for a DCAP quote and assembles the JSON
 // dcap-qvl's verify() expects — a port of the fetch recipe in
@@ -19,7 +24,16 @@ package ai.teemoon.confidential
 
 import ai.teemoon.providers.TeemoonHttp
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -60,6 +74,8 @@ class OkHttpCollateralHttp(private val client: OkHttpClient = TeemoonHttp.builde
 /** Supplies PCCS collateral for a quote. Throws with a descriptive reason so a failure is diagnosable from the UI, not swallowed into a bare null. */
 fun interface CollateralProvider {
     suspend fun collateralJson(rawQuote: ByteArray): ByteArray
+    /** dcap-qvl rejected a verify that used this quote's collateral: a cached copy must not be served again. */
+    suspend fun discardCollateral(rawQuote: ByteArray) {}
 }
 
 sealed class CollateralException(message: String) : Exception(message) {
@@ -88,18 +104,38 @@ class IntelPcsCollateralProvider(
     private val http: CollateralHttpClient = OkHttpCollateralHttp(),
     private val baseUrl: String = INTEL_PCS,
     private val warn: (String) -> Unit = {},
+    /** Across launches; null keeps the cache in memory only. */
+    val disk: CollateralDiskCache? = null,
 ) : CollateralProvider {
     private val lock = Mutex()
-    private val fmspcCache = HashMap<String, Map<String, String>>()
+    /**
+     * Per-FMSPC collateral fields (everything except pck_certificate_chain), keyed by "tee|fmspc|ca". Kept until dcap-qvl
+     * rejects a verify that used it ([discardCollateral]); never keep a rejected copy, never skip dcap-qvl's window check.
+     */
+    private val fmspcCache = HashMap<String, Cached>()
+
+    /** [kept] is set for a copy read from disk: it is dropped at its nextUpdate, never used past it. */
+    private class Cached(val fields: Map<String, String>, val kept: CollateralDiskCache.Kept?)
+    /** A fetch in flight per key: a record's quotes and its trust scopes ask at once, and Intel answers once. */
+    private val fmspcInFlight = HashMap<String, Deferred<Map<String, String>>>()
 
     override suspend fun collateralJson(rawQuote: ByteArray): ByteArray = try { assemble(rawQuote) } catch (e: Exception) { warn("[collateral] fetch/assembly failed: $e"); throw e }
+
+    /** dcap-qvl rejected collateral for this quote: the next fetch for its FMSPC goes to Intel. */
+    override suspend fun discardCollateral(rawQuote: ByteArray) {
+        val quote = try { QuoteParser.parse(rawQuote) } catch (_: QuoteParseException) { return }
+        val pck = PckCertInfo.from(quote) ?: return
+        lock.withLock { fmspcCache.remove(cacheKey(pck.fmspc, pck.ca, TEE)) }
+        // ...and the disk copy (backlog #52 part 2): a relaunch must not read back what dcap-qvl just refused.
+        disk?.remove(cacheKey(pck.fmspc, pck.ca, TEE))
+    }
 
     /** The fields, before serialization — what the tests compare byte-exact per field, since JSON key order is not the contract. */
     suspend fun collateralFields(rawQuote: ByteArray): Map<String, String> {
         val quote = try { QuoteParser.parse(rawQuote) } catch (e: QuoteParseException) { throw CollateralException.QuoteUnreadable("${e.message}") }
         // near.ai quotes embed the PCK chain (cert_type 5); the encrypted-PPID PCK lookup path is deliberately unsupported (fail-closed).
         val pck = PckCertInfo.from(quote) ?: throw CollateralException.QuoteMissingPckChain
-        val tee = "tdx"
+        val tee = TEE
         PckCertInfo.requireCollateralFields(pck.fmspc, pck.ca)
         val shared = fmspcFields(pck.fmspc, pck.ca, tee)
         return shared + ("pck_certificate_chain" to pck.certChainPem)
@@ -107,30 +143,83 @@ class IntelPcsCollateralProvider(
 
     private suspend fun assemble(rawQuote: ByteArray): ByteArray {
         val fields = collateralFields(rawQuote)
-        return Json.encodeToString(JsonObject.serializer(), JsonObject(fields.mapValues { JsonPrimitive(it.value) })).toByteArray()
+        // Sorted keys: the same bytes whether the shared fields came from disk or from Intel.
+        return Json.encodeToString(JsonObject.serializer(), JsonObject(fields.toSortedMap().mapValues { JsonPrimitive(it.value) })).toByteArray()
     }
 
-    /** The eight collateral fields identical for every machine of the same FMSPC. Fetched once per FMSPC and cached; the PCK chain is added by the caller, never here. */
+    /**
+     * The eight collateral fields identical for every machine of the same FMSPC. Fetched once per FMSPC and cached; the PCK chain is
+     * added by the caller, never here. Concurrent asks for one key share one fetch (iOS `fmspcInFlight`). The shared fetch belongs to
+     * no asker (iOS: an unstructured Task): one asker cancelled — a record replaced mid-DCAP — must not cancel the collateral another
+     * quote is waiting on, or that quote's verdict would never land. A failed fetch is not cached: the next ask goes to Intel again.
+     *
+     * Then [disk] (backlog #52 part 2): memory, a fetch in flight, the disk, Intel — in that order. A copy read from disk is kept
+     * in memory only until its window's nextUpdate on the same clocks; a successful fetch is written back, a failed one never is.
+     */
     private suspend fun fmspcFields(fmspc: String, ca: String, tee: String): Map<String, String> {
-        val key = "$tee|${fmspc.lowercase()}|$ca"
-        lock.withLock { fmspcCache[key] }?.let { return it }
+        val key = cacheKey(fmspc, ca, tee)
+        val running = lock.withLock {
+            fmspcCache[key]?.let { cached ->
+                val kept = cached.kept
+                if (kept != null && disk != null && kept.expired(disk.clock.read())) fmspcCache.remove(key) else return cached.fields
+            }
+            fmspcInFlight[key] ?: run {
+                disk?.fields(key)?.let { kept -> fmspcCache[key] = Cached(kept.fields, kept); return kept.fields }
+                CoroutineScope(currentCoroutineContext().minusKey(kotlinx.coroutines.Job) + SupervisorJob())
+                    .async(start = CoroutineStart.LAZY) {
+                        try {
+                            fetchFmspcFields(fmspc, ca, tee).also { fields ->
+                                lock.withLock { fmspcCache[key] = Cached(fields, null) }
+                                disk?.store(fields, key)
+                            }
+                        } finally { withContext(NonCancellable) { lock.withLock { fmspcInFlight.remove(key) } } }
+                    }.also { fmspcInFlight[key] = it }
+            }
+        }
+        // LAZY, started outside the lock: a seam that answers without suspending would otherwise reach the cache write while
+        // this asker still holds the (non-reentrant) mutex.
+        return running.await()
+    }
 
-        val tcb = get("$baseUrl/$tee/certification/v4/tcb?fmspc=${fmspc.lowercase()}")
+    /**
+     * The four requests run at once (the root CRL after the QE identity that names it), but are read in the serial order: when two
+     * fail, the error is the one the serial fetch threw (sendgate.json `pcsStatus`; [DcapVerifier.couldntCheck] classes it). Was four
+     * serial PCS round trips (~0.57 s each): ~2.3 s on a cold process, now two (~1.1 s).
+     */
+    private suspend fun fetchFmspcFields(fmspc: String, ca: String, tee: String): Map<String, String> = coroutineScope {
+        // Each answer is held, never thrown inside its child: a child that throws cancels its siblings and the scope rethrows
+        // whichever failed FIRST in time, not the one the serial order reads first.
+        fun request(url: String) = async { try { Result.success(get(url)) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) } }
+        val tcbTask = request("$baseUrl/$tee/certification/v4/tcb?fmspc=${fmspc.lowercase()}")
+        val qeTask = request("$baseUrl/$tee/certification/v4/qe/identity?update=standard")
+        val pckCrlTask = request("$baseUrl/sgx/certification/v4/pckcrl?ca=$ca&encoding=der")
+        // Root CA CRL. Intel PCS has no /rootcacrl endpoint — the CRL lives at the distribution point named by the root cert of
+        // the QE identity issuer chain, so it waits on that answer alone.
+        val rootTask = async {
+            try {
+                val qe = qeTask.await().getOrThrow()
+                Result.success(fetchRootCaCrl(issuerChain(qe.second, "SGX-Enclave-Identity-Issuer-Chain")))
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
+        }
+
+        // TCB info (tee-specific, by FMSPC). A throw below leaves the scope, which cancels the requests still running.
+        val tcb = tcbTask.await().getOrThrow()
         val tcbIssuerChain = issuerChain(tcb.second, "TCB-Info-Issuer-Chain", "SGX-TCB-Info-Issuer-Chain")
         val (tcbInfo, tcbSignature) = signedBody(tcb.first, "tcbInfo", "TCB info")
 
-        val qe = get("$baseUrl/$tee/certification/v4/qe/identity?update=standard")
+        // QE identity (tee-specific).
+        val qe = qeTask.await().getOrThrow()
         val qeIssuerChain = issuerChain(qe.second, "SGX-Enclave-Identity-Issuer-Chain")
         val (qeIdentity, qeSignature) = signedBody(qe.first, "enclaveIdentity", "QE identity")
 
-        val pckCrl = get("$baseUrl/sgx/certification/v4/pckcrl?ca=$ca&encoding=der")
+        // PCK CRL (always under /sgx/, DER body).
+        val pckCrl = pckCrlTask.await().getOrThrow()
         val pckCrlIssuerChain = issuerChain(pckCrl.second, "SGX-PCK-CRL-Issuer-Chain")
 
-        // Intel PCS has no /rootcacrl endpoint — the CRL lives at the distribution point named by the root cert of the QE identity issuer chain.
-        val rootCaCrl = fetchRootCaCrl(qeIssuerChain)
+        val rootCaCrl = rootTask.await().getOrThrow()
 
         // Byte fields are hex strings: dcap-qvl's collateral serde is hex in human-readable formats.
-        val fields = mapOf(
+        mapOf(
             "pck_crl_issuer_chain" to pckCrlIssuerChain,
             "root_ca_crl" to rootCaCrl.toHex(),
             "pck_crl" to pckCrl.first.toHex(),
@@ -141,8 +230,6 @@ class IntelPcsCollateralProvider(
             "qe_identity" to qeIdentity,
             "qe_identity_signature" to qeSignature.toHex(),
         )
-        lock.withLock { fmspcCache[key] = fields }
-        return fields
     }
 
     private suspend fun get(url: String): Pair<ByteArray, Map<String, String>> = http.get(url)
@@ -175,6 +262,10 @@ class IntelPcsCollateralProvider(
 
     companion object {
         const val INTEL_PCS = "https://api.trustedservices.intel.com"
+        /** Android verifies TDX quotes only; iOS keys by the parsed quote's kind (sgx | tdx). */
+        private const val TEE = "tdx"
+
+        private fun cacheKey(fmspc: String, ca: String, tee: String) = "$tee|${fmspc.lowercase()}|$ca"
 
         /** The raw `{…}` object following `"key":` in [body], byte-exact (brace-balanced, string- and escape-aware). */
         fun rawJsonObject(key: String, body: ByteArray): String? {

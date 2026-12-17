@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.2.0) — REBUILD in Compose, and AHEAD OF iOS (below)
+// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.2.1) — REBUILD in Compose, and AHEAD OF iOS (below)
 package ai.teemoon.app
 
 // The import page, Safari style: the maintainer approved pm's mapping of iOS Safari's import onto ours (pm canvas
@@ -157,8 +157,8 @@ fun NearImportScreen(
             }
         }
     }
-    if (state is ChatImportUi.Failed) IosAlert(ImportCopy.failureTitle(state.reason), ImportCopy.failureMessage(state.reason).orEmpty(),
-        listOf(ImportCopy.ACKNOWLEDGE to onDismissFailure), onDismiss = onDismissFailure)
+    if (state is ChatImportUi.Failed) AlertFor(AlertSpec(ImportCopy.failureTitle(state.reason), ImportCopy.failureMessage(state.reason).orEmpty(),
+        listOf(ImportCopy.ACKNOWLEDGE to onDismissFailure), onDismiss = onDismissFailure))
 }
 
 /**
@@ -174,11 +174,11 @@ fun ExportDeleteAlert(exportDelete: ExportDelete?, onDelete: () -> Unit, onNotNo
             // doesn't break at a hyphen, so a name wider than the button broke by character; a zero-width space after
             // each hyphen is the break it takes instead
             val delete = ImportCopy.deleteButton(exportDelete.name).replace("-", "-\u200B")
-            IosAlert(ImportCopy.DELETE_TITLE, ImportCopy.deleteMessage(exportDelete.name?.replace("-", "-\u200B")),
-                listOf(delete to onDelete, ImportCopy.NOT_NOW to onNotNow), onDismiss = onNotNow, destructive = setOf(delete))
+            AlertFor(AlertSpec(ImportCopy.DELETE_TITLE, ImportCopy.deleteMessage(exportDelete.name?.replace("-", "-\u200B")),
+                listOf(delete to onDelete, ImportCopy.NOT_NOW to onNotNow), onDismiss = onNotNow, destructive = setOf(delete)))
         }
-        ExportDelete.Failed -> IosAlert(ImportCopy.DELETE_FAILED_TITLE, ImportCopy.DELETE_FAILED,
-            listOf(ImportCopy.ACKNOWLEDGE to onDismissFailure), onDismiss = onDismissFailure)
+        ExportDelete.Failed -> AlertFor(AlertSpec(ImportCopy.DELETE_FAILED_TITLE, ImportCopy.DELETE_FAILED,
+            listOf(ImportCopy.ACKNOWLEDGE to onDismissFailure), onDismiss = onDismissFailure))
         ExportDelete.Deleting, null -> Unit
     }
 }

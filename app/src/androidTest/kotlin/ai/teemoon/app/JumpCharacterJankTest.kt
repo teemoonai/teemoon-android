@@ -185,7 +185,7 @@ class JumpCharacterJankTest : RealClockDriver() {
         // stays below (the first run read 18691 of 18791 px at a correct landing).
         onUnmerged { all ->
             fun tagged(tag: String) = all.filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag && it.boundsInWindow.height > 0f }
-            val edge = (tagged("poster.composer") + tagged("chat.panel")).first().boundsInWindow.top
+            val edge = tagged("chat.panel").first().boundsInWindow.top
             val d = ctx.resources.displayMetrics.density
             // placed rows inside the transcript's visible box only: a row measured ahead but not placed reads as the whole list (LowestTurn)
             val last = LowestTurn.of(all.filter { it.config.getOrNull(SemanticsProperties.TestTag).let { t -> t == "chat.turn.reply" || t == "chat.turn.user" } }

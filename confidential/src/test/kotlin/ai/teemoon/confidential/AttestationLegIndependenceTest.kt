@@ -1,6 +1,6 @@
-// ports: teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.0; A7 read: anEmptyModelYieldsNoKeyAndAsksNoList (AttestationLegRetryTaxonomyTest))
-// ports: teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.0; 1.1.1 audit A15: gateway401DoesNotDiscardTheModelKey's list-failed asserts);
-//        teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.0; both suites, whole: "Attestation legs are independent"
+// ports: teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.1; A7 read: anEmptyModelYieldsNoKeyAndAsksNoList (AttestationLegRetryTaxonomyTest))
+// ports: teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.1; 1.1.1 audit A15: gateway401DoesNotDiscardTheModelKey's list-failed asserts);
+//        teemoonTests/AttestationLegIndependenceTests.swift (iOS v1.2.1; both suites, whole: "Attestation legs are independent"
 //        and "Attestation leg retry taxonomy"). Until 2026-09-23 only the key-orphan vector was ported and the rest waived as
 //        "covered by the existing retry tests" — three of them were not: an undecodable gateway 200 threw away the model key,
 //        a GPU-only record was refused, and a GPU 401 body decoded into empty "evidence".

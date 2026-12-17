@@ -1,6 +1,7 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; design review: theSealedMarkFollowsTheListedEnclaves)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.0; 1.1.1 audit A4: the scopes argument); (iOS v1.2.0; 1.1.1 audit A7, read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; backlog #11: no read report at all is unfinished, never checked or failed)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; design review: theSealedMarkFollowsTheListedEnclaves)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; 1.1.1 audit A4: the scopes argument); (iOS v1.2.1; 1.1.1 audit A7, read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
 //
 // Audit 1.1.1 A7: "teemoon checked every enclave near.ai listed" only when the list was read and every entry passed,
 // DCAP included. Card key-custody-listed-states v2 (approved 2026-11-19): five states, everyday = expert, no "chips".
@@ -36,11 +37,14 @@ class KeyCustodyListedStatesTest {
 
     /**
      * 1.1.2 (iOS, aReadEnclaveNearAIDoesntListNeverReadsChecked; audit trust1d): every entry passing never reads "checked every enclave" when the
-     * read enclave isn't one of them, or its report names none: that blocks the send (3fddf63a), so the key-custody line says a check failed.
+     * read enclave isn't one of them, or its report names none: that blocks the send (3fddf63a), so the key-custody line says a check failed. No report
+     * at all is an outage (backlog #11, iOS): unfinished, never checked and never failed.
      */
     @Test fun aReadEnclaveNearAIDoesntListNeverReadsChecked() {
         val d = dcap(listOf(upToDate, upToDate))
-        for (read in listOf(SendGateRuleTest().readReport("i9"), SendGateRuleTest().readReport(null), SendGateRuleTest().readReport(""), null)) {
+        val unreached = record(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)).copy(gpuNodeReport = null)
+        assertEquals(KeyCustodyCopy.Listed.UNFINISHED, KeyCustodyCopy.listed(unreached, d, NrasVerification.Verified, ListedNearScopeTest.clean(2)))
+        for (read in listOf(SendGateRuleTest().readReport("i9"), SendGateRuleTest().readReport(null), SendGateRuleTest().readReport(""))) {
             val r = record(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Clean)).copy(gpuNodeReport = read)
             assertEquals(KeyCustodyCopy.Listed.FAILED, KeyCustodyCopy.listed(r, d, NrasVerification.Verified, ListedNearScopeTest.clean(2)))
             assertEquals("a failure needs no other input", KeyCustodyCopy.Listed.FAILED, KeyCustodyCopy.listed(r, null, null, null))

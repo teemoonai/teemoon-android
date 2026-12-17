@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationHeroCopyTests.swift (iOS v1.2.0), (okState_claimsReadingOnlyOverAReviewedBuild)
+// ports: teemoonTests/AttestationHeroCopyTests.swift (iOS v1.2.1), (okState_claimsReadingOnlyOverAReviewedBuild)
 //        1.2.0 (pm 2026-12-02): headerTitle/headerSubtitle deleted on Android, so their assertions are gone; severity and glyph stay.
 //        The no-claim rule they were held to is DegradedClaimsTest; the hero words are TrustVerdictTest's.
 package ai.teemoon.confidential

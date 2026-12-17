@@ -1,4 +1,4 @@
-// ports: teemoonTests/ActiveInfrastructureTests.swift (iOS v1.2.0)
+// ports: teemoonTests/ActiveInfrastructureTests.swift (iOS v1.2.1)
 //
 // The sheet's "running now, per the action log" list shows active infrastructure only (the maintainer, 2026-11-08): the rows
 // the log vouches for, plus this chat's path. Vectors: fixtures/nearai-trust expected.json sheet_rows (6e8f1e1e… since iOS, prose only; af313e2b… before,

@@ -14,16 +14,15 @@ import java.io.File
 class JumpCharacterLogicTest {
     /**
      * Port of iOS JumpCharacterLogicTests.everyThemeListOffersOnlyTheShownThemes (3b44f8a6; iOS Debug listed all 15). Every
-     * list the user can reach offers the shown seven, in every build (-Pteemoon.laterThemes=true compiles all 15): the
+     * list the user can reach offers the shown seven (the eight hidden themes were deleted 2026-12-09): the
      * Appearance grid's default, the long-press row and TalkBack's next / previous theme all read Themes.all, and
-     * stepping either way round visits exactly those seven. No main source outside the theme tables reads Themes.defined
+     * stepping either way round visits exactly those seven. No main source outside the theme tables reads Themes.all
      * or ThemeId.entries (the lists that include the hidden ones). Not red on Android: a guard, kept with iOS's.
      */
     @Test fun everyThemeListOffersOnlyTheShownThemes() {
         // cloud sheep kept for later (the maintainer 2026-12-03, pm: "with the body its the odd man out"): seven shown
         val shown = listOf("teemoon", "mochi", "napCat", "pond", "slowSloth", "axolotl", "shiba")
         assertEquals(shown, Themes.all.map { it.id.stored })
-        assertTrue(Themes.all.none { it.hidden })
         for (by in listOf(1, -1)) {
             var saved = ThemeId.TEEMOON
             val switcher = ThemeSwitcher({ saved }, { saved = it })
@@ -41,7 +40,7 @@ class JumpCharacterLogicTest {
 
     private val samples = (0..200).map { it / 200f }
 
-    @Test fun everyThemeHasAJumpCharacter() { for (t in Themes.defined) assertTrue(t.name, t.character != null) }
+    @Test fun everyThemeHasAJumpCharacter() { for (t in Themes.all) assertTrue(t.name, t.character != null) }
 
     /**
      * The mascot is a value on the character axis (its slots), so a mascot can never sit over a separate jump button: the six
@@ -151,7 +150,7 @@ class JumpCharacterLogicTest {
 
     @Test fun onlyTheMoonGlowsAndItsGlowIsTheArtsNote() {
         assertEquals(CharacterGlow(androidx.compose.ui.graphics.Color(0xFFEEF0F2), 0.5f, 0.5f, 11f / 32f, 1.5f / 32f, 0.32f), Themes.TEEMOON.character!!.glow)
-        assertEquals(setOf(ThemeId.TEEMOON), Themes.defined.filter { it.character?.glow != null }.map { it.id }.toSet())
+        assertEquals(setOf(ThemeId.TEEMOON), Themes.all.filter { it.character?.glow != null }.map { it.id }.toSet())
         assertEquals(0.5f, GlowProfile.phi(0f), 1e-6f)
         assertEquals(0.8413f, GlowProfile.phi(1f), 1e-3f); assertEquals(0.0228f, GlowProfile.phi(-2f), 1e-3f)
     }
@@ -163,7 +162,7 @@ class JumpCharacterLogicTest {
      */
     @Test fun theStripIsThePartAboveTheEdge() {
         assertEquals(0.78f, MascotPlacement.PEEK, 0f)
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val s = t.characterSize()!!; val c = t.character!!
             assertEquals(t.name, if (c.seat == CharacterSeat.PEEK) s * c.peek else s, JumpCharacterGeometry.visible(s, c.seat, c.peek))
         }
@@ -174,7 +173,7 @@ class JumpCharacterLogicTest {
      * a character whose visible part is shorter by its depth (teemoon's 76dp moon, 41dp above the edge) keeps its own size, never less.
      */
     @Test fun aPeekersVisiblePartIsNeverUnder44() {
-        for (t in Themes.defined.filter { it.character!!.seat == CharacterSeat.PEEK }) {
+        for (t in Themes.all.filter { it.character!!.seat == CharacterSeat.PEEK }) {
             val c = t.character!!
             for (s in listOf(t.characterSize()!!, JumpCharacterGeometry.fit(t.characterSize()!!, 0f, c.seat, c.peek))) {
                 val floor = minOf(43.99f, s.value * c.peek - 0.01f)
@@ -227,7 +226,7 @@ class JumpCharacterLogicTest {
 
     /** Short, and from the motion tokens: 600 ms at most in every theme; instant under Reduce Motion. */
     @Test fun theReactionIsAMotionTokenOf600MsAtMost() {
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val m = MotionSpecs.of(MotionSelect.of(t.motion, onTrustSurface = false, reduce = false))
             assertTrue(t.name, m.reactionMs in 1..600)
             assertEquals(m.reactionMs, (m.reaction<Float>() as androidx.compose.animation.core.TweenSpec<Float>).durationMillis)
@@ -238,7 +237,7 @@ class JumpCharacterLogicTest {
     }
 
     @Test fun theTargetIsNeverUnder48() {
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val s = t.characterSize()!!; val seat = t.character!!.seat; val peek = t.character.peek
             assertTrue("${t.name} ${JumpCharacterGeometry.targetWidth(s, seat, peek)}", JumpCharacterGeometry.targetWidth(s, seat, peek) >= 48.dp)
             assertTrue("${t.name} ${JumpCharacterGeometry.targetHeight(s, seat, peek)}", JumpCharacterGeometry.targetHeight(s, seat, peek) >= 48.dp)
@@ -254,7 +253,7 @@ class JumpCharacterLogicTest {
      */
     @Test fun theTargetHoldsTheVisibleDrawingInEveryStandingPose() {
         val misses = mutableListOf<String>()
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val kind = t.character!!.reaction; val seat = t.character.seat; val peek = t.character.peek
             for (s in listOf(t.characterSize()!!, JumpCharacterGeometry.fit(t.characterSize()!!, 0f, seat, peek))) {
                 val w = JumpCharacterGeometry.targetWidth(s, seat, peek).value; val h = JumpCharacterGeometry.targetHeight(s, seat, peek).value
@@ -282,7 +281,7 @@ class JumpCharacterLogicTest {
 
     /** The keyboard up: the character shrinks to keep the band, never under its minimum, never hidden, never grown. */
     @Test fun theCharacterShrinksForAShortBandAndNeverHides() {
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val n = t.characterSize()!!; val seat = t.character!!.seat; val peek = t.character.peek
             assertEquals(t.name, n, JumpCharacterGeometry.fit(n, 900f, seat, peek))
             for (band in listOf(0f, -100f, 120f, 220f, 240f)) {

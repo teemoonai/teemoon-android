@@ -17,7 +17,7 @@ class CapsuleTrustSurfaceTest {
 
     @Test fun everyThemesTrustCapsuleDrawsTeemoonsToneAndInk() {
         var differs = 0
-        for (t in Themes.defined) for (dark in listOf(false, true)) for (tone in CapsuleTone.entries) {
+        for (t in Themes.all) for (dark in listOf(false, true)) for (tone in CapsuleTone.entries) {
             val key = "${t.id.stored} ${if (dark) "dark" else "light"} $tone"
             val p = t.palette(dark); val card = p.groupedCard
             val teemoonTone = tone.of(Themes.TEEMOON.palette(dark))

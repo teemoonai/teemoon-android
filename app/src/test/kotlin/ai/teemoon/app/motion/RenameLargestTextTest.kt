@@ -5,7 +5,7 @@
 // tour does it: the title's menu, rename, the keyboard sliding up, the new name typed, save — the sheet closes and the chat
 // is renamed. Font 1.0 too (the reply fits there). Robolectric, the motion JVM, the keyboard played by ScriptedKeyboard.
 // The JVM did not reproduce the Pixel's failure (this passes on 49a9d250 too: its keyboard is played, not the system's); it
-// holds the flow the tour drives. The device's check is SmokeTourTest#teemoonLargestText, red on 49a9d250 and green with
+// holds the flow the tour drives. The device's check is SmokeTourTest's largest-text pass (then #teemoonLargestText; since 2026-12-12 the -fs2.0 pass of #light and #dark), red on 49a9d250 and green with
 // ChatScreen's sheetOverChat gate on the keyboard's room-loss scroll.
 package ai.teemoon.app.motion
 

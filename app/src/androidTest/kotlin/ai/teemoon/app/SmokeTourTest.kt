@@ -1,11 +1,20 @@
 package ai.teemoon.app
 
 // The device smoke tour, run before every dev install while the UI iterates (the maintainer 2026-11-30: "Is there a general way to smoke
-// test via simulator?"). Every theme in light and dark, and teemoon at font scale 2.0 in both: the empty chat with the keyboard down
+// test via simulator?"). Two tours, one light and one dark (pm 2026-12-12: the per-theme tours cost ~45 min for one real catch
+// in 30 days; iOS trims the same): each is teemoon at font 1.0, then the theme-specific guards in every other theme (below), then
+// teemoon at font scale 2.0. A pass: the empty chat with the keyboard down
 // and up (a theme's hero art, the coconut can's hidden theme art, shows and gives way), a new chat with the keyboard up and send
 // above it, a reply and its generated title, the title bar clear of the status bar, then rename from the title, the chats list,
 // settings → appearance → theme (switch and back), and the jump character's theme switch where the build has one. Every step is
 // a screenshot — taken only while the e2e app is in front — that tools/smoke_contact_sheet.py lays out one sheet per theme.
+//
+// The theme-specific guards (themeGuards): the checks whose answer is a theme's own data, not the screen's. Each switches the
+// app to that theme for the step (in place, through AppSettings, as the grid and the row do), in the tour's mode, and back
+// after: the character's frame keyboard down vs up and its end gap (each theme's drawing and size), the composer edge's
+// sharpness (each theme's ground: the dark dot grounds read lowest), the jump character's checks (each theme's seat, peek and
+// art depth: teemoon's moonrise 0.45, shiba's ears part, the rest 0.22), and the where sheet's rendered contrast (each palette
+// on the device's pixels; ThemeContrastTest holds every pair on the JVM). Everything else is theme-blind and runs once, in teemoon.
 //
 // Offline: the in-process FakeSseServer on 127.0.0.1 answers the turn and the title ("Lisbon Weekend Plan!"). App controls only:
 // never system back or home (a system back once left the e2e app and put the owner's app in front, 2026-11-30).
@@ -83,48 +92,41 @@ class SmokeTourTest {
         fontScaleWas?.let { shell("settings put system font_scale $it"); fontScaleWas = null }
     }
 
-    // MARK: one test per theme, so the run reports per theme
+    // MARK: one tour per mode (pm 2026-12-12; the per-theme tours, one test per theme, are gone)
 
-    // 1.2.0 ships teemoon and seven animals (the maintainer 2026-12-02, private notes); the themes kept for later are
-    // not in the build the device runs, so they have no tour
-    @Test fun teemoon() = tour(ThemeId.TEEMOON)
-    @Test fun mochi() = tour(ThemeId.MOCHI)
-    @Test fun napCat() = tour(ThemeId.NAP_CAT)
-    // the round-2 cute themes (2026-12-01): one test each, like the first ones
-    @Test fun pond() = tour(ThemeId.POND)
-    @Test fun slowSloth() = tour(ThemeId.SLOW_SLOTH)
-    @Test fun axolotl() = tour(ThemeId.AXOLOTL)
-    @Test fun shiba() = tour(ThemeId.SHIBA)
-    /** The largest text: one theme, light and dark (the chat filter's menu and token in both, pm 2026-12-01), at the system font scale 2.0 (put back after). */
-    @Test fun teemoonLargestText() = tour(ThemeId.TEEMOON, fontScale = "2.0")
+    @Test fun light() = tour(AppAppearanceMode.LIGHT)
+    @Test fun dark() = tour(AppAppearanceMode.DARK)
 
-    @Test fun everyThemeIsToured() {
-        val toured = setOf("teemoon", "mochi", "napCat", "cloudSheep", "pond", "slowSloth", "axolotl", "shiba")
-        assertTrue("a theme has no smoke pass: ${Themes.all.map { it.id.stored } - toured}", Themes.all.all { it.id.stored in toured })
-    }
-
-    /** Both modes run even when one fails, so the sheet has every shot it can; the test fails at the end with each mode's reason. */
-    private fun tour(theme: ThemeId, modes: List<AppAppearanceMode> = listOf(AppAppearanceMode.LIGHT, AppAppearanceMode.DARK), fontScale: String? = null) {
-        if (fontScale != null) {
-            fontScaleWas = shell("settings get system font_scale").trim().ifEmpty { "1.0" }
-            shell("settings put system font_scale $fontScale")
-        }
+    /**
+     * One mode's tour: teemoon at the phone's font scale with every other theme's guards, then teemoon at the largest text
+     * (system font scale 2.0, put back after; the chat filter's menu and token at the largest text in both modes, pm 2026-12-01,
+     * and the end rule held where the reply overflows). Both passes and every theme's guards run even when one fails, so the
+     * sheets have every shot they can; the test fails at the end with each one's reason.
+     */
+    private fun tour(mode: AppAppearanceMode, theme: ThemeId = ThemeId.TEEMOON) {
         val failures = ArrayList<String>()
-        for (mode in modes) {
+        for (fontScale in listOf(null, "2.0")) {
+            if (fontScale != null) {
+                fontScaleWas = shell("settings get system font_scale").trim().ifEmpty { "1.0" }
+                shell("settings put system font_scale $fontScale")
+            }
             val label = mode.stored + (fontScale?.let { "-fs$it" } ?: "")
             val started = System.currentTimeMillis()
-            try { pass(theme, mode, label) }
+            val before = failures.size
+            try { pass(theme, mode, label, guardFailures = if (fontScale == null) failures else null) }
             catch (e: Throwable) {
-                failures += "$label: ${e.message?.lineSequence()?.firstOrNull()}"
+                failures += "${theme.stored} $label: ${e.message?.lineSequence()?.firstOrNull()}"
                 runCatching { log("${theme.stored} $label on screen: ${onScreen()}") }
                 runCatching { shot(theme, label, "99-failed") }
             }
-            finally { log("${theme.stored} $label ${if (failures.any { it.startsWith("$label:") }) "FAILED" else "ok"} in ${(System.currentTimeMillis() - started) / 1000}s") }
+            finally { log("${theme.stored} $label ${if (failures.size > before) "FAILED" else "ok"} in ${(System.currentTimeMillis() - started) / 1000}s") }
+            fontScaleWas?.let { shell("settings put system font_scale $it"); fontScaleWas = null }
         }
-        assertTrue("${theme.stored}: ${failures.joinToString(" | ")}", failures.isEmpty())
+        assertTrue("${mode.stored}: ${failures.joinToString(" | ")}", failures.isEmpty())
     }
 
-    private fun pass(theme: ThemeId, mode: AppAppearanceMode, label: String) {
+    /** [guardFailures] non-null: this pass also runs every other theme's guards (themeGuards), each failure added there. */
+    private fun pass(theme: ThemeId, mode: AppAppearanceMode, label: String, guardFailures: MutableList<String>? = null) {
         // the reply is held after its first sentence and a few words (18 chunks): the mid-stream shot
         val s = FakeSseServer(delayMs = 4, lines = 3, titleReply = "Lisbon Weekend Plan!", pauseAfterChunks = 18)
         server?.close(); server = s
@@ -140,22 +142,17 @@ class SmokeTourTest {
             if (contrastIn != null) checkContrast(bmp, name, contrastIn)
         }
 
-        // 0. the empty chat, keyboard down, then up with the composer still empty: a theme's hero art (the coconut can's hidden theme art,
-        // The maintainer 2026-12-01 "hidden theme art is in 1.2") shows with the keyboard down, gives way under it before the "teemoon" hero does,
-        // and never meets the hero or the jump character's drawing or target
-        val hasArt = Themes.of(theme).hero != null
+        // 0. the empty chat, keyboard down, then up with the composer still empty
         waitFor("the empty chat") { tagExists("chat.composer") }
         settle(700)
         // an empty chat focuses its composer on open: the keyboard down first, through the insets controller
         hideKeyboard(); waitFor("the keyboard down", 5_000) { !imeVisible() }; settle(700)
-        if (hasArt) { waitFor("the hero art on the empty chat") { tagExists("poster.figure") || tagExists("chat.hero") }; heroArtChecks("empty") }
         val emptyDown = characterFrame(theme)
         if (covers("chat", "row")) {
         step("empty")
         compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick(); settle()
         waitFor("the keyboard", 5_000) { imeVisible() }
         settle(700)
-        if (hasArt) heroArtChecks("empty-ime-up")
         step("empty-ime-up")
         sameCharacterFrame("${theme.stored} $label empty chat, keyboard down vs up", emptyDown, characterFrame(theme))
         }
@@ -302,6 +299,12 @@ class SmokeTourTest {
         else if (tagExists("chat.jumpCharacter")) jumpCharacterChecks(theme, label)
         else log("${theme.stored} $label jump character checks: no chat.jumpCharacter in this build, skipped")
 
+        // 5c'''. the theme-specific guards in every other theme, switched to for the step and back (pm 2026-12-12)
+        if (guardFailures != null && covers("chat", "where")) {
+            for (t in Themes.all.map { it.id }.filter { it != theme }) themeGuards(t, label, guardFailures)
+            switchTheme(theme)
+        }
+
         // 5d. the jump character's theme row (ThemeRow.kt, the maintainer's pick 2026-12-03): long-press it, slide along the row to a
         // slot, lift (kept); then open it, read the seven in order, slide away and back to the start, lift (nothing changes)
         if (!covers("row")) log("${theme.stored} $label theme row: row is not selected, skipped")
@@ -443,14 +446,6 @@ class SmokeTourTest {
      * tap takes the jump and the beckon is gone again (the idle stays). A chat too short to offer the jump says so in the log.
      */
     /** The hero art's figure meets neither the "teemoon" hero nor the jump character's drawing or target (as drawn, unclipped). */
-    private fun heroArtChecks(step: String) {
-        fun drawn(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.layoutInfo?.coordinates
-            ?.let { c -> c.findRootCoordinates().localBoundingBoxOf(c, clipBounds = false) }?.takeIf { it.width > 0f && it.height > 0f }
-        val fig = drawn("poster.figure") ?: drawn("chat.hero") ?: return
-        for ((what, r) in listOf("the hero" to drawn("poster.hero"), "the character" to drawn("chat.jumpCharacter.art"), "the character's target" to drawn("chat.jumpCharacter")))
-            check(r == null || !fig.overlaps(r)) { "$step: the hero art $fig meets $what $r" }
-    }
-
     /**
      * The character's per-frame pose and bob are in semantics only while [MotionReadout] is on (the app never turns it on:
      * per frame it was recomposition and accessibility work, fix/120-idle-per-frame). On for these readers only, so the
@@ -481,7 +476,7 @@ class SmokeTourTest {
     private fun lastBubbleClear(where: String, art: () -> SemanticsNode?) {
         val a = art() ?: error("$where: no character drawing")
         val d = ctx.resources.displayMetrics.density
-        val edge = (compose.onAllNodes(hasTestTag("poster.composer"), useUnmergedTree = true).fetchSemanticsNodes() + compose.onAllNodes(hasTestTag("chat.panel"), useUnmergedTree = true).fetchSemanticsNodes()).first().boundsInRoot.top
+        val edge = (compose.onAllNodes(hasTestTag("chat.panel"), useUnmergedTree = true).fetchSemanticsNodes()).first().boundsInRoot.top
         val c = a.layoutInfo.coordinates
         val whole = androidx.compose.ui.geometry.Rect(c.positionInRoot(), c.size.toSize())
         val drawn = androidx.compose.ui.geometry.Rect(whole.left, whole.top - 2 * MascotMotion.BOB.value * d, whole.right, minOf(whole.bottom, edge))
@@ -527,7 +522,7 @@ class SmokeTourTest {
         check(chevrons.isEmpty()) { "a chevron by the character: $chevrons" }
         check("chat.jumpToLatest" !in tags) { "the plain jump button (its chevron) beside the character" }
         // drawn whole, in front, on the edge, clear of the controls
-        val panel = (compose.onAllNodes(hasTestTag("poster.composer"), useUnmergedTree = true).fetchSemanticsNodes() + compose.onAllNodes(hasTestTag("chat.panel"), useUnmergedTree = true).fetchSemanticsNodes()).first()
+        val panel = (compose.onAllNodes(hasTestTag("chat.panel"), useUnmergedTree = true).fetchSemanticsNodes()).first()
         val d = ctx.resources.displayMetrics.density
         // Read once the inset has settled, and in ONE main-thread pass: two reads on the test thread while the inset still
         // animated put the drawing 172 px off its seat (axolotl dark) though every frame showed it seated.
@@ -573,7 +568,7 @@ class SmokeTourTest {
         for (tag in listOf("chat.send", "chat.stop", "chat.attach", "chat.whereChip", "chat.webChip")) for (n in compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()) {
             val r = n.boundsInRoot
             if (!r.overlaps(visible) && !r.overlaps(target)) continue
-            val edgeNow = (compose.onAllNodes(hasTestTag("poster.composer"), useUnmergedTree = true).fetchSemanticsNodes() + compose.onAllNodes(hasTestTag("chat.panel"), useUnmergedTree = true).fetchSemanticsNodes()).first().boundsInRoot.top
+            val edgeNow = (compose.onAllNodes(hasTestTag("chat.panel"), useUnmergedTree = true).fetchSemanticsNodes()).first().boundsInRoot.top
             val targetNow = node(hasTestTag("chat.jumpCharacter")).boundsInRoot
             check(kotlin.math.abs(edgeNow - edge) < 1f && targetNow == target) { "the composer moved while the character was read (edge ${edge / d} → ${edgeNow / d} dp, target $target → $targetNow, $tag $r)" }
             error("the character over $tag: $tag $r px, the target $target, the visible drawing $visible, the composer's top edge $edge, density $d")
@@ -601,6 +596,62 @@ class SmokeTourTest {
         check(art()?.config?.getOrNull(JumpCharacterBeckon) == JumpBeckon.NONE) { "after the jump the character still beckons" }
         check(art()?.config?.getOrNull(JumpCharacterIdle) == !reduce) { "after the jump the idle is ${art()?.config?.getOrNull(JumpCharacterIdle)}" }
         log("${theme.stored} $label jump character: idle ${!reduce} at the bottom, $up scrolled up (own face), no beckon after the jump; whole, in front, no chevron")
+    }
+
+    /**
+     * The guards whose answer is [t]'s own data (the file's head lists them), in the tour's chat with a reply: the app switched to
+     * [t] in place, in the tour's mode. Shots go to [t]'s own sheet under [label]. A failure is added to [failures] with [t]'s
+     * name, its frame kept as 99-failed, and the chat brought back (keyboard down, sheet closed) for the next theme.
+     */
+    private fun themeGuards(t: ThemeId, label: String, failures: MutableList<String>) {
+        val started = System.currentTimeMillis()
+        var k = 0
+        fun step(name: String, contrastIn: String? = null) {
+            k++
+            if (contrastIn != null) noStrayPopup(name)
+            val bmp = shot(t, label, "%02d-guard-%s".format(k, name))
+            if (contrastIn != null) checkContrast(bmp, "${t.stored} $name", contrastIn)
+        }
+        try {
+            switchTheme(t)
+            if (covers("chat")) {
+                hideKeyboard(); waitFor("the keyboard down", 5_000) { !imeVisible() }; settle(700)
+                val down = characterFrame(t)
+                step("chat")
+                endGap(t, "${t.stored} $label chat, keyboard down")
+                composerEdgeSharp(t, label, "chat, keyboard down")
+                compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick(); settle()
+                waitFor("the keyboard", 5_000) { imeVisible() }; settle(700)
+                step("chat-ime-up")
+                sameCharacterFrame("${t.stored} $label chat, keyboard down vs up", down, characterFrame(t))
+                hideKeyboard(); waitFor("the keyboard down", 5_000) { !imeVisible() }; settle(700)
+                if (tagExists("chat.jumpCharacter")) jumpCharacterChecks(t, label)
+                else log("${t.stored} $label jump character: no chat.jumpCharacter in this build, skipped")
+            }
+            if (covers("where")) {
+                tapTag("chat.whereChip")
+                waitFor("the where sheet") { tagExists("sheet") && compose.onAllNodes(hasContentDescription("close")).fetchSemanticsNodes().isNotEmpty() }
+                settle(700)
+                step("where-sheet", contrastIn = "sheet")
+                tapUntil("close", "the chat, where closed") { tagExists("chat.composer") && !tagExists("sheet") }
+            }
+            log("${t.stored} $label guards ok in ${(System.currentTimeMillis() - started) / 1000}s")
+        } catch (e: Throwable) {
+            failures += "${t.stored} $label guards: ${e.message?.lineSequence()?.firstOrNull()}"
+            log("${t.stored} $label guards FAILED in ${(System.currentTimeMillis() - started) / 1000}s")
+            runCatching { log("${t.stored} $label on screen: ${onScreen()}") }
+            runCatching { shot(t, label, "99-failed") }
+            runCatching { ins.runOnMainSync { MotionReadout.on = false }; hideKeyboard() }
+            runCatching { if (tagExists("sheet")) tapUntil("close", "the chat, where closed") { !tagExists("sheet") } }
+        }
+    }
+
+    /** The app's theme set in place (the tour's mode kept), as the grid and the row set it, and the chat drawn in it. */
+    private fun switchTheme(t: ThemeId) {
+        ins.runOnMainSync { app.state!!.settings.appTheme = t }
+        settle(1_000)
+        check(appTheme() == t) { "the switch to ${t.stored} did not take: ${appTheme()?.stored}" }
+        waitFor("the chat drawn in ${t.stored}") { tagExists("chat.composer") }
     }
 
     /** Steps with no popup expected but the sheets read for contrast: the chat between the sheets. */
@@ -791,7 +842,7 @@ class SmokeTourTest {
         compose.waitForIdle()
         val art = (compose.onAllNodes(hasTestTag("chat.jumpCharacter.art"), useUnmergedTree = true).fetchSemanticsNodes() +
             compose.onAllNodes(hasTestTag("theme.mascot"), useUnmergedTree = true).fetchSemanticsNodes()).firstOrNull() ?: return null
-        val panel = node(hasTestTag(if (Themes.of(theme).layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel"))
+        val panel = node(hasTestTag("chat.panel"))
         val corner = androidx.compose.ui.geometry.Offset(panel.positionInRoot.x + panel.size.width, panel.positionInRoot.y)
         return androidx.compose.ui.geometry.Rect(art.positionInRoot - corner, androidx.compose.ui.geometry.Size(art.size.width.toFloat(), art.size.height.toFloat()))
     }
@@ -825,7 +876,7 @@ class SmokeTourTest {
         fun top(n: SemanticsNode) = n.positionInRoot.y
         fun bottom(n: SemanticsNode) = n.positionInRoot.y + n.size.height
         val d = ctx.resources.displayMetrics.density
-        val edge = top(node(hasTestTag(if (Themes.of(theme).layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel")))
+        val edge = top(node(hasTestTag("chat.panel")))
         val last = compose.onAllNodes(hasText("Paragraph 2:", substring = true), useUnmergedTree = true).fetchSemanticsNodes().maxOfOrNull { bottom(it) }
             ?: error("$where: the reply's last paragraph is not laid out")
         val art = (compose.onAllNodes(hasTestTag("chat.jumpCharacter.art"), useUnmergedTree = true).fetchSemanticsNodes() +
@@ -860,8 +911,7 @@ class SmokeTourTest {
     private fun composerEdgeSharp(theme: ThemeId, label: String, where: String) {
         compose.waitForIdle()
         val d = ctx.resources.displayMetrics.density
-        val poster = Themes.of(theme).layout == ThemeLayout.POSTER
-        val panelTop = node(hasTestTag(if (poster) "poster.composer" else "chat.panel")).positionInRoot.y
+        val panelTop = node(hasTestTag("chat.panel")).positionInRoot.y
         val marker = compose.onAllNodes(hasTestTag("chat.edgeBlurStart"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
         val tag = "${theme.stored} $label $where"
         if (marker == null) { log("TOUR EDGE $tag: no blur band (the fade: Android 10-11 or the high-contrast setting)"); return }

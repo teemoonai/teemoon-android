@@ -1,7 +1,8 @@
-// ports: teemoon/Confidential/AuditIndex.swift (iOS v1.2.0; VerdictClass stays the top-level AuditVerdictClass; refresh()
+// ports: teemoon/Confidential/AuditIndex.swift (iOS v1.2.1; VerdictClass stays the top-level AuditVerdictClass; refresh()
 //        revalidates with the saved ETag, and a snapshot younger than the TTL answers a cold launch)
-//        teemoon/Confidential/AuditIndex.swift (iOS v1.2.0; incidents: Incident, Incidents with its unreadable count; a record with an
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.2.1; incidents: Incident, Incidents with its unreadable count; a record with an
 //        unreadable window bound is dropped and counted; iOS feature/exposure-filter 1f8e88a2, 12919d94)
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.2.1; Incident.updated, optional; backlog #60)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.TeemoonHttp
@@ -149,6 +150,12 @@ class AuditIndex(
         val scope: List<Scope>,
         val window: Window,
         val sources: List<String>? = null,
+        /**
+         * When the record was last revised upstream (iOS AuditIndex.swift (iOS v1.2.1), backlog #60). Optional (older index.json).
+         * Read only by the incident card's dismissal (app module, backlog #60): present, it is the record's revision; absent,
+         * the revision is derived from status, window end and summary.
+         */
+        val updated: String? = null,
     ) {
         @Serializable
         data class Scope(
@@ -251,7 +258,7 @@ class AuditIndex(
     /**
      * The load that shows a record starts its everyday month on this device (the maintainer 2026-12-08: "The incident screen should stay for a
      * month after launch, not dismiss tomorrow."): both load paths, the saved snapshot and the fetch, record each incident once; a
-     * record already there is never overwritten ([IncidentFirstSeen.record]). iOS AuditIndex.noteIncidents (iOS v1.2.0).
+     * record already there is never overwritten ([IncidentFirstSeen.record]). iOS AuditIndex.noteIncidents (iOS v1.2.1).
      */
     private fun noteIncidents(parsed: Index) {
         IncidentFirstSeen.record((parsed.incidents?.records ?: emptyMap()).values, nowMs(), firstSeen())

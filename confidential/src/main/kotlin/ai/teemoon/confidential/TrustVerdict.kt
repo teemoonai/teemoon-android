@@ -1,14 +1,16 @@
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; the maintainer 2026-11-20: the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.1 audit A9, card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; everything but TrustSendPolicy, which is its own file)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; chipMode: a mismatch stays on the chip through a provenance sweep)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; 1.1.1 audit A7: Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.0; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; the maintainer 2026-11-20: the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; 1.1.1 audit A9, card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; everything but TrustSendPolicy, which is its own file)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; chipMode: a mismatch stays on the chip through a provenance sweep)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; 1.1.1 audit A7: Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; AmbiguousPathCopy.finding is final and ends "may apply", the maintainer 2026-12-16; kit exposurescope 0.3.1)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; backlog #7: AuditedSealText.sealedOnTheWayIn, AmbiguousPathCopy, heroSubtitle's ambiguous branch)
 package ai.teemoon.confidential
 
 /**
@@ -28,6 +30,16 @@ object AuditedSealText {
      */
     const val REVIEWED_WITH_CAVEAT = "sealed to the model's hardware on the way in. teemoon's review found code inside that could expose it — see below."  // Approved by the maintainer 2026-11-26 ("All ok", android session)
     const val LEAKS_LEAD = "sealed to the model's hardware on the way in. a review of this exact build found:"
+    const val SEALED_ON_THE_WAY_IN = "sealed to the model's hardware on the way in."
+}
+
+/**
+ * The audit row and hero on a path that isn't resolved, or that this record can't be traced from (PathTrace.Untraceable), in place of a
+ * path-scoped finding's sentence (pm 2026-12-11, option b). Final wording (the maintainer 2026-12-16): change it only here, with his go; kit
+ * exposurescope pins it (ambiguousCopy, 0.3.1).
+ */
+object AmbiguousPathCopy {
+    const val FINDING = "couldn't trace which services handle this chat on this node; a finding elsewhere on it may apply"
 }
 
 /** running-manager-unreviewed (the maintainer, 2026-11-06): an unreviewed running manager means not everything is reviewed; a leak stays a leak. */
@@ -259,6 +271,8 @@ data class TrustVerdict(
                 return "your session is still sealed and encrypted to ${input.modelName}, but $phrase couldn't be verified — read below."
             }
             if (input.auditState == EverydayAuditState.LEAKS) {
+                // AmbiguousPathCopy is no reviewer's finding: never after LEAKS_LEAD.
+                if (input.leaksExposure == AmbiguousPathCopy.FINDING) return "${AuditedSealText.SEALED_ON_THE_WAY_IN} ${AmbiguousPathCopy.FINDING}."
                 return input.leaksExposure?.let { "${AuditedSealText.LEAKS_LEAD} $it" } ?: AuditedSealText.NOT_REVIEWED
             }
             // LEAKS returned above, so the warning left is COMPROMISABLE (iOS reviewedWithCaveat).

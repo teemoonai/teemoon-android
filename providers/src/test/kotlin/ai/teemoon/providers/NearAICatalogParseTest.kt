@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAICatalogParseTests.swift (iOS v1.2.0)
+// ports: teemoonTests/NearAICatalogParseTests.swift (iOS v1.2.1)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest
@@ -94,10 +94,10 @@ class NearAICatalogParseTest {
     @Test fun slugStripsQuantSuffixSoCuratedMatchesLive() {
         // The drift that caused the flicker: curated "…GLM-5.1-FP8" must slug-match a
         // live "glm-5.1".
-        assertEquals("glm-5.1", NearAIModelCatalog.slug("zai-org/GLM-5.1-FP8"))
-        assertEquals("glm-5.1", NearAIModelCatalog.slug("z-ai/glm-5.1"))
-        assertEquals("glm-5.2", NearAIModelCatalog.slug("z-ai/glm-5.2"))
-        assertEquals("qwen3.6-27b", NearAIModelCatalog.slug("Qwen/Qwen3.6-27B-FP8"))
+        assertEquals("glm-5.1", ModelCatalog.slug("zai-org/GLM-5.1-FP8"))
+        assertEquals("glm-5.1", ModelCatalog.slug("z-ai/glm-5.1"))
+        assertEquals("glm-5.2", ModelCatalog.slug("z-ai/glm-5.2"))
+        assertEquals("qwen3.6-27b", ModelCatalog.slug("Qwen/Qwen3.6-27B-FP8"))
     }
 
     // MARK: buildModels (live metadata → KnownModels)

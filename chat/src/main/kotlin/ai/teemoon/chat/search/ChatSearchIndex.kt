@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.2.0)
+// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.2.1)
 //
 // Full-text search over stored chat messages, backed by an FTS5 sidecar
 // database beside the Room store.

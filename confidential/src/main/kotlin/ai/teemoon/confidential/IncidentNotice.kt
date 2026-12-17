@@ -110,9 +110,11 @@ object IncidentNoticeCopy {
     fun title(n: IncidentNotice.Notice) = if (n.open) titleOpen(n.dates) else title(n.dates)
     const val EXPERT_SECTION = "incidents"
     const val SHOW_AFFECTED = "show chats that may have been exposed"
+    /** The incident card's X, its accessibility label (backlog #60, iOS IncidentNoticeCopy.dismiss (iOS v1.2.1)): the one new string. */
+    const val DISMISS = "dismiss"
 
     const val SAMPLE_DATES = "6–8 november"
-    val all = listOf(title(SAMPLE_DATES), titleOpen("6 november"), EXPERT_SECTION, SHOW_AFFECTED)
+    val all = listOf(title(SAMPLE_DATES), titleOpen("6 november"), EXPERT_SECTION, SHOW_AFFECTED, DISMISS)
 }
 
 /**

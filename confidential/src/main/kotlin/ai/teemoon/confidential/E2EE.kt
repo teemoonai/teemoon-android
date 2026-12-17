@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/E2EEPeer.swift (iOS v1.2.0; E2EEPeer, E2EEError, E2EEEnvelope, Ed25519ToX25519, Fe)
-//        teemoon/Confidential/E2EEStreamCodec.swift (iOS v1.2.0)
-//        (iOS feat/e2ee-v3, not yet on iOS main; spec teemoon-ios docs/E2EE_V3.md and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
+// ports: teemoon/Confidential/E2EEPeer.swift (iOS v1.2.1; E2EEPeer, E2EEError, E2EEEnvelope, Ed25519ToX25519, Fe)
+//        teemoon/Confidential/E2EEStreamCodec.swift (iOS v1.2.1)
+//        (iOS feat/e2ee-v3, not yet on iOS main; spec iOS design notes (not published), E2EE v3 and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
 //
-// near.ai E2EE v3 on top of XChaChaPoly (teemoon-ios docs/E2EE_V3.md (iOS, not yet public)). Requests bind each field to its label and the reply
+// near.ai E2EE v3 on top of XChaChaPoly (iOS design notes (not published), E2EE v3). Requests bind each field to its label and the reply
 // key (E2EEV3.kt); replies use the same envelope with empty AAD.
 //   1. Ephemeral X25519 ECDH → shared secret
 //   2. HKDF-SHA256(shared, info: "ed25519_encryption") → 32-byte key
@@ -102,7 +102,7 @@ class E2EEPeer private constructor(
     }
 
     /**
-     * Seals every request field the v3 table names (teemoon-ios docs/E2EE_V3.md (iOS, not yet public)), each under its own label. A protected field of a type with no
+     * Seals every request field the v3 table names (iOS design notes (not published), E2EE v3), each under its own label. A protected field of a type with no
      * sealed form throws [E2EEError.EncryptionFailed]: never send it in the clear. "" and null go as they are.
      *
      * `tools[].function.parameters` is a JSON schema, not a string: it is serialized and sealed whole (key-by-key would leave its

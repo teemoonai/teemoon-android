@@ -1,5 +1,5 @@
-// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.0)
-// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.0; the memory-fit tests)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.1)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.1; the memory-fit tests)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -133,7 +133,7 @@ class WhereGetPolicyTest {
         assertEquals("plus", policy(filter = null, providers = empty).addProviderGlyph)
     }
 
-    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.2.0)): no search-first class; each cloud has its live source. */
+    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.2.1)): no search-first class; each cloud has its live source. */
     @Test fun everyCloudCatalogueIsBrowsable() {
         val router = Provider(id = UUID.randomUUID().toString(), name = "openrouter", endpoint = "https://openrouter.ai/api/v1/chat/completions", model = "x")
         assertEquals(EndpointModelCatalog.Source.OPEN_ROUTER, WhereProviderPresentation.liveCatalogSource(router))

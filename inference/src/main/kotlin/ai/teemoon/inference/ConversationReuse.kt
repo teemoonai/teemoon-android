@@ -33,7 +33,7 @@ data class KeptConversation(
 
 object ConversationReuse {
     /**
-     * IMAGES.md §4b (iOS v1.2.0): a request with any image, the question's or an earlier one, prefills everything and keeps
+     * IMAGES.md §4b (iOS v1.2.1): a request with any image, the question's or an earlier one, prefills everything and keeps
      * nothing — the kept transcript is text, so a conversation that saw an image is never the next turn's seed.
      */
     fun reusable(requestImages: Int): Boolean = requestImages == 0

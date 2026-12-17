@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.0; ChatGlassFade's composer edge v3) and the way
-//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.0) lays its two edge bands over the transcript
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.1; ChatGlassFade's composer edge v3) and the way
+//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1) lays its two edge bands over the transcript
 //        (the maintainer 2026-12-04 via pm: sharp to the panel's top, a plain 2 dp blur under it; ref private notes)
-//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.0; the top is the system's soft scroll-edge effect: TitleEdge.kt; the maintainer 2026-12-05 "Good", private notes)
+//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1; the top is the system's soft scroll-edge effect: TitleEdge.kt; the maintainer 2026-12-05 "Good", private notes)
 package ai.teemoon.app
 
 import android.os.Build

@@ -1,5 +1,5 @@
-// ports: teemoon/Views/CodeBlock.swift (iOS v1.2.0), teemoon/Views/Chat/SelfVerifyScriptCard.swift (iOS v1.2.0; the card and its
-//        comment/string highlighter and line-number gutter), teemoon/Views/MoonPhase.swift (iOS v1.2.0), teemoon/Views/Haptics.swift (iOS v1.2.0)
+// ports: teemoon/Views/CodeBlock.swift (iOS v1.2.1), teemoon/Views/Chat/SelfVerifyScriptCard.swift (iOS v1.2.1; the card and its
+//        comment/string highlighter and line-number gutter), teemoon/Views/MoonPhase.swift (iOS v1.2.1), teemoon/Views/Haptics.swift (iOS v1.2.1)
 package ai.teemoon.app
 
 import androidx.compose.foundation.clickable
@@ -89,7 +89,6 @@ object MoonPhase {
         }
     }
     fun currentName(on: LocalDate = LocalDate.now()) = names[index(on)]
-    fun currentGlyph(on: LocalDate = LocalDate.now()) = glyphs[index(on)]
 }
 
 /** Haptics.play: a soft tap, gated by the setting. */

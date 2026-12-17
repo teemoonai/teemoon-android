@@ -120,7 +120,7 @@ class NearTrustScopeTest {
         assertEquals(TrustScopeText.BOOT_RECORD_MISSING_BANNER, s.hardBreakReason)
     }
 
-    /** 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.0) run(): info.tcb_info may be a STRING holding the JSON). */
+    /** 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.1) run(): info.tcb_info may be a STRING holding the JSON). */
     @Test fun aTcbInfoStringHoldingTheJsonReadsLikeTheObject() {
         val asString = JsonObject(report + ("info" to JsonObject(info + ("tcb_info" to JsonPrimitive(tcb.toString())))))
         val s = scope(asString); val o = scope()

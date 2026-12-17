@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.2.0; identity / preset / connection / model / edit
+// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.2.1; identity / preset / connection / model / edit
 //        actions, section for section; the sheets, confirmations and the scheme chip — the actions themselves live
-//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.2.0),
-//        teemoon/Views/Settings/ProviderPresetSection.swift (iOS v1.2.0; rows, not tiles: fcf4d93 + cf251b5),
-//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.2.0), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.2.0)
+//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.2.1),
+//        teemoon/Views/Settings/ProviderPresetSection.swift (iOS v1.2.1; rows, not tiles: fcf4d93 + cf251b5),
+//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.2.1), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.2.1)
 //
 // This used to cite AddEditProviderView+Sections.swift and +Actions.swift, which iOS deleted in 9a87ab7 on
 // 2026-08-30 — two days BEFORE the 2026-09-01 baseline this header pins to, so they never existed at the sha it
@@ -131,7 +131,7 @@ fun AddEditProviderScreen(
     }
     GroupedPage(header = { NavBar(title, leading = { PillButton("cancel", onDone) },
             // 1.1.2: save checks the key once first (AddEditProviderModel.saveChecked); a key it couldn't check saves and says so before closing
-            trailing = { PillButton("save", onClick = { scope.launch { val saved = model.saveChecked(); version++; if (saved && model.keyUncheckedNotice == null) onDone() else if (saved) savedUnchecked = true } },
+            trailing = { PillButton("save", modifier = Modifier.testTag("provider.save"), onClick = { scope.launch { val saved = model.saveChecked(); version++; if (saved && model.keyUncheckedNotice == null) onDone() else if (saved) savedUnchecked = true } },
                 tint = if (model.isValid && !model.checkingKeyForSave) chromeTint() else TeemoonColors.secondaryLabel, enabled = model.isValid && !model.checkingKeyForSave) }) },
         topInset = if (!model.isEditing && preset == null) 8.dp else 35.dp) {   // a new custom place starts with a label that fills Form's inset; a keyed preset or an edit starts with a card
 
@@ -241,19 +241,19 @@ fun AddEditProviderScreen(
     }
 
     // ProviderConfirmations
-    if (showDeleteConfirm) IosAlert("delete this provider?", "", listOf("delete provider" to { showDeleteConfirm = false; if (model.deleteProvider()) onDone() }, "cancel" to { showDeleteConfirm = false }), onDismiss = { showDeleteConfirm = false })
+    if (showDeleteConfirm) AlertFor(AlertSpec("delete this provider?", "", listOf("delete provider" to { showDeleteConfirm = false; if (model.deleteProvider()) onDone() }, "cancel" to { showDeleteConfirm = false }), onDismiss = { showDeleteConfirm = false }))
     model.pendingDelete?.let { m ->
-        IosAlert("delete model?", "delete “${m.displayName}” from the server? this frees disk and can't be undone.",
-            listOf("delete" to { scope.launch { model.performDelete(m); version++ } }, "cancel" to { mutate { model.pendingDelete = null } }), onDismiss = { mutate { model.pendingDelete = null } })
+        AlertFor(AlertSpec("delete model?", "delete “${m.displayName}” from the server? this frees disk and can't be undone.",
+            listOf("delete" to { scope.launch { model.performDelete(m); version++ } }, "cancel" to { mutate { model.pendingDelete = null } }), onDismiss = { mutate { model.pendingDelete = null } }))
     }
     // Surfaced rather than swallowed: the provider is saved but has no credential, and silence there only reappears later
     // as an unexplained unauthorized request.
     if (savedUnchecked) model.keyUncheckedNotice?.let { notice ->
         val close = { savedUnchecked = false; model.keyUncheckedNotice = null; onDone() }
-        IosAlert(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, notice, listOf("ok" to close), onDismiss = close)
+        AlertFor(AlertSpec(model.keyNoticeTitle, notice, listOf("ok" to close), onDismiss = close))
     }
-        model.keySaveError?.let { reason -> IosAlert("couldn't save the api key", "the provider was saved, but the key could not be written to the keystore — $reason", listOf("ok" to { mutate { model.keySaveError = null } }), onDismiss = { mutate { model.keySaveError = null } }) }
-    model.modelDeleteError?.let { reason -> IosAlert("couldn't delete the model", reason, listOf("ok" to { mutate { model.modelDeleteError = null } }), onDismiss = { mutate { model.modelDeleteError = null } }) }
+        model.keySaveError?.let { reason -> AlertFor(AlertSpec("couldn't save the api key", "the provider was saved, but the key could not be written to the keystore — $reason", listOf("ok" to { mutate { model.keySaveError = null } }), onDismiss = { mutate { model.keySaveError = null } })) }
+    model.modelDeleteError?.let { reason -> AlertFor(AlertSpec("couldn't delete the model", reason, listOf("ok" to { mutate { model.modelDeleteError = null } }), onDismiss = { mutate { model.modelDeleteError = null } })) }
 }
 
 /** identitySection — edit mode: the identity tile, the name and host, a quiet "{vendor} console" for cloud presets. */

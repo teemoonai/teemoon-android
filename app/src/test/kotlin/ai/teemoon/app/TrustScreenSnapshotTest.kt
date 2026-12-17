@@ -173,7 +173,7 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
             modelName = snap.modelName, auditState = state, leaksExposure = leaksExposure))
         val claim = v.everydayClaims.first { it.id == "audit" }
         // a warning review (LEAKS or COMPROMISABLE) demotes a green hero to advisory, as trustSnapshot does
-        val tone = heroTone(snap.summary.headerSeverity, state, incidentEveryday = false)
+        val tone = heroTone(snap.summary.headerSeverity, state)
         return snap.copy(heroTone = tone, verdict = snap.verdict.copy(heroTitle = v.heroTitle, heroSubtitle = v.heroSubtitle,
             everydayClaims = snap.verdict.everydayClaims.filter { it.id != "audit" }.let { c ->
             c.take(c.indexOfFirst { it.id == "identity" } + 1) + claim + c.drop(c.indexOfFirst { it.id == "identity" } + 1) },

@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// Generated chat titles on a device (docs/CHAT_TITLES.md @ iOS; Android ff618fed + cff4b28c), over the
+// Generated chat titles on a device (iOS design notes (not published), chat titles; Android ff618fed + cff4b28c), over the
 // in-process fake wire only: no key, no live provider. The JVM suites (ChatTitleRequestTest, ChatTitleWiringTest,
 // RenameStateTest, ChatTitleRenameSnapshotTest) pin the rules and the drawings; this walks what a person does and sees —
 // the title request after the first reply on the chat's own place, the setting, rename from the list and from the title,
@@ -428,7 +428,7 @@ class TitlesJourneyTest {
 
     /**
      * The phone's model, equipped from weights already on disk, or staged from /data/local/tmp/<bundle file> (adb push; the
-     * e2e app is uninstalled after every device_suite run, so its own files never survive). Never fetched from the network:
+     * e2e app is uninstalled after every device.sh run, so its own files never survive). Never fetched from the network:
      * these journeys stay offline. Skips on an emulator (CPU LiteRT: minutes a turn) and without weights.
      */
     private fun launchOnDevice() {

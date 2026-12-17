@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the XAIAdapter suite)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1; the XAIAdapter suite)
 package ai.teemoon.providers
 
 import java.net.UnknownHostException
@@ -14,7 +14,7 @@ class XAIAdapterTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** grokIDsReadAsProducts (ProviderCatalogAdapterTests (iOS v1.2.0), iOS). */
+    /** grokIDsReadAsProducts (ProviderCatalogAdapterTests (iOS v1.2.1), iOS). */
     @Test fun grokIDsReadAsProducts() {
         assertEquals("Grok 5", XAIAdapter.displayName("grok-5"))
         assertEquals("Grok 4.6", XAIAdapter.displayName("grok-4.6"))

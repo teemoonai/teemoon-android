@@ -25,13 +25,13 @@ class IncidentSheetColoursTest {
     @Test fun lightIsTheNeutralPick() {
         val r = IncidentSheetColours.of(light)
         assertEquals(Color(0xFF17140F), r.gotFill); assertEquals(Color(0xFFF5F4F2), r.gotText)
-        assertEquals(light.tint, r.link); assertEquals(light.label, r.showText)
+        assertEquals(light.link, r.link); assertEquals(light.label, r.showText)
     }
 
     @Test fun darkIsTheNeutralPick() {
         val r = IncidentSheetColours.of(dark)
         assertEquals(Color.White, r.gotFill); assertEquals(Color.Black, r.gotText)
-        assertEquals(dark.tint, r.link); assertEquals(dark.label, r.showText)
+        assertEquals(dark.link, r.link); assertEquals(dark.label, r.showText)
     }
 
     @Test fun orangeIsOnlyTheTriangle() {

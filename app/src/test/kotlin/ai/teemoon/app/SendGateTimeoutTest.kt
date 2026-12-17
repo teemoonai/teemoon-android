@@ -1,5 +1,5 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; 1.1.2: everyPendingSourceHoldsTheSendAndAsksItsQuestion: holds: false rows never hold)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.0; theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed,
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; 1.1.2: everyPendingSourceHoldsTheSendAndAsksItsQuestion: holds: false rows never hold)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.2.1; theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed,
 //        theGateNeverReadsTheAuditsIndex, aConfirmationIsScopedToItsRecordAndReason) — the halves that live in the app module; the vectors are SendGateRuleTest.
 package ai.teemoon.app
 
@@ -45,7 +45,7 @@ class SendGateTimeoutTest {
     }
 
     /**
-     * S30 (sendgate.json 0.7.0 pendingSources; iOS SendGateRuleTests.everyPendingSourceHoldsTheSendAndAsksItsQuestion (iOS v1.2.0)):
+     * S30 (sendgate.json 0.7.0 pendingSources; iOS SendGateRuleTests.everyPendingSourceHoldsTheSendAndAsksItsQuestion (iOS v1.2.1)):
      * each hardware kind holds the send and is confirmed as "pending"; image provenance and the running comparison never hold (holds: false).
      */
     @Test fun everyPendingSourceHoldsTheSendAndAsksItsQuestion() = kotlinx.coroutines.test.runTest {

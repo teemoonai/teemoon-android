@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider.swift (iOS v1.2.0; KnownModel value type, deprecationDate(fromProvider:),
+// ports: teemoon/Providers/Provider.swift (iOS v1.2.1; KnownModel value type, deprecationDate(fromProvider:),
 //        deprecationLabel, isRetiring), (metaLabel, priceLabel)
 package ai.teemoon.providers
 

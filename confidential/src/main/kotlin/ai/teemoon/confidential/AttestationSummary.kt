@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; listedInconclusive: nrasState, nrasDetail, the expert row)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; 1.1.1 audit A10: gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; 1.1.1 audit A9: headerSubtitle, the key rows and the private pillar line)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0; 1.1.1 audit A7: listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS v1.2.0), the code pillar's verified line (iOS v1.2.0; everything but StepState, its own file;
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.1; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.1; listedInconclusive: nrasState, nrasDetail, the expert row)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.1; 1.1.1 audit A10: gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.1; 1.1.1 audit A9: headerSubtitle, the key rows and the private pillar line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.2.1; 1.1.1 audit A7: listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS v1.2.1), the code pillar's verified line (iOS v1.2.1; everything but StepState, its own file;
 //        runResult / verificationRun are the VerificationRun.swift extension, in VerificationRun.kt)
 // 1.2.0, Android ahead of iOS (pm 2026-12-02): headerTitle, headerSubtitle and dcapEvidence deleted (unrendered, claimed while
 //        degraded); timestampText says "checked", shareText says "(VERIFIED)" only on everyCheckPassed (WORDING GO 2026-12-02). iOS is making the same change.

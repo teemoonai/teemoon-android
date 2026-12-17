@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/PlaintextExposure.swift (iOS v1.2.0)
+// ports: teemoon/Confidential/PlaintextExposure.swift (iOS v1.2.1)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.NearAIModelCatalog
@@ -224,7 +224,7 @@ data class PlaintextExposure(
          * guess) when the structure isn't recognized.
          *
          * Production composes use YAML anchors for shared config (verified live
-         * against `prod/GLM-5.1-SGL-AWQ-TP4.yaml` (iOS v1.2.0), 2026-07-19): the
+         * against `prod/GLM-5.1-SGL-AWQ-TP4.yaml` (iOS v1.2.1), 2026-07-19): the
          * proxy's `image:` lives in an `x-vllm-proxy-common: &vllm-proxy-common`
          * block referenced via `<<: *vllm-proxy-common`, and the engine's launch
          * flags live in `x-awq-cmd: &awq-cmd` referenced via `command: *awq-cmd`.

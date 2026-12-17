@@ -42,7 +42,6 @@ class PaletteContrastTest {
 
     /** Light follows the system (Lift, 1.1.2); dark keeps the values it shipped with through 1.1.1, but for the verified green: iOS's #5CC78C (pm 2026-11-29). */
     @Test fun lightFollowsTheSystemAndDarkIsUnchanged() {
-        assertTrue(FOLLOWS_SYSTEM_APPEARANCE)
         val d = TeemoonPalette.dark(AppTintColor.ORANGE)
         assertEquals(listOf(0xFF5CC78C, 0xFFFF9F0A, 0xFFFF7A1A).map { it.toInt() }, listOf(d.green, d.orange, d.tint).map { it.toArgb() })
     }
@@ -265,7 +264,7 @@ class PaletteContrastTest {
 
     /**
      * The alert in light (design review of 1.1.2 light: the dark card stayed in light, its orange and red buttons near
-     * 2.2:1). Every colour [IosAlert] draws comes from [AlertColors], so a hard-coded colour cannot escape this test.
+     * 2.2:1). Every colour [AlertFor] draws comes from [AlertColors], so a hard-coded colour cannot escape this test.
      */
     @Test fun theLightAlertReadsAtAA() {
         val a = AlertColors.of(lift, ls)

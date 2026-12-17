@@ -1,4 +1,4 @@
-// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.2.0)
+// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.2.1)
 //
 // Freeze item A, "honesty" (the maintainer, 2026-11-08). Each test pins the CONDITION a line must meet in the state that
 // shows it, not its words: the words went through the review page.

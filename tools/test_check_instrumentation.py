@@ -6,7 +6,7 @@ shape a crashed or restarted instrumentation leaves behind FAILS the class — e
 
 The fixtures (tools/test_fixtures/instrumentation/) are what a run leaves in
 app/build/outputs/androidTest-results/connected/debug/, plus its Gradle output as gradle.log; all were "run" from
-FixtureTest.kt there, which has three tests. The script cases run tools/device_suite.sh and tools/journey_goldens.sh
+FixtureTest.kt there, which has three tests. The script cases run tools/device.sh and tools/journey_goldens.sh
 for real, in a scratch tree, with a fake ./gradlew that lays a fixture down and exits 0 and a fake adb that does
 nothing: no device, no Gradle.
 """
@@ -53,6 +53,17 @@ class CheckerTest(unittest.TestCase):
                 f = findings(case)
                 self.assertTrue(f, f"{case}: passed — a hidden crash")
                 self.assertTrue(any(phrase in x for x in f), f"{case}: {f}")
+
+    def test_an_assumption_skip_is_reported_and_clean(self):
+        # UserJourneysTest.deletingAModelsWeightsOffersTheDownloadAgain assumes an installed phone model; on a wiped AVD
+        # it is skipped (<skipped/>), which ran and reported — not a crash, not short, not a failure (AVD run 2026-12-14)
+        with tempfile.TemporaryDirectory() as d:
+            pathlib.Path(d, "TEST-skip.xml").write_text(
+                '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="FixtureTest" tests="3" failures="0" errors="0" skipped="1">'
+                '<testcase name="aOne" classname="FixtureTest" time="1.0"/>'
+                '<testcase name="bTwo" classname="FixtureTest" time="0.1"><skipped/></testcase>'
+                '<testcase name="cThree" classname="FixtureTest" time="1.0"/></testsuite>')
+            self.assertEqual([], ci.check(d, 3, ci.expected_names(SOURCE)))
 
     def test_every_fixture_directory_is_a_case(self):
         dirs = {p.name for p in FIX.iterdir() if p.is_dir()}
@@ -101,7 +112,7 @@ class ScriptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         (self.tmp / "tools").mkdir()
-        for f in ("device_suite.sh", "journey_goldens.sh", "check_instrumentation.py", "phone_settings.sh"):
+        for f in ("device.sh", "journey_goldens.sh", "check_instrumentation.py", "phone_settings.sh"):
             if (TOOLS / f).exists():
                 shutil.copy(TOOLS / f, self.tmp / "tools" / f)
         src = self.tmp / "app/src/androidTest/kotlin/ai/teemoon/app"; src.mkdir(parents=True)
@@ -119,19 +130,19 @@ class ScriptTest(unittest.TestCase):
         env.pop("APP_ID", None); env.pop("GRADLE_EXTRA", None); env.pop("OUT", None)
         return subprocess.run(["bash", *argv], cwd=self.tmp, env=env, capture_output=True, text=True, timeout=120)
 
-    def test_device_suite_passes_a_clean_class(self):
-        r = self.run_script("clean", "tools/device_suite.sh", "FixtureTest")
+    def test_device_sh_passes_a_clean_class(self):
+        r = self.run_script("clean", "tools/device.sh", "FixtureTest")
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
 
-    def test_device_suite_fails_every_crash_shape(self):
+    def test_device_sh_fails_every_crash_shape(self):
         for case in CRASHES:
             with self.subTest(case=case):
-                r = self.run_script(case, "tools/device_suite.sh", "FixtureTest")
-                self.assertNotEqual(0, r.returncode, f"device_suite.sh passed {case}:\n{r.stdout}{r.stderr}")
+                r = self.run_script(case, "tools/device.sh", "FixtureTest")
+                self.assertNotEqual(0, r.returncode, f"device.sh passed {case}:\n{r.stdout}{r.stderr}")
 
-    def test_device_suite_fails_a_crashed_method_run(self):
+    def test_device_sh_fails_a_crashed_method_run(self):
         # --record's shape: Class#method, where the class's other tests are not expected
-        r = self.run_script("tests_zero", "tools/device_suite.sh", "FixtureTest#bTwo")
+        r = self.run_script("tests_zero", "tools/device.sh", "FixtureTest#bTwo")
         self.assertNotEqual(0, r.returncode, r.stdout)
 
     def test_journey_goldens_passes_a_clean_run(self):

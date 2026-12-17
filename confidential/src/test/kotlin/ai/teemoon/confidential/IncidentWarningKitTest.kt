@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceIncidentWarningVectors.swift (iOS v1.2.0; kit incidentwarning 0.5.0: firstSeenKeyRule + the 4 firstSeenKeys,
+// ports: teemoonTests/ConformanceIncidentWarningVectors.swift (iOS v1.2.1; kit incidentwarning 0.5.0: firstSeenKeyRule + the 4 firstSeenKeys,
 //        eachFirstSeenKeyThroughTheStore and aSameWindowIncidentIsRecordedSeparately; audit LOW 2026-12-08; iOS release/1.1.2 as 24497927)
 //        before it (kit 0.4.0, 31 cases: each incident's firstSeen on this device, null = now; iOS feat/incident-month-per-device)
 //        before it (kit 0.3.0, 24 cases; iOS release/1.1.2: d8cf0c01 red, a354747b, 7d073e88 red, 2bc95fd0, 87fd63be red)

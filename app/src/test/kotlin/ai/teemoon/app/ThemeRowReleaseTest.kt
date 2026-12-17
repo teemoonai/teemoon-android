@@ -1,7 +1,7 @@
-// ports: teemoonTests/ThemeRowPickerTests.swift (iOS v1.2.0; theCloseWavesOutFromThePick, liftingOnTheStartKeepsTheTheme,
+// ports: teemoonTests/ThemeRowPickerTests.swift (iOS v1.2.1; theCloseWavesOutFromThePick, liftingOnTheStartKeepsTheTheme,
 //        awayShowsTheStartAndTheLiftKeepsTheTheme, liftingElsewhereCommits, reduceMotionFadesOnly,
-//        theCurvesOvershootAsTheMocksDo), teemoonTests/ThemeRowFeelTests.swift (iOS v1.2.0; aSlideDuringTheOpeningPicks);
-//        the motion under test is teemoon/Settings/ThemeRowPicker.swift (iOS v1.2.0).
+//        theCurvesOvershootAsTheMocksDo), teemoonTests/ThemeRowFeelTests.swift (iOS v1.2.1; aSlideDuringTheOpeningPicks);
+//        the motion under test is teemoon/Settings/ThemeRowPicker.swift (iOS v1.2.1).
 //
 // The row's close (ThemeRowRelease.kt) as pure motion, and the session's release rule (ThemeRowSession): the maintainer 2026-12-08
 // (via pm), "Android also doesnt have the animation after selecting character in row where it cutely hops or moves to the

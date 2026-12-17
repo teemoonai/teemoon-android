@@ -1,4 +1,4 @@
-// android-only: the GFM flavour every reply is parsed with, changed in one place: strikethrough needs `~~`.
+// android-only: the GFM flavour every reply is parsed with, changed in two places: strikethrough needs `~~`, and no `$` math.
 package ai.teemoon.app
 
 import org.intellij.markdown.MarkdownTokenTypes
@@ -15,12 +15,17 @@ import org.intellij.markdown.parser.sequentialparsers.impl.BacktickParser
 import org.intellij.markdown.parser.sequentialparsers.impl.EmphStrongDelimiterParser
 import org.intellij.markdown.parser.sequentialparsers.impl.ImageParser
 import org.intellij.markdown.parser.sequentialparsers.impl.InlineLinkParser
-import org.intellij.markdown.parser.sequentialparsers.impl.MathParser
 import org.intellij.markdown.parser.sequentialparsers.impl.ReferenceLinkParser
 
 /**
  * GFM as intellij-markdown 0.7.9 builds it (the same parser sequence, in the same order, as
- * `GFMFlavourDescriptor.sequentialParserManager`), except that strikethrough is a `~~` pair only.
+ * `GFMFlavourDescriptor.sequentialParserManager`), except that strikethrough is a `~~` pair only and there is no
+ * MathParser.
+ *
+ * Why no math: MathParser pairs ANY two `$` in a paragraph into INLINE_MATH, and the renderer draws that span as its raw
+ * source. A 1.2.0 tax reply (2026-12-10), "**Refund: $3,282** (line 35a) — your total payments of $46,150 …", drew its
+ * asterisks: "$3,282** … of $" became one math span holding the bold's closer. iOS (Textual without `.math`) has no
+ * inline math, so a `$` is always text there too (MarkdownDollarTest).
  *
  * Why: models write "~15%" for "about 15%". The library's StrikeThroughDelimiterParser records every single tilde as a
  * delimiter, and with three or more in a paragraph its adjacent-marker check pairs two single ones: the maintainer's screenshot
@@ -32,7 +37,6 @@ object TeemoonMarkdownFlavour : GFMFlavourDescriptor() {
         override fun getParserSequence(): List<SequentialParser> = listOf(
             AutolinkParser(listOf(MarkdownTokenTypes.AUTOLINK, GFMTokenTypes.GFM_AUTOLINK)),
             BacktickParser(),
-            MathParser(),
             ImageParser(),
             InlineLinkParser(),
             ReferenceLinkParser(),

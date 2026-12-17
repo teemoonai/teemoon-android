@@ -13,7 +13,6 @@ import ai.teemoon.app.CharacterSeat
 import ai.teemoon.app.ChatScreen
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.TeemoonTheme
-import ai.teemoon.app.ThemeLayout
 import ai.teemoon.app.ThemeSpec
 import ai.teemoon.app.Themes
 import ai.teemoon.app.WebSearchChipState
@@ -102,7 +101,7 @@ class PeekDepthTest {
     private fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
     private fun SemanticsNode.box() = layoutInfo.coordinates.let { c -> Rect(c.positionInRoot(), c.size.toSize()) }
     private fun art(theme: ThemeSpec) = node(if (theme.characterIsMascot) "theme.mascot" else "chat.jumpCharacter.art")
-    private fun surface(theme: ThemeSpec) = node(if (theme.layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel")
+    private fun surface(theme: ThemeSpec) = node("chat.panel")
 
     private fun drawsAfter(a: SemanticsNode, b: SemanticsNode): Boolean {
         fun path(n: SemanticsNode) = generateSequence(n) { it.parent }.toList().reversed()

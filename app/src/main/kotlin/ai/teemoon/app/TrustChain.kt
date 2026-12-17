@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; design review: the expert bound node takes TrustVerdict.sealedStatus)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A9: the ladder step 'sealed to <model>'s enclave key')
-// ports: teemoon/Views/Chat/TrustLadder.swift (iOS v1.2.0; ChainNode, TrustRung), teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; design review: the expert bound node takes TrustVerdict.sealedStatus)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; 1.1.1 audit A9: the ladder step 'sealed to <model>'s enclave key')
+// ports: teemoon/Views/Chat/TrustLadder.swift (iOS v1.2.1; ChainNode, TrustRung), teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1)
 //        (everydayChain, expertChain, dimDownstream, metaLine) — the ladder's chain as data, pure over the session's record.
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.0; 1.1.1 audit A7: the bound node reads summary.listedEnclaves); TrustLadder.swift, TrustLadderView+Hero.swift (iOS v1.2.0; key-custody copy: KeyCustodyCopy.kt)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; 1.1.1 audit A7: the bound node reads summary.listedEnclaves); TrustLadder.swift, TrustLadderView+Hero.swift (iOS v1.2.1; key-custody copy: KeyCustodyCopy.kt)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord

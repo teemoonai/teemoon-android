@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationRecordTests.swift (iOS v1.2.0; previewRecordsAreStampedWhenRead; Android has the same stale-fixture trap: `by lazy` froze fetchedAt)
+// ports: teemoonTests/AttestationRecordTests.swift (iOS v1.2.1; previewRecordsAreStampedWhenRead; Android has the same stale-fixture trap: `by lazy` froze fetchedAt)
 //
 // The full gate on iOS (1.1.2) failed ~30 tests that pass alone: the host ran for 2 h, `.preview` was first read early and its `fetchedAt` stayed at that
 // moment, so every later test read a record past ATTESTATION_MAX_AGE (T5: stale, refetch in flight). Android's `AttestationRecord.preview` was `by lazy` with

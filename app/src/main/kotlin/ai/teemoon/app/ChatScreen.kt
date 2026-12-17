@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/TitleLockTint.swift, teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.0; the title lock is the trust page hero's colour when verified; audit 1.2.0 pre-cut LOW, 2026-12-09)
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.0; the title pill, TitlePill.kt), teemoon/Views/Chat/ConversationView.swift (iOS v1.2.0; the developer-mode title request card), docs/CHAT_TITLES.md (iOS, not yet public; ANDROID LEADS: a long-press on the title opens rename; the maintainer's pick via pm, 2026-11-30)
+// ports: teemoon/Confidential/TitleLockTint.swift, teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; the title lock is the trust page hero's colour when verified; audit 1.2.0 pre-cut LOW, 2026-12-09)
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; the title pill, TitlePill.kt), teemoon/Views/Chat/ConversationView.swift (iOS v1.2.1; the developer-mode title request card), iOS design notes (not published), chat titles (ANDROID LEADS: a long-press on the title opens rename; the maintainer's pick via pm, 2026-11-30)
 package ai.teemoon.app
 
 import ai.teemoon.inference.ReasoningEffort
@@ -426,7 +426,7 @@ fun ChatScreen(
 
     // Every entry point that can start a generation consults the session's ONE send policy.
     var imageRecheckRunning by remember { mutableStateOf(false) }
-    // The gate would ask from a failed fetch (sendgate.json sendRefetchRule 0.9.1, iOS ChatView.presentSend (iOS v1.2.0)): ask near.ai
+    // The gate would ask from a failed fetch (sendgate.json sendRefetchRule 0.9.1, iOS ChatView.presentSend (iOS v1.2.1)): ask near.ai
     // again first, then re-read the gate ONCE, from the session, not this composition's [sendPolicy] (after-112 B_nearai).
     val sendRefetch = remember(vm) { SendRefetchGate(reverifyScope, vm.sendRefetchPort()) }
     // the held retry (gatedRetry, its effort) is the ask's to answer: the re-read retires it and a re-run that still asks holds it again
@@ -654,6 +654,8 @@ fun ChatScreen(
     // it) is put back on the true end when that row grows under the same room. Not while a reply streams (the pin and
     // its glide own those frames), not against a glide, a finger or a fling, not for a reader the follow let go (interrupted,
     // or HELD through the hand-off), and never for one scrolled up: their last row's bottom was not in the room.
+    // And when the row SHRINKS (developer mode turned off after the turn, backlog #59) the list clamps to its own end, past the
+    // row by its item gap and the slack: the reader at the end is put back on the row's bottom, as a chat that never had the card.
     LaunchedEffect(listState) {
         var prev: TranscriptEndGrowth.Frame? = null
         snapshotFlow {
@@ -666,8 +668,11 @@ fun ChatScreen(
             if (now == null || before == null) return@collect
             val free = !currentState.isStreaming && glide?.isActive != true && !listState.isScrollInProgress && !fingerDown &&
                 !follow.interrupted && follow.intent() !is TranscriptViewport.Hold
-            val by = TranscriptEndGrowth.scrollBy(before, now, free, density.density.toDouble())
-            if (by > 0) { listState.scrollBy(by.toFloat()); prev = now.copy(overflow = now.overflow - by) }
+            // what the list holds after the last row (its item gap and the slack spacer): all a shrink may scroll back (backlog #59)
+            val trailing = listState.layoutInfo.let { i -> i.visibleItemsInfo.firstOrNull { it.index == i.totalItemsCount - 1 }?.let { slack ->
+                i.visibleItemsInfo.firstOrNull { it.index == now.index }?.let { row -> slack.offset + slack.size - (row.offset + row.size) } } } ?: 0
+            val by = TranscriptEndGrowth.scrollBy(before, now, free, density.density.toDouble(), trailing)
+            if (by != 0) { listState.scrollBy(by.toFloat()); prev = now.copy(overflow = now.overflow - by) }
         }
     }
     // Phase A slack: reserve below the last user message so the reply grows without moving the offset (TranscriptAnchorGeometry).
@@ -856,13 +861,6 @@ fun ChatScreen(
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) focus.clearFocus() }
     // The title block's height and the composer inset's, measured, never assumed — one-line titles and the two-line
     // e2ee header are different heights.
-    // the layout and title axes as this place draws them (the trust rules: plain on a trust screen)
-    val poster = drawnLayout() == ThemeLayout.POSTER
-    val bannerTitle = drawnTitle() == TitleStyle.BANNER
-    // the chat's real facts, for the poster's columns and the banner title's cells strip
-    val firstAt = state.messages.firstOrNull()?.createdAtMs?.takeIf { it > 0 }
-    val chatDate = firstAt?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().let { d -> "${d.dayOfMonth} ${d.month.name.take(3).lowercase()}" } }
-    val replies = state.messages.count { it.role == "assistant" }
     val chromePin = screenshotSeam(LocalTranscriptChrome.current)   // null in a release build (1.1.1 audit B19)
     var titleHeightPx by remember { mutableStateOf(chromePin?.title ?: 0) }
     var insetPx by remember { mutableStateOf(chromePin?.inset ?: 0) }
@@ -881,7 +879,7 @@ fun ChatScreen(
     // is the window less the bars (never the keyboard: pm 2026-12-03), the title block and the composer without the mascot's strip.
     // The jump character (JumpCharacter.kt, the character axis) stands where the mascot did; a character with mascot slots IS
     // the mascot: one composable, so a mascot never sits over a jump button.
-    val chatTheme = LocalThemeAxes.current   // its id, character and hero: the saved theme's while the row previews colours
+    val chatTheme = LocalThemeAxes.current   // its id and character: the saved theme's while the row previews colours
     // A re-theme keeps the end where it is (pm 2026-12-03, as iOS's row picker 1cac9c86): hovering a theme with another face
     // (teemoon's system font, the animals' M PLUS Rounded) reflows every row, and the list, which holds its FIRST row, moved
     // the end by the reflow — the last reply slid 48 dp down behind the character (ThemeRowTest.aFontChangeKeepsTheEndWhereItIs).
@@ -916,7 +914,6 @@ fun ChatScreen(
     }
     val decorAllowed = themeDecorAllowed()
     val character = chatTheme.character?.takeIf { decorAllowed }
-    val hero = chatTheme.hero?.takeIf { decorAllowed }
     // one size in every state (pm 2026-12-05; JumpCharacterGeometry.natural): the empty chat's and the chat's, keyboard down and up
     val mascotSize = character?.let { JumpCharacterGeometry.natural(it) }
     val characterState = remember { JumpCharacterState() }
@@ -949,22 +946,22 @@ fun ChatScreen(
     val shownMascot = fittedMascot
     // where the theme row (ThemeRow.kt) sits: the panel and its corner, as laid out; the app's chat only, never a miniature
     val rowAnchor = LocalThemeSwitcher.current?.anchor?.takeIf { LocalCharacterIdles.current && character != null }
-    val panelRadiusPx = with(density) { drawnShape().let { it.radius(it.panelRadius) }.toPx() }
+    val panelRadiusPx = with(density) { drawnShape().panelRadius.toPx() }
     val mascotReserve = shownMascot?.let { JumpCharacterGeometry.visible(it, seat, peek) } ?: 0.dp
     appliedReserve[0] = with(density) { mascotReserve.roundToPx() }
     // The list's padding: the title block and the composer inset, measured. The bottom runs on through the screen's edge ([extendPx]), read
     // where the list measures, so the keyboard's frames re-measure and never recompose.
-    val sideMargin = if (poster) PosterGeometry.COLUMN + 4.dp else LocalLightStyle.current?.transcriptMargin ?: 16.dp
+    val sideMargin = LocalLightStyle.current?.transcriptMargin ?: 16.dp
     val listTop = with(density) { titleHeightPx.toDp() } + 8.dp
     val listBottom = with(density) { insetPx.toDp() } + ComposerEdge.LIST_GAP
     val listPadding = remember(sideMargin, listTop, listBottom, extendPx, extendTopPx, density) { EdgeListPadding(sideMargin, sideMargin, listTop, listBottom, { with(density) { extendTopPx().toDp() } }) { with(density) { extendPx().toDp() } } }
     // The panel is glass (85% fill) in the blur mode. A peeker's hidden part is not drawn under it (peekAboveEdge, ComposerEdgeBlur.kt;
     // The maintainer 2026-12-09: the panel hides the character as it hides the transcript).
     val panelMode = if (!FrameCostArms.opaquePanel && edgeMode == EdgeMode.BLUR) EdgeMode.BLUR else EdgeMode.SOLID
-    // only the default dark panel is glass: the Lift light panel and the poster's composer are opaque surfaces over the character
-    val clipsPeek = panelMode == EdgeMode.BLUR && character != null && seat == CharacterSeat.PEEK && LocalLightStyle.current == null && !poster
+    // only the default dark panel is glass: the Lift light panel is an opaque surface over the character
+    val clipsPeek = panelMode == EdgeMode.BLUR && character != null && seat == CharacterSeat.PEEK && LocalLightStyle.current == null
     // the default dark panel is iOS's glass as drawn (ComposerGlass): the plain ground under it, ComposerGlass.fill at 85% over that
-    val glassPanel = panelMode == EdgeMode.BLUR && LocalLightStyle.current == null && !poster
+    val glassPanel = panelMode == EdgeMode.BLUR && LocalLightStyle.current == null
     // no transcript host (the empty chat, the thread being read): the ground alone stands under the panel, over the dots
     val hosted = state.loaded && !(state.messages.isEmpty() && state.lastError == null && state.error == null)
     val panelGround = TeemoonColors.background
@@ -977,14 +974,7 @@ fun ChatScreen(
         ThemeCrossfadeBox(Modifier.fillMaxSize()) {
         if (!state.loaded) Unit
         else if (state.messages.isEmpty() && state.lastError == null && state.error == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            // the poster layout: the empty chat is the poster's face (the hero lettering, this chat's facts, the hero art)
-            if (poster) PosterFace(wherePlace, PosterFaceCaption.of(trust?.chip?.mode, trust?.incidentLockOrange == true, trust?.chip?.label),
-                Modifier.align(Alignment.TopStart).padding(start = PosterGeometry.COLUMN + 4.dp, end = PosterGeometry.COLUMN + 4.dp, top = with(density) { titleHeightPx.toDp() } + 4.dp, bottom = with(density) { insetPx.toDp() } + 4.dp))
-            // the plain layout: the moon, and the hero art above it when the theme has one
-            else if (hero != null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(hero.full), contentDescription = null, modifier = Modifier.heightIn(max = HERO_MAX).testTag("chat.hero").semantics { themeArtRes = hero.full })
-                MoonGlyph(modifier = Modifier.testTag("chat.moon")) }
-            else MoonGlyph(modifier = Modifier.clearOfThemeArt().testTag("chat.moon")) }
+            MoonGlyph(modifier = Modifier.clearOfThemeArt().testTag("chat.moon")) }
         else
         ComposerEdgeHost(edgeMode, EdgeGeometry(titleHeightPx = { titleHeightPx }, belowPanelTopPx = { (insetPx - appliedReserve[0] - with(density) { ComposerEdge.BLOCK_TOP.roundToPx() }).coerceAtLeast(0) },
             panelFrost = if (glassPanel) ({ with(density) { PanelFrost(16.dp.toPx(), 8.dp.toPx(), panelRadiusPx) } }) else null),
@@ -1005,7 +995,7 @@ fun ChatScreen(
             // transcript sits between them, and what scrolls past either edge goes under its solid ground.
             // light (Lift) reads at 22dp margins and 24dp between turns; dark keeps 16 / 16
             contentPadding = listPadding,
-            verticalArrangement = Arrangement.spacedBy(if (poster) 0.dp else LocalLightStyle.current?.turnGap ?: 16.dp),   // the poster's panels touch; a user bubble adds 20dp more below itself (iOS: 36pt to the reply)
+            verticalArrangement = Arrangement.spacedBy(LocalLightStyle.current?.turnGap ?: 16.dp),   // a user bubble adds 20dp more below itself (iOS: 36pt to the reply)
         ) {
             // ONE ROW READS ITS OWN MESSAGE (the send glide, 2026-12-07): every row is keyed by its message and reads only the values
             // it draws, never the screen's whole state. The row lambda captured `state`, so each streamed partial recomposed EVERY
@@ -1016,10 +1006,9 @@ fun ChatScreen(
             val lastIndex = state.messages.lastIndex
             itemsIndexed(state.messages, key = { i, _ -> rows.keys[i] }, contentType = { _, m -> m.role }) { index, m ->
                 TranscriptRow(m, rowActions, vm, onCopy, imageActions, motion,
-                    freshStart = index in rows.freshStarts, poster = poster, developerMode = developerMode,
+                    freshStart = index in rows.freshStarts, developerMode = developerMode,
                     lastQuestion = index == lastUserIndex,
                     userRetry = index == lastUserIndex && (state.lastError != null || state.error != null) && !state.isStreaming,
-                    replyIndex = rows.replyIndex[index],
                     swapActive = state.superseding.isActive, dimmed = state.superseding.isDimmed(m.id),
                     // the turn's live values reach the streaming row only: a finished row never reads them
                     live = if (m.streaming) RowLive(state.isExecutingTools, state.awaitingModel, state.turnOnDevice, state.turnStartedAtMs, chipClockMs, chip) else null,
@@ -1067,32 +1056,28 @@ fun ChatScreen(
         // the transcript show through its lower half once scrolled).
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().testTag("chat.titleBar").then(if (edgeMode == EdgeMode.BLUR) Modifier else Modifier.background(TeemoonColors.background).themePattern().titleRunOut(TeemoonColors.background))
             .padding(bottom = TITLE_GROUND_BELOW_BUTTONS)
-            .onGloballyPositioned { if (!poster && !bannerTitle) check(chromePin == null || chromePin.title == it.size.height) { "LocalTranscriptChrome pins the title block at ${chromePin?.title} px; it measures ${it.size.height}" }; titleHeightPx = it.size.height; titleBottomRootPx = (it.positionInRoot().y + it.size.height).toInt(); onEdges?.invoke(titleBottomRootPx, panelTopRootPx) }) {
+            .onGloballyPositioned { check(chromePin == null || chromePin.title == it.size.height) { "LocalTranscriptChrome pins the title block at ${chromePin?.title} px; it measures ${it.size.height}" }; titleHeightPx = it.size.height; titleBottomRootPx = (it.positionInRoot().y + it.size.height).toInt(); onEdges?.invoke(titleBottomRootPx, panelTopRootPx) }) {
         NavBar(
-            // a banner title on an empty chat reads the app's own "new chat", never the model's name
-            title = if (bannerTitle && state.messages.isEmpty()) "new chat" else title, wordArtTitle = true, bannerPlace = wherePlace,
-            bannerCaptionInBanner = BannerCaption.inBanner(trust?.chip?.tone, trust?.incidentLockOrange == true),
-            bannerStamp = SealStamp.shows(trust?.chip?.mode, trust?.incidentLockOrange == true), bannerDate = chatDate,
+            title = title, wordArtTitle = true,
             // AttestationState.captionColor: secondary unless degraded (orange); a hard block or mismatch reads red.
             // Verified is NOT green here — the chip carries the word, the caption is quiet.
             subtitle = trust?.chip?.label,
             subtitleColor = when (trust?.chip?.tone) { TrustTone.ADVISORY -> TeemoonColors.orange; TrustTone.FAILED -> TeemoonColors.red; else -> TeemoonColors.secondaryLabel },
             // lockView: iphone on device, lock.laptopcomputer self-hosted, otherwise the (verifying) lock — one glyph, never two.
-            // The incident (1.1.2, the maintainer's pick "B + lock tweak"): the trust snapshot says when the lock is orange for it
-            // (TrustSnapshot.incidentLockOrange: until the one-time sheet is seen, and while the incident is open). Red still wins.
+            // The near.ai incident does not colour it (backlog #8, the maintainer 2026-12-12 via pm: "the hack notice is informational and shouldn't
+            // change to orange. the attestation lock and the title lock should have same color"): the lock is the trust page hero's colour.
             titleLeading = when (whereLocality) {
                 WhereLocality.PHONE -> ({ LocalityGlyph(WhereLocality.PHONE, tint = TeemoonColors.label, sizeDp = 16.dp) })
                 WhereLocality.HOME -> ({ LaptopLockGlyph(TeemoonColors.label, sizeDp = 18.dp) })
                 WhereLocality.CLOUD -> {
-                    val incidentOrange = trust?.incidentLockOrange == true
                     when (trust?.chip?.tone) {
-                        TrustTone.OK, TrustTone.VERIFYING -> ({ VerifyingLock(verifying = trust.chip.tone == TrustTone.VERIFYING, orange = incidentOrange, hero = trust.heroTone) })
-                        TrustTone.FAILED -> ({ Icon(Icons.Filled.Lock, null, tint = TitleLockTint.of(TrustTone.FAILED, trust.heroTone, incidentOrange, TeemoonColors.palette)!!, modifier = Modifier.size(16.dp)) })
+                        TrustTone.OK, TrustTone.VERIFYING -> ({ VerifyingLock(verifying = trust.chip.tone == TrustTone.VERIFYING, hero = trust.heroTone) })
+                        TrustTone.FAILED -> ({ Icon(Icons.Filled.Lock, null, tint = TitleLockTint.of(TrustTone.FAILED, trust.heroTone, TeemoonColors.palette)!!, modifier = Modifier.size(16.dp)) })
                         // sealed but the hardware not confirmed: the closed lock, in orange (trust-caption-sealed); else lock.open.fill
-                        TrustTone.ADVISORY -> if (trust.chip.sealed) ({ Icon(Icons.Filled.Lock, null, tint = TeemoonColors.orange, modifier = Modifier.size(16.dp).testTag("title.lock")) })
-                            else ({ Box(Modifier.testTag("title.lockOpen")) { LockGlyph(open = true, tint = if (incidentOrange) TeemoonColors.orange else TeemoonColors.label, sizeDp = 16.dp) } })
-                        // a plain chat (nothing to attest, Kimi K3) draws no lock, except the open one in orange for the incident
-                        else -> if (incidentOrange) ({ Box(Modifier.testTag("title.lockOpen")) { LockGlyph(open = true, tint = TeemoonColors.orange, sizeDp = 16.dp) } }) else null
+                        TrustTone.ADVISORY -> if (trust.chip.sealed) ({ Icon(Icons.Filled.Lock, null, tint = TitleLockTint.advisoryLock(TeemoonColors.palette), modifier = Modifier.size(16.dp).testTag("title.lock")) })
+                            else ({ Box(Modifier.testTag("title.lockOpen")) { LockGlyph(open = true, tint = TeemoonColors.label, sizeDp = 16.dp) } })
+                        // a plain chat (nothing to attest, Kimi K3) draws no lock, an incident or not (backlog #8)
+                        else -> null
                     }
                 }
                 null -> null
@@ -1120,14 +1105,14 @@ fun ChatScreen(
                 // the cloud needs both a key and trusting someone else with the
                 // text. Android said "pick a place in settings first." with an ok
                 // button, which taught neither the order nor the way in.
-                SendPrep.BLOCKED_NO_PROVIDER -> IosAlert(
+                SendPrep.BLOCKED_NO_PROVIDER -> AlertFor(AlertSpec(
                     "no provider configured",
                     "download a model to this phone, connect a computer, or add a cloud key — then send again.",
                     listOfNotNull(
                         onOpenWhere?.let { open -> "add a provider" to { gate = null; open() } },
                         "cancel" to { gate = null },
                     ),
-                    onDismiss = { gate = null })
+                    onDismiss = { gate = null }))
                 // The weights are still on their way. Arrival owns the sentence (copy is data); the draft stays
                 // in the field so the question can be sent the moment the file lands.
                 // "no api key". Straight to the key field of THIS setup — not the
@@ -1136,7 +1121,7 @@ fun ChatScreen(
                 // Blocked HERE rather than at the wire: an unauthenticated request
                 // surfaces as an authentication failure, which is a worse place to
                 // learn it and gives the user nothing to act on.
-                SendPrep.BLOCKED_NO_KEY -> IosAlert(
+                SendPrep.BLOCKED_NO_KEY -> AlertFor(AlertSpec(
                     "no api key",
                     "${wherePlace?.lowercase() ?: "this provider"} needs an api key, and none is saved on this phone. " +
                         "add one under setups, then send again.",
@@ -1144,7 +1129,7 @@ fun ChatScreen(
                         (onAddKey ?: onOpenWhere)?.let { open -> "add a key" to { gate = null; open() } },
                         "cancel" to { gate = null },
                     ),
-                    onDismiss = { gate = null })
+                    onDismiss = { gate = null }))
                 // "still downloading". Restarting is offered HERE and not only in
                 // the Where sheet: an interrupted download is discovered at the
                 // moment of sending, and making the user navigate away to fix it
@@ -1156,13 +1141,13 @@ fun ChatScreen(
                 // through MainActivity is its own change. The button is
                 // deliberately absent rather than present and dead.
                 SendPrep.BLOCKED_DOWNLOADING -> arrival?.let { a ->
-                    IosAlert(
+                    AlertFor(AlertSpec(
                         "still downloading", a.alertMessage,
                         listOfNotNull(
                             onOpenWhere?.let { open -> "choose another" to { gate = null; open() } },
                             "wait" to { gate = null },
                         ),
-                        onDismiss = { gate = null })
+                        onDismiss = { gate = null }))
                 } ?: run { gate = null }
                 // HARD integrity break: no bypass — re-verify or don't send. The send option appears ONLY for soft degrades
                 // (E2EESendChoice.choices). "don't send" is a named row, not only a tap outside: it closes the question,
@@ -1245,15 +1230,6 @@ fun ChatScreen(
 
         // The composer block: one panel (ChatInputBar).
         val composerTraceId = remember { java.util.UUID.randomUUID().hashCode() }
-        // the poster's columns down both edges: the chat's real facts; an empty chat names where a chat can go
-        val blocks = blockInks()
-        if (poster) {
-            val colMod = Modifier.padding(top = with(density) { titleHeightPx.toDp() } + 4.dp, bottom = with(density) { insetPx.toDp() } + 4.dp)
-            val left = listOfNotNull("$replies ${if (replies == 1) "reply" else "replies"}".takeIf { state.messages.isNotEmpty() }, wherePlace?.lowercase(), chatDate).joinToString(" · ")
-            // the right column: the poster's approved line (true of every chat; established in PosterCopy)
-            PosterColumn(left, blocks.leftColumn, Modifier.align(Alignment.TopStart).then(colMod))
-            PosterColumn(PosterCopy.SIDE_LINE, blocks.rightColumn, Modifier.align(Alignment.TopEnd).then(colMod))
-        }
         // the character sits on the panel's top edge at the right, in the strip the composer block reserves for it (the
         // Column's top padding): a stander whole, drawn after the block (in front); a peeker drawn before it, its part below
         // the edge covered by the opaque panel (the maintainer's pick 2026-12-01: "animals PEEK, objects stand WHOLE")
@@ -1273,18 +1249,14 @@ fun ChatScreen(
             if (clipsPeek) Box(Modifier.matchParentSize().peekAboveEdge { with(density) { ComposerEdge.BLOCK_TOP.toPx() } + appliedReserve[0] }.testTag("chat.peekClip")) { characterArt() }
             else characterArt()
         }
-        // the poster layout: the composer on a framed block in the palette's composer colour; inside it the palette's light set,
-        // the chips on the block under the field. The character's strip (and the block's top gap) sit ABOVE the block, outside
-        // its ground, so the character stands on the block's top corner as it does on the plain panel (pm 2026-11-30)
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (poster) Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = ComposerEdge.BLOCK_TOP + mascotReserve).background(blocks.composer).border(PosterGeometry.FRAME, blocks.frame).testTag("poster.composer") else Modifier)
-            .onGloballyPositioned { if (!poster) check(chromePin == null || chromePin.inset == it.size.height) { "LocalTranscriptChrome pins the composer inset at ${chromePin?.inset} px; it measures ${it.size.height}" }; insetPx = it.size.height; insetBasePx = it.size.height - appliedReserve[0]; ComposerTrace.geometry(composerTraceId, it.positionInRoot().y, it.size.height, picked.size) }
-            .then(if (poster) Modifier.padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 15.dp) else Modifier.padding(start = 16.dp, end = 16.dp, top = ComposerEdge.BLOCK_TOP + mascotReserve, bottom = 8.dp)), verticalArrangement = Arrangement.spacedBy(8.dp)) { val onBlock: @Composable (@Composable () -> Unit) -> Unit = if (poster) ({ c -> PosterComposerTheme(c) }) else ({ c -> c() }); onBlock {
-            // (on the poster's block the chips read the block's light set: blockInks() here, never the screen's)
-            // One panel (COMPOSER_PANEL.md (iOS v1.2.0)): the where chip and the web chip are its bottom row's, beside "+"
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .onGloballyPositioned { check(chromePin == null || chromePin.inset == it.size.height) { "LocalTranscriptChrome pins the composer inset at ${chromePin?.inset} px; it measures ${it.size.height}" }; insetPx = it.size.height; insetBasePx = it.size.height - appliedReserve[0]; ComposerTrace.geometry(composerTraceId, it.positionInRoot().y, it.size.height, picked.size) }
+            .padding(start = 16.dp, end = 16.dp, top = ComposerEdge.BLOCK_TOP + mascotReserve, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One panel (COMPOSER_PANEL.md (iOS v1.2.1)): the where chip and the web chip are its bottom row's, beside "+"
             // and send; no first-run line above it (the maintainer 2026-11-08, "remove it"): "choose where" is the prompt.
             var chipMenu by remember { mutableStateOf(false) }
             val whereChip: @Composable (Boolean) -> Unit = { iconOnly -> Box {
-                WhereChip(model = whereModel, place = wherePlace, locality = whereLocality, onClick = onOpenWhere?.let { { fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.TAP_WHERE_CHIP) } }, modifier = Modifier.then(if (poster) Modifier.background(blockInks().chip) else Modifier).testTag("chat.whereChip"), progress = whereProgress, progressLabel = whereProgressLabel, needsDownload = whereNeedsDownload,
+                WhereChip(model = whereModel, place = wherePlace, locality = whereLocality, onClick = onOpenWhere?.let { { fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.TAP_WHERE_CHIP) } }, modifier = Modifier.testTag("chat.whereChip"), progress = whereProgress, progressLabel = whereProgressLabel, needsDownload = whereNeedsDownload,
                     onLongClick = if (onModelInfo != null) ({ chipMenu = true }) else null, iconOnly = iconOnly,
                     // a Think Harder turn shows the level it sent, then the pick again (only where a level shows at all)
                     level = shownChipLevel(whereLevel, state.thinkHarderLevel))
@@ -1293,7 +1265,7 @@ fun ChatScreen(
                 if (onModelInfo != null) ChipMenu(expanded = chipMenu, onDismiss = { chipMenu = false }, onModelInfo = { attachFocus.clearFocus(); onModelInfo() }, onCopyModelID = { onCopyModelID?.invoke() })
             } }
             // hidden when the selected model can't take tools; the row closes the gap (new on both apps)
-            val webChip: (@Composable (Boolean) -> Unit)? = if (ComposerPanel.Item.WEB in ComposerPanel.bottomRow(modelTakesTools)) ({ iconOnly -> WebSearchChip(webSearchState, onClick = onWebSearchChip, iconOnly = iconOnly, modifier = if (poster) Modifier.background(blockInks().chip) else Modifier) }) else null
+            val webChip: (@Composable (Boolean) -> Unit)? = if (ComposerPanel.Item.WEB in ComposerPanel.bottomRow(modelTakesTools)) ({ iconOnly -> WebSearchChip(webSearchState, onClick = onWebSearchChip, iconOnly = iconOnly) }) else null
             // ContentView: `if currentThread?.messages.isEmpty != false { isPromptFocused = true }` — an empty thread opens with the prompt focused.
             val composerFocus = remember { FocusRequester() }
             // A chat that opened under the near.ai incident sheet (focusOnEmpty off while it is up) focuses only on a tap, also
@@ -1318,33 +1290,30 @@ fun ChatScreen(
                 images = thumbs, onRemoveImage = { i -> fire(if (picked.size == 1) ai.teemoon.app.imaging.ComposerImagesMachine.Event.REMOVE_LAST else ai.teemoon.app.imaging.ComposerImagesMachine.Event.REMOVE_ONE, removeAt = i) },
                 onPasteImages = if (pasteImages != null) ::pasted else null, onPasteDataUrl = if (pasteDataUrl != null) ::pastedDataUrl else null,
                 note = ai.teemoon.app.imaging.ComposerImages.overLimitNote(picked.size, imageLimit) ?: imageNote,
-                // the poster: the chips leave the field for the block under it, as the mock draws them
-                whereChip = if (poster) null else whereChip, webChip = if (poster) null else webChip,
-                // a status on the where chip: web goes icon-only to give it room (COMPOSER_PANEL.md (iOS v1.2.0))
+                whereChip = whereChip, webChip = webChip,
+                // a status on the where chip: web goes icon-only to give it room (COMPOSER_PANEL.md (iOS v1.2.1))
                 // web goes glyph-only for a status, and for the level so the model's name stays whole (the maintainer 2026-11-13)
                 whereStatus = whereProgress != null || whereNeedsDownload || whereLevel != null)
-            if (poster) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f, fill = false)) { whereChip(false) }; webChip?.invoke(false) }
             }
             // A choice, so an alert (the reasons above are captions): download, or not now.
             // 1.0.6's card, as the mobile-data and E2EE choices beside it (the maintainer 2026-10-31, "Revert all to 1.0.6"; pm).
-            if (offerImageDownload) IosAlert(ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD_TITLE, ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD_BODY,
+            if (offerImageDownload) AlertFor(AlertSpec(ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD_TITLE, ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD_BODY,
                 listOf(ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD to { offerImageDownload = false; onImageDownload() },
                     ai.teemoon.app.imaging.ImageCopy.OFFER_NOT_NOW to { offerImageDownload = false }),
-                onDismiss = { offerImageDownload = false })
+                onDismiss = { offerImageDownload = false }))
             viewing?.let { (images, start) -> ImageViewer(images, start, vm::imageBytesFor, onShareImage, onDone = { viewing = null }, onCopy = onCopyImage, onSave = onSaveImage, hapticsEnabled = hapticsEnabled) }
             // The send refused (IMAGES.md §4d): the alert stays; its button opens the where sheet filtered to models that
             // read images, and the images stay attached so the person sends again.
             // "send without images" (DRAFT, ab914c3e) only when there is text to send.
             // short, all DRAFT (the maintainer 2026-11-12); a phone model this phone can never fit says so instead (IMAGES.md §4b)
-            state.imageRefusal?.let { if (phoneImagesNever) IosAlert(ai.teemoon.app.imaging.CantSeeRoute.permanent(whereModel), "",
+            state.imageRefusal?.let { if (phoneImagesNever) AlertFor(AlertSpec(ai.teemoon.app.imaging.CantSeeRoute.permanent(whereModel), "",
                     listOfNotNull(smallerPhoneModel?.let { (name, use) -> ai.teemoon.app.imaging.CantSeeRoute.useSmaller(name) to { vm.imageRefusalShown(); use() } },
-                        ai.teemoon.app.imaging.CantSeeRoute.OK to vm::imageRefusalShown), onDismiss = vm::imageRefusalShown)
-                else IosAlert(ai.teemoon.app.imaging.CantSeeRoute.alertTitle(whereModel), ai.teemoon.app.imaging.CantSeeRoute.alertMessage(hasText = prompt.isNotBlank()),
+                        ai.teemoon.app.imaging.CantSeeRoute.OK to vm::imageRefusalShown), onDismiss = vm::imageRefusalShown))
+                else AlertFor(AlertSpec(ai.teemoon.app.imaging.CantSeeRoute.alertTitle(whereModel), ai.teemoon.app.imaging.CantSeeRoute.alertMessage(hasText = prompt.isNotBlank()),
                 listOfNotNull(ai.teemoon.app.imaging.CantSeeRoute.ALERT_CHOOSE to { vm.imageRefusalShown(); fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.ALERT_CHOOSE_MODEL) },
                     (ai.teemoon.app.imaging.CantSeeRoute.ALERT_SEND_TEXT to { vm.imageRefusalShown(); fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.SEND_WITHOUT_IMAGES); attemptSend() }).takeIf { prompt.isNotBlank() },
-                    ai.teemoon.app.imaging.CantSeeRoute.CANCEL to vm::imageRefusalShown), onDismiss = vm::imageRefusalShown) }
-        } }
+                    ai.teemoon.app.imaging.CantSeeRoute.CANCEL to vm::imageRefusalShown), onDismiss = vm::imageRefusalShown)) }
+        }
         // a stander, whole, AFTER the composer block so it draws in front of it (the maintainer 2026-12-01: "some of the character
         // like the moon are covered by the composer"): its foot on the panel's top edge, in the strip the block reserves
         if (seat == CharacterSeat.STAND) characterArt()
@@ -1457,25 +1426,31 @@ private fun transcriptReserve(info: LazyListLayoutInfo, messages: List<ChatMessa
  * animation left running behind a verified chat — and with animations off there is no breath at all: the lock is solid.
  */
 /**
- * The title pill's E2EE lock tint per trust state, red > orange > the rest: a failure is red whatever else holds; the incident
- * (TrustSnapshot.incidentLockOrange) is orange, verifying or not; verifying is the secondary grey the lock breathes in; verified is
+ * The title pill's E2EE lock tint per trust state: a failure is red whatever else holds; verifying is the secondary grey the lock
+ * breathes in; verified is
  * the trust page's sealing-step check green (TeemoonColors.verified, the chain's OK node), so the two read as one signal (the maintainer
  * 2026-12-08 via pm: "Yes lock green on title") only when the trust page's [hero] is green: the hero's orange (a warning review, unchecked provenance, an
- * incident open or unseen, a flagged run) and red (a failed run) carry to it, so the title is never greener than the trust page (audit 1.2.0 pre-cut LOW,
- * 2026-12-09; iOS TitleLockTint (iOS v1.2.0)). ADVISORY and NEUTRAL draw other glyphs (the sealed orange lock, the open lock, none), so they are not this lock: null.
+ * flagged run) and red (a failed run) carry to it, so the title is never greener than the trust page (audit 1.2.0 pre-cut LOW,
+ * 2026-12-09; iOS TitleLockTint (iOS v1.2.1)), nor more orange: a near.ai incident is informational and tints neither (backlog #8, the maintainer 2026-12-12). ADVISORY and NEUTRAL draw other glyphs (the sealed orange lock, the open lock, none), so they are not this lock: null.
  */
 internal object TitleLockTint {
-    fun of(tone: TrustTone, hero: TrustTone, incidentOrange: Boolean, palette: TeemoonPalette): androidx.compose.ui.graphics.Color? = when {
+    fun of(tone: TrustTone, hero: TrustTone, palette: TeemoonPalette): androidx.compose.ui.graphics.Color? = when {
         tone == TrustTone.FAILED -> palette.red
         tone != TrustTone.OK && tone != TrustTone.VERIFYING -> null
-        incidentOrange -> palette.orange
         tone == TrustTone.VERIFYING -> palette.secondaryLabel
         // verified: the trust page hero's colour (TrustSnapshot.heroTone, computed once) — green only when the hero is (audit 2026-12-09)
         else -> when (hero) {
-            TrustTone.OK, TrustTone.ADVISORY, TrustTone.FAILED -> hero.color(palette)
+            // the hero's MARK colour (backlog #9): its orange state is the one warning orange, as the hero's shield draws it, so lock == hero
+            TrustTone.OK, TrustTone.ADVISORY, TrustTone.FAILED -> hero.markColor(palette)
             TrustTone.NEUTRAL, TrustTone.VERIFYING -> palette.label
         }
     }
+
+    /**
+     * The sealed lock of an ADVISORY chip: the one warning orange, [Palette.warningMark] (backlog #9, pm 1.2.1). It was the
+     * text orange (TeemoonColors.orange, #A84D08 in light); the subtitle beside it is text and keeps that.
+     */
+    fun advisoryLock(palette: TeemoonPalette): androidx.compose.ui.graphics.Color = Palette.warningMark.of(palette.dark)
 }
 
 /** The verifying lock's breath, until cancelled: to 0.45 and back, 0.85 s each way. */
@@ -1484,7 +1459,7 @@ internal suspend fun lockBreath(pulse: androidx.compose.animation.core.Animatabl
 }
 
 @Composable
-internal fun VerifyingLock(verifying: Boolean, orange: Boolean = false, hero: TrustTone = TrustTone.OK) {
+internal fun VerifyingLock(verifying: Boolean, hero: TrustTone = TrustTone.OK) {
     // the E2EE lock is a trust moment: teemoon's motion whatever the theme (TrustMotion)
     val motion = TrustMotion
     val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
@@ -1496,9 +1471,8 @@ internal fun VerifyingLock(verifying: Boolean, orange: Boolean = false, hero: Tr
         else pulse.animateTo(1f, motion.change())
     }
     val alpha = pulse.value
-    // [orange]: the incident's lock (TrustSnapshot.incidentLockOrange), breathing the same while it verifies: both ends are orange
     val palette = TeemoonColors.palette
-    val tint = androidx.compose.ui.graphics.lerp(TitleLockTint.of(TrustTone.OK, hero, orange, palette)!!, TitleLockTint.of(TrustTone.VERIFYING, hero, orange, palette)!!, weight)
+    val tint = androidx.compose.ui.graphics.lerp(TitleLockTint.of(TrustTone.OK, hero, palette)!!, TitleLockTint.of(TrustTone.VERIFYING, hero, palette)!!, weight)
     Icon(Icons.Filled.Lock, null, tint = tint,
         modifier = Modifier.size(16.dp).graphicsLayer { this.alpha = alpha }.testTag("title.lock").semantics { motionAlpha = alpha })
 }
@@ -1512,8 +1486,8 @@ fun SendAskAlert(ask: E2EEAsk, actionFor: (E2EESendChoice) -> Pair<String, () ->
     // the send gate and the E2EE asks are trust screens: the chat under them draws no mascot or pattern (ThemeEngine.kt)
     TrustSurface()
     androidx.compose.runtime.CompositionLocalProvider(LocalOnTrustSurface provides true) {
-        IosAlert(ask.title, ask.message, ask.choices.mapNotNull(actionFor), onDismiss = onDismiss,
-            destructive = ask.choices.filter { it.isDestructive }.map { it.label }.toSet())
+        AlertFor(AlertSpec(ask.title, ask.message, ask.choices.mapNotNull(actionFor), onDismiss = onDismiss,
+            destructive = ask.choices.filter { it.isDestructive }.map { it.label }.toSet()))
     }
 }
 

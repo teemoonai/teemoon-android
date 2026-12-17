@@ -12,7 +12,15 @@
 // in a wave, the pick double-hops with sparkles and hops along the edge home to the seat (ThemeRowRelease, iOS's
 // close). A lift on the starting character, or away, saves nothing, and the same close plays for the start. While open, the
 // row bobs out of phase. Reduce Motion: fades only. TalkBack keeps the
-// character's next / previous theme actions (JumpCharacterTarget). No words of its own: the label is the theme's approved
+// character's next / previous theme actions (JumpCharacterTarget).
+//
+// A TAP opens the same row (#13; pm picked variant A 2026-12-12, variants/121-character-tap bf7c14b, proof/13/A): when the
+// jump to latest is not available, a tap on the character opens this row in place, with the same motion and look, and it
+// stays up after the lift (a sticky session, ThemeRowSession.sticky). It closes on a tap on a theme (saved, the same close
+// as a lift), a tap on the character again (in its slot: it keeps nothing), or a tap anywhere outside the row. The outside
+// tap is the row's: ThemeRowHost lays a catcher over the whole app while the sticky row is up, so the tap only closes it
+// and never reaches a link, a button or the composer under it (variant D's rule, without D's scrim: still no scrim, blur
+// or zoom). System Back closes it too. TalkBack: the row is a pane ("theme"), each slot an item named as the theme cards name it. No words of its own: the label is the theme's approved
 // name (ThemeId.label). No paws (the maintainer 2026-12-03: "i think it looks better without paws but still behind composer").
 //
 // The mock's numbers (its CSS keyframes and curves) are ThemeRowMotion's; its 44px character in a 46.7px slot is FILL.
@@ -77,6 +85,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.semantics
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -166,6 +184,14 @@ object ThemeRowGeometry {
         (centre - labelWidth / 2f).coerceIn(edge, maxOf(edge, screen - labelWidth - edge))
     /** The label's bottom: [gap] above the top of the hovered character (at [restFoot], hopped [hop], grown to [HOVER_SCALE]). */
     fun labelBottom(restFoot: Float, size: Float, hop: Float, gap: Float): Float = restFoot - hop - size * HOVER_SCALE - gap
+    /**
+     * A tap's slot on the sticky row (#13): the slot under [p] (root px) when it is on the row's band — over the [panel]'s
+     * width, from its top edge up to a [size] character hopped [hop] and grown to [HOVER_SCALE] — else null (outside: the tap
+     * closes the row). Below the edge is the composer, never the row.
+     */
+    fun tapSlot(p: Offset, panel: Rect, size: Float, hop: Float, count: Int): Int? =
+        if (panel.width <= 0f || p.x < panel.left || p.x > panel.right || p.y > panel.top || p.y < panel.top - size * HOVER_SCALE - hop) null
+        else slot(p.x, panel.left, panel.width, count)
 
     /**
      * Where the row draws: above the panel's top edge, and beside the panel down to its corners' depth, never on the panel
@@ -323,10 +349,12 @@ class ThemeRowAnchor {
 
 /**
  * One long press's row: the slot it began on ([start]), the slot under the finger ([hover]), and how it ended. [settledFor]
- * opens it already settled (a snapshot, a still), with nothing to animate.
+ * opens it already settled (a snapshot, a still), with nothing to animate. [sticky]: a tap's row (#13), with no finger on
+ * it: it stays up until [pick] or [dismiss].
  */
 @Stable
-class ThemeRowSession(val start: Int, val count: Int, private val downX: Float, private val slopPx: Float, val settledFor: Boolean = false) {
+class ThemeRowSession(val start: Int, val count: Int, private val downX: Float, private val slopPx: Float, val settledFor: Boolean = false,
+    val sticky: Boolean = false) {
     enum class Phase { OPEN, PICKED, CANCELLED }
     var hover by mutableIntStateOf(start); private set
     var phase by mutableStateOf(Phase.OPEN); internal set
@@ -362,10 +390,22 @@ class ThemeRowSession(val start: Int, val count: Int, private val downX: Float, 
     }
     /** The lift keeps a slot other than the one it began on; on the start it changes nothing. */
     val commits: Boolean get() = hover != start
+    /**
+     * A tap on slot [i] of the sticky row (#13): another theme is picked (the close plays for it); the start — the character
+     * again, in its slot — keeps nothing and closes, as a lift on the start does.
+     */
+    fun pick(i: Int) {
+        if (phase != Phase.OPEN) return
+        hover = i.coerceIn(0, count - 1)
+        phase = if (hover != start) Phase.PICKED else Phase.CANCELLED
+    }
+    /** A tap outside the sticky row: it closes and keeps nothing. */
+    fun dismiss() { if (phase == Phase.OPEN) { hover = start; phase = Phase.CANCELLED } }
 
     companion object {
-        /** A row already up with [hover] under the finger: the snapshots' and the stills'. */
-        fun settled(start: Int, count: Int, hover: Int) = ThemeRowSession(start, count, 0f, 0f, settledFor = true).also { it.hover = hover; it.moved = true }
+        /** A row already up with [hover] under the finger: the snapshots' and the stills'; [sticky], a tap's row (#13). */
+        fun settled(start: Int, count: Int, hover: Int, sticky: Boolean = false) =
+            ThemeRowSession(start, count, 0f, 0f, settledFor = true, sticky = sticky).also { it.hover = hover; it.moved = true }
     }
 }
 
@@ -429,9 +469,38 @@ object ThemeRowFrameCost {
 @Composable
 fun ThemeRowHost(content: @Composable () -> Unit) {
     val switcher = LocalThemeSwitcher.current
-    Box(Modifier.fillMaxSize()) {
+    val origin = remember { arrayOf(Offset.Zero) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInRoot() }) {
         Box(Modifier.fillMaxSize().drawWithContent { ThemeRowHostDraws.draws++; drawContent() }) { content() }
         val s = switcher?.row
+        // system Back while the sticky row is up (pm 2026-12-12, Android convention): it closes the row, keeps nothing and
+        // goes no further (no navigation under it); with the row shut, Back is the app's again
+        BackHandler(enabled = s != null && s.sticky && s.phase == ThemeRowSession.Phase.OPEN) { switcher?.closeRow() }
+        // the sticky row's catcher (#13): over the whole app while a tap's row is up. Every touch is the row's: a tap on a
+        // character picks it (the character itself, in its slot, keeps nothing), anything else only closes the row; nothing
+        // under it sees the down, a move or the up (the outside tap is swallowed: no link, button or composer fires). No
+        // drawing: no scrim, blur or zoom.
+        if (s != null && s.sticky && s.phase == ThemeRowSession.Phase.OPEN) Box(Modifier.fillMaxSize().testTag("themeRow.catcher").pointerInput(s) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                down.consume()
+                var lift: Offset? = null
+                while (true) {
+                    val e = awaitPointerEvent()
+                    e.changes.forEach { it.consume() }
+                    val c = e.changes.firstOrNull { it.id == down.id }
+                    if (c == null) break
+                    if (!c.pressed) { lift = c.position; break }
+                }
+                if (s.phase != ThemeRowSession.Phase.OPEN) return@awaitEachGesture
+                val at = down.position + origin[0]
+                val a = switcher.anchor
+                val slot = ThemeRowGeometry.tapSlot(at, a.panel, ThemeRowGeometry.size(a.home.width, a.panel.width, Themes.all.size),
+                    ThemeRowGeometry.HOP.toPx(), Themes.all.size)
+                val tapped = lift != null && (lift - down.position).getDistance() <= viewConfiguration.touchSlop
+                if (slot != null && tapped) switcher.pickFromRow(slot) else switcher.closeRow()
+            }
+        })
         if (s != null) ThemeRow(s, switcher)
     }
 }
@@ -721,7 +790,9 @@ private fun ThemeRow(s: ThemeRowSession, switcher: ThemeSwitcher) {
         if (switcher.row === s) switcher.row = null
     }
 
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInRoot(); widthPx.floatValue = it.size.width.toFloat() }.testTag("themeRow")) {
+    // TalkBack (#13): the tap's row is a pane, announced as it opens and as it closes (the title goes as the close begins)
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInRoot(); widthPx.floatValue = it.size.width.toFloat() }.testTag("themeRow")
+        .semantics { if (s.sticky && s.phase == ThemeRowSession.Phase.OPEN) paneTitle = ThemeCopy.THEME }) {
         // the characters: each a bitmap rasterised once (RowArt) in its own layer, and per frame only that layer's
         // translation, turn, squash and alpha change, read in the layer's block (iOS's shape): a frame of the row's motion
         // composes nothing, lays nothing out again and draws no vector. The clip is the parent's: what is above the panel.
@@ -785,7 +856,12 @@ private fun ThemeRow(s: ThemeRowSession, switcher: ThemeSwitcher) {
                 if (f != null) { val p = if (MotionReadout.on || s.settledFor) pose(i, f) else f.settled(i, -1, still = true)
                     pl.place((p.cx - f.size / 2f).roundToInt(), (p.foot - f.size).roundToInt()) }
             }
-        }.testTag("themeRow.slot.${all[i].id.stored}").semantics { if (MotionReadout.on) frame()?.let { themeRowSlotPose = pose(i, it) } })
+        }.testTag("themeRow.slot.${all[i].id.stored}").semantics {
+            if (MotionReadout.on) frame()?.let { themeRowSlotPose = pose(i, it) }
+            // the tap's row (#13): each theme an item, named as the theme cards name it, the current one selected
+            if (s.sticky) { contentDescription = ThemeCopy.a11y(all[i].name); role = Role.Button; selected = i == s.start
+                onClick { switcher.pickFromRow(i); true } }
+        })
         // the name, over the hovered slot, kept on the screen
         val shownLabel = if (s.settledFor) s.hover else st.label
         // (the live label's alpha and scale are RowState's, read in its placement layer; a settled row's label is whole)

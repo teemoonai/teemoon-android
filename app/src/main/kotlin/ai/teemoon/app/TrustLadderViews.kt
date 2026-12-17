@@ -1,9 +1,9 @@
 // ports: teemoon/Views/Chat/EnclaveGroupView.swift, TrustSeamDivider.swift, NoActionLogNotice.swift, RecipeCardView.swift,
-//        ImageRowView.swift, NodeEgressSection.swift, FableAuditBlock.swift (iOS v1.2.0; TrustSeamDivider.swift (iOS v1.2.0)) — every branch, in the same
+//        ImageRowView.swift, NodeEgressSection.swift, FableAuditBlock.swift (iOS v1.2.1; TrustSeamDivider.swift (iOS v1.2.1)) — every branch, in the same
 //        registers. (These were one 892-line TrustLadderKnownCode.swift until iOS split them into "honest filenames"
 //        in 4f367df on 2026-08-30 — two days BEFORE the 2026-09-01 baseline, so the old name never existed at the sha
-//        this header pins to. Corrected 2026-09-22.) teemoon/Views/Chat/TrustLadder.swift (iOS v1.2.0)
-//        (ValuePill), teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.0; proofText), teemoon/Views/Chat/TrustLadderView+Sections.swift (iOS v1.2.0)
+//        this header pins to. Corrected 2026-09-22.) teemoon/Views/Chat/TrustLadder.swift (iOS v1.2.1)
+//        (ValuePill), teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.1; proofText), teemoon/Views/Chat/TrustLadderView+Sections.swift (iOS v1.2.1)
 //        (EvidenceCard / EvidenceRowView) — the section views, rebuilt in Compose. Registers, as the Swift keeps them: teeVerified for
 //        facts that are the design working, red only for tamper evidence, orange for what cannot be checked, secondary for plain facts.
 package ai.teemoon.app
@@ -179,12 +179,9 @@ object ExpertColours {
     fun role(p: TeemoonPalette, c: AuditVerdictClass?): Color = when (c) { AuditVerdictClass.PRIVATE_REVIEW -> p.green; AuditVerdictClass.QUALIFIED_PASS -> p.orange
         AuditVerdictClass.LEAKS, AuditVerdictClass.COMPROMISABLE -> p.red; else -> p.secondaryLabel }
     fun verdictText(p: TeemoonPalette, @Suppress("UNUSED_PARAMETER") c: AuditVerdictClass?): Color = p.label
-    fun verdictFill(@Suppress("UNUSED_PARAMETER") p: TeemoonPalette, @Suppress("UNUSED_PARAMETER") c: AuditVerdictClass?): Color? = null
     fun verdictDot(p: TeemoonPalette, c: AuditVerdictClass?): Color? = role(p, c)
     fun exposureText(p: TeemoonPalette): Color = p.secondaryLabel
     fun exposureGlyph(p: TeemoonPalette): Color = p.secondaryLabel
-    fun exposureFill(@Suppress("UNUSED_PARAMETER") p: TeemoonPalette): Color? = null
-    fun auditFill(@Suppress("UNUSED_PARAMETER") p: TeemoonPalette): Color? = null
     fun auditGlyph(p: TeemoonPalette): Color = p.secondaryLabel
     fun auditTrailing(p: TeemoonPalette): Color = p.tertiaryLabel
     /** The evidence card these sit on: white, the elevated #2C2C2E. */
@@ -301,7 +298,7 @@ fun EvidenceRowView(item: EvidenceItem) {
             StepState.DONE -> Text("✓", color = TrustTone.OK.color(), modifier = Modifier.width(markW))
             StepState.STUCK -> Text("✕", color = TrustTone.FAILED.color(), modifier = Modifier.width(markW))
             // couldn't check (an outage): orange, never the red of evidence (trust-unchecked-glyph, the maintainer 2026-11-06)
-            StepState.UNCHECKED -> androidx.compose.foundation.layout.Box(Modifier.width(markW).padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.orange) }
+            StepState.UNCHECKED -> androidx.compose.foundation.layout.Box(Modifier.width(markW).padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.warningMark) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(item.label, style = MaterialTheme.typography.bodyMedium); ProofText(item.detail, captionStyle) }
     }
@@ -433,7 +430,7 @@ fun ImageRowView(image: ImageEntry, rung: TrustRung, audit: AuditIndex = AuditIn
                 if (expert) LinkText("${src.tag} · ${src.commit.take(7)}", src.releaseURL, color = TeemoonColors.secondaryLabel, leading = { BoxGlyph(TeemoonColors.secondaryLabel) })
                 caption("recorded match, not a live check: this measured hash equals the image digest that release publishes — reproducible by anyone (download it, compare digest.txt), unlike the per-image provenance links which the app re-derives each session.", TeemoonColors.secondaryLabel)
             } else Row(Modifier.padding(top = 1.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Top) {
-                TriangleGlyph(TeemoonColors.orange, 11.dp)
+                TriangleGlyph(TeemoonColors.warningMark, 11.dp)
                 Text("teemoon hasn’t matched this guest-OS build to a published near.ai release — it may be newer than this app’s records, or a build outside the public releases. it can’t confirm this is a known-good image.", style = caption2, color = TeemoonColors.orange)
             }
         }
@@ -461,7 +458,7 @@ fun ImageRowView(image: ImageEntry, rung: TrustRung, audit: AuditIndex = AuditIn
 @Composable
 fun NoActionLogNotice() = Row(Modifier.fillMaxWidth().clip(themeCorners(12.dp)).background(TeemoonColors.orange.copy(alpha = 0.08f)).border(1.dp, TeemoonColors.orange.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(11.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-    TriangleGlyph(TeemoonColors.orange)
+    TriangleGlyph(TeemoonColors.warningMark)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("recipe not verifiable", style = footnote.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.label)
         caption(ai.teemoon.confidential.TrustScopeText.NO_ACTION_LOG_DETAIL)
@@ -581,7 +578,7 @@ fun EnclaveGroupView(group: EnclaveGroup, rung: TrustRung, audit: AuditIndex = A
 }
 
 /**
- * An image row with trust scope's words on it (iOS EnclaveGroupView.row (iOS v1.2.0)/711e006b): the guest OS's value
+ * An image row with trust scope's words on it (iOS EnclaveGroupView.row (iOS v1.2.1)/711e006b): the guest OS's value
  * gains " · in the quote ✓" when the boot log puts it there; the compose manager's row gains its running line, and
  * when another manager runs, the declared image stays shown but unlinked.
  */

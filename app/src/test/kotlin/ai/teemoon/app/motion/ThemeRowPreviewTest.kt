@@ -1,6 +1,6 @@
 // The row's slide previews colours only (port of iOS, 2026-12-06: "Each slot change re-themed fonts too and the
 // 0.2 s crossfade dissolved two wraps of the transcript"). While the finger slides, the app draws the hovered theme's
-// colours, identity and ground over the SAVED theme's fonts, shape, layout, title and motion, so a slide never re-wraps the
+// colours, identity and ground over the SAVED theme's fonts, shape, title and motion, so a slide never re-wraps the
 // transcript (on a Pixel at 120 Hz each slot change's new fonts re-laid out every visible message: the ~134 ms frames,
 // ThemeRowSlideJankTest); the fonts change once, on the lift that keeps a pick. A cancel (the finger far above the row)
 // ends the preview: the saved theme whole, nothing half-applied. Robolectric, the motion JVM.
@@ -35,8 +35,8 @@ class ThemeRowPreviewTest {
     @Before fun asTheAppRuns() { MotionReadout.on = false }
 
     /** What the app drew after each step: its type and shape (the fonts' axis) and its colours. */
-    private class Seen(val type: Any, val shape: Any, val layout: Any, val colours: Any)
-    private fun seen(): Seen { val d = c.drawn!!; return Seen(d.type, d.shape, d.layout, d.dark to d.light) }
+    private class Seen(val type: Any, val shape: Any, val title: Any, val colours: Any)
+    private fun seen(): Seen { val d = c.drawn!!; return Seen(d.type, d.shape, d.title, d.dark to d.light) }
     private fun changes(xs: List<Any>) = xs.zipWithNext().count { (a, b) -> a != b }
 
     /** Slide across all seven slots and back, sampling what the app draws every 48 ms. */
@@ -56,11 +56,11 @@ class ThemeRowPreviewTest {
         val typeChanges = changes(listOf<Any>(before.type) + during.map { it.type })
         val shapeChanges = changes(listOf<Any>(before.shape) + during.map { it.shape })
         val colourChanges = changes(listOf(before.colours) + during.map { it.colours })
-        println("aSlideRecoloursOnly: over the slide: type changed $typeChanges times, shape $shapeChanges, layout ${changes(during.map { it.layout })}, colours $colourChanges")
+        println("aSlideRecoloursOnly: over the slide: type changed $typeChanges times, shape $shapeChanges, title ${changes(during.map { it.title })}, colours $colourChanges")
         assertTrue("the slide previewed no colours ($colourChanges changes)", colourChanges >= 6)
         assertEquals("the app's fonts changed $typeChanges times during the slide (they must wait for the lift)", 0, typeChanges)
         assertEquals("the app's shape changed $shapeChanges times during the slide", 0, shapeChanges)
-        assertEquals("the layout changed during the slide", 0, changes(during.map { it.layout }))
+        assertEquals("the title changed during the slide", 0, changes(during.map { it.title }))
         // the lift on another slot: the fonts change once, to the pick's, and the pick is saved whole
         val pick = all.indexOf(Themes.MOCHI)
         c.slide(pick, settle = 0)

@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.2.0; the browser; the equipped marking d7a30c9 added and
-//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.2.0; + the providers section (iOS v1.2.0)),
-//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.2.0) — REBUILD in Compose (one screen: the search field
+// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.2.1; the browser; the equipped marking d7a30c9 added and
+//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.2.1; + the providers section (iOS v1.2.1)),
+//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.2.1) — REBUILD in Compose (one screen: the search field
 //        is always there; a large catalogue simply starts empty until the live list lands)
 //
 // ONE BROWSER, and this port chose that first. iOS had two — a search-only one for OpenRouter whose rows arrived
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -99,6 +100,16 @@ fun ModelBrowserScreen(
     initialLoadFailed: Boolean = false,
     /** Developer mode: a model's card lists its reasoning levels (read-only); off, no reasoning row at all. */
     developerMode: Boolean = false,
+    /**
+     * Set when the browser is PUSHED from another screen (the where sheet, §4e): it leads with the back control "‹" and
+     * no "cancel" — ModelBrowserView's `embedsNavigationStack: false` ("no stack of its own, the back arrow, no cancel",
+     * ModelBrowserView.swift:20-21, :116-119 (iOS v1.2.1); pushed by WhereSheetView.swift:350). Null when it is the root of
+     * its own sheet (the trust ladder's encrypted picker, TrustLadderView+None.swift:266-270): the shared X closes it,
+     * as every other sheet root here (the trust sheet it is opened from, where, settings, chats, sources). It was the
+     * text pill "cancel" until backlog #62 (the maintainer, Pixel a7b5f04c1, 2026-12-13: "the browse models has cancel button
+     * instead of X"). Closing picks nothing: [onCancel] only, never [onSelect].
+     */
+    onBack: (() -> Unit)? = null,
 ) {
     var live by remember { mutableStateOf<List<KnownModel>?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -140,7 +151,7 @@ fun ModelBrowserScreen(
     GroupedPage(scroll = false) {
         // the list scrolls UNDER the bar, into its band (SheetHeaderBand); the search field it opens scrolled past is under the band too
         val underBar by remember(listScroll) { androidx.compose.runtime.derivedStateOf { listScroll.value > 0 } }
-        SheetHeaderScaffold(header = { NavBar("browse models", subtitle = if (loading && effective.isNotEmpty()) "loading…" else null, leading = { PillButton("cancel", onCancel) }) },
+        SheetHeaderScaffold(header = { NavBar("browse models", subtitle = if (loading && effective.isNotEmpty()) "loading…" else null, leading = { if (onBack != null) BackButton(onBack) else CircleButton(Icons.Filled.Close, "close", onCancel) }) },
             scrolled = { underBar }, modifier = Modifier.weight(1f).fillMaxWidth()) { barHeight ->
         PullToRefreshBox(isRefreshing = loading && effective.isNotEmpty(), onRefresh = { reloads++ }, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(listScroll).padding(top = barHeight)) {
@@ -298,19 +309,22 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
     }
     @Composable fun section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     @Composable fun chips(items: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { Capsule(it, tint = TeemoonColors.secondaryLabel) } }
-    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.2.0)): the grouped
+    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.2.1)): the grouped
     // ground and the theme's pattern, one surface to the sheet's rounded edge. It drew MaterialTheme's background, the base
     // palette's and not the sheet's elevated one, so in dark the sheet's 16dp top strip showed as a lighter band above a
     // darker body with no pattern, the band's lower edge a square second layer inside the corners (the maintainer, Pixel 4d7bec30,
     // 2026-12-09: "Corners and design"). The bar is pinned; the content starts Form's inset (35) below it, not flush under
-    // the pill. The back control 16 from the sheet's side, as iOS's (frame 16,78 under a sheet top at 62: the ios session's
+    // the pill. The back control stood 16 from the sheet's side until #63, as iOS's (frame 16,78 under a sheet top at 62: the ios session's
     // still, private notes): NavBar's own 8 put the pill in the full-height sheet's curve.
-    // iOS's header and first Section (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74 (iOS v1.2.0)): back
+    // iOS's header and first Section (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74 (iOS v1.2.1)): back
     // is the round chevron button (BackButton, TalkBack "back"), not a "back" text pill; the title is the system's, in the
     // text colour, not the theme's accent title; the name (title3 semibold), the host 4 under it, a divider and the id in
     // mono with the copy icon at its trailing edge sit in ONE grouped card, which covers the page's pattern (ModelCardSheetTest).
     // the first card 45.7 pt under the back disc on iOS (SheetHeaderGapTest); Form's default 35 drew 35
-    GroupedPage(header = { NavBar("model", leading = { BackButton(onBack) }, modifier = Modifier.padding(horizontal = 8.dp), plainTitle = true) }, topInset = 46.dp) {
+    // Backlog #63 (pm 2026-12-14): the back disc now nests in the sheet's corner like every sheet's buttons (SheetButtons: the
+    // corner less 22 from the top and the side, NavBar in a sheet), which also keeps it out of the full-height curve; the
+    // 16 dp of its own above is gone.
+    GroupedPage(header = { NavBar("model", leading = { BackButton(onBack) }, plainTitle = true) }, topInset = 46.dp) {
         InsetGroup(Modifier.testTag("model.idCard")) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(shown.displayName.lowercase(), style = MaterialTheme.typography.titleLarge)

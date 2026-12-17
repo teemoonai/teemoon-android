@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceRowTitleVectors.swift (iOS v1.2.0)
+// ports: teemoonTests/ConformanceRowTitleVectors.swift (iOS v1.2.1)
 //
 // conformance/vendor/rowtitle.json (kit 0.1.0, byte for byte iOS's): every case runs through ThreadListTitle.text.
 // Never blank: since 1.1.0 an image-first chat (first message content "") showed a blank row on iOS.

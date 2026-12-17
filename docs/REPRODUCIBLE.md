@@ -39,7 +39,9 @@ aside by the comparison like any other.
 - Gradle is pinned by the wrapper, with the distribution's checksum in `gradle-wrapper.properties`.
 - The JDK is a toolchain declaration (25) in the root build; bytecode targets 17.
 - The Android Gradle Plugin normalizes zip entry order and timestamps; no code shrinker runs, so there is no
-  minification map to reorder; there is no `BuildConfig` and no build timestamp in the tree.
+  minification map to reorder; there is no build timestamp in the tree. The release variant's `BuildConfig` holds only
+  values fixed by the source (version name and code, build-type flags): `DEV_SHA`, the commit settings shows on a debug or
+  dev build, is the constant `null` in release, so the store build never embeds a sha of its own.
 - The only metadata AGP embeds is the git commit (`META-INF/version-control-info.textproto`), which a tag
   checkout reproduces, and the AGP version.
 - Native libraries are packed exactly as their upstream releases ship them: the build never strips them, because

@@ -1,8 +1,8 @@
-// Every theme × mode × pair, generated from Themes.defined (themes-1.1.md guardrail 8: "every text pair ≥4.5:1 per theme
+// Every theme × mode × pair, generated from Themes.all (themes-1.1.md guardrail 8: "every text pair ≥4.5:1 per theme
 // (generated test)"). Text 4.5:1: ink, ink2, the accent text and the link on the grounds they sit on; the accent as text on
 // the fills (accentOnFill); the ink on the accent fill; the display title on its ground (and on white, the sticker's
 // stroke); the trust hues on the ground and the cards. Glyphs 3:1: ink3 and a raised disc's edge. A translucent rung is
-// measured composited over the ground under it. A new theme is held by adding it to Themes (the later ones with -Pteemoon.laterThemes=true).
+// measured composited over the ground under it. A new theme is held by adding it to Themes.
 package ai.teemoon.app
 
 import androidx.compose.ui.graphics.Color
@@ -105,14 +105,14 @@ class ThemeContrastTest {
     @Test fun everyThemeModeAndPairMeetsItsFloor() {
         val failures = mutableListOf<String>()
         var checked = 0
-        for (t in Themes.defined) for (dark in listOf(false, true)) for (p in pairs(t, dark)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) for (p in pairs(t, dark)) {
             checked++
             val key = "${t.name} ${if (dark) "dark" else "light"}: ${p.what}"
             val r = contrastRatio(p.fg, p.bg)
             if (r < p.floor && key !in defaultsKnown) failures += "$key %.2f < %.1f".format(r, p.floor)
         }
         assertTrue("checked $checked pairs; under the floor:\n" + failures.joinToString("\n"), failures.isEmpty())
-        assertTrue("the generator covers every theme ($checked pairs)", checked >= Themes.defined.size * 80)
+        assertTrue("the generator covers every theme ($checked pairs)", checked >= Themes.all.size * 80)
     }
 
     /**
@@ -125,14 +125,15 @@ class ThemeContrastTest {
     @Test fun everySheetCloseAndBackControlReads() {
         val out = mutableListOf<String>()
         var checked = 0
-        for (t in Themes.defined) for (dark in listOf(false, true)) for (pill in listOf(false, true)) {
-            val where = "${t.name} ${if (dark) "dark" else "light"} ${if (pill) "pill" else "circle"}"
-            val g = SheetControlSurface.glyph(t, dark); val ground = SheetControlSurface.ground(t, dark); val fill = SheetControlSurface.fill(t, dark, pill)
+        // one disc for a circle and a pill alike (a flat shape's bare glyph left with the coconut can, 2026-12-09)
+        for (t in Themes.all) for (dark in listOf(false, true)) {
+            val where = "${t.name} ${if (dark) "dark" else "light"}"
+            val g = SheetControlSurface.glyph(t, dark); val ground = SheetControlSurface.ground(t, dark); val fill = SheetControlSurface.fill(t, dark)
             checked++
             SheetControlSurface.problem(g, fill, ground)?.let { out += "$where: $it" }
         }
         assertTrue(out.joinToString("\n"), out.isEmpty())
-        assertTrue("every theme, both modes, both controls ($checked)", checked == Themes.defined.size * 4)
+        assertTrue("every theme, both modes ($checked)", checked == Themes.all.size * 2)
     }
 
     /** The check has teeth: a faint glyph, a visible disc under 3:1 (iOS's 1.65), and a bare glyph under 3:1 each fail. */
@@ -159,7 +160,7 @@ class ThemeContrastTest {
     @Test fun everyCapsuleInkReadsOnItsCompositedFill() {
         val out = mutableListOf<String>()
         var checked = 0
-        for (t in Themes.defined) for (dark in listOf(false, true)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) {
             val p = t.palette(dark)
             val surfaces = (listOf("card" to t.colors(dark).card, "grouped card" to p.groupedCard, "sheet card" to p.elevated().groupedCard)
                 + CapsuleInk.cards(t, dark).map { "capsule card" to it }).distinctBy { it.second }
@@ -185,7 +186,7 @@ class ThemeContrastTest {
             }
         }
         assertTrue("checked $checked capsules:\n" + out.joinToString("\n"), out.isEmpty())
-        assertTrue("every theme, both modes, three tones ($checked)", checked >= Themes.defined.size * 2 * 3)
+        assertTrue("every theme, both modes, three tones ($checked)", checked >= Themes.all.size * 2 * 3)
     }
 
     private fun hex(c: Color) = "#%06X".format(c.toArgb() and 0xFFFFFF)
@@ -200,7 +201,7 @@ class ThemeContrastTest {
     @Test fun trustHuesKeepTheirHueInEveryTheme() {
         for (dark in listOf(false, true)) {
             val base = Themes.TEEMOON.colors(dark)
-            for (t in Themes.defined) {
+            for (t in Themes.all) {
                 val c = t.colors(dark)
                 for ((n, a, b) in listOf(Triple("ok", base.ok, c.ok), Triple("warning", base.warning, c.warning), Triple("danger", base.danger, c.danger))) {
                     val d = kotlin.math.abs(Oklch.of(a).h - Oklch.of(b).h)
@@ -219,11 +220,11 @@ class ThemeContrastTest {
      */
     @Test fun theComposerInksReadOnTheFillActuallyDrawn() {
         val out = mutableListOf<String>()
-        for (t in Themes.defined) for (dark in listOf(false, true)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) {
             val where = "${t.name} ${if (dark) "dark" else "light"}"
             val c = ComposerSurface.colors(t, dark); val fill = ComposerSurface.fill(t, dark); val chip = ComposerSurface.chipFill(t, dark)
-            // the fill as drawn: a poster block's field is its light set's surface in both modes
-            val drawn = if (t.layout == ThemeLayout.POSTER || !dark) t.lightStyle.surface else t.colors(true).panel
+            // the fill as drawn: light's surface, or dark's panel
+            val drawn = if (!dark) t.lightStyle.surface else t.colors(true).panel
             if (fill != drawn) out += "$where: ComposerSurface's fill ${fill} is not the drawn ${drawn}"
             val p = contrastRatio(c.placeholder, drawn); val i2 = contrastRatio(c.ink2, drawn)
             if (p < 3.0) out += "$where: placeholder %.2f under 3.0 on the drawn fill".format(p)

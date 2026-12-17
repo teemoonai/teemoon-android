@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.2.0; 1.1.1 audit A5), all nine tests, over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.2.1; 1.1.1 audit A5), all nine tests, anAmbiguousPathShowsTheHonestCopyNotTheFinding (backlog #7), over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
 //        fixtures, no network. Android's trust scope is NearTrustScope (its runningServices are iOS's running rows) and its audits index is built
 //        through AuditIndex(fixedIndex:) refreshed once so it is fresh for the everyday claim (iOS passes loadedAt).
 //
@@ -6,6 +6,7 @@
 // only the READ enclave's compose and what its host runs. Each listed enclave is scoped by everything its host runs, with an off-path LEAKS page
 // not LEAKS for this chat (expected.json chat_path), and anything unreviewable reads "not everything here has been reviewed yet". The row is the
 // worst across them all: leaks > incomplete > reviewedWithCaveat > reviewed. Display only: the send gate never reads the audits index.
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.2.1; 1.2.1 audit FIX 2: row() passes trace .pending and host nil; no case changed)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex
@@ -20,10 +21,12 @@ import ai.teemoon.confidential.LauncherIndex
 import ai.teemoon.confidential.MODEL_COMPOSE_REPO
 import ai.teemoon.confidential.ModelCandidates
 import ai.teemoon.confidential.NearTrustScope
+import ai.teemoon.confidential.PathTrace
 import ai.teemoon.confidential.PlaintextExposure
 import ai.teemoon.confidential.RunningService
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 
@@ -82,8 +85,8 @@ class ListedReviewedRowTest {
     private fun row(enclaves: List<ModelCandidates.Enclave>?, scopes: List<NearTrustScope>?, listFailed: Boolean = false): ModelNodeAudit {
         val audit = audit()
         assertNotNull("precondition: the index is fresh", audit.takeIf { it.isFreshForEveryday })
-        return modelNodeAuditOver(readGroup(audit), hasAttestation = true, chatPath = null, runningSources = emptyList(), composeManager = null,
-            listed = enclaves?.let { ModelCandidates.Listed(it) }, listFailed = listFailed, listedScopes = scopes, audit = audit)
+        return modelNodeAuditOver(readGroup(audit), hasAttestation = true, trace = PathTrace.Pending, runningSources = emptyList(), composeManager = null,
+            listed = enclaves?.let { ModelCandidates.Listed(it) }, listFailed = listFailed, listedScopes = scopes, host = null, walking = false, audit = audit)
     }
 
     @Test fun theReadEnclaveAloneIsReviewed() = assertEquals("precondition: no list, the read enclave's row as before", EverydayAuditState.REVIEWED, row(null, null).state)
@@ -115,6 +118,21 @@ class ListedReviewedRowTest {
         val flux = row("model-flux", smallFile, smallSHA)
         val unsure = scope(also = listOf(flux), chatPath = ChatPath.Result.Ambiguous("no server_name matches"))
         assertEquals("ambiguous counts every LEAKS page on the CVM", EverydayAuditState.LEAKS, row(listOf(enclave(composeA)), listOf(unsure)).state)
+    }
+
+    /**
+     * Backlog #7 (iOS, ListedReviewedRowTests.anAmbiguousPathShowsTheHonestCopyNotTheFinding): off a resolved path the recipe page's
+     * finding still counts (red), but its sentence may be about a sibling service: the row shows AmbiguousPathCopy instead. On the path it is quoted.
+     */
+    @Test fun anAmbiguousPathShowsTheHonestCopyNotTheFinding() {
+        val flux = row("model-flux", smallFile, smallSHA)
+        val unsure = scope(also = listOf(flux), chatPath = ChatPath.Result.Ambiguous("nginx has no attributed revision"))
+        val r = row(listOf(enclave(composeA), enclave(composeB)), listOf(scope(), unsure))
+        assertEquals("an ambiguous path still counts every running revision's page", EverydayAuditState.LEAKS, r.state)
+        assertEquals(ai.teemoon.confidential.AmbiguousPathCopy.FINDING, r.leaksExposure)
+        assertNotEquals("never the FLUX sentence as if it were this chat's", leakSentence, r.leaksExposure)
+        val traced = row(listOf(enclave(composeA)), listOf(scope(onPath = listOf(flux))))
+        assertEquals(leakSentence, traced.leaksExposure)
     }
 
     @Test fun anUnreviewablePrivateImageOnAListedHostIsIncomplete() {

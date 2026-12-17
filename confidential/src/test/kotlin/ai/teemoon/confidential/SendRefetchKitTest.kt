@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.2.0; SendRefetchAfterUnreachableTests.theRule: sendgate.json 0.9.0 sendRefetch); (iOS v1.2.0; 0.9.1: 8 vectors,
+// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.2.1; SendRefetchAfterUnreachableTests.theRule: sendgate.json 0.9.0 sendRefetch); (iOS v1.2.1; 0.9.1: 8 vectors,
 //        the 2 composer ones also run through the tap in app ComposerRefetchKitTest)
 //
 // Whether a send with no record asks near.ai again before it asks the user: an unreachable answer always (it may be stale: a key

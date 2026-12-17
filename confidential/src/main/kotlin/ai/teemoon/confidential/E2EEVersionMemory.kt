@@ -1,7 +1,7 @@
-// ports: teemoon/Confidential/E2EEVersionMemory.swift (iOS v1.2.0; iOS release/1.1.2, merge d26d1b8a: no v4-to-v3 fallback,
+// ports: teemoon/Confidential/E2EEVersionMemory.swift (iOS v1.2.1; iOS release/1.1.2, merge d26d1b8a: no v4-to-v3 fallback,
 //        The maintainer 2026-12-08 "Remove the fallback (Recommended)"; was 35ee06f2, merge b4ada7f6)
 //
-// Which near.ai E2EE version a sealed send uses (teemoon-ios docs/E2EE_V3.md (iOS, not yet public), "v4 on the send path").
+// Which near.ai E2EE version a sealed send uses (iOS design notes (not published), E2EE v3, "v4 on the send path").
 package ai.teemoon.confidential
 
 /**

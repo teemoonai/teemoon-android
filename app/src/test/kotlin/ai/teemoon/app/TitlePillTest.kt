@@ -4,7 +4,7 @@
 //
 // iOS reads its contrast in pixels over the chat scrolled under a translucent glass pill. Android's pill is the side buttons' fill (opaque: Compose has
 // no backdrop glass) with the theme ground at 85% on top, so nothing of the chat shows through it and the pill is one colour: the contrast is
-// computed, for every theme the app compiles (Themes.defined, hidden ones too), light and dark, and for the SOLID fallback (API 29-30 and the
+// computed, for every theme the app compiles (Themes.all, hidden ones too), light and dark, and for the SOLID fallback (API 29-30 and the
 // high-contrast stand-in), whose pill is the plain ground.
 package ai.teemoon.app
 
@@ -51,7 +51,7 @@ class TitlePillTest {
     /** The title and its caption at 4.5:1 on the pill, in every theme, light and dark, glass and solid. */
     @Test fun theTitleAndTheCaptionReadOnThePillInEveryTheme() {
         val failures = ArrayList<String>(); val table = ArrayList<String>()
-        for (t in Themes.defined) for (dark in listOf(false, true)) for (solid in listOf(false, true)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) for (solid in listOf(false, true)) {
             val p = t.palette(dark); val fill = pill(t, dark, solid)
             val label = "${t.id.stored} ${if (dark) "dark" else "light"} ${if (solid) "solid" else "glass"}"
             fun check(what: String, ink: Color) {
@@ -70,7 +70,7 @@ class TitlePillTest {
     /** The caption's alert tones (advisory orange, failed red) are measured and printed, not held: iOS holds the plain caption only. */
     @Test fun theAlertCaptionsAreMeasured() {
         val out = ArrayList<String>()
-        for (t in Themes.defined) for (dark in listOf(false, true)) {
+        for (t in Themes.all) for (dark in listOf(false, true)) {
             val p = t.palette(dark); val fill = pill(t, dark, solid = false)
             out += "%s %s: orange %.2f red %.2f".format(t.id.stored, if (dark) "dark" else "light", contrastRatio(p.orange, fill), contrastRatio(p.red, fill))
         }
@@ -79,14 +79,13 @@ class TitlePillTest {
 
     /** The pill's edge is the side buttons' (coordinator, first AVD crops: in light the pill was almost the ground, with no edge): light takes their shadow and hairline, dark none. */
     @Test fun theLightPillWearsTheSideButtonsEdge() {
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val light = t.lightStyle
-            val e = TitlePill.edge(light, flat = false)!!
+            val e = TitlePill.edge(light)!!
             assertEquals(light.controlElevation, e.elevation); assertEquals(light.hairlineWidth, e.hairlineWidth); assertEquals(light.hairline, e.hairline); assertEquals(light.shadowColor, e.shadow)
             assertTrue("a shadow to see: ${e.elevation}", e.elevation > 0.dp)
-            assertEquals("a flat theme floats nothing", null, TitlePill.edge(light, flat = true))
         }
-        assertEquals("dark's buttons have no edge", null, TitlePill.edge(null, flat = false))
+        assertEquals("dark's buttons have no edge", null, TitlePill.edge(null))
     }
 
     /** The three themes kit 0.2.6 darkened: the light title ink and its contrast on the pill. */

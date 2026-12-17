@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.0) — REBUILD (§5.3) over OkHttp
+// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.1) — REBUILD (§5.3) over OkHttp
 //        + 6c364e33: a sealed request arms its near.ai model as it goes to the network (TeeContext.noteSealedRequest)
 //        + the reasoning-effort fields of 3d561c4 (sha not bumped: c238886 and c76f3bd sit between and are not audited here)
 //        + the 600 s header wait / 240 s stream idle of 8780c32 (StreamTimeouts)
@@ -8,7 +8,7 @@
 //        + d623299c: return_prompt_token_ids and return_meta_info join the plaintext-reply keys a sealed request refuses
 //          (sha not bumped: the HTTPTransport.swift commits between are not audited here)
 //        + 4375a385 + 6e99966d (1.1.1 audit B14): a sealed body's keys are an allow-list, numeric sampling keys only as numbers
-//        + e337b78a (iOS feat/e2ee-v3, spec teemoon-ios docs/E2EE_V3.md (iOS, not yet public)): a sealed turn's reply is opened whole and strictly by E2EEReplyOpener
+//        + e337b78a (iOS feat/e2ee-v3, spec iOS design notes (not published), E2EE v3): a sealed turn's reply is opened whole and strictly by E2EEReplyOpener
 //          before the parser sees it, nothing after [DONE] is opened (inference-sdk #169), and no answer sends the request again under
 //          v2 or plaintext (sha not bumped: the HTTPTransport.swift commits between are not audited here)
 //        + dad52376 (iOS release/1.1.1 only, never shipped; brought to 1.2.0 from Android 549e6415, C1b): the chat request rides
@@ -16,11 +16,13 @@
 //          1.2.0 (iOS's 1.2.0 spec): /signature/{id} rides the same pin, and a test's base client is pinned too
 //        + 35ee06f2 (iOS release/1.1.2, merge b4ada7f6; red 9f488328; TLA+ E2EEVersion a2653bdb; E2EE v4 slice 2): a sealed near.ai send
 //          goes out as v4 (E2EEV4.sealChat) and its reply opens only through the v4 openers; the request names the attested model id
-//          (teemoon-ios docs/E2EE_V3.md (iOS, not yet public), "v4 on the send path")
+//          (iOS design notes (not published), E2EE v3, "v4 on the send path")
 //        + 02b74841 (iOS release/1.1.2, merge d26d1b8a; the maintainer 2026-12-08, via pm and release: "Remove the fallback (Recommended)"):
 //          no v4-to-v3 fallback. HTTP 400 `unsupported_encryption_version` is unauthenticated, so it fails the turn like any other 400:
 //          nothing is re-sent, nothing v3 leaves, the next send is v4 (sendgate.json 0.9.4 encryptionVersion)
 //        + 06156a14 (1.2.0 chat titles): optional maxTokens and lowestEffort, null/false for every turn (turn bodies unchanged)
+//        + android-only (backlog #51, no Swift source): one text write per network read, not per delta (SealedStreamCadenceTest;
+//          docs/ANDROID_NATIVE.md, "A stream draws once per network read")
 //
 // The remote transport: one OpenAI-compatible chat/completions round-trip.
 //
@@ -320,7 +322,7 @@ class OpenAiTransport(
             // A sealed turn's reply is opened whole, strictly (E2EE v3), before the parser sees it: a protected field of the wrong type or
             // one that does not open fails the turn. The parser never sees ciphertext. Nothing here ever sends the request again.
             val opener = if (isE2EEActive && v4Session == null) codec?.let { E2EEReplyOpener(it.peer) } else null
-            // v4: every frame opens in order and the stream is complete only after an authenticated encrypted_end (teemoon-ios docs/E2EE_V3.md (iOS, not yet public),
+            // v4: every frame opens in order and the stream is complete only after an authenticated encrypted_end (iOS design notes (not published), E2EE v3,
             // "v4 on the send path"): a plaintext chunk, a v3 reply, a missing end or any other SSE field fails the turn.
             val v4Opener = v4Session?.let { E2EEV4StreamOpener(it) }
             fun decryptionFailed() = LlmError(LlmError.Source.Provider(providerName),
@@ -340,12 +342,22 @@ class OpenAiTransport(
             val rawResponseText = StringBuilder()
             val isSSE = (response.header("Content-Type") ?: "").contains("text/event-stream")
 
+            // One text write per network read, not per delta (backlog #51, SealedStreamCadenceTest). Each onPartial is a transcript
+            // state write and a recomposition. The plain path used to write a burst's deltas microseconds apart, and the main thread's
+            // StateFlow collector conflated them. The sealed path opens each frame before its write, so the same burst reached the
+            // main thread once per delta: scrolling stuttered on near.ai only, and worse the further the phone fell behind. The write
+            // waits until the socket's buffer holds no further complete line, the moment the next read would wait on the network.
+            // So a slow stream still draws every read, a burst draws once, and the decrypt's cost no longer sets the cadence. The
+            // text, its order and the stream's end are unchanged. Every exit flushes, so text already opened is never held back.
+            var partialPending = false
+            fun flushPartial() { if (partialPending) { partialPending = false; onPartial(elision.visibleContent) } }
+
             fun handle(event: SseEvent) {
                 when (event) {
                     is SseEvent.Content -> {
                         raw.append(event.text)
                         val visible = elision.append(event.text)
-                        if (visible.isNotEmpty()) onPartial(elision.visibleContent)
+                        if (visible.isNotEmpty()) partialPending = true
                     }
                     is SseEvent.Reasoning -> reasoning.append(event.text)
                     is SseEvent.Finish -> finishReason = event.reason
@@ -354,9 +366,11 @@ class OpenAiTransport(
                 }
             }
 
-            if (isSSE) {
+            if (isSSE) try {
                 // Lines, not fixed byte blocks: decoding an arbitrary slice as UTF-8 splits multi-byte codepoints.
                 while (true) {
+                    // The next line is not here yet: this read is done, so draw what it brought before waiting on the network.
+                    if (source.buffer.indexOf('\n'.code.toByte()) < 0L) flushPartial()
                     val line = source.readUtf8Line() ?: break
                     rawResponseText.append(line).append('\n')
                     // inference-sdk #169: the stream ends at [DONE]; under E2EE nothing after that line is opened or parsed (its blank
@@ -380,9 +394,14 @@ class OpenAiTransport(
                 // Stream closed right after `data: [DONE]\n` with no terminator. The signed form still includes the event's blank line.
                 if (parser.sawDone && !rawResponseText.endsWith("\n\n")) rawResponseText.append('\n')
                 // Stream ended without [DONE]: flush whatever the parser still buffers. A final record with no trailing blank line is
-                // opened (above) and read like any other (teemoon-ios docs/E2EE_V3.md (iOS, not yet public), "Stream end"): its content, reasoning and finish reach the turn.
+                // opened (above) and read like any other (iOS design notes (not published), E2EE v3, "Stream end"): its content, reasoning and finish reach the turn.
                 endedWithoutDone = !parser.sawDone
                 if (!parser.sawDone) for (event in parser.consume("\n\n")) handle(event)
+            } finally {
+                // The end, a stop, or a failure. Text opened before a later frame failed was already authenticated frame by
+                // frame, and the per-delta writes showed it before this change. The flush keeps that: a failed open throws
+                // after this and still fails the turn.
+                flushPartial()
             } else {
                 // Non-streaming JSON (E2EE servers force stream=false; also any provider that ignores the stream flag).
                 val body = source.readUtf8()

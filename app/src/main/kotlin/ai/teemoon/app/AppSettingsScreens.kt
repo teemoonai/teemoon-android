@@ -1,13 +1,16 @@
-// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.2.0), ChatsSettingsView.swift (iOS v1.2.0), AppearanceSettingsView.swift (iOS v1.2.0),
-//        ChatsSettingsView.swift (iOS v1.2.0; the 'generate chat titles' row and footer; the maintainer via pm, 2026-11-30)
-//        SearchSettingsView.swift (iOS v1.2.0; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
-//        CreditsView.swift (iOS v1.2.0; the list names Android's dependencies) — REBUILD in Compose
+// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.2.1), ChatsSettingsView.swift (iOS v1.2.1), AppearanceSettingsView.swift (iOS v1.2.1),
+//        ChatsSettingsView.swift (iOS v1.2.1; the 'generate chat titles' row and footer; the maintainer via pm, 2026-11-30)
+//        SearchSettingsView.swift (iOS v1.2.1; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
+//        CreditsView.swift (iOS v1.2.1; the list names Android's dependencies) — REBUILD in Compose
+//        teemoon/Chat/ChatViewModel.swift, the Settings close path (iOS fix/121-search-off-stays-off, being written; no sha yet):
+//        SearchKeyVisit — only a Brave key added or changed during the Settings visit is saved, checked and re-asked for
 package ai.teemoon.app
 
 import androidx.compose.ui.text.font.FontWeight
 
 import ai.teemoon.inference.BraveWebSearchTool
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
@@ -109,7 +112,9 @@ object SettingsCopy {
 
 /** SettingsView: you / places & keys / app. Its xmark is chrome, so it is ink (chromeTint). */
 @Composable
-fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloperMode: (Boolean) -> Unit, onOpenAppearance: () -> Unit, onOpenChats: () -> Unit, onOpenSearch: () -> Unit, onOpenPlaces: () -> Unit, onOpenCredits: () -> Unit, onBack: () -> Unit) = Page(header = { NavBar("settings", leading = { CircleButton(Icons.Filled.Close, A11yLabels.CLOSE_SETTINGS, onBack) }) }, topInset = LABEL_FIRST_INSET) {
+fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloperMode: (Boolean) -> Unit, onOpenAppearance: () -> Unit, onOpenChats: () -> Unit, onOpenSearch: () -> Unit, onOpenPlaces: () -> Unit, onOpenCredits: () -> Unit, onBack: () -> Unit,
+    /** The build's version line (VersionLine.current, from MainActivity); null draws none, so a snapshot never shows a commit's sha. */
+    versionLine: String? = null, onCopyVersion: (String) -> Unit = {}, haptics: Boolean = true) = Page(header = { NavBar("settings", leading = { CircleButton(Icons.Filled.Close, A11yLabels.CLOSE_SETTINGS, onBack) }) }, topInset = LABEL_FIRST_INSET) {
     // SettingsView is a sheet: xmark, then the groups with their glyphs.
     Section("you", first = true)
     InsetGroup(dividerInset = 52.dp) { NavItem("appearance", leading = { PaletteGlyph() }, onClick = onOpenAppearance); NavItem("chats", leading = { BubbleGlyph() }, onClick = onOpenChats); NavItem("search", glyph = Icons.Filled.Search, divider = false, onClick = onOpenSearch) }
@@ -124,7 +129,19 @@ fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloper
     }
     Gap()
     Group { NavItem("credits", divider = false, onClick = onOpenCredits) }
+    versionLine?.let { VersionFooter(it, onCopyVersion, haptics) }
 }
+
+/**
+ * The version line at the foot of settings (backlog #64): caption, centred, the theme's secondary ink. A long press copies
+ * it the way every copy here does (Clipboard.copy; Android 13+ confirms with the system's own clipboard overlay). No network.
+ */
+@Composable
+internal fun VersionFooter(line: String, onCopy: (String) -> Unit, haptics: Boolean = true) =
+    Text(line, style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp).testTag("settings.versionLine")
+            .combinedClickable(onClick = {}, onLongClick = { onCopy(line) }, onLongClickLabel = "copy", hapticFeedbackEnabled = haptics)
+            .padding(horizontal = 16.dp, vertical = 8.dp))
 
 /** The appearance page's words that a decision set. */
 object AppearanceCopy {
@@ -222,11 +239,11 @@ fun ChatsSettingsScreen(
     Gap()
     ToggleRow("haptics", haptics, onSet = { haptics = it; settings.shouldPlayHaptics = it })
     Gap()
-    // iOS ChatsSettingsView (iOS v1.2.0): its own section under haptics, with the footer. Final wording (the maintainer via pm, 2026-11-30): TitleCopy.
+    // iOS ChatsSettingsView (iOS v1.2.1): its own section under haptics, with the footer. Final wording (the maintainer via pm, 2026-11-30): TitleCopy.
     Box(Modifier.testTag("chats.generatedTitles")) { ToggleRow(TitleCopy.SETTING, titles, onSet = { titles = it; settings.generatedTitlesEnabled = it }) }
     Footer(TitleCopy.FOOTER)
     Gap()
-    // iOS ChatsSettingsView (iOS v1.2.0): a row that pushes the import page, where the steps, the file and its progress are.
+    // iOS ChatsSettingsView (iOS v1.2.1): a row that pushes the import page, where the steps, the file and its progress are.
     Group { InsetRow(ImportCopy.PAGE_TITLE, onClick = onImport, chevron = true, modifier = Modifier.testTag("chats.import")) }
     // the footer alone: "how to export" and its sheet went with import-page-strings v5 (pm default, the maintainer approved
     // 2026-11-01) — the import page itself names the export path
@@ -260,7 +277,8 @@ fun SystemPromptScreen(settings: AppSettings, onBack: () -> Unit) = Page(header 
 /**
  * SearchSettingsView. A key is checked with Brave when the field loses focus
  * (here: on save); a valid key turns grounding on. Every non-valid outcome
- * still saves the key — an unreachable Brave is not a bad key.
+ * still saves the key — an unreachable Brave is not a bad key. Only a key added
+ * or changed on this visit is saved and checked (SearchKeyVisit).
  */
 @Composable
 fun SearchSettingsScreen(
@@ -270,6 +288,8 @@ fun SearchSettingsScreen(
     onSaveKey: (String) -> String?,
     onSetEnabled: (Boolean) -> Unit,
     onCopySensitive: (String) -> Unit,
+    /** Brave answered VALID for this key: it re-asks the question a keyless reply offered search for (AppState.braveKeyAccepted, #67). */
+    onKeyAccepted: (String) -> Unit = {},
     check: suspend (String) -> BraveWebSearchTool.KeyCheckResult = { BraveWebSearchTool.checkKey(it) },
     onBack: () -> Unit,
 ) = Page(header = { Header("web search", onBack) }, topInset = if (storedKey != null && !activeProviderHasBuiltInGrounding) LABEL_FIRST_INSET else 35.dp) {
@@ -278,9 +298,12 @@ fun SearchSettingsScreen(
     var key by remember { mutableStateOf(storedKey ?: "") }
     var showKey by remember { mutableStateOf(false) }
     val latestEnable = rememberUpdatedState(onSetEnabled)
-    val keyCheck = remember { SearchKeyCheck(verify = { check(it) }, onValid = { latestEnable.value(true) }) }
+    val latestAccepted = rememberUpdatedState(onKeyAccepted)
+    val keyCheck = remember { SearchKeyCheck(verify = { check(it) }, onValid = { latestEnable.value(true); latestAccepted.value(it) }) }
     val checking = keyCheck.checking; val result = keyCheck.result
-    var problem by remember { mutableStateOf<String?>(null) }
+    val latestSave = rememberUpdatedState(onSaveKey)
+    val visit = remember { SearchKeyVisit(storedKey, save = { latestSave.value(it) }, check = keyCheck, launch = { block -> scope.launch { block() } }) }
+    val problem = visit.problem
     val showsGetKeyPath = remember { (storedKey ?: "").isEmpty() }
     if (activeProviderHasBuiltInGrounding) {
         Group { InsetRow("search is built in here", titleColor = TeemoonColors.secondaryLabel, trailing = { SelectedCheck() }) }
@@ -302,11 +325,7 @@ fun SearchSettingsScreen(
         // SearchSetupSections: the toggle carries the magnifier; the key row ends in square.on.square and eye; the key
         // is committed when the field is left (`onSubmit` / focus loss) — there is no save row.
         if (key.isNotEmpty() && storedKey != null) ToggleInsetRow("enabled", groundingEnabled, onSetEnabled, leading = { Icon(Icons.Filled.Search, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
-        val commit = {
-            problem = onSaveKey(key)
-            if (problem == null) { val k = key; scope.launch { keyCheck.commit(k) } }
-        }
-        InsetField(key, { if (it != key) keyCheck.edited(); key = it }, "api key", secret = !showKey, sensitive = true, singleLine = !showKey, onFocusLost = { commit() }, trailing = {
+        InsetField(key, { if (it != key) keyCheck.edited(); key = it }, "api key", secret = !showKey, sensitive = true, singleLine = !showKey, onFocusLost = { visit.commit(key) }, trailing = {
             if (key.isNotEmpty()) Box(Modifier.clickable { onCopySensitive(key) }.semantics { contentDescription = A11yLabels.COPY_KEY }) { CopyGlyph() }
             Box(Modifier.clickable { showKey = !showKey }.semantics { contentDescription = if (showKey) A11yLabels.HIDE_KEY else A11yLabels.SHOW_KEY }) { EyeGlyph(open = !showKey) }
         })
@@ -327,7 +346,7 @@ fun SearchSettingsScreen(
  */
 internal class SearchKeyCheck(
     private val verify: suspend (String) -> BraveWebSearchTool.KeyCheckResult,
-    private val onValid: () -> Unit,
+    private val onValid: (key: String) -> Unit,
 ) {
     var checking by mutableStateOf(false); private set
     var result by mutableStateOf<BraveWebSearchTool.KeyCheckResult?>(null); private set
@@ -344,7 +363,40 @@ internal class SearchKeyCheck(
         val r = verify(key)
         if (mine != run) return
         result = r; checking = false
-        if (r.kind == BraveWebSearchTool.KeyCheck.VALID) onValid()
+        if (r.kind == BraveWebSearchTool.KeyCheck.VALID) onValid(key)
+    }
+}
+
+/**
+ * One visit to Settings › search: what leaving the key field does. The field commits on focus loss (SwiftUI's
+ * `onSubmit`), so a commit is not evidence the user typed anything — only [commit]'s argument says what the key is now.
+ * The save is synchronous (the page may be leaving); the check with Brave runs on [launch].
+ *
+ * THE RULE (pm decision 2026-12-16, both platforms; 1.2.1 audit of record on the #67 fix): the key is saved, checked
+ * with Brave, search turned on and the pending offer's question re-asked ONLY when the key was added or changed during
+ * this visit. A commit of the key the visit already holds does nothing at all. Before this, entering and leaving the
+ * field with a stored key and search switched off re-saved it (setBraveKey turns search on), sent it to Brave, and
+ * Brave's VALID armed the re-ask (AppState.braveKeyAccepted): the user's off switch was undone without a tap, and
+ * queries built from their question went to Brave. Search stays as the user left it; the "enabled" row is their switch.
+ *
+ * "The key the visit holds" starts as the stored key and follows each successful save, so a key changed once is not
+ * checked again when the field is left a second time. Compared trimmed, as AppState.setBraveKey stores it; no key and
+ * an empty field are the same. A failed save changes nothing, so the same key may be tried again.
+ */
+internal class SearchKeyVisit(
+    storedKey: String?,
+    private val save: (String) -> String?,
+    private val check: SearchKeyCheck,
+    private val launch: (suspend () -> Unit) -> Unit,
+) {
+    /** The save's failure message, drawn under the field. */
+    var problem by mutableStateOf<String?>(null); private set
+    private var held = storedKey.orEmpty().trim()
+
+    fun commit(key: String) {
+        if (key.trim() == held) return   // unchanged this visit: no save, no Brave request, search and the offer as they were
+        problem = save(key)
+        if (problem == null) { held = key.trim(); launch { check.commit(key) } }
     }
 }
 
@@ -361,7 +413,7 @@ fun CreditsScreen(onBack: () -> Unit) = Page(header = { Header("credits", onBack
 
 /**
  * "delete all chats"'s confirm, as data (AlertSpec): a title alone, "delete" (red) above "cancel"; outside tap or back
- * cancels (pm 2026-12-09, match iOS: IosAlert, was Material's, whose delete wore colorScheme.error).
+ * cancels (pm 2026-12-09, match iOS: AlertFor, was Material's, whose delete wore colorScheme.error).
  */
 internal fun deleteAllChatsAlert(onDelete: () -> Unit, onCancel: () -> Unit) =
     AlertSpec("are you sure?", "", listOf("delete" to onDelete, "cancel" to onCancel), onDismiss = onCancel, destructive = setOf("delete"))

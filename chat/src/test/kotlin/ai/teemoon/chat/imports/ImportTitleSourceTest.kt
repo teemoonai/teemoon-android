@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.2.0; the one line: a title with text is marked imported)
+// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.2.1; the one line: a title with text is marked imported)
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.ChatTitleSource
@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** docs/CHAT_TITLES.md: a title the importer wrote is `imported`, and no generated title may overwrite it. */
+/** iOS design notes (not published), chat titles: a title the importer wrote is `imported`, and no generated title may overwrite it. */
 class ImportTitleSourceTest {
     @Test fun everyImportedThreadWithATitleIsMarkedImported() = runTest {
         val store = ListImportStore()

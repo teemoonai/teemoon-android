@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/OllamaModelShortlist.swift (iOS v1.2.0)
+// ports: teemoon/Providers/OllamaModelShortlist.swift (iOS v1.2.1)
 //
 // The "pick by the memory you can spare" shortlist for a server-side Ollama pull.
 //

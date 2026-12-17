@@ -1,6 +1,6 @@
-// ports: teemoon/Chat/ChatTitleRequest.swift (iOS v1.2.0; lostOnTheWay; first ported)
+// ports: teemoon/Chat/ChatTitleRequest.swift (iOS v1.2.1; lostOnTheWay; first ported)
 //
-// The one title request a new chat makes after its first reply (docs/CHAT_TITLES.md "Where it goes", "The request").
+// The one title request a new chat makes after its first reply (iOS design notes (not published), chat titles "Where it goes", "The request").
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitlePrompt

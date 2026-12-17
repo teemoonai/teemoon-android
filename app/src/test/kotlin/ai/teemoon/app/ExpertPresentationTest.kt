@@ -51,12 +51,12 @@ class ExpertPresentationTest {
         assertEquals(TrustClaim.Status.ALERT, TrustVerdict.make(TrustVerdict.Input(attestationState = AttestationState.OK, auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT)).everydayFoot!!.status)
     }
 
-    /** 3A / Q1 from the production snapshot: the card and the slot during the warning; the expert row alone after it; the hero orange only during. */
+    /** 3A / Q1 from the production snapshot: the card and the slot during the warning; the expert row alone after it; the hero green throughout (backlog #8: it was orange only during). */
     @Test fun theIncidentAcrossTheRungs() {
         val during = f.snapshot()
         assertEquals(TrustUi112Fixtures.PAGE, during.everydayIncident!!.page)
         assertEquals("shown once: the card holds the incident, the slot keeps the pointer (audit 2026-11-26)", "pointer", during.verdict.everydayFoot!!.id)
-        assertEquals(TrustTone.ADVISORY, during.heroTone)
+        assertEquals("the card carries it; the hero stays the record's green (backlog #8, the maintainer 2026-12-12: informational; was ADVISORY)", TrustTone.OK, during.heroTone)
         assertEquals("the key sentence stays (3A)", "encrypted to ${during.modelName}'s enclave key", during.verdict.heroTitle)
         val after = f.snapshot(now = TrustUi112Fixtures.AFTER)
         assertEquals(null, after.everydayIncident)
@@ -65,7 +65,7 @@ class ExpertPresentationTest {
         assertEquals(TrustTone.OK, after.heroTone)
     }
 
-    /** An open incident (window.to null) warns on every rung: the card and band, the orange shield, the expert row (the maintainer's rule). */
+    /** An open incident (window.to null) warns on every rung: the card and band, the expert row (the maintainer's rule); the shield no longer turns orange (backlog #8). */
     @Test fun anOpenIncidentReachesEveryView() {
         val open = AuditIndex(fixedIndex = f.audit().index!!.copy(incidents = AuditIndex.Incidents(mapOf("incidents/open.md" to f.incident.copy(status = "open", window = AuditIndex.Incident.Window("2026-11-20", null))))))
         val (s, p) = f.settled()
@@ -73,7 +73,7 @@ class ExpertPresentationTest {
         assertEquals(listOf("incidents/open.md"), snap.incidents.map { it.page })
         assertTrue(snap.everydayIncident!!.open)
         assertEquals("near.ai incident, since 20 november", ai.teemoon.confidential.IncidentNoticeCopy.title(snap.everydayIncident!!))
-        assertEquals(TrustTone.ADVISORY, snap.heroTone)
+        assertEquals("open: the hero stays the record's green (backlog #8, the maintainer 2026-12-12: informational; was ADVISORY)", TrustTone.OK, snap.heroTone)
         assertEquals("pointer", snap.verdict.everydayFoot!!.id)
     }
 
@@ -89,19 +89,18 @@ class ExpertPresentationTest {
         assertEquals(listOf("tell:t3@true", "tell:t4@true", "delete:t3@io-test", "delete:t4@io-test"), events)
     }
 
-    /** The hero shield is orange for a COMPROMISABLE review and for an open incident; green only over a clean seal (coordinator 2026-11-26). */
+    /** The hero shield is orange for a COMPROMISABLE review, green over a clean seal (coordinator 2026-11-26), an open incident or not (backlog #8, the maintainer 2026-12-12: informational). */
     @Test fun theHeroTintPerState() {
         val ok = ai.teemoon.confidential.AttestationSummary.HeaderSeverity.OK
-        assertEquals("COMPROMISABLE", TrustTone.ADVISORY, heroTone(ok, EverydayAuditState.REVIEWED_WITH_CAVEAT, incidentEveryday = false))
-        assertEquals("LEAKS", TrustTone.ADVISORY, heroTone(ok, EverydayAuditState.LEAKS, incidentEveryday = false))
-        assertEquals("an incident in its everyday period", TrustTone.ADVISORY, heroTone(ok, EverydayAuditState.REVIEWED, incidentEveryday = true))
-        assertEquals("clean", TrustTone.OK, heroTone(ok, EverydayAuditState.REVIEWED, incidentEveryday = false))
-        assertEquals(TrustTone.OK, heroTone(ok, EverydayAuditState.INCOMPLETE, incidentEveryday = false))
-        assertEquals("a failure stays red", TrustTone.FAILED, heroTone(ai.teemoon.confidential.AttestationSummary.HeaderSeverity.FAILED, EverydayAuditState.REVIEWED_WITH_CAVEAT, incidentEveryday = true))
-        // an open incident is everyday by construction: through the production snapshot, its shield is orange
+        assertEquals("COMPROMISABLE", TrustTone.ADVISORY, heroTone(ok, EverydayAuditState.REVIEWED_WITH_CAVEAT))
+        assertEquals("LEAKS", TrustTone.ADVISORY, heroTone(ok, EverydayAuditState.LEAKS))
+        assertEquals("clean", TrustTone.OK, heroTone(ok, EverydayAuditState.REVIEWED))
+        assertEquals(TrustTone.OK, heroTone(ok, EverydayAuditState.INCOMPLETE))
+        assertEquals("a failure stays red", TrustTone.FAILED, heroTone(ai.teemoon.confidential.AttestationSummary.HeaderSeverity.FAILED, EverydayAuditState.REVIEWED_WITH_CAVEAT))
+        // an open incident is everyday by construction: through the production snapshot, its shield stays the record's green (it was orange until backlog #8)
         val open = AuditIndex(fixedIndex = f.audit().index!!.copy(incidents = AuditIndex.Incidents(mapOf("incidents/open.md" to f.incident.copy(status = "open", window = AuditIndex.Incident.Window("2026-11-20", null))))))
         val (s, p) = f.settled(TrustUi112Fixtures.AFTER)
-        assertEquals(TrustTone.ADVISORY, trustSnapshot(s, p, audit = open).heroTone)
+        assertEquals(TrustTone.OK, trustSnapshot(s, p, audit = open).heroTone)
     }
 
     /**

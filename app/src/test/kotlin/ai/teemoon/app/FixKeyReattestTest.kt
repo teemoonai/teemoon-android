@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.0; 1.1.2: "a key changed on the active setup re-attests with the new key")
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.2.1; 1.1.2: "a key changed on the active setup re-attests with the new key")
 //
 // iOS's save stored the setup (updateProvider, which re-attests) BEFORE the key, so the re-attest after "fix key" asked near.ai
 // with the rejected key again and the fix-key ask came straight back; d439d534 re-attests once more after the key is stored.

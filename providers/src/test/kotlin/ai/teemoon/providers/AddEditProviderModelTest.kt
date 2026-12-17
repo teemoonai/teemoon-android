@@ -1,4 +1,4 @@
-// ports: teemoonTests/AddEditProviderModelTests.swift (iOS v1.2.0; both), teemoonTests/HTTPSeamTests.swift (iOS v1.2.0)
+// ports: teemoonTests/AddEditProviderModelTests.swift (iOS v1.2.1; both), teemoonTests/HTTPSeamTests.swift (iOS v1.2.1)
 //        ("Provider key validation is offline-testable", 3) + android-only: endpoint normalisation, key policy, preset switching, save folding.
 package ai.teemoon.providers
 
@@ -118,7 +118,7 @@ class AddEditProviderModelTest {
         assertFalse(h.save()); assertTrue(h.keySaveError!!.contains("keystore"))
     }
 
-    // MARK: - AddEditProviderModelRequiredKeyTests (AddEditProviderModelTests (iOS v1.2.0) — iOS + a9ba0ef)
+    // MARK: - AddEditProviderModelRequiredKeyTests (AddEditProviderModelTests (iOS v1.2.1) — iOS + a9ba0ef)
 
     @Test fun cloudPresetCannotBeAddedWithoutAKey() {
         val store = FakeStore(); val form = AddEditProviderModel(AddEditProviderModel.Mode.Add).apply { this.store = store }
@@ -177,7 +177,7 @@ class AddEditProviderModelTest {
         assertTrue(form.save())
     }
 
-    /** aProbeDoesNotTouchTheSavedCatalogueUntilSave (AddEditProviderModelTests (iOS v1.2.0), iOS). */
+    /** aProbeDoesNotTouchTheSavedCatalogueUntilSave (AddEditProviderModelTests (iOS v1.2.1), iOS). */
     @Test fun aProbeDoesNotTouchTheSavedCatalogueUntilSave() = runBlocking {
         val store = LiveCatalogStore(Files.createTempDirectory("editor-catalog").toFile())
         store.record(listOf(KnownModel(id = "accounts/a/models/saved", displayName = "saved", vendor = "a", price = "")), Provider.fireworks, "key-one")

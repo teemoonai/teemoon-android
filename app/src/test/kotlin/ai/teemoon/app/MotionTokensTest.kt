@@ -54,7 +54,7 @@ class MotionTokensTest {
 
     /** 1.2.0: every theme ships teemoon's set (per-theme feel waits for signature moments; pm 2026-11-30). */
     @Test fun everyThemeShipsTeemoonsSet() {
-        for (t in Themes.defined) assertEquals(t.name, ThemeMotion.STANDARD, t.motion)
+        for (t in Themes.all) assertEquals(t.name, ThemeMotion.STANDARD, t.motion)
     }
 
     /**
@@ -62,7 +62,7 @@ class MotionTokensTest {
      * keep their time; an arrival is a plain fade with no slide or scale.
      */
     @Test fun reduceMotionMovesNothing() {
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             val m = MotionSpecs.of(MotionSelect.of(t.motion, onTrustSurface = false, reduce = true))
             assertTrue("${t.name}: still under Reduce Motion", m.still)
             for ((job, spec) in listOf("spatial" to m.spatial<Float>(), "playful" to m.playful<Float>(), "quick" to m.quick<Float>(),
@@ -76,7 +76,7 @@ class MotionTokensTest {
 
     /** A trust screen or sheet moves plainly whatever the theme: teemoon's motion, and under Reduce Motion its still form. */
     @Test fun trustSurfacesMovePlainly() {
-        for (t in Themes.defined) {
+        for (t in Themes.all) {
             assertEquals(t.name, ThemeMotion.STANDARD, MotionSelect.of(t.motion, onTrustSurface = true, reduce = false))
             assertEquals(t.name, ThemeMotion.STANDARD.reduced(), MotionSelect.of(t.motion, onTrustSurface = true, reduce = true))
         }

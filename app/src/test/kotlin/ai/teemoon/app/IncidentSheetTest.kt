@@ -1,5 +1,5 @@
 // android leads; iOS ports from this commit (1.1.2 incident warning: the maintainer's pick "B + lock tweak", 2026-11-27 in pm,
-// private notes). The sheet and the lock as the trust state holder derives them.
+// private notes). The sheet as the trust state holder derives it; since backlog #8 (2026-12-12) the lock is not the incident's.
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex
@@ -24,6 +24,13 @@ import org.junit.Test
 import java.time.Instant
 
 class IncidentSheetTest {
+    /**
+     * Backlog #8 (the maintainer 2026-12-12 via pm: "the hack notice is informational and shouldn't change to orange. the attestation lock and the
+     * title lock should have same color"): the incident adds no tint. The hero (and so the title lock) is the record's own: green on this
+     * verified fixture, neutral on a plain chat. These rows asserted the lock orange while open or unseen until then (the maintainer 2026-11-27).
+     */
+    private fun noIncidentTint(t: TrustSnapshot) = t.heroTone == (if (t.state == AttestationState.NONE) TrustTone.NEUTRAL else TrustTone.OK)
+
     private val f = TrustUi112Fixtures
     private val now: Instant = TrustUi112Fixtures.NOW
 
@@ -84,31 +91,31 @@ class IncidentSheetTest {
         for (other in listOf(Provider.fireworks, Provider.openRouter, Provider.nvidia)) {
             val o = plain(other, f.audit(), seen)
             assertNull("${other.name} never shows it", o.incidentSheet)
-            assertFalse("${other.name}'s lock is never orange for it", o.incidentLockOrange)
+            assertTrue("${other.name}'s lock is never tinted for it", noIncidentTint(o))
         }
     }
 
-    @Test fun aClosedIncidentsLockIsNormalOnceSeen() {
+    @Test fun aClosedIncidentTintsNothingSeenOrNot() {
         val seen = IncidentSheetSeen(InMemoryPrefs())
         val before = sealed(f.audit(), seen)
-        assertTrue("orange until the sheet is seen", before.incidentLockOrange)
+        assertTrue("no tint before the sheet is seen either (backlog #8)", noIncidentTint(before))
         seen.markSeen(before.incidentSheet!!)
         val after = sealed(f.audit(), seen)
-        assertFalse("a closed incident, seen: the lock is normal again", after.incidentLockOrange)
+        assertTrue("a closed incident, seen: no tint", noIncidentTint(after))
         assertEquals(TrustTone.OK, after.chip.tone)
         assertNotNull("the trust card stays", after.everydayIncident)
-        assertFalse("a plain chat's open lock is back to none", plain(kimi, f.audit(), seen).incidentLockOrange)
+        assertTrue("a plain chat draws no lock for it", noIncidentTint(plain(kimi, f.audit(), seen)))
     }
 
-    @Test fun anOpenIncidentsLockStaysOrangeBeforeAndAfterTheSheet() {
+    @Test fun anOpenIncidentTintsNothingBeforeOrAfterTheSheet() {
         for (audit in listOf(openNoEnd(), openWithEnd())) {
             val seen = IncidentSheetSeen(InMemoryPrefs())
-            assertTrue(sealed(audit, seen).incidentLockOrange)
-            assertTrue(plain(kimi, audit, seen).incidentLockOrange)
+            assertTrue(noIncidentTint(sealed(audit, seen)))
+            assertTrue(noIncidentTint(plain(kimi, audit, seen)))
             seen.markSeen(sealed(audit, seen).incidentSheet!!)
             assertNull(sealed(audit, seen).incidentSheet)
-            assertTrue("open: orange after the sheet too", sealed(audit, seen).incidentLockOrange)
-            assertTrue("open: a plain chat's too", plain(kimi, audit, seen).incidentLockOrange)
+            assertTrue("open: no tint after the sheet either", noIncidentTint(sealed(audit, seen)))
+            assertTrue("open: nor a plain chat's", noIncidentTint(plain(kimi, audit, seen)))
         }
     }
 
@@ -119,20 +126,20 @@ class IncidentSheetTest {
         assertEquals("an open record with an end date is still open", "near.ai has a security incident that began 6 nov", IncidentSheetCopy.title(sealed(openWithEnd(), seen).incidentSheet!!))
     }
 
-    /** The everyday-period rule ends it (IncidentWarning.level: window.to + 30 days = 2026-12-08 for a device that loaded it then): no sheet and no orange after. */
+    /** The everyday-period rule ends it (IncidentWarning.level: window.to + 30 days = 2026-12-08 for a device that loaded it then): no sheet after. */
     @Test fun itEndsWithTheEverydayPeriod() {
         val seen = IncidentSheetSeen(InMemoryPrefs())
         val (s, p) = f.settled(TrustUi112Fixtures.AFTER)
         val after = trustSnapshot(s, p, audit = f.audit(), incidentSeen = seen::isSeen, firstSeen = f.firstSeen)
         assertNull(after.incidentSheet)
-        assertFalse(after.incidentLockOrange)
+        assertTrue(noIncidentTint(after))
         assertTrue("the expert row still lists it", after.incidents.isNotEmpty())
         // The maintainer 2026-12-08: "The incident screen should stay for a month after launch, not dismiss tomorrow." A device that first
-        // loads the record on 2026-12-11 shows the sheet and the orange lock on 2026-12-12, past the window's own 30 days.
+        // loads the record on 2026-12-11 shows the sheet on 2026-12-12, past the window's own 30 days (the lock stays untinted: backlog #8).
         val launched = trustSnapshot(s, p, audit = f.audit(), incidentSeen = seen::isSeen,
             firstSeen = { java.time.Instant.parse("2026-12-11T00:00:00Z").toEpochMilli() })
         assertTrue(launched.incidentSheet != null)
-        assertTrue(launched.incidentLockOrange)
+        assertTrue(noIncidentTint(launched))
     }
 
     // ── audit on b253688a ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -143,7 +150,7 @@ class IncidentSheetTest {
         closedPage to f.incident, openPage to f.incident.copy(status = "open", window = AuditIndex.Incident.Window("2026-11-20", null))))))
     private fun markSeen(seen: IncidentSheetSeen, n: ai.teemoon.confidential.IncidentNotice.Notice) = seen.markSeen(n)
 
-    /** FIX 1: a seen closed record that sorts first must not hide an unseen open one's sheet, nor the open one's orange lock. */
+    /** FIX 1: a seen closed record that sorts first must not hide an unseen open one's sheet. */
     @Test fun aSeenClosedRecordDoesNotHideAnOpenOne() {
         val seen = IncidentSheetSeen(InMemoryPrefs())
         val first = sealed(two(), seen)
@@ -151,11 +158,11 @@ class IncidentSheetTest {
         markSeen(seen, first.incidents.first { it.page == closedPage })
         val after = sealed(two(), seen)
         assertEquals("the open record's sheet still shows", openPage, after.incidentSheet?.page)
-        assertTrue("the open record keeps the lock orange", after.incidentLockOrange)
+        assertTrue("the open record adds no tint", noIncidentTint(after))
         markSeen(seen, after.incidentSheet!!)
         val both = sealed(two(), seen)
         assertNull(both.incidentSheet)
-        assertTrue("open, seen: still orange", both.incidentLockOrange)
+        assertTrue("open, seen: no tint", noIncidentTint(both))
     }
 
     /** FIX 1: with both unseen, the open record's sheet comes first. */

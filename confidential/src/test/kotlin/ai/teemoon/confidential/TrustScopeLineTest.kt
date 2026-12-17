@@ -1,4 +1,4 @@
-// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.2.0; TrustScopeLineTests)
+// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.2.1; TrustScopeLineTests)
 //        (aDifferentRunningManagerStripsTheDeclaredImagesLinksAndReview)
 //
 // near-trust-scope (the maintainer 2026-11-06): which approved line each result gets.

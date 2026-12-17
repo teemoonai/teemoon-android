@@ -1,7 +1,7 @@
-// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.0; 1.1.2 final wording: bootRecordMissingBanner — a missing boot record is not a mismatch)
-// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.0; 1.1.2: bootLogLine(.absent) reads broken, wording unchanged: it blocks the send)
-// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.0; the approved lines and which result gets which), with
-//        TrustScope.managerRow (iOS v1.2.0); runningRows draws activeRunning as RecipeCardView.swift (iOS v1.2.0)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.1; 1.1.2 final wording: bootRecordMissingBanner — a missing boot record is not a mismatch)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.1; 1.1.2: bootLogLine(.absent) reads broken, wording unchanged: it blocks the send)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.2.1; the approved lines and which result gets which), with
+//        TrustScope.managerRow (iOS v1.2.1); runningRows draws activeRunning as RecipeCardView.swift (iOS v1.2.1)
 package ai.teemoon.confidential
 
 /**
@@ -153,7 +153,7 @@ object TrustScopeText {
 
     /**
      * The compose manager's row when another one runs: the declared image stays shown but unlinked — its provenance,
-     * project and audit are about an image that isn't running (audit 2026-11-06; iOS TrustScope.managerRow (iOS v1.2.0))
+     * project and audit are about an image that isn't running (audit 2026-11-06; iOS TrustScope.managerRow (iOS v1.2.1))
      * — and it wears the RUNNING digest's own review when the audits have one ([pageFor], by bare digest; iOS),
      * over the running digest's pill (iOS).
      */

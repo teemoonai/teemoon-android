@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the "ModelCatalog — vendor, slug,
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1; the "ModelCatalog — vendor, slug,
 //        formatting" suite: the five helper tests and productNameReadsLikeTheRestOfTheCatalogue, ported 2026-09-08)
 package ai.teemoon.providers
 

@@ -26,7 +26,6 @@ class ThemeEngineTest {
         assertEquals(ThemeType(), t.type)
         assertEquals(TitleStyle.PLAIN, t.title)
         assertEquals(ThemeBackground(), t.background); assertEquals(false, t.characterIsMascot)
-        assertEquals(ThemeLayout.PLAIN, t.layout); assertEquals(emptySet<ReplyMark>(), t.replies); assertNull(t.hero)
     }
 
     /** The old elevation ladder is now the palette's sheet fields; their defaults are UIKit's elevated rungs. */
@@ -58,8 +57,6 @@ class ThemeEngineTest {
         for ((k, v) in ThemeMigration.tints) assertTrue("$k → $v", v in shown)
         assertEquals(AppTintColor.entries.toSet(), ThemeMigration.tints.keys)
         assertTrue(ThemeMigration.hidden.keys.none { k -> shown.any { it.stored.equals(k, ignoreCase = true) } })
-        // every hidden theme this build defines has its row (with the later themes compiled in: all eight; cloud sheep since 2026-12-03)
-        for (t in Themes.defined.filter { it.hidden }) assertTrue("${t.id.stored} has a migration row", t.id.stored in ThemeMigration.hidden)
         assertEquals(setOf("blue", "mono", "coconutCan", "littleBao", "momo", "onigiri", "boba", "butterTin", "cloudSheep"), ThemeMigration.hidden.keys)
     }
 

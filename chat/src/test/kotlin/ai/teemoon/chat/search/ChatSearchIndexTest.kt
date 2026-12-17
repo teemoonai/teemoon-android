@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchIndexTests.swift (iOS v1.2.0)
+// ports: teemoonTests/ChatSearchIndexTests.swift (iOS v1.2.1)
 package ai.teemoon.chat.search
 
 import ai.teemoon.chat.search.ChatSearchGranularity.MESSAGES

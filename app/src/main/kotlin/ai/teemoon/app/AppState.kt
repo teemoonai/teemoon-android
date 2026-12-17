@@ -1,4 +1,5 @@
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
+// ports: teemoon/Providers/ProviderStore.swift (iOS v1.2.1; backlog #10 part 2: the last-passing store, dropped with its provider's host; the typed verifier seams)
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
 package ai.teemoon.app
 
 import android.content.Context
@@ -175,6 +176,8 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
      */
     /** Which near.ai incidents' one-time sheet this device has seen (1.1.2, the maintainer's pick "B + lock tweak"): a settings key per incident. */
     val incidentSheets = IncidentSheetSeen(settingsPrefs)
+    /** Which near.ai incident cards' X this device has tapped (backlog #60): a settings key per record revision; the card alone reads it. */
+    val incidentCards = IncidentCardDismissal(settingsPrefs)
     val phoneImages = ai.teemoon.app.imaging.PhoneImageLedger(settingsPrefs).also { it.onLaunch(lowMemoryKill = lastExitWasLowMemory(context)) }
     private val _developerMode = MutableStateFlow(false)
     val developerMode: StateFlow<Boolean> = _developerMode.asStateFlow()
@@ -183,8 +186,15 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     val groundingEnabled: StateFlow<Boolean> = _groundingEnabled.asStateFlow()
     fun setGroundingEnabled(on: Boolean) { settings.braveGroundingEnabled = on; _groundingEnabled.value = on }
 
+    /**
+     * Intel's per-FMSPC collateral and NVIDIA's key set, kept across launches (backlog #52 part 2, iOS PublicAttestationCache.app):
+     * public signed data only, in noBackupFilesDir. A hit only skips a fetch; dcap-qvl and the NRAS token check re-verify every use.
+     */
+    private val publicAttestationCache = ai.teemoon.confidential.PublicAttestationCache.at(context.noBackupFilesDir,
+        ai.teemoon.confidential.AttestationClock.android(context.contentResolver))
+
     /** Real DCAP over Intel PCS collateral and the vendored dcap-qvl engine; NRAS and TLS attestation below complete the verifier fan-out. */
-    private val dcap = DcapService(IntelPcsCollateralProvider(warn = log), AndroidDcapQvl, log)
+    private val dcap = DcapService(IntelPcsCollateralProvider(warn = log, disk = publicAttestationCache.collateral), AndroidDcapQvl, log)
 
     /**
      * The attestation session: the read gate, the verdict and THE send gate.
@@ -200,20 +210,28 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         override fun read(): Set<String>? = sp.getStringSet(ai.teemoon.confidential.SealedModels.KEY, null)?.toSet()
         override fun write(ids: Set<String>?) { sp.edit().apply { if (ids == null) remove(ai.teemoon.confidential.SealedModels.KEY) else putStringSet(ai.teemoon.confidential.SealedModels.KEY, ids) }.apply() }
     }
+    /** The re-verify card's last passing records (iOS ProviderStore.lastPassing, 684ef588): written by the session, dropped with a provider. */
+    private val lastPassing = ai.teemoon.confidential.LastPassingStore(
+        ai.teemoon.confidential.LastPassingFile.OnDisk(File(context.noBackupFilesDir, ai.teemoon.confidential.LastPassingStore.FILE_NAME)))
     val session = ConfidentialSession(scope, { selected }, credentialFor = ::credentialFor, sealedModels = ai.teemoon.confidential.SealedModels(sealedModelStore),
         // The fetcher logs through the app log (iOS: its os.Logger lines) — silent, a gateway leg that answered nothing
         // usable left no trace on a device where the same fetch worked from the JVM (2026-09-24).
         services = ConfidentialSession.Services(fetchRecord = AttestationService.recordFetcher(log = log),
-            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS v1.2.0)): the verdict
+            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS v1.2.1)): the verdict
             // waits on the tier, and a keyless or failed launch fetch left it unknown for 24 h
             fetchTiers = { selected?.let { catalogStore.refresh(it, apiKey = "", maxAgeMs = 0) != null } ?: false },
-            verifyDcap = { dcap.verify(it) }, verifyNras = { payload, nonce -> nras.verify(payload, nonce) }, verifyTls = { url -> tls.verify(url) },
+            // the typed verifiers (backlog #10 part 2): the session reads each one's `verification`, the verdict verify() gives, and keeps the
+            // outcome for the re-verify card only
+            checkDcap = { dcap.check(it) }, checkNras = { payload, nonce -> nras.check(payload, nonce) }, checkTls = { url -> tls.check(url) },
             // the trust scopes' derivation and the model layer's parse, off the main thread (the send glide, 2026-12-06)
             offMainWork = ai.teemoon.confidential.VerifyWork.dispatcher), warn = log,
         // the seeded verdict's only door: the seeding build's writable seeds, the store build's TrustSeedSource.None (1.2.0 audit)
-        trustSeeds = LaunchSeeding.trustSeeds)
-    private val nras = NrasService(log = log)
-    private val tls = TlsAttestationVerifier(log = log)
+        trustSeeds = LaunchSeeding.trustSeeds,
+        // nearai-last-passing.json (pm approved): out of backups, as iOS's Application Support ProtectedFile; display only
+        lastPassingStore = lastPassing)
+    private val nras = NrasService(keys = ai.teemoon.confidential.LiveNrasKeys(disk = publicAttestationCache.nrasKeys,
+        clock = publicAttestationCache.collateral.clock), log = log)
+    private val tls = TlsAttestationVerifier(log = log, collateralDisk = publicAttestationCache.collateral)
 
     /**
      * The one saved copy of every server's model list (iOS: `LiveCatalogStore.shared`,
@@ -422,6 +440,20 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         if (trimmed.isEmpty()) braveKeyPresence.delete() else braveKeyPresence.save(trimmed)
         setGroundingEnabled(trimmed.isNotEmpty())
     }.exceptionOrNull()?.message
+
+    /**
+     * The question a keyless reply offered web search for, re-asked once when a key Brave accepted arrives (issue #67).
+     * The offer card re-asks on its own; Settings › search calls [braveKeyAccepted] on Brave's VALID, and the chat
+     * re-asks when it is back on screen ([returnedToChat]). [setBraveKey] itself never re-asks: it also stores keys
+     * Brave rejected or could not check.
+     */
+    val searchRetry = SearchKeyRetry()
+    fun braveKeyAccepted(key: String) = searchRetry.keyAccepted(key)
+    /** The chat is on screen again (a settings page closed): the pending question goes to its own chat, if still open. */
+    fun returnedToChat() {
+        if (!searchRetry.armed) return
+        searchRetry.returnedToChat(currentKey = groundingKey()) { p -> openChats[p.threadID]?.retryPendingSearch(p) ?: false }
+    }
 
     /** Ranked thread hits, or null when the index cannot answer (the caller falls back to the in-memory filter). */
     suspend fun searchThreads(query: String): List<ChatSearchResult>? = search.search(query)
@@ -963,15 +995,20 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
      * still chosen that model, and making them choose it twice would be the
      * wrong reading of a question about data.
      */
-    fun startAndSelect(model: LocalModel) {
+    fun startAndSelect(model: LocalModel): Boolean {
+        // #68: a download that can't fit is refused before anything is selected or asked — the failure names itself on the
+        // row (LocalModelDownloader.spaceShortfall) and the sheet stays up, rather than closing onto a chat with nothing coming.
+        if (!localStorage.isInstalled(model) && !localDownloads.isDownloading(model.id) && localDownloads.spaceShortfall(model) != null)
+            return localDownloads.start(model)   // refuses again and records why on the row: false
         // the record that LANDED, by the id addProvider returns — never the one minted here (a fold keeps another id)
         val provider = _providers.value.firstOrNull { it.localModelID == model.id }
             ?: Provider.local(model).let { minted -> providerStore.addProvider(minted).let { id -> _providers.value.first { it.id == id } } }
         activate(provider.model, provider)
-        if (localStorage.isInstalled(model)) return
+        if (localStorage.isInstalled(model)) return true
         _pendingCellularDownload.value = CellularDownloadRequest.resolve(
             model, pathIsExpensive = network.isMobileData, pathIsConstrained = network.isConstrained,
         ) { m, net -> localDownloads.start(m, network = net) }
+        return true
     }
 
     /**
@@ -1019,7 +1056,11 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         removed?.let { credentials.removeSecrets(it) }
         // "delete provider" for near.ai clears the sealed-model ids (iOS ProviderStore.removeProvider, d2d70d45)
         if (removed?.isNearAI == true) session.sealedModels.clear()
+        // ...and its host's last passing records (iOS ProviderStore.removeProvider, 684ef588)
+        removed?.openAIBaseUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() }?.let { host -> scope.launch(Dispatchers.IO) { lastPassing.drop(host) } }
         _providers.value = _providers.value.filterNot { it.id == id }
+        // the last near.ai setup gone takes Intel's collateral and NVIDIA's key set off the disk (iOS ProviderStore, 815b503f)
+        removed?.let { publicAttestationCache.providerRemoved(it, _providers.value) }
         // ...and the server's saved lists, unless another setup still talks to it (LiveCatalogStore.forget had no caller,
         // so a list scoped by the key outlived both; the local audit, 2026-10-13)
         if (removed != null && _providers.value.none { it.presetMatchKey == removed.presetMatchKey }) catalogStore.forget(removed.endpoint)

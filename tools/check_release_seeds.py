@@ -35,7 +35,7 @@ It FAILS when any of these holds:
       (its move into TrustSeedSource would rewrite seven suites' sessions; open for 1.2.1, NoTestDoubleInMainTest's tripwire
       keeps main code from assigning it). A public setter would let any release writer in app hand the gate a scope.
 
-Strings are matched as whole dex string_data items (length byte, bytes, NUL), as check_release_themes.py matches its
+Strings are matched as whole dex string_data items (length byte, bytes, NUL), as check_release_themes.py (deleted with the hidden themes, 2026-12-09) matched its
 names, so "seed_presets" never matches inside a longer string. Exit 0 and "ok ..." on a clean build; exit 1 and every
 finding otherwise. Standard library and dexdump only.
 """

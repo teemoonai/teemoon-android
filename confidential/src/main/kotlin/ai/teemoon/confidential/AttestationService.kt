@@ -1,17 +1,20 @@
-// ports: teemoon/Confidential/AttestationService+Model.swift (iOS v1.2.0; sendgate 0.9.3 modelNameRule: a key with a missing or empty model_name gives no key; another model's name is still rejected at once)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.2: the list request carries x-no-aliasing: true, the SDK's cloud_api.rs; requests.json attestationListRequest)
-// ports: teemoon/Inference/HTTPClient.swift (iOS v1.2.0; 1.1.1 audit integ read item 4: data(for:limit:) is a client capability (LimitedHttp), never an identity check)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.0; 1.1.1 audit integ read item 1: candidateList: the list request is cancelled at its 15 s cap and with its caller (enqueue + cancel on cancellation))
-//        teemoon/Confidential/AttestationService.swift, +Reports.swift, Inference/HTTPClient.swift (iOS v1.2.0; iOS release/1.1.1 only; brought to 1.2.0 from Android 549e6415: the gateway leg asks include_tls_fingerprint=true on its own connection and captures that connection's leaf SPKI)
-// ports: teemoon/Confidential/AttestationService+Reports.swift, +Model.swift, +GPU.swift, AttestationService.swift (iOS v1.2.0; S37: advertised report_data per leg, the model leg's app_compose)
-//        teemoon/Confidential/AttestationService.swift (iOS v1.2.0; 1.1.1 audit A11: the list's body is capped while it streams; HTTPClient.swift's data(for:limit:) is getLimited)
-//        teemoon/Confidential/AttestationService.swift (iOS v1.2.0; C3a: fetchCandidateList, adoptCandidates; the list is asked only once the model leg yields a key)
-//        teemoon/Confidential/AttestationService.swift (iOS v1.2.0; fetch: three independent legs; only a blackout throws)
-//        teemoon/Confidential/AttestationService+Reports.swift (iOS v1.2.0)
-//        teemoon/Confidential/AttestationService+Model.swift (iOS v1.2.0; a 4xx is final)
-//        teemoon/Confidential/AttestationService+GPU.swift (iOS v1.2.0; status before decode; a 4xx is final)
-//        teemoon/Confidential/AttestationService+Routing.swift (iOS v1.2.0)
-//        teemoon/Inference/ConfidentialLanguageModel.swift (iOS v1.2.0; TEEContext only; sealedModels + noteSealedRequest (iOS v1.2.0))
+// ports: teemoon/Confidential/AttestationService.swift, ModelCandidates.swift, Inference/HTTPClient.swift (iOS v1.2.1; backlog #10 part 2: each leg's answers noted while a FetchLegLog is bound; the list's failure; the answering address by an EventListener inside the fetch only)
+// ports: teemoon/Confidential/AttestationService.swift (iOS v1.2.1; backlog #52: the enclave list is asked the moment the model key
+//        arrives, beside the gateway and GPU legs; its key rejection counts only if the record adopts the list)
+// ports: teemoon/Confidential/AttestationService+Model.swift (iOS v1.2.1; sendgate 0.9.3 modelNameRule: a key with a missing or empty model_name gives no key; another model's name is still rejected at once)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.2: the list request carries x-no-aliasing: true, the SDK's cloud_api.rs; requests.json attestationListRequest)
+// ports: teemoon/Inference/HTTPClient.swift (iOS v1.2.1; 1.1.1 audit integ read item 4: data(for:limit:) is a client capability (LimitedHttp), never an identity check)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.2.1; 1.1.1 audit integ read item 1: candidateList: the list request is cancelled at its 15 s cap and with its caller (enqueue + cancel on cancellation))
+//        teemoon/Confidential/AttestationService.swift, +Reports.swift, Inference/HTTPClient.swift (iOS v1.2.1; iOS release/1.1.1 only; brought to 1.2.0 from Android 549e6415: the gateway leg asks include_tls_fingerprint=true on its own connection and captures that connection's leaf SPKI)
+// ports: teemoon/Confidential/AttestationService+Reports.swift, +Model.swift, +GPU.swift, AttestationService.swift (iOS v1.2.1; S37: advertised report_data per leg, the model leg's app_compose)
+//        teemoon/Confidential/AttestationService.swift (iOS v1.2.1; 1.1.1 audit A11: the list's body is capped while it streams; HTTPClient.swift's data(for:limit:) is getLimited)
+//        teemoon/Confidential/AttestationService.swift (iOS v1.2.1; C3a: fetchCandidateList, adoptCandidates; the list is asked only once the model leg yields a key)
+//        teemoon/Confidential/AttestationService.swift (iOS v1.2.1; fetch: three independent legs; only a blackout throws)
+//        teemoon/Confidential/AttestationService+Reports.swift (iOS v1.2.1)
+//        teemoon/Confidential/AttestationService+Model.swift (iOS v1.2.1; a 4xx is final)
+//        teemoon/Confidential/AttestationService+GPU.swift (iOS v1.2.1; status before decode; a 4xx is final)
+//        teemoon/Confidential/AttestationService+Routing.swift (iOS v1.2.1)
+//        teemoon/Inference/ConfidentialLanguageModel.swift (iOS v1.2.1; TEEContext only; sealedModels + noteSealedRequest (iOS v1.2.1))
 //
 // Orchestrates the near.ai remote attestation report: wire envelopes, host
 // routing, the GPU node fetch, and the model Ed25519 race. The resulting data
@@ -77,7 +80,7 @@ enum class AttestationFetchFailure {
 
     companion object {
         fun of(status: Int): AttestationFetchFailure = if (status == 401 || status == 403) KEY_REJECTED else UNAVAILABLE
-        /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.2.0): only a request that carried a key can have it rejected; a keyless 401 is unavailable. */
+        /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.2.1): only a request that carried a key can have it rejected; a keyless 401 is unavailable. */
         fun of(status: Int, keyed: Boolean): AttestationFetchFailure = if (keyed) of(status) else UNAVAILABLE
         fun of(error: Throwable): AttestationFetchFailure = if (error is AttestationKeyRejected) KEY_REJECTED else UNAVAILABLE
     }
@@ -102,13 +105,14 @@ object AttestationService {
 
     /** The production client: plain GETs and capped GETs over one OkHttp client. */
     class OkHttpAttestation(private val client: () -> OkHttpClient) : suspend (String, Map<String, String>) -> Pair<Int, ByteArray>, LimitedHttp, CapturingHttp {
+        // LegConnectionTap.forCall() is null outside a recorded attestation fetch: the client is then the one it always was.
         override suspend fun invoke(url: String, headers: Map<String, String>): Pair<Int, ByteArray> =
-            callCancellable(client(), url, headers) { resp, _ -> resp.code to resp.body.bytes() }
+            callCancellable(LegConnectionTap.client(client(), LegConnectionTap.forCall()), url, headers) { resp, _ -> resp.code to resp.body.bytes() }
         override suspend fun getLimited(url: String, headers: Map<String, String>, limit: Int): Pair<Int, ByteArray> =
-            AttestationService.getLimited(client(), url, headers, limit)
+            AttestationService.getLimited(LegConnectionTap.client(client(), LegConnectionTap.forCall()), url, headers, limit)
 
         /**
-         * The gateway leg's own connection (iOS HTTPClient.dataCapturingPeer (iOS v1.2.0)): its own pool, so the connection is new
+         * The gateway leg's own connection (iOS HTTPClient.dataCapturingPeer (iOS v1.2.1)): its own pool, so the connection is new
          * and its certificate is the one that answered; CA and hostname validation stay on (nothing sets a trust manager or a
          * hostname verifier: the base client's are kept); a redirect is never followed, because the evidence belongs to the host
          * that answered. The host is the caller's (the gateway base URL, already an allowed destination): nothing here adds one.
@@ -116,7 +120,7 @@ object AttestationService {
          */
         override suspend fun getCapturingPeer(url: String, headers: Map<String, String>): Triple<Int, ByteArray, String?> {
             val capture = PeerSpkiCapture(); val pool = okhttp3.ConnectionPool()
-            val c = client().newBuilder().connectionPool(pool).followRedirects(false).followSslRedirects(false)
+            val c = LegConnectionTap.client(client(), LegConnectionTap.forCall()).newBuilder().connectionPool(pool).followRedirects(false).followSslRedirects(false)
                 .addNetworkInterceptor(capture.interceptor).build()
             try { return callCancellable(c, url, headers) { resp, _ -> Triple(resp.code, resp.body.bytes(), capture.spki) } }
             finally { pool.evictAll() }
@@ -155,7 +159,7 @@ object AttestationService {
         }
 
     /**
-     * One GET that ends WITH its coroutine (1.1.1 audit integ read, item 1; iOS ModelCandidates.candidateList (iOS v1.2.0): "the
+     * One GET that ends WITH its coroutine (1.1.1 audit integ read, item 1; iOS ModelCandidates.candidateList (iOS v1.2.1): "the
      * request is cancelled at the cap and when the caller is"). A blocking execute() inside withContext(IO) cannot be cancelled:
      * withTimeoutOrNull waited out OkHttp's own timeouts, so a stalled key-bearing request outlived the 15 s cap and a model
      * switch. enqueue + invokeOnCancellation { call.cancel() } closes the connection the moment the coroutine is cancelled; the
@@ -288,7 +292,7 @@ object AttestationService {
 
     /**
      * A string field of the attestation the model leg's quote came from, never a sibling's (iOS Ed25519Report.quoteLegString
-     * (iOS v1.2.0)); read untyped so an unexpected shape costs only this field, never the model leg.
+     * (iOS v1.2.1)); read untyped so an unexpected shape costs only this field, never the model leg.
      */
     fun quoteLegString(path: List<String>, data: ByteArray): String? {
         val root = runCatching { Json.parseToJsonElement(String(data, Charsets.UTF_8)).jsonObject }.getOrNull() ?: return null
@@ -319,15 +323,32 @@ object AttestationService {
     // Main-safe: the report decodes and the TDX chain checks between the fetches run on VerifyWork (its scope, as
     // coroutineScope gave, for the legs' async)
     ): AttestationRecord = withContext(VerifyWork.dispatcher) {
-        val gpuTask = gpuNodeUrl?.let { url -> async { fetchGpuData(url, apiKey, model, http, directBase, log) } }
-        val modelAttTask = if (model.isEmpty()) null else async { fetchModelAttestation(baseUrl, model, apiKey, http, directBase, log) }
+        // Each leg's answers are noted only while a FetchLegLog is bound; otherwise `wrap` returns `http` itself.
+        val legLog = FetchLegLog.current()
+        val gpuHttp = LegRecordingHttp.wrap(http, VerifyLeg.GpuNode); val modelHttp = LegRecordingHttp.wrap(http, VerifyLeg.Model)
+        val gatewayLegHttp = LegRecordingHttp.wrap(http, VerifyLeg.Gateway); val listHttp = LegRecordingHttp.wrap(http, VerifyLeg.EnclaveList)
+        val gpuTask = gpuNodeUrl?.let { url -> async { fetchGpuData(url, apiKey, model, gpuHttp, directBase, log) } }
+        val modelAttTask = if (model.isEmpty()) null else async { fetchModelAttestation(baseUrl, model, apiKey, modelHttp, directBase, log) }
 
         // 1.1.2: a 401/403 from the gateway or the list, asked WITH a key, is near.ai rejecting the key (AttestationFetchFailure). A keyless
         // 401 is a missing key and keeps today's path (AttestationLegIndependenceTest.gateway401DoesNotDiscardTheModelKey).
         var rejectedStatus: Int? = null
         val rejected: (Int) -> Unit = { if (AttestationFetchFailure.of(it, keyed = apiKey.isNotEmpty()) == AttestationFetchFailure.KEY_REJECTED && rejectedStatus == null) rejectedStatus = it }
         // The gateway leg rides its own capturing connection (C1), by capability. A seam with no connection captures no peer (null).
-        val capturing: AttestationHttpCapturing = gatewayHttp ?: (http as? CapturingHttp)?.let { c -> { u, h -> c.getCapturingPeer(u, h) } } ?: http.uncaptured()
+        val capturing: AttestationHttpCapturing = gatewayHttp?.let { LegRecordingHttp.wrapCapturing(it, VerifyLeg.Gateway) }
+            ?: (gatewayLegHttp as? CapturingHttp)?.let { c -> { u, h -> c.getCapturingPeer(u, h) } } ?: gatewayLegHttp.uncaptured()
+        // The list is asked the moment a key arrives, beside the gateway and GPU legs (backlog #52: it waited for all three, ~0.4-0.8 s
+        // on the path to "allowed"). Its rejection counts only if the record adopts it below, so a list asked for a key the record
+        // drops changes nothing. Written by the list task alone and read after its await. It rides listHttp, so a bound FetchLegLog
+        // records it like every other leg (backlog #10 part 2; the async inherits the log from this scope).
+        var listRejectedStatus: Int? = null
+        val listTask = modelAttTask?.let { task -> async {
+            task.await() ?: return@async null
+            candidateList(baseUrl, model, apiKey, listHttp, onRejected = { if (listRejectedStatus == null) listRejectedStatus = it })
+        } }
+        // A list nobody adopts is cancelled (iOS `defer { listTask?.cancel() }`): no key-bearing request outlives the fetch, and the
+        // scope does not wait on it.
+        try {
         val gateway = fetchGatewayLeg(baseUrl, apiKey, capturing, log, onRejected = rejected)
         val gpu = gpuTask?.await()
         // Do not block the record on the model leg's full retry budget: what
@@ -350,7 +371,11 @@ object AttestationService {
         var candidatesAsked = false
         if (model.isNotEmpty() && key != null) {
             candidatesAsked = true
-            candidateList(baseUrl, model, apiKey, http, onRejected = rejected)?.let { (body, nonce) -> candidates = adoptCandidates(body, nonce, key) }
+            // A cancelled model leg (its 15 s cap) gives no key, so the list awaited here belongs to the key in hand.
+            val listed = listTask?.await()
+            listRejectedStatus?.let(rejected)
+            listed?.let { (body, nonce) -> candidates = adoptCandidates(body, nonce, key) }
+            legLog?.settleListFailure(listLoaded = candidates != null)
         }
         val quoteVerification = gw?.intelQuote?.takeIf { it.isNotEmpty() }?.let { runCatching { TdxQuoteVerifier.verify(it) }.getOrNull() }
         AttestationRecord(
@@ -375,13 +400,16 @@ object AttestationService {
             modelCandidates = candidates, modelCandidatesListFailed = candidatesAsked && candidates == null,
             keyRejected = rejectedStatus != null,
             // C1/C2: the gateway's TLS key beside the key of the connection that answered, and its own boot log
-            gatewayTLS = gateway?.let { GatewayTLSEvidence(gw?.tlsCertFingerprint, it.peerSPKI) }, gatewayBootLog = gateway?.leg?.let(GatewayBootLog::check))
+            gatewayTLS = gateway?.let { GatewayTLSEvidence(gw?.tlsCertFingerprint, it.peerSPKI) }, gatewayBootLog = gateway?.leg?.let(GatewayBootLog::check),
+            // display only (docs/REVERIFY.md): no check or gate reads it
+            fetchValues = legLog?.snapshot)
+        } finally { listTask?.cancel() }
     }
 
     /**
      * The list within [timeoutMs]; the request is cancelled at the cap and when the caller is (a model switch), so no
      * key-bearing request outlives the fetch that asked for it (1.1.1 audit integ read, item 1; iOS
-     * ModelCandidates.candidateList (iOS v1.2.0)).
+     * ModelCandidates.candidateList (iOS v1.2.1)).
      */
     suspend fun candidateList(baseUrl: String, model: String, apiKey: String, http: AttestationHttp, timeoutMs: Long = 15_000): Pair<ByteArray, String>? =
         candidateList(baseUrl, model, apiKey, http, onRejected = {}, timeoutMs = timeoutMs)
@@ -412,7 +440,10 @@ object AttestationService {
             if (status >= 500) continue
             if (status >= 400) { if (AttestationFetchFailure.of(status) == AttestationFetchFailure.KEY_REJECTED) onRejected(status); return null }
             val list = ModelCandidates.list(body)
-            if (list.isEmpty() || list.size > MAX_LISTED_ENCLAVES) return null
+            if (list.isEmpty() || list.size > MAX_LISTED_ENCLAVES) {
+                FetchLegLog.current()?.note(if (list.isEmpty()) ListFailure.EMPTY else ListFailure.OVER8)
+                return null
+            }
             return body to nonce
         }
         return null

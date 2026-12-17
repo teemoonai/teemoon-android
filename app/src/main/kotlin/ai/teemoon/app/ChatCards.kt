@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.2.0), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.0; the card),
-//        teemoon/Views/Chat/ConversationView.swift (iOS v1.2.0; the developer-mode 'title request', folded into the turn's card as a row: pm 2026-11-30)
-//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.2.0), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.2.0),
-//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.2.0; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.0),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.0; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.2.0; chipState)
+// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.2.1), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.1; the card),
+//        teemoon/Views/Chat/ConversationView.swift (iOS v1.2.1; the developer-mode 'title request', folded into the turn's card as a row: pm 2026-11-30)
+//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.2.1), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.2.1),
+//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.2.1; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.1),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.2.1; chipState)
 //
 // The cards and chips that sit in the transcript. Every string they show is
 // either a value's own copy (LlmError.userMessage, the console recovery) or a
@@ -206,7 +206,7 @@ sealed interface ActivityState {
     data class WaitingForProvider(val providerName: String) : ActivityState
     /** An on-device engine loading for this turn: the load line's own words (EngineLoadLine), in place of thinking. */
     data class LoadingModel(val line: String) : ActivityState
-    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.2.0)). */
+    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.2.1)). */
     data object WaitingForVerification : ActivityState
 
     companion object {
@@ -227,7 +227,7 @@ sealed interface ActivityState {
 }
 
 /**
- * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.2.0)). Nothing has been sent while
+ * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.2.1)). Nothing has been sent while
  * the gate waits, so it never reads thinking then (TLA+ ThinkingOnlyAfterSend). [ActivityState.of] draws it.
  */
 enum class PendingReplyPhase {
@@ -411,106 +411,103 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
     tag: String = "chat.debugCard",
     /** The chat's title request (iOS `titleRequestCard`), drawn as one collapsed row at the card's foot; never the turn's data. */
     titleRequest: LastRequestDebugInfo? = null) {
-    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
-    OnOwnSurface {
     val light = LocalLightStyle.current != null
     DebugPanel(modifier.testTag(tag)) {
-        Column {
-            // The header both apps agreed (pm 2026-11-13, after the maintainer's Pixel: a long near.ai id broke "HTTP 200" into
-            // "HTT / P / 200" and stood "E2EE" one letter a line), in iOS's three layouts (RequestHeaderLayout): the
-            // provider and the status tokens keep their own width and one line; the model id is cut in the middle. The full
-            // id is in the body and the copied text.
-            val tokenStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = if (light) TeemoonColors.secondaryLabel else TeemoonColors.secondaryLabel)
-            // light: the provider in the label ink, SemiBold — the card's title
-            val providerStyle = if (light) MaterialTheme.typography.labelMedium.copy(color = TeemoonColors.label, fontWeight = FontWeight.SemiBold)
-                else MaterialTheme.typography.labelMedium.copy(color = TeemoonColors.secondaryLabel)
-            val copyStyle = MaterialTheme.typography.labelSmall.copy(color = TeemoonColors.tint)
-            val model = if (info.modelID.isNotEmpty() && info.url != null) ModelCatalog.displayName(info.modelID) else null
-            val status = if (info.url == null) "on-device" else "HTTP 200"
-            @Composable fun token(name: String, text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) =
-                Text(text, style = style, maxLines = 1, softWrap = false, modifier = modifier,
-                    onTextLayout = { r -> onHeaderToken?.invoke(name, r.lineCount, r.hasVisualOverflow) })
-            @Composable fun statusGroup() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                token("status", status, tokenStyle)
-                if (info.isE2EEActive) token("e2ee", "E2EE", tokenStyle.copy(color = TeemoonColors.verified), Modifier.testTag("chat.debugCard.e2ee"))
-                token("copy", "  copy", copyStyle, Modifier.clickable { onCopy(RequestDebugText.debugText(info)) })
-            }
-            @Composable fun modelId(modifier: Modifier) = model?.let { m -> Text(m, style = tokenStyle, maxLines = 1, softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis, modifier = modifier,
-                onTextLayout = { r -> onHeaderToken?.invoke("model", r.lineCount, false) }) }
-            BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                val measurer = rememberTextMeasurer()
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val gap = with(density) { 6.dp.roundToPx() }
-                fun w(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
-                val statusWidth = w(status, tokenStyle) + (if (info.isE2EEActive) w("E2EE", tokenStyle) + gap else 0) + gap + w("  copy", copyStyle)
-                val layout = RequestHeaderLayout.choose(available = constraints.maxWidth, provider = w("🔧 ${info.providerName}", providerStyle),
-                    status = statusWidth, gap = gap, idMin = if (model == null) -gap else with(density) { RequestHeaderLayout.ID_MIN.roundToPx() })
-                onHeaderLayout?.invoke(layout)
-                when (layout) {
-                    RequestHeaderLayout.ONE_LINE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        token("provider", "🔧 ${info.providerName}", providerStyle); modelId(Modifier.weight(1f)); statusGroup()
-                    }
-                    RequestHeaderLayout.TWO_LINES -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { token("provider", "🔧 ${info.providerName}", providerStyle); Spacer(Modifier.weight(1f).widthIn(min = 6.dp)); statusGroup() }
-                        modelId(Modifier)
-                    }
-                    // the provider alone may be too wide here: it is cut at its end, the status never
-                    RequestHeaderLayout.THREE_LINES -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("🔧 ${info.providerName}", style = providerStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            onTextLayout = { r -> onHeaderToken?.invoke("provider", r.lineCount, false) })
-                        statusGroup(); modelId(Modifier)
-                    }
-                }
-            }
-            info.url?.let { InlineRow("url", it) }
-            info.cardTimingLine?.let { timing ->
-                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                // Timing chain, then effort and cache (the maintainer, card-one-line; iOS). It WRAPS to a second line
-                // rather than truncating; only when two lines are not enough does it scale down, floored at 0.75 of its
-                // size, as iOS's `.lineLimit(2)` with `.minimumScaleFactor(0.75)`. (Before: one line that scaled to fit —
-                // a long chain was once clipped, near.ai's "… · 11282tok · " losing its tok/s, user-reported 2026-09-23.)
-                val statsStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = if (light) TeemoonColors.label.copy(alpha = 0.78f) else TeemoonColors.secondaryLabel)
-                // On-device turns lead with the speed line (decode · prefill · backend), the timings under it — no divider
-                // between: one measurement in two rows, at ONE size, so the rows never render at two sizes.
-                val lines = listOfNotNull(info.localStatsLine?.let { it to 1 }, timing to 2)
-                BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    val measurer = rememberTextMeasurer()
-                    val maxPx = constraints.maxWidth
-                    val size = remember(lines, maxPx) {
-                        var sp = statsStyle.fontSize.value
-                        val floor = sp * 0.75f
-                        while (sp > floor && lines.any { (line, max) -> measurer.measure(line, statsStyle.copy(fontSize = sp.sp), maxLines = max, constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxPx)).hasVisualOverflow }) sp -= 0.25f
-                        sp.coerceAtLeast(floor).sp
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        lines.forEachIndexed { n, (line, max) ->
-                            BasicText(line, style = statsStyle.copy(fontSize = size), maxLines = max, softWrap = max > 1,
-                                modifier = if (n == 0 && info.localStatsLine != null) Modifier.testTag("chat.debug.localStats") else Modifier.testTag("chat.debugCard.timing"))
-                        }
-                    }
-                }
-            }
-            info.promptBudget?.takeIf { it.looksTruncated }?.let { budget ->
-                HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text("⚠ context truncated", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
-                    Text("server evaluated ${budget.evaluated} of ~${budget.sentEstimate} input tokens — it dropped the front of the prompt (system prompt and question first). raise its context window; ollama: OLLAMA_CONTEXT_LENGTH",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
-                }
-            }
-            info.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers ->
-                CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" })
-            }
-            info.requestBodyJson?.let(ai.teemoon.app.imaging.ImageBodyText::summarize)?.let { if (info.isE2EEActive) EncryptedBodyRow(it, info.sealedBodyJson) else CollapsibleRow("request body", it) }
-            info.toolCalls.forEach { tc ->
-                ToolCallRow("tool: ${ToolCallDebugFormat.toolCallSignature(tc.name, tc.arguments, tc.result)}", ToolCallDebugFormat.toolCallSubtitle(tc.name, tc.arguments), ToolCallDebugFormat.sourcesJSONString(tc.result), tc.displayResult)
-            }
-            info.responseBody?.takeIf { it.isNotEmpty() }?.let { CollapsibleRow("response", it) }
-            titleRequest?.let { TitleRequestRow(it) }
+    Column {
+        // The header both apps agreed (pm 2026-11-13, after the maintainer's Pixel: a long near.ai id broke "HTTP 200" into
+        // "HTT / P / 200" and stood "E2EE" one letter a line), in iOS's three layouts (RequestHeaderLayout): the
+        // provider and the status tokens keep their own width and one line; the model id is cut in the middle. The full
+        // id is in the body and the copied text.
+        val tokenStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = if (light) TeemoonColors.secondaryLabel else TeemoonColors.secondaryLabel)
+        // light: the provider in the label ink, SemiBold — the card's title
+        val providerStyle = if (light) MaterialTheme.typography.labelMedium.copy(color = TeemoonColors.label, fontWeight = FontWeight.SemiBold)
+            else MaterialTheme.typography.labelMedium.copy(color = TeemoonColors.secondaryLabel)
+        val copyStyle = MaterialTheme.typography.labelSmall.copy(color = TeemoonColors.tint)
+        val model = if (info.modelID.isNotEmpty() && info.url != null) ModelCatalog.displayName(info.modelID) else null
+        val status = if (info.url == null) "on-device" else "HTTP 200"
+        @Composable fun token(name: String, text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) =
+            Text(text, style = style, maxLines = 1, softWrap = false, modifier = modifier,
+                onTextLayout = { r -> onHeaderToken?.invoke(name, r.lineCount, r.hasVisualOverflow) })
+        @Composable fun statusGroup() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            token("status", status, tokenStyle)
+            if (info.isE2EEActive) token("e2ee", "E2EE", tokenStyle.copy(color = TeemoonColors.verified), Modifier.testTag("chat.debugCard.e2ee"))
+            token("copy", "  copy", copyStyle, Modifier.clickable { onCopy(RequestDebugText.debugText(info)) })
         }
+        @Composable fun modelId(modifier: Modifier) = model?.let { m -> Text(m, style = tokenStyle, maxLines = 1, softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis, modifier = modifier,
+            onTextLayout = { r -> onHeaderToken?.invoke("model", r.lineCount, false) }) }
+        BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            val measurer = rememberTextMeasurer()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val gap = with(density) { 6.dp.roundToPx() }
+            fun w(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+            val statusWidth = w(status, tokenStyle) + (if (info.isE2EEActive) w("E2EE", tokenStyle) + gap else 0) + gap + w("  copy", copyStyle)
+            val layout = RequestHeaderLayout.choose(available = constraints.maxWidth, provider = w("🔧 ${info.providerName}", providerStyle),
+                status = statusWidth, gap = gap, idMin = if (model == null) -gap else with(density) { RequestHeaderLayout.ID_MIN.roundToPx() })
+            onHeaderLayout?.invoke(layout)
+            when (layout) {
+                RequestHeaderLayout.ONE_LINE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    token("provider", "🔧 ${info.providerName}", providerStyle); modelId(Modifier.weight(1f)); statusGroup()
+                }
+                RequestHeaderLayout.TWO_LINES -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { token("provider", "🔧 ${info.providerName}", providerStyle); Spacer(Modifier.weight(1f).widthIn(min = 6.dp)); statusGroup() }
+                    modelId(Modifier)
+                }
+                // the provider alone may be too wide here: it is cut at its end, the status never
+                RequestHeaderLayout.THREE_LINES -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("🔧 ${info.providerName}", style = providerStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        onTextLayout = { r -> onHeaderToken?.invoke("provider", r.lineCount, false) })
+                    statusGroup(); modelId(Modifier)
+                }
+            }
+        }
+        info.url?.let { InlineRow("url", it) }
+        info.cardTimingLine?.let { timing ->
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+            // Timing chain, then effort and cache (the maintainer, card-one-line; iOS). It WRAPS to a second line
+            // rather than truncating; only when two lines are not enough does it scale down, floored at 0.75 of its
+            // size, as iOS's `.lineLimit(2)` with `.minimumScaleFactor(0.75)`. (Before: one line that scaled to fit —
+            // a long chain was once clipped, near.ai's "… · 11282tok · " losing its tok/s, user-reported 2026-09-23.)
+            val statsStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = mono, color = if (light) TeemoonColors.label.copy(alpha = 0.78f) else TeemoonColors.secondaryLabel)
+            // On-device turns lead with the speed line (decode · prefill · backend), the timings under it — no divider
+            // between: one measurement in two rows, at ONE size, so the rows never render at two sizes.
+            val lines = listOfNotNull(info.localStatsLine?.let { it to 1 }, timing to 2)
+            BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                val measurer = rememberTextMeasurer()
+                val maxPx = constraints.maxWidth
+                val size = remember(lines, maxPx) {
+                    var sp = statsStyle.fontSize.value
+                    val floor = sp * 0.75f
+                    while (sp > floor && lines.any { (line, max) -> measurer.measure(line, statsStyle.copy(fontSize = sp.sp), maxLines = max, constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxPx)).hasVisualOverflow }) sp -= 0.25f
+                    sp.coerceAtLeast(floor).sp
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    lines.forEachIndexed { n, (line, max) ->
+                        BasicText(line, style = statsStyle.copy(fontSize = size), maxLines = max, softWrap = max > 1,
+                            modifier = if (n == 0 && info.localStatsLine != null) Modifier.testTag("chat.debug.localStats") else Modifier.testTag("chat.debugCard.timing"))
+                    }
+                }
+            }
+        }
+        info.promptBudget?.takeIf { it.looksTruncated }?.let { budget ->
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("⚠ context truncated", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
+                Text("server evaluated ${budget.evaluated} of ~${budget.sentEstimate} input tokens — it dropped the front of the prompt (system prompt and question first). raise its context window; ollama: OLLAMA_CONTEXT_LENGTH",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
+            }
+        }
+        info.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers ->
+            CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" })
+        }
+        info.requestBodyJson?.let(ai.teemoon.app.imaging.ImageBodyText::summarize)?.let { if (info.isE2EEActive) EncryptedBodyRow(it, info.sealedBodyJson) else CollapsibleRow("request body", it) }
+        info.toolCalls.forEach { tc ->
+            ToolCallRow("tool: ${ToolCallDebugFormat.toolCallSignature(tc.name, tc.arguments, tc.result)}", ToolCallDebugFormat.toolCallSubtitle(tc.name, tc.arguments), ToolCallDebugFormat.sourcesJSONString(tc.result), tc.displayResult)
+        }
+        info.responseBody?.takeIf { it.isNotEmpty() }?.let { CollapsibleRow("response", it) }
+        titleRequest?.let { TitleRequestRow(it) }
     }
-}
+    }
 }
 
 /**
@@ -578,35 +575,32 @@ fun ErrorCard(error: LlmError, consoleRecovery: Pair<String, String>?, onDisable
  */
 @Composable
 fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifier = Modifier) {
-    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
-    OnOwnSurface {
     val motion = Motion
     // rememberInfiniteTransition, the idiomatic form (the warm dot uses it too). Under the Compose test rule an
     // infinite animation runs only while the test drives the clock by hand from BEFORE it starts (the rule's
     // InfiniteAnimationPolicy cancels it under autoAdvance) — theActivityChipTicksAndBreathes does exactly that.
     val breath = rememberInfiniteTransition(label = "chip-breath")
     val alpha by breath.animateFloat(initialValue = 1f, targetValue = 0.4f, label = "chip-alpha",
-        animationSpec = Motion.breath())
+    animationSpec = Motion.breath())
     // GenerationActivityChipView: `sparkles` while thinking, `brain` while thinking harder, `hourglass` while waiting, `globe`
     // for the search, on the `.fill` capsule.
     val fg = TeemoonColors.secondaryLabel
     TranscriptChip(activityLabel(state, elapsedSeconds), foreground = fg, background = TeemoonColors.fill, modifier = modifier.graphicsLayer { this.alpha = alpha }.testTag("chat.activityChip")) {
-        // a new phase's glyph replaces the old one by fading through, not a cut (motion-pass item 6); the label beside
-        // it ticks as it always has
-        androidx.compose.animation.AnimatedContent(state, contentKey = { it::class }, label = "chip-glyph", transitionSpec = {
-            androidx.compose.animation.fadeIn(motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.axisFadeOut())
-        }) { shown -> when (shown) {
-            ActivityState.Thinking -> SparklesGlyph(fg)
-            ActivityState.ThinkingHarder -> BrainGlyph(fg, 12.dp)
-            is ActivityState.WaitingForProvider -> HourglassGlyph(fg)
-            // GenerationActivityChipView: `cpu` while a model loads
-            is ActivityState.LoadingModel -> CpuGlyph(fg, 12.dp)
-            // iOS `lock.shield`: the checks, not the model
-            ActivityState.WaitingForVerification -> LockGlyph(open = false, tint = fg, sizeDp = 12.dp)
-            else -> GlobeGlyph(fg)
-        } }
+    // a new phase's glyph replaces the old one by fading through, not a cut (motion-pass item 6); the label beside
+    // it ticks as it always has
+    androidx.compose.animation.AnimatedContent(state, contentKey = { it::class }, label = "chip-glyph", transitionSpec = {
+        androidx.compose.animation.fadeIn(motion.axisFadeIn()) togetherWith androidx.compose.animation.fadeOut(motion.axisFadeOut())
+    }) { shown -> when (shown) {
+        ActivityState.Thinking -> SparklesGlyph(fg)
+        ActivityState.ThinkingHarder -> BrainGlyph(fg, 12.dp)
+        is ActivityState.WaitingForProvider -> HourglassGlyph(fg)
+        // GenerationActivityChipView: `cpu` while a model loads
+        is ActivityState.LoadingModel -> CpuGlyph(fg, 12.dp)
+        // iOS `lock.shield`: the checks, not the model
+        ActivityState.WaitingForVerification -> LockGlyph(open = false, tint = fg, sizeDp = 12.dp)
+        else -> GlobeGlyph(fg)
+    } }
     }
-}
 }
 
 /**
@@ -621,15 +615,12 @@ fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifi
  */
 @Composable
 fun SourcesChip(sources: List<GroundingSource>, modifier: Modifier = Modifier) {
-    // a surface of its own: inside a poster panel it takes the screen's palette back (OnOwnSurface)
-    OnOwnSurface {
     val present = LocalSourcesPresenter.current
     // The QUIET chip (1.2.0, pm 2026-11-29): the activity chips' style in both modes — the fill, the secondary ink for the
     // words, the ink for the globe — one capsule, no stack. It was iOS's SourceStackChipView: white on blue at 75% (3.72:1
     // in light) with peeks at 45% and 25% in dark; a count of sources is information, not an action or a link.
     TranscriptChip(sourcesChipLabel(sources.size), foreground = SourcesChipColours.text(TeemoonColors.palette), background = SourcesChipColours.fill(TeemoonColors.palette),
-        onClick = { present(sources) }, modifier = modifier.testTag("chat.sourcesChip")) { GlobeGlyph(SourcesChipColours.glyph(TeemoonColors.palette)) }
-}
+    onClick = { present(sources) }, modifier = modifier.testTag("chat.sourcesChip")) { GlobeGlyph(SourcesChipColours.glyph(TeemoonColors.palette)) }
 }
 
 /** The sources chip's colours: the activity chip's quiet style (TranscriptChip on the fill), the glyph in ink. */

@@ -1,6 +1,6 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.2.0; the suites not already in ProviderTest/ProviderHealingTest/
+// ports: teemoonTests/ProviderTests.swift (iOS v1.2.1; the suites not already in ProviderTest/ProviderHealingTest/
 //        NearAIModelCatalogTest: sameEndpoint, openAIBaseURL, isValid, console recovery, codable, equatable, deprecation),
-//        teemoonTests/teemoonTests.swift (iOS v1.2.0; the two endpoint-scheme tests; splitEndpoint is EndpointScheme.split)
+//        teemoonTests/teemoonTests.swift (iOS v1.2.1; the two endpoint-scheme tests; splitEndpoint is EndpointScheme.split)
 package ai.teemoon.providers
 
 import kotlinx.serialization.json.Json

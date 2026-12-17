@@ -1,4 +1,4 @@
-// ports: teemoonTests/GatewayPinTests.swift (iOS v1.2.0; aRequestWithNoTEEContextUsesTheChatSession,
+// ports: teemoonTests/GatewayPinTests.swift (iOS v1.2.1; aRequestWithNoTEEContextUsesTheChatSession,
 //        aRefusedPinBecomesTheNothingWasSentError) — the transport's half, over OkHttp
 package ai.teemoon.inference
 

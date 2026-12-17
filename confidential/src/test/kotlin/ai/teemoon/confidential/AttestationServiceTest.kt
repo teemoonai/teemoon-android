@@ -1,6 +1,6 @@
-// ports: teemoonTests/GPUNodeRoutingTests.swift (iOS v1.2.0; 9), teemoonTests/DirectHostDerivationTests.swift (iOS v1.2.0; 3),
-//        teemoonTests/HTTPSeamTests.swift (iOS v1.2.0; "Attestation fetch is offline-testable"; the Brave and provider-key suites are :inference/:providers),
-//        teemoonTests/GuestOSProvenanceTests.swift (iOS v1.2.0; the three os_image_hash wire-shape tests)
+// ports: teemoonTests/GPUNodeRoutingTests.swift (iOS v1.2.1; 9), teemoonTests/DirectHostDerivationTests.swift (iOS v1.2.1; 3),
+//        teemoonTests/HTTPSeamTests.swift (iOS v1.2.1; "Attestation fetch is offline-testable"; the Brave and provider-key suites are :inference/:providers),
+//        teemoonTests/GuestOSProvenanceTests.swift (iOS v1.2.1; the three os_image_hash wire-shape tests)
 //        + android-only fetch-path tests over the http seam (ProductLiveEndpointTests / E2EELiveSmokeTests are live-only)
 package ai.teemoon.confidential
 

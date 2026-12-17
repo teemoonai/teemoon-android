@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the LMStudioAdapter suite)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1; the LMStudioAdapter suite)
 package ai.teemoon.providers
 
 import kotlinx.serialization.json.Json

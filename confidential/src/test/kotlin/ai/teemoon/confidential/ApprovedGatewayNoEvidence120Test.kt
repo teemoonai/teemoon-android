@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/GatewayTLS.swift (GatewayNoEvidence) (iOS v1.2.0; iOS release/1.1.1; in 1.2.0 per iOS's 1.2.0 spec)
+// ports: teemoon/Confidential/GatewayTLS.swift (GatewayNoEvidence) (iOS v1.2.1; iOS release/1.1.1; in 1.2.0 per iOS's 1.2.0 spec)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

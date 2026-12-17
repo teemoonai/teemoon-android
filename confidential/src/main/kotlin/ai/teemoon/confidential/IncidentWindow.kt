@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.2.0; window, bound: moved here from :chat so the incident warning, which lives in
+// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.2.1; window, bound: moved here from :chat so the incident warning, which lives in
 //        :confidential like iOS's IncidentWarning, reads the same widened window as the exposure filter; one rule, one place)
 package ai.teemoon.confidential
 

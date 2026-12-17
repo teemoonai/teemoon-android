@@ -46,6 +46,22 @@ class TranscriptEndGrowthTest {
         assertEquals(0, TranscriptEndGrowth.scrollBy(atEnd.copy(overflow = above), atEnd.copy(size = 1020, overflow = above + 120), free = true, density = px))
     }
 
+    // backlog #59 (iOS, the maintainer 2026-12-13): developer mode off after the turn. The card leaves the row; the list clamps to its own
+    // end, 16 dp of item gap past the row (42 px at 2.625), and the reader at the end is put back on the row's bottom.
+    @Test fun aRowThatShrinksUnderAReaderAtTheEndIsPutBackOnItsBottom() =
+        assertEquals(-42, TranscriptEndGrowth.scrollBy(atEnd, atEnd.copy(size = 600, overflow = -42), free = true, density = px, trailing = 42))
+
+    @Test fun aShrinkNeverScrollsBackPastWhatTheListHoldsAfterTheRow() =
+        assertEquals(-42, TranscriptEndGrowth.scrollBy(atEnd, atEnd.copy(size = 600, overflow = -300), free = true, density = px, trailing = 42))
+
+    @Test fun aShrinkInTheAnchorBandIsTheReservesNotThisRule() =
+        assertEquals(0, TranscriptEndGrowth.scrollBy(atEnd.copy(overflow = -400), atEnd.copy(size = 600, overflow = -700), free = true, density = px, trailing = 742))
+
+    @Test fun aShrinkUnderAReaderScrolledUpOrANotFreeFollowMovesNothing() {
+        assertEquals(0, TranscriptEndGrowth.scrollBy(atEnd.copy(overflow = 400), atEnd.copy(size = 600, overflow = -42), free = true, density = px, trailing = 42))
+        assertEquals(0, TranscriptEndGrowth.scrollBy(atEnd, atEnd.copy(size = 600, overflow = -42), free = false, density = px, trailing = 42))
+    }
+
     @Test fun theBandIsTheFollowsInterruptionThreshold() =
         assertEquals(TranscriptFollow.INTERRUPTION_THRESHOLD * px, TranscriptEndGrowth.atEndPx(px), 1e-9)
 }

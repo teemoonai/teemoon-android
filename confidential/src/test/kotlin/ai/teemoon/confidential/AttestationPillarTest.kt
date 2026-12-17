@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationPillarTests.swift (iOS v1.2.0)
+// ports: teemoonTests/AttestationPillarTests.swift (iOS v1.2.1)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -120,7 +120,7 @@ class AttestationPillarTest {
         assertFalse(pillar(s, "hardware")!!.summaryLine.contains("confirmed"))
     }
 
-    /** iOS AppStateTests.theGPURowSaysCheckingUntilNVIDIAAnswers (341a62a3; A2 (iOS v1.2.0)): checking until NVIDIA answers, then NVIDIA's result. */
+    /** iOS AppStateTests.theGPURowSaysCheckingUntilNVIDIAAnswers (341a62a3; A2 (iOS v1.2.1)): checking until NVIDIA answers, then NVIDIA's result. */
     @Test fun theGPURowSaysCheckingUntilNVIDIAAnswers() {
         val record = AttestationRecord.preview.copy(nvidiaPayload = "{}")
         assertEquals("Checking GPU evidence with NVIDIA…", summary(record, state = AttestationState.VERIFYING).gpuRowDetail)

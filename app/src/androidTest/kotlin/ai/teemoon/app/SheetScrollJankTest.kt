@@ -16,11 +16,11 @@ package ai.teemoon.app
 // Phone-safe as ThemeGridScrollJankTest: the e2e app only, a fresh store on the fake local endpoint, every input after a
 // check that the e2e app is in front and the sheet is open, no system back or home. Nothing leaves the device: the
 // fireworks setup carries a stand-in key, and its list comes from the catalogue store's test seam (LiveCatalogStore.list),
-// never api.fireworks.ai. The one setting touched is JumpCharacterJankTest's: device_suite runs the class under
+// never api.fireworks.ai. The one setting touched is JumpCharacterJankTest's: device.sh runs the class under
 // --no-window-animation, at which a fling ends in one frame, so the animator scale is 1 (the phone's own) while the flings
-// run and put back as found after, pass or fail; device_suite's phone_settings ends the job at 1/1/1 and checks it.
+// run and put back as found after, pass or fail; device.sh's phone_settings ends the job at 1/1/1 and checks it.
 //
-//   tools/device_suite.sh --release SheetScrollJankTest   (APP_ID=ai.teemoon.e2e GRADLE_EXTRA=-Pteemoon.e2eId=true)
+//   tools/device.sh --release SheetScrollJankTest   (APP_ID=ai.teemoon.e2e GRADLE_EXTRA=-Pteemoon.e2eId=true)
 
 import android.content.Intent
 import android.util.Log

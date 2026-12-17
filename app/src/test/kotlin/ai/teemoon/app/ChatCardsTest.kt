@@ -1,5 +1,5 @@
-// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.0; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
-//        teemoonTests/TurnPhasesTests.swift (iOS v1.2.0; theCardsTimingRowEndsWithEffortAndCache),
+// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.1; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
+//        teemoonTests/TurnPhasesTests.swift (iOS v1.2.1; theCardsTimingRowEndsWithEffortAndCache),
 //        plus Kotlin-self pins for consoleAction, webSearchChipState, the activity label and the path crumb (no Swift tests exist)
 package ai.teemoon.app
 

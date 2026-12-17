@@ -1,8 +1,8 @@
-// ports: teemoonTests/NRASServiceTests.swift (iOS v1.2.0) — all fourteen, over the kit's nras class (the recorded
+// ports: teemoonTests/NRASServiceTests.swift (iOS v1.2.1) — all fourteen, over the kit's nras class (the recorded
 //        near.ai nvidia_payload, its request nonce, NVIDIA's actual response, the JWKS of that moment, the instant
 //        every case runs at, and the outcome production answered per case). The seven token negatives mint their
 //        own ES384 key, as iOS does. nras.json re-emitted at iOS (the counts are those of
-//        teemoonTests/ConformanceVectorsAttestation.swift (iOS v1.2.0): a lost nonce asks with the fault line, a
+//        teemoonTests/ConformanceVectorsAttestation.swift (iOS v1.2.1): a lost nonce asks with the fault line, a
 //        malformed NRAS response fails).
 package ai.teemoon.confidential
 

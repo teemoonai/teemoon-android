@@ -18,7 +18,6 @@ import ai.teemoon.app.AppSettings
 import ai.teemoon.app.ChatScreen
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.TeemoonTheme
-import ai.teemoon.app.ThemeLayout
 import ai.teemoon.app.ThemeSpec
 import ai.teemoon.app.Themes
 import ai.teemoon.app.WebSearchChipState
@@ -99,7 +98,7 @@ class EndInsetTest {
     private fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
     private fun SemanticsNode.box() = layoutInfo.coordinates.let { c -> Rect(c.positionInRoot(), c.size.toSize()) }
     private fun art(theme: ThemeSpec) = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(if (theme.characterIsMascot) "theme.mascot" else "chat.jumpCharacter.art"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
-    private fun surface(theme: ThemeSpec) = node(if (theme.layout == ThemeLayout.POSTER) "poster.composer" else "chat.panel")
+    private fun surface(theme: ThemeSpec) = node("chat.panel")
     /** The last line: the bottom of the last reply's text, as laid out. */
     /** How far the transcript is scrolled (px, its scroll range's value): 0 at the top. */
     private fun scrolled() = rule.onNodeWithTag("chat.transcript").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()

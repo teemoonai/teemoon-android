@@ -1,4 +1,4 @@
-// ports: teemoonTests/SignatureVerdictTests.swift (iOS v1.2.0)
+// ports: teemoonTests/SignatureVerdictTests.swift (iOS v1.2.1)
 //
 // TEESignatureVerifier.evaluate against two real captures, vendored byte-identical from iOS (teemoonTests/Fixtures):
 // nearai_signed_response.json (a provider_tee ecdsa signature with the model prefix) and

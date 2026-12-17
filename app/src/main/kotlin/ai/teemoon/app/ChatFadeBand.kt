@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.0; ChatFadeBand (iOS v1.2.0); ChatGlassFade and ChatChrome.topOverlayHeight (iOS v1.2.0),
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.1; ChatFadeBand (iOS v1.2.1); ChatGlassFade and ChatChrome.topOverlayHeight (iOS v1.2.1),
 //        composer edge v3, the maintainer 2026-12-04: sharp to the panel's top, a plain 2 pt blur under it) — the arithmetic of the transcript's edges, as pure values the Compose transcript
 //        lays its overlays out from (ComposerEdgeBlur.kt)
 package ai.teemoon.app
@@ -159,7 +159,7 @@ object ChatGlassFade {
     /** The composer panel's tint over its glass (the maintainer 2026-11-14: "85 is fine"). */
     const val PANEL_FILL = 0.85
 
-    /** The composer panel's corner radius (docs/COMPOSER_PANEL.md spacing table). */
+    /** The composer panel's corner radius (iOS design notes (not published), composer panel spacing table). */
     const val PANEL_CORNER_RADIUS = 30.0
 
     /**

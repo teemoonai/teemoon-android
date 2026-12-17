@@ -2,9 +2,9 @@ package ai.teemoon.app
 
 import kotlinx.coroutines.flow.first
 
-// ports: teemoon/App/ContentView.swift (the `--uitesting` seeding task, seededCloudProvider) (iOS v1.2.0)
-// ports: teemoon/App/UITestHostSecrets.swift (iOS v1.2.0; the OpenRouter and NVIDIA key files and presets)
-//        teemoon/App/UITestHostSecrets.swift (hostKeyFileNames, keyFromHostFile) (iOS v1.2.0)
+// ports: teemoon/App/ContentView.swift (the `--uitesting` seeding task, seededCloudProvider) (iOS v1.2.1)
+// ports: teemoon/App/UITestHostSecrets.swift (iOS v1.2.1; the OpenRouter and NVIDIA key files and presets)
+//        teemoon/App/UITestHostSecrets.swift (hostKeyFileNames, keyFromHostFile) (iOS v1.2.1)
 
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.Provider

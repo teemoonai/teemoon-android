@@ -1,4 +1,4 @@
-// ports: teemoon/App/UITestStoreSeeding.swift (iOS v1.2.0; seedFixtureThreadsIfRequested; seedLongThread is UiTestSeedingTest's
+// ports: teemoon/App/UITestStoreSeeding.swift (iOS v1.2.1; seedFixtureThreadsIfRequested; seedLongThread is UiTestSeedingTest's
 //        neighbour in UiTestSeeding.kt, seedShapedThreads is not ported — see ports.json)
 package ai.teemoon.app
 

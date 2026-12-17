@@ -44,7 +44,7 @@ class NearKeyRejectedTest {
         for (s in listOf(400, 404, 429, 500, 502, 503)) assertEquals("$s", AttestationFetchFailure.UNAVAILABLE, AttestationFetchFailure.of(s))
     }
 
-    /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.2.0); sendgate.json 0.8.0 control/gateway-401-without-key. */
+    /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.2.1); sendgate.json 0.8.0 control/gateway-401-without-key. */
     @Test fun onlyAKeyedRequestCanHaveItsKeyRejected() {
         assertEquals(AttestationFetchFailure.KEY_REJECTED, AttestationFetchFailure.of(401, keyed = true))
         assertEquals(AttestationFetchFailure.KEY_REJECTED, AttestationFetchFailure.of(403, keyed = true))

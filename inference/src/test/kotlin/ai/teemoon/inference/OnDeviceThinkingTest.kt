@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiteRTConversationReuseTests.swift (iOS v1.2.0; anInlineThoughtIsStrippedFromTheReply,
+// ports: teemoonTests/LiteRTConversationReuseTests.swift (iOS v1.2.1; anInlineThoughtIsStrippedFromTheReply,
 //        anInlineThoughtNeverReachesAPartial)
 //        + Android-only, through the transport over a scripted engine: Think Harder's ThinkingConfig and cap, the
 //        "thinking" header, a capped turn marked truncated, and the audit's sentinel (3917.8) — the thought is in no

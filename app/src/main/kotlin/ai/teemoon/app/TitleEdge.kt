@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.0; the top: topEdgeEffect .soft, the system's soft scroll-edge effect, measured row by row
-//        against Claude iOS's top: private notes) and teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.0)
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1; the top: topEdgeEffect .soft, the system's soft scroll-edge effect, measured row by row
+//        against Claude iOS's top: private notes) and teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.1)
 //        (ChatGlassFade.topStops, kept by iOS as the fallback below iOS 26 and under Reduce Transparency; here ChatFadeBand.kt, unchanged)
 //        (the maintainer 2026-12-05 "Good", private notes; "No. Why cant the blur look like [Claude iOS]?" was the rejection of the cross-faded blur before it)
 package ai.teemoon.app

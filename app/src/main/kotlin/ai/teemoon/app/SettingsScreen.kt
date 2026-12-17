@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.2.0), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
-//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.2.0) — REBUILD in Compose.
+// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.2.1), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
+//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.2.1) — REBUILD in Compose.
 //        Not carried: the model-detail sheet. Keys, web search and developer mode live where iOS keeps them — the edit
 //        screen and settings — not on this sheet. A ready-now row's destructive action is a trailing swipe AND a long-press
 //        menu item, the same action from both, as `.swipeActions` + `.contextMenu` both call rowDestructiveActions.
@@ -202,11 +202,11 @@ fun WhereSheet(
     // The question iOS draws with `.cellularDownloadPrompt` — same title, message and three answers. It was
     // resolved in AppState and never drawn, so a download tapped on mobile data silently never started (2026-09-24).
     cellularPrompt?.let { pending ->
-        IosAlert(CellularDownloadGate.title(pending.reason), CellularDownloadGate.message(pending.reason, pending.model),
+        AlertFor(AlertSpec(CellularDownloadGate.title(pending.reason), CellularDownloadGate.message(pending.reason, pending.model),
             CellularDownloadChoice.entries.map { choice -> choice.label to {
                 onAnswerCellular(when (choice) { CellularDownloadChoice.DOWNLOAD_NOW -> DownloadNetwork.ANY; CellularDownloadChoice.WAIT_FOR_WIFI -> DownloadNetwork.WIFI_ONLY; CellularDownloadChoice.NOT_NOW -> null })
             } },
-            onDismiss = { onAnswerCellular(null) })
+            onDismiss = { onAnswerCellular(null) }))
     }
     var filter by remember { mutableStateOf<WhereLocality?>(null) }
     // held across tab changes and the half / full drag; every open starts from initialShowOnly (§4e "Opening")
@@ -374,10 +374,10 @@ fun WhereSheet(
             val refusedModel = row.provider.localModelID?.let { id -> localModelFor(id) }
             val smaller = refusedModel?.let { m -> ai.teemoon.providers.PhoneImageMemory.smallerModel(policy.catalog, m, phoneFits) }
             val smallerHere = smaller?.let { s -> rows.firstOrNull { it.provider.localModelID == s.id } }
-            IosAlert(ai.teemoon.app.imaging.CantSeeRoute.permanent(WhereProviderPresentation.modelLabel(row.asActive)), "",
+            AlertFor(AlertSpec(ai.teemoon.app.imaging.CantSeeRoute.permanent(WhereProviderPresentation.modelLabel(row.asActive)), "",
                 listOfNotNull(smaller?.let { s -> ai.teemoon.app.imaging.CantSeeRoute.useSmaller(s.displayName.lowercase()) to {
                         refusedTapped = null; if (smallerHere != null) onActivate(smallerHere) else onStartDownload(s) } },
-                    ai.teemoon.app.imaging.CantSeeRoute.OK to { refusedTapped = null }), onDismiss = { refusedTapped = null })
+                    ai.teemoon.app.imaging.CantSeeRoute.OK to { refusedTapped = null }), onDismiss = { refusedTapped = null }))
         }
 
         // MARK: recently used — only on "all", only online
@@ -401,12 +401,14 @@ fun WhereSheet(
         // MARK: get
         // The rows are WhereFilterSheet's, in its order: the tab's offers (the all tab's one recommended download; a
         // device file landing over an existing place shows on that place's row and its get row steps aside), narrowed
-        // by the filter. A filter that leaves get empty drops the section; the empty line above says so.
+        // by the filter. A filter that leaves get empty drops the section; the empty line above says so. So does a tab
+        // with nothing left to offer, filter or not (iOS's getSectionIsEmpty): the phone tab with both models already
+        // downloaded drew "get" over an empty group (backlog #43, WhereGetSectionEmptyTest).
         val getRows = sheet.get
-        if (getRows == null || getRows.isNotEmpty() || showOnly.isEmpty()) SectionHeader("get")
+        if (getRows == null || getRows.isNotEmpty()) SectionHeader("get")
         if (getRows == null) {
             Caption("connect to a network to add cloud keys or reach home servers.")
-        } else if (getRows.isNotEmpty() || showOnly.isEmpty()) InsetGroup(dividerInset = 52.dp) { getRows.forEach { shown ->
+        } else if (getRows.isNotEmpty()) InsetGroup(dividerInset = 52.dp) { getRows.forEach { shown ->
             when (val row = shown.row) {
                 is WhereFilter.GetRow.Download -> policy.catalog.firstOrNull { it.id == row.id }?.let { DownloadRow(it, downloads[it.id], downloadFailures[it.id], totalMemBytes, onStartDownload, onCancelDownload, parked = it.id in parkedDownloads) }
                 is WhereFilter.GetRow.Pull -> providers.firstOrNull { it.id == row.machine }?.let { PullRow(policy, it, onDownload) }
@@ -420,7 +422,9 @@ fun WhereSheet(
                 WhereFilter.GetRow.AddCloudKey -> AddRow("add a cloud key", "configures an api key for any provider", WhereLocality.CLOUD, leadingGlyph = { KeyGlyph() }) { onAddPlace(null, AddEditProviderModel.CustomStart.CLOUD_KEY) }
             }
         } }
-        policy.getFooter(openToGet = false, memoryFigure = LocalMemory.weightsHeadroomFigure(availableMB)).takeIf { it.isNotEmpty() }?.let { Caption(it) }
+        // the section's footer (iOS's getSectionBody footer): it leaves with the section, so the phone tab's memory line
+        // never sits under "ready now" when there is nothing left to download (backlog #43)
+        if (getRows?.isNotEmpty() == true) policy.getFooter(openToGet = false, memoryFigure = LocalMemory.weightsHeadroomFigure(availableMB)).takeIf { it.isNotEmpty() }?.let { Caption(it) }
         }
 
     }
@@ -438,7 +442,7 @@ fun WhereSheet(
 }
 
 /**
- * The where sheet's three alerts, as data (AlertSpec). They were Material AlertDialogs; IosAlert draws them with the same
+ * The where sheet's three alerts, as data (AlertSpec). They were Material AlertDialogs; AlertFor draws them with the same
  * labels in Material's stacked order ("delete" above "keep"), neither delete red (they were not), and an outside tap or
  * back doing what "keep" / "ok" does (pm 2026-12-09, match iOS).
  */

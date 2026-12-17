@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.flowOf
 /** Room's FOREIGN KEY, kept: see the file comment. */
 internal class FakeChatDao : ChatDao {
     val threads = mutableListOf<ThreadEntity>(); val messages = mutableListOf<MessageEntity>()
+    /** The attachments table: its message_id is a FOREIGN KEY with CASCADE, so every message delete takes its rows. */
+    val attachments = mutableListOf<ai.teemoon.chat.AttachmentEntity>()
+    private fun cascade() { attachments.removeAll { a -> messages.none { it.id == a.messageId } } }
     override fun observeThreads() = flowOf(threads.toList())
     override fun observeThreadsWithMessages() = flowOf(threads.filter { t -> messages.any { it.threadId == t.id } })
     override fun observeMessages(threadId: String) = flowOf(messages.filter { it.threadId == threadId })
@@ -23,11 +26,11 @@ internal class FakeChatDao : ChatDao {
         messages.removeAll { it.id == message.id }; messages += message }
     override suspend fun updateContent(id: String, content: String) {}
     override suspend fun setTitle(id: String, title: String) {}
-    override suspend fun deleteThread(id: String) { threads.removeAll { it.id == id }; messages.removeAll { it.threadId == id } }
+    override suspend fun deleteThread(id: String) { threads.removeAll { it.id == id }; messages.removeAll { it.threadId == id }; cascade() }
     override suspend fun deleteAllThreads() { threads.clear() }
-    override suspend fun deleteAllMessages() { messages.clear() }
-    override suspend fun deleteMessagesSince(threadId: String, sinceMs: Long) { messages.removeAll { it.threadId == threadId && it.timestamp >= sinceMs } }
-    override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids } }
+    override suspend fun deleteAllMessages() { messages.clear(); cascade() }
+    override suspend fun deleteMessagesSince(threadId: String, sinceMs: Long) { messages.removeAll { it.threadId == threadId && it.timestamp >= sinceMs }; cascade() }
+    override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids }; cascade() }
     override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
     override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
     override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
@@ -43,10 +46,12 @@ internal class FakeChatDao : ChatDao {
     override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int {
         var n = 0; threads.replaceAll { if (it.id == id && it.title == oldTitle && it.titleSource == oldSource) { n++; it.copy(title = title, titleSource = source) } else it }; return n }
     override suspend fun rename(id: String, title: String?): Int { var n = 0; threads.replaceAll { if (it.id == id) { n++; it.copy(title = title, titleSource = "manual") } else it }; return n }
-    override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {}
-    override suspend fun attachmentsFor(messageIds: List<String>) = emptyList<ai.teemoon.chat.AttachmentEntity>()
-    override fun observeAttachments(threadId: String) = kotlinx.coroutines.flow.flowOf(emptyList<ai.teemoon.chat.AttachmentEntity>())
-    override suspend fun attachmentPaths() = emptyList<String>()
+    override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {
+        attachments.forEach { a -> check(messages.any { it.id == a.messageId }) { "FOREIGN KEY constraint failed" } }
+        this.attachments += attachments }
+    override suspend fun attachmentsFor(messageIds: List<String>) = attachments.filter { it.messageId in messageIds }.sortedWith(compareBy({ it.messageId }, { it.idx }))
+    override fun observeAttachments(threadId: String) = flowOf(attachments.filter { a -> messages.any { it.id == a.messageId && it.threadId == threadId } })
+    override suspend fun attachmentPaths() = attachments.map { it.path }
     override suspend fun threadExists(id: String) = threads.any { it.id == id }
     override suspend fun insertThread(thread: ThreadEntity) { threads += thread }
     override suspend fun insertMessages(messages: List<MessageEntity>) { this.messages += messages }

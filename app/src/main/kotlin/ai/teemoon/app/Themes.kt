@@ -3,9 +3,10 @@
 //         (private notes), then pond, slow sloth, axolotl and shiba from the cute themes of round 2 (the maintainer
 //         2026-12-01, "Add to 1.2.0"). Scope decision 2026-12-02 (themes-1.1.md:504, the maintainer: "i want to keep them around just
 //         not in this build. I want some consistency for 1.2 and having only cute animals helps"): blue, mono, coconut can,
-//         little bao, momo, onigiri and boba are kept for later in src/laterThemes (LaterThemes), outside the store build;
-//         a saved one reads as ThemeMigration.hidden says. Cloud sheep joined them 2026-12-03 (the maintainer in pm: "i think we can
-//         get rid of the sheep if its not cute ... with the body its the odd man out"). Butter tin was removed 2026-12-01
+//         little bao, momo, onigiri and boba were kept for later, outside the store build; cloud sheep joined them
+//         2026-12-03 (the maintainer in pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man
+//         out"). All eight were deleted 2026-12-09 (the maintainer: "Delete them"; the tag archive/hidden-themes holds them): a saved
+//         one reads as ThemeMigration.hidden says. Butter tin was removed 2026-12-01
 //         (themes-1.1.md:492). Values are pm's artifacts as read into
 //         the private theme notes (THEME_VALUES.md, 1.2.0); where one failed its contrast floor it is re-solved at the same OKLCH hue, both values beside it. Every pair is held by ThemeContrastTest.
 //         Derived roles (the dark sheet ladder, ink3, the fill, the platter) follow ThemeColors' rules, written out here
@@ -258,28 +259,16 @@ object Themes {
     )
 
     /**
-     * The themes 1.2.0 ships, in card order (the maintainer 2026-12-02, private notes: "I want some consistency for
-     * 1.2 and having only cute animals helps"): teemoon and the six animals. Cloud sheep left them 2026-12-03 (the maintainer in pm:
-     * "i think we can get rid of the sheep if its not cute ... with the body its the odd man out"). The rest are kept for
-     * later (LaterThemes, in src/laterThemes, compiled in only with -Pteemoon.laterThemes=true); the store build holds none
-     * of their data or art.
+     * The themes 1.2.0 ships and the app offers, in card order (the maintainer 2026-12-02, private notes: "I want some
+     * consistency for 1.2 and having only cute animals helps"): teemoon and the six animals, in the kit's order. The
+     * appearance grid, the theme row and TalkBack's next / previous read this. Cloud sheep left them 2026-12-03 (the maintainer in
+     * pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man out"); it and the other
+     * themes kept for later were deleted 2026-12-09 (the maintainer: "Delete them"), so every theme defined is offered.
      */
-    private val shipping: List<ThemeSpec> get() = listOf(TEEMOON, MOCHI, NAP_CAT, POND, SLOW_SLOTH, AXOLOTL, SHIBA)
+    val all: List<ThemeSpec> by lazy { listOf(TEEMOON, MOCHI, NAP_CAT, POND, SLOW_SLOTH, AXOLOTL, SHIBA) }
 
-    /**
-     * Every theme this build defines, shown and hidden, in the kit's order (kit tests, the later themes' own checks). The
-     * store build defines the shipping seven; a build with the later themes adds them at their places in the kit's order.
-     */
-    val defined: List<ThemeSpec> by lazy { ExtraThemes.defined(shipping) }
-
-    /**
-     * What the app offers: the appearance grid, the theme row and TalkBack's next / previous. The defined themes less the
-     * hidden ones ([ThemeSpec.hidden]), so a build with the later themes offers the same seven as the store build.
-     */
-    val all: List<ThemeSpec> by lazy { defined.filterNot { it.hidden } }
-
-    /** A defined theme by id (shown or hidden); a stored value goes through ThemeId.from, which only ever answers a shown one. */
-    fun of(id: ThemeId): ThemeSpec = defined.first { it.id == id }
+    /** A theme by id; a stored value goes through ThemeId.from, which only ever answers one of [all]. */
+    fun of(id: ThemeId): ThemeSpec = all.first { it.id == id }
 }
 
 /**
@@ -291,14 +280,15 @@ object ThemeMigration {
     const val ACHROMATIC = 0.04
 
     /**
-     * A hidden or removed theme's stored id → the shown theme it reads as (ThemeId.from). Hidden 2026-12-02 (the maintainer, pm
-     * private notes, "i want to keep them around just not in this build"): blue, mono, the coconut can,
-     * little bao, onigiri and boba read as teemoon; momo, the other peach-pink animal, as mochi. Butter tin, removed
-     * 2026-12-01 (themes-1.1.md:492) and read as blue until blue was hidden, now reads as teemoon directly. Cloud sheep,
-     * kept for later 2026-12-03 (the maintainer in pm: "i think we can get rid of the sheep if its not cute ... with the body its the
-     * odd man out"), reads as teemoon: no shown animal is near its lavender, and the default is the neutral landing. These ids are
-     * the only trace of the later themes in the store build (tools/check_release_themes.py allows them here and nowhere
-     * else): a saved one must still read as something the user chose to keep, never fall through.
+     * A hidden or removed theme's stored id → the shown theme it reads as (ThemeId.from; the counterpart of iOS
+     * ThemeMigration.hidden). Hidden 2026-12-02 (the maintainer, private notes, "i want to keep them around just not
+     * in this build") and deleted 2026-12-09 (the maintainer: "Delete them"): blue, mono, the coconut can, little bao, onigiri and
+     * boba read as teemoon; momo, the other peach-pink animal, as mochi. Butter tin, removed 2026-12-01 (themes-1.1.md:492)
+     * and read as blue until blue was hidden, now reads as teemoon directly. Cloud sheep, kept for later 2026-12-03 (the maintainer in
+     * pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man out"), reads as teemoon: no
+     * shown animal is near its lavender, and the default is the neutral landing. These ids are the only trace of the deleted
+     * themes left in the app, and they stay: a saved one must still read as something the user chose to keep, never fall
+     * through (HiddenThemeMigrationTest).
      */
     val hidden: Map<String, ThemeId> = mapOf(
         "blue" to ThemeId.TEEMOON, "mono" to ThemeId.TEEMOON, "coconutCan" to ThemeId.TEEMOON, "littleBao" to ThemeId.TEEMOON,
@@ -329,7 +319,7 @@ object ThemeMigration {
     /**
      * How [tints] was decided: nearest by OKLCH hue between the tint (its dark value, the one 1.1.x drew most) and each
      * theme's [ThemeSpec.identity]; a tint with no hue to speak of (monochrome, gray: chroma under [ACHROMATIC]) goes to the
-     * nearest achromatic theme, else the default. Kept for the later themes' check that the table still follows it.
+     * nearest achromatic theme, else the default. Kept as the table's rationale: the hidden themes that set its targets are gone.
      */
     fun nearest(tint: AppTintColor, themes: List<ThemeSpec>): ThemeId {
         val (_, c, h) = Oklch.of(TeemoonPalette.tintColor(tint, dark = true))

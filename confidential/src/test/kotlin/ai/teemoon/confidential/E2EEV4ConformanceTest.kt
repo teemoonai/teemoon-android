@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EEV4ConformanceTests.swift (iOS v1.2.0; teemoon-ios release/1.1.2, merge 2a5bc4f7; red commit 52260799)
+// ports: teemoonTests/E2EEV4ConformanceTests.swift (iOS v1.2.1; teemoon-ios release/1.1.2, merge 2a5bc4f7; red commit 52260799)
 //
 // conformance/e2ee-v4.sdk.json: near.ai's v4 vectors, byte-identical to inference-proxy tests/fixtures/e2ee-v4.json
 // (provenance in e2ee-v4.sdk.source.json, inference-proxy 71ab6d13). Both suites' request AADs, request frames, response keys,

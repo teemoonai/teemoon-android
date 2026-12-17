@@ -1,7 +1,7 @@
-// pm 2026-12-09, match iOS: the eight Material AlertDialogs become IosAlert (ProductAlert on iOS), a mechanical container
+// pm 2026-12-09, match iOS: the eight Material AlertDialogs become AlertFor (ProductAlert on iOS), a mechanical container
 // swap. Each keeps its title, message, labels, red delete (or none), and what an outside tap or back does. Material put the
-// confirm trailing and the dismiss leading, and stacked the confirm on top; IosAlert stacks the actions in that stacked
-// order, as every IosAlert in the app does (the action above "cancel" / "keep"). Robolectric: the motion package's own JVM.
+// confirm trailing and the dismiss leading, and stacked the confirm on top; AlertFor stacks the actions in that stacked
+// order, as every AlertFor in the app does (the action above "cancel" / "keep"). Robolectric: the motion package's own JVM.
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.AlertFor
@@ -79,7 +79,7 @@ class AlertSwapTest {
         for (w in cases) {
             rule.runOnIdle { current = w }
             rule.waitForIdle()
-            rule.onNodeWithTag("iosAlert").assertExists("${w.name}: an IosAlert")
+            rule.onNodeWithTag("iosAlert").assertExists("${w.name}: an IosAlert card")
             val tops = w.labels.map { l -> rule.onNode(hasText(l) and hasAnyAncestor(hasTestTag("iosAlert"))).fetchSemanticsNode().boundsInRoot.top }
             assertTrue("${w.name}: ${w.labels} top to bottom, at $tops", tops.zipWithNext().all { (a, b) -> a < b })
         }

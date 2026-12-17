@@ -118,15 +118,14 @@ internal data class RowLive(val executingTools: Boolean, val awaitingModel: Bool
                             val chip: @Composable () -> Unit)
 
 /**
- * What the list derives once per change of the messages, not per row per partial: each row's key, its place among the
- * replies (the poster's panel numbering; it was `take(index + 1).count` in every row), and the fresh-start rows.
+ * What the list derives once per change of the messages, not per row per partial: each row's key and the fresh-start rows.
  *
  * The key is the message id. Think Harder's swap (ReplySupersession.visible) puts the new reply in the old one's slot and
  * crossfades the slot (AnimatedContent in the row): the new reply takes the old reply's key for the screen's life
  * ([slotKeys]), so the slot is the same item across the swap and after the old row leaves. An empty or repeated id keys by
  * its place, as every row did before.
  */
-internal class TranscriptRows(val keys: List<Any>, val replyIndex: IntArray, val freshStarts: Set<Int>, val lastUserIndex: Int) {
+internal class TranscriptRows(val keys: List<Any>, val freshStarts: Set<Int>, val lastUserIndex: Int) {
     companion object {
         fun of(shown: List<ChatMessage>, all: List<ChatMessage>, superseding: ReplySupersession, singleTurn: Boolean, slotKeys: MutableMap<String, String>): TranscriptRows {
             if (superseding.swapped) {
@@ -140,9 +139,7 @@ internal class TranscriptRows(val keys: List<Any>, val replyIndex: IntArray, val
                 val k: Any = if (m.id.isEmpty()) "row#$i" else slotKeys[m.id] ?: m.id
                 if (seen.add(k)) k else "row#$i".also { seen.add(it) }
             }
-            var replies = 0
-            val replyIndex = IntArray(shown.size) { i -> if (shown[i].role == "assistant") replies++ else replies - 1 }
-            return TranscriptRows(keys, replyIndex, FreshStart.indices(shown.map { it.role }, singleTurn), shown.indexOfLast { it.role == "user" })
+            return TranscriptRows(keys, FreshStart.indices(shown.map { it.role }, singleTurn), shown.indexOfLast { it.role == "user" })
         }
     }
 }
@@ -150,7 +147,7 @@ internal class TranscriptRows(val keys: List<Any>, val replyIndex: IntArray, val
 @Composable
 internal fun TranscriptRow(
     m: ChatMessage, actions: TranscriptRowActions, vm: ChatViewModel, onCopy: (String) -> Unit, imageActions: ImageActions, motion: MotionSpecs,
-    freshStart: Boolean, poster: Boolean, developerMode: Boolean, lastQuestion: Boolean, userRetry: Boolean, replyIndex: Int,
+    freshStart: Boolean, developerMode: Boolean, lastQuestion: Boolean, userRetry: Boolean,
     swapActive: Boolean, dimmed: Boolean, live: RowLive?, offersThinkHarder: Boolean, offersMarkerRetry: Boolean,
     divider: ai.teemoon.chat.ExposureFilter.Divider?, debug: Pair<LastRequestDebugInfo?, LastRequestDebugInfo?>?, offer: String?,
 ) {
@@ -169,9 +166,9 @@ internal fun TranscriptRow(
         // The user's bubble: right-aligned, secondary background, 48pt of leading air.
         // MessageView: the LAST USER message grows a retry glyph when its turn failed (ConversationView.volatileItems).
         // the newest question named for the motion check: the send's scroll is judged by where it travels
-        m.role == "user" -> Box(Modifier.then(if (lastQuestion) Modifier.testTag("chat.lastQuestion") else Modifier).padding(top = if (poster) 8.dp else 0.dp, bottom = if (poster) 8.dp else 20.dp)) {
-            // the bubble alone, for the sweep's turn gaps (the box above carries the tail — 20dp, or the poster's 8 above and
-            // below its sticker — and, the newest, the motion check's tag)
+        m.role == "user" -> Box(Modifier.then(if (lastQuestion) Modifier.testTag("chat.lastQuestion") else Modifier).padding(top = 0.dp, bottom = 20.dp)) {
+            // the bubble alone, for the sweep's turn gaps (the box above carries the tail — 20dp — and, the newest, the
+            // motion check's tag)
             Box(Modifier.testTag("chat.turn.user")) { UserBubble(m.text, onRetry = if (userRetry) ({ actions.retry() }) else null, onCopy = onCopy,
             images = m.images, onOpenImage = { i -> actions.view(m.images, i) }, imageActions = imageActions) } }
         m.role == "system" -> Text(m.text, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
@@ -210,8 +207,7 @@ internal fun TranscriptRow(
             // the reply and its marker lines in ONE column: AnimatedContent lays its content in a Box, and as siblings
             // here the marker drew over the reply's first line (the maintainer's Pixel, 2026-11-07)
             ReplyWithMarkers(reply = {
-            val panelOr: @Composable (@Composable () -> Unit) -> Unit = if (poster) ({ c -> PosterPanel(replyIndex, if (m.streaming) null else FinePrint.of(m.generatingTimeMs, m.sources.size, m.createdAtMs), c) }) else ({ c -> c() })
-            panelOr { Box(Modifier.graphicsLayer { alpha = dim }) { AssistantMessageView(messageId = m.id, content = m.text, generatingTimeMs = m.generatingTimeMs, isLLMRunning = m.streaming, streaming = m.streaming, sources = m.sources,
+            Box(Modifier.graphicsLayer { alpha = dim }) { AssistantMessageView(messageId = m.id, content = m.text, generatingTimeMs = m.generatingTimeMs, isLLMRunning = m.streaming, streaming = m.streaming, sources = m.sources,
                 thinkingElapsedMs = live?.takeIf { m.streaming }?.let { l -> l.turnStartedAtMs?.let { l.chipClockMs - it } },
                 onDevice = m.streaming && live?.onDevice == true,
                 // The activity chip stands in for a reply that has no text yet (StreamingMessageView).
@@ -221,7 +217,7 @@ internal fun TranscriptRow(
                     executingTools = executingTools, awaitingModel = live?.awaitingModel == true),
                 onCopy = onCopy,
                 onThinkHarder = if (offersThinkHarder) ({ actions.thinkHarder(m.id) }) else null,
-                thinkHarderOffered = { vm.canThinkHarder(m.id) }) } }
+                thinkHarderOffered = { vm.canThinkHarder(m.id) }) }
             },
                 // sent while near.ai's hardware was still being checked: the mark until a pass clears it; red once it failed
                 sentMark = if (m.streaming) null else ai.teemoon.chat.SentBeforeConfirmed.mark(m.sentBeforeConfirmed)?.let { it.rawValue to (it == ai.teemoon.chat.SentBeforeConfirmed.Mark.CHECK_FAILED_AFTER_SEND) },

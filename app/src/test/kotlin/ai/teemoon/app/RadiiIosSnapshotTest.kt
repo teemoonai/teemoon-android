@@ -1,5 +1,5 @@
 // pm 2026-12-09, match iOS (and the maintainer 2026-12-09: "26, like iOS today", "iOS's red row in a group"): the surfaces this change
-// moves that had no golden of their own, dark and light: the web-search offer (a 16 continuous card), a swapped alert (IosAlert's
+// moves that had no golden of their own, dark and light: the web-search offer (a 16 continuous card), a swapped alert (AlertFor's
 // card), the incident sheet on IosSheet, a settings group and a trust card, and the filtered chats list with "delete these chats" as a red row in a grouped card.
 package ai.teemoon.app
 
@@ -49,7 +49,7 @@ abstract class RadiiIosLooks(private val light: Boolean) {
 
     @Test fun webSearchOffer() = shoot { Box(Modifier.padding(16.dp)) { WebSearchOffer("weather in lisbon today", check = { error("not in a snapshot") }) } }
 
-    /** The card IosAlert draws (a snapshot cannot draw the dialog's window), for the chats list's "delete this chat?". */
+    /** The card AlertFor draws (a snapshot cannot draw the dialog's window), for the chats list's "delete this chat?". */
     @Test fun alert_deleteChat() = shoot {
         val s = ThreadsAlerts.deleteChat({}, {})
         Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 300.dp)) { IosAlertCard(s.title, s.message, s.actions, s.destructive) }

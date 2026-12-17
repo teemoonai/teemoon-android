@@ -1,9 +1,12 @@
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS v1.2.0; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; 1.1.1 audit integ read item 2: run(): info.tcb_info as an object or a string holding the JSON)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; 1.1.1 audit A10 (listedHardBreakReason): a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
-// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.0; 1.1.1 audit cut review item 3: FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.0; activeRunning: the sheet's running list is active infrastructure only;
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.2.1 audit FIX 2: pathTrace(host:); android-only `walking`, audit F2: a failed body fetch is untraceable, not pending;
+//        round 3, audit of record M1: running(actions:bound:model:host:pairs:) still names what an unbound log runs: unboundRunning, the audit rollup's alone)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.2.1; fix/121-chatpath-pending: the scope is published before chatPath, so a path not traced yet is nil; runningSection says null while no running body has landed, android-only)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS v1.2.1; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.1.1 audit integ read item 2: run(): info.tcb_info as an object or a string holding the JSON)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.1.1 audit A10 (listedHardBreakReason): a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.1; 1.1.1 audit cut review item 3: FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; activeRunning: the sheet's running list is active infrastructure only;
 //        runningSection)
 package ai.teemoon.confidential
 
@@ -86,6 +89,18 @@ data class NearTrustScope(
     val chatPath: ChatPath.Result? = null,
     /** The image every running service runs, from the same files; null when any is unread, or none is running ([IncidentWarning]). */
     val runningImages: List<ImageRef>? = null,
+    /**
+     * What a log that is NOT bound names as up: the same walk as [runningServices], read off the report as served, for the audit rollup alone
+     * ([runningSources]). Empty on a bound log, whose rows are [runningServices]. iOS `TrustScope.running(actions:bound:…)` (iOS v1.2.1) walks
+     * the log whatever (a) said (only the bodies and the path need the bind), so on a path this record can't be traced from
+     * (`ModelNodeAudit.onPath`'s `.untraceable`) every running revision's page still reaches the rollup. Android kept every row behind the
+     * bind, so an unbound log named nothing as running: a LEAKS or COMPROMISABLE page on a running revision that no own card names never
+     * reached the rollup, and the lock and hero stayed green where iOS and 1.2.0 showed orange (audit of record M1, 2026-12-16; formal
+     * UntraceableCountsRunningPages). Nothing is proven by these rows and nothing else may read them: not the sheet's running list
+     * ([activeRunning]), not the hash checks ([composeFiles]), not [severity] or anything the send gate reads, and no fetch is made for them
+     * (the session's compose pass runs for bound scopes only), so a whole file reads as one row with service "": the revision still counts.
+     */
+    val unboundRunning: List<RunningService> = emptyList(),
 ) {
     /**
      * The sheet's "running now" list: active infrastructure only (the maintainer 2026-11-08, iOS) — the rows the log
@@ -95,6 +110,35 @@ data class NearTrustScope(
     val activeRunning: List<RunningService> get() {
         val hops = (chatPath as? ChatPath.Result.Path)?.hops ?: return runningServices
         return runningServices.filter { r -> !r.undecidable || hops.any { it.service == r.service && it.source == ChatPath.sourceOf(r) } }
+    }
+
+    /**
+     * The rows the audit rollup reads as running on this node: a bound log's, else what an unbound log names ([unboundRunning]). The rollup
+     * only (iOS `scope.running` as TrustHero.modelNodeAudit and ModelNodeAudit.listedState read it); never the gate, never the sheet.
+     */
+    val rollupRunning: List<RunningService> get() = runningServices.ifEmpty { unboundRunning }
+
+    /** Their revisions (iOS `scope.running.map(\.service.source)`): what `ModelNodeAuditPath.onPath` adds pages for on an ambiguous or untraceable path. */
+    val runningSources: List<DeployLog.Source> get() = rollupRunning.mapNotNull(ChatPath::sourceOf)
+
+    /**
+     * (c) walks only a bound log from a host: anything else can never be traced, so never read it as pending (iOS TrustScope.pathTrace (iOS v1.2.1),
+     * 1.2.1 audit FIX 2). Every permanent-null cause is untraceable: an unbound or unchecked log, no actions in the report, no GPU-node host,
+     * a listed enclave with no report.
+     *
+     * [walking] (android-only, audit F2): something this attempt still waits on may set the path — the session's (c) pass for this record, or
+     * Intel's verdict that (a) binds on ([DeployLogBinding.Reason.CHECKING]). iOS's walk always answers (a file it couldn't read is .ambiguous),
+     * so iOS needs no such input; Android's [runningSection] says null while no running body has landed, and a GitHub fetch that failed for
+     * every body left that null for good: LEAKS read INCOMPLETE forever. Pending only while the fetch is in flight; after it, untraceable.
+     */
+    fun pathTrace(host: String?, walking: Boolean): PathTrace {
+        chatPath?.let { return PathTrace.Traced(it) }
+        if (host == null || !walking) return PathTrace.Untraceable
+        return when (val b = deployLogBinding) {
+            DeployLogBinding.Bound -> PathTrace.Pending
+            is DeployLogBinding.NotBound -> if (b.reason == DeployLogBinding.Reason.CHECKING) PathTrace.Pending else PathTrace.Untraceable
+            else -> PathTrace.Untraceable
+        }
     }
 
     /** No compose-manager quote or no boot log: the audit rollup's coverage only (TrustPresentation's reviewed row). The gate reads the boot log itself (1.1.2). */
@@ -180,7 +224,7 @@ data class NearTrustScope(
                  fetched: Map<Pair<String, String>, ComposeFileFetch> = emptyMap(), hardwareUnchecked: Boolean = false,
                  bodies: Map<DeployLog.Source, String> = emptyMap(), host: String? = null): NearTrustScope {
             val cm = report["compose_manager_attestation"] as? JsonObject
-            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.0) run()): tcb_info is an object, or a string
+            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.1) run()): tcb_info is an object, or a string
             // holding that object's JSON (a node that serialises it twice); read the string as the object, never as absent.
             val tcbElement = (report["info"] as? JsonObject)?.get("tcb_info")
             val tcbInfo = tcbElement as? JsonObject
@@ -202,15 +246,18 @@ data class NearTrustScope(
             }
             val model = (report["model_name"] as? JsonPrimitive)?.contentOrNull
             val (services, path) = if (bound) runningSection(actions, servicesIn, bodies, model, host) else emptyList<RunningService>() to null
+            // Not bound: the log still names what runs, for the audit rollup alone (iOS TrustScope.running(actions:bound:…) (iOS v1.2.1), audit of
+            // record M1). No body is read, no path is walked, no pair is hash-checked: [unboundRunning] says who may read it.
+            val unbound = if (!bound && actions != null) DeployLog.runningServices(actions, servicesIn) else emptyList()
             return NearTrustScope(binding, bootLogReplay(tcbInfo, nodeQuoteHex, osImageHash), seat, services, launcherIndex,
                 if (bound) ComposeFiles.pairs(services, fetched) else emptyList(),
                 if (bound) (DeployLog.wholeFileSources(actions) + DeployLog.upRevisionSources(actions)).distinct() else emptyList(),
-                path, if (bound) runningImages(services, bodies) else null)
+                path, if (bound) runningImages(services, bodies) else null, unbound)
         }
 
         /**
          * (c) from a bound log: every running row with its liveness, and this chat's path (iOS TrustScope.runningSection
-         * (iOS v1.2.0)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
+         * (iOS v1.2.1)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
          */
         fun runningSection(actions: JsonArray, servicesIn: (DeployLog.Source) -> List<String>?, bodies: Map<DeployLog.Source, String>,
                            model: String?, host: String?): Pair<List<RunningService>, ChatPath.Result?> {
@@ -222,10 +269,16 @@ data class NearTrustScope(
             }
             val undecidable = DeployLog.undecidableServices(actions, walked, servicesIn, alive)
             val services = walked.map { it.copy(undecidable = it.service.isNotEmpty() && it.service in undecidable) }
+            // Not traced yet (android-only, iOS): iOS publishes the scope before chatPath, so while the bodies are fetched the path is
+            // nil and the audit rollup reads a gap. Android derives both in one pass: with running revisions but none of their bodies read yet,
+            // say null too, never "a running revision's file is unread" (Ambiguous: the sibling-leak orange). Once any has landed, a missing one is ambiguous.
+            // That null is pending only while the fetch is in flight ([pathTrace]'s `walking`): none landed and nothing running is untraceable (audit F2).
+            val sources = services.mapNotNull(ChatPath::sourceOf)
+            if (sources.isNotEmpty() && sources.none { it in bodies }) return services to null
             return services to host?.let { h -> ChatPath.resolve(h, services) { bodies[it] } }
         }
 
-        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS v1.2.0)). */
+        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS v1.2.1)). */
         fun runningImages(services: List<RunningService>, bodies: Map<DeployLog.Source, String>): List<ImageRef>? {
             if (services.isEmpty()) return null
             return services.map { s -> ChatPath.sourceOf(s)?.let(bodies::get)?.let { ChatPath.Compose(it).services[s.service]?.image } ?: return null }
@@ -323,7 +376,7 @@ object ComposeFiles {
     fun url(commit: String, file: String) = "https://raw.githubusercontent.com/$MODEL_COMPOSE_REPO/$commit/$file"
 
     /*
-     * 1.1.1 audit B15 (iOS ActionLogReading.rawGitHubURL (iOS v1.2.0)): an action log's `commit` and `file` were spliced
+     * 1.1.1 audit B15 (iOS ActionLogReading.rawGitHubURL (iOS v1.2.1)): an action log's `commit` and `file` were spliced
      * into a GitHub URL as they came. Every URL built from them now takes only a commit of exactly 40 lowercase hex and
      * a file that is a relative path of [A-Za-z0-9._-+@~/] with no empty, `.` or `..` segment — so no leading `/`, no
      * scheme, query, fragment, `%` escape or backslash. Anything else is never put in a URL: a fetch ends as a failed
@@ -334,7 +387,7 @@ object ComposeFiles {
     fun isPath(s: String): Boolean = s.isNotEmpty() && s.all { it in PATH_CHARS } && s.split('/').none { it.isEmpty() || it == "." || it == ".." }
     fun fetchable(commit: String, file: String): Boolean = isCommit(commit) && isPath(file)
     /*
-     * 1.1.1 audit B15 follow-up (iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS v1.2.0)): the
+     * 1.1.1 audit B15 follow-up (iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS v1.2.1)): the
      * log's `tag` was spliced into the release link as it came. A plain tag name such as v0.0.296 — non-empty,
      * [A-Za-z0-9._-] only, not "." or ".." — becomes a link; anything else (a '/', a scheme, query, fragment, escape,
      * whitespace) is shown in the step's text but never put in a URL. The one ref in the vendored logs with a '/' is a

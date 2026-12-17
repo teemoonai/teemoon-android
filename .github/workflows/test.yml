@@ -5,7 +5,7 @@
 # behavior ledger runs first) and `:app:verifyPaparazziDebug` (the Compose
 # snapshots, rendered on the JVM). What does not: the device journeys in
 # app/src/androidTest — they need the AVD or a phone, and they are what caught
-# the send-gate and follow bugs; see tools/device_suite.sh.
+# the send-gate and follow bugs; see tools/device.sh.
 #
 # PUBLIC REPO ONLY. The development repo is private and runs on a fixed allowance of free minutes; it has its own
 # gate, ci.yml, guarded the other way round. Here the job is skipped (a skipped job costs nothing), so a push to the

@@ -1,10 +1,10 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.2.0; the scenarios: one request after the first complete reply, its prompt, the stored
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.2.1; the scenarios: one request after the first complete reply, its prompt, the stored
 //        title and its source, everything that must not produce one, the rename race, the title's own card; first ported) and the
-//        on-device chat that gets no title in 1.2.0 (the maintainer 2026-12-10, both apps; the (iOS v1.2.0) hold removed), + teemoonTests/TitleRequestRowTests.swift (iOS v1.2.0; the title row on the
+//        on-device chat that gets no title in 1.2.0 (the maintainer 2026-12-10, both apps; the (iOS v1.2.1) hold removed), + teemoonTests/TitleRequestRowTests.swift (iOS v1.2.1; the title row on the
 //        card of the turn that fired it; ANDROID LEADS: 2efb0c86's three cases, iOS ported them).
 //        Written red first: with ChatViewModel.requestTitleIfDue disabled every test below that expects a request fails.
 //
-// Generated chat titles through ChatViewModel (docs/CHAT_TITLES.md). The rules themselves are pinned by ChatTitleKitTest (:chat).
+// Generated chat titles through ChatViewModel (iOS design notes (not published), chat titles). The rules themselves are pinned by ChatTitleKitTest (:chat).
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatRepository

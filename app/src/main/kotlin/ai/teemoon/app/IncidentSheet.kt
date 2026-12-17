@@ -76,22 +76,16 @@ class IncidentSheetSeen(private val prefs: Prefs) {
 }
 
 /**
- * The sheet and the lock, as data (the trust snapshot carries both; no composable decides them). [incidents] are the chat's notices
+ * The sheet, as data (the trust snapshot carries it; no composable decides it). [incidents] are the chat's notices
  * (TrustSnapshot.incidents: a near.ai chat's); only the everyday ones count. EVERY everyday record is read, not the first (audit on
- * b253688a: IncidentNotice.shown sorts by level alone, and a seen closed record sorting first hid an open one's sheet and lock).
+ * b253688a: IncidentNotice.shown sorts by level alone, and a seen closed record sorting first hid an open one's sheet). The incident
+ * no longer colours the title lock or the hero (backlog #8, the maintainer 2026-12-12 via pm: "the hack notice is informational and shouldn't
+ * change to orange"): lockOrange is gone, and the lock is the trust page hero's colour (TitleLockTint).
  */
 object IncidentSheetRule {
     /** The sheet to show over this chat: the first everyday record this device hasn't seen, an open one before a closed one. */
     fun sheet(incidents: List<IncidentNotice.Notice>, seen: (IncidentNotice.Notice) -> Boolean): IncidentNotice.Notice? =
         incidents.filter { it.everyday && !seen(it) }.sortedByDescending { it.open }.firstOrNull()
-
-    /**
-     * The title's lock in orange for the incident: until the sheet is seen, and for as long as an OPEN incident is open (its new
-     * messages may be seen too). A CLOSED incident, once seen, leaves the lock as the record makes it. Orange otherwise keeps its own
-     * meaning (sealed, hardware not confirmed: the chip's ADVISORY tone).
-     */
-    fun lockOrange(incidents: List<IncidentNotice.Notice>, seen: (IncidentNotice.Notice) -> Boolean): Boolean =
-        incidents.any { it.everyday && (it.open || !seen(it)) }
 }
 
 /** The picked sheet's sizes (variant B), pinned by IncidentSheetLayoutTest. A change here is a design change: render variants first. */
@@ -105,7 +99,7 @@ object IncidentSheetLayout {
     val PAD_TOP = 10.dp
     val PAD_BOTTOM = 28.dp
     val GAP = 14.dp
-    /** A 28 orange triangle. */
+    /** A 28 orange triangle ([Palette.warningMark]). */
     val GLYPH = 28.dp
     /** Two full-width capsule buttons, at least 48 tall; 4 more above them. */
     val BUTTON_MIN_H = 48.dp
@@ -125,10 +119,10 @@ internal fun IncidentSheetPanel(n: IncidentNotice.Notice, exposedCount: Int, onS
     Column(modifier.fillMaxWidth()
         .verticalScroll(rememberScrollState())
         .padding(start = l.PAD_H, end = l.PAD_H, top = l.PAD_TOP, bottom = l.PAD_BOTTOM).testTag("incidentSheet"), verticalArrangement = Arrangement.spacedBy(l.GAP)) {
-        TriangleGlyph(TeemoonColors.orange, l.GLYPH)
+        val colours = IncidentSheetColours.of(TeemoonColors.palette)
+        TriangleGlyph(colours.triangle, l.GLYPH)
         Text(IncidentSheetCopy.drawn(IncidentSheetCopy.title(n)), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.label, modifier = Modifier.testTag("incidentSheet.title"))
         n.summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel) }
-        val colours = IncidentSheetColours.of(TeemoonColors.palette)
         LinkLine(IncidentExposureCopy.DIVIDER_LINK, n.url, color = colours.link)
         Spacer(Modifier.height(l.BUTTONS_EXTRA_TOP))
         if (exposedCount >= 1) Box(Modifier.fillMaxWidth().heightIn(min = l.BUTTON_MIN_H).clip(CircleShape).border(1.dp, colours.showOutline, CircleShape)
@@ -184,12 +178,18 @@ internal fun IncidentSheetHost(notice: IncidentNotice.Notice?, exposedCount: Int
  * that may have been exposed" is outlined in secondary ink with ink text; "what happened" is a link: the accent, underlined
  * (TeemoonColors.link, pm 2026-11-29; it was the fixed #1A5FD0 / #0099FF). The dark "got it" was white on
  * #FF7A1A at 2.61:1. IncidentSheetColoursTest pins the pick and every pair's contrast.
+ *
+ * Backlog #9 (the maintainer 2026-12-10 on the 1.2.0 sheet in light, "Why is the color that awful"; pm's call for 1.2.1): the triangle
+ * is the one warning orange, [Palette.warningMark] (systemOrange #FF9500 / #FF9F0A, not darkened; it was the text orange
+ * #A84D08, which read brown), and the link is the THEME's link colour (palette.link; it read the tint, the same value in
+ * every shipping theme today). WarningOrangeTokenTest holds the link at 4.5:1 on the sheet's ground in every theme.
  */
 object IncidentSheetColours {
-    data class Roles(val gotFill: Color, val gotText: Color, val showOutline: Color, val showText: Color, val link: Color)
+    data class Roles(val gotFill: Color, val gotText: Color, val showOutline: Color, val showText: Color, val link: Color, val triangle: Color)
     fun of(p: TeemoonPalette): Roles = Roles(
         gotFill = p.label, gotText = p.groupedBackground,
         showOutline = p.secondaryLabel, showText = p.label,
-        link = p.tint,
+        link = p.link,
+        triangle = Palette.warningMark.of(p.dark),
     )
 }

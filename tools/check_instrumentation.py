@@ -4,7 +4,7 @@
     tools/check_instrumentation.py RESULTS_DIR (--source Foo.kt [--method m] | --expected N)
                                    [--log gradle.log ...] [--gradle-status N]
 
-tools/device_suite.sh and tools/journey_goldens.sh call it after every Gradle call (one class, or one Class#method).
+tools/device.sh and tools/journey_goldens.sh call it after every Gradle call (one class, or one Class#method).
 A crash in the app's process takes the instrumentation down with it (no orchestrator here: app/build.gradle.kts's
 testOptions sets none), and what is left behind can still read green: a <testsuite> with failures="0" and errors="0"
 whose tests="…" is short of the class's @Test count — the tests after the crash never ran, so they never failed —

@@ -1,5 +1,5 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; realAnswerSplitsIntoProseAndSources) and
-//        teemoonTests/BraveWebSearchToolTests.swift (iOS v1.2.0; the context-XML shape) — over the kit's `brave` class (kit 0.4.0)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1; realAnswerSplitsIntoProseAndSources) and
+//        teemoonTests/BraveWebSearchToolTests.swift (iOS v1.2.1; the context-XML shape) — over the kit's `brave` class (kit 0.4.0)
 package ai.teemoon.inference
 
 import kotlinx.coroutines.test.runTest

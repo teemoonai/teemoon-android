@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// ports: teemoonUITests/LongThreadStreamingUITests.swift (iOS v1.2.0) — the seven follow behaviours of
+// ports: teemoonUITests/LongThreadStreamingUITests.swift (iOS v1.2.1) — the seven follow behaviours of
 //        docs/UIKIT_TRANSCRIPT.md constraint 2, driven over the in-process fake wire (FakeSseServer, the shape of
 //        tools/fake_sse_server.py) against a seeded 200-turn thread. Two iOS tests are not here: the walk-away hand-off
 //        and the developer-mode column dump assert nothing themselves — their verdicts are the iOS offset trace, which

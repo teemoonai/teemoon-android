@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.2.0)
+// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.2.1)
 //        + the provider wait of 9e090f8 (onAwaitingResponse, the headers-aware runTurn)
 package ai.teemoon.inference
 

@@ -29,7 +29,6 @@ object ImageCopy {
     /** §7 (draft 3): the note names the limit that applied. */
     fun upTo(limit: Int) = "up to $limit images per message"
     const val UNREADABLE = "this image couldn't be read"
-    const val EARLIER_LINE = ImageHistory.EARLIER
     const val SHARE = "share"
     const val DONE = "done"
     /** The viewer's gallery save (review item android-viewer-save-zoom, the maintainer 2026-11-07). */

@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EEV3TransportTests.swift (theSessionRemembersTheVersionOfTheLastSealedRequest) (iOS v1.2.0)
+// ports: teemoonTests/E2EEV3TransportTests.swift (theSessionRemembersTheVersionOfTheLastSealedRequest) (iOS v1.2.1)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

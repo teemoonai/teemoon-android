@@ -1,4 +1,5 @@
-// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS v1.2.0) — all eight, over the kit's tls class (a live
+// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS v1.2.1; quoteCheck answers a DcapOutcome, as TLSAttestationVerifier.quoteCheck does)
+// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS v1.2.1) — all eight, over the kit's tls class (a live
 //        include_tls_fingerprint=true exchange from a near.ai model host, that connection's certificate, and the
 //        outcome production answered per case; tls.json re-emitted at iOS: the throwaway certificate is now
 //        failed) + android-only: the probe end to end over the seam, and the unbuildable probe address (ee5d1b51).
@@ -75,7 +76,7 @@ class TlsAttestationVerifierTest {
     @Test fun dcapRunsOnlyOnAVerifiedBinding() = runBlocking {
         var dcapCalls = 0
         val body = """{"intel_quote":"${TlsKit.intelQuote}","signing_address":"${TlsKit.signingAddress}","signing_algo":"${TlsKit.signingAlgo}","tls_cert_fingerprint":"${TlsKit.tlsCertFingerprint}"}"""
-        val replay = TlsAttestationVerifier(TlsProbe { TlsProbeResult(200, body.toByteArray(), TlsKit.certDer) }, quoteCheck = { dcapCalls++; DcapVerification.Failed("unused") })
+        val replay = TlsAttestationVerifier(TlsProbe { TlsProbeResult(200, body.toByteArray(), TlsKit.certDer) }, quoteCheck = { dcapCalls++; DcapOutcome.VerifyFailed("unused") })
             .verify("https://glm-5-1.completions.near.ai/v1")
         assertTrue(replay is TlsAttestation.Failed); assertEquals(0, dcapCalls)
     }

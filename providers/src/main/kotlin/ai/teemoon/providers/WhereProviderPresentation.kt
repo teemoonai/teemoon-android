@@ -1,6 +1,7 @@
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.0; adds presetCaption)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.0; browseModels only: the saved live list)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.0; offersLoader, liveModelsLoader)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; adds presetCaption)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; browseModels only: the saved live list)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; offersLoader, liveModelsLoader)
 package ai.teemoon.providers
 
 
@@ -19,6 +20,25 @@ object WhereProviderPresentation {
      * name already starts with it (a fixed-answer service like Brave Answers),
      * in which case the name IS the label and is not repeated.
      */
+    /**
+     * The model chip's words: the saved catalogue's name for the model (iOS UI audit #5 — the chip read
+     * "glm-5p3-flash"), else [modelLabel]. The name is whatever the server's own /models answered, as the store
+     * saved it; teemoon ships no table of names. The store is passed in (iOS: `LiveCatalogStore.shared`), as for
+     * [browseModels]. Android's chip read the raw id tail until backlog #45.
+     */
+    fun chipLabel(forProvider: Provider, store: LiveCatalogStore): String {
+        val saved = store.allModels(forProvider.endpoint)
+            .firstOrNull { it.id.equals(forProvider.model, ignoreCase = true) }?.displayName
+        return modelLabel(forProvider, saved)
+    }
+
+    /** A phone model keeps its own name; a blank catalogue name falls back to the id-derived label. */
+    fun modelLabel(forProvider: Provider, catalogName: String?): String {
+        val name = catalogName?.trim()
+        if (forProvider.localModelID == null && !name.isNullOrEmpty()) return name.lowercase()
+        return modelLabel(forProvider)
+    }
+
     fun modelLabel(forProvider: Provider): String {
         // iOS: the catalog's display name. Android's device catalog renames a local place for the file it runs
         // ("Gemma 4 E2B · Tensor" once the Tensor download lands — LocalModel.forDevice); the place's name is that

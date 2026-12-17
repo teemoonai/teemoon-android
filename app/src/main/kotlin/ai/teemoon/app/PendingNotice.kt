@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.0; announceRetirements, pendingNoticeURL: the "tidied up" notice waits on disk until dismissed; iOS)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; announceRetirements, pendingNoticeURL: the "tidied up" notice waits on disk until dismissed; iOS)
 package ai.teemoon.app
 
 /**

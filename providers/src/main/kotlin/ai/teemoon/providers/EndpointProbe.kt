@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.0)
-// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.0; runCatalog asks a real key endpoint before listing)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.1)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.1; runCatalog asks a real key endpoint before listing)
 package ai.teemoon.providers
 
 /**

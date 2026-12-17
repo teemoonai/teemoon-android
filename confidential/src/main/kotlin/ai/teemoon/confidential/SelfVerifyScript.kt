@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/SelfVerifyScript.swift (iOS v1.2.0; the script body matches iOS main: 4b9d154/dfc528b's
+// ports: teemoon/Confidential/SelfVerifyScript.swift (iOS v1.2.1; the script body matches iOS main: 4b9d154/dfc528b's
 //        nearai_repos + FALLBACK_REPOS loop — on GLM-5.3 flash the app showed verified and the script exited 1 — and
 //        c9498d5's keyless "nothing failed")
 //        + a5a3f6d3 (1.1.1 audit C5: REPO_ALIASES gains compose-manager-otelcol, python lines byte-identical to iOS)

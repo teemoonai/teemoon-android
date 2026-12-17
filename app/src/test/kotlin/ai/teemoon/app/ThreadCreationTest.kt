@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.0; an empty thread is never listed; "new chat" with nothing typed is a no-op)
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.1; an empty thread is never listed; "new chat" with nothing typed is a no-op)
 import ai.teemoon.chat.ChatDao
 import ai.teemoon.chat.ChatRepository
 import ai.teemoon.chat.MessageEntity

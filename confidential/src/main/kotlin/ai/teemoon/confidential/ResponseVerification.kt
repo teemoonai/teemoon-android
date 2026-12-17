@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.0; the ResponseVerification value type only —
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.1; the ResponseVerification value type only —
 //        the verifier is TeeSignature.kt)
 package ai.teemoon.confidential
 

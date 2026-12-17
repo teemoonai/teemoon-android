@@ -1,4 +1,4 @@
-// ports: teemoonTests/GatewayPinTests.swift (iOS v1.2.0; aRefusedSealedSendIsNotShownSealedAndKeepsTheModelArmed), on Android's path:
+// ports: teemoonTests/GatewayPinTests.swift (iOS v1.2.1; aRefusedSealedSendIsNotShownSealedAndKeepsTheModelArmed), on Android's path:
 //        ChatViewModel.send → GenerationEngine → OpenAiTransport, pinned over a stand-in for the network.
 //
 // In the motion JVM (testDebugMotionCheck), as RequestBytesVs111Test: it builds real OkHttp clients, and OkHttp's Android platform

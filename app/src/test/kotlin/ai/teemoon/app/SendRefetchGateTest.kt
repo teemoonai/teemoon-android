@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.2.0; ComposerRefetchBeforeAskTests: aHeldRetryIsRetiredOnTheReRead, aSwitchDuringTheWaitDropsTheTap,
+// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.2.1; ComposerRefetchBeforeAskTests: aHeldRetryIsRetiredOnTheReRead, aSwitchDuringTheWaitDropsTheTap,
 //        stillOfflineAsksOnItsOwnAnswerOnce's running-flag reset)
 //
 // The composer's refetch before it asks (SendRefetchGate; after-112 B_nearai). Audit of c172a4bd, 2026-11-27: a refetch that throws

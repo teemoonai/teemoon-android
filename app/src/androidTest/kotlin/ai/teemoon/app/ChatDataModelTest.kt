@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// ports: teemoonTests/DataModelTests.swift (iOS v1.2.0) — the persistence half, over a real Room database on the device
+// ports: teemoonTests/DataModelTests.swift (iOS v1.2.1) — the persistence half, over a real Room database on the device
 // (Room needs Android; Robolectric is not on the dependency list). The grounding-sources cases are :inference's
 // GroundingSourceTest.
 //

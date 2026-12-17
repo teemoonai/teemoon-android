@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.0; the ListPriceSnapshot suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1; the ListPriceSnapshot suite).
 //        Prices read without decimals on whole dollars — the accepted divergence, so the Swift's
 //        prices print two decimals, as iOS does (kit 0.5.0; the short form was retired 2026-10-02).
 package ai.teemoon.providers
@@ -13,8 +13,8 @@ class ListPriceSnapshotTest {
         assertEquals("$2.50/$15.00", ListPriceSnapshot.price("api.openai.com", "gpt-5.4"))
         assertEquals("$2.50/$15.00", ListPriceSnapshot.price("API.OpenAI.com", "GPT-5.4"))
         // Google's OpenAI-compat list prefixes ids with "models/".
-        assertEquals("$0.30/$2.50",
-            ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-2.5-flash"))
+        assertEquals("$4.00/$20.00",
+            ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-4-carbon"))
         // Anthropic's own API spells versions with a dash; OpenRouter with a dot.
         assertEquals("$5.00/$25.00", ListPriceSnapshot.price("api.anthropic.com", "claude-opus-4-8"))
         assertEquals("$2.00/$10.00", ListPriceSnapshot.price("api.anthropic.com", "claude-sonnet-5"))
@@ -35,14 +35,14 @@ class ListPriceSnapshotTest {
         assertTrue(ListPriceSnapshot.price("api.openai.com", "").isEmpty())
     }
 
-    /** The 1.1.1 cut's refresh (iOS, snapshot 2026-11-19): new rows, repriced rows, 145 rows in all. */
-    @Test fun theOneOneOneRefreshIsCarried() {
-        assertEquals("2026-11-19", ListPriceSnapshot.SNAPSHOT_DATE)
-        assertEquals(145, ListPriceSnapshot.prices.size)
-        assertEquals("$2.00/$10.00", ListPriceSnapshot.price("api.openai.com", "gpt-6.2-sol"))
-        assertEquals("$3.00/$15.00", ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-4-neon"))
-        assertEquals("$0.02/$0.09", ListPriceSnapshot.price("api.openai.com", "gpt-oss-20b"))
-        assertEquals("$0.44/$2.20", ListPriceSnapshot.price("api.mistral.ai", "mistral-medium-3.1"))
+    /** The 1.2.1 cut's refresh (iOS, snapshot 2026-12-16): a new row, repriced rows, a dropped row, 136 rows in all. */
+    @Test fun theOneTwoOneRefreshIsCarried() {
+        assertEquals("2026-12-16", ListPriceSnapshot.SNAPSHOT_DATE)
+        assertEquals(136, ListPriceSnapshot.prices.size)
+        assertEquals("$8.00/$40.00", ListPriceSnapshot.price("api.openai.com", "gpt-6.3-astra"))
+        assertEquals("$4.00/$20.00", ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-4-argon"))
+        assertEquals("$0.89/$1.51", ListPriceSnapshot.price("api.deepseek.com", "deepseek-v4-pro"))
+        assertEquals("", ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-2.5-flash"))
     }
 
     @Test fun snapshotIsWellFormed() {

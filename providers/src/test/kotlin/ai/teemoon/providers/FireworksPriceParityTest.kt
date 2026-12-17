@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.0; KnownModel.fireworksPrices; rune dropped after d78ce9d0, re-read against
-//        docs.fireworks.ai/serverless/pricing on 2026-12-09)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; KnownModel.fireworksPrices; rune dropped after d78ce9d0, re-read against
+//        docs.fireworks.ai/serverless/pricing on 2026-12-16)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Both apps quote identical Fireworks prices (the maintainer 2026-12-09 via pm: "Fireworks pricing is old"). This is iOS's table at
- * ef8700f3, row for row: a price change lands on iOS first and is copied here with its sha, and this test fails until the
+ * 28bddc17, row for row: a price change lands on iOS first and is copied here with its sha, and this test fails until the
  * Android table matches. tools/fireworks_price_parity.py checks the same against a local teemoon-ios checkout.
  */
 class FireworksPriceParityTest {
@@ -16,6 +16,7 @@ class FireworksPriceParityTest {
         "accounts/fireworks/models/ember-1" to "$3.00/$15.00",
         "accounts/fireworks/models/deepseek-v4p1-flash" to "$0.30/$1.20",
         "accounts/fireworks/models/deepseek-v4p1-flash-1017" to "$0.30/$1.20",
+        "accounts/fireworks/models/deepseek-v4p1-flash-1214" to "$0.15/$0.60",
         "accounts/fireworks/models/muse-spark-open" to "$1.25/$4.25",
         "accounts/fireworks/models/glm-5p3" to "$1.40/$4.40",
         "accounts/fireworks/models/glm-5p3-flash" to "$0.15/$0.50",

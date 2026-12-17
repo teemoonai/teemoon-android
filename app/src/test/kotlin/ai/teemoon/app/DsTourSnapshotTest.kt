@@ -270,7 +270,7 @@ abstract class DsTourLooks(private val light: Boolean) {
         val model = AddEditProviderModel(AddEditProviderModel.Mode.Edit(near)).apply { apiKey = "sk-near-typed-offline" }
         shot("29_edit-provider-key-saved-not-checked", tall = 1400, sheet = true) {
             AddEditProviderScreen(model, onDone = {}, focusOnOpen = false)
-            IosAlert(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, AddEditProviderModel.KeySaveCopy.UNCHECKED, listOf("ok" to {}), onDismiss = {})
+            AlertFor(AlertSpec(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, AddEditProviderModel.KeySaveCopy.UNCHECKED, listOf("ok" to {}), onDismiss = {}))
         }
     }
 
@@ -335,15 +335,15 @@ abstract class DsTourLooks(private val light: Boolean) {
 
     @Composable private fun overChat(content: @Composable () -> Unit) { val (_, p) = f.settled(); val vm = remember(p) { richChatVm(p) }; chat(vm, f.snapshot(incidents = false)); content() }
     @Test fun alertNoKey() = shot("46_alert-no-api-key", tall = 891) { overChat {
-        IosAlert("no api key", "near.ai needs an api key, and none is saved on this phone. add one under setups, then send again.", listOf("add a key" to {}, "cancel" to {}), onDismiss = {}) } }
+        AlertFor(AlertSpec("no api key", "near.ai needs an api key, and none is saved on this phone. add one under setups, then send again.", listOf("add a key" to {}, "cancel" to {}), onDismiss = {})) } }
     @Test fun alertKeyRejected() = shot("47_alert-near-rejected-key", tall = 891) { overChat {
         val ask = E2EEAsk(ai.teemoon.confidential.TrustScopeText.KeyRejected.ASK_TITLE, ai.teemoon.confidential.TrustScopeText.KeyRejected.ASK_MESSAGE, listOf(E2EESendChoice.FixKey, E2EESendChoice.DontSend))
         SendAskAlert(ask, { it.label to {} }, onDismiss = {}) } }
     @Test fun alertEncryptionUnavailable() { val t = SendGateFixtures.snapshot(SendGateFixtures.nvidiaOutage); shot("48_alert-encryption-unavailable", tall = 891) { overChat {
-        IosAlert(t.alertTitle, t.alertMessage, t.sendChoices.map { it.label to {} }, onDismiss = {}, destructive = t.sendChoices.filter { it.isDestructive }.map { it.label }.toSet()) } } }
+        AlertFor(AlertSpec(t.alertTitle, t.alertMessage, t.sendChoices.map { it.label to {} }, onDismiss = {}, destructive = t.sendChoices.filter { it.isDestructive }.map { it.label }.toSet())) } } }
     @Test fun alertImageRefusal() = shot("49_alert-image-refusal", tall = 891) { overChat {
-        IosAlert(ai.teemoon.app.imaging.CantSeeRoute.alertTitle("glm-5.2"), ai.teemoon.app.imaging.CantSeeRoute.alertMessage(hasText = true),
-            listOf(ai.teemoon.app.imaging.CantSeeRoute.ALERT_CHOOSE to {}, ai.teemoon.app.imaging.CantSeeRoute.ALERT_SEND_TEXT to {}, ai.teemoon.app.imaging.CantSeeRoute.CANCEL to {}), onDismiss = {}) } }
+        AlertFor(AlertSpec(ai.teemoon.app.imaging.CantSeeRoute.alertTitle("glm-5.2"), ai.teemoon.app.imaging.CantSeeRoute.alertMessage(hasText = true),
+            listOf(ai.teemoon.app.imaging.CantSeeRoute.ALERT_CHOOSE to {}, ai.teemoon.app.imaging.CantSeeRoute.ALERT_SEND_TEXT to {}, ai.teemoon.app.imaging.CantSeeRoute.CANCEL to {}), onDismiss = {})) } }
 
     @Test fun imageViewer() {
         val imgs = (1..3).map { chatImage(it) }

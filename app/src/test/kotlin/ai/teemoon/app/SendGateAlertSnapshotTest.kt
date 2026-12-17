@@ -49,8 +49,8 @@ internal object SendGateFixtures {
 
 @androidx.compose.runtime.Composable
 private fun Alert(t: TrustSnapshot, light: Boolean = false) =
-    TeemoonTheme(dark = !light) { Surface { IosAlert(t.alertTitle, t.alertMessage, t.sendChoices.map { it.label to {} }, onDismiss = {},
-        destructive = t.sendChoices.filter { it.isDestructive }.map { it.label }.toSet()) } }
+    TeemoonTheme(dark = !light) { Surface { AlertFor(AlertSpec(t.alertTitle, t.alertMessage, t.sendChoices.map { it.label to {} }, onDismiss = {},
+        destructive = t.sendChoices.filter { it.isDestructive }.map { it.label }.toSet())) } }
 
 abstract class SendGateAlertLooks(private val light: Boolean, private val lightScale: Float?) {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 800, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))

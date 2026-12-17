@@ -1,6 +1,6 @@
-// ports: teemoonTests/ConformanceExposureVectors.swift (iOS v1.2.0; kit 0.4.0: 25 cases; an open record marks up to now, case 23 marks [0,1,2,3], case 25; the store-path test is Android's own)
-// ports: teemoonTests/ConformanceExposureVectors.swift (iOS v1.2.0; kit 0.3.0: cases 23-24 and expectedWording; everyWordingCaseTakesTheRightWording)
-// ports: teemoonTests/ConformanceExposureVectors.swift (iOS v1.2.0; conformance/exposure.json kit 0.2.0, 22 vectors; iOS feature/exposure-filter)
+// ports: teemoonTests/ConformanceExposureVectors.swift (iOS v1.2.1; kit 0.4.0: 25 cases; an open record marks up to now, case 23 marks [0,1,2,3], case 25; the store-path test is Android's own)
+// ports: teemoonTests/ConformanceExposureVectors.swift (iOS v1.2.1; kit 0.3.0: cases 23-24 and expectedWording; everyWordingCaseTakesTheRightWording)
+// ports: teemoonTests/ConformanceExposureVectors.swift (iOS v1.2.1; conformance/exposure.json kit 0.2.0, 22 vectors; iOS feature/exposure-filter)
 //
 // conformance/vendor/exposure.json, byte for byte iOS's (kit 0.3.0; 0.2.0 was 12919d94): every case runs through the incidents decode (so an
 // unreadable record is dropped and counted, as in the app) and IncidentExposure. Expected outputs are the kit's, written by hand

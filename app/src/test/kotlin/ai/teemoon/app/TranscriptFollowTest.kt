@@ -1,4 +1,4 @@
-// ports: teemoonUITests/LongThreadStreamingUITests.swift (iOS v1.2.0) — the seven follow behaviours as pure-policy tests
+// ports: teemoonUITests/LongThreadStreamingUITests.swift (iOS v1.2.1) — the seven follow behaviours as pure-policy tests
 //        (the UI tests themselves are XCUI; the Compose transcript is driven by this policy)
 package ai.teemoon.app
 

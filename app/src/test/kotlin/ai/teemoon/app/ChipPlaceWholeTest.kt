@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiftLayoutTests.swift (iOS v1.2.0; testThePlaceShowsWholeOrDropsBeforeTheName only; ANDROID LEADS: 64042a0f, iOS ported)
+// ports: teemoonTests/LiftLayoutTests.swift (iOS v1.2.1; testThePlaceShowsWholeOrDropsBeforeTheName only; ANDROID LEADS: 64042a0f, iOS ported)
 // The where chip's place is whole or absent (pm 2026-12-01, after the model chip moved to the body face: "gemma 4 e2b · on
 // thi…" must never appear — a place cut mid-word reads as broken, and the locality glyph already says where). Light draws
 // `model · place`; with no room for the whole place, the place and its " · " go together and the model keeps its own rule.
@@ -38,7 +38,7 @@ class ChipPlaceWholeTest {
     private data class Case(val theme: ThemeSpec, val width: Int, val scale: Float, val place: String)
 
     @Test fun thePlaceIsWholeWithItsSeparatorOrAbsent() {
-        val cases = listOfNotNull(Themes.TEEMOON, AxisThemes.NAP_CAT_POSTER, LaterInTests.coconutCan).flatMap { t -> listOf(360, 411).flatMap { w -> listOf(1f, 2f).flatMap { s ->
+        val cases = listOf(Themes.TEEMOON, AxisThemes.TEEMOON_STICKER).flatMap { t -> listOf(360, 411).flatMap { w -> listOf(1f, 2f).flatMap { s ->
             listOf("on this device", "the home server in the attic", "home").map { Case(t, w, s, it) } } } }
         var case by mutableStateOf(cases.first())
         rule.setContent { val c = case

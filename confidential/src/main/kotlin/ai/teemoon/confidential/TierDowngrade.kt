@@ -1,5 +1,5 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.2.0; SealedModels.carry: a heal off a sealed id keeps the downgrade ask; iOS red only, fix not landed)
-// ports: teemoon/Confidential/TierDowngrade.swift (iOS v1.2.0; 1.1.1 item 1, docs/TIER_DOWNGRADE.md; the sheet itself is app's SendChoices.kt E2EEAsk.tierDowngrade)
+// ports: teemoonTests/ProviderTests.swift (iOS v1.2.1; SealedModels.carry: a heal off a sealed id keeps the downgrade ask; iOS red only, fix not landed)
+// ports: teemoon/Confidential/TierDowngrade.swift (iOS v1.2.1; 1.1.1 item 1, docs/TIER_DOWNGRADE.md; the sheet itself is app's SendChoices.kt E2EEAsk.tierDowngrade)
 //
 // Ask before the first plain send to a near.ai model a send once went to sealed (1.1.0 audit LOW: near.ai's unauthenticated
 // /v1/models can move a model to third-party/proxied; it then fell out of the gate at the capability guard and the next turn

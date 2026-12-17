@@ -154,8 +154,6 @@ class MotionSpecs private constructor(val t: ThemeMotion) {
         val c = ms.mod(period)
         return standardE.transform((if (c < half) c else period - c).toFloat() / half)
     }
-    /** The beckon's cycle (JumpReactions.beckon reads the hops from its progress): one [MascotMotion.PERIOD_MS], linear, restarting; only while the jump is available. */
-    fun <T> beckonCycle(): InfiniteRepeatableSpec<T> = infiniteRepeatable(tween(MascotMotion.PERIOD_MS, easing = LinearEasing), RepeatMode.Restart)
 
     /**
      * The jump character's tap reaction (JumpCharacter.kt; JumpReactions draws the pose from its progress): two long steps,

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Keychain.swift (iOS v1.2.0) — REBUILD (§5.3, §6.2): AndroidKeystore AES-256-GCM master key
+// ports: teemoon/Providers/Keychain.swift (iOS v1.2.1) — REBUILD (§5.3, §6.2): AndroidKeystore AES-256-GCM master key
 //        wrapping per-account ciphertext files under filesDir/keys/, atomic replace on write.
 package ai.teemoon.providers
 

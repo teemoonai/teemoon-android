@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceRequestVectors.swift (iOS v1.2.0; 1.1.2: attestationListRequest and theEnclaveListRequestAsksNearAINotToAlias, the consuming half against conformance/requests.json)
+// ports: teemoonTests/ConformanceRequestVectors.swift (iOS v1.2.1; 1.1.2: attestationListRequest and theEnclaveListRequestAsksNearAINotToAlias, the consuming half against conformance/requests.json)
 //
 // The SDK's enclave-list request (near.ai inference-sdk cloud_api.rs) carries x-no-aliasing: true, so the gateway answers for the model
 // asked, never an alias of it. Mutant: drop the header and this test (and requests.json's attestationListRequest) goes red.

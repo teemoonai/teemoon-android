@@ -107,7 +107,7 @@ class CharacterSeatKitTest {
     private fun inkOf(kc: JsonObject) = kc.getValue("ink").jsonArray.map { it.jsonPrimitive.double }.let { it[0] to it[1] }
     private val peekFraction by lazy { kit.obj("engine").obj("mascot").num("peekFraction") }
     private fun hidesOf(kc: JsonObject) = kc["hides"]?.takeIf { it !is JsonNull }?.jsonPrimitive?.double ?: (1 - peekFraction)
-    private val characters get() = Themes.defined.filter { it.character != null }
+    private val characters get() = Themes.all.filter { it.character != null }
 
     /** iOS's tolerance (CharacterInkRowsTests.tolerance): the kit rounds to 0.01, a 512 px raster adds 0.002. */
     private val INK = 0.012
@@ -127,9 +127,6 @@ class CharacterSeatKitTest {
         // vectors are not iOS's assets (some lifted by a translateY), and their outlines sit higher in the box; the moon matches
         "pond.character.ink" to "kit 0.27..0.95, android 0.232..0.916 ($ACCEPTED)",
         "axolotl.character.ink" to "kit 0.41..0.96, android 0.344..0.887 ($ACCEPTED)",
-        // the later themes (-Pteemoon.laterThemes=true, ci.yml's later-themes job): kit 0.2.8 (iOS) measured the six
-        // standers' outlines, and they agree; the bao's agrees; the sheep's is Android's own drawing (as pond's and axolotl's)
-        "cloudSheep.character.ink" to "kit 0.37..0.96, android 0.307..0.896 ($ACCEPTED)",
     )
 
     private fun MutableList<String>.row(where: String, agrees: Boolean, numbers: String) {

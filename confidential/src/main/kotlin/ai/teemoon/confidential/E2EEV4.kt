@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/E2EEV4.swift (iOS v1.2.0; teemoon-ios release/1.1.2, merge 2a5bc4f7; vectors conformance/e2ee-v4.sdk.json, inference-proxy 71ab6d13)
+// ports: teemoon/Confidential/E2EEV4.swift (iOS v1.2.1; teemoon-ios release/1.1.2, merge 2a5bc4f7; vectors conformance/e2ee-v4.sdk.json, inference-proxy 71ab6d13)
 //
 // near.ai E2EE v4 (inference-proxy docs/e2ee.md "Version 4"): the whole request JSON in one Padme-padded envelope,
 // replies keyed per run from the request's ECDH secret and bound to the request nonce, frame kind and chunk_seq.

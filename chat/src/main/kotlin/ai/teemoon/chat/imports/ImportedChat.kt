@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ImportedChat.swift (iOS v1.2.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ImportedChat.swift (iOS v1.2.1) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md draft 8 (teemoon-ios 9ad6ebd, sha256 c540b5fe…0d41), §0's layering: scan → source →
 //       intermediate → writer. Android-native code; the Swift types it mirrors (ImportFileScanner, ChatImportSource,
 //       ImportedChat, ChatImportWriter) are iOS's own, not a port source.

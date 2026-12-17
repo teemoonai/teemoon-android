@@ -10,19 +10,17 @@
 // radius + 0.5 px — the radius is NOT the gaussian's sigma), then washed by the ground at the margin's stop (ChatGlassFade.bottomStops'
 // dim), as ComposerEdgeHost draws it. The device's read is the AVD/Pixel crop (tools/strip_measure.py).
 //
-// The face is the phone's body font, Roboto Flex (Theme.kt ROBOTO_FLEX; the file layoutlib ships, kept in tools/fonts), loaded from the repo,
+// The face is the phone's body font, Roboto Flex ([TestFaces]: the file layoutlib ships, kept in tools/fonts),
 // its glyphs filled as outlines so the host's text rasteriser never enters (CI's Ubuntu and the Mac read the same image; fix/120-gate-red).
 package ai.teemoon.app
 
 import androidx.compose.ui.graphics.Color as UiColor
 import java.awt.BasicStroke
 import java.awt.Color
-import java.awt.Font
 import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
 import java.awt.geom.Line2D
 import java.awt.image.BufferedImage
-import java.io.File
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -34,37 +32,12 @@ class ComposerEdgeMarginTest {
     private val body = "the hardware proves what runs, and the phone checks "
     private val link = "it before it sends a word"
 
-    /** The phone's body face, the same bytes on every host (the module's directory is the test's working directory). */
-    private val face: Font by lazy { Font.createFont(Font.TRUETYPE_FONT, robotoFlex()) }
-
-    /**
-     * The dev tree's copy (tools/fonts, which the store screenshots also use), else the same file from the layoutlib runtime
-     * Paparazzi downloads: the public tree does not carry tools/fonts (1.2.0 (3920) re-cut 3, 2026-12-10: its own
-     * `./gradlew test` failed here). Either way the bytes are checked, so the margin is measured on one face everywhere.
-     */
-    private fun robotoFlex(): File {
-        val local = File("../tools/fonts/RobotoFlex-Regular.ttf")
-        val home = File(System.getenv("GRADLE_USER_HOME") ?: ((System.getProperty("user.home") ?: "") + "/.gradle"))
-        // Gradle's transforms: caches/<gradle version>/transforms/<hash>/transformed/layoutlib-runtime-<version>-<host>/
-        val file = local.takeIf { it.isFile } ?: home.resolve("caches").listFiles().orEmpty().asSequence()
-            .flatMap { it.resolve("transforms").listFiles().orEmpty().asSequence() }
-            .flatMap { it.resolve("transformed").listFiles().orEmpty().asSequence() }
-            .filter { it.name.startsWith("layoutlib-runtime-") }
-            .map { it.resolve("data/fonts/RobotoFlex-Regular.ttf") }.firstOrNull { it.isFile }
-        checkNotNull(file) { "Roboto Flex: neither ../tools/fonts nor a layoutlib runtime under $home/caches" }
-        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        check(sha == ROBOTO_FLEX_SHA256) { "Roboto Flex at $file is not the measured face: $sha" }
-        return file
-    }
-
-    private companion object { const val ROBOTO_FLEX_SHA256 = "94a7ea95ccee28c54885a507e3cc0a534ce41ec61d413935df0e07261a7ffe63" }
-
     /** Two coverage maps (0..1), the body text and the link with its underline, on one line. */
     private class Line(val body: Array<DoubleArray>, val link: Array<DoubleArray>)
 
     private fun raster(sp: Double, density: Double): Line {
         val px = (sp * density).toInt()
-        val font = face.deriveFont(px.toFloat())
+        val font = TestFaces.robotoFlex.deriveFont(px.toFloat())
         val frc = FontRenderContext(null, true, true)
         // room above and below for the widest blur's tails (3 sigma at 8 dp and 3.5x), so the profile's mass stays in the image
         val pad = (16 * density).toInt() + (3 * (0.57735 * 8 * density + 0.5)).toInt()

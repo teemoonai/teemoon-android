@@ -59,6 +59,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -113,6 +118,9 @@ class RowChat(private val rule: androidx.compose.ui.test.junit4.AndroidComposeTe
     private var scale by mutableStateOf(1f)
     private var vm: ChatViewModel? = null
     private var started = false
+    /** A plain clickable over the transcript (tag "probe"), set before [open]: what an outside tap must never reach while the row is up (ThemeRowTapTest). */
+    var probe = false
+    var probeClicks = 0
 
     fun open(theme: ThemeSpec, dark: Boolean = true, scale: Float = 1f, empty: Boolean = false, wait: Long = 2_500, exchanges: Int = 3) {
         prefs = InMemoryPrefs()
@@ -139,6 +147,8 @@ class RowChat(private val rule: androidx.compose.ui.test.junit4.AndroidComposeTe
                             ChatScreen(focusOnEmpty = false, vm = m, title = "a short chat", hasProvider = true, onOpenSettings = {}, webSearchState = WebSearchChipState.OFF,
                                 whereModel = "glm-5.3-flash", wherePlace = "fireworks", whereLocality = WhereLocality.CLOUD, onOpenWhere = {}, pickImages = { _, _ -> emptyList() },
                                 hapticsEnabled = true)
+                            if (probe) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(start = 16.dp, top = 240.dp).size(96.dp)
+                                .testTag("probe").clickable { probeClicks++ })
                         }
                     }
                 }
@@ -239,7 +249,7 @@ class ThemeRowTest {
         }
     }
 
-    /** More than 60dp above the row's top is away: the start shows again, the lift there keeps nothing; a tap afterwards is a tap. */
+    /** More than 60dp above the row's top is away: the start shows again, the lift there keeps nothing; a tap afterwards is a tap (#13: it opens the row, sticky). */
     @Test fun farAboveTheRowCancelsAndATapAfterStillTaps() {
         c.open(Themes.POND)
         val start = idx(ThemeId.POND); val k = (start + 3) % n
@@ -261,14 +271,18 @@ class ThemeRowTest {
         c.release()
         assertEquals("the lift while away keeps nothing", ThemeId.POND, c.settings.appTheme)
         assertEquals(0, c.count("themeRow")); assertNull(c.switcher.row)
+        // #13: at the end a tap opens the row and it stays up (ThemeRowTapTest); after a cancelled long press it still does
         c.target().performTouchInput { down(center) }; c.step(ThemeRowMotion.HOLD_MS - 100L); c.target().performTouchInput { up() }; c.step(600)
-        assertEquals("a tap after it opens no row", 0, c.count("themeRow")); assertNull(c.switcher.row)
+        assertEquals("a tap after it opens the row, as a tap", 1, c.count("themeRow"))
+        assertEquals("and it stays up after the lift", ThemeRowSession.Phase.OPEN, c.switcher.row?.phase)
     }
 
-    @Test fun aTapStillJumpsAndNeverOpensTheRow() {
+    /** #13 (pm, variant A, 2026-12-12): at the end (no jump) a tap opens the row, sticky; it never saves a theme. */
+    @Test fun aTapAtTheEndOpensTheRowAndSavesNothing() {
         c.open(Themes.POND)
         c.target().performTouchInput { down(center) }; c.step(ThemeRowMotion.HOLD_MS - 100L); c.target().performTouchInput { up() }; c.step(600)
-        assertEquals(0, c.count("themeRow")); assertNull(c.switcher.row)
+        assertEquals(1, c.count("themeRow")); assertEquals(ThemeRowSession.Phase.OPEN, c.switcher.row?.phase)
+        assertEquals(ThemeId.POND, c.settings.appTheme)
     }
 
     @Test fun slidingAlongTheRowReThemesLiveWithATickPerSlot() {

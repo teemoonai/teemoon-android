@@ -111,7 +111,7 @@ class ReleaseScreenCheckSnapshotTest {
         val snap = trustSnapshot(s, p)
         val v = TrustVerdict.make(TrustVerdict.Input(attestationState = snap.state, modelName = snap.modelName, auditState = state))
         val claim = v.everydayClaims.first { it.id == "audit" }
-        return snap.copy(heroTone = heroTone(snap.summary.headerSeverity, state, incidentEveryday = false), verdict = snap.verdict.copy(heroTitle = v.heroTitle, heroSubtitle = v.heroSubtitle,
+        return snap.copy(heroTone = heroTone(snap.summary.headerSeverity, state), verdict = snap.verdict.copy(heroTitle = v.heroTitle, heroSubtitle = v.heroSubtitle,
             everydayClaims = snap.verdict.everydayClaims.filter { it.id != "audit" }.let { c ->
                 c.take(c.indexOfFirst { it.id == "identity" } + 1) + claim + c.drop(c.indexOfFirst { it.id == "identity" } + 1) },
             // 1.1.2 (1B): the screen draws the ladder and the slot; the review's warning (or the pointer) takes the slot

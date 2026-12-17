@@ -31,6 +31,6 @@ class RadiiIosTest {
     }
 
     @Test fun theChatsListCardIs26InLightToo() {
-        assertEquals(26.dp, ChatListCard.radius(ThemeShape(), light = LightStyle.LIFT))
+        assertEquals(26.dp, ChatListCard.RADIUS)
     }
 }

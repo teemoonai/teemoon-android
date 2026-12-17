@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/OllamaModelDownloadView.swift (iOS v1.2.0) — the sections in its order, its copy, and the
+// ports: teemoon/Views/Settings/OllamaModelDownloadView.swift (iOS v1.2.1) — the sections in its order, its copy, and the
 //        start / completion contract; the pull itself is OllamaDownloadCenter (providers)
 package ai.teemoon.app
 
@@ -99,7 +99,7 @@ fun OllamaDownloadScreen(
     LaunchedEffect(current?.phase) { if (current?.phase == OllamaDownloadCenter.Download.Phase.Done) startedRef?.let { onCompleted(it); onBack() } }
 
     GroupedPage(header = { NavBar("download a model", leading = { PillButton(if (isPulling) "close" else "cancel", onBack) },
-        trailing = { PillButton("download", onClick = ::startPull, tint = if (trimmed.isEmpty() || isPulling) TeemoonColors.secondaryLabel else chromeTint(), enabled = trimmed.isNotEmpty() && !isPulling) }) }, topInset = 6.dp) {
+        trailing = { PillButton("download", onClick = ::startPull, modifier = Modifier.testTag("ollamaPull.download"), tint = if (trimmed.isEmpty() || isPulling) TeemoonColors.secondaryLabel else chromeTint(), enabled = trimmed.isNotEmpty() && !isPulling) }) }, topInset = 6.dp) {
 
         // shortlistSection — "pick by the memory you can spare"
         if (!isPulling) {

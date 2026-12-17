@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.2.0; 1.1.1 audit A4). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
+// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.2.1; 1.1.1 audit A4). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
 //        scopes are computed from the record and the one DCAP pass (ModelCandidates.trustScopes, ConfidentialSession.listedNearScopes), and
 //        that pass is already what the pending hold waits on, so listedScopesStillRunningHoldTheSend and
 //        adoptingARecordWithAListStartsItsScopes have no Android counterpart as such (adoptingARecordWithAListGivesItsScopes is the twin).
@@ -265,11 +265,18 @@ class ListedNearScopeTest {
         val c = LiveCandidates.load()
         val l = listed(c.list, c.nonce, c.key)
         assertTrue("no host, no path", ModelCandidates.trustScopes(l, allOk(3)).all { it.chatPath == null })
-        val withHost = ModelCandidates.trustScopes(l, allOk(3), host = "glm-5-3.completions.near.ai")
+        // Android-only (fix/121-chatpath-pending): with no running body read yet the path is not traced (null), so the bodies land here, and
+        // none of them serves the host: ambiguous. Before, no body at all read as ambiguous ("unread"), which this case leaned on.
+        val landed = ModelCandidates.trustScopes(l, allOk(3)).flatMap { sc -> sc.runningServices.mapNotNull(ChatPath::sourceOf) }.distinct()
+            .also { assertTrue("precondition: the listed logs name running revisions", it.isNotEmpty()) }
+            .associateWith { "services: {}\n" }
+        assertTrue("bodies in flight: not traced yet", ModelCandidates.trustScopes(l, allOk(3), host = "glm-5-3.completions.near.ai").all { it.chatPath == null })
+        val withHost = ModelCandidates.trustScopes(l, allOk(3), bodies = landed, host = "glm-5-3.completions.near.ai")
         assertTrue("$withHost", withHost.all { it.chatPath is ChatPath.Result.Ambiguous })
         // and through the session: the record's own gpuNodeHost
         val s = SendGateRuleTest().also { it.offline() }.baselineSession(AttestationRecord.preview.copy(modelCandidates = l, gpuNodeHost = "glm-5-3.completions.near.ai"))
         s.dcapVerification = allOk(3)
+        s.composeBodies = landed
         assertTrue(s.listedNearScopes!!.all { it.chatPath is ChatPath.Result.Ambiguous })
     }
 

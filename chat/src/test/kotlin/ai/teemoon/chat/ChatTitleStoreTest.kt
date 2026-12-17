@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.0; storeTitle: "checked against the row as it is NOW: a rename or import that landed
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; storeTitle: "checked against the row as it is NOW: a rename or import that landed
 //        while the request ran wins") — ChatRepository.storeGeneratedTitle / rename over the store
 package ai.teemoon.chat
 

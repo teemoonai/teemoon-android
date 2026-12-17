@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/XAIAdapter.swift (iOS v1.2.0)
+// ports: teemoon/Providers/Adapters/XAIAdapter.swift (iOS v1.2.1)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.async

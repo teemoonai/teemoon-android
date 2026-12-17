@@ -1,7 +1,7 @@
-// ports: teemoonTests/ConformanceChatTitleVectors.swift (iOS v1.2.0)
+// ports: teemoonTests/ConformanceChatTitleVectors.swift (iOS v1.2.1)
 //
 // conformance/vendor/chattitles.json (kit 0.1.0, byte for byte iOS's, sha256 e0d5bb42…8366): the chat-title rules
-// (docs/CHAT_TITLES.md) — the request's prompt, the reply's sanitiser, when a request is sent, what a returned title may
+// (iOS design notes (not published), chat titles) — the request's prompt, the reply's sanitiser, when a request is sent, what a returned title may
 // overwrite. Every case runs through the plain rule objects in ChatTitle.kt. Rules only: no request is sent yet.
 package ai.teemoon.chat
 

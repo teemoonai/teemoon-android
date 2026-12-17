@@ -108,19 +108,56 @@ class KeySaveCheckTest {
         assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, o.keyUncheckedNotice)
     }
 
-    /** A real key on an account with no credit is a real key: it saves (the 402 is the send's to explain). */
-    @Test fun noCreditIsNotARejection() = runBlocking {
-        val store = FakeStore(); val f = form(Provider.fireworks, "fw-key", Wire(models = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.PAYMENT_REQUIRED) }), store)
-        assertTrue(f.saveChecked())
-        assertNull(f.keyUncheckedNotice)
+    /**
+     * #66 (onboarding map 2026-12-14; pm scope change the same day): a 402 used to count as accepted silently, so a key on an
+     * account with no credit saved and failed at the first send. The key is real and the user may be about to add credit, so it
+     * SAVES, and the form says plainly that messages will fail until they do (OpenRouter: a zero balance still allows free
+     * models; a 402 is a NEGATIVE balance, which blocks everything). On every check that can see one: the generic /models,
+     * OpenRouter's /auth/key, near.ai's attestation report. Android-first.
+     */
+    @Test fun noCreditSavesWithAWarning() = runBlocking {
+        val noCredit = EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.PAYMENT_REQUIRED)
+        val cases = listOf(
+            form(Provider.fireworks, "fw-key", Wire(models = { noCredit }), FakeStore()),
+            form(Provider.grok, "xai-key", Wire(models = { noCredit }), FakeStore()),
+            form(Provider.openRouter, "sk-or", Wire(validate = { ProviderKeyValidator.ValidationResult.PAYMENT_REQUIRED }), FakeStore()),
+            form(Provider.nearAI, "sk-near", Wire(report = { 402 }), FakeStore()),
+        )
+        for (f in cases) {
+            val label = f.name; val key = f.apiKey
+            assertTrue(label, f.saveChecked())
+            assertEquals(label, key, (f.store as FakeStore).keys.values.single())
+            assertEquals(label, AddEditProviderModel.KeySaveCopy.NO_CREDIT, f.keyUncheckedNotice)
+            assertEquals(label, AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE, f.keyNoticeTitle)
+            assertNull(label, f.keyFieldError)
+        }
     }
 
-    /** No /models to ask (Brave Answers' fixed model, whose only check is a paid search), no key, a detected Ollama: no call. */
+    /** #66, final wording (the maintainer 2026-12-16; iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS v1.2.1)): no hedge — a 402 means messages fail. */
+    @Test fun theNoCreditCopyIsFinal() {
+        assertEquals("key saved, no credit", AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE)
+        assertEquals("this account is out of credit, so messages will fail until you add credit with the provider.", AddEditProviderModel.KeySaveCopy.NO_CREDIT)
+    }
+
+    /** The "not checked" alert keeps its approved title; only the 402 warning has its own. */
+    @Test fun theUncheckedAlertKeepsItsTitle() = runBlocking {
+        val f = form(Provider.fireworks, "fw-key", Wire(models = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.OFFLINE) }))
+        assertTrue(f.saveChecked())
+        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, f.keyNoticeTitle)
+        val n = form(Provider.nvidia, "nvapi-x", Wire())
+        assertTrue(n.saveChecked())
+        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, n.keyNoticeTitle)
+    }
+
+    /**
+     * No /models to ask (Brave Answers' fixed model, whose only check is a paid search), no key, a detected Ollama: no call.
+     * #66: Brave saves unchecked SAYING so — it used to save silently, and a typo surfaced only at the first send.
+     */
     @Test fun skippedSetupsSaveWithoutACall() = runBlocking {
         val brave = Wire(); val b = form(Provider.braveAnswers, "brave-key", brave)
         assertTrue(b.saveChecked())
         assertTrue(brave.modelCalls.isEmpty() && brave.validateCalls.isEmpty())
-        assertNull(b.keyUncheckedNotice)
+        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, b.keyUncheckedNotice)
 
         val keyless = Wire()
         val k = AddEditProviderModel(AddEditProviderModel.Mode.Add).apply { store = FakeStore(); probeCatalog = keyless.catalog; scheme = EndpointScheme.HTTP; endpointHost = "192.168.1.9:1234/v1"; name = "box"; model = "qwen" }
@@ -193,7 +230,33 @@ class KeySaveCheckTest {
         val store = FakeStore(); val f = form(Provider.nvidia, "nvapi-anything", wire, store)
         assertTrue(f.saveChecked())
         assertTrue(wire.modelCalls.isEmpty() && wire.validateCalls.isEmpty() && wire.reportCalls.isEmpty())
-        assertNull(f.keyUncheckedNotice)
+        // #66: it saves, and says it wasn't checked — the alert a network failure shows, never a silent pass
+        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, f.keyUncheckedNotice)
         assertEquals("nvapi-anything", store.keys.values.single())
+    }
+
+    /**
+     * Brave's "test connection" IS an authenticated check (a user-initiated, paid search). A key it just accepted saves with no
+     * "not checked" alert and no second search; the same key after an edit is a different key and gets the alert.
+     */
+    @Test fun braveTestedThisKeySavesWithoutTheAlert() = runBlocking {
+        val wire = Wire()
+        val f = form(Provider.braveAnswers, "brave-key", wire)
+        f.probe(userInitiated = true)
+        assertEquals(listOf(ProviderKeyValidator.Endpoint.BRAVE_SEARCH), wire.validateCalls)
+        assertTrue(f.saveChecked())
+        assertNull(f.keyUncheckedNotice)
+        assertEquals("save makes no second paid search", 1, wire.validateCalls.size)
+
+        val edited = form(Provider.braveAnswers, "brave-key", Wire())
+        edited.probe(userInitiated = true)
+        edited.apiKey = "brave-key-2"
+        assertTrue(edited.saveChecked())
+        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, edited.keyUncheckedNotice)
+
+        val refused = form(Provider.braveAnswers, "brave-bad", Wire(validate = { ProviderKeyValidator.ValidationResult.UNAUTHORIZED }))
+        refused.probe(userInitiated = true)
+        assertTrue(refused.saveChecked())
+        assertEquals("a test that failed confirms nothing", AddEditProviderModel.KeySaveCopy.UNCHECKED, refused.keyUncheckedNotice)
     }
 }

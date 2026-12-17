@@ -1,7 +1,7 @@
-// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.0; 7 of 9 — the two card-copy tests need the iOS debug views),
-//        teemoonTests/MarkdownStreamSplitterTests.swift (iOS v1.2.0; both suites, 19), teemoonTests/TranscriptViewportTests.swift (iOS v1.2.0; 16),
-//        teemoonTests/TranscriptApplyPolicyTests.swift (iOS v1.2.0; 8), teemoonTests/FreshStartTests.swift (iOS v1.2.0; 7),
-//        teemoonTests/FollowGlideTests.swift (iOS v1.2.0; 5) + android-only: AppSettings migration and the grounding rule.
+// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.1; 7 of 9 — the two card-copy tests need the iOS debug views),
+//        teemoonTests/MarkdownStreamSplitterTests.swift (iOS v1.2.1; both suites, 19), teemoonTests/TranscriptViewportTests.swift (iOS v1.2.1; 16),
+//        teemoonTests/TranscriptApplyPolicyTests.swift (iOS v1.2.1; 8), teemoonTests/FreshStartTests.swift (iOS v1.2.1; 7),
+//        teemoonTests/FollowGlideTests.swift (iOS v1.2.1; 5) + android-only: AppSettings migration and the grounding rule.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -157,11 +157,11 @@ class TranscriptTest {
 
     // Follow glide
     @Test fun aWrapSizedDeltaStartsAGlide_settleDoesNot() { assertTrue(FollowGlide.shouldStart(23.0, PinMode.THROTTLED)); assertFalse(FollowGlide.shouldStart(23.0, PinMode.IMMEDIATE)); assertFalse(FollowGlide.shouldStart(23.0, PinMode.OFF)); assertFalse(FollowGlide.shouldStart(4.0, PinMode.THROTTLED)) }
-    /** FollowGlideTests.aReserveSizedDeltaIsAJump_aWrapBurstIsNot (iOS v1.2.0). */
+    /** FollowGlideTests.aReserveSizedDeltaIsAJump_aWrapBurstIsNot (iOS v1.2.1). */
     @Test fun aReserveSizedDeltaIsAJump_aWrapBurstIsNot() { assertTrue(FollowGlide.isJump(475.0)); assertFalse(FollowGlide.isJump(46.0)); assertFalse(FollowGlide.isJump(23.0)) }
     @Test fun midGlideNoiseDoesNotRetarget_aBurstDoes() { assertFalse(FollowGlide.shouldRetarget(23.0)); assertTrue(FollowGlide.shouldRetarget(46.0)) }
     /**
-     * FollowGlideTests.theSendJumpStepsAtMost21PointsAFrameAt120Hz (iOS v1.2.0): the send's jump strobed — 0.25 s smoothstep over a
+     * FollowGlideTests.theSendJumpStepsAtMost21PointsAFrameAt120Hz (iOS v1.2.1): the send's jump strobed — 0.25 s smoothstep over a
      * typical ~670 pt send moved up to 67 pt a frame at 60 Hz. The maintainer picked 0.40 s ("A", 2026-11-19).
      */
     @Test fun theSendJumpStepsAtMost21PointsAFrameAt120Hz() {
@@ -198,7 +198,7 @@ class AppSettingsTest {
         s.appFontSize = AppFontSize.XLARGE; assertEquals(AppFontSize.SYSTEM, AppSettings(InMemoryPrefs().also { it.putString(UserDefaultsKey.APP_FONT_SIZE, "large") }).appFontSize)
     }
 
-    /** 1.1.1 audit B18, searchKeyTurnedOff's truth table (iOS v1.2.0): with the chip off, only a stored key makes it "turned off". */
+    /** 1.1.1 audit B18, searchKeyTurnedOff's truth table (iOS v1.2.1): with the chip off, only a stored key makes it "turned off". */
     @Test fun searchKeyTurnedOffWithTheChipOffNeedsAStoredKey() {
         val s = AppSettings(InMemoryPrefs()); s.braveGroundingEnabled = false
         assertTrue(s.searchKeyTurnedOff(hasStoredKey = true))

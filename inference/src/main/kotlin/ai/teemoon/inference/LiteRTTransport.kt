@@ -1,13 +1,13 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0) — the transport over the LocalEngineFactory seam (the
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1) — the transport over the LocalEngineFactory seam (the
 //        LiteRT-LM binding itself is :ondevice's LiteRtLmEngineFactory); EngineCache.building: one build per key,
 //        shared; the engine is discarded when the turn ends, never under it
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; residentServes; the vision executor only for an image turn, IMAGES.md §4b)
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; thinking, thinkingReserveTokens, strippingInlineThought, the
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; residentServes; the vision executor only for an image turn, IMAGES.md §4b)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; thinking, thinkingReserveTokens, strippingInlineThought, the
 //        "thinking" header, wasTruncated at the cap; 7cd8c10's ThinkingConfig for Think Harder)
 //
 // On-device inference: the on-device GenerationTransport. Tool calling is wired
 // through LiteRTToolBridge; the shared GenerationEngine loop sits above.
-// history images: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.0; IMAGES.md §4b (iOS v1.2.0)).
+// history images: teemoon/Inference/LiteRTTransport.swift (iOS v1.2.1; IMAGES.md §4b (iOS v1.2.1)).
 package ai.teemoon.inference
 
 import kotlinx.coroutines.sync.withLock
@@ -160,7 +160,7 @@ class LocalEngineCache(
 
 /**
  * Whether a resident engine can run this turn: a vision engine serves text too, so only an image turn on a text-only
- * engine rebuilds. The engine decides vision at creation (iOS LiteRTTransport.residentServes (iOS v1.2.0)).
+ * engine rebuilds. The engine decides vision at creation (iOS LiteRTTransport.residentServes (iOS v1.2.1)).
  */
 fun residentServes(residentVision: Boolean, wantsVision: Boolean): Boolean = residentVision || !wantsVision
 
@@ -225,7 +225,7 @@ class LiteRTTransport(
         val lastContent = messages.lastOrNull()?.get("content")
         val lastText = textOf(lastContent)
         val lastImages = imagesOf(lastContent)
-        // IMAGES.md §4b (iOS v1.2.0): earlier turns carry their images too (ImageHistory.applyOnDevice chose them), and any
+        // IMAGES.md §4b (iOS v1.2.1): earlier turns carry their images too (ImageHistory.applyOnDevice chose them), and any
         // image in the request, the question's or an earlier one, needs the vision engine, the memory check and the mark.
         val prior = messages.dropLast(1).filter { it["role"] != "system" }
         val anyImages = lastImages.isNotEmpty() || prior.any { imagesOf(it["content"]).isNotEmpty() }
@@ -250,7 +250,7 @@ class LiteRTTransport(
         // The answer reserve was sized for an 8192 window; an NPU bundle's window is 4096, where 4800 would leave
         // the history budget negative and drop every prior turn. Reserve a third of a small window instead.
         val answerReserve = minOf(ANSWER_RESERVE_TOKENS, contextTokens / 3)
-        // a turn with images was a content array: its text and its images both seed (§4b (iOS v1.2.0); it was dropped whole)
+        // a turn with images was a content array: its text and its images both seed (§4b (iOS v1.2.1); it was dropped whole)
         val seeded = trimmedHistory(prior, budgetTokens = contextTokens - estimatedTokens(systemMessage ?: "") - estimatedTokens(lastText) - lastImages.size * VISION_TOKENS_PER_IMAGE - answerReserve, log = log)
             .map { m -> Triple(role(m["role"] as? String), textOf(m["content"]), imagesOf(m["content"])) }
             .filter { (_, text, images) -> text.isNotEmpty() || images.isNotEmpty() }
@@ -395,7 +395,7 @@ class LiteRTTransport(
             if (budgetTokens <= 0) return emptyList()
             val kept = ArrayList<Map<String, Any>>(); var used = 0
             for (message in messages.asReversed()) {
-                // an earlier turn's images count as the vision tokens they prefill (§4b (iOS v1.2.0))
+                // an earlier turn's images count as the vision tokens they prefill (§4b (iOS v1.2.1))
                 val cost = estimatedTokens(textOf(message["content"])) + imagesOf(message["content"]).size * VISION_TOKENS_PER_IMAGE
                 if (used + cost > budgetTokens) break
                 used += cost; kept.add(0, message)

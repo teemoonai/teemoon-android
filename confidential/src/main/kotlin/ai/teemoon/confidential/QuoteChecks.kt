@@ -1,4 +1,5 @@
-// ports: teemoon/Confidential/QuoteChecks.swift (iOS v1.2.0)
+// ports: teemoon/Confidential/QuoteChecks.swift (iOS v1.2.1)
+//        teemoon/Confidential/QuoteChecks.swift (iOS v1.2.1; backlog #10 part 2: finding, typed rows 31/32)
 package ai.teemoon.confidential
 
 /**
@@ -26,10 +27,14 @@ object QuoteChecks {
         mrConfigId.toHex().lowercase().startsWith("01" + composeSha256Hex.lowercase())
 
     /** Evidence in the quote's own bytes; null when there is none or it doesn't parse (dcap-qvl then fails it). */
-    fun failure(quoteHex: String, advertisedReportData: String? = null): String? {
+    fun failure(quoteHex: String, advertisedReportData: String? = null): String? =
+        finding(quoteHex, advertisedReportData)?.let { if (it == DcapOutcome.DebugTD) DEBUG_TD else REPORT_DATA_DISAGREES }
+
+    /** [failure], typed: [DcapOutcome.DebugTD] (row 31) or [DcapOutcome.AdvertisedReportData] (row 32). */
+    fun finding(quoteHex: String, advertisedReportData: String? = null): DcapOutcome? {
         val quote = runCatching { QuoteParser.parseHex(quoteHex) }.getOrNull() ?: return null
-        if (debugEnabled(quote.body.tdAttributes)) return DEBUG_TD
-        if (!advertisedMatches(advertisedReportData, quote.body.reportData.toHex())) return REPORT_DATA_DISAGREES
+        if (debugEnabled(quote.body.tdAttributes)) return DcapOutcome.DebugTD
+        if (!advertisedMatches(advertisedReportData, quote.body.reportData.toHex())) return DcapOutcome.AdvertisedReportData
         return null
     }
 }

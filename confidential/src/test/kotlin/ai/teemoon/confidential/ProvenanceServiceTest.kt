@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.0; aCleanMissIsNotAskedAgainWithinTheHour) and (the fetch suite and the four-answer 404) — the "ProvenanceService parsing" (the fetch/cache
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.1; aCleanMissIsNotAskedAgainWithinTheHour) and (the fetch suite and the four-answer 404) — the "ProvenanceService parsing" (the fetch/cache
 //        tests; the parser tests are ProvenanceParsingTest), "legacy cache upgrade" and "404 classification" suites.
 //        The stub GitHub is the ProvenanceHttp seam; the fixture body is the kit's positive attestation.
 package ai.teemoon.confidential

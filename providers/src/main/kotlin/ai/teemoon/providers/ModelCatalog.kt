@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.2.0)
+// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.2.1)
 package ai.teemoon.providers
 
 import java.time.Instant
@@ -25,7 +25,9 @@ object ModelCatalog {
     /**
      * Vendor-agnostic model key: the last path component, lowercased, minus a
      * trailing precision/quant suffix — so a curated `glm-5.1-fp8` and a live
-     * `glm-5.1` share ONE slug (same model for metadata + ordering).
+     * `glm-5.1` share ONE slug (same model for metadata + ordering). It is the key
+     * that matches near.ai's live ids to curated metadata: a curated and a live id
+     * that slugged apart is the drift that made the default model flicker.
      */
     fun slug(id: String): String {
         var s = displayName(id).lowercase()

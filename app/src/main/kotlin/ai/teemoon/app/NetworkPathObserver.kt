@@ -1,4 +1,4 @@
-// ports: teemoon/App/NetworkPathObserver.swift (iOS v1.2.0) — REBUILD over ConnectivityManager
+// ports: teemoon/App/NetworkPathObserver.swift (iOS v1.2.1) — REBUILD over ConnectivityManager
 //        (+isMobileData / +isConstrained, the two the download gate switches on)
 package ai.teemoon.app
 

@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/E2EEV3.swift (iOS v1.2.0; iOS feat/e2ee-v3; spec teemoon-ios docs/E2EE_V3.md and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
+// ports: teemoon/Confidential/E2EEV3.swift (iOS v1.2.1; iOS feat/e2ee-v3; spec iOS design notes (not published), E2EE v3 and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
 //
-// near.ai E2EE v3 (teemoon-ios docs/E2EE_V3.md (iOS, not yet public)): the request AAD and field labels, and the strict reply opener.
+// near.ai E2EE v3 (iOS design notes (not published), E2EE v3): the request AAD and field labels, and the strict reply opener.
 // Written from near.ai's protocol doc (inference-proxy docs/e2ee.md); nothing here is copied from its SDK.
 package ai.teemoon.confidential
 
@@ -17,7 +17,7 @@ typealias FieldSeal = (String) -> Pair<ByteArray, ByteArray>?
 object E2EEV3 {
     /**
      * The only version a sealed request carries. No answer from the server sends v2: near.ai defines no trusted "v3 unsupported"
-     * signal (teemoon-ios docs/E2EE_V3.md (iOS, not yet public) "Downgrade rule"). Do not add a fallback here or in the transport.
+     * signal (iOS design notes (not published), E2EE v3 "Downgrade rule"). Do not add a fallback here or in the transport.
      */
     const val VERSION = "3"
     val DOMAIN: ByteArray = "nearai-e2ee-request-v3".toByteArray()
@@ -169,7 +169,7 @@ class E2EEReplyOpener(private val peer: E2EEPeer) {
     }
 }
 
-/** The version a sealed request carried, read from the header that went out, and the expert view's line for it (teemoon-ios docs/E2EE_V3.md (iOS, not yet public) "The expert view"). */
+/** The version a sealed request carried, read from the header that went out, and the expert view's line for it (iOS design notes (not published), E2EE v3 "The expert view"). */
 object E2EEVersionCopy {
     /**
      * Final wording (the maintainer in pm, 2026-11-29, private notes; iOS): 1.1.1's label · value style. A change is a new go.

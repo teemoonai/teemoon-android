@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.0; CloudKeysManageView's `.swipeActions(edge: .trailing)` and the
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.1; CloudKeysManageView's `.swipeActions(edge: .trailing)` and the
 //        confirm it insists on) — the interaction contract of a place row: the trailing swipe asks before it deletes.
 package ai.teemoon.app
 

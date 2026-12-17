@@ -1,4 +1,4 @@
-// ports: teemoonTests/ExposureFilterTests.swift (iOS v1.2.0; the show rule, the link, isNearAIUser, the store's answer; iOS merge 4631e8f7)
+// ports: teemoonTests/ExposureFilterTests.swift (iOS v1.2.1; the show rule, the link, isNearAIUser, the store's answer; iOS merge 4631e8f7)
 // android leads (1.1.2 exposure filter UI, 4A / D1 / Q1): iOS ports these tests with ExposureFilter.kt.
 package ai.teemoon.chat
 

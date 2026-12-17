@@ -1,5 +1,5 @@
-// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.0; processLine: every non-empty line reaches SSEParser as its own event)
-//        + teemoonTests/SSECommentLineTests.swift (iOS v1.2.0; release/1.1.2; the same cases, all green on iOS)
+// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.1; processLine: every non-empty line reaches SSEParser as its own event)
+//        + teemoonTests/SSECommentLineTests.swift (iOS v1.2.1; release/1.1.2; the same cases, all green on iOS)
 //
 // SSE comment lines (a line starting with ':') are legal anywhere in a stream and real providers send them (OpenRouter's
 // ": OPENROUTER PROCESSING" keep-alives). A comment line that sat directly above its `data:` line, with no blank line

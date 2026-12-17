@@ -1,6 +1,6 @@
-// ports: teemoonTests/E2EEV3TransportTests.swift (iOS v1.2.0; + E2EEV3ConformanceTests.theAllowListIsConsistentWithV3sFieldSet)
+// ports: teemoonTests/E2EEV3TransportTests.swift (iOS v1.2.1; + E2EEV3ConformanceTests.theAllowListIsConsistentWithV3sFieldSet)
 //
-// teemoon-ios docs/E2EE_V3.md (iOS, not yet public) through OpenAiTransport: what a sealed turn puts on the wire, how strict its reply is, and that no
+// iOS design notes (not published), E2EE v3 through OpenAiTransport: what a sealed turn puts on the wire, how strict its reply is, and that no
 // answer from the server ever sends the request again under v2 or in plaintext (conformance/e2ee-v3.json `downgrade`).
 // Android differs only in the harness: OkHttp interceptors stand in for iOS's URLProtocol stub. The expert-view line and
 // ConfidentialSession.lastSealedE2EEVersion are not ported (a new user-visible string, wording pending the maintainer).
@@ -140,7 +140,7 @@ class OpenAiTransportE2EEV3Test {
     // MARK: - No downgrade
 
     /**
-     * near.ai defines no "v3 unsupported" answer (teemoon-ios docs/E2EE_V3.md (iOS, not yet public) "Downgrade rule"). Every answer in the kit, the pre-v3
+     * near.ai defines no "v3 unsupported" answer (iOS design notes (not published), E2EE v3 "Downgrade rule"). Every answer in the kit, the pre-v3
      * proxy's 400 included: exactly one request leaves, as v3, and the turn fails. Nothing is re-sent.
      */
     @Test fun noAnswerEverSendsTheRequestAgain() {

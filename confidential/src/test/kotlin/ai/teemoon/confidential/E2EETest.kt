@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EETests.swift (iOS v1.2.0; v3: request fields open under their v3 AAD, version "3", X-No-Aliasing; the codec's
+// ports: teemoonTests/E2EETests.swift (iOS v1.2.1; v3: request fields open under their v3 AAD, version "3", X-No-Aliasing; the codec's
 //        decryptField is gone with the parser hook — replies are opened by E2EEReplyOpener, E2EEV3ConformanceTest) (Hex → covered by Hex.kt's own contract; KATs → CryptoKitVectorsTest;
 //        isE2EEActive propagation → GenerationReport, an :inference type). Randomness-is-the-property tests kept as Kotlin-self tests.
 package ai.teemoon.confidential

@@ -1,4 +1,4 @@
-// design: teemoon-ios docs/DESIGN.md (iOS, not yet public), teemoon/Settings/Appearance.swift (iOS v1.2.0; PlatformColors) — REBUILD in Compose.
+// design: iOS design notes (not published), design system, teemoon/Settings/Appearance.swift (iOS v1.2.1; PlatformColors) — REBUILD in Compose.
 //         The iOS semantic palette and type scale expressed as a Material 3 color scheme plus the palette the kit reads
 //         directly. Dark-first: the chat sits on the system background (black / white), grouped screens on the grouped
 //         ground (black / #F2F2F7) with raised cards (#1C1C1E / white). The tint is the user's appearance choice; orange
@@ -43,26 +43,26 @@ import java.io.File
  * light round 2b. On since 1.1.2; dark draws exactly as it did through 1.1.1. Settings → appearance → mode (the maintainer
  * 2026-10-30, "Your rec") chooses: automatic follows the phone, dark and light force one ([resolvesDark]); an upgrade
  * keeps dark until changed (AppSettings.settleAppearanceDefault).
+ *
+ * The appearance a mode draws: automatic is the phone's; dark and light override it. (The FOLLOWS_SYSTEM_APPEARANCE
+ * switch that pinned dark through 1.1.1 shipped true from 1.1.2 on and is gone.)
  */
-const val FOLLOWS_SYSTEM_APPEARANCE = true
-
-/** The appearance a mode draws: automatic is the phone's; dark and light override it. Pinned dark when the switch is off. */
 fun resolvesDark(mode: AppAppearanceMode, systemDark: Boolean): Boolean =
-    if (!FOLLOWS_SYSTEM_APPEARANCE) true else when (mode) { AppAppearanceMode.AUTOMATIC -> systemDark; AppAppearanceMode.DARK -> true; AppAppearanceMode.LIGHT -> false }
+    when (mode) { AppAppearanceMode.AUTOMATIC -> systemDark; AppAppearanceMode.DARK -> true; AppAppearanceMode.LIGHT -> false }
 
 /**
  * The theme the NEXT start's system splash takes (SplashScreen.setSplashScreenTheme, API 33+): automatic hands it to
  * the phone through Theme.Teemoon.Auto (values / values-night @color/window), since the manifest theme is dark, a picked mode names its own ground so a forced mode does not open on
  * the phone's colour. Below 33 the system theme decides (docs/ANDROID_NATIVE.md).
  */
-fun splashThemeFor(mode: AppAppearanceMode): Int = if (!FOLLOWS_SYSTEM_APPEARANCE) android.content.res.Resources.ID_NULL else when (mode) {
+fun splashThemeFor(mode: AppAppearanceMode): Int = when (mode) {
     AppAppearanceMode.AUTOMATIC -> R.style.Theme_Teemoon_Auto   // the phone's ground (values / values-night); the manifest theme is dark
     AppAppearanceMode.DARK -> R.style.Theme_Teemoon_Dark
     AppAppearanceMode.LIGHT -> R.style.Theme_Teemoon_Light
 }
 
 /**
- * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.2.0)).
+ * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.2.1)).
  * Change a value here, never at a use site; PaletteContrastTest keeps every text colour at 4.5:1 on its ground. Light values are pm's, approved as final (review entry light-theme-colors, the maintainer 2026-10-28).
  * Dark values are what Android drew before, except the verified green: #5CC78C, iOS's `teeVerified` (shipped there since
  * 08-01), replacing Android's #30D158 (design-system draft, pm 2026-11-29: one value for both apps, iOS's). The green TINT
@@ -78,6 +78,14 @@ object Palette {
     /** TEE-verified. iOS's systemGreen fails as text on white. */
     val positiveText = Pair(light = Color(0xFF147A3A), dark = Color(0xFF5CC78C))
     val warningText = Pair(light = Color(0xFFA84D08), dark = Color(0xFFFF9F0A))
+    /**
+     * The warning MARK: one standard warning orange for the glyphs that warn — the incident sheet's triangle and the title
+     * lock's orange state (backlog #9, pm's design call for 1.2.1 after the maintainer 2026-12-10 on the 1.2.0 sheet in light: "Why is
+     * the color that awful"; it was [warningText]'s #A84D08, a text shade, which read brown as a fill). Apple's systemOrange
+     * as it renders, NOT darkened: #FF9500 light, #FF9F0A dark. One token for every theme, never per screen. A mark, not
+     * text: #FF9500 is 2.0:1 on the warm ground, so warning TEXT stays [warningText]. WarningOrangeTokenTest pins it.
+     */
+    val warningMark = Pair(light = Color(0xFFFF9500), dark = Color(0xFFFF9F0A))
 
     /** Every pair drawn as text, for the contrast test. */
     val textPairs = listOf("accentText" to accentText, "positiveText" to positiveText, "warningText" to warningText)
@@ -325,7 +333,7 @@ val LocalTeemoonPalette = compositionLocalOf { TeemoonPalette.dark(AppTintColor.
 class ThemeColorsState(palette: TeemoonPalette, light: LightStyle?, spec: ThemeSpec = Themes.TEEMOON) {
     var palette by mutableStateOf(palette)
     var light by mutableStateOf(light)
-    /** The theme drawn (its colour sets: the block inks, [ThemeColors.blockInks]). */
+    /** The theme drawn (its colour sets). */
     var spec by mutableStateOf(spec)
 }
 val LocalThemeColors = staticCompositionLocalOf { ThemeColorsState(TeemoonPalette.dark(AppTintColor.ORANGE), null) }
@@ -364,6 +372,8 @@ object TeemoonColors {
      * (design-system draft, pm 2026-11-29, pick 5): its own role, so the two can part later; today the same value as [orange].
      */
     val warning: Color @Composable get() = palette.orange
+    /** [Palette.warningMark]: the warning triangle's and the orange lock's colour, the same in every theme (backlog #9). */
+    val warningMark: Color @Composable get() = Palette.warningMark.of(palette.dark)
     val gray: Color @Composable get() = palette.gray
     val tint: Color @Composable get() = palette.tint
     /** The tint as text on a fill (the secondary background, the fill): [TeemoonPalette.tintOnFill]. */

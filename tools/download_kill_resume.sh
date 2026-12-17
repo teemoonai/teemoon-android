@@ -1,6 +1,6 @@
 #!/bin/sh
 # G2 (process kill): a phone-model download the system kills mid-transfer resumes from its partial on the next tap.
-#   tools/download_kill_resume.sh            (ANDROID_SERIAL / APP_ID as for device_suite.sh; the dev app by default)
+#   tools/download_kill_resume.sh            (ANDROID_SERIAL / APP_ID as for device.sh; the dev app by default)
 # Runs DownloadKillResumeTest twice with the kill between: `-e g2 start` leaves the transfer running (the test returns
 # while it is in flight), `am kill` is what the system does to a backgrounded app, then `-e g2 resume` checks it picks up.
 set -eu

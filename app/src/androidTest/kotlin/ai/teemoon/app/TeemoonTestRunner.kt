@@ -12,7 +12,7 @@ import androidx.test.runner.AndroidJUnitRunner
  * install the system's GrantPermissionsActivity then takes the window: every later Compose lookup in the test fails
  * with "No compose hierarchies found" (FollowContractTest and ScreenInvariantsTest lost every test to it on the AVD,
  * one ask per test in logcat). SmokeTourTest, SendMotionTest and TitlesJourneyTest granted it themselves; the rest
- * did not. NotificationPermissionJourneyTest tests the ask itself, so a run naming it is left alone (tools/device_suite.sh
+ * did not. NotificationPermissionJourneyTest tests the ask itself, so a run naming it is left alone (tools/device.sh
  * revokes the permission before it and grants it back after).
  */
 class TeemoonTestRunner : AndroidJUnitRunner() {

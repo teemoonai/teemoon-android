@@ -1,4 +1,4 @@
-// android-only: the viewer's "share" for the current page's image (iOS ImageViewer's ShareLink, MessageImages.swift (iOS v1.2.0)).
+// android-only: the viewer's "share" for the current page's image (iOS ImageViewer's ShareLink, MessageImages.swift (iOS v1.2.1)).
 package ai.teemoon.app.imaging
 
 /**
