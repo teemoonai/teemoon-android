@@ -2,7 +2,7 @@
 
 Every public release of teemoon for Android, newest first. Each GitHub release is the source of the Google Play build with the same number, rebuilt from its tag on a clean GitHub Actions runner; the reproducibility line says whether that rebuild matched the published APK. Full detail for 1.1.1 is in [docs/releases/1.1.1.md](docs/releases/1.1.1.md), and for 1.1.0 in [docs/releases/1.1.0.md](docs/releases/1.1.0.md).
 
-## 1.2.1 (3921) — 2026-12-16
+## 1.2.1 (3921) — 2026-12-17
 
 ### Added
 
