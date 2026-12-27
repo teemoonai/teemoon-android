@@ -1,4 +1,4 @@
-// A sheet carries its own ground and pattern (the maintainer via pm 2026-12-09: "In ios pulling sheet up keeps background on sheet
+// A sheet carries its own ground and pattern (the maintainer 2026-12-09: "In ios pulling sheet up keeps background on sheet
 // but in android the background is just seen through transparent sheet … Ios actually looks like a sheet is pulled but
 // android doesnt"). iOS draws a sheet page's ThemePattern in the page's own coordinates (ThemeDecorViews.swift), so the
 // dots ride with the sheet; Android's themePattern anchored every grid to the ROOT, so inside a sheet the dots stood still

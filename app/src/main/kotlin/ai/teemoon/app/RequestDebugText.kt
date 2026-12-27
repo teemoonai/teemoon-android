@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.1; debugText — the copied form of the developer card)
+// ports: teemoon/Views/Chat/RequestDebugView.swift (iOS v1.3.0; debugText — the copied form of the developer card)
 package ai.teemoon.app
 
 import ai.teemoon.inference.ToolCallDebugFormat
@@ -15,7 +15,7 @@ object RequestDebugText {
         info.effortLevel?.let { parts += it }   // "effort high" / "thinking on", the card's words (iOS)
         info.url?.let { parts += "\n--- URL ---\n${DebugHeaderRedaction.copyURLString(it)}" }
         info.requestHeaders?.takeIf { it.isNotEmpty() }?.let { parts += "\n--- Headers ---\n${DebugHeaderRedaction.copyHeaderBlock(it)}" }
-        info.requestBodyJson?.let { parts += "\n--- Request Body ---\n${ai.teemoon.app.imaging.ImageBodyText.summarize(if (info.isE2EEActive) ToolCallDebugFormat.compactRequestBody(it) else it)}" }
+        info.requestBodyJson?.let { parts += "\n--- Request Body ---\n${if (info.isE2EEActive) ToolCallDebugFormat.compactRequestBody(it) else it}" }
         info.toolCalls.forEachIndexed { i, tc ->
             var sig = ToolCallDebugFormat.toolCallSignature(tc.name, tc.arguments, tc.result)
             ToolCallDebugFormat.toolCallSubtitle(tc.name, tc.arguments)?.let { sig += " $it" }
@@ -24,7 +24,8 @@ object RequestDebugText {
             parts += "\n--- Tool: $label · Response for LLM ---\n${tc.result}"
         }
         info.responseBody?.takeIf { it.isNotEmpty() }?.let { parts += "\n--- Response ---\n$it" }
+        // no photo's bytes, in the request or in an answer that quotes it
         // the URL and headers are masked above by name; any stored key left anywhere else is masked here
-        return DebugHeaderRedaction.scrubStoredSecrets(parts.joinToString("\n"))
+        return DebugHeaderRedaction.scrubStoredSecrets(ai.teemoon.app.imaging.ImageBodyText.summarize(parts.joinToString("\n")))
     }
 }

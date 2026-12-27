@@ -7,7 +7,7 @@
 //    ground in the simulator (it holds the render to the table within 2/255 per channel). The 1.2.0 iOS smoke sheets are light only, so this
 //    table is the only dark iOS render data there is.
 //  - light: the theme's light surface (iOS's Lift: `theme.light.surface`, glass `.identity`; the same pinned test holds the render to it within
-//    2/255). Read off private notes too: #FFFFFF in both.
+//    2/255). Read off the planning notes too: #FFFFFF in both.
 // Tolerance: 2/255 on each channel of the panel's mean colour, iOS's own tolerance for the same table (channelDelta > 2 fails there); 2/255 is
 // ~0.8% of luminance at these levels, under a visible step.
 //
@@ -16,7 +16,7 @@
 // is ~1%, at the pattern's ~13% alpha: under 0.5/255). So no pixel in the panel's empty rows may differ from the panel's fill by more than
 // 1/255 on any channel (rounding).
 //
-// fix/120-composer-fill (the maintainer 2026-12-09, his iPhone shot private notes): the simulator's glass
+// fix/120-composer-fill (the maintainer 2026-12-09, his iPhone shot the planning notes): the simulator's glass
 // is lighter than the iPhone's; the dark target is the table moved by ComposerGlass.DEVICE (read on sloth dark), and the model's fit is held to
 // the table through ComposerGlass.simulator. ComposerBleedTest holds the rendered panel to the iPhone on the AVD.
 //

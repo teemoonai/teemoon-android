@@ -1,4 +1,4 @@
-// android-only: the load gate looks twice before declining (pm 2026-10-30) — right after launch the system has not yet
+// android-only: the load gate looks twice before declining (2026-10-30) — right after launch the system has not yet
 // trimmed its caches (Pixel 8a, Test Lab: availMem 2645 MB at launch, 3399 MB before the load).
 package ai.teemoon.app
 

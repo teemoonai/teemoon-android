@@ -1,6 +1,6 @@
-// ports: teemoon/Chat/ChatTitleRequest.swift (iOS v1.2.1; lostOnTheWay; first ported)
+// ports: teemoon/Chat/ChatTitleRequest.swift (iOS v1.3.0; lostOnTheWay; first ported)
 //
-// The one title request a new chat makes after its first reply (iOS design notes (not published), chat titles "Where it goes", "The request").
+// The one title request a new chat makes after its first reply (docs/CHAT_TITLES.md "Where it goes", "The request").
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitlePrompt
@@ -36,15 +36,19 @@ object ChatTitleRequest {
 
     /**
      * The turn's own path over HTTP, sealed when [teeContext] carries a peer: the place's own endpoint, model, key, auth header and
-     * extra parameters, the gateway pin that [teeContext] brings, and nothing else; [maxTokens] 24, the lowest level, no tools.
-     * Null for an on-device place: 1.2.0 titles no on-device chat (ChatViewModel.requestTitleIfDue). [client] is a test's stand-in
-     * for the network.
+     * extra parameters, the gateway pin that [teeContext] brings, and nothing else; [ChatTitlePrompt.maxTokens], the lowest level, no tools.
+     * Null for an on-device place: 1.2.0 titles no on-device chat (ChatViewModel.requestTitleIfDue). [client] and [nearWire] are a test's
+     * stand-ins for the network.
      */
-    fun liveTransport(place: Provider, apiKey: String, teeContext: TeeContext?, client: OkHttpClient? = null): GenerationTransport? {
+    fun liveTransport(place: Provider, apiKey: String, teeContext: TeeContext?, client: OkHttpClient? = null,
+                      nearWire: ai.teemoon.confidential.NearWire? = null): GenerationTransport? {
         if (place.isLocal) return null
         return OpenAiTransport(place.chatCompletionsUrl, place.model, apiKey = apiKey, authHeaderName = place.authHeaderName, client = client,
-            teeContext = teeContext, extraParams = place.extraParams, providerName = place.name,
-            effort = ReasoningEffort.For(ReasoningEffort.FAST, place), maxTokens = ChatTitlePrompt.maxTokens, lowestEffort = true)
+            teeContext = teeContext, nearWire = nearWire, extraParams = place.extraParams, providerName = place.name,
+            effort = ReasoningEffort.For(ReasoningEffort.FAST, place), maxTokens = ChatTitlePrompt.maxTokens, lowestEffort = true,
+            // The Messages wire (backlog #23, §6.6): the same builder, no tools, the title's own max_tokens. Thinking cannot be turned
+            // off on Opus/Sonnet 5.5, so it counts against the cap; a reply that ends on thinking alone gives no title (§11 Q7): titled as any other.
+            anthropicThinking = ai.teemoon.inference.AnthropicMessagesRequest.thinking(place))
     }
 
     /**
@@ -75,7 +79,9 @@ object ChatTitleRequest {
                 outputTokens = out.completionTokens, isE2EEActive = r.isE2eeActive, teeVerification = null, localStats = r.localStats)
             // read whole: a stream that closed with no end marker or no finish reason, or a content filter, is not a title
             val whole = !(out.endedWithoutDone && out.finishReason == null) && out.finishReason != "content_filter"
-            Outcome(if (whole) out.content else null, info)
+            // a provider that writes its sources and cost into the text does so here too: the card keeps what came, the title never sees it
+            val said = if (ai.teemoon.providers.ProviderCapability.BUILT_IN_GROUNDING in place.capabilities) ai.teemoon.inference.BraveAnswersFormat.split(out.content, ended = true).visible else out.content
+            Outcome(if (whole) said else null, info)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {

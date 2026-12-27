@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; SendPrep, prepareSend, isPromptEmpty, Arrival —
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; SendPrep, prepareSend, isPromptEmpty, Arrival —
 //        the pure send gate. NOT here: generate/retry/sendMessage are the view model and
 //        ChatGeneration; sendPolicy(session:) forwards to ConfidentialSession.sendPolicy;
 //        mustRefuseUnsealedSend is here too, since the E2EE row landed)
@@ -26,7 +26,14 @@ enum class SendPrep {
      * where it would surface as an authentication failure the user cannot act on.
      */
     BLOCKED_NO_KEY,
+    /** The setup was saved before its list could be read and no model is picked: the view opens its models (iOS blockedNoModel, 2026-12-26). */
+    BLOCKED_NO_MODEL,
     BLOCKED_DOWNLOADING,
+    /**
+     * A running phone download: the question waits in the chat and goes when the file lands (#65 4a; HeldSendMachine).
+     * Returned in BLOCKED_DOWNLOADING's place only when the caller says it can hold, and decided before trust, as that was.
+     */
+    HOLD_UNTIL_DOWNLOADED,
     CONFIRM_E2EE,
     BLOCKED_E2EE,
     READY;
@@ -38,7 +45,7 @@ enum class SendPrep {
         /**
          * The order is the contract: an empty prompt is a no-op before anything
          * else is consulted, a missing provider is reported before trust, a
-         * missing KEY before a download, and a download in flight before trust —
+         * missing KEY, then a missing model, before a download, and a download in flight before trust —
          * each is a condition the user can fix without being shown an E2EE alert
          * about a provider that is not even going to be dialled.
          *
@@ -52,11 +59,15 @@ enum class SendPrep {
             trust: TrustSendPolicy,
             requirePrompt: Boolean = true,
             hasKey: Boolean = true,
+            /** HeldSendMachine.canHold(arrival): a running phone download. Default false, so every older caller refuses as before. */
+            canHold: Boolean = false,
+            hasModel: Boolean = true,
         ): SendPrep {
             if (requirePrompt && isPromptEmpty(prompt)) return BLOCKED_EMPTY_PROMPT
             if (!hasProvider) return BLOCKED_NO_PROVIDER
             if (!hasKey) return BLOCKED_NO_KEY
-            if (isDownloading) return BLOCKED_DOWNLOADING
+            if (!hasModel) return BLOCKED_NO_MODEL
+            if (isDownloading) return if (canHold) HOLD_UNTIL_DOWNLOADED else BLOCKED_DOWNLOADING
             return when (trust) {
                 TrustSendPolicy.ALLOW -> READY
                 TrustSendPolicy.CONFIRM -> CONFIRM_E2EE

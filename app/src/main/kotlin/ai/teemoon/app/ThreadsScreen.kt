@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.2.1; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.2.1)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
-//        iOS design notes (not published), chat titles (ANDROID LEADS, the maintainer's pick via pm 2026-11-30: a long-press on a row opens rename / delete; search by the title the row shows)
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.0; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.3.0)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
+//        docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS, the maintainer's pick via pm 2026-11-30: a long-press on a row opens rename / delete; search by the title the row shows)
 //        remembered query, the index-unavailable fallback, the delete confirmation, swipe-to-delete, the deep link on open; no store review prompt)
 package ai.teemoon.app
 
@@ -28,6 +28,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,9 +60,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.semantics.selected
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ThreadsScreen(
     threads: List<ThreadEntity>,
@@ -71,6 +81,9 @@ fun ThreadsScreen(
     /** The no-index fallback: thread ids whose messages contain the text. */
     onFallbackSearch: suspend (String) -> Set<String> = { emptySet() },
     onDelete: (String) -> Unit = {},
+    /** A delete failed and its row is back (ChatDeletion.failed): an alert says so until [onDismissDeleteFailure]. */
+    deleteFailed: Boolean = false,
+    onDismissDeleteFailure: () -> Unit = {},
     /** The list row's preview line, by thread. */
     previews: Map<String, String> = emptyMap(),
     /** Each thread's first user text, for the row's title (ThreadListTitle, kit rowtitle); a thread missing here has no user message. */
@@ -107,6 +120,13 @@ fun ThreadsScreen(
      * stays behind "delete" (the maintainer's pick, via pm, 2026-11-30).
      */
     onRename: ((String, String?) -> Unit)? = null,
+    /**
+     * #35 (A2): the list as the expanded-width SIDEBAR rather than the sheet — "chats" with the compose button (and the filter
+     * button) in its header, search at the top, plain rows under the date groups, [selectedId]'s row washed at 20 % tint. No X:
+     * the list is folded by the chat's toggle, never closed. False (every phone) draws the sheet exactly as before.
+     */
+    sidebar: Boolean = false,
+    selectedId: String? = null,
 ) {
     var query by remember(freshOpen) { mutableStateOf(initialQuery) }
     var activeId by remember(initialFilter) { mutableStateOf(initialFilter) }
@@ -152,13 +172,95 @@ fun ThreadsScreen(
     val sections = ChatListBuckets.sections(shown, searching = query.isNotBlank(), nowMs = nowMs())
 
     // ChatsListView: xmark / "chats" / plus, date-bucketed inset groups, the search pill at the foot. A sheet over the chat, as on iOS.
-    // the list scrolls UNDER the header's band and the search pill's (SheetHeaderBand; the maintainer via pm 2026-12-09, his chats
+    // the list scrolls UNDER the header's band and the search pill's (SheetHeaderBand; the maintainer 2026-12-09, his chats
     // sheet scrolled on both phones): it was cut at the bar's edge and again above the pill
     val listUnderHeader by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val listUnderPill by remember(listState) { derivedStateOf { listState.canScrollForward } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     var pillHeight by remember { mutableStateOf(60.dp) }
     val ground = TeemoonColors.groupedBackground
+    // #35 sidebar tone (2026-12-20): the sidebar draws on its own pane tone, one step off the chat's ground (PaneTone)
+    if (sidebar) androidx.compose.runtime.CompositionLocalProvider(LocalTeemoonPalette provides TeemoonColors.palette.pane()) { val paneGround = TeemoonColors.groupedBackground
+    Column(Modifier.fillMaxSize().background(paneGround).statusBarsPadding().navigationBarsPadding().semantics { testTagsAsResourceId = true }.testTag("sidebar")) {
+        // #35 polish (pm's calls, 2026-12-18): the header is the top band's sidebar half — DuoLayout.BAR tall, every item
+        // centred on the band's line (the chat bar beside it is the same height, so the line runs across both panes;
+        // DuoBandAlignmentTest). The toggle sits at the band's leading edge (call 6), then the title, the filter button
+        // (when a filter is offered) and compose (A2 README 6: square.and.pencil, not a +).
+        val toggle = LocalSidebarToggle.current
+        Row(Modifier.fillMaxWidth().height(DuoLayout.BAR).padding(horizontal = PanelHeaderLayout.SIDE).testTag("sidebar.header"), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ChatFilterLayout.BUTTON_GAP)) {
+            if (toggle != null) CircleButton(toggle.glyph, toggle.label, toggle.onToggle, Modifier.testTag("sidebar.toggle"))
+            Text("chats", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = TeemoonColors.label, maxLines = 1,
+                modifier = Modifier.weight(1f).padding(start = if (toggle != null) PanelHeaderLayout.TITLE_GAP else 12.dp).testTag("sidebar.title"))
+            if (bar.buttonShown) Box {
+                ChatFilterButton(bar.buttonTinted, onClick = { filterMenu = true })
+                androidx.compose.material3.DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }, shape = themeCorners(14.dp),
+                    containerColor = TeemoonColors.secondaryBackground, modifier = Modifier.testTag("threads.filterMenu")) {
+                    ChatFilterMenuRows(bar.menu) { id -> activeId = id; filterMenu = false }
+                }
+            }
+            CircleButton(SidebarGlyphs.compose, SidebarGlyphs.NEW_CHAT, onNew, Modifier.testTag("sidebar.compose"))
+        }
+        bar.qualifier?.let { ChatFilterQualifier(it, bar.link, result = bar.emptyResult(threads), onClear = { activeId = null }) }
+        if (threads.isEmpty()) { if (!(activeFilter != null && query.isBlank())) EmptyChatsState(Modifier.padding(top = 96.dp)) }
+        else if (query.isNotBlank() && shown.isEmpty()) Text("no results", style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 48.dp))
+        val selection = SidebarSelection.of(TeemoonColors.palette)
+        // one leading edge for the rows' text, the selected row's and the headers' (call 4): the inset, then the row's padding
+        val textEdge = DuoLayout.SELECTION_INSET + DuoLayout.ROW_PADDING
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("threads.list"), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+            sections.forEach { section ->
+                item(key = "h-" + section.title) {
+                    // call 7: one header style on both platforms, bold sans — never the theme's label face (Lift's is a
+                    // letter-spaced monospace), so the system sans at the body size, bold, tracking 0
+                    Text(section.title, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, letterSpacing = 0.sp),
+                        fontWeight = FontWeight.Bold, color = TeemoonColors.secondaryLabel,
+                        modifier = Modifier.padding(start = textEdge, top = 16.dp, bottom = 4.dp).testTag("sidebar.sectionHeader"))
+                }
+                itemsIndexed(section.threads, key = { _, t -> t.id }) { _, t ->
+                    val bucket = DateBucket.of(t.timestamp, nowMs())
+                    val hit = if (hitsQuery == query) hits?.firstOrNull { it.threadID == t.id } else null
+                    val on = t.id == selectedId
+                    val haptic = LocalHapticFeedback.current
+                    // the open chat (call 4): 20 dp in from each side — the accent with white text where white reads at 4.5:1 on
+                    // it, else the accent at 18 % with the normal ink and a 3 dp accent bar at the leading edge (SidebarSelection)
+                    val ink = if (on) selection.title else TeemoonColors.label
+                    val meta = if (on) selection.meta else TeemoonColors.secondaryLabel
+                    Box(Modifier.padding(horizontal = DuoLayout.SELECTION_INSET).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(SidebarLayout.ROW_RADIUS))
+                        .then(if (on) Modifier.drawBehind {
+                            drawRect(selection.fill)
+                            selection.bar?.let { bar -> val w = SidebarSelection.BAR_WIDTH.toPx()
+                                // the LEADING edge: the right one under a right-to-left layout
+                                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - w else 0f
+                                drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(x, 0f), size = androidx.compose.ui.geometry.Size(w, size.height)) }
+                        } else Modifier)
+                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })
+                        .semantics { selected = on }.testTag(if (on) "sidebar.row.selected" else "sidebar.row")) {
+                        if (onRename != null) RowsMenu(menuFor?.id == t.id, { menuFor = null }, chatRowMenu(onRename = { renaming = t }, onDelete = { pendingDeletion = t }), tag = "threads.rowMenu")
+                        Column(Modifier.padding(horizontal = DuoLayout.ROW_PADDING, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val markedTitle = if (query.isBlank()) null else ChatListTitleSearch.highlightedTitle(titleOf(t), query)
+                                Text(markedTitle?.let { highlighted(it, if (on && selection.solid) ink else SearchMatch.color(TeemoonColors.palette)) } ?: AnnotatedString(titles[t.id] ?: ThreadListTitle.UNTITLED), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("sidebar.rowTitle"))
+                                Text(ChatListBuckets.compactTime(t.timestamp, bucket), style = MaterialTheme.typography.bodySmall, color = meta)
+                            }
+                            val sn = snippet(t)
+                            if (sn != null) Text(highlighted(ChatSearchHighlight.centred(sn), if (on && selection.solid) ink else SearchMatch.color(TeemoonColors.palette)), style = MaterialTheme.typography.bodyMedium, color = meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            else previews[t.id]?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = meta, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            if (activeFilter?.id != ai.teemoon.chat.ExposureFilter.CHAT_FILTER_ID && exposure.badge(t.id, filtering = false)) ExposureCapsule()
+                        }
+                    }
+                }
+            }
+            if (bar.deleteOffered) item(key = "deleteExposed") { DeleteTheseRow(onClick = { confirmDeleteMany = true }) }
+        }
+        // search at the FOOT of the sidebar (call 5: one placement on both platforms; iOS .searchable(placement: .sidebar)
+        // puts it there, Messages too): a slim field in the row inset — 32 dp drawn, the 48 dp row its touch target — the
+        // list above it is the result, and an active filter is its token, as in the sheet's search pill
+        // the list ends ABOVE the field (pm 2026-12-18: "earlier" was cut in half at the field's top edge): while more of it
+        // lies below, the foot's band draws the ground under the field, over the list's last SidebarLayout.FOOT_SOLID, and a
+        // SheetHeaderBand.FADE fade above that, so nothing is cut by the edge — the phone sheet's search band (sheetFooterBand)
+        SidebarSearchField(query, { query = it }, token = bar.token?.let { f -> { ChatFilterToken(f, onClear = { activeId = null }, modifier = Modifier.weight(3f, fill = false)) } },
+            modifier = Modifier.testTag("sidebar.foot").sheetFooterBand(paneGround, SidebarLayout.FOOT_SOLID) { listUnderPill }.padding(horizontal = DuoLayout.SELECTION_INSET))
+    } } else
     GroupedPage(scroll = false) {
       SheetHeaderScaffold(header = {
         NavBar(title = "chats",
@@ -199,7 +301,7 @@ fun ThreadsScreen(
                     val hit = if (hitsQuery == query) hits?.firstOrNull { it.threadID == t.id } else null
                     val first = i == 0; val last = i == section.threads.lastIndex
                     val r = ChatListCard.RADIUS
-                    // the row's share of the card: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md)
+                    // the row's share of the card: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (the planning notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md)
                     val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomEnd = if (last) r else 0.dp, bottomStart = if (last) r else 0.dp)
                     // Swipe from the trailing edge to delete (the iOS swipe action, and Android's own gesture); long-press does the same.
                     val haptic = LocalHapticFeedback.current
@@ -212,7 +314,7 @@ fun ThreadsScreen(
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // a title match is marked as the reason the row is here, as a snippet's terms are
-                                // themed as settings (the maintainer via pm 2026-12-06, "the chat list looks half themed"; iOS): the title in the
+                                // themed as settings (the maintainer 2026-12-06, "the chat list looks half themed"; iOS): the title in the
                                 // theme's body font at a settings label's weight (regular; a match still shows bold), date and preview in the body
                                 // font and ink2 (the date was Lift's mono key in light)
                                 val markedTitle = if (query.isBlank()) null else ChatListTitleSearch.highlightedTitle(titleOf(t), query)
@@ -252,6 +354,7 @@ fun ThreadsScreen(
     pendingDeletion?.let { t ->
         AlertFor(ThreadsAlerts.deleteChat(onDelete = { onDelete(t.id); pendingDeletion = null }, onCancel = { pendingDeletion = null }))
     }
+    if (deleteFailed) AlertFor(ThreadsAlerts.deleteFailed(onDismissDeleteFailure))
 }
 
 /**
@@ -262,7 +365,7 @@ fun ThreadsScreen(
 /**
  * The chats list's card corner. iOS draws the list `.insetGrouped` (PosterViews.swift PosterListStyle, iOS), so
  * its card is the system's: 26 pt on iOS 26, read r45 26.00 pt off the chats list's card in a native 3x still
- * (ElementCornerProfileTest's card edge, private notes). Android drew 20 dp until
+ * (ElementCornerProfileTest's card edge, the planning notes). Android drew 20 dp until
  * 2026-12-09 (pm's go under the maintainer's match-iOS direction: 20 -> 26). Light too (the maintainer 2026-12-09: "26, like iOS today"): Lift's
  * 14 no longer applies here.
  */
@@ -325,8 +428,36 @@ internal object ThreadsAlerts {
         ai.teemoon.chat.ExposureFilterCopy.deleteTitle(count), ai.teemoon.chat.ExposureFilterCopy.deleteMessage(count),
         listOf(ai.teemoon.chat.ExposureFilterCopy.DELETE to onDelete, ai.teemoon.chat.ExposureFilterCopy.CANCEL to onCancel),
         onDismiss = onCancel, destructive = setOf(ai.teemoon.chat.ExposureFilterCopy.DELETE))
+    fun deleteFailed(onOk: () -> Unit) = AlertSpec(ChatDeletion.FAILED_TITLE, ChatDeletion.FAILED_MESSAGE, listOf("ok" to onOk), onDismiss = onOk)
     fun deleteChat(onDelete: () -> Unit, onCancel: () -> Unit) = AlertSpec("delete this chat?", "this conversation is removed from this device. it cannot be undone.",
         listOf("delete" to onDelete, "cancel" to onCancel), onDismiss = onCancel, destructive = setOf("delete"))
+}
+
+/** #35: the sidebar's measures — the header is the band (DuoLayout.BAR); a 10 dp row corner; the foot's search 32 dp in a 48 dp row. */
+internal object SidebarLayout {
+    val ROW_RADIUS = 10.dp
+    val SEARCH_HEIGHT = 32.dp
+    val SEARCH_ROW = 48.dp
+    /** The opaque ground over the list's last 4 dp above the foot's field, under its fade (the list's edge cuts nothing seen). */
+    val FOOT_SOLID = 4.dp
+}
+
+/** The sidebar's search, at its foot (#35 call 5): the sheet's search pill at the sidebar's scale. */
+@Composable
+private fun SidebarSearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, token: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    Box(modifier.fillMaxWidth().heightIn(min = SidebarLayout.SEARCH_ROW).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { runCatching { focus.requestFocus() } },
+        contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth().heightIn(min = SidebarLayout.SEARCH_HEIGHT).clip(themeCorners(SidebarLayout.SEARCH_HEIGHT / 2)).background(TeemoonColors.fill)
+            .padding(horizontal = 10.dp).testTag("sidebar.search"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Search, null, tint = TeemoonColors.secondaryLabel, modifier = Modifier.size(16.dp))
+            token?.invoke(this)
+            val style = MaterialTheme.typography.bodyMedium.copy(color = TeemoonColors.label)
+            androidx.compose.foundation.text.BasicTextField(value, onValueChange, modifier = Modifier.weight(1f).focusRequester(focus).testTag("sidebar.searchField"), textStyle = style, singleLine = true,
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(TeemoonColors.tint),
+                decorationBox = { inner -> Box { if (value.isEmpty() && token == null) Text("search", style = style, color = TeemoonColors.secondaryLabel); inner() } })
+        }
+    }
 }
 
 object SearchMatch {

@@ -133,7 +133,7 @@ class ReleaseScreenCheckSnapshotTest {
     @Test fun trustPending_expert() { val (s, p) = pending(); val snap = trustSnapshot(s, p); shoot(3000) { Expert(snap) } }
     @Test fun trustPending_hardware() { val (s, p) = pending(); val snap = trustSnapshot(s, p); shoot(1100) { HeroAndHardware(snap) } }
 
-    // trust-quote-failed: everyday reuses "couldn't seal this chat …", expert "key in report_data, but the quote didn't verify"
+    // trust-quote-failed: everyday reuses "couldn't lock this chat …", expert "key matched, quote failed"
     @Test fun trustQuoteFailed_everyday() { val (s, p) = quoteFailed(); val snap = trustSnapshot(s, p); shoot(1400) { Everyday(snap) } }
     @Test fun trustQuoteFailed_expert() { val (s, p) = quoteFailed(); val snap = trustSnapshot(s, p); shoot(3000) { Expert(snap) } }
 

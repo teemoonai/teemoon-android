@@ -1,4 +1,4 @@
-// spec: iOS design notes (not published), share-in (the maintainer 2026-11-12, "I want in 1.1.0")
+// spec: teemoon-ios docs/SHARE_IN.md (iOS, not in its public tree; the maintainer 2026-11-12, "I want in 1.1.0")
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ImageDecodeFrame
@@ -34,7 +34,7 @@ class ShareInTest {
     }
 
     /**
-     * 10 images, 20 MB each as shared (the picker's and the paste's own cap, ImageCaps.MAX_BYTES; pm 2026-11-14 for
+     * 10 images, 20 MB each as shared (the picker's and the paste's own cap, ImageCaps.MAX_BYTES; 2026-11-14 for
      * The maintainer: "20 MB each, same intake as paste" — a 30 MB photo passed a 50 MB check and then landed as "couldn't
      * read"), 100,000 characters: over any of them nothing is kept, and the note says why.
      */
@@ -69,7 +69,7 @@ class ShareInTest {
         val d = ShareIn.draft("https://example.com/post", listOf(a, ImageDecodeFrame.Rejected(ImageRejection.UNREADABLE), b))
         assertEquals("https://example.com/post", d.text)
         assertEquals(listOf(a, b), d.images)
-        // some landed: the note counts what didn't (pm 2026-11-14, DRAFT; the whole-share line read as if nothing arrived)
+        // some landed: the note counts what didn't (2026-11-14, DRAFT; the whole-share line read as if nothing arrived)
         assertEquals("1 image couldn't be read", d.note)
         assertEquals("2 images couldn't be read", ShareIn.draft("", listOf(ImageDecodeFrame.Rejected(ImageRejection.UNREADABLE), a, ImageDecodeFrame.Rejected(ImageRejection.UNREADABLE))).note)
         // nothing landed: the whole-share line
@@ -77,7 +77,7 @@ class ShareInTest {
         assertEquals("all read: no note", null, ShareIn.draft("hi", listOf(a)).note)
     }
 
-    /** Over the text cap alone, the note names the text cap, not the photos' (pm 2026-11-14, DRAFT). */
+    /** Over the text cap alone, the note names the text cap, not the photos' (2026-11-14, DRAFT). */
     @Test fun overTheTextCapTheNoteIsAboutText() {
         assertEquals("that's more text than teemoon can take at once: up to 100,000 characters.", ShareIn.overCapNote(images = 0, sizes = emptyList(), textLength = 100_001))
         assertEquals("that's more text than teemoon can take at once: up to 100,000 characters.", ShareIn.overCapNote(images = 2, sizes = listOf(1L, 1L), textLength = 100_001))

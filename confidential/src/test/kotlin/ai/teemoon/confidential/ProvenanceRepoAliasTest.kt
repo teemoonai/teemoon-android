@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.1; ProvenanceRepoAliasTests, 1.1.1 audit C5)
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.3.0; ProvenanceRepoAliasTests, 1.1.1 audit C5)
 //        Fixtures are GitHub's keyless repo-level answers (fetched 2026-11-22), vendored byte-identical from iOS
 //        teemoonTests/Fixtures/github_attestation_<name>.json. Saved responses only: no live network.
 package ai.teemoon.confidential
@@ -39,7 +39,7 @@ class ProvenanceRepoAliasTest {
                     else ProvenanceResponse(404, mapOf("x-ratelimit-remaining" to "40"), "{\"message\":\"Not Found\"}".toByteArray())
                 }
             }
-            val service = ProvenanceService(http = http, cache = InMemoryProvenanceCacheStore(), upgradeAttempted = HashSet(), sleepMs = {})
+            val service = ProvenanceService(http = http, cache = InMemoryProvenanceCacheStore())
 
             val outcome = service.verify(ImageRef(image = "docker.io/nearaidev/${row.name}", digest = row.digest))
 
@@ -47,7 +47,6 @@ class ProvenanceRepoAliasTest {
             val v = outcome as? ImageProvenance.Verified ?: error("expected Verified for ${row.name}, got $outcome")
             assertEquals("https://github.com/${row.repo}", v.repositoryURL)
             assertTrue(v.workflowIdentity, v.workflowIdentity.startsWith("https://github.com/${row.repo}/.github/workflows/"))
-            assertTrue(v.transparencyLogChecked)
         }
     }
 }

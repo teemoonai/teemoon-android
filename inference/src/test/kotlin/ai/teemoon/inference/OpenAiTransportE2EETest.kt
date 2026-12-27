@@ -1,16 +1,12 @@
-// ports: teemoonTests/E2EESecurityExploitTests.swift (iOS v1.2.1; v3: e337b78a, request fields open under their v3 AAD) — "Exploit: Plaintext fallback fails closed", the two
+// ports: teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.0; v3: e337b78a, request fields open under their v3 AAD) — "Exploit: Plaintext fallback fails closed", the two
 //        HTTPTransport tests (the ChatViewModel refusal tests are in :app). + android-only: a full sealed round trip,
 //        a decrypt failure killing the stream, and a plain provider sending plaintext with no E2EE headers.
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
-import ai.teemoon.confidential.E2EEEnvelope
 import ai.teemoon.confidential.E2EEError
-import ai.teemoon.confidential.E2EEFieldLabel
 import ai.teemoon.confidential.E2EEPeer
-import ai.teemoon.confidential.E2EEStreamCodec
-import ai.teemoon.confidential.Ed25519ToX25519
-import ai.teemoon.confidential.E2EEVersionMemory
+import ai.teemoon.confidential.ModelEnclave
 import ai.teemoon.confidential.TeeContext
 import ai.teemoon.confidential.hexToBytesOrNull
 import ai.teemoon.confidential.toHex
@@ -37,12 +33,6 @@ import java.io.IOException
 
 class OpenAiTransportE2EETest {
     /** A model key pair from the JDK's Ed25519: the raw public key and seed are the last 32 bytes of the SPKI / PKCS#8 encodings. */
-    private class ModelKey {
-        private val kp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-        val edPub: ByteArray = kp.public.encoded.takeLast(32).toByteArray()
-        val x25519Priv: ByteArray = Ed25519ToX25519.privateKey(kp.private.encoded.takeLast(32).toByteArray())
-    }
-
     private fun record(key: ByteArray?) = AttestationRecord(composeHash = "test", mrtd = "test", osImageHash = "test", intelQuote = "", composeManifest = null, gpuArch = null,
         gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key,
         quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p")
@@ -56,13 +46,15 @@ class OpenAiTransportE2EETest {
     private fun client(i: Interceptor) = OkHttpClient.Builder().addInterceptor(i).build()
     private fun jsonResponse(chain: Interceptor.Chain, body: String, code: Int = 200) = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("ok")
         .header("Content-Type", "application/json").body(body.toResponseBody("application/json".toMediaType())).build()
+    private fun sealedAnswer(chain: Interceptor.Chain, model: ModelEnclave, text: String) = Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("ok")
+        .header("Content-Type", "text/event-stream").body(model.open(chain.request().header("X-Client-Pub-Key"), requestBody(chain)).answer(text).toResponseBody("text/event-stream".toMediaType())).build()
     private fun requestBody(chain: Interceptor.Chain): String = Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()
 
     /** THE transport guarantee: when sealing fails, runTurn throws and NOTHING is sent. */
     @Test fun runTurn_encryptionFailure_throwsAndNothingTouchesTheWire() {
-        // A LOW-ORDER model key injected past the conversion guard: X25519 agreement against u = 0 fails inside the seal.
+        // a low-order model key, past the guard that gives no peer for one: the seal itself refuses it
         val lowOrderU = ByteArray(32)
-        val peer = E2EEPeer.bypassingConversion(lowOrderU, lowOrderU.toHex())
+        val peer = E2EEPeer(lowOrderU)
         val tripwire = Tripwire()
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(tripwire), teeContext = context(peer, lowOrderU))
         val thrown = runCatching { runBlocking { transport.runTurn(listOf(mapOf("role" to "user", "content" to "my private data")), false, emptyList()) {} } }.exceptionOrNull()
@@ -71,74 +63,65 @@ class OpenAiTransportE2EETest {
         assertEquals("fail-closed means the request NEVER touches the wire", 0, tripwire.requestCount)
     }
 
-    /** The other failure mode: an unparseable body passes through unchanged, the codec reports null — and the transport turns that into a HARD failure with no E2EE headers. */
-    @Test fun unchangedBody_becomesAHardFailure_notAPlaintextSend() {
-        val peer = E2EEPeer(ModelKey().edPub)
-        val plaintextBody = "not json at all".toByteArray()
-        assertTrue(peer.encryptRequestBody(plaintextBody).contentEquals(plaintextBody))
-        val codec = E2EEStreamCodec(peer)
-        assertNull(codec.encryptedBodyIfChanged(plaintextBody))
+    /** The other failure mode: a body that isn't a chat request is refused, never sent as it is. */
+    @Test fun aBodyThatCannotBeSealedIsAHardFailure() {
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k")
-        val thrown = runCatching { transport.e2eeSealedBody(plaintextBody, codec) }.exceptionOrNull()
+        val thrown = runCatching { transport.sealedChat("not json at all".toByteArray(), ModelEnclave().peer(), "z-ai/glm-5.2") }.exceptionOrNull()
         assertTrue((thrown as? LlmError)?.underlyingError is E2EEError)
     }
 
-    /** The whole seal: every field goes out encrypted under the E2EE headers, and the model's sealed reply comes back as plaintext content. */
+    /** A record whose key has no verified report behind it is never sealed to: nothing is sent. */
+    @Test fun aKeyNoReportVerifiedSealsNothing() {
+        val key = ModelEnclave().edPub; val tripwire = Tripwire()
+        val peer = E2EEPeer.of(record(key))
+        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(tripwire), teeContext = context(peer, key))
+        val thrown = runCatching { runBlocking { transport.runTurn(listOf(mapOf("role" to "user", "content" to "my private data")), false, emptyList()) {} } }.exceptionOrNull()
+        assertTrue("$thrown", (thrown as? LlmError)?.underlyingError is E2EEError)
+        assertEquals(0, tripwire.requestCount)
+    }
+
+    /** The whole seal: the body goes out as one ciphertext under the E2EE headers, and the model's sealed reply comes back as plaintext content. */
     @Test fun sealedRoundTrip_encryptsTheRequestAndDecryptsTheReply() {
-        val model = ModelKey()
-        val peer = E2EEPeer(model.edPub)
-        var seen: String? = null; var clientKeyHex: String? = null; var encryptAll: String? = null
+        val model = ModelEnclave()
+        var seen: String? = null; var opened: ModelEnclave.Opened? = null
         val server = Interceptor { chain ->
-            seen = requestBody(chain); clientKeyHex = chain.request().header("X-Client-Pub-Key"); encryptAll = chain.request().header("X-Encrypt-All-Fields")
-            val clientX = Ed25519ToX25519.publicKey(clientKeyHex!!.hexToBytesOrNull()!!)
-            val sealedReply = E2EEEnvelope.seal("hello, sealed".toByteArray(), clientX).toHex()
-            jsonResponse(chain, """{"id":"chatcmpl-1","choices":[{"message":{"role":"assistant","content":"$sealedReply"},"finish_reason":"stop"}],"usage":{"completion_tokens":3}}""")
+            seen = requestBody(chain); opened = model.open(chain.request().header("X-Client-Pub-Key"), seen)
+            sealedAnswer(chain, model, "hello, sealed")
         }
-        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(server), teeContext = context(peer, model.edPub), e2eeVersions = E2EEVersionMemory.v3Only())
+        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(server), teeContext = context(model.peer(), model.edPub))
         val partials = ArrayList<String>()
         val result = runBlocking { transport.runTurn(listOf(mapOf("role" to "user", "content" to "my private data")), false, emptyList()) { partials.add(it) } }
-        assertEquals("true", encryptAll)
-        val wireContent = Json.parseToJsonElement(seen!!).jsonObject["messages"]!!.jsonArray.first().jsonObject["content"]!!.jsonPrimitive.content
-        assertFalse("the plaintext must not be on the wire", seen.contains("my private data"))
-        assertEquals("my private data", String(E2EEEnvelope.open(wireContent.hexToBytesOrNull()!!, model.x25519Priv, peer.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT))))
+        assertFalse("the plaintext must not be on the wire", seen!!.contains("my private data"))
+        assertEquals("my private data", opened!!.inner["messages"]!!.jsonArray.first().jsonObject["content"]!!.jsonPrimitive.content)
         assertEquals("hello, sealed", result.content); assertEquals(listOf("hello, sealed"), partials)
-        assertTrue(result.report.isE2eeActive); assertTrue(result.report.sealedBodyJson!!.contains(wireContent)); assertEquals(3, result.completionTokens)
-        assertTrue(transport.lastRawTranscript.contains("chatcmpl-1"))
+        assertTrue(result.report.isE2eeActive); assertEquals(seen, result.report.sealedBodyJson)
+        assertEquals("the version that went out", "4", ai.teemoon.confidential.E2EEVersionCopy.version(result.report.requestHeaders))
+        assertTrue("what a receipt is over is the wire's text", transport.lastRawTranscript.contains("encrypted_event") && "hello, sealed" !in transport.lastRawTranscript)
     }
 
     /**
      * android-only (iOS's retry, under E2EE): when near.ai refuses the effort field, the turn is asked again
-     * RE-SEALED from the plaintext — new ciphertext (a fresh envelope per field), never the first request's sealed
-     * bytes. The client key header is the session's, so it is the same on both.
+     * RE-SEALED from the plaintext: new ciphertext under a new client key, never the first request's sealed bytes.
      */
     @Test fun anEffortRetryIsSealedAfreshNotResent() {
         ReasoningEffort.forgetRefusals()
-        val model = ModelKey()
-        val peer = E2EEPeer(model.edPub)
-        val bodies = ArrayList<String>(); val clientKeys = ArrayList<String>()
+        val model = ModelEnclave()
+        val bodies = ArrayList<String>(); val clientKeys = ArrayList<String>(); val inner = ArrayList<ModelEnclave.Opened>()
         val server = Interceptor { chain ->
             val body = requestBody(chain).also { bodies += it }; val key = chain.request().header("X-Client-Pub-Key")!!.also { clientKeys += it }
-            if (body.contains("reasoning_effort")) jsonResponse(chain, """{"error":"Invalid reasoning effort."}""", code = 400)
-            else {
-                val sealedReply = E2EEEnvelope.seal("ok".toByteArray(), Ed25519ToX25519.publicKey(key.hexToBytesOrNull()!!)).toHex()
-                jsonResponse(chain, """{"id":"chatcmpl-2","choices":[{"message":{"role":"assistant","content":"$sealedReply"},"finish_reason":"stop"}]}""")
-            }
+            inner += model.open(key, body)
+            if ("reasoning_effort" in inner.last().inner) jsonResponse(chain, """{"error":"Invalid reasoning effort."}""", code = 400) else sealedAnswer(chain, model, "ok")
         }
         val near = ai.teemoon.providers.Provider(id = "n", name = "near.ai", endpoint = "https://cloud-api.near.ai/v1", model = "z-ai/glm-5.2", requiresAPIKey = true)
-        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(server), teeContext = context(peer, model.edPub),
-            effort = ReasoningEffort.For(ReasoningEffort.FAST, near), e2eeVersions = E2EEVersionMemory.v3Only())
+        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(server), teeContext = context(model.peer(), model.edPub),
+            effort = ReasoningEffort.For(ReasoningEffort.FAST, near))
         val result = runBlocking { transport.runTurn(listOf(mapOf("role" to "user", "content" to "my private data")), false, emptyList()) {} }
         assertEquals("ok", result.content)
         assertEquals(2, bodies.size)
-        fun wire(b: String) = Json.parseToJsonElement(b).jsonObject["messages"]!!.jsonArray.first().jsonObject["content"]!!.jsonPrimitive.content
-        assertTrue("the retry's ciphertext is new", wire(bodies[0]) != wire(bodies[1]))
-        // the response key is the session's (E2EEPeer), not per request: the retry answers to the same client key
-        assertEquals(clientKeys[0], clientKeys[1])
-        for (b in bodies) {
-            assertFalse("never plaintext on the wire", b.contains("my private data"))
-            assertEquals("my private data", String(E2EEEnvelope.open(wire(b).hexToBytesOrNull()!!, model.x25519Priv, peer.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT))))
-        }
-        assertFalse(bodies[1].contains("reasoning_effort"))
+        assertTrue("the retry's ciphertext and key are new", bodies[0] != bodies[1] && clientKeys[0] != clientKeys[1])
+        for (b in bodies) assertFalse("never plaintext on the wire", b.contains("my private data"))
+        assertTrue(inner.all { it.plaintext.contains("my private data") })
+        assertFalse("reasoning_effort" in inner[1].inner)
         ReasoningEffort.forgetRefusals()
     }
 
@@ -154,17 +137,16 @@ class OpenAiTransportE2EETest {
         is kotlinx.serialization.json.JsonArray -> e.flatMap { keysAtAnyDepth(it) }.toSet()
         else -> emptySet()
     }
-    /** A sealed near.ai turn's wire requests, (path, body), each answered with a sealed "ok". */
+    /** A sealed near.ai turn's requests, (path, the body inside the seal), each answered with a sealed "ok". */
     private fun sealedTurn(endpoint: String, extras: Map<String, String>, tools: Boolean = false, level: String = ReasoningEffort.FAST.name): Pair<List<Pair<String, String>>, Throwable?> {
-        val model = ModelKey(); val peer = E2EEPeer(model.edPub)
+        val model = ModelEnclave(); val peer = model.peer()
         val wire = ArrayList<Pair<String, String>>()
         val server = Interceptor { chain ->
-            wire += chain.request().url.encodedPath to requestBody(chain)
-            val sealedReply = E2EEEnvelope.seal("ok".toByteArray(), Ed25519ToX25519.publicKey(chain.request().header("X-Client-Pub-Key")!!.hexToBytesOrNull()!!)).toHex()
-            jsonResponse(chain, """{"id":"chatcmpl-3","choices":[{"message":{"role":"assistant","content":"$sealedReply"},"finish_reason":"stop"}]}""")
+            wire += chain.request().url.encodedPath to model.open(chain.request().header("X-Client-Pub-Key"), requestBody(chain)).plaintext
+            sealedAnswer(chain, model, "ok")
         }
         val transport = OpenAiTransport(endpoint, "z-ai/glm-5.2", "k", client = client(server), teeContext = context(peer, model.edPub), extraParams = extras,
-            effort = ReasoningEffort.For(ReasoningEffort.valueOf(level), ai.teemoon.providers.Provider(id = "n", name = "near.ai", endpoint = "https://cloud-api.near.ai/v1", model = "z-ai/glm-5.2", requiresAPIKey = true)), e2eeVersions = E2EEVersionMemory.v3Only())
+            effort = ReasoningEffort.For(ReasoningEffort.valueOf(level), ai.teemoon.providers.Provider(id = "n", name = "near.ai", endpoint = "https://cloud-api.near.ai/v1", model = "z-ai/glm-5.2", requiresAPIKey = true)))
         val tool = object : Tool {
             override val name = "web_search"; override val description = "search the web"
             override val parametersSchema = """{"type":"object","properties":{"query":{"type":"string"}}}"""
@@ -191,7 +173,7 @@ class OpenAiTransportE2EETest {
     /**
      * iOS E2EERequestKeysTests.aPlacesExtraParametersNeverAskForPlaintext: a place's extra parameters carrying one of the
      * vector's keys, or a sealed turn aimed anywhere but chat completions, are refused before the wire with the existing
-     * "couldn't be encrypted, so it wasn't sent" error. Latent: no screen or import sets extras (pm 2026-11-06).
+     * "couldn't be encrypted, so it wasn't sent" error. Latent: no screen or import sets extras (2026-11-06).
      */
     @Test fun aPlacesExtraParametersNeverAskForPlaintext() {
         val vectors = requestKeys.getValue("extraParamsVectors").jsonObject
@@ -208,7 +190,7 @@ class OpenAiTransportE2EETest {
         // at any depth: a key nested inside the body is refused too
         val nested = """{"messages":[{"role":"user","content":"hi"}],"stream":true,"extra":{"return_token_ids":true}}""".toByteArray()
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k")
-        assertTrue(runCatching { transport.e2eeSealedBody(nested, E2EEStreamCodec(E2EEPeer(ModelKey().edPub))) }.exceptionOrNull() is LlmError)
+        assertTrue(runCatching { transport.sealedChat(nested, ModelEnclave().peer(), "m") }.exceptionOrNull() is LlmError)
         // the code's list covers the kit's
         assertTrue(OpenAiTransport.PLAINTEXT_REPLY_KEYS.containsAll(forbidden + vectors.getValue("keys").jsonArray.map { it.jsonPrimitive.content }))
     }
@@ -246,8 +228,8 @@ class OpenAiTransportE2EETest {
         for (key in listOf("n", "echo", "user", "stop", "logit_bias", "response_format", "return_everything_in_plaintext"))
             assertTrue("$key: refused before the wire", refused(mapOf(key to "1")))
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k")
-        val codec = E2EEStreamCodec(E2EEPeer(ModelKey().edPub))
-        assertTrue(runCatching { transport.e2eeSealedBody("""{"messages":[],"model":"m","stop":"x"}""".toByteArray(), codec) }.exceptionOrNull() is LlmError)
+        val peer = ModelEnclave().peer()
+        assertTrue(runCatching { transport.sealedChat("""{"messages":[],"model":"m","stop":"x"}""".toByteArray(), peer, "m") }.exceptionOrNull() is LlmError)
     }
 
     /** iOS numericSamplingKeysAreSealedOnlyAsNumbers: a place's extras are strings; makeBody sends "0.5" as a number, "true" as a bool, the rest as a string. */
@@ -261,10 +243,10 @@ class OpenAiTransportE2EETest {
         }
         // makeBody can't build an array, object, null or a quoted number from extras; the gate still refuses each.
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k")
-        val codec = E2EEStreamCodec(E2EEPeer(ModelKey().edPub))
+        val peer = ModelEnclave().peer()
         for (v in listOf("[0.5]", "{\"v\":0.5}", "\"0.5\"", "true", "null"))
-            assertTrue("temperature: $v", runCatching { transport.e2eeSealedBody("""{"messages":[],"model":"m","temperature":$v}""".toByteArray(), codec) }.exceptionOrNull() is LlmError)
-        assertFalse(runCatching { transport.e2eeSealedBody("""{"messages":[{"role":"user","content":"hi"}],"model":"m","temperature":0.5}""".toByteArray(), codec) }.isFailure)
+            assertTrue("temperature: $v", runCatching { transport.sealedChat("""{"messages":[],"model":"m","temperature":$v}""".toByteArray(), peer, "m") }.exceptionOrNull() is LlmError)
+        assertFalse(runCatching { transport.sealedChat("""{"messages":[{"role":"user","content":"hi"}],"model":"m","temperature":0.5}""".toByteArray(), peer, "m") }.isFailure)
         // the eight plaintext-reply keys stay refused as numbers too
         for (key in OpenAiTransport.PLAINTEXT_REPLY_KEYS.sorted()) assertTrue("$key=1: refused before the wire", refused(mapOf(key to "1")))
     }
@@ -274,12 +256,12 @@ class OpenAiTransportE2EETest {
         for (v in listOf("auto", "none")) assertFalse("tool_choice=$v: sealed and sent", refused(mapOf("tool_choice" to v), tools = true))
         for (v in listOf("required", "foo", "AUTO", "1", "true", "")) assertTrue("tool_choice=$v: refused", refused(mapOf("tool_choice" to v), tools = true))
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k")
-        val codec = E2EEStreamCodec(E2EEPeer(ModelKey().edPub))
+        val peer = ModelEnclave().peer()
         for (v in listOf("""{"type":"function","function":{"name":"web_search"}}""", """["auto"]""", "null"))
-            assertTrue("tool_choice: $v", runCatching { transport.e2eeSealedBody("""{"messages":[],"model":"m","tool_choice":$v}""".toByteArray(), codec) }.exceptionOrNull() is LlmError)
+            assertTrue("tool_choice: $v", runCatching { transport.sealedChat("""{"messages":[],"model":"m","tool_choice":$v}""".toByteArray(), peer, "m") }.exceptionOrNull() is LlmError)
     }
 
-    /** pm 2026-11-06: no preset carries a key that would ask near.ai for a reply field in the clear. */
+    /** 2026-11-06: no preset carries a key that would ask near.ai for a reply field in the clear. */
     @Test fun noPresetCarriesAPlaintextReplyKey() {
         val keys = forbidden + requestKeys.getValue("extraParamsVectors").jsonObject.getValue("keys").jsonArray.map { it.jsonPrimitive.content }
         for (p in ai.teemoon.providers.Provider.presets) assertEquals(p.name, emptySet<String>(), p.extraParams.keys.intersect(keys))
@@ -287,9 +269,9 @@ class OpenAiTransportE2EETest {
 
     /** A reply that does not decrypt kills the turn: the ciphertext is never rendered, not even for a beat. */
     @Test fun decryptFailure_failsTheStream_neverRendersCiphertext() {
-        val model = ModelKey()
+        val model = ModelEnclave()
         val server = Interceptor { chain -> jsonResponse(chain, """{"id":"c","choices":[{"message":{"role":"assistant","content":"zz not hex"},"finish_reason":"stop"}]}""") }
-        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(server), teeContext = context(E2EEPeer(model.edPub), model.edPub), e2eeVersions = E2EEVersionMemory.v3Only())
+        val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.2", "k", client = client(server), teeContext = context(model.peer(), model.edPub))
         val partials = ArrayList<String>()
         val thrown = runCatching { runBlocking { transport.runTurn(listOf(mapOf("role" to "user", "content" to "x")), false, emptyList()) { partials.add(it) } } }.exceptionOrNull()
         assertTrue((thrown as? LlmError)?.underlyingError is E2EEError); assertTrue(partials.isEmpty())
@@ -313,28 +295,21 @@ class OpenAiTransportE2EETest {
     }
 
     /**
-     * iOS PromptCachePrefixTests.sealingTakesTheSortedPlaintextAndLeavesStrings (904de68): the sort is on the plaintext,
-     * in makeBody, before e2eeSealedBody; sealed fields go out as plain ciphertext strings, in the same message order,
-     * whatever the sort did.
+     * iOS PromptCachePrefixTests.theModelOpensTheSortedPlaintext (904de68): the sort is on the plaintext,
+     * in makeBody, before the seal, and what the enclave opens is that body byte for byte.
      */
-    @Test fun sealingTakesTheSortedPlaintextAndLeavesStrings() {
+    @Test fun theModelOpensTheSortedPlaintext() {
         var plaintext: ByteArray? = null
         val capture = Interceptor { chain -> plaintext = Buffer().also { chain.request().body!!.writeTo(it) }.readByteArray(); throw IOException("offline") }
         val transport = OpenAiTransport("https://cloud-api.near.ai/v1/chat/completions", "z-ai/glm-5.3-flash", "k", client = client(capture))
         runCatching { runBlocking { transport.runTurn(listOf(mapOf("role" to "system", "content" to "persona"), mapOf("role" to "user", "content" to "my private question")), true, listOf(BraveWebSearchTool(apiKey = "b"))) {} } }
         val plain = Json.parseToJsonElement(String(plaintext!!, Charsets.UTF_8)).jsonObject
         assertEquals("the plaintext is sorted before it is sealed", plain.keys.sorted(), plain.keys.toList())
-        val sealed = E2EEStreamCodec(E2EEPeer(ModelKey().edPub)).encryptedBodyIfChanged(plaintext)!!
-        val json = Json.parseToJsonElement(String(sealed, Charsets.UTF_8)).jsonObject
-        val messages = json["messages"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(listOf("system", "user"), messages.map { it["role"]!!.jsonPrimitive.content })
-        for (m in messages) {
-            val content = m["content"] as? kotlinx.serialization.json.JsonPrimitive
-            assertTrue("a sealed content is one ciphertext string", content != null && content.isString)
-            assertFalse(content!!.content.contains("private"))
-        }
-        val fn = json["tools"]!!.jsonArray.first().jsonObject["function"]!!.jsonObject
-        assertTrue("the schema is sealed whole, as a string", (fn["parameters"] as? kotlinx.serialization.json.JsonPrimitive)?.isString == true)
-        assertFalse(String(sealed, Charsets.UTF_8).contains("my private question"))
+        val model = ModelEnclave()
+        val sealed = transport.sealedChat(plaintext, model.peer(), "z-ai/glm-5.3-flash")
+        assertFalse(String(sealed.body).contains("my private question"))
+        val inner = model.open(sealed.headers["X-Client-Pub-Key"], String(sealed.body)).inner
+        assertEquals("what the model opens is what a plain turn would have sent", plain, inner)
+        assertEquals("in the same order", plain.toString(), inner.toString())
     }
 }

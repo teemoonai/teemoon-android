@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS v1.2.1; the consuming half, against conformance/errorcopy.json)
+// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS v1.3.0; the consuming half, against conformance/errorcopy.json)
 //
 // The error card's words, approved by the maintainer on the review page 2026-10-28 (error-card-lowercase, network-error-copy).
 // Each line in the fixture is declared, not computed, so a wording change fails here and on iOS. The fixture keys rows on
@@ -83,6 +83,26 @@ class ConformanceErrorCopyTest {
     @Test fun anOnDeviceFailureKeepsItsOwnLine() {
         assertEquals("not enough free memory to load this model (needs about 2700 mb, 1200 mb free). close some apps, or pick a smaller model.",
             NetworkFailure.cardMessage(LocalInferenceError.InsufficientMemory(2700, 1200), "{provider}", false, false))
+    }
+
+    /** protects: "nothing was sent" is said only when nothing left (2026-12-24: airplane mode during a reply near.ai had begun). */
+    @Test fun nothingWasSentIsSaidOnlyWhenNothingLeft() {
+        val unsent = "so nothing was sent"
+        fun said(e: Throwable, online: Boolean = false, answerStarted: Boolean = false, earlier: Boolean = false) = NetworkFailure.cardMessage(e, "near.ai", answerStarted, selfHosted = false, online = online, earlierRequestLeft = earlier)
+        val dropped = "the connection dropped before near.ai finished. try again."
+        for (e in listOf(SocketException("Software caused connection abort"), IOException("sdk", SocketException("Connection reset")), java.io.EOFException(), java.net.ProtocolException("unexpected end of stream"),
+            javax.net.ssl.SSLException("Read error"), IOException("canceled"))) assertEquals("$e", dropped, said(e))
+        val noConnection = listOf(UnknownHostException("near.ai"), ConnectException("Failed to connect"), java.net.NoRouteToHostException("No route to host"))
+        for (e in noConnection) {
+            assertTrue("$e", unsent in said(e))
+            assertEquals("$e, after a search round", dropped, said(e, earlier = true))
+            // OkHttp tried first on a connection that stood, and wrote there
+            assertEquals("$e, after a try of its own", dropped, said(e.javaClass.getConstructor(String::class.java).newInstance("x").apply { addSuppressed(SocketException("Broken pipe")) }))
+            assertTrue("$e, after tries that did not connect either", unsent in said(e.javaClass.getConstructor(String::class.java).newInstance("x").apply { addSuppressed(ConnectException("another address")) }))
+        }
+        val refused = SSLHandshakeException("handshake failed")
+        assertTrue(unsent in said(refused, online = true))
+        for (line in listOf(said(refused, online = true, earlier = true), said(refused, online = true, answerStarted = true))) assertEquals("couldn't open a secure connection to near.ai. try again.", line)
     }
 
     /** Android-only: the transport's own stream-idle bound and a wrapped timeout read as iOS's watchdog and timeout lines. */

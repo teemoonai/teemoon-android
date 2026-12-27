@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart. 1.0.6 performance rows 13 and 14 (pm's "Performance scope", the maintainer 2026-10-19):
+// android-only: no Swift counterpart. 1.0.6 performance rows 13 and 14 (the review's "Performance scope", the maintainer 2026-10-19):
 // chat search and the store's own costs on a BIG store, reported through sendStatus, not asserted.
 //
 // The store is GENERATED, never real: 1,000 threads × 50 messages of seeded random prose, in a scratch database of

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/AttestationState.swift (iOS v1.2.1)
+// ports: teemoon/Confidential/AttestationState.swift (iOS v1.3.0)
 package ai.teemoon.confidential
 
 /**

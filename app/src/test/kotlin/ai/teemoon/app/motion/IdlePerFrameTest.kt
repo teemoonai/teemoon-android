@@ -106,7 +106,7 @@ class IdlePerFrameTest {
         assertTrue("the grid's characters composed $per times in 1 s", per <= 2)
     }
     /**
-     * The row's host (ThemeRow.kt) records the app into the crossfade's layer only for a picture: once per re-theme (pm
+     * The row's host (ThemeRow.kt) records the app into the crossfade's layer only for a picture: once per re-theme (review
      * 2026-12-03, as iOS: one snapshot per re-theme, faded over 0.2 s). Otherwise the app draws straight through,
      * as before the row (49a9d250 recorded the whole app into the layer on every draw of the host, row or no row). Robolectric draws the window only
      * when asked, so each frame here is drawn by a capture. The host's own draw runs when the root is invalidated (the open,

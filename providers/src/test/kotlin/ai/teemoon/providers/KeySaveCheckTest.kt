@@ -1,4 +1,4 @@
-// Android-first (1.1.2, the maintainer via pm 2026-11-26: "keys save unchecked"). A key the form had already called "key rejected" saved
+// Android-first (1.1.2, the maintainer 2026-11-26: "keys save unchecked"). A key the form had already called "key rejected" saved
 // anyway, and the failure surfaced at the first send as a developer card. Save now asks the provider's own list once, on the
 // endpoints the form's "fetch models" already calls (no new destination): a 401/403 keeps the form open and the key unsaved.
 package ai.teemoon.providers
@@ -33,6 +33,7 @@ class KeySaveCheckTest {
         val modelCalls = ArrayList<Pair<String, String>>(); val validateCalls = ArrayList<ProviderKeyValidator.Endpoint>()
         val reportCalls = ArrayList<Pair<String, Map<String, String>>>()
         val catalog = EndpointProbe.Catalog(
+            checkWireKey = { _, _ -> 400 to ByteArray(0) },
             detectKind = { LocalServerKind.UNKNOWN },
             listOllama = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.NOTHING_LISTENING) },
             listLMStudio = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.NOTHING_LISTENING) },
@@ -86,30 +87,55 @@ class KeySaveCheckTest {
         val store = FakeStore(); val f = form(Provider.fireworks, "fw-good", Wire(), store)
         assertTrue(f.saveChecked())
         assertEquals("fw-good", store.keys.values.single())
-        assertNull(f.keyUncheckedNotice)
+        assertNull(f.keySavedNotice)
         assertNull(f.keyFieldError)
     }
 
-    /** Offline, a timeout, a 5xx, a rate limit: nothing is known about the key, so it saves, and the form says it wasn't checked. */
-    @Test fun aNetworkFailureSavesAndSaysItWasNotChecked() = runBlocking {
+    /**
+     * Offline, a timeout, a 5xx, a rate limit: nothing is known about the key, so nothing is saved and the form asks — try again, or
+     * save without checking (1.2.2, the maintainer's call, 2026-12-22; it saved and said so in an alert afterwards).
+     */
+    @Test fun aNetworkFailureSavesNothingAndAsksOnTheForm() = runBlocking {
         val unknowns = listOf(EndpointModelCatalog.FailureKind.OFFLINE, EndpointModelCatalog.FailureKind.NOTHING_LISTENING, EndpointModelCatalog.FailureKind.RATE_LIMITED, EndpointModelCatalog.FailureKind.BAD_RESPONSE)
         for (kind in unknowns) {
             val store = FakeStore(); val f = form(Provider.fireworks, "fw-key", Wire(models = { EndpointModelCatalog.ProbeResult.Failed(kind) }), store)
-            assertTrue("$kind", f.saveChecked())
-            assertEquals("$kind", "fw-key", store.keys.values.single())
-            assertEquals("$kind", AddEditProviderModel.KeySaveCopy.UNCHECKED, f.keyUncheckedNotice)
+            assertFalse("$kind", f.saveChecked())
+            assertTrue("$kind", store.keys.isEmpty() && store.providers.isEmpty())
+            assertTrue("$kind", f.couldNotCheckKey && f.canSaveUnchecked)
+            assertNull("$kind: not a rejection", f.keyFieldError)
+            assertEquals("$kind", AddEditProviderModel.SaveButton.SAVE, f.saveButton)
         }
         // the seam threw (a timeout surfaces as a thrown IOException on some paths)
         val store = FakeStore(); val f = form(Provider.fireworks, "fw-key", Wire(models = { throw IOException("timeout") }), store)
-        assertTrue(f.saveChecked())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, f.keyUncheckedNotice)
+        assertFalse(f.saveChecked()); assertTrue(f.couldNotCheckKey)
         val or = FakeStore(); val o = form(Provider.openRouter, "sk-or", Wire(validate = { ProviderKeyValidator.ValidationResult.OTHER_FAILURE }), or)
-        assertTrue(o.saveChecked())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, o.keyUncheckedNotice)
+        assertFalse(o.saveChecked()); assertTrue(o.couldNotCheckKey); assertTrue(or.keys.isEmpty())
+    }
+
+    @Test fun savingWithoutCheckingIsTheUsersOwnTap() = runBlocking {
+        val store = FakeStore(); val f = form(Provider.fireworks, "fw-key", Wire(models = { throw IOException("offline") }), store)
+        assertFalse("nothing to skip before a check failed", f.saveWithoutChecking())
+        f.saveChecked()
+        assertTrue(f.saveWithoutChecking())
+        assertEquals("fw-key", store.keys.values.single())
+        assertEquals(AddEditProviderModel.SaveButton.SAVED, f.saveButton)
+        assertNull("no alert after it", f.keySavedNotice)
+    }
+
+    @Test fun tryAgainAsksOnceMoreAndAnEditTakesTheQuestionBack() = runBlocking {
+        var offline = true
+        val store = FakeStore(); val wire = Wire(models = { if (offline) throw IOException("offline") else EndpointModelCatalog.ProbeResult.Connected(listOf(KnownModel("m", "m", "", ""))) })
+        val f = form(Provider.fireworks, "fw-key", wire, store)
+        f.saveChecked(); offline = false
+        assertTrue(f.saveChecked())
+        assertEquals(2, wire.modelCalls.size); assertFalse(f.couldNotCheckKey)
+        val g = form(Provider.fireworks, "fw-key", Wire(models = { throw IOException("offline") }), FakeStore())
+        g.saveChecked(); g.apiKey = "fw-other"
+        assertFalse(g.couldNotCheckKey); assertFalse(g.saveWithoutChecking())
     }
 
     /**
-     * #66 (onboarding map 2026-12-14; pm scope change the same day): a 402 used to count as accepted silently, so a key on an
+     * (onboarding map 2026-12-14; review scope change the same day): a 402 used to count as accepted silently, so a key on an
      * account with no credit saved and failed at the first send. The key is real and the user may be about to add credit, so it
      * SAVES, and the form says plainly that messages will fail until they do (OpenRouter: a zero balance still allows free
      * models; a 402 is a NEGATIVE balance, which blocks everything). On every check that can see one: the generic /models,
@@ -127,37 +153,26 @@ class KeySaveCheckTest {
             val label = f.name; val key = f.apiKey
             assertTrue(label, f.saveChecked())
             assertEquals(label, key, (f.store as FakeStore).keys.values.single())
-            assertEquals(label, AddEditProviderModel.KeySaveCopy.NO_CREDIT, f.keyUncheckedNotice)
-            assertEquals(label, AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE, f.keyNoticeTitle)
+            assertEquals(label, AddEditProviderModel.KeySaveCopy.NO_CREDIT, f.keySavedNotice)
             assertNull(label, f.keyFieldError)
         }
     }
 
-    /** #66, final wording (the maintainer 2026-12-16; iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS v1.2.1)): no hedge — a 402 means messages fail. */
+    /**, final wording (the maintainer 2026-12-16; iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS v1.3.0)): no hedge — a 402 means messages fail. */
     @Test fun theNoCreditCopyIsFinal() {
         assertEquals("key saved, no credit", AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE)
         assertEquals("this account is out of credit, so messages will fail until you add credit with the provider.", AddEditProviderModel.KeySaveCopy.NO_CREDIT)
     }
 
-    /** The "not checked" alert keeps its approved title; only the 402 warning has its own. */
-    @Test fun theUncheckedAlertKeepsItsTitle() = runBlocking {
-        val f = form(Provider.fireworks, "fw-key", Wire(models = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.OFFLINE) }))
-        assertTrue(f.saveChecked())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, f.keyNoticeTitle)
-        val n = form(Provider.nvidia, "nvapi-x", Wire())
-        assertTrue(n.saveChecked())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, n.keyNoticeTitle)
-    }
-
     /**
      * No /models to ask (Brave Answers' fixed model, whose only check is a paid search), no key, a detected Ollama: no call.
-     * #66: Brave saves unchecked SAYING so — it used to save silently, and a typo surfaced only at the first send.
+     * : Brave saves unchecked SAYING so, on the form itself (1.2.2) — it used to save silently, and a typo surfaced only at the first send.
      */
     @Test fun skippedSetupsSaveWithoutACall() = runBlocking {
         val brave = Wire(); val b = form(Provider.braveAnswers, "brave-key", brave)
+        assertEquals(KeyAddCopy.NOT_CHECKED_BRAVE_ANSWERS, b.notCheckedLine)
         assertTrue(b.saveChecked())
         assertTrue(brave.modelCalls.isEmpty() && brave.validateCalls.isEmpty())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, b.keyUncheckedNotice)
 
         val keyless = Wire()
         val k = AddEditProviderModel(AddEditProviderModel.Mode.Add).apply { store = FakeStore(); probeCatalog = keyless.catalog; scheme = EndpointScheme.HTTP; endpointHost = "192.168.1.9:1234/v1"; name = "box"; model = "qwen" }
@@ -213,12 +228,11 @@ class KeySaveCheckTest {
         }
         for (status in listOf(500, 503)) {
             val store = FakeStore(); val f = form(Provider.nearAI, "sk", Wire(report = { status }), store)
-            assertTrue("$status", f.saveChecked())
-            assertEquals("$status", AddEditProviderModel.KeySaveCopy.UNCHECKED, f.keyUncheckedNotice)
+            assertFalse("$status", f.saveChecked())
+            assertTrue("$status", f.couldNotCheckKey && store.keys.isEmpty())
         }
         val store = FakeStore(); val f = form(Provider.nearAI, "sk", Wire(report = { throw IOException("offline") }), store)
-        assertTrue(f.saveChecked())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, f.keyUncheckedNotice)
+        assertFalse(f.saveChecked()); assertTrue(f.couldNotCheckKey && store.keys.isEmpty())
     }
 
     /**
@@ -230,33 +244,33 @@ class KeySaveCheckTest {
         val store = FakeStore(); val f = form(Provider.nvidia, "nvapi-anything", wire, store)
         assertTrue(f.saveChecked())
         assertTrue(wire.modelCalls.isEmpty() && wire.validateCalls.isEmpty() && wire.reportCalls.isEmpty())
-        // #66: it saves, and says it wasn't checked — the alert a network failure shows, never a silent pass
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, f.keyUncheckedNotice)
+        // : it saves, and the form says it isn't checked, never a silent pass
+        assertEquals("not checked. teemoon can only check this NVIDIA key when you send.", f.notCheckedLine)
         assertEquals("nvapi-anything", store.keys.values.single())
     }
 
     /**
      * Brave's "test connection" IS an authenticated check (a user-initiated, paid search). A key it just accepted saves with no
-     * "not checked" alert and no second search; the same key after an edit is a different key and gets the alert.
+     * "not checked" line and no second search; the same key after an edit is a different key and gets the line.
      */
-    @Test fun braveTestedThisKeySavesWithoutTheAlert() = runBlocking {
+    @Test fun braveTestedThisKeySavesWithoutTheLine() = runBlocking {
         val wire = Wire()
         val f = form(Provider.braveAnswers, "brave-key", wire)
         f.probe(userInitiated = true)
         assertEquals(listOf(ProviderKeyValidator.Endpoint.BRAVE_SEARCH), wire.validateCalls)
+        assertNull(f.notCheckedLine)
         assertTrue(f.saveChecked())
-        assertNull(f.keyUncheckedNotice)
         assertEquals("save makes no second paid search", 1, wire.validateCalls.size)
 
         val edited = form(Provider.braveAnswers, "brave-key", Wire())
         edited.probe(userInitiated = true)
         edited.apiKey = "brave-key-2"
         assertTrue(edited.saveChecked())
-        assertEquals(AddEditProviderModel.KeySaveCopy.UNCHECKED, edited.keyUncheckedNotice)
+        assertEquals(KeyAddCopy.NOT_CHECKED_BRAVE_ANSWERS, edited.notCheckedLine)
 
         val refused = form(Provider.braveAnswers, "brave-bad", Wire(validate = { ProviderKeyValidator.ValidationResult.UNAUTHORIZED }))
         refused.probe(userInitiated = true)
         assertTrue(refused.saveChecked())
-        assertEquals("a test that failed confirms nothing", AddEditProviderModel.KeySaveCopy.UNCHECKED, refused.keyUncheckedNotice)
+        assertEquals("a test that failed confirms nothing", KeyAddCopy.NOT_CHECKED_BRAVE_ANSWERS, refused.notCheckedLine)
     }
 }

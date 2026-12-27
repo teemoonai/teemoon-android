@@ -1,5 +1,5 @@
-// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.1)
-// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.2.1; the memory-fit tests)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.3.0)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.3.0; the memory-fit tests)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -133,7 +133,7 @@ class WhereGetPolicyTest {
         assertEquals("plus", policy(filter = null, providers = empty).addProviderGlyph)
     }
 
-    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.2.1)): no search-first class; each cloud has its live source. */
+    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.3.0)): no search-first class; each cloud has its live source. */
     @Test fun everyCloudCatalogueIsBrowsable() {
         val router = Provider(id = UUID.randomUUID().toString(), name = "openrouter", endpoint = "https://openrouter.ai/api/v1/chat/completions", model = "x")
         assertEquals(EndpointModelCatalog.Source.OPEN_ROUTER, WhereProviderPresentation.liveCatalogSource(router))
@@ -144,6 +144,9 @@ class WhereGetPolicyTest {
     @Test fun aCustomEndpointIsNotBrowsableJustBecauseItHasAKey() {
         val custom = Provider(id = UUID.randomUUID().toString(), name = "mine", endpoint = "https://llm.example.com/v1/chat/completions", model = "m")
         assertFalse(policy(providers = listOf(custom), byEndpoint = mapOf(custom.endpoint to "sk")).canBrowse(custom))
+        // with no model it has no other row: its list is the way to one
+        val bare = custom.copy(equippedModels = null).let { Provider(it.id, it.name, it.endpoint, "") }
+        assertTrue(policy(providers = listOf(bare), byEndpoint = mapOf(bare.endpoint to "sk")).canBrowse(bare))
         val openRouter = Provider.openRouter
         assertTrue(policy(providers = listOf(openRouter), byEndpoint = mapOf(openRouter.endpoint to "sk")).canBrowse(openRouter))
     }
@@ -255,7 +258,7 @@ class WhereGetPolicyTest {
     }
 
     /**
-     * Android-only (pm 2026-10-30): the Pixel 8a's figures, read on Test Lab (matrix 9000657022189770859, akita API 35):
+     * Android-only (2026-10-30): the Pixel 8a's figures, read on Test Lab (matrix 9000657022189770859, akita API 35):
      * totalMem 7558 MB, availMem 2645 MB at launch and 3399 MB before the load, threshold 216 MB. The old label compared
      * the 2468 MB download with 2645 − 216 = 2429 MB and said "may not fit"; the floor rule reads 8 GB and says nothing.
      * The load gate passes on availMem before the load. The Pixel 6a (6 GB, bluejay API 32) is over E2B's floor too:
@@ -272,7 +275,7 @@ class WhereGetPolicyTest {
     }
 
     /**
-     * Android-only (pm 2026-10-30): at or above the floor the gate asks the file size alone, below it file size + 512.
+     * Android-only (2026-10-30): at or above the floor the gate asks the file size alone, below it file size + 512.
      * Test Lab's figures (2026-10-30): availMem at launch 2645 MB (Pixel 8a, 7558 MB) and 2539 MB (Pixel 6a, 5580 MB)
      * now clear E2B's 2468 MB; a 4 GB phone (3.7 GiB) still asks 2980.
      */
@@ -440,5 +443,41 @@ class WhereGetPolicyTest {
         assertFalse(p.captionWarns(Provider.grok, missingDownload = false, pullFailed = false))
         assertTrue(p.captionWarns(Provider.grok, missingDownload = true, pullFailed = false))
         assertTrue(p.captionWarns(Provider.grok, missingDownload = false, pullFailed = true))
+    }
+
+    /**
+     * protects: a model can be switched any time (the maintainer, 2026-12-26). A setup whose provider gives a list is browsed like a preset,
+     * however long ago it was saved: read from the provider and the saved list, never from a flag on the setup.
+     */
+    @Test fun aSetupWhoseServerListsItsModelsIsBrowsable() {
+        fun setup(name: String, base: String) = Provider(name, name, "$base/chat/completions", "m")
+        val mistral = setup("mistral", "https://api.mistral.ai/v1"); val listed = setup("listed", "https://llm.example.com/v1"); val silent = setup("silent", "https://other.example.com/v1"); val all = listOf(mistral, listed, silent)
+        for (tab in listOf(null, WhereLocality.CLOUD)) {
+            val p = WhereGetPolicy(tab, all, true, emptyMap(), { "sk" }, { "" }, catalogCount = { if (it.id == "listed") 4 else null })
+            assertEquals(listOf("mistral", "listed"), p.browseableProviders.map { it.id })
+        }
+        assertFalse("not without a key", policy(providers = listOf(mistral)).canBrowse(mistral.copy(requiresAPIKey = true)))
+    }
+
+    /** protects: a saved setup with no model is in the list (2026-12-26): in all and cloud, online; never a computer or a search service. */
+    @Test fun aSetupWithNoModelIsListed() {
+        val bare = Provider("bare", "openai", "https://api.openai.com/v1/chat/completions", ""); val home = Provider("home", "box", "http://192.168.1.2:11434/v1", "", requiresAPIKey = false); val all = listOf(bare, home, grok(), Provider.braveAnswers.copy(id = "b", model = ""))
+        fun listed(tab: WhereLocality?, online: Boolean = true) = policy(filter = tab, providers = all, network = online).withoutAModel.map { it.id }
+        assertEquals(listOf("bare"), listed(null)); assertEquals(listOf("bare"), listed(WhereLocality.CLOUD)); assertTrue(listed(WhereLocality.HOME).isEmpty() && listed(null, online = false).isEmpty())
+    }
+
+    /** protects: a setup with no model has one row, "choose a model", and no second one to browse the same models; under a filter, which hides the first, it keeps the second. */
+    @Test fun aSetupWithNoModelIsNotOfferedTwice() {
+        val bare = Provider("bare", "mistral", "https://api.mistral.ai/v1/chat/completions", ""); val full = bare.copy(id = "full", name = "groq", endpoint = "https://api.groq.com/openai/v1/chat/completions", model = "m")
+        val preset = Provider.openRouter.copy(id = "preset", model = "", equippedModels = null); val all = listOf(bare, full, preset)
+        for (tab in listOf(null, WhereLocality.CLOUD)) {
+            val p = WhereGetPolicy(tab, all, true, emptyMap(), { "sk" }, { "" })
+            assertEquals(listOf("bare", "preset"), p.withoutAModel.map { it.id })
+            assertEquals(listOf("full"), p.ownToBrowse(filtered = false).map { it.id }); assertEquals(listOf("bare", "full"), p.ownToBrowse(filtered = true).map { it.id })
+            fun get(only: Set<ModelBrowserQuery.Filter>) = WhereFilterSheet.of(p, WhereReadyRows.rows(p.filteredProviders), emptyList(), only, readsImages = { false }, hasKey = p::hasKey, listCount = { _, _ -> null })
+                .get!!.mapNotNull { (it.row as? WhereFilter.GetRow.Server)?.name }
+            get(emptySet()).let { assertFalse("bare" in it); assertTrue("full" in it && "openrouter" in it) }
+            assertTrue("bare" in get(setOf(ModelBrowserQuery.Filter.VISION)))
+        }
     }
 }

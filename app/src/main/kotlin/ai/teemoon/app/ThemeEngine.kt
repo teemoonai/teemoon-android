@@ -1,8 +1,8 @@
-// design: Android leads (1.2.0 themes; the maintainer, pm 2026-11-29: "Lets include themes in 1.2"; scope private notes,
-//         "themes are the 1.3 headline" and its DECISION lines; the token roles and R1 in private notes).
+// design: Android leads (1.2.0 themes; the maintainer, 2026-11-29: "Lets include themes in 1.2"; scope the planning notes,
+//         "themes are the 1.3 headline" and its DECISION lines; the token roles and R1 in the planning notes).
 //         iOS ports from this commit. No Swift source yet: this file is the definition.
-// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.2.1; previewing(colorsFrom:)),
-//         teemoon/Settings/AppSettings.swift (iOS v1.2.1; shownTokens: the saved theme, or the preview's colours over it).
+// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.3.0; previewing(colorsFrom:)),
+//         teemoon/Settings/AppSettings.swift (iOS v1.3.0; shownTokens: the saved theme, or the preview's colours over it).
 //
 // A theme is the unit of the whole look: values on independent axes (ThemeSpec) — palette (a light and a dark token set on
 // the existing roles), typography (a display and a body face), shape (the radii, the outline, the bubble and the send),
@@ -52,8 +52,8 @@ class ThemeId internal constructor(val stored: String, val label: String) {
     companion object {
         val TEEMOON = ThemeId("teemoon", "teemoon"); val MOCHI = ThemeId("mochi", "mochi")
         val NAP_CAT = ThemeId("napCat", "nap cat")
-        // cloud sheep's id left 2026-12-03 (kept for later: the maintainer in pm, "with the body its the odd man out"); deleted 2026-12-09
-        // the cute themes of round 2: WORDING GO 2026-12-01 (the maintainer in pm, "Yes, as written"; themes-1.1.md line 476)
+        // cloud sheep's id left 2026-12-03 (kept for later: the maintainer, "with the body its the odd man out"); deleted 2026-12-09
+        // the cute themes of round 2: WORDING GO 2026-12-01 (the maintainer, "Yes, as written"; themes-1.1.md line 476)
         val POND = ThemeId("pond", "pond"); val SLOW_SLOTH = ThemeId("slowSloth", "slow sloth")
         val AXOLOTL = ThemeId("axolotl", "axolotl"); val SHIBA = ThemeId("shiba", "shiba")
 
@@ -227,7 +227,7 @@ object MascotFit {
 data class MascotSlots(val peek: Dp = 62.dp)
 
 /**
- * What the jump character does when tapped (1.2.0 jump characters; the maintainer via pm 2026-11-30: "have the cat or other icon
+ * What the jump character does when tapped (1.2.0 jump characters; the maintainer 2026-11-30: "have the cat or other icon
  * act as the scroll to latest button instead and provide a cute animation when pressed", then "we would need something
  * similar to the cat in all themes"). A theme picks one; the poses are [JumpReactions]'s, the time a motion token
  * (MotionSpecs.reaction). Every reaction ends where it began: the character is always there. None takes the box below its
@@ -427,7 +427,7 @@ fun drawnTitle(): TitleStyle = if (LocalOnTrustSurface.current) TitleStyle.PLAIN
 fun drawnShape(): ThemeShape = LocalThemeAxes.current.shape.let { if (LocalOnTrustSurface.current) it.copy(outlineWidth = 0.dp) else it }
 
 /**
- * A card's, group's, menu's or alert's corner of radius [r]. Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md).
+ * A card's, group's, menu's or alert's corner of radius [r]. Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (the planning notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md).
  */
 fun themeCorners(r: Dp): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(r)
 

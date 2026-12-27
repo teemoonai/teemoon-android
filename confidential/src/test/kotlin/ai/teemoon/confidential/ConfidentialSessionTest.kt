@@ -1,14 +1,14 @@
-// ports: teemoonTests/AppStateTests.swift (iOS v1.2.1; the "ConfidentialSession" suite)
-//        teemoonTests/E2EESecurityExploitTests.swift (iOS v1.2.1; the "Send-policy choke-point" suite)
-//        teemoonTests/LocalProviderTests.swift (iOS v1.2.1; registeringAndActivatingALocalProviderIsSafe)
-//        teemoonTests/AppStateTests.swift (iOS v1.2.1; prepareTurnWaitsForAnInFlightVerdictBeforeTheGateIsRead,
+// ports: teemoonTests/AppStateTests.swift (iOS v1.3.0; the "ConfidentialSession" suite)
+//        teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.0; the "Send-policy choke-point" suite)
+//        teemoonTests/LocalProviderTests.swift (iOS v1.3.0; registeringAndActivatingALocalProviderIsSafe)
+//        teemoonTests/AppStateTests.swift (iOS v1.3.0; prepareTurnWaitsForAnInFlightVerdictBeforeTheGateIsRead,
 //        prepareTurnReportsAVerdictStillPendingAtTheDeadline, aRefusalBeforeTheWireDoesNotReadAsAnUnsealedRequest —
 //        their ChatViewModel.postPrepareRefusal halves are ChatViewModelTest's, the function lives in app/)
-//        teemoonTests/AppStateTests.swift (iOS v1.2.1; aPlainTLSProviderNeverWaitsOnAnotherSessionsVerifiers,
+//        teemoonTests/AppStateTests.swift (iOS v1.3.0; aPlainTLSProviderNeverWaitsOnAnotherSessionsVerifiers,
 //        aSwitchDropsCancelledVerifierHandles)
-//        teemoonTests/AppStateTests.swift (iOS v1.2.1; MissingDirectHostReasonTests: theReasonNamesTheDirectoryNotTheServer,
+//        teemoonTests/AppStateTests.swift (iOS v1.3.0; MissingDirectHostReasonTests: theReasonNamesTheDirectoryNotTheServer,
 //        aFailedFetchIsRetriedAfterTheInterval)
-//        ConfidentialSession+Verifiers.swift (iOS v1.2.1) has no iOS test for the kept verdict; aSealedSessionIsVerifyingUntilProvenanceSettles pins it
+//        ConfidentialSession+Verifiers.swift (iOS v1.3.0) has no iOS test for the kept verdict; aSealedSessionIsVerifyingUntilProvenanceSettles pins it
 //        NOT ported: liveFetchSkipsPreviewAndDesignTourNotOrdinaryLaunches (Xcode process flags),
 //        canSeal_tracksTheDerivedPeer (TEEContext / E2EEPeer — the E2EE row), chatViewModelDelegatesToTheSession
 //        (the app's ViewModel is a human row).
@@ -68,7 +68,7 @@ class ConfidentialSessionTest {
         NearAIModelCatalog.resetTierCache()
         NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null })
         // The session's provenance seams default to the real service; no test here may reach GitHub.
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> throw IOException("offline test") }, upgradeAttempted = HashSet(), sleepMs = {})
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> throw IOException("offline test") })
     }
 
     /** No fetch: the state tests read verdicts over seeded records, as the iOS suite does. */
@@ -116,7 +116,7 @@ class ConfidentialSessionTest {
         assertNotNull(ctx); assertEquals(AttestationRecord.preview.modelEd25519PubKey != null, ctx!!.e2eePeer != null)
         assertEquals(ctx.e2eePeer != null, s.lastRequestUsedE2EE); assertEquals(ctx.e2eePeer != null, s.canSeal)
         val none = session(this, Store(null))
-        assertNull(none.prepareTurn()); assertEquals(false, none.lastRequestUsedE2EE); assertFalse(none.canSeal)
+        assertNull(none.prepareTurn()); assertNull("a prepared turn has sent nothing", none.lastRequestUsedE2EE); assertFalse(none.canSeal)
     }
 
     /** A TLS verifier that answers [result] after [delayMs] of (virtual) time — the in-flight verdict the gate must wait for. */
@@ -131,7 +131,7 @@ class ConfidentialSessionTest {
      * hard-block-capable verdicts before the caller re-reads the policy.
      */
     /**
-     * THE GATE MATRIX (AppStateTests (iOS v1.2.1), iOS): every kind of provider crossed with every prior state the
+     * THE GATE MATRIX (AppStateTests (iOS v1.3.0), iOS): every kind of provider crossed with every prior state the
      * session can be in when a send starts. A gate change that widens — like build 34's pending-verdict refusal, which
      * reached plain-TLS providers through a cancelled near.ai probe — has to fail a cell here before it reaches a phone.
      * The refusal column is ChatViewModel's (app/), pinned over the same outcomes in ChatViewModelTest.
@@ -232,6 +232,57 @@ class ConfidentialSessionTest {
     }
 
     /**
+     * Only the compose manager's quote couldn't be checked (security review of, 2026-12-19; iOS fell to a soft send-anyway): the
+     * verifier failing on this phone, or Intel's revocation list outside its window. The send blocks with no ask, the line names the check
+     * that couldn't be done (never the action log as broken), and the failed check's kind is "unfinished". Every other quote verified.
+     */
+    @Test fun aComposeManagerQuoteThatCouldntBeCheckedBlocksUnderTheCouldntCheckLine() = runTest {
+        fun res(n: String) = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/fixtures/nearai-trust/$n")!!.readText()).jsonObject
+        val report = res("glm-5-3-flash-gpu04-5f7ebd85-2026-10-30T2241Z.json")
+        val nonce = res("expected.json").getValue("request_nonce_sent").jsonPrimitive.content
+        val record = AttestationRecord.preview.copy(gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = report.getValue("intel_quote").jsonPrimitive.content)
+        for ((manager, line) in listOf(DcapOutcome.LocalFault("deadline exceeded").verification to ConfidentialSession.DCAP_LOCAL_FAULT,
+                DcapOutcome.LocalFault("input of 5000000 bytes exceeds 4194304").verification to ConfidentialSession.DCAP_LOCAL_FAULT,
+                DcapOutcome.RevocationUnchecked("CrlExpired { }").verification to ConfidentialSession.INTEL_CRL_STALE,
+                // the phone's engine cannot run the check at all (§11, row 15): the same block, under the phone's own line
+                DcapOutcome.LocalFault("this engine cannot run WebAssembly: no_webassembly", engineUnavailable = true).verification to ListedEnclaveReason.ENGINE_UNAVAILABLE)) {
+            val s = session(this, storeMatchingPreviewRecord()).also { it.attestation = record; it.dcapVerification = RecordDcapVerification(manager = manager) }
+            s.lastRequestUsedE2EE = true; s.gpuAttestation = NrasVerification.Verified
+            assertEquals("$manager", DeployLogBinding.CouldntCheck((manager as DcapVerification.Failed).couldntCheck!!), s.nearScope?.deployLogBinding)
+            assertEquals(NearTrustScope.Severity.HARD, s.nearScope?.severity)
+            assertTrue("$manager blocks", s.degradeIsHardFailure)
+            assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+            assertEquals(line, s.e2eeDegradedReason)
+            assertEquals(CheckFailure(FailedCheck.CHECK_UNFINISHED, line), s.checkFailure())
+        }
+    }
+
+    /** The same for a listed enclave's compose-manager quote alone: blocks, no ask, the couldn't-check line, never "an enclave failed". */
+    @Test fun aListedComposeManagerQuoteThatCouldntBeCheckedBlocksUnderTheCouldntCheckLine() = runTest {
+        val c = LiveCandidates.load()
+        val logs = liveLogs().take(1)
+        val listed = ListedNearScopeTest.listed(logs.mapIndexed { i, log -> entryWithLog(c, i, served(log)) }, c.nonce, c.key)
+        val ok = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
+        for ((manager, line) in listOf(DcapOutcome.LocalFault("trap").verification to ConfidentialSession.DCAP_LOCAL_FAULT,
+                DcapOutcome.RevocationUnchecked("CrlExpired { }").verification to ConfidentialSession.INTEL_CRL_STALE,
+                // the phone's engine cannot run the check at all (§11, row 15): the same block, under the phone's own line
+                DcapOutcome.LocalFault("this engine cannot run WebAssembly: no_webassembly", engineUnavailable = true).verification to ListedEnclaveReason.ENGINE_UNAVAILABLE)) {
+            val verdict = RecordDcapVerification(manager = ok, listed = List(logs.size) { ok }, listedManagers = List(logs.size) { manager })
+            val s = session(this, storeMatchingPreviewRecord(), services = ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { verdict }))
+            val record = AttestationRecord.preview.copy(modelCandidates = listed)
+            s.attestation = record
+            s.verifyDcap(record)
+            advanceUntilIdle()
+            s.lastRequestUsedE2EE = true; s.gpuAttestation = NrasVerification.Verified
+            assertEquals("$manager", DeployLogBinding.CouldntCheck((manager as DcapVerification.Failed).couldntCheck!!), s.listedNearScopes.orEmpty().single().deployLogBinding)
+            assertTrue("$manager blocks", s.degradeIsHardFailure)
+            assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+            assertEquals(line, s.e2eeDegradedReason)
+            assertEquals(CheckFailure(FailedCheck.CHECK_UNFINISHED, line), s.checkFailure())
+        }
+    }
+
+    /**
      * (c) through the session: once the manager quote's DCAP verdict binds the log, each running (commit, file) is
      * fetched; a file that hashes to anything else than the log says is the recipe line, hard. The fake serves "x" for
      * every file, so every fetched pair mismatches.
@@ -242,7 +293,7 @@ class ConfidentialSessionTest {
         val nonce = res("expected.json").getValue("request_nonce_sent").jsonPrimitive.content
         val asked = ArrayList<String>()
         // the compose-file work runs off the main thread (ProvenanceOffMainTest): here on the test's own scheduler
-        ProvenanceService.default = ProvenanceService(http = { url, _ -> asked += url; ProvenanceResponse(200, emptyMap(), "x".toByteArray()) }, upgradeAttempted = HashSet(), sleepMs = {},
+        ProvenanceService.default = ProvenanceService(http = { url, _ -> asked += url; ProvenanceResponse(200, emptyMap(), "x".toByteArray()) },
             io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         val record = AttestationRecord.preview.copy(gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = report.getValue("intel_quote").jsonPrimitive.content)
         val manager = RecordDcapVerification(manager = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
@@ -273,8 +324,7 @@ class ConfidentialSessionTest {
         val report = res("glm-5-3-flash-gpu04-5f7ebd85-2026-10-30T2241Z.json")
         val nonce = res("expected.json").getValue("request_nonce_sent").jsonPrimitive.content
         val github = kotlinx.coroutines.CompletableDeferred<Unit>()
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); ProvenanceResponse(200, emptyMap(), "x".toByteArray()) },
-            upgradeAttempted = HashSet(), sleepMs = {}, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); ProvenanceResponse(200, emptyMap(), "x".toByteArray()) }, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         val record = AttestationRecord.preview.copy(gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = report.getValue("intel_quote").jsonPrimitive.content)
         val manager = RecordDcapVerification(manager = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         val s = session(this, storeMatchingPreviewRecord(), services = ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { manager }))
@@ -303,8 +353,7 @@ class ConfidentialSessionTest {
         val report = res("glm-5-3-flash-gpu04-5f7ebd85-2026-10-30T2241Z.json")
         val nonce = res("expected.json").getValue("request_nonce_sent").jsonPrimitive.content
         val github = kotlinx.coroutines.CompletableDeferred<Unit>()
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); ProvenanceResponse(200, emptyMap(), "tampered".toByteArray()) },
-            upgradeAttempted = HashSet(), sleepMs = {}, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); ProvenanceResponse(200, emptyMap(), "tampered".toByteArray()) }, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         val r = AttestationRecord.preview.copy(gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = report.getValue("intel_quote").jsonPrimitive.content)
         val manager = RecordDcapVerification(manager = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         val s = session(this, storeMatchingPreviewRecord(), services = ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { manager }))
@@ -370,7 +419,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * 1.1.2 (iOS, EnclaveListAskTests.retryWhileARefetchIsInFlightFetchesOnce): "retry verification" tapped while a refetch is already in
+     * 1.1.2 (iOS, EnclaveListAskTests.retryWhileARefetchIsInFlightFetchesOnce): "retry check" tapped while a refetch is already in
      * flight rides that refetch: one fetch, never a second on top of it (each fetch asks near.ai for a fresh record and list, and cancels the one
      * in flight). A provider or model switch still refetches (the next test).
      */
@@ -446,11 +495,100 @@ class ConfidentialSessionTest {
         val s = session(backgroundScope, store, ConfidentialSession.Services(directBase = { "https://glm-5-1.completions.near.ai/v1" },
             fetchRecord = { _, _, _, _, _ -> awaitCancellation() }))
         runCurrent()
-        // The deadline runs on services.now() — the wall clock — so the bound is measured on it, as iOS does.
+        // The outcome's deadline runs on services.now() — the wall clock — so the bound is measured on it, as iOS does.
         val started = System.nanoTime()
         assertNull(s.e2eeKey(waitingUpToMs = 300))
         s.attestationOutcome(waitingUpToMs = 300)
         assertTrue("the wait followed the hung fetch, not its deadline", System.nanoTime() - started < 3_000_000_000L)
+    }
+
+    /** near.ai with no key ever: the fetch hangs. [now] is the session's wall clock. */
+    private fun keyless(scope: CoroutineScope, model: String, now: () -> java.time.Instant) = session(scope, Store(nearProvider(model)),
+        ConfidentialSession.Services(directBase = { "https://glm-5-1.completions.near.ai/v1" }, fetchRecord = { _, _, _, _, _ -> awaitCancellation() },
+            tierDeadlineMs = null, now = now))
+
+    /**
+     * A send with no key to seal with is refused when the key wait ends, 15 s after the tap (the device journey
+     * anUnavailableE2EEKeyRefusesTheSendAndSaysNothingWasSent, 1.2.2). The verdicts' settle ran after it for 15 s more while
+     * near.ai's tier was unknown, which no key was going to come out of: the refusal came at 30 s.
+     */
+    @Test fun aSendWithNoKeyIsRefusedWhenTheKeyWaitEnds() = runTest {
+        NearAIModelCatalog.tierListSeenOverride = false
+        try {
+            val s = keyless(backgroundScope, "zai-org/GLM-5.1-FP8") { java.time.Instant.ofEpochMilli(testScheduler.currentTime) }
+            runCurrent()
+            assertEquals(NearAIModelCatalog.Confidentiality.UNKNOWN, NearAIModelCatalog.confidentiality("zai-org/GLM-5.1-FP8"))
+            assertTrue("precondition: the unknown tier is pending", s.sendPending)
+            assertNull(s.prepareTurn()?.e2eePeer)
+            assertEquals("the refusal is due at the key wait's end", 15_000L, testScheduler.currentTime)
+        } finally { NearAIModelCatalog.tierListSeenOverride = null }
+    }
+
+    /** The key wait's limit is elapsed time: the wall clock set back during it (network time, a user) made it that much longer. */
+    @Test fun aWallClockSetBackNeverLengthensTheKeyWait() = runTest {
+        val s = keyless(backgroundScope, "zai-org/GLM-5.1-FP8") {
+            val t = testScheduler.currentTime
+            java.time.Instant.ofEpochMilli(1_000_000_000_000L + if (t < 5_000) t else t - 60_000)
+        }
+        runCurrent()
+        assertNull(s.e2eeKey(waitingUpToMs = 15_000))
+        assertEquals(15_000L, testScheduler.currentTime)
+    }
+
+    /**
+     * protects: a message that really went out unsealed still counts, from the moment it leaves, and no turn prepared after it takes that back; a turn that has
+     * sent nothing counts as nothing (2026-12-24).
+     */
+    @Test fun onlyARequestThatLeavesUnsealedCountsAsOne() = runTest {
+        val s = session(this, storeMatchingPreviewRecord()); s.attestation = AttestationRecord.preview
+        s.beginRequest(expectingE2EE = false)
+        assertNull(s.lastRequestUsedE2EE); assertFalse(s.degradeIsHardFailure); assertEquals(TrustSendPolicy.ALLOW, s.sendPolicy)
+        s.unsealedRequestLeaves()
+        assertTrue(s.degradeIsHardFailure); assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+        for (sealed in listOf(true, false)) { s.beginRequest(expectingE2EE = sealed); s.abandonTurn("nothing was sent")
+            assertEquals("a turn prepared or given up takes nothing back", TrustSendPolicy.BLOCK, s.sendPolicy); assertEquals(false, s.lastRequestUsedE2EE) }
+        val back = session(this, storeMatchingPreviewRecord()); back.attestation = AttestationRecord.preview
+        back.beginRequest(expectingE2EE = true); back.recordRequestOutcome(isE2EEActive = false, error = null)
+        assertEquals("one that came back unsealed", TrustSendPolicy.BLOCK, back.sendPolicy)
+    }
+
+    /** protects: a held message ends with the title: once the record is blocked, no verdict still out is waited for (it said "waiting for verification" 15 s longer, 2026-12-24). */
+    @Test fun aHeldTurnEndsWhenTheRecordIsBlocked() = runTest {
+        for (blocked in listOf(DcapVerification.Failed("x", DcapVerification.CouldntCheck.INTEL_LOCAL_FAULT), DcapVerification.Failed("signature invalid"))) {
+            val store = storeMatchingPreviewRecord()
+            val s = session(this, store, ConfidentialSession.Services(skipLiveAttestation = true, directBase = { "https://model.example" }, tierDeadlineMs = null,
+                verifyDcap = { delay(2_000); RecordDcapVerification(model = blocked) }, verifyTls = { awaitCancellation() }))
+            s.adopt(AttestationRecord.preview, store.active!!)
+            val from = testScheduler.currentTime
+            s.prepareTurn()
+            assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy); assertTrue("precondition: a check is still out", s.sendPending)
+            assertTrue("${testScheduler.currentTime - from} ms", testScheduler.currentTime - from <= 2_200)
+            s.clearDerivedState(resetCounts = true)
+        }
+    }
+
+    /**
+     * protects: near.ai's directory that doesn't answer is near.ai not reached, never "near.ai lists no host"; and the next check, a tap on send's or a return's, asks for it
+     * at once. On a new install it was asked a minute later at the earliest (2026-12-24).
+     */
+    @Test fun aDirectoryThatDoesntAnswerIsAskedAgainByTheNextCheck() = runTest {
+        for (by in listOf("a tap on send", "a return to the app")) {
+            ai.teemoon.providers.EndpointDirectory.resetPersisted()
+            var answers = false; var asked = 0
+            val directory = ai.teemoon.providers.EndpointDirectory(fetch = { asked++; if (!answers) null else 200 to """{"endpoints":[{"domain":"glm-5-1.completions.near.ai","models":["zai-org/GLM-5.1-FP8"]}]}""".toByteArray() })
+            val s = session(backgroundScope, Store(nearProvider()), ConfidentialSession.Services(directBase = { directory.directBase(it) }, reloadDirectory = { directory.reload() },
+                directoryUnreached = { directory.unreached }, askDirectoryNow = { directory.reload(now = true) }, tierDeadlineMs = null,
+                fetchRecord = { _, _, _, _, _ -> AttestationRecord.preview.copy(providerID = "p-near", model = "zai-org/GLM-5.1-FP8") }))
+            s.refreshAttestation(); runCurrent()
+            assertTrue(by, s.directoryUnreached && s.attestationFetchFailed && !s.directHostMissing)
+            assertEquals(by, CheckFailure(FailedCheck.CHECK_UNFINISHED, ConfidentialSession.NO_ADDRESS), s.checkFailure()); assertEquals(1, asked)
+            assertTrue("$by: nothing is sent", s.sendPolicy == TrustSendPolicy.BLOCK && !s.canSeal); assertEquals("$by: no evidence", BlockFraming.COULDNT_CHECK, s.blockFraming)
+            answers = true
+            if (by == "a tap on send") s.refetchFailedBeforeAsk(waitingUpToMs = 1_000) else s.refreshOnReturn()
+            runCurrent()
+            assertEquals("$by: asked at once", 2, asked); assertNotNull(by, s.attestation); assertFalse(by, s.directoryUnreached)
+            s.clearDerivedState(resetCounts = true); ai.teemoon.providers.EndpointDirectory.resetPersisted()
+        }
     }
 
     /** iOS adoptingARecordLeavesNoUnlaunchedCheck: adopt() sets the record and launches its verifiers in one step. */
@@ -472,10 +610,9 @@ class ConfidentialSessionTest {
     @Test fun aRefusalBeforeTheWireDoesNotReadAsAnUnsealedRequest() = runTest {
         val s = session(this, storeMatchingPreviewRecord())
         s.attestation = AttestationRecord.preview
-        // The old bookkeeping, for contrast: this is the poison.
         s.beginRequest(expectingE2EE = false)
         s.finishTurn(isE2EEActive = null, error = null, verification = null)
-        assertTrue("precondition: the old shape reads as a hard break", s.degradeIsHardFailure)
+        assertFalse(s.degradeIsHardFailure)
 
         s.abandonTurn(reason = "nothing was sent")
         assertNull(s.lastRequestUsedE2EE)
@@ -557,7 +694,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T5 (pm sweep 2026-11-06): "no confidential endpoint" is one refresh's answer, not the session's. It was cleared
+     * T5 (review sweep 2026-11-06): "no confidential endpoint" is one refresh's answer, not the session's. It was cleared
      * only on a switch, so a later refresh of the same model that FAILED (here the directory lookup throws) still read
      * NONE — "ordinary model, nothing to verify" — where DEGRADED was meant.
      */
@@ -574,7 +711,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * pm sweep 2026-11-06 (Android-only): a verifier that throws must answer. With no catch the job ended with no
+     * review sweep 2026-11-06 (Android-only): a verifier that throws must answer. With no catch the job ended with no
      * verdict, so the check read pending forever (sends refused as "still running") — or the throw reached the scope.
      * DCAP answers Failed (fail-closed, as an unreachable collateral already does); NRAS and TLS answer Inconclusive.
      */
@@ -602,7 +739,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.2.1): DCAPService.verify never throws, each quote that
+     * 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.0): DCAPService.verify never throws, each quote that
      * can't be checked is unchecked): a verifier that throws leaves every listed quote unchecked at once, so the listed state reads
      * "couldn't finish" and not "checking" until the verdict deadline.
      */
@@ -641,7 +778,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.2.1) e2eeDegradedReason): a stale record whose refetch failed is
+     * 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.0) e2eeDegradedReason): a stale record whose refetch failed is
      * named right after the missing-attestation guard, before every other cause, so a key fault beside it still reads "couldn't reach the attestation
      * server." (iOS recordIsStaleAndUnrefreshable). The confirmation key's reason half is that text; attestationState and sendPolicy do not move.
      */
@@ -666,7 +803,7 @@ class ConfidentialSessionTest {
         s.gpuAttestation = NrasVerification.Verified; s.tlsAttestation = TlsAttestation.NotPerformed; assertEquals(before + 3, s.changes.value)
         s.beginRequest(expectingE2EE = true); assertTrue(s.changes.value >= before + 4)
         s.finishTurn(isE2EEActive = true, error = null, verification = ResponseVerification.Verified("0xabc")); assertTrue(s.changes.value >= before + 6)
-        // pm sweep 2026-11-06: a failed fetch is a mutation too — the chip moves to DEGRADED on it, and with no bump
+        // review sweep 2026-11-06: a failed fetch is a mutation too — the chip moves to DEGRADED on it, and with no bump
         // the screen kept the last state until something else changed.
         val atFail = s.changes.value
         s.attestationFetchFailed = true; assertEquals(atFail + 1, s.changes.value)
@@ -786,7 +923,9 @@ class ConfidentialSessionTest {
         assertEquals(AttestationState.DEGRADED, s.attestationState)   // fail-closed
         assertTrue(s.degradeIsHardFailure)                            // RED, not advisory
         assertTrue(s.requiresE2EEConfirmation)                        // send actually gated
-        assertTrue(s.e2eeDegradedReason!!.contains("recipe"))
+        // no read scope here, so no hardware confirms the log whose pin the recipe missed: the unconfirmed line (1.2.2,, as iOS
+        // 901bed6; it was "the running recipe doesn't match the action log, …"). Against a bound log it is NearTrustScope.RECIPE_UNVERIFIED.
+        assertEquals(TrustScopeText.UnboundRunning.REASON, s.e2eeDegradedReason)
 
         s.modelLayerVerification = ModelLayerVerification.FETCH_FAILED
         assertFalse(s.modelComposeIntegrityFailed)
@@ -795,15 +934,42 @@ class ConfidentialSessionTest {
     }
 
     /**
+     * protects: a shared machine's file is cut to the requested model, and the other models' proxies in it then name engines that are gone. The list of who sees messages
+     * stays whole there, and is open for the same text when nothing was cut.
+     */
+    @Test fun aFileCutToTheModelKeepsItsWholeList() = runTest {
+        val at = "@sha256:" + "a".repeat(64)
+        fun proxy(name: String, to: String) = "  $name:\n    image: nearaidev/vllm-proxy-rs$at\n    environment: [OHTTP_ENABLED=true, 'VLLM_BASE_URL=http://$to:8000']\n"
+        val record = AttestationRecord.preview.copy(model = "z-ai/glm-5.3-flash", modelComposePath = "prod/x.yaml", modelComposeCommit = "c".repeat(40), modelFileHash = "a".repeat(64))
+        val file = "services:\n" + proxy("proxy-glm", "glm") + proxy("proxy-whisper", "whisper") + "  glm:\n    image: nearaidev/sglang$at\n    command: sglang serve --model-path x/y --served-model-name z-ai/glm-5.3-flash\n" +
+            "  whisper:\n    image: nearaidev/vllm$at\n    command: vllm serve openai/whisper-large-v3 --served-model-name openai/whisper-large-v3\n"
+        suspend fun exposure(text: String): PlaintextExposure {
+            val s = session(this, storeMatchingPreviewRecord(), ConfidentialSession.Services(skipLiveAttestation = true, fetchModelLayerManifest = { _, _, _ -> ModelLayerFetch.Verified(text) }, verifyManifests = { oneImageVerified }))
+            s.attestation = record; s.verifyImageProvenance(record); advanceUntilIdle()
+            return EnclaveGrouping(record, null, s.modelLayerManifest, null, modelLayerIsCut = s.modelLayerIsCut).exposure
+        }
+        val cut = PlaintextExposure.scoped(file, record.model)
+        assertEquals("precondition", listOf("proxy-glm", "proxy-whisper", "glm"), DeployLog.serviceNames(cut))
+        assertTrue(exposure(file).isWhole)
+        assertFalse("near.ai's own file with an address of nobody", exposure(cut).isWhole)
+    }
+
+    /**
      * Audit LOW (iOS audit, relayed by release 2026-12-09): a recipe mismatch survives an attestation refresh of the SAME enclave identity.
      * Each refresh's provenance pass reset the verdict to null and, provenance never gating, the next sealed send went out while the
-     * recipe was fetched again; a re-fetch that then failed transiently left it green. Evidence is only replaced by a new identity.
+     * recipe was fetched again; a re-fetch that then failed transiently left it green.
+     *
+     * Rewritten for round 3 (kit sendgate 0.9.10 `known: recipe`; 2026-12-16): it was aRecipeMismatchSurvivesARefreshOfTheSameIdentity
+     * and ended "a new identity (another recipe) is judged afresh", which is the hole round 3 closes — a refreshed record naming another
+     * recipe dropped the block while its own fetch failed. Now nothing but a comparison that matches ends it.
+     * protects: one unbound-log rule on both platforms (the )
      */
-    @Test fun aRecipeMismatchSurvivesARefreshOfTheSameIdentity() = runTest {
+    @Test fun aRecipeMismatchSurvivesARefreshUntilAFreshComparisonMatches() = runTest {
         var calls = 0
         val second = CompletableDeferred<ModelLayerFetch>()
         val s = session(this, storeMatchingPreviewRecord(), ConfidentialSession.Services(skipLiveAttestation = true,
-            fetchModelLayerManifest = { _, _, sha -> if (++calls == 1) ModelLayerFetch.HashMismatch(sha, "0".repeat(64)) else second.await() },
+            fetchModelLayerManifest = { _, _, sha -> when (++calls) { 1 -> ModelLayerFetch.HashMismatch(sha, "0".repeat(64)); 2, 3 -> second.await()
+                else -> ModelLayerFetch.Verified("services:\n  proxy:\n    image: nearaidev/vllm-proxy\n") } },
             verifyManifests = { oneImageVerified }))
         val record = AttestationRecord.preview.copy(modelComposePath = "prod/x.yaml", modelComposeCommit = "c".repeat(40), modelFileHash = "a".repeat(64))
         s.attestation = record
@@ -820,11 +986,21 @@ class ConfidentialSessionTest {
         advanceUntilIdle()
         assertTrue("a transient re-fetch never clears it", s.modelComposeIntegrityFailed)
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
-        // a new identity (another recipe) is judged afresh
+        // a refreshed record that names another recipe, whose fetch fails too: the mismatch is still known for this provider and model
         val other = record.copy(modelFileHash = "b".repeat(64))
         s.attestation = other
         s.verifyImageProvenance(other)
         advanceUntilIdle()
+        assertTrue("another recipe's failed fetch never clears it", s.modelComposeIntegrityFailed)
+        assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+        // only a comparison that matches ends it
+        s.verifyImageProvenance(other)
+        advanceUntilIdle()
+        assertEquals(4, calls)
+        assertFalse("a recipe that hashes to its pin ends the block", s.modelComposeIntegrityFailed)
+        // and a provider or model switch drops it
+        s.modelLayerVerification = ModelLayerVerification.HASH_MISMATCH
+        s.clearDerivedState(resetCounts = true)
         assertFalse(s.modelComposeIntegrityFailed)
     }
 
@@ -886,7 +1062,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T1 (pm sweep 2026-11-06): a hard-block-capable verdict that has not answered is not a pass. With a sealed record
+     * T1 (review sweep 2026-11-06): a hard-block-capable verdict that has not answered is not a pass. With a sealed record
      * and DCAP, NRAS or TLS still in flight, the chip is VERIFYING, not OK — OK said "end-to-end encrypted" and
      * "confirmed by Intel and NVIDIA" before either had answered. The send gate is unchanged: prepareTurn settles.
      */
@@ -907,7 +1083,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T2 (pm sweep 2026-11-06; iOS provenanceKey, with its T2 commit): an inconclusive re-check keeps the last verdict
+     * T2 (review sweep 2026-11-06; iOS provenanceKey, with its T2 commit): an inconclusive re-check keeps the last verdict
      * only for the same record. A re-verify that lands on another node must not show the old node's digests.
      */
     @Test fun anInconclusiveRecheckOnAnotherNodeKeepsNothing() = runTest {
@@ -940,7 +1116,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T2 (pm 2026-11-06): a pass over zero images vouches for nothing. ProvenanceService never returns one (no near.ai
+     * T2 (2026-11-06): a pass over zero images vouches for nothing. ProvenanceService never returns one (no near.ai
      * image is Incomplete, fail-closed), but whatever reaches the session reads it the same way, never as a pass.
      */
     @Test fun aPassOverNoImagesIsNotAPass() = runTest {
@@ -999,7 +1175,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * pm's ruling on the NVIDIA/TLS split (2026-11-06, honesty, no new words): a check that stopped on teemoon's own
+     * the review's ruling on the NVIDIA/TLS split (2026-11-06, honesty, no new words): a check that stopped on teemoon's own
      * fault never names an outage as the reason — the hero says the approved fault line, as the row does. An outage
      * keeps its own words.
      */
@@ -1009,7 +1185,7 @@ class ConfidentialSessionTest {
         s.gpuAttestation = NrasVerification.Inconclusive(NrasVerification.TEEMOON_FAULT)
         assertEquals(ConfidentialSession.VERIFIER_ERROR, s.e2eeDegradedReason)
         s.gpuAttestation = NrasVerification.Inconclusive("NVIDIA attestation service unreachable")
-        assertEquals("nvidia gpu attestation couldn't be completed (service unreachable).", s.e2eeDegradedReason)
+        assertEquals("teemoon couldn't finish NVIDIA's GPU check.", s.e2eeDegradedReason)
         s.gpuAttestation = NrasVerification.Verified
         s.tlsAttestation = TlsAttestation.Inconclusive(NrasVerification.TEEMOON_FAULT)
         assertEquals(ConfidentialSession.VERIFIER_ERROR, s.e2eeDegradedReason)
@@ -1063,7 +1239,7 @@ class ConfidentialSessionTest {
             val settled = ArrayList<Pair<String, String>>(); s.onRecordSettled = { k, o -> settled += k to o }
             val mark = s.sentBeforeConfirmedMark(sealed = true)!!
             val before = s.e2eeMessageCount
-            s.recordRequestOutcome(isE2EEActive = true, error = null)
+            s.recordRequestOutcome(isE2EEActive = true, error = null, sentOn = mark.removePrefix("pending|"))
             assertEquals("held while pending", before, s.e2eeMessageCount)
             tls.complete(verdict); advanceUntilIdle()
             assertEquals(listOf(mark.removePrefix("pending|") to want), settled)
@@ -1175,6 +1351,24 @@ class ConfidentialSessionTest {
         assertEquals(1, s.verifiedResponseCount)
         assertEquals(1, s.gatewayTrustResponseCount)
         assertEquals(1, s.mismatchedResponseCount)
+    }
+
+    /**
+     * protects: "replies are signed by …" is about the open chat's own replies (2026-12-27): green only when each of this session's has a verified signature. A new chat is grey, and so
+     * is one with a signature that never came or came to nothing; another chat's reply, and another model's, say nothing of it. The verdict beside it does not move.
+     */
+    @Test fun theSignedStepIsTheOpenChatsOwn() = runTest {
+        val store = storeMatchingPreviewRecord(); val s = session(this, store); val here = store.active!!; s.attestation = AttestationRecord.preview
+        val ok = ResponseVerification.Verified("0xA"); val policy = s.sendPolicy
+        fun state(chat: String?) = s.replySignatures(chat)
+        s.signatureAnswered(ok, "a1", here, "one"); assertNull("not in the chat yet", state("one"))
+        s.replyEnded("a1", here, "one", setOf("q1", "a1")); assertEquals(StepState.DONE, state("one")); assertNull(state("two")); assertNull(state(null))
+        s.replyEnded("a2", here, "one", setOf("q1", "a1", "q2", "a2")); assertEquals("not fetched yet", StepState.PENDING, state("one"))
+        s.signatureAnswered(ResponseVerification.Unverified(ResponseVerification.UnverifiedReason.SignatureUnavailable), "a2", here, "one"); assertEquals(StepState.PENDING, state("one"))
+        s.signatureAnswered(ResponseVerification.Unverified(ResponseVerification.UnverifiedReason.GatewayTrustOnly("0xB")), "a2", here, "one"); assertEquals(StepState.PENDING, state("one"))
+        s.signatureAnswered(ok, "a3", here, "one"); s.replyEnded("a3", here, "one", setOf("q1", "a1", "q2", "a3")); assertEquals("the unsigned one was asked again", StepState.DONE, state("one"))
+        s.replyEnded("b1", here.copy(model = "another"), "one", setOf("a1", "a3", "b1")); assertEquals("another model's", StepState.DONE, state("one"))
+        assertEquals(policy, s.sendPolicy); assertEquals(0, s.verifiedResponseCount)
     }
 
     // MARK: Send-policy choke-point (E2EESecurityExploitTests)
@@ -1348,7 +1542,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T4 (pm sweep 2026-11-06): the TLS check asked the directory a second time. A lookup that answered for the fetch
+     * T4 (review sweep 2026-11-06): the TLS check asked the directory a second time. A lookup that answered for the fetch
      * and not for the check wrote NotPerformed ("no direct host — not applicable"): the TLS section vanished and the
      * chip went green with the connection never checked. The check now probes the host the record was fetched from.
      */
@@ -1391,7 +1585,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T3 (pm sweep 2026-11-06): a turn's outcome belongs to the place it was sent to. Switching mid-stream from A to B
+     * T3 (review sweep 2026-11-06): a turn's outcome belongs to the place it was sent to. Switching mid-stream from A to B
      * gave B "E2EE used", its counts and its verified responses — evidence B never earned.
      */
     @Test fun aTurnFinishingAfterASwitchCreditsNothingToTheNewProvider() = runTest {
@@ -1553,7 +1747,7 @@ class ConfidentialSessionTest {
         ProvenanceService.default = ProvenanceService(http = { url, _ ->
             val path = java.net.URI(url).path; asked += path
             if (status == 200) ProvenanceResponse(if (path in bodies) 200 else 404, emptyMap(), bodies[path] ?: ByteArray(0)) else ProvenanceResponse(status, emptyMap(), ByteArray(0))
-        }, cache = InMemoryProvenanceCacheStore(), upgradeAttempted = HashSet(), sleepMs = {}, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        }, cache = InMemoryProvenanceCacheStore(), io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         // The listed scopes come from a real record: one live list entry per log, each entry's manager log replaced by it (no test seam in the gate).
         val c = LiveCandidates.load()
         require(logs.size <= c.list.size) { "the live list has ${c.list.size} entries" }
@@ -1617,8 +1811,7 @@ class ConfidentialSessionTest {
         val nonce = trustFixture("expected.json").getValue("request_nonce_sent").jsonPrimitive.content
         val github = CompletableDeferred<Unit>()
         val asked = java.util.concurrent.atomic.AtomicInteger()
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); asked.incrementAndGet(); ProvenanceResponse(200, emptyMap(), "x".toByteArray()) },
-            upgradeAttempted = HashSet(), sleepMs = {}, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); asked.incrementAndGet(); ProvenanceResponse(200, emptyMap(), "x".toByteArray()) }, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         val record = AttestationRecord.preview.copy(gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = report.getValue("intel_quote").jsonPrimitive.content)
         val manager = RecordDcapVerification(manager = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         // the publish window's clock held still: only the stages' ends publish
@@ -1652,7 +1845,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * On the app's wiring ([ConfidentialSession.Services.offMainWork] = [VerifyWork.dispatcher]), a refresh from the main thread
+     * On the app's wiring ([ConfidentialSession.Services.offMainWork] = [kotlinx.coroutines.Dispatchers.Default]), a refresh from the main thread
      * derives the trust scopes and runs the model layer's scoping and parse on VerifyWork's worker, and the reads on the main
      * thread after it derive nothing. The fakes record the thread they run on.
      */
@@ -1663,7 +1856,7 @@ class ConfidentialSessionTest {
         val mainDispatcher = main.asCoroutineDispatcher()
         val seen = java.util.concurrent.CopyOnWriteArrayList<String>()
         fun mark(what: String) { seen += "$what@${Thread.currentThread().name}" }
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> ProvenanceResponse(200, emptyMap(), "x".toByteArray()) }, upgradeAttempted = HashSet(), sleepMs = {})
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> ProvenanceResponse(200, emptyMap(), "x".toByteArray()) })
         val record = AttestationRecord.preview.copy(gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = report.getValue("intel_quote").jsonPrimitive.content,
             modelComposePath = "prod/glm.yaml", modelComposeCommit = "c".repeat(40))
         val manager = RecordDcapVerification(manager = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
@@ -1672,7 +1865,7 @@ class ConfidentialSessionTest {
             fetchModelLayerManifest = { _, _, _ -> ModelLayerFetch.Verified("services:\n  vllm:\n    image: vllm/vllm-openai@sha256:" + "a".repeat(64) + "\n") },
             verifyManifests = { oneImageVerified },
             scopeManifest = { inner, _ -> mark("scopeManifest"); inner }, parseArtifact = { _, _ -> mark("parseArtifact"); null },
-            tierDeadlineMs = null, offMainWork = VerifyWork.dispatcher)
+            tierDeadlineMs = null, offMainWork = kotlinx.coroutines.Dispatchers.Default)
         val sessionScope = CoroutineScope(mainDispatcher + kotlinx.coroutines.SupervisorJob())
         try {
             kotlinx.coroutines.runBlocking(mainDispatcher) {

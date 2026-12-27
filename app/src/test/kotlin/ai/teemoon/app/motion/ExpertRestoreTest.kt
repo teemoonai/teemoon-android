@@ -1,7 +1,7 @@
-// The 1.1.2 re-cut restores the expert rung 1.1.1 shipped (the maintainer 2026-11-28 in pm: "Also i didnt want attesrstion expert to
-// chabge"; private notes). Red first on line/112 (2A): near.ai's checks, who can read your message,
+// The 1.1.2 re-cut restores the expert rung 1.1.1 shipped (the maintainer 2026-11-28 in review: "Also i didnt want attesrstion expert to
+// chabge"; the planning notes). Red first on line/112 (2A): near.ai's checks, who can read your message,
 // details collapsed, a copy-script button. Kept from 1.1.2, by decision: (a) the incidents card (the maintainer "Yes to all three",
-// 2026-11-25, private notes; "trust card + expert row stay", 2026-11-27, incident-exposure-filter.md:43).
+// 2026-11-25, the planning notes; "trust card + expert row stay", 2026-11-27, incident-exposure-filter.md:43).
 // Robolectric (the motion package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 
@@ -56,7 +56,7 @@ class ExpertRestoreTest {
     @Test fun theSectionsReadIn111sOrder() {
         val s = f.snapshot(incidents = false)
         expert(s)
-        val order = listOf("how your words reach ${s.modelName}, sealed to its enclave key", "known code", "genuine hardware",
+        val order = listOf("how your message reaches ${s.modelName}", "known code", "genuine hardware",
             "model node's tls key", "disclosed limits", "what you still trust", "re-check the live service yourself")
         val tops = order.map(::top)
         assertEquals("1.1.1's order: $order", tops.sorted(), tops)
@@ -84,7 +84,7 @@ class ExpertRestoreTest {
         rule.onNodeWithTag("expert.incidents").performScrollTo()
         rule.onNodeWithText(IncidentNoticeCopy.title(s.incidents.single())).performScrollTo()
         val card = rule.onNodeWithTag("expert.incidents").fetchSemanticsNode().positionInRoot.y
-        assertTrue("after the chain", card > top("how your words reach ${s.modelName}, sealed to its enclave key"))
+        assertTrue("after the chain", card > top("how your message reaches ${s.modelName}"))
         assertTrue("before known code", card < top("known code"))
         rule.onNodeWithTag("incident.showExposed").performScrollTo().performClick()
         assertEquals(1, shown)

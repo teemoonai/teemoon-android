@@ -154,7 +154,7 @@ class ChatMigrationTest {
     }
 
     /**
-     * Installing an older build over a newer store (pm, for what the maintainer was told 2026-11-06): it must stop, never wipe.
+     * Installing an older build over a newer store (review, for what the maintainer was told 2026-11-06): it must stop, never wipe.
      * The real builder opens a store whose file is one version NEWER than the code — the same path an older build
      * takes on a v4 file — and Room, with no destructive (downgrade) fallback, throws for the missing migration. The
      * rows are still on disk afterwards. A second @Database class at version 2 would need Room's processor in this

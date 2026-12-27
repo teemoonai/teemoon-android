@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.2.1; 1.1.1 audit A4 read: eachQuoteOfARecordGoesToIntelOnce). iOS verified every listed quote twice
+// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.3.0; 1.1.1 audit A4 read: eachQuoteOfARecordGoesToIntelOnce). iOS verified every listed quote twice
 //        (DCAPService.verify into RecordDCAPVerification.listed, then again as the trust scope's node DCAP) and fixed it with DCAPService.forOneRecord()'s
 //        memo. Android's listed scopes are derived from the one verification (ListedNearScopeTest), so that double pass never existed; what can still
 //        repeat is a quote two of the record's legs carry (the read enclave is itself one of the listed), and DcapService.verify now answers it once.
@@ -15,13 +15,15 @@ import org.junit.Test
 import java.util.Collections
 
 class DcapOnePassTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     private fun hex(q: String) = q.removePrefix("0x").hexToBytes()
 
     private fun counted(record: AttestationRecord): Pair<RecordDcapVerification, List<ByteArray>> {
         val seen = Collections.synchronizedList(mutableListOf<ByteArray>())
-        val collateral = CollateralProvider { quote -> seen.add(quote); throw java.io.IOException("timed out") }
         var result: RecordDcapVerification? = null
-        runTest { result = DcapService(collateral, DcapQvlEngine { _, _, _ -> throw AssertionError("no collateral, no engine") }).verify(record) }
+        runTest { result = DcapService(intelDown(seen)).verify(record) }
         return result!! to seen.toList()
     }
 

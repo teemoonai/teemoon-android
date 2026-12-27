@@ -1,4 +1,4 @@
-// The glyph or label drawn on a tint fill, and the first run's download pill (design-system draft, pm 2026-11-29: bugs a and
+// The glyph or label drawn on a tint fill, and the first run's download pill (design-system draft, 2026-11-29: bugs a and
 // b of the Android inventory). Dark monochrome is #FFFFFF, dark yellow #FFD60A and dark mint #63E6E2: the send's arrow, the
 // "choose where" chip's label, a filled capsule's label and a toggle's thumb were hard-coded white on them.
 package ai.teemoon.app
@@ -17,7 +17,7 @@ class TintFillContrastTest {
 
     /**
      * Labels on the fill ("choose where", the first-run pill) at 4.5:1, and the arrow, glyphs and thumb held to it too, for
-     * all 13 tints in dark (1.2.0, pm 2026-11-29: black wherever white is under 4.5; dark orange's white was 2.61).
+     * all 13 tints in dark (1.2.0, 2026-11-29: black wherever white is under 4.5; dark orange's white was 2.61).
      */
     @Test fun theInkOnEveryDarkTintReadsAtAA() {
         val failing = AppTintColor.entries.map { t ->
@@ -40,7 +40,7 @@ class TintFillContrastTest {
     }
 
     /**
-     * The first run's "download · 2.4 gb" pill is the primary pill (pm 2026-11-29): the tint under the on-tint ink, the same
+     * The first run's "download · 2.4 gb" pill is the primary pill (2026-11-29): the tint under the on-tint ink, the same
      * pair as the "choose where" chip; every tint holds it at AA in both modes since onTint's 4.5:1 rule (1.2.0).
      */
     @Test fun theFirstRunPillIsTheTintUnderItsInkAndReadsAtAAInBothModes() {

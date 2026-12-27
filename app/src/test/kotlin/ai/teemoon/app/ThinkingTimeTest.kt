@@ -1,4 +1,4 @@
-// One clock for "thinking… Ns" and "thought for Ns" (the maintainer 2026-10-25, via pm: "Both"). The disclosure read
+// One clock for "thinking… Ns" and "thought for Ns" (the maintainer 2026-10-25, via review: "Both"). The disclosure read
 // Message.generatingTime, which is null until the turn ends — "thinking... 0s" while the activity chip beside it
 // counted 1s, 2s — then "thought for 0s" when the answer began, and "thought for 5s" (the WHOLE turn, answer included)
 // at the hand-off. Now the thinking time is stamped when the answer begins: turn start → `</think>`, the same start
@@ -47,11 +47,11 @@ class ThinkingTimeTest {
         override suspend fun deleteThread(id: String) { threads.removeAll { it.id == id } }
         override suspend fun deleteAllThreads() { threads.clear() }
         override suspend fun deleteAllMessages() { messages.clear() }
-        override suspend fun deleteMessagesSince(threadId: String, sinceMs: Long) { messages.removeAll { it.threadId == threadId && it.timestamp >= sinceMs } }
         override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids } }
         override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
         override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
         override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
+        override suspend fun setSentMark(id: String, mark: String?) { messages.replaceAll { if (it.id == id) it.copy(sentBeforeConfirmed = mark) else it } }
         override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
         override fun observeFirstUserTexts() = flowOf(emptyList<ai.teemoon.chat.ThreadFirstUser>())
         override suspend fun threadIdsWithContent(needle: String) = emptyList<String>()
@@ -61,6 +61,8 @@ class ThinkingTimeTest {
         override suspend fun startThread(thread: ThreadEntity, first: MessageEntity) {}
         override suspend fun setTitleIfNone(id: String, title: String) {}
         override suspend fun thread(id: String): ai.teemoon.chat.ThreadEntity? = null
+        override suspend fun bumpThreadActivity(id: String, at: Long) { threads.replaceAll { if (it.id == id) it.copy(timestamp = maxOf(it.timestamp, at)) else it } }
+        override suspend fun backfillThreadActivity() {}
         override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int = 0
         override suspend fun rename(id: String, title: String?): Int = 0
         override suspend fun insertAttachments(attachments: List<ai.teemoon.chat.AttachmentEntity>) {}
@@ -111,6 +113,39 @@ class ThinkingTimeTest {
         vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> plain })
         vm!!.send("hello"); advanceUntilIdle()
         assertEquals(4_000L, vm!!.state.value.messages.last().generatingTimeMs)
+    }
+
+    /** lows: the wall clock steps back mid-turn — the saved time is 0, never negative (the row and the store). */
+    @Test fun aClockThatStepsBackMidTurnSavesNoNegativeTime() = runTest(dispatcher) {
+        val back = object : GenerationTransport {
+            override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
+                onPartial("Hi"); clock -= 60_000; onPartial("Hi there."); return TurnResult(content = "Hi there.")
+            }
+        }
+        val dao = InMemoryChatDao()
+        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> back })
+        vm!!.send("hello"); advanceUntilIdle()
+        assertEquals("the settled row", 0L, vm!!.state.value.messages.last().generatingTimeMs)
+        assertEquals("the store", 0L, dao.messages("t").last { it.role == "assistant" }.generatingTimeMs)
+    }
+
+    /** The same at `</think>`: a step back while thinking stamps 0 s of thinking, not a negative figure. */
+    @Test fun aClockThatStepsBackWhileThinkingStampsNoNegativeThought() = runTest(dispatcher) {
+        val back = object : GenerationTransport {
+            override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
+                onPartial("<think>weigh it"); clock -= 5_000
+                onPartial("<think>weigh it</think> Same."); seen += vm!!.state.value.messages.last().generatingTimeMs
+                return TurnResult(content = "<think>weigh it</think> Same.")
+            }
+        }
+        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> back })
+        vm!!.send("which is heavier?"); advanceUntilIdle()
+        assertEquals(0L, seen.single())
+        assertEquals(0L, vm!!.state.value.messages.last().generatingTimeMs)
+    }
+
+    @Test fun elapsedIsNeverNegative() {
+        assertEquals(0L, elapsedSince(10_000, 4_000)); assertEquals(0L, elapsedSince(5, 5)); assertEquals(6_000L, elapsedSince(4_000, 10_000))
     }
 
     @Test fun theHeaderSaysWhatTheChipSaysWhileThinking() {

@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAICatalogParseTests.swift (iOS v1.2.1)
+// ports: teemoonTests/NearAICatalogParseTests.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest
@@ -155,24 +155,22 @@ class NearAICatalogParseTest {
         assertEquals("https://glm-5-2-moved.completions.near.ai/v1", viaDefault.first { it.id == "z-ai/glm-5.2" }.directBaseURL)
     }
 
-    /** fetchLive records `owned_by` tiers, fails open on a bad reply, and sends a bearer only when it has one. */
+    /** fetchLive records `owned_by` tiers, fails open on a bad reply, and has no key to send. */
     @Test fun fetchLiveRecordsTiersAndFailsOpen() = runTest {
-        val seen = ArrayList<Pair<String, String?>>()
-        val models = NearAIModelCatalog.fetchLive(apiKey = "", fetch = { url, bearer ->
-            seen.add(url to bearer); NearAIModelCatalog.HttpReply(200, sampleJSON)
+        val seen = ArrayList<String>()
+        val models = NearAIModelCatalog.fetchLive(fetch = { url ->
+            seen.add(url); NearAIModelCatalog.HttpReply(200, sampleJSON)
         })
-        assertEquals(listOf(ProviderKeyValidator.NEAR_AI_MODELS_URL to null), seen)
+        assertEquals(listOf(ProviderKeyValidator.NEAR_AI_MODELS_URL), seen)
         assertEquals(2, models?.size)
         // The live `owned_by` is now authoritative for the open-weight row…
         assertEquals(NearAIModelCatalog.Confidentiality.TEE_OWN, NearAIModelCatalog.confidentiality("z-ai/glm-5.2"))
 
         val warnings = ArrayList<String>()
-        assertNull(NearAIModelCatalog.fetchLive(apiKey = "k", fetch = { _, bearer ->
-            assertEquals("k", bearer); NearAIModelCatalog.HttpReply(503, "")
-        }, warn = { warnings.add(it) }))
-        assertNull(NearAIModelCatalog.fetchLive(fetch = { _, _ -> NearAIModelCatalog.HttpReply(200, "not json") }, warn = { warnings.add(it) }))
-        assertNull(NearAIModelCatalog.fetchLive(fetch = { _, _ -> NearAIModelCatalog.HttpReply(200, """{"data":[]}""") }, warn = { warnings.add(it) }))
-        assertNull(NearAIModelCatalog.fetchLive(fetch = { _, _ -> null }, warn = { warnings.add(it) }))
+        assertNull(NearAIModelCatalog.fetchLive(fetch = { NearAIModelCatalog.HttpReply(503, "") }, warn = { warnings.add(it) }))
+        assertNull(NearAIModelCatalog.fetchLive(fetch = { NearAIModelCatalog.HttpReply(200, "not json") }, warn = { warnings.add(it) }))
+        assertNull(NearAIModelCatalog.fetchLive(fetch = { NearAIModelCatalog.HttpReply(200, """{"data":[]}""") }, warn = { warnings.add(it) }))
+        assertNull(NearAIModelCatalog.fetchLive(fetch = { null }, warn = { warnings.add(it) }))
         assertEquals(4, warnings.size)
     }
 }

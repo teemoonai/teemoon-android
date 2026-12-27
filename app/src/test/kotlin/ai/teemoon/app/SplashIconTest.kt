@@ -1,4 +1,4 @@
-// The maintainer 2026-12-03 (via pm): "on android, when i open teemoon dev from closed, the logo shows up with a black border".
+// The maintainer 2026-12-03 (via review): "on android, when i open teemoon dev from closed, the logo shows up with a black border".
 // The Android 12+ splash drew @mipmap/ic_launcher, the adaptive icon (the moon on a #000000 background layer), masked
 // to a circle. Through 1.1.1 the splash ground was black, so the disc was invisible; 1.2.0's light ground (#F5F4F2,
 // 1a3328d0) shows it as a black ring around the moon. The splash draws the moon alone (the launcher foreground, no
@@ -34,7 +34,7 @@ class SplashIconTest {
     }
 
     @Test fun theSplashDrawsTheMoonAloneOnItsOwnGround() {
-        val themes = listOf("values-v31/themes.xml", "values-night-v31/themes.xml").map { File(res, it) }
+        val themes = listOf("values/themes.xml", "values-night/themes.xml").map { File(res, it) }
         var splashes = 0
         for (f in themes) for (style in items(f)) {
             val icon = style["android:windowSplashScreenAnimatedIcon"] ?: continue
@@ -44,7 +44,7 @@ class SplashIconTest {
             assertEquals("$where: the icon's background is the splash ground",
                 style["android:windowSplashScreenBackground"], style["android:windowSplashScreenIconBackgroundColor"])
         }
-        assertEquals("every splash style checked (4 in values-v31, 1 in values-night-v31)", 5, splashes)
+        assertEquals("every splash style checked (4 in values, 1 in values-night)", 5, splashes)
     }
 
     @Test fun theSplashIconIsTheLaunchersMoonWithATransparentGround() {

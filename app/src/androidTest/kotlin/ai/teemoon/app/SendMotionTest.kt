@@ -1,4 +1,4 @@
-// A photo send is one motion (the maintainer 2026-11-12, becd1277; pm 2026-11-13: iOS failed this on a new chat's first
+// A photo send is one motion (the maintainer 2026-11-12, becd1277; 2026-11-13: iOS failed this on a new chat's first
 // send), the iOS way (the maintainer 2026-11-13): the strip goes on the send frame, only the panel's height animates. In real time on a device with its real keyboard (the AVD's animation scales at 1): after the send tap there is
 // one composer in every frame, its height never grows while the strip folds and the keyboard goes down, and no photo is
 // left. In a new chat (its first send) and in a chat that already has a turn.

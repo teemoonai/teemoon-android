@@ -1,5 +1,5 @@
-// ports: teemoonTests/ChatFilterBarTests.swift (iOS v1.2.1; theQualifierEndsWithWhatHappened, anEmptyActiveFilterIsAResult; iOS merge 4631e8f7)
-// android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in pm): iOS ports these with ChatFilterBar.kt.
+// ports: teemoonTests/ChatFilterBarTests.swift (iOS v1.3.0; theQualifierEndsWithWhatHappened, anEmptyActiveFilterIsAResult; iOS merge 4631e8f7)
+// android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in review): iOS ports these with ChatFilterBar.kt.
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatFilter
@@ -62,7 +62,7 @@ class ChatFilterBarTest {
         assertFalse("nothing to delete", bar.deleteOffered)
     }
 
-    /** The qualifier ends with the divider's "what happened" to the incident page, with matches or none (iOS, pm 2026-12-06). */
+    /** The qualifier ends with the divider's "what happened" to the incident page, with matches or none (iOS, 2026-12-06). */
     @Test fun theQualifierEndsWithWhatHappened() {
         val none = ExposureFilter.state(ExposureFilter.incidents(f.audit()), emptyMap(), nearaiUser = true, nowMs = f.NOW.toEpochMilli())
         for (state in listOf(marked, none)) {

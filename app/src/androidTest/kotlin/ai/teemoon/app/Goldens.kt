@@ -68,16 +68,16 @@ class GoldenRule : TestRule {
 
     /**
      * The device's own status bar, at least [STATUS_BAR_PX]: 68dp (179px) on the Pixel 10 Pro (136px on the teemoon AVD), where a 90px band left
-     * the notification icons in the compared rows — and in the saved images (pm, 2026-11-06).
+     * the notification icons in the compared rows — and in the saved images (2026-11-06).
      */
     private val statusBarPx by lazy {
         val res = android.content.res.Resources.getSystem()
         val id = res.getIdentifier("status_bar_height", "dimen", "android")
         // the resource alone undercounts: the teemoon AVD's says < 90px while its window inset is 136px
-        val inset = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+        val inset = runCatching {
             inst.targetContext.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.windowInsets
                 .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars()).top
-        }.getOrDefault(0) else 0
+        }.getOrDefault(0)
         maxOf(STATUS_BAR_PX, if (id != 0) res.getDimensionPixelSize(id) else 0, inset)
     }
 

@@ -1,4 +1,4 @@
-// The chat's title pill at 200% on the narrow phones (pm 2026-12-05, from iOS's SE report, 4b8c76f6): the hard block's caption,
+// The chat's title pill at 200% on the narrow phones (2026-12-05, from iOS's SE report, 4b8c76f6): the hard block's caption,
 // the longest the pill draws, at 320 and 360 dp, dark and light. The pill grows down from the bar's top and the caption is drawn
 // whole; TitlePillTopBarFitTest measures it under a status bar (Paparazzi draws none).
 package ai.teemoon.app
@@ -18,7 +18,7 @@ abstract class TitlePillLargestTextLooks(width: Int, private val light: Boolean)
         theme = paparazziTheme(light))
     @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
 
-    /** "verification failed — sending blocked": NVIDIA's genuine rejection, the red lock. */
+    /** "check failed, sending blocked": NVIDIA's genuine rejection, the red lock. */
     @Test fun titlePill_hardBlock_largestText() {
         val t = SendGateFixtures.snapshot { it.gpuAttestation = NrasVerification.Failed("nvidia rejected the gpu evidence") }
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ChatScreen(focusOnEmpty = false, vm = ChatViewModel(provider = { null }), title = "lisbon weekend plan", trust = t, hasProvider = true,

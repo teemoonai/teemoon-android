@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// chat-search-titles (the maintainer, 2026-11-06, via pm): an imported near.ai chat keeps its near.ai title, which usually
+// chat-search-titles (the maintainer, 2026-11-06, via review): an imported near.ai chat keeps its near.ai title, which usually
 // appears in none of its messages — and the list's search matched message text only, so searching the title found
 // nothing (the Pixel import run, 2026-11-06). Titles now match too, case- and diacritic-insensitive, merged with the
 // index's hits: title matches first, then the index's order.

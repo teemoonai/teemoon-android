@@ -1,6 +1,6 @@
-// The maintainer 2026-12-03 (testing the dev install 2959b997): "Character shrinks when keyboard showing". pm's rule (2026-12-03): the
+// The maintainer 2026-12-03 (testing the dev install 2959b997): "Character shrinks when keyboard showing". the review's rule (2026-12-03): the
 // character's size never changes when the keyboard opens or closes. The maintainer 2026-12-05: "the moon icon (and perhaps others) is
-// still oversized when the keyboard is showing" (the empty chat's 118/96dp with the keyboard up): pm 2026-12-05, one size
+// still oversized when the keyboard is showing" (the empty chat's 118/96dp with the keyboard up): 2026-12-05, one size
 // everywhere, so the empty chat draws the chat's size too, keyboard down and up, and nothing resizes anywhere.
 // Every shown character, on an empty and a long chat, font 1.0 and 2.0, keyboard down and up (260 and 340 dp): the drawn
 // size (dp) and the part above the composer's top edge (dp, and its share of the drawing), the table printed; with
@@ -104,7 +104,7 @@ class KeyboardSizeTest {
             fun frame(): android.graphics.Bitmap { val f = rule.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap(); val top = (surface(theme).boundsInRoot.top - 160 * d).toInt().coerceAtLeast(0)
                 return android.graphics.Bitmap.createBitmap(f, f.width / 2, top, f.width / 2, minOf(f.height - top, (260 * d).toInt())) }
             val rest = measure(); val restFrame = if (dir != null && scale == 1f) frame() else null
-            // one size everywhere (pm 2026-12-05): the empty chat's character is the long chat's, drawn size and part above the edge
+            // one size everywhere (2026-12-05): the empty chat's character is the long chat's, drawn size and part above the edge
             if (!empty) longRest[theme to scale] = rest
             else longRest[theme to scale]?.let { l -> if (kotlin.math.abs(l.size - rest.size) > 0.5f || kotlin.math.abs(l.above - rest.above) > 0.5f)
                 failures += "${theme.name} ${scale}× empty chat: drawn ${"%.1f".format(rest.size)} dp, ${"%.1f".format(rest.above)} above vs the chat's ${"%.1f".format(l.size)} dp, ${"%.1f".format(l.above)} above" }

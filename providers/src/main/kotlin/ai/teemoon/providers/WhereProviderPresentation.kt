@@ -1,7 +1,7 @@
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; adds presetCaption)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; browseModels only: the saved live list)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.2.1; offersLoader, liveModelsLoader)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; adds presetCaption)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; browseModels only: the saved live list)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; offersLoader, liveModelsLoader)
 package ai.teemoon.providers
 
 
@@ -29,7 +29,18 @@ object WhereProviderPresentation {
     fun chipLabel(forProvider: Provider, store: LiveCatalogStore): String {
         val saved = store.allModels(forProvider.endpoint)
             .firstOrNull { it.id.equals(forProvider.model, ignoreCase = true) }?.displayName
-        return modelLabel(forProvider, saved)
+        if (forProvider.localModelID != null || !saved.isNullOrBlank()) return modelLabel(forProvider, saved)
+        // No list saved yet: an autodetect save records none, nor does a key form that fetched none. A known provider's model
+        // then reads as its key form just called it ("glm 5.3 flash"), never the raw id beside it ("glm-5.3-flash"; security
+        // review, 2026-12-22). A computer's model keeps its id, which its owner typed to pull it; a fixed answer its provider's name.
+        val known = Provider.known.any { it.defaultModelRule !is ModelDefaultRule.Fixed && Provider.presetMatchKey(it.endpoint) == Provider.presetMatchKey(forProvider.endpoint) }
+        return (if (known) plainName(forProvider.model) else null) ?: modelLabel(forProvider)
+    }
+
+    /** A model's name where no list has named it: the id's last part as the model browser writes one, lowercase; null for no id. */
+    fun plainName(modelID: String): String? {
+        val id = modelID.trim().ifEmpty { return null }
+        return ModelCatalog.productName(ModelCatalog.displayName(id), vendor = ModelCatalog.vendorLabel(id)).lowercase()
     }
 
     /** A phone model keeps its own name; a blank catalogue name falls back to the id-derived label. */
@@ -74,8 +85,16 @@ object WhereProviderPresentation {
 
     fun systemImage(forProvider: Provider): String = WhereLocality.of(forProvider).systemImage
 
-    /** near.ai runs some models in enclaves and proxies others: the tag is news there, noise elsewhere. */
-    fun showsConfidentialityTags(forProvider: Provider): Boolean = forProvider.isNearAI
+    /**
+     * near.ai runs some models in enclaves and proxies others: the tag is news there, noise elsewhere.
+     * near.ai's per-model tiers, only where the route can seal: never over the Messages wire (iOS port pending (1.2.2), backlog #23).
+     * THE ONE RULE for a saved setup and for the provider editor's endpoint field alike ([AddEditProviderModel.showsInlineTiers]): the
+     * editor read the host alone and drew "end-to-end encrypted" badges for `cloud-api.near.ai/v1/messages` (1.2.2 security review).
+     */
+    fun showsConfidentialityTags(endpoint: String): Boolean =
+        Provider.isNearAIHost(Provider.parsedHost(endpoint)) && Provider.wireFormatOf(endpoint) == Provider.WireFormat.OPENAI_CHAT
+
+    fun showsConfidentialityTags(forProvider: Provider): Boolean = showsConfidentialityTags(forProvider.endpoint)
 
     /** "caption · trailing" — a missing side never leaves an orphaned separator. */
     fun metadataRun(caption: String?, trailing: String?): String? = when {
@@ -173,8 +192,8 @@ object WhereProviderPresentation {
                 "on this device"
             WhereLocality.HOME -> {
                 // THE MACHINE'S NAME, not its fully-qualified address.
-                // A tailnet FQDN is mostly suffix: ringzero.tailnet-name.ts.net
-                // → "ringzero".
+                // A tailnet FQDN is mostly suffix: box.tailnet-name.ts.net
+                // → "box".
                 val host = forProvider.let {
                     var s = it.endpoint
                     if (s.endsWith("/chat/completions")) s = s.removeSuffix("/chat/completions")

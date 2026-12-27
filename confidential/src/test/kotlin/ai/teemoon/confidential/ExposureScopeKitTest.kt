@@ -1,8 +1,8 @@
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.2.1; iOS, the 0.9.6 onPath lock fix: anUnscopedImagePageCountsOnlyWhereThePathRunsItsImage)
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.2.1; kit exposurescope 0.3.1: itsKitVersion; ambiguousCopy is final, "may apply")
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.2.1; iOS on release/1.1.2; kit exposurescope 0.1.0)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.2.1; exposure scoped_by decodes)
-//        teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.2.1; backlog #7, kit exposurescope 0.3.0; pm's input/121-ios7 full/): cases
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; iOS, the 0.9.6 onPath lock fix: anUnscopedImagePageCountsOnlyWhereThePathRunsItsImage)
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; kit exposurescope 0.3.1: itsKitVersion; ambiguousCopy is final, "may apply")
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; iOS on release/1.1.2; kit exposurescope 0.1.0)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; exposure scoped_by decodes)
+//        teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0;, kit exposurescope 0.3.0; the review's input/121-ios7 full/): cases
 //        1-8, walks 1-10 over the pack revision, quotes 1-3, ambiguousCopy, aNamedServiceWithAnUnreadableImageKeepsThePage. iOS's eachQuote goes
 //        through ModelNodeAudit.rollup: Android's rollup is the app's, so that half is app QuoteRuleRollupTest; here the quote is leaksQuote over onPath.
 //
@@ -70,7 +70,7 @@ class ExposureScopeKitTest {
     /** walkRule: from host over compose, every running service on [on] (the `running` list, else every service in the file). */
     private fun walk(v: JsonObject, on: DeployLog.Source = walkSource): ChatPath.Result {
         val compose = str(v, "compose")
-        val names = v["running"]?.jsonArray?.map { it.jsonPrimitive.content } ?: ChatPath.Compose(compose).services.keys.sorted()
+        val names = v["running"]?.jsonArray?.map { it.jsonPrimitive.content } ?: ComposeFile.parse(compose).services.map { it.name }.sorted()
         val running = names.map { RunningService(it, on.file, on.fileSha256, on.commit, null, null) }
         return ChatPath.resolve(str(v, "host"), running) { s -> if (s == on) compose else null }
     }

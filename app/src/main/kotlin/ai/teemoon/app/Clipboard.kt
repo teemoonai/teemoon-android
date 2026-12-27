@@ -1,4 +1,4 @@
-// ports: teemoon/Views/PlatformChrome.swift (iOS v1.2.1; Clipboard only)
+// ports: teemoon/Views/PlatformChrome.swift (iOS v1.3.0; Clipboard only)
 package ai.teemoon.app
 
 import android.app.AlarmManager
@@ -8,19 +8,20 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
 
 object Clipboard {
     fun copy(context: Context, text: String) {
+        copiedSinceStart = true
         revoke(); cancelPending(context.applicationContext); ownImageCopies = emptySet()
         manager(context)?.setPrimaryClip(ClipData.newPlainText("teemoon", text))
     }
 
     /** An image (the viewer's "copy"): replaces a pending key clear like a text copy does. */
     fun copy(context: Context, clip: ClipData) {
+        copiedSinceStart = true
         revoke(); cancelPending(context.applicationContext)
         ownImageCopies = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri?.toString() }.toSet()
         manager(context)?.setPrimaryClip(clip)
@@ -57,6 +58,7 @@ object Clipboard {
     fun copySensitive(context: Context, secret: String) {
         val manager = manager(context) ?: return
         val app = context.applicationContext; appContext = app
+        copiedSinceStart = true
         watch(manager)
         val token = ++generation
         ownImageCopies = emptySet()
@@ -80,8 +82,20 @@ object Clipboard {
      * The process starting: a clear still pending means the process died inside a key's lifetime without its alarm — a
      * force-stop (Settings, or an OEM's recents swipe) cancels alarms too, and nothing read the flag at launch before,
      * so the key stayed (the local audit of 15df68e, 2026-10-13). TeemoonApplication.onCreate calls this.
+     *
+     * The flag's file is opened and read on [offMain], never on the main thread: Application.onCreate is on the way to
+     * the first frame, and opening a preferences file there is disk work (every device test died on it under
+     * MainThreadDiskGuard, 1.2.2). A pending clear then runs on the main looper, where this object's state lives, as
+     * the alarm's does. Anything copied through this object in between has already replaced the old key and stands
+     * behind its own flag, so the start's clear leaves it alone ([copiedSinceStart]).
      */
-    fun onProcessStart(context: Context) = clearIfPending(context.applicationContext)
+    fun onProcessStart(context: Context, offMain: java.util.concurrent.Executor = START) {
+        val app = context.applicationContext
+        offMain.execute {
+            if (!prefs(app).getBoolean(PENDING, false)) return@execute
+            handler.post { if (!copiedSinceStart) clearIfPending(app) }
+        }
+    }
 
     /** The alarm's half (ClipClearReceiver): clears only while a clear is pending — nothing this app saw replaced the key. */
     internal fun clearIfPending(context: Context) {
@@ -101,10 +115,10 @@ object Clipboard {
     }
 
     /** ClipboardClearTest: the process dying — the in-process timer and ownership gone, the alarm and the flag left. */
-    @androidx.annotation.VisibleForTesting internal fun simulateProcessDeath() { handler.removeCallbacksAndMessages(TIMER); owned = 0 }
+    @androidx.annotation.VisibleForTesting internal fun simulateProcessDeath() { handler.removeCallbacksAndMessages(TIMER); owned = 0; copiedSinceStart = false }
 
     private fun clear(manager: ClipboardManager) {
-        if (Build.VERSION.SDK_INT >= 28) runCatching { manager.clearPrimaryClip() } else manager.setPrimaryClip(ClipData.newPlainText("", ""))
+        runCatching { manager.clearPrimaryClip() }
     }
 
     private fun cancelPending(context: Context) {
@@ -115,6 +129,10 @@ object Clipboard {
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val TIMER = Any()   // the token the delayed clear is posted with, so it alone can be found and removed
     private var appContext: Context? = null
+    /** Main thread only: whether this process has put anything on the clipboard (see [onProcessStart]). */
+    private var copiedSinceStart = false
+    /** One short-lived thread for the start's read of the pending flag. */
+    private val START = java.util.concurrent.Executor { kotlin.concurrent.thread(name = "clipboard-start", isDaemon = true) { it.run() } }
     private const val PENDING = "clear_pending"
     private fun prefs(context: Context) = context.getSharedPreferences("clipboard", Context.MODE_PRIVATE)
     private fun alarms(context: Context) = context.getSystemService(AlarmManager::class.java)

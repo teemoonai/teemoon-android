@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// Generated chat titles on a device (iOS design notes (not published), chat titles; Android ff618fed + cff4b28c), over the
+// Generated chat titles on a device (docs/CHAT_TITLES.md @ iOS; Android ff618fed + cff4b28c), over the
 // in-process fake wire only: no key, no live provider. The JVM suites (ChatTitleRequestTest, ChatTitleWiringTest,
 // RenameStateTest, ChatTitleRenameSnapshotTest) pin the rules and the drawings; this walks what a person does and sees —
 // the title request after the first reply on the chat's own place, the setting, rename from the list and from the title,
@@ -200,6 +200,18 @@ class TitlesJourneyTest {
         settle(500)   // the sheet springs in
     }
 
+    /**
+     * Types [text] over the field's selection once the field holds the focus. Typed before that, the input was dropped
+     * whole on the AVD when the class ran in a batch (the field still read the old name; 2 of 2 batch runs, 0 of 3 alone).
+     */
+    private fun typeOverSelection(text: String) {
+        waitFor("the rename field to take the focus", 5_000) {
+            compose.onAllNodes(renameField).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Focused) == true
+        }
+        compose.onAllNodes(renameField)[0].performTextInput(text)
+        waitFor("the typed name in the field", 3_000) { fieldText() == text }
+    }
+
     private fun fieldText(): String = compose.onAllNodes(renameField).fetchSemanticsNodes()[0].config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
     private fun fieldSelection(): TextRange? = compose.onAllNodes(renameField).fetchSemanticsNodes()[0].config.getOrNull(SemanticsProperties.TextSelectionRange)
 
@@ -214,7 +226,7 @@ class TitlesJourneyTest {
         waitFor("the rename sheet to close") { !tagExists("rename.sheet") }
     }
 
-    /** The title request the fake answered: the turn's own endpoint and model, max_tokens 24, no tools, the title prompt. */
+    /** The title request the fake answered: the turn's own endpoint and model, max_tokens 1024, no tools, the title prompt. */
     private fun assertTitleRequest(s: FakeSseServer, firstUserText: String) {
         val t = s.titleRequests.single()
         assertEquals("the title request went somewhere other than the turn's endpoint", s.turnPaths.first(), t.path)
@@ -222,7 +234,7 @@ class TitlesJourneyTest {
         val turn = JSONObject(s.bodies.first())
         assertEquals("not the turn's model", turn.getString("model"), body.getString("model"))
         assertEquals("max_tokens", ChatTitlePrompt.maxTokens, body.getInt("max_tokens"))
-        assertEquals("the title asks for 24 tokens", 24, body.getInt("max_tokens"))
+        assertEquals("the title asks for 1024 tokens", 1024, body.getInt("max_tokens"))
         assertFalse("the title request carries tools: ${t.body.take(400)}", body.has("tools"))
         val messages = body.getJSONArray("messages")
         assertEquals("system + user only", 2, messages.length())
@@ -296,7 +308,7 @@ class TitlesJourneyTest {
         rowMenu("lisbon weekend plan"); tapMenuRename()
         assertPrefilled("lisbon weekend plan")
         // typed over the selection, as a thumb would: the selected name is replaced, not appended to
-        compose.onAllNodes(renameField)[0].performTextInput("porto trip"); Thread.sleep(300)
+        typeOverSelection("porto trip")
         assertEquals("typing did not replace the selected name", "porto trip", fieldText())
         tapSave()
         waitFor("the row to show the new name") { rowShows("porto trip") }
@@ -318,28 +330,30 @@ class TitlesJourneyTest {
     /**
      * The rule that makes "no title request afterwards" mean something: a chat renamed and cleared BEFORE its first reply
      * ends is manual when the reply lands, so the one moment a title is due passes with no request (ChatTitleTrigger:
-     * effectiveSource MANUAL). The first token is held 15 s so both renames happen while the turn is out.
+     * effectiveSource MANUAL). The reply is held at its first word until the test lets it go, so both renames happen while the turn is
+     * out however slow the screen is (it was a fixed 15 s, which a slow emulator's two renames outlasted).
      */
     @Test fun aChatRenamedAndClearedBeforeItsFirstReplyIsNeverTitled() {
-        val s = FakeSseServer(delayMs = 6, firstTokenDelayMs = 15_000, titleReply = "Lisbon Weekend Plan!")
+        val s = FakeSseServer(delayMs = 6, pauseAfterChunks = 1, titleReply = "Lisbon Weekend Plan!")
         launch(s)
         val prompt = "plan a long weekend in lisbon for two"
         send(prompt)
-        waitFor("the turn to go out") { s.bodies.size == 1 && tagExists("chat.stop") }
+        waitFor("the turn to go out") { s.bodies.size == 1 && s.streamHeld && tagExists("chat.stop") }
         openChats()
         rowMenu(prompt); tapMenuRename()
         assertPrefilled(prompt)
-        compose.onAllNodes(renameField)[0].performTextInput("porto trip"); Thread.sleep(300)
+        typeOverSelection("porto trip")
         tapSave()
         waitFor("the row to show the new name") { rowShows("porto trip") }
         rowMenu("porto trip"); tapMenuRename()
         compose.onAllNodes(renameField)[0].performTextClearance(); Thread.sleep(300)
         tapSave()
         waitFor("the row to show the first words again") { rowShows(prompt) }
-        assertTrue("the renames outlasted the held first token; raise firstTokenDelayMs", s.titleRequests.isEmpty() && countOf("Paragraph 5:") == 0)
+        assertTrue("the reply went on before the renames were done", s.streamHeld && s.titleRequests.isEmpty() && countOf("Paragraph 5:") == 0)
         // back into the chat by its row (the list's own way out), while the reply is still held
         compose.onAllNodes(row(prompt))[0].performClick(); settle()
         waitFor("the chat") { tagExists("chat.composer") && !tagExists("threads.list") }
+        s.releaseStream()
         waitForReply()
         holdsFor("a chat cleared to manual before its first reply was auto-titled", 5_000) { s.titleRequests.isEmpty() }
         onlyThread().let { t -> assertNull(t.title); assertEquals("manual", t.titleSource) }
@@ -402,7 +416,7 @@ class TitlesJourneyTest {
     // MARK: 5. the developer card
 
     /**
-     * The title request is ONE row inside the turn's card ("title request · 0.5s · 11tok"; pm 2026-11-30, "Bug debug shows twice"),
+     * The title request is ONE row inside the turn's card ("title request · 0.5s · 11tok"; 2026-11-30, "Bug debug shows twice"),
      * never a second card, and only once the request has its answer.
      */
     @Test fun developerModeShowsTheTitleRequestAsARowInTheTurnsCard() {
@@ -456,7 +470,7 @@ class TitlesJourneyTest {
     }
 
     /**
-     * 1.2.0 generates no title for an on-device chat (the maintainer, in pm and ios, 2026-12-10: "No on-device titles in 1.2.0 … Both apps,
+     * 1.2.0 generates no title for an on-device chat (the maintainer, in review and ios, 2026-12-10: "No on-device titles in 1.2.0 … Both apps,
      * for parity"): after the reply, with the chat open, and after leaving it for a new chat, nothing is asked and the chat keeps
      * its first-words title.
      */

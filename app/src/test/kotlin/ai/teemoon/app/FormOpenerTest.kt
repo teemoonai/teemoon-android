@@ -1,9 +1,9 @@
 package ai.teemoon.app
 
-// the maintainer on the Pixel, 2026-11-06: settings › cloud keys › edit, then cancel, showed the Where sheet at half height,
-// and the push juddered. The form's parent was Where for every opener but Trust, so cancel landed there — and sheet A
-// switched from cloud keys to Where underneath the push. iOS presents AddEditProviderView as a sheet over the screen
-// that asked for it (PlacesKeysViews.swift `.sheet(item: $editing)`), so dismissing it returns there.
+// ONE SHEET AT A TIME (the maintainer's call, 2026-12-22): adding or editing a place, a key or a server is a page of the sheet that is
+// already up. Back returns to the page it was opened from; a save returns there too, or to the list or chat that shows the new place.
+// The rule began with the maintainer on the Pixel, 2026-11-06: settings › cloud keys › edit, then cancel, showed the Where sheet at half
+// height, because the form's parent was Where for every opener but Trust.
 
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.WhereLocality
@@ -12,45 +12,29 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FormOpenerTest {
-    private val cloudKeys = Route.PlacesManage(WhereLocality.CLOUD)
-    private val homeMachines = Route.PlacesManage(WhereLocality.HOME)
+    private val places = Route.PlacesHub
+    private val chat = Route.Chat("t")
+    private val forms = listOf(Route.AddPlace("near.ai", null), Route.AddPlace(null, AddEditProviderModel.CustomStart.CLOUD_KEY), Route.EditPlace("p"))
 
-    @Test fun cancelFromSettingsCloudKeysReturnsToCloudKeys() {
-        assertEquals(cloudKeys, FormOpener.parent(cloudKeys))
-        // and cloud keys stays under the form while it is up: no sheet swaps in behind the push
-        assertEquals(cloudKeys, FormOpener.sheetA(Route.EditPlace("p"), cloudKeys))
-    }
-
-    @Test fun homeMachinesEditAndAddReturnToHomeMachines() {
-        assertEquals(homeMachines, FormOpener.parent(homeMachines))
-        assertEquals(homeMachines, FormOpener.sheetA(Route.AddPlace(null, AddEditProviderModel.CustomStart.COMPUTER), homeMachines))
-    }
-
-    /** "add cloud key" (cloud keys › the provider picker › the form) returns to cloud keys, outside first run (pm 2026-11-06). */
-    @Test fun addCloudKeyReturnsToCloudKeysOutsideFirstRun() {
-        assertEquals(cloudKeys, FormOpener.fromCloudKeyPicker(firstRunPush = false))
-        assertEquals(cloudKeys, FormOpener.parent(FormOpener.fromCloudKeyPicker(firstRunPush = false)))
-        assertEquals(cloudKeys, FormOpener.sheetA(Route.AddPlace("near.ai", null), FormOpener.fromCloudKeyPicker(firstRunPush = false)))
-        // first run's own push keeps its back stack (the picker, then the where sheet)
-        assertNull(FormOpener.fromCloudKeyPicker(firstRunPush = true))
-    }
-
-    /**
-     * Proof clip, 2026-11-28: "no api key" › "add a key" opened the Where sheet, and the key form's save landed there. iOS
-     * presents the active setup's form over the chat (ChatView "add a key": keylessProviderToEdit), so save and cancel
-     * return to the chat, with nothing under the form but the chat itself.
-     */
-    @Test fun aKeyFormTheChatOpenedReturnsToTheChat() {
-        val chat = Route.Chat("t")
-        assertEquals(chat, FormOpener.parent(chat))
-        assertNull(FormOpener.sheetA(Route.EditPlace("p"), chat))
-    }
-
-    @Test fun trustAndWhereKeepTheirParents() {
-        assertEquals(Route.Trust, FormOpener.parent(Route.Trust))
-        // a form Where opened has no opener recorded: Where, as before
-        assertEquals(Route.Where, FormOpener.parent(null))
-        assertEquals(Route.Where, FormOpener.sheetA(Route.EditPlace("p"), null))
+    /** Every way to a form (MainActivity.openForm's callers): the one sheet, the page back returns to, and where a new setup's save ends. */
+    @Test fun everyWayToAFormIsAPageOfOneSheet() {
+        data class Way(val name: String, val opener: Route?, val firstRun: Boolean, val back: Route, val saved: Route?)
+        for (way in listOf(
+            Way("first run › connect a computer", Route.Where, true, Route.Where, null),
+            Way("first run › use a cloud api › a provider", Route.CloudKeyPicker, true, Route.CloudKeyPicker, null),
+            Way("where › get", Route.Where, false, Route.Where, null),
+            Way("places & keys › pick a provider instead", Route.CloudKeyPicker, false, Route.CloudKeyPicker, places),
+            Way("places & keys", places, false, places, places),
+            Way("who can read this? › add a near.ai key", Route.Trust, false, Route.Trust, Route.Trust),
+            Way("a chat whose place has no key", chat, false, chat, null),
+            Way("a restored form with no opener", null, false, Route.Where, null),
+        )) for (form in forms) {
+            assertEquals("${way.name}: the form is the sheet's page", form, FormOpener.sheetA(form))
+            assertNull("${way.name}: no second sheet", FormOpener.sheetB(form))
+            assertEquals("${way.name}: back", way.back, FormOpener.parent(way.opener))
+            assertEquals("${way.name}: saved", way.saved, FormOpener.afterAdding(way.firstRun, way.opener))
+            assertEquals("${way.name}: full height, above the keyboard", listOf(SheetDetents.LARGE), sheetTops(form, whereFirstRun = false, fontScale = 1f))
+        }
     }
 
     /**
@@ -60,23 +44,26 @@ class FormOpenerTest {
      */
     @Test fun theImportIsItsOwnFullHeightSheetOverChatsSettings() {
         assertEquals(Route.NearImport, FormOpener.sheetB(Route.NearImport))
-        assertEquals(Route.ChatsSettings, FormOpener.sheetA(Route.NearImport, null))
+        assertEquals(Route.ChatsSettings, FormOpener.sheetA(Route.NearImport))
         assertNull(FormOpener.sheetB(Route.ChatsSettings))
-        assertEquals(Route.EditPlace("p"), FormOpener.sheetB(Route.EditPlace("p")))
         assertNull(FormOpener.sheetB(Route.Where))
     }
 
     @Test fun sheetAOutsideTheFormIsUnchanged() {
-        assertNull(FormOpener.sheetA(null, cloudKeys))
-        assertNull(FormOpener.sheetA(Route.Chat("t"), cloudKeys))
-        assertEquals(Route.Where, FormOpener.sheetA(Route.Browse("p"), cloudKeys))
-        assertEquals(Route.Where, FormOpener.sheetA(Route.Download("p"), cloudKeys))
-        assertEquals(cloudKeys, FormOpener.sheetA(cloudKeys, null))
+        assertNull(FormOpener.sheetA(null))
+        assertNull(FormOpener.sheetA(chat))
+        assertEquals(Route.Where, FormOpener.sheetA(Route.Browse("p")))
+        assertEquals(Route.Where, FormOpener.sheetA(Route.Download("p")))
+        assertEquals(places, FormOpener.sheetA(places))
     }
 
-    /** The opener is saved state, like the route: a process death mid-edit still cancels to cloud keys. */
+    /** The opener is saved state, like the route: a process death mid-edit still goes back to places & keys. */
     @Test fun theOpenerSurvivesASaveAndRestore() {
-        assertEquals(cloudKeys, RouteCodec.decode(RouteCodec.encode(cloudKeys)))
+        assertEquals(places, RouteCodec.decode(RouteCodec.encode(places)))
+        for (l in WhereLocality.entries) assertEquals("the two lists behind it, saved before an update", places, RouteCodec.decode("manage:${l.name}"))
         assertEquals(Route.Trust, RouteCodec.decode(RouteCodec.encode(Route.Trust)))
+        assertEquals(Route.CloudKeyPicker, RouteCodec.decode(RouteCodec.encode(Route.CloudKeyPicker)))
+        for (form in forms) assertEquals(form, RouteCodec.decode(RouteCodec.encode(form)))
+        assertEquals("a beta's form for a provider no longer listed", Route.AddPlace(null, AddEditProviderModel.CustomStart.CLOUD_KEY), RouteCodec.decode("add:Anthropic|"))
     }
 }

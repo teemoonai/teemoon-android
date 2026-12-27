@@ -1,0 +1,839 @@
+public final class ai/teemoon/nearai/verifier/DcapVerifier {
+	public fun <init> (Lai/teemoon/nearai/verifier/VerifierEngine;)V
+	public fun <init> (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;)V
+	public synthetic fun <init> (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun parsePckExtension ([B)Lai/teemoon/nearai/verifier/PckExtension;
+	public final fun parseQuote ([B)Lai/teemoon/nearai/verifier/Quote;
+	public final fun verify ([BLai/teemoon/nearai/verifier/QuoteCollateralV3;J)Lai/teemoon/nearai/verifier/VerifiedReport;
+	public final fun verify ([BLjava/lang/String;J)Lai/teemoon/nearai/verifier/VerifiedReport;
+}
+
+public abstract interface annotation class ai/teemoon/nearai/verifier/EngineSelfTestApi : java/lang/annotation/Annotation {
+}
+
+public final class ai/teemoon/nearai/verifier/EngineSelfTestResult {
+	public final fun getFailure ()Lai/teemoon/nearai/verifier/VerifierException;
+	public final fun getModule ()Lai/teemoon/nearai/verifier/VerifierModule;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getReproduced ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/EngineSupport {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/EngineSupport;
+	public static final fun check (Lai/teemoon/nearai/verifier/SandboxFacts;I)Lai/teemoon/nearai/verifier/VerifierException$EngineUnavailable;
+	public static final fun webViewMajor (Ljava/lang/String;)Ljava/lang/Integer;
+}
+
+public final class ai/teemoon/nearai/verifier/EngineUnavailableDetail : java/lang/Enum {
+	public static final field SANDBOX_BIND_REFUSED Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public static final field SANDBOX_FEATURES_MISSING Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public static final field SANDBOX_MISSING Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public static final field WEBVIEW_MISSING Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public static final field WEBVIEW_OLD Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public final fun getCode ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public static fun values ()[Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+}
+
+public final class ai/teemoon/nearai/verifier/EngineUnavailableReason : java/lang/Enum {
+	public static final field ASSET_HASH_MISMATCH Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public static final field NO_SANDBOX Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public static final field SELF_TEST_FAILED Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public static final field WASM_UNSUPPORTED Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public final fun getCode ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public static fun values ()[Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+}
+
+public final class ai/teemoon/nearai/verifier/HardwareClaims {
+	public static final field Companion Lai/teemoon/nearai/verifier/HardwareClaims$Companion;
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Lai/teemoon/nearai/verifier/TdxBootMeasurements;
+	public final fun component8-pHV3zU0 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/util/List;
+	public fun equals (Ljava/lang/Object;)Z
+	public static final fun fromVerifiedTdx (Lai/teemoon/nearai/verifier/VerifiedReport;)Lai/teemoon/nearai/verifier/HardwareClaims;
+	public static final fun fromVerifiedTdx (Lai/teemoon/nearai/verifier/VerifiedReport;Lai/teemoon/nearai/verifier/TcbPolicy;)Lai/teemoon/nearai/verifier/HardwareClaims;
+	public final fun getAdvisoryIds ()Ljava/util/List;
+	public final fun getBootMeasurements ()Lai/teemoon/nearai/verifier/TdxBootMeasurements;
+	public final fun getHostData ()Ljava/lang/String;
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getMeasurement ()Ljava/lang/String;
+	public final fun getMrConfigId ()Ljava/lang/String;
+	public final fun getReportData ()Ljava/lang/String;
+	public final fun getRtmr3 ()Ljava/lang/String;
+	public final fun getTcbStatus ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/HardwareClaims$Companion {
+	public final fun fromVerifiedTdx (Lai/teemoon/nearai/verifier/VerifiedReport;)Lai/teemoon/nearai/verifier/HardwareClaims;
+	public final fun fromVerifiedTdx (Lai/teemoon/nearai/verifier/VerifiedReport;Lai/teemoon/nearai/verifier/TcbPolicy;)Lai/teemoon/nearai/verifier/HardwareClaims;
+	public static synthetic fun fromVerifiedTdx$default (Lai/teemoon/nearai/verifier/HardwareClaims$Companion;Lai/teemoon/nearai/verifier/VerifiedReport;Lai/teemoon/nearai/verifier/TcbPolicy;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/HardwareClaims;
+}
+
+public final class ai/teemoon/nearai/verifier/ModuleShape : java/lang/Enum {
+	public static final field ALLOC_RUN Lai/teemoon/nearai/verifier/ModuleShape;
+	public static final field WASI_COMMAND Lai/teemoon/nearai/verifier/ModuleShape;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/ModuleShape;
+	public static fun values ()[Lai/teemoon/nearai/verifier/ModuleShape;
+}
+
+public final class ai/teemoon/nearai/verifier/PckExtension {
+	public static final field Companion Lai/teemoon/nearai/verifier/PckExtension$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()J
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/verifier/PckExtension;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/PckExtension;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/PckExtension;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCpuSvn ()Ljava/lang/String;
+	public final fun getFmspc ()Ljava/lang/String;
+	public final fun getPceId ()Ljava/lang/String;
+	public final fun getPceSvn ()I
+	public final fun getPlatformInstanceId ()Ljava/lang/String;
+	public final fun getPpid ()Ljava/lang/String;
+	public final fun getRawExtension ()Ljava/lang/String;
+	public final fun getSgxType ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/PckExtension$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/PckExtension$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/PckExtension;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/PckExtension;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/PckExtension$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/PreparedEvidence {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getQuote ()Ljava/lang/String;
+	public final fun getSnpReport ()Lai/teemoon/nearai/verifier/SnpReport;
+	public fun hashCode ()I
+	public final fun quoteBytes ()[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/Quote {
+	public static final field Companion Lai/teemoon/nearai/verifier/Quote$Companion;
+	public fun <init> (Lai/teemoon/nearai/verifier/QuoteHeader;Lai/teemoon/nearai/verifier/QuoteReport;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)V
+	public synthetic fun <init> (Lai/teemoon/nearai/verifier/QuoteHeader;Lai/teemoon/nearai/verifier/QuoteReport;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lai/teemoon/nearai/verifier/QuoteHeader;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/Integer;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component2 ()Lai/teemoon/nearai/verifier/QuoteReport;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Lai/teemoon/nearai/verifier/QuoteHeader;Lai/teemoon/nearai/verifier/QuoteReport;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)Lai/teemoon/nearai/verifier/Quote;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/Quote;Lai/teemoon/nearai/verifier/QuoteHeader;Lai/teemoon/nearai/verifier/QuoteReport;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/Quote;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCa ()Ljava/lang/String;
+	public final fun getCertChainPem ()Ljava/lang/String;
+	public final fun getCertCpuSvn ()Ljava/lang/String;
+	public final fun getCertPceId ()Ljava/lang/String;
+	public final fun getCertPceSvn ()Ljava/lang/Integer;
+	public final fun getCertType ()I
+	public final fun getEncryptedPpid ()Ljava/lang/String;
+	public final fun getFmspc ()Ljava/lang/String;
+	public final fun getHeader ()Lai/teemoon/nearai/verifier/QuoteHeader;
+	public final fun getQeId ()Ljava/lang/String;
+	public final fun getQuoteType ()Ljava/lang/String;
+	public final fun getReport ()Lai/teemoon/nearai/verifier/QuoteReport;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/Quote$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/Quote$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/Quote;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/Quote;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/Quote$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/QuoteCollateralV3 {
+	public static final field Companion Lai/teemoon/nearai/verifier/QuoteCollateralV3$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/verifier/QuoteCollateralV3;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/QuoteCollateralV3;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/QuoteCollateralV3;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPckCertificateChain ()Ljava/lang/String;
+	public final fun getPckCrl ()Ljava/lang/String;
+	public final fun getPckCrlIssuerChain ()Ljava/lang/String;
+	public final fun getQeIdentity ()Ljava/lang/String;
+	public final fun getQeIdentityIssuerChain ()Ljava/lang/String;
+	public final fun getQeIdentitySignature ()Ljava/lang/String;
+	public final fun getRootCaCrl ()Ljava/lang/String;
+	public final fun getTcbInfo ()Ljava/lang/String;
+	public final fun getTcbInfoIssuerChain ()Ljava/lang/String;
+	public final fun getTcbInfoSignature ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/QuoteCollateralV3$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/QuoteCollateralV3$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/QuoteCollateralV3;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/QuoteCollateralV3;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/QuoteCollateralV3$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/QuoteHeader {
+	public static final field Companion Lai/teemoon/nearai/verifier/QuoteHeader$Companion;
+	public fun <init> (IIJIILjava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (IIJIILjava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/verifier/QuoteHeader;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/QuoteHeader;IIJIILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/QuoteHeader;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttestationKeyType ()I
+	public final fun getPceSvn ()I
+	public final fun getQeSvn ()I
+	public final fun getQeVendorId ()Ljava/lang/String;
+	public final fun getTeeType ()J
+	public final fun getUserData ()Ljava/lang/String;
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/QuoteHeader$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/QuoteHeader$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/QuoteHeader;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/QuoteHeader;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/QuoteHeader$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/QuoteReport {
+	public static final field Companion Lai/teemoon/nearai/verifier/QuoteReport$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component15 ()Ljava/lang/String;
+	public final fun component16 ()Ljava/lang/String;
+	public final fun component17 ()Ljava/lang/String;
+	public final fun component18 ()Ljava/lang/String;
+	public final fun component19 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component20 ()Ljava/lang/Long;
+	public final fun component21 ()Ljava/lang/String;
+	public final fun component22 ()Ljava/lang/String;
+	public final fun component23 ()Ljava/lang/String;
+	public final fun component24 ()Ljava/lang/Integer;
+	public final fun component25 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;)Lai/teemoon/nearai/verifier/QuoteReport;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/QuoteReport;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/QuoteReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttributes ()Ljava/lang/String;
+	public final fun getCpuSvn ()Ljava/lang/String;
+	public final fun getIsvProdId ()Ljava/lang/Integer;
+	public final fun getIsvSvn ()Ljava/lang/Integer;
+	public final fun getMiscSelect ()Ljava/lang/Long;
+	public final fun getMrConfigId ()Ljava/lang/String;
+	public final fun getMrEnclave ()Ljava/lang/String;
+	public final fun getMrOwner ()Ljava/lang/String;
+	public final fun getMrOwnerConfig ()Ljava/lang/String;
+	public final fun getMrSeam ()Ljava/lang/String;
+	public final fun getMrServiceTd ()Ljava/lang/String;
+	public final fun getMrSigner ()Ljava/lang/String;
+	public final fun getMrSignerSeam ()Ljava/lang/String;
+	public final fun getMrTd ()Ljava/lang/String;
+	public final fun getReportData ()Ljava/lang/String;
+	public final fun getRtMr0 ()Ljava/lang/String;
+	public final fun getRtMr1 ()Ljava/lang/String;
+	public final fun getRtMr2 ()Ljava/lang/String;
+	public final fun getRtMr3 ()Ljava/lang/String;
+	public final fun getSeamAttributes ()Ljava/lang/String;
+	public final fun getTdAttributes ()Ljava/lang/String;
+	public final fun getTeeTcbSvn ()Ljava/lang/String;
+	public final fun getTeeTcbSvn2 ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getXfam ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/QuoteReport$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/QuoteReport$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/QuoteReport;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/QuoteReport;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/QuoteReport$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/RejectionCode : java/lang/Enum {
+	public static final field CERTIFICATE_OUTSIDE_VALIDITY Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field CERTIFICATE_SIGNATURE_INVALID Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field CRL_OUTSIDE_VALIDITY Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field Companion Lai/teemoon/nearai/verifier/RejectionCode$Companion;
+	public static final field REPORT_SIGNATURE_INVALID Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field REVOKED Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field VCEK_CHIP_MISMATCH Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field VCEK_TCB_MISMATCH Lai/teemoon/nearai/verifier/RejectionCode;
+	public static final field VLEK_OR_MASKED_REPORT Lai/teemoon/nearai/verifier/RejectionCode;
+	public final fun getCode ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static final fun of (Ljava/lang/String;)Lai/teemoon/nearai/verifier/RejectionCode;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/RejectionCode;
+	public static fun values ()[Lai/teemoon/nearai/verifier/RejectionCode;
+}
+
+public final class ai/teemoon/nearai/verifier/RejectionCode$Companion {
+	public final fun of (Ljava/lang/String;)Lai/teemoon/nearai/verifier/RejectionCode;
+}
+
+public final class ai/teemoon/nearai/verifier/RuntimeMeasurements {
+	public static final field Companion Lai/teemoon/nearai/verifier/RuntimeMeasurements$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/verifier/RuntimeMeasurements;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/RuntimeMeasurements;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/RuntimeMeasurements;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppId ()Ljava/lang/String;
+	public final fun getComposeHash ()Ljava/lang/String;
+	public final fun getInstanceId ()Ljava/lang/String;
+	public final fun getMrKms ()Ljava/lang/String;
+	public final fun getOsImageHash ()Ljava/lang/String;
+	public final fun getSnpLaunchMeasurement ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/RuntimeMeasurements$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/RuntimeMeasurements$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/RuntimeMeasurements;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/RuntimeMeasurements;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/RuntimeMeasurements$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/SandboxFacts {
+	public fun <init> (ZLjava/lang/String;Ljava/lang/String;)V
+	public fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/util/Set;)V
+	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getFeatures ()Ljava/util/Set;
+	public final fun getSandboxSupported ()Z
+	public final fun getWebViewPackage ()Ljava/lang/String;
+	public final fun getWebViewVersion ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/SandboxFailure : java/lang/Enum {
+	public static final field EVALUATION_FAILED Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static final field ISOLATE_TERMINATED Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static final field MEMORY_LIMIT Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static final field RESULT_TOO_LARGE Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static final field SANDBOX_DEAD Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static final field UNKNOWN Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/SandboxFailure;
+	public static fun values ()[Lai/teemoon/nearai/verifier/SandboxFailure;
+}
+
+public final class ai/teemoon/nearai/verifier/SandboxFeature : java/lang/Enum {
+	public static final field EVALUATE_WITHOUT_TRANSACTION_LIMIT Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static final field ISOLATE_MAX_HEAP_SIZE Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static final field ISOLATE_TERMINATION Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static final field PROMISE_RETURN Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static final field PROVIDE_CONSUME_ARRAY_BUFFER Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static final field WASM_COMPILATION Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/SandboxFeature;
+	public static fun values ()[Lai/teemoon/nearai/verifier/SandboxFeature;
+}
+
+public final class ai/teemoon/nearai/verifier/SelfTestVector {
+	public final fun getName ()Ljava/lang/String;
+	public final fun getReplySha256 ()Ljava/lang/String;
+	public final fun getRequestSha256 ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/SnpCollateral {
+	public fun <init> ([B)V
+	public fun <init> ([B[B)V
+	public fun <init> ([B[B[B)V
+	public synthetic fun <init> ([B[B[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getChain ()[B
+	public final fun getCrl ()[B
+	public final fun getVcek ()[B
+}
+
+public final class ai/teemoon/nearai/verifier/SnpCollateralPaths {
+	public static final field Companion Lai/teemoon/nearai/verifier/SnpCollateralPaths$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/verifier/SnpCollateralPaths;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/SnpCollateralPaths;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/SnpCollateralPaths;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChainPath ()Ljava/lang/String;
+	public final fun getCrlPath ()Ljava/lang/String;
+	public final fun getVcekPath ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/SnpCollateralPaths$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/SnpCollateralPaths$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/SnpCollateralPaths;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/SnpCollateralPaths;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/SnpCollateralPaths$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/SnpReport {
+	public fun <init> ([B)V
+	public fun <init> ([BLjava/util/List;)V
+	public synthetic fun <init> ([BLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCertChain ()Ljava/util/List;
+	public final fun getReport ()[B
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/SnpTdxVerifier {
+	public fun <init> (Lai/teemoon/nearai/verifier/VerifierEngine;)V
+	public fun <init> (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;)V
+	public synthetic fun <init> (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun prepare (Ljava/lang/String;)Lai/teemoon/nearai/verifier/PreparedEvidence;
+	public final fun snpCollateralPaths (Lai/teemoon/nearai/verifier/SnpReport;)Lai/teemoon/nearai/verifier/SnpCollateralPaths;
+	public final fun verifyDeployment (Ljava/lang/String;Ljava/lang/String;Lai/teemoon/nearai/verifier/HardwareClaims;)Lai/teemoon/nearai/verifier/RuntimeMeasurements;
+	public final fun verifySnpReport (Lai/teemoon/nearai/verifier/SnpReport;Lai/teemoon/nearai/verifier/SnpCollateral;J)Lai/teemoon/nearai/verifier/HardwareClaims;
+	public final fun verifySnpReport (Lai/teemoon/nearai/verifier/SnpReport;Lai/teemoon/nearai/verifier/SnpCollateral;JLai/teemoon/nearai/verifier/TcbPolicy;)Lai/teemoon/nearai/verifier/HardwareClaims;
+	public static synthetic fun verifySnpReport$default (Lai/teemoon/nearai/verifier/SnpTdxVerifier;Lai/teemoon/nearai/verifier/SnpReport;Lai/teemoon/nearai/verifier/SnpCollateral;JLai/teemoon/nearai/verifier/TcbPolicy;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/HardwareClaims;
+}
+
+public final class ai/teemoon/nearai/verifier/TcbPolicy {
+	public static final field Companion Lai/teemoon/nearai/verifier/TcbPolicy$Companion;
+	public static final field DEFAULT_ACCEPTED_STATUSES Ljava/util/List;
+	public static final field KNOWN_STATUSES Ljava/util/Set;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAcceptedStatuses ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/TcbPolicy$Companion {
+}
+
+public final class ai/teemoon/nearai/verifier/TcbStatus {
+	public static final field Companion Lai/teemoon/nearai/verifier/TcbStatus$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lai/teemoon/nearai/verifier/TcbStatus;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public static final fun listOf ([Ljava/lang/String;)Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/TcbStatus$Companion {
+	public final fun getCONFIGURATION_AND_SW_HARDENING_NEEDED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getCONFIGURATION_NEEDED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getOUT_OF_DATE-pHV3zU0 ()Ljava/lang/String;
+	public final fun getOUT_OF_DATE_CONFIGURATION_NEEDED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getREVOKED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getSW_HARDENING_NEEDED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getTD_RELAUNCH_ADVISED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getTD_RELAUNCH_ADVISED_CONFIGURATION_NEEDED-pHV3zU0 ()Ljava/lang/String;
+	public final fun getUNKNOWN-pHV3zU0 ()Ljava/lang/String;
+	public final fun getUP_TO_DATE-pHV3zU0 ()Ljava/lang/String;
+	public final fun listOf ([Ljava/lang/String;)Ljava/util/List;
+}
+
+public final class ai/teemoon/nearai/verifier/TcbStatusWithAdvisory {
+	public static final field Companion Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdvisoryIds ()Ljava/util/List;
+	public final fun getStatus ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ai/teemoon/nearai/verifier/TcbStatusWithAdvisory$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/TcbStatusWithAdvisory$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ai/teemoon/nearai/verifier/TdxBootMeasurements {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMrTd ()Ljava/lang/String;
+	public final fun getRtmr0 ()Ljava/lang/String;
+	public final fun getRtmr1 ()Ljava/lang/String;
+	public final fun getRtmr2 ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifiedReport {
+	public final fun component1-pHV3zU0 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Lai/teemoon/nearai/verifier/QuoteReport;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public final fun component6 ()Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdvisoryIds ()Ljava/util/List;
+	public final fun getBootMeasurements ()Lai/teemoon/nearai/verifier/TdxBootMeasurements;
+	public final fun getPlatformStatus ()Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public final fun getPpid ()Ljava/lang/String;
+	public final fun getQeStatus ()Lai/teemoon/nearai/verifier/TcbStatusWithAdvisory;
+	public final fun getReport ()Lai/teemoon/nearai/verifier/QuoteReport;
+	public final fun getStatus ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierEngine {
+	public final fun runSelfTest ()Ljava/util/List;
+	public final fun runSelfTest (Lai/teemoon/nearai/verifier/VerifierLimits;)Ljava/util/List;
+	public static synthetic fun runSelfTest$default (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;ILjava/lang/Object;)Ljava/util/List;
+	public final fun warmUp ()V
+}
+
+public abstract class ai/teemoon/nearai/verifier/VerifierException : java/lang/Exception {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$CalledOnMainThread : ai/teemoon/nearai/verifier/VerifierException {
+	public static final field Companion Lai/teemoon/nearai/verifier/VerifierException$CalledOnMainThread$Companion;
+	public static final field MESSAGE Ljava/lang/String;
+	public fun <init> ()V
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$CalledOnMainThread$Companion {
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$Cancelled : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> ()V
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$Check : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lai/teemoon/nearai/verifier/VerifierException$Check;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$Check;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$Check;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getDetails ()Ljava/util/Map;
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$DeadlineExceeded : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> ()V
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$EngineUnavailable : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;)V
+	public fun <init> (Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;Lai/teemoon/nearai/verifier/EngineUnavailableDetail;)V
+	public fun <init> (Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;Lai/teemoon/nearai/verifier/EngineUnavailableDetail;Ljava/lang/Integer;)V
+	public fun <init> (Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;Lai/teemoon/nearai/verifier/EngineUnavailableDetail;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;Lai/teemoon/nearai/verifier/EngineUnavailableDetail;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public final fun component3 ()Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;Lai/teemoon/nearai/verifier/EngineUnavailableDetail;Ljava/lang/Integer;Ljava/lang/Integer;)Lai/teemoon/nearai/verifier/VerifierException$EngineUnavailable;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$EngineUnavailable;Ljava/lang/String;Lai/teemoon/nearai/verifier/EngineUnavailableReason;Lai/teemoon/nearai/verifier/EngineUnavailableDetail;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$EngineUnavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getDetailCode ()Lai/teemoon/nearai/verifier/EngineUnavailableDetail;
+	public final fun getMinWebViewMajor ()Ljava/lang/Integer;
+	public final fun getReason ()Lai/teemoon/nearai/verifier/EngineUnavailableReason;
+	public final fun getWebViewMajor ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$InputTooLarge : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lai/teemoon/nearai/verifier/VerifierException$InputTooLarge;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$InputTooLarge;IIILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$InputTooLarge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActual ()I
+	public final fun getLimit ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$InvalidInput : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierException$InvalidInput;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$InvalidInput;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$InvalidInput;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$InvalidOutput : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierException$InvalidOutput;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$InvalidOutput;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$InvalidOutput;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$MemoryLimitExceeded : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> ()V
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$ModuleHashMismatch : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierException$ModuleHashMismatch;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$ModuleHashMismatch;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$ModuleHashMismatch;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActual ()Ljava/lang/String;
+	public final fun getExpected ()Ljava/lang/String;
+	public final fun getModule ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$OutputTooLarge : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lai/teemoon/nearai/verifier/VerifierException$OutputTooLarge;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$OutputTooLarge;IILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$OutputTooLarge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLimit ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$Rejected : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierException$Rejected;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$Rejected;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Lai/teemoon/nearai/verifier/RejectionCode;
+	public fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$Trap : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierException$Trap;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$Trap;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$Trap;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$Unavailable : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierException$Unavailable;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$Unavailable;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierException$UnexpectedImports : ai/teemoon/nearai/verifier/VerifierException {
+	public fun <init> (Ljava/util/List;)V
+	public fun <init> (Ljava/util/List;I)V
+	public synthetic fun <init> (Ljava/util/List;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()I
+	public final fun copy (Ljava/util/List;I)Lai/teemoon/nearai/verifier/VerifierException$UnexpectedImports;
+	public static synthetic fun copy$default (Lai/teemoon/nearai/verifier/VerifierException$UnexpectedImports;Ljava/util/List;IILjava/lang/Object;)Lai/teemoon/nearai/verifier/VerifierException$UnexpectedImports;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getImports ()Ljava/util/List;
+	public final fun getMoreCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierLimits {
+	public static final field CEILING Lai/teemoon/nearai/verifier/VerifierLimits;
+	public static final field Companion Lai/teemoon/nearai/verifier/VerifierLimits$Companion;
+	public static final field FLOOR Lai/teemoon/nearai/verifier/VerifierLimits;
+	public static final field MOBILE Lai/teemoon/nearai/verifier/VerifierLimits;
+	public fun <init> ()V
+	public synthetic fun <init> (IIIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIIJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeadline-UwyO8pc ()J
+	public final fun getMaxInputBytes ()I
+	public final fun getMaxMemoryPages ()I
+	public final fun getMaxOutputBytes ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierLimits$Companion {
+}
+
+public final class ai/teemoon/nearai/verifier/VerifierModule : java/lang/Enum {
+	public static final field DCAP Lai/teemoon/nearai/verifier/VerifierModule;
+	public static final field SNP_TDX_VERIFIER Lai/teemoon/nearai/verifier/VerifierModule;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getFileName ()Ljava/lang/String;
+	public final fun getPinnedSha256 ()Ljava/lang/String;
+	public final fun getSelfTest ()Ljava/util/List;
+	public final fun getShape ()Lai/teemoon/nearai/verifier/ModuleShape;
+	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/nearai/verifier/VerifierModule;
+	public static fun values ()[Lai/teemoon/nearai/verifier/VerifierModule;
+}
+

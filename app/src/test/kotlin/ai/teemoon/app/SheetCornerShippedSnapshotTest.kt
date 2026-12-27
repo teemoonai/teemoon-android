@@ -1,4 +1,4 @@
-// Backlog #63 (pm's decision 2026-12-14, variant B with the display's corner): the shipped IosSheet at rest with a header of
+//  (the review's decision 2026-12-14, variant B with the display's corner): the shipped IosSheet at rest with a header of
 // round buttons (the X at the start, "+" at the end), over a grey stand-in for the dimmed chat so the edge reads in dark too.
 // Paparazzi reports no display radius, so the sheet takes IosSheet's 52 dp fallback: the corner 44 at rest, the buttons 22 in.
 // proof/63/shipped_corner_3x.png is this golden's top-start corner before and after.

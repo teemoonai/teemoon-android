@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
 // The device smoke tour, run before every dev install while the UI iterates (the maintainer 2026-11-30: "Is there a general way to smoke
-// test via simulator?"). Two tours, one light and one dark (pm 2026-12-12: the per-theme tours cost ~45 min for one real catch
+// test via simulator?"). Two tours, one light and one dark (2026-12-12: the per-theme tours cost ~45 min for one real catch
 // in 30 days; iOS trims the same): each is teemoon at font 1.0, then the theme-specific guards in every other theme (below), then
 // teemoon at font scale 2.0. A pass: the empty chat with the keyboard down
 // and up (a theme's hero art, the coconut can's hidden theme art, shows and gives way), a new chat with the keyboard up and send
@@ -44,9 +44,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.core.view.ViewCompat
@@ -92,14 +94,14 @@ class SmokeTourTest {
         fontScaleWas?.let { shell("settings put system font_scale $it"); fontScaleWas = null }
     }
 
-    // MARK: one tour per mode (pm 2026-12-12; the per-theme tours, one test per theme, are gone)
+    // MARK: one tour per mode (2026-12-12; the per-theme tours, one test per theme, are gone)
 
     @Test fun light() = tour(AppAppearanceMode.LIGHT)
     @Test fun dark() = tour(AppAppearanceMode.DARK)
 
     /**
      * One mode's tour: teemoon at the phone's font scale with every other theme's guards, then teemoon at the largest text
-     * (system font scale 2.0, put back after; the chat filter's menu and token at the largest text in both modes, pm 2026-12-01,
+     * (system font scale 2.0, put back after; the chat filter's menu and token at the largest text in both modes, 2026-12-01,
      * and the end rule held where the reply overflows). Both passes and every theme's guards run even when one fails, so the
      * sheets have every shot they can; the test fails at the end with each one's reason.
      */
@@ -132,14 +134,15 @@ class SmokeTourTest {
         server?.close(); server = s
         launch(s, theme, mode)
         var n = 0
-        fun step(name: String, contrastIn: String? = null) {
+        fun step(name: String, contrastIn: String? = null, scrolls: String? = null) {
             n++
             // no popup over a sheet that is read, nor over the chat between them: a stray one is named here, at the step it is
             // first seen (a reply's "copy" menu sat over the where sheet and was read as its text, napCat light 4326ad3a)
             if (contrastIn != null || name in POPUP_FREE_STEPS) noStrayPopup(name)
             val bmp = shot(theme, label, "%02d-%s".format(n, name))
             // the rendered contrast of every text in the open sheet, on this screenshot (RenderedContrast, as the JVM sweep)
-            if (contrastIn != null) checkContrast(bmp, name, contrastIn)
+            if (contrastIn != null && scrolls != null) checkContrastScrolled(bmp, name, contrastIn, scrolls)
+            else if (contrastIn != null) checkContrast(bmp, name, contrastIn)
         }
 
         // 0. the empty chat, keyboard down, then up with the composer still empty
@@ -150,7 +153,7 @@ class SmokeTourTest {
         val emptyDown = characterFrame(theme)
         if (covers("chat", "row")) {
         step("empty")
-        compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick(); settle()
+        tapComposer()
         waitFor("the keyboard", 5_000) { imeVisible() }
         settle(700)
         step("empty-ime-up")
@@ -196,7 +199,7 @@ class SmokeTourTest {
         waitFor("the generated title in the header", 15_000) { headerShows("lisbon weekend plan") }
         step("reply-title")
         // 3b. in a chat too, the keyboard never changes the character's frame (the maintainer on 2959b997: "Character shrinks when
-        // keyboard showing"; pm 2026-12-03), and the chat's frame is the empty chat's (pm 2026-12-05, one size everywhere,
+        // keyboard showing"; 2026-12-03), and the chat's frame is the empty chat's (2026-12-05, one size everywhere,
         // after the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing")
         waitFor("the keyboard down", 5_000) { !imeVisible() }; settle(700)
         val chatDown = characterFrame(theme)
@@ -204,9 +207,9 @@ class SmokeTourTest {
         endGap(theme, "${theme.stored} $label chat, keyboard down")
         composerEdgeSharp(theme, label, "chat, keyboard down")
         val tapped = android.os.SystemClock.uptimeMillis()
-        compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick(); settle()
+        tapComposer()
         waitFor("the keyboard", 5_000) { imeVisible() }
-        // still up 1 s after the tap (pm 2026-12-05): on e9fb2c08 it showed and the app's own insets controller put it away
+        // still up 1 s after the tap (2026-12-05): on e9fb2c08 it showed and the app's own insets controller put it away
         // ~50 ms later, in a chat with a reply, light and dark, every theme on the Pixel (fix/120-ime-dark). Up once is not up.
         Thread.sleep((tapped + 1_000 - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0))
         check(imeVisible()) { "the keyboard went away within 1 s of tapping the composer in a chat with a reply" }
@@ -299,7 +302,7 @@ class SmokeTourTest {
         else if (tagExists("chat.jumpCharacter")) jumpCharacterChecks(theme, label)
         else log("${theme.stored} $label jump character checks: no chat.jumpCharacter in this build, skipped")
 
-        // 5c'''. the theme-specific guards in every other theme, switched to for the step and back (pm 2026-12-12)
+        // 5c'''. the theme-specific guards in every other theme, switched to for the step and back (2026-12-12)
         if (guardFailures != null && covers("chat", "where")) {
             for (t in Themes.all.map { it.id }.filter { it != theme }) themeGuards(t, label, guardFailures)
             switchTheme(theme)
@@ -359,7 +362,7 @@ class SmokeTourTest {
             } else log("${theme.stored} $label theme row under Reduce Motion: a phone, not an emulator; skipped (no system setting is changed on a phone)")
         } else log("${theme.stored} $label jump character: no chat.jumpCharacter in this build, step skipped")
 
-        // 6. the sources sheet (pm 2026-11-30: the coconut dark sources sheet's text was near-invisible on the maintainer's iPhone): a
+        // 6. the sources sheet (2026-11-30: the coconut dark sources sheet's text was near-invisible on a test phone): a
         // grounded turn against the fake's own search (one source), the "1 source" chip under the reply, the sheet it opens
         val g = FakeSseServer(delayMs = 4, lines = 3, toolRound = true, titleReply = "Lisbon Weekend Plan!")
         server?.close(); server = g
@@ -389,7 +392,7 @@ class SmokeTourTest {
         // a tap just after the launch can be lost (shiba dark on the Pixel, 2026-12-02, stayed on the chat): tap until it lands
         tapUntil("chats", "the chats list") { tagExists("threads.list") }
         waitFor("the seeded chats and the filter button") { tagExists("threads.filterButton") && exists("packing list for lisbon") }
-        step("chats-filter-button", contrastIn = "sheet")
+        step("chats-filter-button", contrastIn = "sheet", scrolls = "threads.list")
         // each row's badge, read row by row with the row scrolled into view: the list is lazy, and the three marked chats
         // (sealed two days ago) sort under the two of today, past the half-open sheet's fold, so a count of the composed
         // badges found none of them on the Pixel (2026-12-02, every pass that reached this step)
@@ -422,7 +425,7 @@ class SmokeTourTest {
         // (an unscoped exists() saw its title and never let the filter land, the Pixel 2026-12-02)
         fun listed(title: String) = compose.onAllNodes(hasAnyAncestor(hasTestTag("threads.list")) and hasText(title)).fetchSemanticsNodes().isNotEmpty()
         waitFor("the token in search, the list filtered") { tagExists("threads.filterToken") && !listed("packing list for lisbon") }
-        step("chats-filter-token", contrastIn = "sheet")
+        step("chats-filter-token", contrastIn = "sheet", scrolls = "threads.list")
         tapUntil({ if (tagExists("threads.filterToken")) tapTag("threads.filterToken") }, "the token to clear", landMs = LAND_MS) { !tagExists("threads.filterToken") }
         // the list is lazy: at the largest text the half-open sheet shows too few rows for "packing list for lisbon", which sorts
         // under the three sealed ones, so it is scrolled to before it is looked for, as a user would
@@ -436,7 +439,7 @@ class SmokeTourTest {
     /**
      * The jump character on the device (the maintainer 2026-12-01): "i dont think they should animate when its already at the bottom",
      * "there's also a chevron visible on the android next to the character that shouldnt be there", "some of the character
-     * like the moon are covered by the composer"; then (2026-12-02 via pm) "Original idle everywhere" + "Keep the original face".
+     * like the moon are covered by the composer"; then (2026-12-02 via review) "Original idle everywhere" + "Keep the original face".
      * At the bottom: the first version's idle is on (Reduce Motion: off, and the bob holds 0), no beckon, the pose at rest, the
      * drawing the theme's own (an auto-advancing test clock freezes infinite animations, so the idle flag is read, not the
      * bob's values; the JVM motion check steps them); no chevron
@@ -546,13 +549,13 @@ class SmokeTourTest {
             // its hidden part only under the composer: inside the panel's box, never past its sides or its foot
             val p = panel.boundsInRoot
             check(whole.left >= p.left - 1f && whole.right <= p.right + 1f && whole.bottom <= p.bottom + 1f) { "the peeker's hidden part (${whole.left}, $edge, ${whole.right}, ${whole.bottom}) is not wholly under the composer $p" }
-            // the depth is the ART's (the maintainer 2026-12-03 via pm: "without paws but still behind composer", the first mochi's
+            // the depth is the ART's (the maintainer 2026-12-03 via review: "without paws but still behind composer", the first mochi's
             // depth): 0.22 ± 0.02 of the drawing's opaque art below the edge, its bounds rastered from the drawable (and its
             // part) as Image draws it, Fit in the square box; motion/PeekDepthTest holds the same on the JVM
             val (artT, artB) = artRows(character!!.drawable, character.part)
             val artTop = whole.top + artT * whole.height; val artBottom = whole.top + artB * whole.height
             val hidden = (artBottom - edge) / (artBottom - artTop)
-            // teemoon's full moon rises deeper, a moonrise (the maintainer 2026-12-03 via pm, "ok lets do b3"): 0.45 ± 0.03
+            // teemoon's full moon rises deeper, a moonrise (the maintainer 2026-12-03 via review, "ok lets do b3"): 0.45 ± 0.03
             val (want, tol) = if (theme == ThemeId.TEEMOON) 0.45f to 0.03f else 0.22f to 0.02f
             check(kotlin.math.abs(hidden - want) <= tol) { "the peeker hides ${"%.3f".format(hidden)} of its art below the composer's top edge (wants $want ± $tol)" }
         }
@@ -573,10 +576,10 @@ class SmokeTourTest {
             check(kotlin.math.abs(edgeNow - edge) < 1f && targetNow == target) { "the composer moved while the character was read (edge ${edge / d} → ${edgeNow / d} dp, target $target → $targetNow, $tag $r)" }
             error("the character over $tag: $tag $r px, the target $target, the visible drawing $visible, the composer's top edge $edge, density $d")
         }
-        // the last bubble clear of the character (the maintainer 2026-12-03, pm's call: the last reply slid under the character with the
+        // the last bubble clear of the character (the maintainer 2026-12-03, the review's call: the last reply slid under the character with the
         // keyboard up): at rest at the chat's end, and with the keyboard up; motion/LastBubbleClearTest holds it on the JVM
         lastBubbleClear("${theme.stored} $label at rest") { art() }
-        compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick(); settle()
+        tapComposer()
         waitFor("the keyboard", 5_000) { imeVisible() }; settle(900)
         lastBubbleClear("${theme.stored} $label keyboard up") { art() }
         hideKeyboard(); waitFor("the keyboard down", 5_000) { !imeVisible() }; settle(700)
@@ -620,7 +623,7 @@ class SmokeTourTest {
                 step("chat")
                 endGap(t, "${t.stored} $label chat, keyboard down")
                 composerEdgeSharp(t, label, "chat, keyboard down")
-                compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick(); settle()
+                tapComposer()
                 waitFor("the keyboard", 5_000) { imeVisible() }; settle(700)
                 step("chat-ime-up")
                 sameCharacterFrame("${t.stored} $label chat, keyboard down vs up", down, characterFrame(t))
@@ -704,8 +707,9 @@ class SmokeTourTest {
     /**
      * Every text under [scopeTag] read on [screen]'s pixels (RenderedContrast, the JVM sweep's measure): the glyph against
      * the colour really behind it, 4.5:1 for text, 3:1 for WCAG's large text. Fails the pass naming each text under its floor.
+     * With [scrolls] (the tag of the sheet's list) the texts behind the sheet's pinned header or footer are returned, not read.
      */
-    private fun checkContrast(screen: Bitmap, step: String, scopeTag: String) {
+    private fun checkContrast(screen: Bitmap, step: String, scopeTag: String, scrolls: String? = null): ContrastRead {
         val bmp = if (screen.config == Bitmap.Config.ARGB_8888) screen else screen.copy(Bitmap.Config.ARGB_8888, false)
         val w = bmp.width; val h = bmp.height
         val px = IntArray(w * h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
@@ -723,6 +727,9 @@ class SmokeTourTest {
         // pixels are the cover's, ink and ground alike (1.00:1, napCat light 4326ad3a); named as covered, never measured
         val popups = openPopups()
         val covered = ArrayList<String>()
+        val (bands, inBands) = if (scrolls != null) pinnedBands(scrolls, density) else emptyList<ScreenBox>() to emptySet<Int>()
+        val behind = LinkedHashSet<String>(); val read = LinkedHashSet<String>()
+        fun words(n: SemanticsNode) = n.config.getOrElseNullable(SemanticsProperties.Text) { null }?.joinToString() ?: ""
         val bad = texts.mapNotNull { n ->
             val at = n.positionOnScreen; val size = n.size
             if (size.width < 2 || size.height < 2) return@mapNotNull null
@@ -732,6 +739,7 @@ class SmokeTourTest {
                     "the popup at $cover (${popups.first { it.first == cover }.second.joinToString(", ").ifEmpty { "no text" }})"
                 return@mapNotNull null
             }
+            if (n.id !in inBands && WindowCover.coverOf(box, bands) != null) { behind += words(n); return@mapNotNull null }
             // Only text wholly shown is read: a box cut by the sheet's edge or its scroll viewport samples the scrim or the
             // sheet behind it, not the text (the 5th theme card and where's "connect a computer" under the sheet's bottom
             // edge read #838383 on #F4F4F4 and #FFFDF4 on #8C8B86 on the Pixel, 2026-12-01). boundsInWindow is clipped by
@@ -744,6 +752,7 @@ class SmokeTourTest {
             val sizeDp = style?.let { with(layouts[0].layoutInput.density) { it.fontSize.toPx() } / density } ?: 16f
             val large = RenderedContrast.isLarge(sizeDp, style?.fontWeight?.weight ?: 400)
             val m = RenderedContrast.measure(px, w, h, at.x.toInt(), at.y.toInt(), (at.x + size.width).toInt(), (at.y + size.height).toInt()) ?: return@mapNotNull null
+            read += words(n)
             val floor = RenderedContrast.floor(large)
             if (m.ratio >= floor) null
             else "\"${n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.joinToString()?.take(32)}\" ${"%.2f".format(m.ratio)}:1 " +
@@ -751,6 +760,69 @@ class SmokeTourTest {
         }
         check(covered.isEmpty()) { "$step: text covered by another window, not read: ${covered.joinToString("; ")}" }
         check(bad.isEmpty()) { "$step: text under its contrast floor on the device's pixels: ${bad.joinToString("; ")}" }
+        return ContrastRead(read, behind)
+    }
+
+    /** The texts one still answered for, and the ones behind a pinned band in it. */
+    private class ContrastRead(val read: Set<String>, val behind: Set<String>)
+
+    /**
+     * Where the sheet's pinned header and footer draw their ground and fade over the list [list] (sheetHeaderBand and
+     * sheetFooterBand: only while the list runs on under them), and the ids of the nodes in them, which are read as ever.
+     */
+    private fun pinnedBands(list: String, density: Float): Pair<List<ScreenBox>, Set<Int>> {
+        val at = node(hasTestTag(list)).config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: error("$list has no scroll range")
+        val boxes = ArrayList<ScreenBox>(); val ids = HashSet<Int>()
+        fun walk(n: SemanticsNode) { ids += n.id; n.children.forEach(::walk) }
+        val fade = SheetHeaderBand.FADE.value * density; val below = SheetHeaderBand.BELOW.value * density
+        for ((tag, drawn) in listOf("sheet.headerBand" to (at.value() > 0f), "sheet.footerBand" to (at.value() < at.maxValue())))
+            for (b in compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()) {
+                walk(b)
+                if (!drawn) continue
+                val p = b.positionOnScreen; val header = tag == "sheet.headerBand"
+                boxes += ScreenBox(p.x.toInt(), (if (header) p.y else p.y - fade).toInt(), (p.x + b.size.width).toInt(), (p.y + b.size.height + if (header) below + fade else 0f).toInt())
+            }
+        return boxes to ids
+    }
+
+    /**
+     * [checkContrast] of a sheet whose list runs on behind a pinned header and footer (the chats list under its search field):
+     * a row there is under the band's ground or its fade, not on screen to read (1.00-1.49:1 on the emulator, 2026-12-25, whose
+     * sheet ends in the middle of a row). It is not let off: the list is scrolled on until every such text has been read in the
+     * clear, with the sheet pulled up to its full height, as a person would, when its half height has no room for them (the
+     * filter's words at the largest text leave about 40 dp of list, 2026-12-25). One that never comes clear fails the step.
+     */
+    private fun checkContrastScrolled(first: Bitmap, step: String, scopeTag: String, list: String) {
+        val one = checkContrast(first, step, scopeTag, list)
+        val read = HashSet(one.read); val left = LinkedHashSet(one.behind)
+        if (left.isEmpty()) return
+        var looks = 0; var pulledUp = false
+        // by its words: each row's title is its own, a date or badge two rows share counts once
+        while (left.isNotEmpty() && looks < 24) {
+            val range = node(hasTestTag(list)).config[SemanticsProperties.VerticalScrollAxisRange]
+            if (range.value() >= range.maxValue()) {
+                if (pulledUp) break
+                pulledUp = true
+                val before = node(hasTestTag(list)).size.height
+                compose.onAllNodes(hasTestTag(list))[0].performScrollToIndex(0); settle(300)
+                compose.onAllNodes(hasTestTag("sheet.headerBand"))[0].performTouchInput { swipe(center, Offset(center.x, center.y - 1_000f), 300) }
+                settle(1_000)
+                val after = node(hasTestTag(list)).size.height
+                log("$step: no room for the list at the sheet's half height ($before px); pulled up ($after px)")
+                check(after > before) { "$step: the sheet did not come up to its full height (the list $before px, then $after px)" }
+                val up = checkContrast(ins.uiAutomation.takeScreenshot() ?: error("no screenshot at $step, pulled up"), "$step, pulled up", scopeTag, list)
+                read += up.read; left -= up.read; left += up.behind - read
+                continue
+            }
+            compose.onAllNodes(hasTestTag(list))[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 80f * ctx.resources.displayMetrics.density) }
+            settle(500); looks++
+            check(e2eInFront()) { "the e2e app is not in front at $step, scrolled" }
+            val next = checkContrast(ins.uiAutomation.takeScreenshot() ?: error("no screenshot at $step, scrolled"), "$step, scrolled", scopeTag, list)
+            read += next.read; left -= next.read; left += next.behind - read
+        }
+        log("$step: behind the pinned bands at first: ${one.behind}; read in the clear after $looks scrolls: ${left.isEmpty()}")
+        check(left.isEmpty()) { "$step: text never clear of the sheet's pinned bands, so never read: $left" }
+        compose.onAllNodes(hasTestTag(list))[0].performScrollToIndex(0); settle(300)
     }
 
     // MARK: the theme picker's list, read from the screen
@@ -818,7 +890,7 @@ class SmokeTourTest {
             for ((k, v) in extras) when (v) { is Boolean -> putExtra(k, v); else -> putExtra(k, v.toString()) }
         }
         scenario?.close(); scenario = ActivityScenario.launch(intent)
-        // The first frame within 2 s of the look change (pm 2026-12-05): on e9fb2c08 the activity relaunched for dark went RESUMED
+        // The first frame within 2 s of the look change (2026-12-05): on e9fb2c08 the activity relaunched for dark went RESUMED
         // and "Displayed", then drew nothing for 20 s, every theme on the Pixel (a composition inside the title pill's measure,
         // fix/120-ime-dark). The 20 s wait it had read that as a slow start; a blank screen is a failure of its own.
         val shown = android.os.SystemClock.uptimeMillis()
@@ -848,8 +920,8 @@ class SmokeTourTest {
     }
 
     /**
-     * One frame for the character everywhere (pm 2026-12-05): the same size and the same place on the composer's corner with the
-     * keyboard down and up (pm 2026-12-03), on an empty chat and in a chat. Within 1 px (the idle's bob is drawn, not laid out).
+     * One frame for the character everywhere (2026-12-05): the same size and the same place on the composer's corner with the
+     * keyboard down and up (2026-12-03), on an empty chat and in a chat. Within 1 px (the idle's bob is drawn, not laid out).
      */
     private fun sameCharacterFrame(where: String, a: androidx.compose.ui.geometry.Rect?, b: androidx.compose.ui.geometry.Rect?) {
         if (a == null && b == null) { log("$where: no character drawn, frame check skipped"); return }
@@ -859,7 +931,7 @@ class SmokeTourTest {
     }
 
     /**
-     * The end of a chat (the maintainer 2026-12-03 on the iPhone: "Is there too much vertical padding at the end?"; pm's rule for both
+     * The end of a chat (the maintainer 2026-12-03 on the iPhone: "Is there too much vertical padding at the end?"; the review's rule for both
      * apps): the last line's bottom to the composer's top edge is the character's visible height above the composer + 12dp, or
      * 16dp with none, within 4dp on a device. Read from positionInRoot and the laid-out size, never the clipped boundsInRoot.
      *
@@ -895,7 +967,7 @@ class SmokeTourTest {
     }
 
     /**
-     * The composer edge (the maintainer 2026-12-04, via pm; iOS tests 7c709b1f, fix 6aa2bc9f): text is fully sharp down to the composer's top
+     * The composer edge (the maintainer 2026-12-04, via review; iOS tests 7c709b1f, fix 6aa2bc9f): text is fully sharp down to the composer's top
      * with no band above it, and runs on faint and blurred (7 dp under the ground's wash, 2026-12-05) in the margin under the panel. Every theme, light and dark, keyboard down
      * and up (the tour's passes). Two reads:
      *  - the band's START, from the transcript's own `chat.edgeBlurStart` marker (a 1 dp node the host lays at the band's top): it
@@ -906,7 +978,7 @@ class SmokeTourTest {
      *    with and without the band, hence its 0.99), so the ratio of two sharp lines follows their content: a short last line over the
      *    dark themes' dot ground read 0.94 on the Pixel (a8bca203, every dark theme), 0.64-0.94 offline over the same shots; the same
      *    last line through the 2 dp margin blur reads 0.001-0.002. 0.7 stays hundreds of times above any blur. Skipped, and logged, when no other line sits wholly in the sharp zone, or the mode is the fade
-     *    (Android 10-11, or the high-contrast text setting): there the band is a solid ground, no blur to measure.
+     *    (the high-contrast text setting): there the band is a solid ground, no blur to measure.
      */
     private fun composerEdgeSharp(theme: ThemeId, label: String, where: String) {
         compose.waitForIdle()
@@ -914,7 +986,7 @@ class SmokeTourTest {
         val panelTop = node(hasTestTag("chat.panel")).positionInRoot.y
         val marker = compose.onAllNodes(hasTestTag("chat.edgeBlurStart"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
         val tag = "${theme.stored} $label $where"
-        if (marker == null) { log("TOUR EDGE $tag: no blur band (the fade: Android 10-11 or the high-contrast setting)"); return }
+        if (marker == null) { log("TOUR EDGE $tag: no blur band (the fade: the high-contrast setting)"); return }
         val start = marker.positionInRoot.y
         log("TOUR EDGE $tag: band starts ${"%.1f".format((panelTop - start) / d)} dp above the panel's top")
         check(kotlin.math.abs((panelTop - start) / d) <= 1f) { "$tag: the blur starts ${"%.1f".format((panelTop - start) / d)} dp above the composer's top, wants 0" }
@@ -1001,6 +1073,20 @@ class SmokeTourTest {
         scenario!!.onActivity { a -> on = ViewCompat.getRootWindowInsets(a.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
         return on
     }
+    private var composerTapAt = Long.MIN_VALUE / 2
+    /**
+     * One tap on the composer, never the second half of a double tap. A test's touches carry the test clock's time, and with the
+     * animations off that clock stands still while the test sleeps: two taps seconds apart reached the field under 300 ms apart,
+     * a double tap, which opens the text menu ("Autofill") and not the keyboard (every theme's guards on the emulator, 2026-12-25).
+     */
+    private fun tapComposer() {
+        val apart = android.view.ViewConfiguration.getDoubleTapTimeout() + 100L
+        val since = compose.mainClock.currentTime - composerTapAt
+        if (since < apart) { log("composer tap: $since ms on the test clock since the last one; the clock is moved on"); compose.mainClock.advanceTimeBy(apart - since) }
+        compose.onAllNodes(hasTestTag("chat.composer"))[0].performClick()
+        composerTapAt = compose.mainClock.currentTime
+        settle()
+    }
     /** The keyboard down through the window's insets controller: never system back. */
     private fun hideKeyboard() {
         scenario!!.onActivity { a -> WindowCompat.getInsetsController(a.window, a.window.decorView).hide(WindowInsetsCompat.Type.ime()) }
@@ -1038,7 +1124,7 @@ class SmokeTourTest {
     private fun log(s: String) {
         Log.w("teemoon", "[smoke] $s")
         ins.sendStatus(2, android.os.Bundle().apply { putString("smoke", s) })
-        // kept beside the shots, so tools/smoke_tour.sh pulls it (pm 2026-12-04: every theme's one-exchange end gap was only
+        // kept beside the shots, so tools/smoke_tour.sh pulls it (2026-12-04: every theme's one-exchange end gap was only
         // in logcat, which the tour does not keep)
         runCatching { File(ctx.getExternalFilesDir(null), "smoke").apply { mkdirs() }.resolve("log.txt").appendText("$s\n") }
     }

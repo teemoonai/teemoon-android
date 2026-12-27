@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.2.1; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
+// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.0; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
 //
 // A near.ai model a send went to sealed, now listed third-party or proxied, asks once before its first plain send.
 package ai.teemoon.confidential
@@ -41,7 +41,7 @@ class TierDowngradeTest {
     }
 
     /**
-     * pm 2026-11-20 (iOS's fail-safe, SealedModels.Read.unreadable): a list teemoon can't read is never
+     * 2026-11-20 (iOS's fail-safe, SealedModels.Read.unreadable): a list teemoon can't read is never
      * "nothing was sealed". The active plain near.ai model is owed the ask, and nothing overwrites the list while it
      * can't be read (a write would drop the ids it holds); another provider still never asks.
      */
@@ -183,15 +183,13 @@ class TierDowngradeTest {
     }
 
     /**
-     * Card tier-downgrade-ask v4 + follow-ups (iOS, approved 2026-11-19T06:26:42Z), word for word: the model is named
-     * once, in the title. (1.1.1 audit B1.) The way through, "send without encryption", is pinned in app's SendChoicesTest.
+     * Approved by the maintainer 2026-12-26, word for word; the message names the model too. (1.1.1 audit B1.) The way through, "send without encryption", is pinned in app's SendChoicesTest.
      */
     @Test fun theAskIsTheApprovedCopyExactly() {
         val sealed = SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()); sealed.arm(model)
         val ask = session(Confidentiality.TEE_THIRD_PARTY, sealed).tierDowngradeAsk!!
         val name = ai.teemoon.providers.ModelCatalog.compactName(model)
         assertEquals("$name isn't end-to-end encrypted anymore", ask.title)
-        assertEquals("near.ai now lists it as running outside its own enclaves, so this message would reach near.ai over ordinary TLS. your earlier messages to it were sealed.", ask.message)
-        assertFalse(ask.message.contains(name))
+        assertEquals("near.ai now lists $name as running outside its secure enclaves, so near.ai could read new messages. earlier messages to $name were locked.", ask.message)
     }
 }

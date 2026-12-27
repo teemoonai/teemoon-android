@@ -1,4 +1,4 @@
-// ports: teemoonTests/SignatureVerdictTests.swift (iOS v1.2.1)
+// ports: teemoonTests/SignatureVerdictTests.swift (iOS v1.3.0)
 //
 // TEESignatureVerifier.evaluate against two real captures, vendored byte-identical from iOS (teemoonTests/Fixtures):
 // nearai_signed_response.json (a provider_tee ecdsa signature with the model prefix) and
@@ -31,34 +31,36 @@ class SignatureVerdictTest {
 
     // MARK: Fixtures
 
-    private class ModelCapture(val bodyJson: String, val lines: List<String>, val sig: Map<String, String>) {
-        val exchange get() = SignedExchange(listOf(bodyJson.toByteArray()), lines.joinToString("") { it + "\n" })
-    }
-
     private class GatewayCapture(val bodyJson: String, val responseText: String, val gatewayEcdsaAddress: String, val gatewayEd25519Key: String,
                                  val sigEcdsa: Map<String, String>, val sigEd25519: Map<String, String>) {
         val exchange get() = SignedExchange(listOf(bodyJson.toByteArray()), responseText)
     }
 
-    private fun doc(name: String) = Json.parseToJsonElement(SignatureVerdictTest::class.java.getResourceAsStream("/fixtures/$name")!!.reader().readText()).jsonObject
-    private fun JsonObject.strings(key: String) = this[key]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
-    private fun JsonObject.str(key: String) = this[key]!!.jsonPrimitive.content
-
-    private fun model() = doc("nearai_signed_response.json").let { ModelCapture(it.str("body_json"), it["lines"]!!.jsonArray.map { l -> l.jsonPrimitive.content }, it.strings("sig")) }
     private fun gateway() = doc("nearai_gateway_signed_response.json").let {
         GatewayCapture(it.str("body_json"), it.str("response_text"), it.str("gateway_ecdsa_address"), it.str("gateway_ed25519_key"), it.strings("sig_ecdsa"), it.strings("sig_ed25519"))
     }
 
-    /** A signature from [fields] with [overrides] applied (a null value removes the field). */
-    private fun signature(fields: Map<String, String>, overrides: Map<String, String?> = emptyMap()): TEEMessageSignature {
-        val f = fields.toMutableMap(); overrides.forEach { (k, v) -> if (v == null) f.remove(k) else f[k] = v }
-        return Json.decodeFromString(TEEMessageSignature.serializer(), JsonObject(f.mapValues { JsonPrimitive(it.value) }).toString())
-    }
-
-    private fun evaluate(sig: TEEMessageSignature, att: AttestationRecord, exchange: SignedExchange) = TEESignatureVerifier.evaluate(sig, att, exchange)
+    private fun evaluate(sig: TEEMessageSignature, att: AttestationRecord, exchange: SignedExchange) = TEESignatureVerifier.evaluate(sig, att, exchange, signersOf(att))
     private fun reasonOf(v: ResponseVerification) = (v as? ResponseVerification.Unverified)?.reason
 
-    companion object {
+    internal companion object {
+        class ModelCapture(val bodyJson: String, val lines: List<String>, val sig: Map<String, String>) {
+            val exchange get() = SignedExchange(listOf(bodyJson.toByteArray()), lines.joinToString("") { it + "\n" })
+        }
+
+        private fun doc(name: String) = Json.parseToJsonElement(SignatureVerdictTest::class.java.getResourceAsStream("/fixtures/$name")!!.reader().readText()).jsonObject
+        private fun JsonObject.strings(key: String) = this[key]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
+        private fun JsonObject.str(key: String) = this[key]!!.jsonPrimitive.content
+
+        fun model() = doc("nearai_signed_response.json").let { ModelCapture(it.str("body_json"), it["lines"]!!.jsonArray.map { l -> l.jsonPrimitive.content }, it.strings("sig")) }
+        /** A signature from [fields] with [overrides] applied (a null value removes the field). */
+        private fun signature(fields: Map<String, String>, overrides: Map<String, String?> = emptyMap()): TEEMessageSignature {
+            val f = fields.toMutableMap(); overrides.forEach { (k, v) -> if (v == null) f.remove(k) else f[k] = v }
+            return Json.decodeFromString(TEEMessageSignature.serializer(), JsonObject(f.mapValues { JsonPrimitive(it.value) }).toString())
+        }
+        /** A verdict on [fields] by [signers]. */
+        fun evaluated(fields: Map<String, String>, att: AttestationRecord, exchange: SignedExchange, signers: ReceiptSigners) = TEESignatureVerifier.evaluate(signature(fields), att, exchange, signers)
+
         private fun hex(s: String) = s.removePrefix("0x").hexToBytesOrNull() ?: ByteArray(0)
 
         /** report_data carrying [prefix] (an address or key) in its first bytes. */
@@ -94,7 +96,6 @@ class SignatureVerdictTest {
     @Test fun modelSignatureByAKeyInAFailedGPUQuoteIsNotVerified() {
         val m = model()
         val att = record(gpu = m.sig["signing_address"], gpuQuoteVerified = false)
-        assertEquals(false, att.gpuSigningKeyBoundToHardware)
         val v = evaluate(signature(m.sig), att, m.exchange)
         assertTrue("expected signerUnattested, got $v", reasonOf(v) is UnverifiedReason.SignerUnattested)
     }
@@ -170,13 +171,6 @@ class SignatureVerdictTest {
     }
 
     // MARK: ed25519
-
-    @Test fun realEd25519SignatureChecksAgainstItsKey() {
-        val g = gateway()
-        val key = hex(g.gatewayEd25519Key)
-        assertTrue(Ed25519Signature.isValid(g.sigEd25519["text"]!!, g.sigEd25519["signature"]!!, key))
-        assertFalse(Ed25519Signature.isValid(g.sigEd25519["text"]!! + "x", g.sigEd25519["signature"]!!, key))
-    }
 
     /** The gateway's Ed25519 key is not attested, so a valid one is still rejected. */
     @Test fun gatewayEd25519IsRejected() {

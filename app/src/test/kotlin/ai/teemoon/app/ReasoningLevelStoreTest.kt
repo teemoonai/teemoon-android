@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningLevelTests.swift (iOS v1.2.1; aChoiceCountsOnlyInDeveloperMode; iOS keeps the dictionary
+// ports: teemoonTests/ReasoningLevelTests.swift (iOS v1.3.0; aChoiceCountsOnlyInDeveloperMode; iOS keeps the dictionary
 //        in UserDefaults, here AppSettings over its Prefs seam, one JSON string under the same key)
 //        + Android-only: the transport reads the stored choice through ReasoningLevel.chooser, and on device a choice
 //        of "on" thinks.
@@ -60,7 +60,7 @@ class ReasoningLevelStoreTest {
 
     /**
      * Developer mode off, whatever is stored for the model — every level any control offers — the transport is handed no
-     * pick (pm 2026-11-13: model info's hiding is display only; the wire is today's). The bytes that follow from "no pick"
+     * pick (2026-11-13: model info's hiding is display only; the wire is today's). The bytes that follow from "no pick"
      * are ReasoningEffortTest.withNoPickTheBodyIsTheSameBytesWhateverTheChooser, in :inference (a real OkHttp client
      * here meets Paparazzi's Android classes and looks for Conscrypt).
      */

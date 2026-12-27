@@ -1,5 +1,5 @@
-// ports: teemoonTests/ChatFilterListHostedTests.swift (iOS v1.2.1; the "what happened" link and the empty result; iOS merge 4631e8f7)
-// android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in pm): the chats list's filter button, its menu, the
+// ports: teemoonTests/ChatFilterListHostedTests.swift (iOS v1.3.0; the "what happened" link and the empty result; iOS merge 4631e8f7)
+// android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in review): the chats list's filter button, its menu, the
 // token in search, as a user meets them; the incident sheet's link still opens the list filtered; the row badges stay. TalkBack
 // names the button and the token, and the token's remove is an action. Robolectric (the motion package: its own JVM).
 package ai.teemoon.app.motion
@@ -121,7 +121,7 @@ class ChatFilterBTest {
         assertEquals(e.count, rule.onAllNodesWithTag("threads.exposedBadge", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
-    // ── "what happened" and the empty result (iOS ChatFilterListHostedTests; pm 2026-12-06) ───────────────────────
+    // ── "what happened" and the empty result (iOS ChatFilterListHostedTests; 2026-12-06) ───────────────────────
 
     /** Filtered with matches: the qualifier ends with the divider's "what happened". */
     @Test fun theQualifierEndsWithWhatHappened() {
@@ -243,13 +243,13 @@ class ChatFilterBTest {
     @Test fun theButtonAndTheTokenAreNamedForTalkBack() {
         list(initialFilter = ExposureFilter.CHAT_FILTER_ID)
         val button = rule.onNodeWithTag("threads.filterButton").fetchSemanticsNode()
-        assertEquals("the approved name (private notes)", listOf("filter chats"), button.config.getOrNull(SemanticsProperties.ContentDescription))
+        assertEquals("the approved name (the planning notes)", listOf("filter chats"), button.config.getOrNull(SemanticsProperties.ContentDescription))
         assertEquals(Role.Button, button.config.getOrNull(SemanticsProperties.Role))
         val token = rule.onNodeWithTag("threads.filterToken").fetchSemanticsNode()
         val said = (token.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + token.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text })
         assertTrue("the token says its filter: $said", said.any { IncidentExposureCopy.FILTER_LABEL in it })
         assertEquals(Role.Button, token.config.getOrNull(SemanticsProperties.Role))
-        assertEquals("the approved action (private notes)", "remove filter", token.config[SemanticsActions.OnClick].label)
+        assertEquals("the approved action (the planning notes)", "remove filter", token.config[SemanticsActions.OnClick].label)
         rule.onNodeWithTag("threads.filterToken").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
         rule.onNodeWithTag("threads.filterToken").assertDoesNotExist()
     }

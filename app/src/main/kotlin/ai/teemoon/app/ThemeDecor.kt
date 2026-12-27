@@ -72,13 +72,13 @@ var androidx.compose.ui.semantics.SemanticsPropertyReceiver.themeArtRes by Theme
  */
 @Composable
 fun ThemeTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, textAlign: TextAlign? = null,
-    /** The chat's own title only (the maintainer, pm 2026-11-29: "Add word-art title"): settings, appearance and trust titles stay plain. */
+    /** The chat's own title only (the maintainer, 2026-11-29: "Add word-art title"): settings, appearance and trust titles stay plain. */
     wordArt: Boolean = false,
     /** False in the chat's title pill (iOS): on its frost the sticker's edge reads as a halo, so the letters are drawn plain, in the same colour. */
     sticker: Boolean = true,
     /**
      * The system's title: the text colour in the body face, no sticker — where iOS draws a plain navigationTitle (the model
-     * card, ModelDetailView (iOS v1.2.1); the maintainer 2026-12-09 in pm: "Yes match ios").
+     * card, ModelDetailView (iOS v1.3.0); the maintainer 2026-12-09 in pm: "Yes match ios").
      */
     plain: Boolean = false) {
     val theme = LocalThemeAxes.current
@@ -144,7 +144,7 @@ data class StickerEdge(val stroke: Dp, val shadow: Boolean, val edge: Edge) {
 }
 
 /**
- * Word-art (the coconut can's title; the maintainer, pm 2026-11-29: "Add word-art title"): each character takes the next colour of
+ * Word-art (the coconut can's title; the maintainer, 2026-11-29: "Add word-art title"): each character takes the next colour of
  * [cycle] — red, yellow, blue, white — and a space takes none, so the cycle runs on through the words.
  */
 fun wordArt(text: String, cycle: List<Color>): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
@@ -210,7 +210,7 @@ private class PatternFrame { var origin by mutableStateOf(Offset.Zero); var root
 
 /**
  * A sheet's frame ([IosSheet] provides it): inside one, the pattern's grid is anchored to the SHEET's top-left, not the
- * root's, so the dots ride with the sheet as it is dragged. The maintainer via pm 2026-12-09: "In ios pulling sheet up keeps
+ * root's, so the dots ride with the sheet as it is dragged. the maintainer 2026-12-09: "In ios pulling sheet up keeps
  * background on sheet but in android the background is just seen through transparent sheet so the effect is different.
  * Ios actually looks like a sheet is pulled but android doesnt". Root-anchored, a sheet page's dots stood still and lined
  * up with the chat's behind it (same ground in light, same grid) while only the rows moved: it read as see-through glass.

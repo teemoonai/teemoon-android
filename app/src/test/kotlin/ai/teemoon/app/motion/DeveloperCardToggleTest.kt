@@ -1,4 +1,4 @@
-// Backlog #59, the parity check for an iOS bug (the maintainer 2026-12-13: "if you turn off developer card after generation, theres
+// , the parity check for an iOS bug (the maintainer 2026-12-13: "if you turn off developer card after generation, theres
 // still a big gap where the card used to be"). The case: a chat with one finished reply, developer mode on so the reply shows
 // its developer card, developer mode turned off (Settings is a sheet over the chat, so the chat stays composed and only its
 // developerMode flag changes), back to the chat. The card must leave no space behind: the transcript is laid out as a chat

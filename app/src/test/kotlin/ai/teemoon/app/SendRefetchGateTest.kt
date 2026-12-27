@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.2.1; ComposerRefetchBeforeAskTests: aHeldRetryIsRetiredOnTheReRead, aSwitchDuringTheWaitDropsTheTap,
+// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.3.0; ComposerRefetchBeforeAskTests: aHeldRetryIsRetiredOnTheReRead, aSwitchDuringTheWaitDropsTheTap,
 //        stillOfflineAsksOnItsOwnAnswerOnce's running-flag reset)
 //
 // The composer's refetch before it asks (SendRefetchGate; after-112 B_nearai). Audit of c172a4bd, 2026-11-27: a refetch that throws
@@ -26,7 +26,7 @@ import org.junit.Test
 class SendRefetchGateTest {
     private class FakePort : SendRefetchGate.Port {
         var due = true
-        var context: String? = "near|glm"
+        var place = TapPlace("near", "glm", "https://near.example/v1")
         var policy = TrustSendPolicy.BLOCK
         var fetches = 0
         var answer: CompletableDeferred<Unit>? = null
@@ -38,7 +38,6 @@ class SendRefetchGateTest {
             answer?.await()
         }
         override fun policy() = policy
-        override fun context() = context
     }
 
     /** The screen's scope: rememberCoroutineScope's job is not the test's; the handler stands in for the app's. */
@@ -48,7 +47,7 @@ class SendRefetchGateTest {
      * ChatScreen.attemptSend / attemptRetry over the gate, reduced to what the gate touches: the draft, the asks drawn, what was sent,
      * and the held retry (gatedRetry), which a retry that asks holds and a send that asks clears.
      */
-    private class Composer(val gate: SendRefetchGate) {
+    private class Composer(val gate: SendRefetchGate, val port: FakePort) {
         var draft = "hello"
         var heldRetry = false
         val asks = ArrayList<TrustSendPolicy>()
@@ -58,19 +57,19 @@ class SendRefetchGateTest {
         }
         fun tap(policy: TrustSendPolicy = TrustSendPolicy.CONFIRM, refetched: Boolean = false) {
             val prep = prep(policy)
-            if (gate.first(prep, refetched, retireHeldRetry = { heldRetry = false }) { tap(it, refetched = true) }) return
+            if (gate.first(prep, refetched, { SendTap(port.place, GatedSend(draft, emptyList<Unit>())) }, retireHeldRetry = { heldRetry = false }) { tap(it, refetched = true) }) return
             if (prep == SendPrep.READY) { sent += draft; draft = "" } else { heldRetry = false; asks += policy }
         }
         fun retry(policy: TrustSendPolicy = TrustSendPolicy.CONFIRM, refetched: Boolean = false) {
             val prep = prep(policy)
-            if (gate.first(prep, refetched, retireHeldRetry = { heldRetry = false }) { retry(it, refetched = true) }) return
+            if (gate.first(prep, refetched, { SendTap(port.place, TapQuestion("m-1")) }, retireHeldRetry = { heldRetry = false }) { retry(it, refetched = true) }) return
             if (prep == SendPrep.READY) sent += "the retry" else { heldRetry = true; asks += policy }
         }
     }
 
     @Test fun theRefetchRunsOnceAndTheTapReadsTheFreshGate() = runTest {
         val port = FakePort()
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.tap(); advanceUntilIdle()
         assertEquals(1, port.fetches)
         assertEquals("the fix-key gate, read after the refetch", listOf(TrustSendPolicy.BLOCK), c.asks)
@@ -79,7 +78,7 @@ class SendRefetchGateTest {
 
     @Test fun aSecondTapDuringTheWaitIsDropped() = runTest {
         val port = FakePort().apply { answer = CompletableDeferred() }
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.tap(); advanceUntilIdle()
         c.tap(); advanceUntilIdle()
         assertEquals(1, port.fetches)
@@ -91,7 +90,7 @@ class SendRefetchGateTest {
     /** Fix 1 (iOS's defer): a refetch that throws clears the busy flag, so the next tap still reaches its ask. */
     @Test fun aRefetchThatThrowsLeavesTheGateFree() = runTest {
         val port = FakePort().apply { throwNext = true }
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.tap(); advanceUntilIdle()
         assertFalse("the gate is still busy after the refetch threw", c.gate.running)
         port.due = false   // the next tap's gate asks at once
@@ -107,7 +106,7 @@ class SendRefetchGateTest {
     @Test fun aRefetchThatThrowsStillAsksAndDoesNotEscape() = runTest {
         val port = FakePort().apply { throwNext = true }
         val bare = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))   // as rememberCoroutineScope: no handler
-        val c = Composer(SendRefetchGate(bare, port))
+        val c = Composer(SendRefetchGate(bare, port), port)
         c.tap(); advanceUntilIdle()
         assertFalse(c.gate.running)
         assertEquals("the tap reached the gate's ask after the throw", listOf(TrustSendPolicy.BLOCK), c.asks)
@@ -117,10 +116,10 @@ class SendRefetchGateTest {
     /** Fix 2 (iOS: attestedContext changed → drop): a place switched during the wait gets nothing; the draft stays in the field. */
     @Test fun aPlaceSwitchedDuringTheRefetchGetsNothing() = runTest {
         val port = FakePort().apply { answer = CompletableDeferred() }
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.tap(); advanceUntilIdle()
         assertTrue(c.gate.running)
-        port.context = "fireworks|kimi"; port.policy = TrustSendPolicy.ALLOW   // the new place sends at once
+        port.place = TapPlace("fireworks", "kimi", "https://fireworks.example/v1"); port.policy = TrustSendPolicy.ALLOW   // the new place sends at once
         port.answer!!.complete(Unit); advanceUntilIdle()
         assertEquals("nothing went to the place switched to", emptyList<String>(), c.sent)
         assertEquals("no ask for a tap on another place", emptyList<TrustSendPolicy>(), c.asks)
@@ -131,7 +130,7 @@ class SendRefetchGateTest {
     /** iOS aHeldRetryIsRetiredOnTheReRead: a retry held by an earlier ask is retired when the tap re-reads the gate. */
     @Test fun aHeldRetryIsRetiredOnTheReRead() = runTest {
         val port = FakePort().apply { policy = TrustSendPolicy.ALLOW }
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.heldRetry = true   // an earlier retry's ask, never answered
         c.retry(); advanceUntilIdle()
         assertEquals("the re-read let it go", listOf("the retry"), c.sent)
@@ -141,7 +140,7 @@ class SendRefetchGateTest {
     /** ... and held again when the re-read still asks. */
     @Test fun aReReadThatStillAsksHoldsTheRetryAgain() = runTest {
         val port = FakePort().apply { policy = TrustSendPolicy.CONFIRM }
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.retry(); advanceUntilIdle()
         assertTrue(c.heldRetry)
         assertEquals(listOf(TrustSendPolicy.CONFIRM), c.asks)
@@ -150,12 +149,37 @@ class SendRefetchGateTest {
     /** A switch retires the held retry too (iOS: pendingRetry = nil on the drop). */
     @Test fun aSwitchRetiresTheHeldRetry() = runTest {
         val port = FakePort().apply { answer = CompletableDeferred() }
-        val c = Composer(SendRefetchGate(screenScope(), port))
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
         c.heldRetry = true
         c.retry(); advanceUntilIdle()
-        port.context = "fireworks|kimi"
+        port.place = TapPlace("fireworks", "kimi", "https://fireworks.example/v1")
         port.answer!!.complete(Unit); advanceUntilIdle()
         assertFalse(c.heldRetry)
         assertTrue(c.sent.isEmpty())
+    }
+
+    /**
+     * A tap sends the message as it was at the tap (the maintainer's call, 2026-12-22): a draft edited during the refetch went out as it
+     * stood when near.ai answered, mid-sentence. protects: nothing typed after the tap is sent by it, and it stays in the field.
+     */
+    @Test fun aDraftEditedDuringTheRefetchIsNotSent() = runTest {
+        val port = FakePort().apply { answer = CompletableDeferred(); policy = TrustSendPolicy.ALLOW }
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
+        c.tap(); advanceUntilIdle()
+        c.draft = "hello, and by the w"
+        port.answer!!.complete(Unit); advanceUntilIdle()
+        assertEquals(emptyList<String>(), c.sent)
+        assertEquals("hello, and by the w", c.draft)
+    }
+
+    /** ...and a second tap, on the edited draft, is that draft's own: it takes the wait over rather than being dropped with the first. */
+    @Test fun aTapOnTheEditedDraftTakesTheWaitOver() = runTest {
+        val port = FakePort().apply { answer = CompletableDeferred(); policy = TrustSendPolicy.ALLOW }
+        val c = Composer(SendRefetchGate(screenScope(), port), port)
+        c.tap(); advanceUntilIdle()
+        c.draft = "hello again"; c.tap(); advanceUntilIdle()
+        port.answer!!.complete(Unit); advanceUntilIdle()
+        assertEquals(listOf("hello again"), c.sent)
+        assertEquals("near.ai was asked once", 1, port.fetches)
     }
 }

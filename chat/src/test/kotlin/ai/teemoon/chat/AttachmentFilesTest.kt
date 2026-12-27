@@ -2,6 +2,7 @@
 // every delete path sweeps the files no row names. ChatMigrationTest (device) holds the real SQLite cascade.
 package ai.teemoon.chat
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +35,56 @@ class AttachmentFilesTest {
         assertTrue(files.resolve("a.jpg") != null)
     }
 
+    private fun photo() = ChatRepository.NewAttachment("image/jpeg", 2, 1, byteArrayOf(9, 9), byteArrayOf(1))
+    private fun filesIn(files: AttachmentFiles) = files.dir.walkTopDown().filter { it.isFile }.map { it.name }.toList()
+
+    /**
+     * The chat closes while a question's photos are being written (a held question's, as its row is: the user holds it and
+     * leaves). The file work was never cut off, but the rows' insert between its two halves was: the question kept its row
+     * and lost its photos, and it was asked without them when it was released.
+     */
+    @Test fun aQuestionsPhotosLandThoughItsChatClosedWhileTheyWereWritten() = kotlinx.coroutines.runBlocking {
+        val dao = ListChatDao(); val files = AttachmentFiles(tmp.newFolder("attachments"), io = kotlinx.coroutines.Dispatchers.IO)
+        // as Room's: the insert suspends, and a caller cancelled meanwhile is not answered
+        val store = object : ChatDao by dao {
+            override suspend fun insertAttachments(attachments: List<AttachmentEntity>) { kotlinx.coroutines.yield(); dao.insertAttachments(attachments) }
+        }
+        val repo = ChatRepository(store, files = files)
+        dao.insertChat(ThreadEntity("t", null, 1), listOf(MessageEntity("m", "t", "user", "look", 1)))
+        val send = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { repo.addAttachments("m", listOf(photo(), photo())) }
+        send.cancel(); send.join()
+        assertEquals("the question's photos", 2, dao.attachments.size)
+        assertEquals(listOf(listOf<Byte>(9, 9), listOf<Byte>(9, 9)), dao.attachments.map { repo.attachmentBytes(it.path)?.toList() })
+        assertEquals("nothing left pending", dao.attachments.map { it.path }.sorted(), filesIn(files).sorted())
+    }
+
+    /**
+     * The chat is deleted while a question's photos are being written: the rows have no message to belong to, and the insert
+     * throws. The files stayed under pending/, counted as still being written, where no sweep of this process removes them:
+     * a deleted chat's photos on the disk until the app was next started.
+     */
+    @Test fun photosWhoseRowsCouldNotBeWrittenLeaveNoFile() = runTest {
+        val dao = ListChatDao(); val files = AttachmentFiles(tmp.newFolder("attachments"))
+        val repo = ChatRepository(dao, files = files)
+        assertTrue("the insert's own failure reaches the caller", runCatching { repo.addAttachments("gone", listOf(photo(), photo())) }.isFailure)
+        assertEquals(emptyList<String>(), filesIn(files))
+        assertTrue(dao.attachments.isEmpty())
+    }
+
+    /**
+     * protects: a question stored with photos never comes back without them (send-path hunt, 2026-12-22). Killed after the rows are
+     * written and before the file is moved into place, the photo was still under pending/, and the launch sweep removed it.
+     */
+    @Test fun aKillBeforeAQuestionsPhotoIsMovedIsFinishedAtLaunch() = runTest {
+        val dao = ListChatDao(); val files = AttachmentFiles(tmp.newFolder("attachments"))
+        dao.insertChat(ThreadEntity("t", null, 1), listOf(MessageEntity("q", "t", "user", "look", 1)), listOf(AttachmentEntity("a", "q", 0, "image/jpeg", 1, 1, "abc.jpg", ByteArray(1))))
+        // what the killed process left: written straight to the folder, so nothing here is "still being written" by this one
+        File(files.dir, "pending").mkdirs(); File(files.dir, "pending/abc.jpg").writeText("the photo"); File(files.dir, "pending/other.jpg").writeText("no row names it")
+        ChatRepository(dao, files = files).sweepAttachmentFiles()
+        assertEquals("the photo", files.read("abc.jpg")?.decodeToString())
+        assertEquals(listOf("abc.jpg"), filesIn(files))
+    }
+
     @Test fun deletingAChatTakesItsImageFilesWithIt() = runTest {
         val dao = ListChatDao(); val files = AttachmentFiles(tmp.newFolder("attachments")); var scrubs = 0
         val repo = ChatRepository(dao, maintenance = { scrubs++ }, files = files)
@@ -46,13 +97,16 @@ class AttachmentFilesTest {
         assertEquals(1, scrubs)
     }
 
-    /** A retry's truncation deletes text and images like any delete — and, until 1.1.0, skipped the store's scrub. */
-    @Test fun aRetrysTruncationSweepsAndScrubsLikeEveryOtherDelete() = runTest {
+    /**
+     * A retry's delete takes text and images like any delete — and, until 1.1.0, skipped the store's scrub. It deletes exact
+     * ids (replaceQuestion: the old reply by id, the question saved again), never a time range (lows2).
+     */
+    @Test fun aRetrysDeleteSweepsAndScrubsLikeEveryOtherDelete() = runTest {
         val dao = ListChatDao(); val files = AttachmentFiles(tmp.newFolder("attachments")); var scrubs = 0
         val repo = ChatRepository(dao, maintenance = { scrubs++ }, files = files)
         dao.insertChat(ThreadEntity("t", null, 1), listOf(MessageEntity("q", "t", "user", "first", 1), MessageEntity("r", "t", "assistant", "reply", 5)))
         val path = stored(dao, files, "r", "t")
-        repo.deleteMessagesSince("t", 5)
+        assertEquals(listOf("r"), repo.replaceQuestion(listOf("r"), MessageEntity("q", "t", "user", "first", 1)).dropped)
         assertFalse(files.resolve(path)!!.exists())
         assertEquals("the scrub runs after a retry's delete too", 1, scrubs)
     }
@@ -129,6 +183,19 @@ class AttachmentFilesTest {
         assertTrue(pending.exists())
         dao.insertAttachments(listOf(attachment("near:i:1", 0, "near-i-1.jpg")))
         assertTrue("the import still commits its image", importing.commit(pending, "near-i-1.jpg"))
+    }
+
+    /** While something the sweep cannot see is putting files here (a dev build's restore), the sweep removes nothing. */
+    @Test fun aHeldSweepRemovesNothing() = runTest {
+        var held = true
+        val files = AttachmentFiles(tmp.newFolder("attachments"), held = { held })
+        val stray = files.resolve("t/restored.jpg")!!.apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(1)) }
+        val orphan = File(files.dir, "pending/left.jpg").apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(1)) }
+        assertEquals(0, files.sweep(includePending = true) { emptyList() })
+        assertTrue(stray.exists() && orphan.exists())
+        held = false
+        assertEquals(2, files.sweep(includePending = true) { emptyList() })
+        assertFalse(stray.exists() || orphan.exists())
     }
 
     @Test fun launchClearsWhatAnInterruptedImportLeftPending() = runTest {

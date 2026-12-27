@@ -1,5 +1,7 @@
-// ports: iOS port pending (1.2.2) (backlog #10 part 2: nearai-last-passing.json; pm approved the file)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; isOk, the condition the write reads: LastPassingRule here, from values the snapshot already has)
+// ports: teemoon/Confidential/LastPassing.swift (iOS, not in its public tree; backlog #10 part 2: nearai-last-passing.json; pm approved the file)
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; isOk, the condition the write reads: LastPassingRule here, from values the snapshot already has)
+//        ANDROID LEADS (1.2.1 audit L3/L4): writes held until the card reads the file, cleared with delete all chats, serialised
+//        against clears, and a host's records dropped only with its last setup. iOS port pending (1.2.2).
 //
 // The last passing record per provider host and model, for the re-verify comparison (docs/REVERIFY.md "What's stored").
 // Display only: no gate, verdict or re-check schedule reads it. Never add message content, an API key, a nonce or an IP
@@ -32,7 +34,8 @@ data class LastPassing(
             modelKey = record.modelEd25519PubKey?.toHex(),
             modelNodeTLSKey = values.tlsProbe?.fingerprint,
             gatewayMeasurements = record.quoteVerification?.let { measurements(it.measurements) },
-            modelMeasurements = record.modelQuoteVerification?.let { measurements(it.measurements) },
+            // TDX registers only: an SEV-SNP leg has none to record (1.2.2)
+            modelMeasurements = record.modelQuoteVerification?.takeIf { record.modelSnp == null }?.let { measurements(it.measurements) },
             composeHash = record.composeHash.ifEmpty { null },
             recipe = record.modelFileHash?.let { listOf(it, record.modelComposeCommit ?: "", record.modelComposePath ?: "").joinToString("|") },
             tcbStatus = dcap?.worstTcbStatus?.rawValue,
@@ -67,7 +70,9 @@ data class LastPassing(
 object LastPassingRule {
     fun isOk(verdict: TrustVerdict, chainHalted: Boolean, everyCheckPassed: Boolean): Boolean =
         verdict.chipMode == TrustChipMode.VERIFIED && verdict.sendPolicy == TrustSendPolicy.ALLOW && !chainHalted && everyCheckPassed &&
-            verdict.everydayClaims.all { it.status == TrustClaim.Status.ORIGIN || it.status == TrustClaim.Status.OK || it.status == TrustClaim.Status.INFO }
+            verdict.everydayClaims.all { it.status == TrustClaim.Status.ORIGIN || it.status == TrustClaim.Status.OK || it.status == TrustClaim.Status.INFO ||
+                // a chat with no verified reply yet is not short of ok: the lock and what is remembered stay as they were
+                it.id == "signed" && it.status == TrustClaim.Status.NOT_CHECKED }
 }
 
 /** The bytes behind the store: a file seam, so tests use a temp file and the app its noBackupFilesDir. */
@@ -91,14 +96,47 @@ interface LastPassingFile {
     }
 }
 
-/** `nearai-last-passing.json`: at most 64 entries keyed `⟨host⟩|⟨model id, lowercased⟩`, none older than 30 days. */
-class LastPassingStore(private val file: LastPassingFile, private val nowEpochSeconds: () -> Double = { System.currentTimeMillis() / 1000.0 }) {
+/**
+ * `nearai-last-passing.json`: at most 64 entries keyed `⟨host⟩|⟨model id, lowercased⟩`, none older than 30 days.
+ *
+ * HELD (1.2.1 audit L4, privacy): the file keeps which near.ai host and model the user used, and when, for 30 days, and
+ * nothing reads it yet — the re-verify card that compares against it is not built. So [recording] is off by default and
+ * [record] writes nothing until the card that uses it lands (it is switched on with that card, and its tests). Delete all
+ * chats clears it ([clear]): a record of what was used does not outlive the chats it was used for.
+ *
+ * Writes are serialised against clears: the session queues a write off the main thread, and a write queued before a
+ * [clear] or a [drop] landed after it, putting back what was just removed. A write carries the [ticket] it was queued
+ * under; a clear or a drop takes a new one, and a write under an older ticket is dropped.
+ */
+class LastPassingStore(private val file: LastPassingFile, private val nowEpochSeconds: () -> Double = { System.currentTimeMillis() / 1000.0 },
+                       val recording: Boolean = false) {
+    private var epoch = 0L
+
+    /** The ticket a write is queued under: a [clear] or a [drop] after this voids it. */
+    fun ticket(): Long = synchronized(this) { epoch }
+
+    /** Delete all chats: the file goes, and no write queued before this lands after it. */
+    fun clear() = synchronized(this) { epoch++; file.remove() }
+
     companion object {
         const val FILE_NAME = "nearai-last-passing.json"
         const val MAX_AGE_SECONDS = 30 * 86_400.0
         const val MAX_ENTRIES = 64
 
         fun key(host: String, model: String): String = "${host.lowercase()}|${model.lowercase()}"
+
+        /** The host of a provider's base URL, as the session writes it under; null when it has none. */
+        fun hostOf(baseUrl: String?): String? = baseUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+
+        /**
+         * The host whose records go when a setup is removed (audit L3): the removed setup's, unless a setup that stays
+         * talks to the same host — two setups on one near.ai host share its records, and removing one dropped the kept
+         * one's. Null: nothing to drop.
+         */
+        fun hostReleased(removedBaseUrl: String?, keptBaseUrls: List<String?>): String? {
+            val host = hostOf(removedBaseUrl) ?: return null
+            return host.takeIf { keptBaseUrls.none { hostOf(it)?.equals(host, ignoreCase = true) == true } }
+        }
 
         private val json = Json { ignoreUnknownKeys = true }
     }
@@ -115,8 +153,12 @@ class LastPassingStore(private val file: LastPassingFile, private val nowEpochSe
 
     fun entry(host: String, model: String): LastPassing? = entries()[key(host, model)]
 
-    /** A passing run replaces the entry; the least recently written go first past 64. */
-    fun record(entry: LastPassing, host: String, model: String) = synchronized(this) {
+    /**
+     * A passing run replaces the entry; the least recently written go first past 64. Nothing while not [recording], and
+     * nothing when a clear or a drop came after [ticket] (null: written now, under the current ticket).
+     */
+    fun record(entry: LastPassing, host: String, model: String, ticket: Long? = null) = synchronized(this) {
+        if (!recording || (ticket != null && ticket != epoch)) return@synchronized
         val all = entries().toMutableMap()
         all[key(host, model)] = entry
         while (all.size > MAX_ENTRIES) {
@@ -128,6 +170,7 @@ class LastPassingStore(private val file: LastPassingFile, private val nowEpochSe
 
     /** Removing a provider drops its host's entries. */
     fun drop(host: String) = synchronized(this) {
+        epoch++   // a write queued before the drop may be this host's: it must not put it back
         val prefix = host.lowercase() + "|"
         val all = entries()
         val kept = all.filterKeys { !it.startsWith(prefix) }

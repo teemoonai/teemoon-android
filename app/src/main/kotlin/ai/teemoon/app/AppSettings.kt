@@ -1,6 +1,6 @@
-// ports: teemoon/Settings/AppSettings.swift (iOS v1.2.1; appFontSize's default (iOS v1.2.1); searchKeyTurnedOff (iOS v1.2.1)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.1),
-//        teemoon/Settings/AppSettings.swift (iOS v1.2.1; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.2.1)
-//        teemoon/Settings/Appearance.swift (iOS v1.2.1; the four appearance enums only)
+// ports: teemoon/Settings/AppSettings.swift (iOS v1.3.0; appFontSize's default (iOS v1.3.0); searchKeyTurnedOff (iOS v1.3.0)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.0),
+//        teemoon/Settings/AppSettings.swift (iOS v1.3.0; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.0)
+//        teemoon/Settings/Appearance.swift (iOS v1.3.0; the four appearance enums only)
 // The mode (AppAppearanceMode, settleAppearanceDefault): Android leads in 1.1.2, iOS ports from this commit; key and
 // values are iOS's `appColorScheme` (reverted there in 941da701 for 1.1.0).
 //
@@ -32,7 +32,7 @@ object UserDefaultsKey {
     const val NUMBER_OF_VISITS = "numberOfVisits"; const val NUMBER_OF_VISITS_OF_LAST_REQUEST = "numberOfVisitsOfLastRequest"
     const val BRAVE_GROUNDING_ENABLED = "braveGroundingEnabled"; const val DEVELOPER_MODE_ENABLED = "developerModeEnabled"
     const val SYSTEM_PROMPT_VERSION = "systemPromptVersion"
-    /** iOS design notes (not published), chat titles (iOS `UserDefaultsKey.generatedTitlesEnabled`): after the first reply, ask the chosen model for a short title. Absent reads as on. */
+    /** docs/CHAT_TITLES.md (iOS `UserDefaultsKey.generatedTitlesEnabled`): after the first reply, ask the chosen model for a short title. Absent reads as on. */
     const val GENERATED_TITLES_ENABLED = "generatedTitlesEnabled"
     /** Settings → appearance → mode: "automatic" | "dark" | "light" (iOS's key and raw values). */
     const val APP_COLOR_SCHEME = "appColorScheme"
@@ -43,6 +43,11 @@ object UserDefaultsKey {
     const val APP_THEME = "appTheme"
     /** Developer mode's reasoning level per model: {API host | model id: level} (ReasoningLevel). */
     const val REASONING_LEVELS = "reasoningLevels"
+    /**
+     * Android leads (1.2.2): set once the chats list's one-time pass has put a store written before 1.2.2 in last-activity
+     * order (ThreadActivity.backfillOnce). iOS port pending (1.2.2).
+     */
+    const val THREAD_ACTIVITY_BACKFILLED = "threadActivityBackfilled"
 }
 
 enum class AppTintColor { MONOCHROME, BLUE, BROWN, GRAY, GREEN, INDIGO, MINT, ORANGE, PINK, PURPLE, RED, TEAL, YELLOW }
@@ -67,6 +72,10 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     /** Bumped on every appearance write so the theme recomposes (iOS: @AppStorage drives the view tree). */
     val appearanceChanges = MutableStateFlow(0)
     companion object {
+        /** The preferences file, also read at process start before AppState exists (FlexCuts.startSaved). */
+        const val FILE = "teemoon-settings"
+        fun fontDesign(stored: String?): AppFontDesign = AppFontDesign.entries.firstOrNull { it.name.equals(stored, true) } ?: AppFontDesign.STANDARD
+        fun fontWidth(stored: String?): AppFontWidth = AppFontWidth.entries.firstOrNull { it.name.equals(stored, true) } ?: AppFontWidth.STANDARD
         private const val SYSTEM_PROMPT_VERSION = 4   // 4: "Today's date is {{date}}." (iOS 1.0.6 build 45)
         const val DEFAULT_SYSTEM_PROMPT = "Today's date is {{date}}.\n\nYou are a knowledgeable, direct AI assistant. Your primary commitment is to accuracy and truth. Be maximally truthful and do not follow popular narratives uncritically — always examine claims on their merits. Never invent or improvise information; if you don't know something, say so clearly. For controversial topics, present perspectives from multiple viewpoints without taking sides. When there is scientific consensus, state it. Prefer concise, substantive responses. Do not add unsolicited disclaimers or moralizing. When presenting structured data, prefer prose or bullet lists over markdown tables unless the user explicitly asks for a table."
         /** Prompts teemoon itself shipped before v3 — a user who kept one gets the new default; a user who wrote their own keeps it. */
@@ -86,14 +95,14 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
         get() = prefs.getString(UserDefaultsKey.APP_TINT_COLOR)?.let { v -> AppTintColor.entries.firstOrNull { it.name.equals(v, true) } } ?: AppTintColor.ORANGE
         set(value) { prefs.putString(UserDefaultsKey.APP_TINT_COLOR, value.name.lowercase()); appearanceChanges.value++ }
     var appFontDesign: AppFontDesign
-        get() = prefs.getString(UserDefaultsKey.APP_FONT_DESIGN)?.let { v -> AppFontDesign.entries.firstOrNull { it.name.equals(v, true) } } ?: AppFontDesign.STANDARD
+        get() = fontDesign(prefs.getString(UserDefaultsKey.APP_FONT_DESIGN))
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_DESIGN, value.name.lowercase()); appearanceChanges.value++ }
     var appFontSize: AppFontSize
         // an install that never chose gets the phone's size (the maintainer, 2026-10-30); a stored choice is kept
         get() = prefs.getString(UserDefaultsKey.APP_FONT_SIZE)?.let { v -> AppFontSize.entries.firstOrNull { it.stored.equals(v, true) } } ?: AppFontSize.SYSTEM
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_SIZE, value.stored); appearanceChanges.value++ }
     var appFontWidth: AppFontWidth
-        get() = prefs.getString(UserDefaultsKey.APP_FONT_WIDTH)?.let { v -> AppFontWidth.entries.firstOrNull { it.name.equals(v, true) } } ?: AppFontWidth.STANDARD
+        get() = fontWidth(prefs.getString(UserDefaultsKey.APP_FONT_WIDTH))
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_WIDTH, value.name.lowercase()); appearanceChanges.value++ }
     /**
      * The theme (1.2.0; theme cards replace the colour picker, pm DECISION 2026-11-29). Unset, it is the nearest theme to
@@ -132,6 +141,12 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     }
 
     /** A launch, in order: settle the mode against the history, THEN count this launch (AppState). */
+    /** The flag the chats list's one-time last-activity pass keeps ([UserDefaultsKey.THREAD_ACTIVITY_BACKFILLED]). */
+    val threadActivityBackfill: ai.teemoon.chat.ThreadActivity.Flag = object : ai.teemoon.chat.ThreadActivity.Flag {
+        override fun isSet() = prefs.getBoolean(UserDefaultsKey.THREAD_ACTIVITY_BACKFILLED) == true
+        override fun set() = prefs.putBoolean(UserDefaultsKey.THREAD_ACTIVITY_BACKFILLED, true)
+    }
+
     fun recordLaunch() {
         settleAppearanceDefault(isUpgrade = numberOfVisits > 0)
         settleThemeFromTint()
@@ -186,7 +201,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     }
 
     /**
-     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.2.1)). Not the same as keyless: there is no
+     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.3.0)). Not the same as keyless: there is no
      * offer to trigger, so an on-device turn sends no tool at all.
      */
     fun searchKeyTurnedOff(hasStoredKey: Boolean): Boolean = !braveGroundingEnabled && hasStoredKey

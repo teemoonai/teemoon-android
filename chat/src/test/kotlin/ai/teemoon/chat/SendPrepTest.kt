@@ -1,4 +1,4 @@
-// ports: teemoonTests/SendPrepTests.swift (iOS v1.2.1)
+// ports: teemoonTests/SendPrepTests.swift (iOS v1.3.0)
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.TrustSendPolicy
@@ -53,6 +53,19 @@ class SendPrepTest {
     @Test fun progressPercentTruncates() {
         assertTrue(Arrival("m", 0.999, Arrival.Kind.HOME).alertMessage.contains("99% downloaded"))
         assertTrue(Arrival("m", 0.0, Arrival.Kind.PHONE).alertMessage.contains("0% downloaded"))
+    }
+
+    /**
+     * protects: a setup saved before its list could be read has no model: its first message waits for one to be picked instead of going out
+     * without (2026-12-26). A missing key or place is said first, a retry is held the same, and a model lets nothing past the trust gate.
+     */
+    @Test fun noModelBlocksBeforeAnythingIsSent() {
+        fun prep(provider: Boolean = true, key: Boolean = true, model: Boolean = false, trust: TrustSendPolicy = TrustSendPolicy.ALLOW, prompt: String = "hi", required: Boolean = true) =
+            SendPrep.prepare(prompt, provider, isDownloading = false, trust = trust, requirePrompt = required, hasKey = key, hasModel = model)
+        for (t in TrustSendPolicy.entries) assertEquals(SendPrep.BLOCKED_NO_MODEL, prep(trust = t))
+        assertEquals(SendPrep.BLOCKED_NO_KEY, prep(key = false)); assertEquals(SendPrep.BLOCKED_NO_PROVIDER, prep(provider = false))
+        assertEquals("a retry too", SendPrep.BLOCKED_NO_MODEL, prep(prompt = "", required = false))
+        assertEquals(SendPrep.BLOCKED_E2EE, prep(model = true, trust = TrustSendPolicy.BLOCK)); assertEquals(SendPrep.CONFIRM_E2EE, prep(model = true, trust = TrustSendPolicy.CONFIRM))
     }
 
     /**

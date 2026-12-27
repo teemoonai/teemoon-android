@@ -141,7 +141,7 @@ class LiveCloudTurnsTest {
     }
 
     /**
-     * The cache gate's second provider (pm, adopted by the maintainer 2026-10-22): two fresh chats × four normal sends, the cache
+     * The cache gate's second provider (review, adopted by the maintainer 2026-10-22): two fresh chats × four normal sends, the cache
      * figure read from each reply's card. A pass is any send 2–4 above 0%. `-e cache_preset grok|openrouter` and
      * `-e cache_model` pick the setup (default xAI grok-4.3, which routes a chat to one server by x-grok-conv-id).
      */
@@ -172,7 +172,7 @@ class LiveCloudTurnsTest {
     }
 
     /**
-     * The search chat's cache (pm, 2026-10-22, after the prefix cases in ConsecutiveSendsPrefixTest): one fresh chat that
+     * The search chat's cache (2026-10-22, after the prefix cases in ConsecutiveSendsPrefixTest): one fresh chat that
      * searches on message 1, then three normal sends; with `-e cache_plain_chat true`, a second chat with a plain message 1
      * as well. Each send logs the card's figure and every request's cached/prompt tokens, which the card sums into a share.
      * The counts come from the open chat's view model (test only: the card shows the share alone, as on iOS).
@@ -287,7 +287,7 @@ class LiveCloudTurnsTest {
         compose.waitUntil(60_000) { exists("encrypted to ") }
         val hero = compose.onAllNodes(hasText("encrypted to ", substring = true)).fetchSemanticsNodes().joinToString { it.config.toString() }
         assertTrue("the hero names a snapshot hash, not the model: $hero", !Regex("encrypted to [0-9a-f]{12,}").containsMatchIn(hero))
-        assertTrue("the hero should name GLM: $hero", hero.contains("encrypted to GLM", ignoreCase = true))   // the catalog id, glm-5.3-flash; iOS TrustVerdictTests expects lowercase too
+        assertTrue("the hero should name DeepSeek: $hero", hero.contains("encrypted to DeepSeek", ignoreCase = true))   // the starting model's catalog id; iOS TrustVerdictTests expects lowercase too
         tap("expert")
         compose.waitUntil(30_000) { exists("fable miniaudit") }
     }
@@ -468,10 +468,7 @@ class LiveCloudTurnsTest {
         tapTag("chat.whereChip"); tap("cloud"); tapTag("where.preset.openrouter")
         waitOrSay("the openrouter key form", 15_000) { exists("add openrouter key") }
         compose.onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().size - 1].performTextInput("sk-or-v1-0000000000000000000000000000000000000000000000000000000000000000") }
-        Thread.sleep(3_000)   // editing the key re-probes on its own (ProviderModelSection)
-        if (!screen().contains("rejected") && (exists("test connection") || exists("fetch models"))) tap(if (exists("test connection")) "test connection" else "fetch models")
-        waitOrSay("the form to say the key is refused, before save", 30_000) { screen().contains("rejected") || screen().contains("didn't recognise") || screen().contains("not valid") }
-        // Save may still keep a refused cloud key (AddEditProviderModel.save does not consult the check, iOS and Android
-        // alike): by decision (2026-10-05), not a defect — the form saying so is the whole requirement.
+        tap("save")   // the one check of the key; a refused one is not saved
+        waitOrSay("the form to say the key is refused", 30_000) { screen().contains("openrouter rejected this key") }
     }
 }

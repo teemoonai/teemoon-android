@@ -1,0 +1,172 @@
+public final class ai/teemoon/nearai/testing/BlockedRequestException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/testing/BlockingTransport : ai/teemoon/nearai/HttpTransport {
+	public fun <init> ()V
+	public final fun getAttempts ()Ljava/util/List;
+	public fun send (Lai/teemoon/nearai/TransportRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun stream (Lai/teemoon/nearai/TransportRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ai/teemoon/nearai/testing/ConformanceBodies {
+	public static final field INSTANCE Lai/teemoon/nearai/testing/ConformanceBodies;
+	public static final fun getGzipOk ()[B
+}
+
+public final class ai/teemoon/nearai/testing/EngineSelfTest {
+	public static final field INSTANCE Lai/teemoon/nearai/testing/EngineSelfTest;
+	public static final fun assertReproduced (Lai/teemoon/nearai/verifier/VerifierEngine;)Ljava/util/List;
+	public static final fun assertReproduced (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;)Ljava/util/List;
+	public static synthetic fun assertReproduced$default (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;ILjava/lang/Object;)Ljava/util/List;
+	public static final fun run (Lai/teemoon/nearai/verifier/VerifierEngine;)Ljava/util/List;
+	public static final fun run (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;)Ljava/util/List;
+	public static synthetic fun run$default (Lai/teemoon/nearai/verifier/VerifierEngine;Lai/teemoon/nearai/verifier/VerifierLimits;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class ai/teemoon/nearai/testing/FixedClock : ai/teemoon/nearai/SdkClock {
+	public fun <init> ()V
+	public fun <init> (Ljava/time/Instant;)V
+	public synthetic fun <init> (Ljava/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun advance-LRDsOJo (J)V
+	public fun awaitMonotonic (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun delay-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getDelays ()Ljava/util/List;
+	public final fun getPendingWaits ()I
+	public fun monotonicNanos ()J
+	public fun now ()Ljava/time/Instant;
+	public final fun setWallClock (Ljava/time/Instant;)V
+}
+
+public final class ai/teemoon/nearai/testing/FixtureTransport : ai/teemoon/nearai/HttpTransport {
+	public fun <init> (Ljava/util/List;)V
+	public fun <init> (Ljava/util/List;[B)V
+	public synthetic fun <init> (Ljava/util/List;[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun count (Ljava/lang/String;Ljava/lang/String;)I
+	public final fun getRefused ()Ljava/util/List;
+	public final fun getRequests ()Ljava/util/List;
+	public final fun getUnexpected ()Ljava/util/List;
+	public fun send (Lai/teemoon/nearai/TransportRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun stream (Lai/teemoon/nearai/TransportRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ai/teemoon/nearai/testing/FixtureTransport$Exchange {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[Lai/teemoon/nearai/testing/FixtureTransport$Reply;)V
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public abstract class ai/teemoon/nearai/testing/FixtureTransport$Reply {
+}
+
+public final class ai/teemoon/nearai/testing/FixtureTransport$Reply$Failure : ai/teemoon/nearai/testing/FixtureTransport$Reply {
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun getError ()Ljava/lang/Throwable;
+}
+
+public final class ai/teemoon/nearai/testing/FixtureTransport$Reply$Response : ai/teemoon/nearai/testing/FixtureTransport$Reply {
+	public fun <init> (I)V
+	public fun <init> (ILai/teemoon/nearai/HttpHeaders;)V
+	public fun <init> (ILai/teemoon/nearai/HttpHeaders;[B)V
+	public fun <init> (ILai/teemoon/nearai/HttpHeaders;[B[B)V
+	public synthetic fun <init> (ILai/teemoon/nearai/HttpHeaders;[B[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHeaders ()Lai/teemoon/nearai/HttpHeaders;
+	public final fun getStatus ()I
+}
+
+public final class ai/teemoon/nearai/testing/FixtureTransport$Reply$Wait : ai/teemoon/nearai/testing/FixtureTransport$Reply {
+	public fun <init> (Lkotlinx/coroutines/Deferred;Lai/teemoon/nearai/testing/FixtureTransport$Reply;)V
+	public fun <init> (Lkotlinx/coroutines/Deferred;Lai/teemoon/nearai/testing/FixtureTransport$Reply;Z)V
+	public synthetic fun <init> (Lkotlinx/coroutines/Deferred;Lai/teemoon/nearai/testing/FixtureTransport$Reply;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getGate ()Lkotlinx/coroutines/Deferred;
+	public final fun getIgnoresCancellation ()Z
+	public final fun getThen ()Lai/teemoon/nearai/testing/FixtureTransport$Reply;
+}
+
+public final class ai/teemoon/nearai/testing/LocalTestServer : java/lang/AutoCloseable {
+	public fun <init> ()V
+	public fun <init> (Lai/teemoon/nearai/testing/TestCertificate;)V
+	public fun <init> (Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;)V
+	public fun <init> (Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;Z)V
+	public synthetic fun <init> (Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun awaitHangClosed (J)Z
+	public fun close ()V
+	public final fun getAddress ()Ljava/net/InetAddress;
+	public final fun getApplicationBytes ()J
+	public final fun getConnectionRecords ()Ljava/util/List;
+	public final fun getConnections ()I
+	public final fun getPort ()I
+	public final fun getRequests ()Ljava/util/List;
+	public final fun url (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/testing/LocalTestServer$Connection {
+	public fun <init> (I[BJLjava/lang/Boolean;)V
+	public synthetic fun <init> (I[BJLjava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getApplicationBytes ()J
+	public final fun getIndex ()I
+	public final fun getResumed ()Ljava/lang/Boolean;
+	public final fun getSpkiSha256 ()[B
+}
+
+public final class ai/teemoon/nearai/testing/LocalTestServer$Request {
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/util/List;[B)V
+	public final fun getBody ()[B
+	public final fun getConnection ()I
+	public final fun getHeaders ()Ljava/util/List;
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun header (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class ai/teemoon/nearai/testing/ResumingTransport : ai/teemoon/nearai/HttpTransport {
+	public fun <init> (Ljava/util/List;)V
+	public fun <init> (Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun send (Lai/teemoon/nearai/TransportRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun stream (Lai/teemoon/nearai/TransportRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ai/teemoon/nearai/testing/TestCertificate {
+	public static final field Companion Lai/teemoon/nearai/testing/TestCertificate$Companion;
+	public static final fun generate (Ljava/io/File;Ljava/lang/String;)Lai/teemoon/nearai/testing/TestCertificate;
+	public static final fun generate (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/testing/TestCertificate;
+	public final fun getCertificate ()Ljava/security/cert/X509Certificate;
+	public final fun getKeyStore ()Ljava/security/KeyStore;
+	public final fun getSpkiSha256 ()[B
+	public static final fun load ([BLjava/lang/String;)Lai/teemoon/nearai/testing/TestCertificate;
+	public static final fun trustRoots ([Lai/teemoon/nearai/testing/TestCertificate;)Ljava/security/KeyStore;
+	public static final fun trusting ([Lai/teemoon/nearai/testing/TestCertificate;)Ljavax/net/ssl/SSLSocketFactory;
+}
+
+public final class ai/teemoon/nearai/testing/TestCertificate$Companion {
+	public final fun generate (Ljava/io/File;Ljava/lang/String;)Lai/teemoon/nearai/testing/TestCertificate;
+	public final fun generate (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/nearai/testing/TestCertificate;
+	public static synthetic fun generate$default (Lai/teemoon/nearai/testing/TestCertificate$Companion;Ljava/io/File;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/nearai/testing/TestCertificate;
+	public final fun load ([BLjava/lang/String;)Lai/teemoon/nearai/testing/TestCertificate;
+	public final fun trustRoots ([Lai/teemoon/nearai/testing/TestCertificate;)Ljava/security/KeyStore;
+	public final fun trusting ([Lai/teemoon/nearai/testing/TestCertificate;)Ljavax/net/ssl/SSLSocketFactory;
+}
+
+public final class ai/teemoon/nearai/testing/TransportConformance {
+	public static final field CASES Ljava/util/List;
+	public static final field INSTANCE Lai/teemoon/nearai/testing/TransportConformance;
+	public static final fun run (Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;Ljava/util/List;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public static final fun run (Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;Lai/teemoon/nearai/testing/TestCertificate;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public static final fun run (Ljava/io/File;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+}
+
+public final class ai/teemoon/nearai/testing/TransportConformance$Result {
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;)V
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCase ()Ljava/lang/String;
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getPassed ()Z
+	public final fun getSkipped ()Z
+	public fun toString ()Ljava/lang/String;
+}
+

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * A chat's name before and after 1.2.0 (iOS onward; the maintainer via pm, 2026-11-30). These three tests used to hold the
+ * A chat's name before and after 1.2.0 (iOS onward; the maintainer, 2026-11-30). These three tests used to hold the
  * "a chat is named by its first question" rule on what the SEND wrote (`titleFromFirstMessage`: the first line, at most 60 characters,
  * only when none stood — the maintainer, 2026-10-25, "a"). iOS stores no title at send: the list and the header derive "first user
  * text, else image" at display ([ThreadListTitle]), and the generated-title rules read a stored title with no source as IMPORTED

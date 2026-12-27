@@ -1,7 +1,7 @@
-// The title pill stays inside the chat's top bar at the largest text (pm 2026-12-05, from iOS: on an iPhone SE at AX XXXL the
+// The title pill stays inside the chat's top bar at the largest text (2026-12-05, from iOS: on an iPhone SE at AX XXXL the
 // trust caption's wrap made the pill three lines tall and pushed it up into the status-bar clock, pill y 15.5 against the bar's
 // 20; iOS, TitlePillSEClipUITests). Here: the whole chat at 320 and 360 dp, the default size and 200%, dark and light,
-// under a Pixel's 24 dp status bar, with the longest caption the pill draws ("verification failed — sending blocked", the hard
+// under a Pixel's 24 dp status bar, with the longest caption the pill draws ("check failed, sending blocked", the hard
 // block) and the sealed-unconfirmed one ("encrypted · hardware not confirmed", the caption that first wrapped,
 // TitlePillCaptionWrapsTest) and "not end-to-end encrypted" (its hyphens decide where it wraps). Asserted: the pill wholly
 // inside the title bar and below the status bar (Android's bar grows DOWN from the status-bar inset, ChatScreen's
@@ -136,7 +136,7 @@ class TitlePillTopBarFitTest {
             fail(pill.top >= bar.top - 0.5f && pill.bottom <= bar.bottom + 0.5f, "the pill ${dp(pill.top)}..${dp(pill.bottom)}dp is not inside the bar ${dp(bar.top)}..${dp(bar.bottom)}dp")
             fail(pill.left >= -0.5f && pill.right <= width * dd + 0.5f, "the pill ${dp(pill.left)}..${dp(pill.right)}dp leaves the ${width}dp screen")
             fail(drawn.replace('‑', '-') == t.chip.label.replace('‑', '-'), "drew \"$drawn\", the verdict says \"${t.chip.label}\"")
-            // TalkBack (pm 2026-12-05: no cap, no tooltip, PROVIDED the pill already reads whole): the title block's merged
+            // TalkBack (2026-12-05: no cap, no tooltip, PROVIDED the pill already reads whole): the title block's merged
             // semantics carry the FULL title, unellipsized, and the caption as the verdict's plain text (ASCII "end-to-end",
             // DrawnTrustCaption, 8a1320b8), and the long-press that opens rename is still its action
             val block = rule.onAllNodes(hasTestTag("chat.titleBlock")).fetchSemanticsNodes().single().config

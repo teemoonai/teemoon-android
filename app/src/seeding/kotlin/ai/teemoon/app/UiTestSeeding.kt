@@ -2,14 +2,16 @@ package ai.teemoon.app
 
 import kotlinx.coroutines.flow.first
 
-// ports: teemoon/App/ContentView.swift (the `--uitesting` seeding task, seededCloudProvider) (iOS v1.2.1)
-// ports: teemoon/App/UITestHostSecrets.swift (iOS v1.2.1; the OpenRouter and NVIDIA key files and presets)
-//        teemoon/App/UITestHostSecrets.swift (hostKeyFileNames, keyFromHostFile) (iOS v1.2.1)
+// ports: teemoon/App/ContentView.swift (the `--uitesting` seeding task, seededCloudProvider) (iOS v1.3.0)
+// ports: teemoon/App/UITestHostSecrets.swift (iOS v1.3.0; the OpenRouter and NVIDIA key files and presets)
+//        teemoon/App/UITestHostSecrets.swift (hostKeyFileNames, keyFromHostFile) (iOS v1.3.0)
 
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.Provider
 import java.io.File
 import ai.teemoon.chat.ChatRepository
+import ai.teemoon.chat.MessageEntity
+import ai.teemoon.chat.ThreadEntity
 import ai.teemoon.confidential.ConfidentialSession
 import ai.teemoon.providers.ConfigStore
 import ai.teemoon.providers.LocalModel
@@ -53,15 +55,22 @@ object UiTestSeeding {
         if (BuildConfig.BENCHMARK_SEEDING) return true
         if ((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return false
         if (instrumentationArmed) return true
-        val marker = java.io.File(context.filesDir, ARM_FILE).takeIf { it.isFile } ?: return false
-        val fresh = System.currentTimeMillis() - marker.lastModified() in 0..ARM_MAX_AGE_MS
-        val token = runCatching { marker.readText().trim() }.getOrDefault("")
-        marker.delete()
+        // MainActivity.onCreate asks this on the main thread: the marker is read and spent on a lane while it waits (1.2.2, SmallReads)
+        val file = java.io.File(context.filesDir, ARM_FILE)
+        val (fresh, token) = SmallReads.await {
+            val marker = file.takeIf { it.isFile } ?: return@await null
+            val fresh = System.currentTimeMillis() - marker.lastModified() in 0..ARM_MAX_AGE_MS
+            val token = runCatching { marker.readText().trim() }.getOrDefault("")
+            marker.delete()
+            fresh to token
+        } ?: return false
         val named = intent?.getStringExtra(EXTRA_ARM)?.trim().orEmpty()
         return fresh && token.length >= 16 && named == token
     }
 
     @Volatile var instrumentationArmed = false
+    /** The runner says this is the live suite (`-e teemoon_live true`): near.ai's real /models, not [UiTestModelsFixture]. */
+    @Volatile var liveRun = false
     const val ARM_FILE = "uitest-armed"
     const val EXTRA_ARM = "uitest_arm"
     const val ARM_MAX_AGE_MS = 60_000L
@@ -154,17 +163,23 @@ object UiTestSeeding {
      * `seed_near_key_check=<status>`: the status near.ai's save check (AddEditProviderModel.saveChecked, 4c569c1f) is answered
      * with, in place of asking near.ai's attestation report with the journey's stand-in key. That key is not a real one, and
      * near.ai rightly answers 401: every journey that adds a near.ai key stayed on the form at "key rejected" (2026-12-06).
-     * Set either way on a seeded launch, so one journey's answer never carries into the next.
+     * Set either way on a seeded launch, so one journey's answer never carries into the next. Since the 2026-12-22 review no key
+     * check of a seeded launch asks a provider at all (UiTestKeyWire): without this extra near.ai's is answered 401, as near.ai did.
      */
     const val EXTRA_NEAR_KEY_CHECK = "seed_near_key_check"
     /** The free memory (MB) the get section is told, so a journey's first run does not depend on the phone's other apps. */
     const val EXTRA_AVAILABLE_MB = "seed_available_mb"
     /** The phone's RAM in GB that the "may not fit" floor reads (LocalMemory.belowFloor). */
     const val EXTRA_RAM_GB = "seed_ram_gb"
+    /** An Int: time that many SNP and DCAP verifies in this process, on the offline fixtures, and log them (VerifierTiming, #137). */
+    const val EXTRA_VERIFIER_TIMING = "seed_verifier_timing"
     const val KEY_DIR = "uitest-host-keys"
 
     /** The bytes [EXTRA_CONFIG] plants, or null for an unknown name. `duplicates` is the fireworks preset saved twice. */
-    fun plantConfig(name: String, file: File): Boolean {
+    fun plantConfig(name: String, file: File): Boolean = SmallReads.await { plantConfigHere(name, file) }
+
+    /** [plantConfig]'s work: called from MainActivity.onCreate on the main thread, so it runs on a lane while the launch waits (1.2.2). */
+    private fun plantConfigHere(name: String, file: File): Boolean {
         when (name) {
             "corrupt" -> file.writeText("{\"version\": 2, \"servers\": [ this is not json")
             "duplicates" -> {
@@ -279,11 +294,19 @@ suspend fun UiTestSeeding.seedLongThread(repo: ChatRepository, turns: Int, rich:
     val base = 1_770_000_000_000L
     val existing = repo.threads().first()
     if (existing.any { it.title?.startsWith("long thread") == true }) return "long thread present"
-    val scratch = repo.createThread("uitest-scratch", base - 86_400_000L)
-    repo.addMessage(seedMessageId("scratch", 0), scratch.id, "user", "scratch", base - 86_400_000L)
-    repo.addMessage(seedMessageId("scratch", 1), scratch.id, "assistant", "scratch reply", base - 86_400_000L + 30_000L)
+    // Each chat goes in WHOLE, in one transaction (the import's insert), never a row at a time: this runs on IO while the
+    // app is already drawing, and a launch that found the long thread's row before its last message opened it part-written
+    // and kept that list (ChatViewModel.restore takes the first one) — the 1.2.2 device runs' timeout in
+    // aLongThreadOpensOnItsNewestMessage, which passed alone. LongThreadSeedTest holds it. A thread left by a seed that
+    // was killed part-way (no title yet, so not "present" above) is removed first.
+    for (id in listOf("uitest-scratch", "uitest-long")) if (repo.hasThread(id)) repo.delete(id)
+    val scratch = ThreadEntity(id = "uitest-scratch", title = null, timestamp = base - 86_400_000L)
+    repo.insertChat(scratch, listOf(
+        MessageEntity(id = seedMessageId("scratch", 0), threadId = scratch.id, role = "user", content = "scratch", timestamp = base - 86_400_000L),
+        MessageEntity(id = seedMessageId("scratch", 1), threadId = scratch.id, role = "assistant", content = "scratch reply", timestamp = base - 86_400_000L + 30_000L)))
     repo.titleFromFirstMessage(scratch.id, "scratch")
-    val thread = repo.createThread("uitest-long", base)
+    val thread = ThreadEntity(id = "uitest-long", title = null, timestamp = base)
+    val rows = ArrayList<MessageEntity>(turns)
     for (i in 0 until turns) {
         val content = when {
             i % 2 == 0 -> "question $i: what does this actually prove, and how would I check it myself?"
@@ -296,10 +319,12 @@ suspend fun UiTestSeeding.seedLongThread(repo: ChatRepository, turns: Int, rich:
             else -> "Reply $i. " + "The quote names the enclave and the model it loaded; the collateral says whether that platform is current. ".repeat(3) +
                 (if (links) "Each field is in [the attestation guide](https://docs.near.ai), with what it binds." else "")
         }
-        repo.addMessage(seedMessageId("long", i), thread.id, if (i % 2 == 0) "user" else "assistant", content, base + i * 30_000L)
-        // rich: every fourth question carries one or two photos (drawn here, as a send would store them: file + thumbnail)
-        if (rich && i % 8 == 0) repo.addAttachments(seedMessageId("long", i), List(1 + (i / 8) % 2) { k -> seedPhoto(i * 3 + k) })
+        rows += MessageEntity(id = seedMessageId("long", i), threadId = thread.id, role = if (i % 2 == 0) "user" else "assistant", content = content, timestamp = base + i * 30_000L)
     }
+    repo.insertChat(thread, rows)
+    // rich: every fourth question carries one or two photos (drawn here, as a send would store them: file + thumbnail);
+    // images reach an open chat as they land (ChatViewModel.applyAttachments), so these follow the rows
+    if (rich) for (i in 0 until turns step 8) repo.addAttachments(seedMessageId("long", i), List(1 + (i / 8) % 2) { k -> seedPhoto(i * 3 + k) })
     repo.titleFromFirstMessage(thread.id, "long thread ($turns turns)")
     return "long thread seeded: $turns turns" + if (rich) " (rich)" else ""
 }

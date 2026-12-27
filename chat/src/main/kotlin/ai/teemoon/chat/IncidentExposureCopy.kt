@@ -1,7 +1,7 @@
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.2.1; isOpen delegates to IncidentExposure.isOpen on iOS; here both read IncidentNotice.isOpen, the one definition; no wording change)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.2.1; isOpen = status != closed OR no end; the entry points take the record)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.2.1; open-incident wording: openQualifier/openDivider/openEmptyState and the window entry points)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.2.1; 1.1.2 final wording; dates from the incident's own window, UTC), divider (iOS v1.2.1); before that
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; isOpen delegates to IncidentExposure.isOpen on iOS; here both read IncidentNotice.isOpen, the one definition; no wording change)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; isOpen = status != closed OR no end; the entry points take the record)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; open-incident wording: openQualifier/openDivider/openEmptyState and the window entry points)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; 1.1.2 final wording; dates from the incident's own window, UTC), divider (iOS v1.3.0); before that
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.AuditIndex
@@ -34,7 +34,7 @@ object IncidentExposureCopy {
     // Approved by the maintainer 2026-11-26 (android session): iOS's attacker-neutral divider, word for word; it replaces "were sent to near.ai during…" (bc242b9a)
     fun divider(dates: String) = "messages above may have been seen during the $dates near.ai incident"
 
-    // Approved by the maintainer 2026-11-28 in pm ("Reword now", private notes), on audit's LOW: the old
+    // Approved by the maintainer 2026-11-28 in pm ("Reword now", the planning notes), on audit's LOW: the old
     // line ("no encrypted near.ai messages from …") can be false after a Think Harder re-ask moves the question's time, or for a
     // message sent while near.ai's proof was loading (saved as not encrypted). [dates] is the short window, "6–8 nov".
     fun emptyState(dates: String) = "teemoon found no encrypted near.ai messages from $dates. that doesn't mean nothing else was seen."

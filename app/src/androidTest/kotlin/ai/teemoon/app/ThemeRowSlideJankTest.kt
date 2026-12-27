@@ -214,18 +214,16 @@ class ThemeRowSlideJankTest : RealClockDriver() {
     }
 
     /** Once per run: which haptic primitives this phone's vibrator plays (the row's tick: RowTicks.TICK, VIRTUAL_KEY). */
-    @android.annotation.SuppressLint("InlinedApi")
     private fun logVibrator() {
-        val v: android.os.Vibrator? = if (android.os.Build.VERSION.SDK_INT >= 31) ctx.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
-            else @Suppress("DEPRECATION") ctx.getSystemService(android.os.Vibrator::class.java)
+        val v: android.os.Vibrator? = ctx.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
         if (v == null) { Log.w(TAG, "[rowslide] vibrator: none"); return }
-        val line = if (android.os.Build.VERSION.SDK_INT >= 31) {
+        val line = run {
             val c = android.os.VibrationEffect.Composition::class.java
             fun one(p: Int) = v.areAllPrimitivesSupported(p)
             "PRIMITIVE_TICK=${one(android.os.VibrationEffect.Composition.PRIMITIVE_TICK)} PRIMITIVE_CLICK=${one(android.os.VibrationEffect.Composition.PRIMITIVE_CLICK)} " +
                 "PRIMITIVE_LOW_TICK=${one(android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK)} all3=${v.areAllPrimitivesSupported(android.os.VibrationEffect.Composition.PRIMITIVE_TICK,
                     android.os.VibrationEffect.Composition.PRIMITIVE_CLICK, android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK)} (${c.simpleName})"
-        } else "API ${android.os.Build.VERSION.SDK_INT}: no primitive query"
+        }
         Log.w(TAG, "[rowslide] vibrator: hasVibrator=${v.hasVibrator()} amplitudeControl=${v.hasAmplitudeControl()} $line; the row's tick: ${RowTicks.TICK}")
     }
 

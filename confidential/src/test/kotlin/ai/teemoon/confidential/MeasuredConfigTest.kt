@@ -1,5 +1,5 @@
-// ports: teemoonTests/MeasuredConfigTests.swift (iOS v1.2.1)
-//        teemoonTests/PlaintextExposureTests.swift (iOS v1.2.1; measuredConfigSeesThroughAnchors only)
+// ports: teemoonTests/MeasuredConfigTests.swift (iOS v1.3.0)
+//        teemoonTests/PlaintextExposureTests.swift (iOS v1.3.0; measuredConfigSeesThroughAnchors only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.MeasuredConfig.Line.State
@@ -34,7 +34,7 @@ networks:
   default:
 """.trimIndent()
 
-    private fun engine(yaml: String = innerCompose, link: RunLink? = null) = MeasuredConfig.engineConfig(yaml, link)!!
+    private fun engine(yaml: String = innerCompose, link: RunLink? = null) = MeasuredConfig.engineConfig(yaml, null, link)!!
     private fun line(cfg: MeasuredConfig, id: String) = cfg.lines.first { it.id == id }
 
     // MARK: engine (sglang)
@@ -114,28 +114,38 @@ networks:
     // MARK: allowed_envs (group invariant, outer measured compose)
 
     @Test fun allowedEnvsParsesJSONForm() {
-        val envs = MeasuredConfig.allowedEnvs("""{"manifest_version": 2, "allowed_envs": ["BEARER_TOKEN", "DD_API_KEY", "HOST_IP"], "docker_compose_file": "…"}""")!!
+        val envs = MeasuredConfig.allowedEnvs("""{"manifest_version": 2, "allowed_envs": ["BEARER_TOKEN", "DD_API_KEY", "HOST_IP"], "docker_compose_file": "services:\n  a:\n    image: x\n"}""")!!
         assertEquals(listOf("BEARER_TOKEN", "DD_API_KEY", "HOST_IP"), envs)
         assertTrue(MeasuredConfig.loggingSuspects(envs).isEmpty())
-    }
-
-    @Test fun allowedEnvsParsesYAMLListForm() {
-        val envs = MeasuredConfig.allowedEnvs("allowed_envs:\n  - BEARER_TOKEN\n  - CM_MIN_TAG_AGE_HOURS\n  - DD_API_KEY\nother_key: x")!!
-        assertEquals(3, envs.size); assertTrue("CM_MIN_TAG_AGE_HOURS" in envs)
     }
 
     @Test fun loggingSuspectsAreFlagged() {
         assertEquals(listOf("LOG_LEVEL", "RUST_DEBUG"), MeasuredConfig.loggingSuspects(listOf("BEARER_TOKEN", "LOG_LEVEL", "RUST_DEBUG", "AWS_REGION")))
     }
 
+    /**
+     * protects: the operator-settable variables teemoon names are the ones dstack reads. The list was taken from the first "allowed_envs" in the
+     * manifest's text, which another key can carry, and a name written with a JSON escape was read as written (security review, 2026-12-23).
+     */
+    @Test fun allowedEnvsAreTheManifestsOwnKey() {
+        val compose = "\"docker_compose_file\": \"services:\\n  a:\\n    image: x\\n\""
+        val decoy = """{"x-allowed_envs": ["HOST_IP"], "allowed_envs": ["HOST_IP", "LOG_LEVEL"], $compose}"""
+        assertEquals(listOf("HOST_IP", "LOG_LEVEL"), MeasuredConfig.allowedEnvs(decoy))
+        assertEquals(true, MeasuredConfig.allowedEnvsCaption(decoy)?.contains("`LOG_LEVEL`"))
+        assertEquals("an escaped name", listOf("LOG_LEVEL"), MeasuredConfig.allowedEnvs("""{"allowed_envs": ["\u004cOG_LEVEL"], $compose}"""))
+        assertEquals("an escaped key", listOf("LOG_LEVEL"), MeasuredConfig.allowedEnvs("""{"allowed\u005fenvs": ["LOG_LEVEL"], $compose}"""))
+        for (none in listOf("""{$compose}""", """{"note": "allowed_envs: [\"A\"]", $compose}""", """{"allowed_envs": ["A", 1], $compose}"""))
+            assertEquals("a manifest that names none, or not only names: no claim", null, MeasuredConfig.allowedEnvs(none))
+    }
+
     @Test fun allowedEnvsCaptionStatesTheInvariant() {
-        val caption = MeasuredConfig.allowedEnvsCaption("""{"allowed_envs": ["BEARER_TOKEN", "DD_API_KEY"]}""")!!
+        val caption = MeasuredConfig.allowedEnvsCaption("""{"allowed_envs": ["BEARER_TOKEN", "DD_API_KEY"], "docker_compose_file": "services:\n  a:\n    image: x\n"}""")!!
         assertTrue(caption.contains("none of the 2 operator-settable env vars"))
         assertTrue(caption.contains("measurement or a signed action-log trace"))
     }
 
     @Test fun allowedEnvsCaptionNamesSuspects() {
-        assertTrue(MeasuredConfig.allowedEnvsCaption("""{"allowed_envs": ["LOG_LEVEL"]}""")!!.contains("`LOG_LEVEL`"))
+        assertTrue(MeasuredConfig.allowedEnvsCaption("""{"allowed_envs": ["LOG_LEVEL"], "docker_compose_file": "services:\n  a:\n    image: x\n"}""")!!.contains("`LOG_LEVEL`"))
     }
 
     /** No allowed_envs section → no claim at all. */

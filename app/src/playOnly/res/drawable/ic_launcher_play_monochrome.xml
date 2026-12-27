@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- teemoon play (#65): the themed icon (Android 13+) keeps the word, as the launcher tints one colour. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@mipmap/ic_launcher_monochrome" />
+    <item android:drawable="@drawable/ic_launcher_play_word" />
+</layer-list>

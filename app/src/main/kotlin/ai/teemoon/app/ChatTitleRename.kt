@@ -1,6 +1,6 @@
 // Android leads (the maintainer's pick, via pm, 2026-11-30; iOS ports the design from this file): renaming a chat from the chats list's row
 // menu and from the chat title's long-press, one shared sheet. Built for production from the throwaway variants/120-title-rename
-// (25e438ac). The words are final (the maintainer via pm, 2026-11-30); the rules it writes under are iOS design notes (not published), chat titles.
+// (25e438ac). The words are final (the maintainer, 2026-11-30); the rules it writes under are iOS docs/CHAT_TITLES.md (iOS, not in its public tree).
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitleSource
@@ -41,7 +41,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 
-/** The words, final (the maintainer via pm, 2026-11-30): change them only with his go. */
+/** The words, final (the maintainer, 2026-11-30): change them only with his go. */
 object TitleCopy {
     const val SETTING = "generate chat titles"
     const val FOOTER = "after the first reply, the app asks your chosen model for a short title."

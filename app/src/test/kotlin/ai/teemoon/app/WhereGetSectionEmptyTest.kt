@@ -1,4 +1,4 @@
-// backlog #43 (1.2.0, 0943d317): the Where sheet's phone tab, with both on-device models already downloaded and no
+//  (1.2.0, 0943d317): the Where sheet's phone tab, with both on-device models already downloaded and no
 // "show only" filter, drew the "get" header over an empty inset group. The condition was
 // `getRows.isNotEmpty() || showOnly.isEmpty()`, true whenever no filter was set, so an empty get list still drew its
 // section. The comment over it already said what it should do: a get list left empty drops the section.

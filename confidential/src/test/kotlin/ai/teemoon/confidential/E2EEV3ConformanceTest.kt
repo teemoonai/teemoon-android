@@ -1,12 +1,13 @@
-// ports: teemoonTests/E2EEV3ConformanceTests.swift (iOS v1.2.1; kit conformance/e2ee-v3.json 1.0.0 from 1d049468)
+// ports: teemoonTests/E2EEV3ConformanceTests.swift (iOS v1.3.0; kit conformance/e2ee-v3.json 1.0.0 from 1d049468)
 //
-// conformance/e2ee-v3.json (iOS design notes (not published), E2EE v3): near.ai's own v3 vectors (conformance/e2ee-v3.sdk.json, inference-sdk
+// conformance/e2ee-v3.json (teemoon-ios docs/E2EE_V3.md (iOS, not in its public tree)): near.ai's own v3 vectors (conformance/e2ee-v3.sdk.json, inference-sdk
 // v0.3.0 ff591054, byte-identical) and teemoon's request, reply and negative vectors, generated independently by iOS's
 // tools/conformance/gen_e2ee_v3.py. Vendored, never edited here.
 //
 // Android differs from the Swift suite in three spellings only: a protected request field of the wrong type is
-// E2EEError.EncryptionFailed here (Android's existing spelling of iOS's unsealableContent); the allow-list check lives in
+// ReferenceE2EEError.EncryptionFailed here (Android's existing spelling of iOS's unsealableContent); the allow-list check lives in
 // :inference (OpenAiTransportE2EEV3Test); the cache of the kit bytes is the classpath resource, not the source tree.
+// Run against teemoon's own reading of the format (testFixtures, ReferenceE2EE.kt) until the kit retires it (docs/SDK_ADOPTION.md, Q5); what ships is near.ai's SDK, held to the kit in E2EESealTest.
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.Json
@@ -87,7 +88,7 @@ class E2EEV3ConformanceTest {
 
         val aad = E2EERequestAAD(E2EESuite.ED25519, vector["reply_public"].hex()).field(label)
         assertArrayEquals(vector["aad"].hex(), aad)
-        val peer = E2EEPeer(replySeed, modelPublic)
+        val peer = ReferencePeer(replySeed, modelPublic)
         assertEquals(vector["reply_public"].str(), peer.clientPubKeyHex)
         assertArrayEquals("the peer binds its own reply key", aad, peer.requestAAD.field(label))
 
@@ -138,7 +139,7 @@ class E2EEV3ConformanceTest {
     // MARK: - Headers and labels
 
     @Test fun theKitsHeadersAndLabelsAreTheCodes() {
-        val peer = E2EEPeer(E2EETestSupport.Model().edPub)
+        val peer = ReferencePeer(E2EETestSupport.Model().edPub)
         for ((name, value) in kit["headers"].obj()) assertEquals(name, value.jsonPrimitive.content, peer.headers[name])
         assertEquals(kit["headerNames"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet(), peer.headers.keys)
         assertEquals(peer.clientPubKeyHex, peer.headers["X-Client-Pub-Key"])
@@ -155,7 +156,7 @@ class E2EEV3ConformanceTest {
 
     @Test fun theRequestVectorSealsExactlyTheKitsFieldsByteExact() {
         val v = vector
-        val peer = E2EEPeer(v["replySeed"].hex(), v["modelPublic"].hex())
+        val peer = ReferencePeer(v["replySeed"].hex(), v["modelPublic"].hex())
         assertEquals(v["replyPublic"].str(), peer.clientPubKeyHex)
         assertEquals(v["requestAADPrefix"].str(), peer.requestAAD.prefix.toHex())
 
@@ -184,8 +185,8 @@ class E2EEV3ConformanceTest {
     @Test fun everyFieldIsBoundToItsLabelAndTheReplyKey() {
         val v = vector
         val model = E2EETestSupport.Model()
-        val peer = E2EEPeer(model.edPub)
-        val other = E2EEPeer(model.edPub)
+        val peer = ReferencePeer(model.edPub)
+        val other = ReferencePeer(model.edPub)
         val sealed = Json.parseToJsonElement(String(peer.encryptRequestBody(Json.encodeToString(JsonElement.serializer(), v["body"]!!).toByteArray())))
         for (field in v["fields"]!!.jsonArray.objs()) {
             val pointer = field["pointer"].str()
@@ -201,7 +202,7 @@ class E2EEV3ConformanceTest {
 
     /** A protected field that holds a type with no sealed form is refused, never sent in the clear. */
     @Test fun aProtectedFieldOfTheWrongTypeIsRefused() {
-        val peer = E2EEPeer(E2EETestSupport.Model().edPub)
+        val peer = ReferencePeer(E2EETestSupport.Model().edPub)
         val bodies = listOf(
             """{"messages":[{"role":"user","content":"hi","name":7}]}""",
             """{"messages":[{"role":"assistant","reasoning_content":["a"]}]}""",
@@ -213,7 +214,7 @@ class E2EEV3ConformanceTest {
         )
         for (body in bodies) {
             val t = failsWith { peer.encryptRequestBody(body.toByteArray()) }
-            assertTrue("$body: $t", t is E2EEError)
+            assertTrue("$body: $t", t is ReferenceE2EEError)
         }
     }
 
@@ -229,20 +230,20 @@ class E2EEV3ConformanceTest {
     /** Audit (2): the reference keeps a no-AAD path for v2; a v3 request field can never be sealed through it. */
     @Test fun aRequestFieldIsNeverSealedWithoutTheV3AAD() {
         val model = E2EETestSupport.x25519Key().let { Ed25519ToX25519.x25519PublicKey(it) }
-        val peer = E2EEPeer(E2EETestSupport.Model().edPub)
+        val peer = ReferencePeer(E2EETestSupport.Model().edPub)
         val bads = listOf(ByteArray(0),
             "nearai-e2ee-request-v2".toByteArray() + byteArrayOf(2) + ByteArray(32) + byteArrayOf(0) + "x".toByteArray(),
             peer.requestAAD.prefix, "nearai-e2ee-request-v3".toByteArray())
         for (aad in bads) {
             val t = failsWith { E2EEEnvelope.sealRequestField("hi".toByteArray(), model, aad) }
-            assertTrue("${aad.toHex()}: $t", t === E2EEError.MissingRequestAAD)
+            assertTrue("${aad.toHex()}: $t", t === ReferenceE2EEError.MissingRequestAAD)
         }
         E2EEEnvelope.sealRequestField("hi".toByteArray(), model, peer.requestAAD.field(E2EEFieldLabel.MESSAGES_CONTENT))
     }
 
     // MARK: - Replies
 
-    private fun replyPeer(): E2EEPeer = E2EEPeer(vector["replySeed"].hex(), vector["modelPublic"].hex())
+    private fun replyPeer(): ReferencePeer = ReferencePeer(vector["replySeed"].hex(), vector["modelPublic"].hex())
 
     @Test fun theReplyVectorsOpenInJSONAndSSE() {
         val opener = E2EEReplyOpener(replyPeer())
@@ -274,14 +275,14 @@ class E2EEV3ConformanceTest {
             val name = c["name"].str()
             if (c["streaming"]?.jsonPrimitive?.boolean == true) {
                 val t = failsWith { opener.openSSELine(c["line"].str()) }
-                assertTrue("$name: $t", t is E2EEError)
+                assertTrue("$name: $t", t is ReferenceE2EEError)
             } else {
                 val body = c["body"].obj()
                 val t = failsWith { opener.openChat(body, streaming = false) }
-                assertTrue("$name: $t", t is E2EEError)
+                assertTrue("$name: $t", t is ReferenceE2EEError)
                 val line = "data: " + Json.encodeToString(JsonElement.serializer(), asChunk(body))
                 val t2 = failsWith { opener.openSSELine(line) }
-                assertTrue("$name (as a stream chunk): $t2", t2 is E2EEError)
+                assertTrue("$name (as a stream chunk): $t2", t2 is ReferenceE2EEError)
             }
         }
     }

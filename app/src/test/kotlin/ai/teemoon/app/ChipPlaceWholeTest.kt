@@ -1,5 +1,5 @@
-// ports: teemoonTests/LiftLayoutTests.swift (iOS v1.2.1; testThePlaceShowsWholeOrDropsBeforeTheName only; ANDROID LEADS: 64042a0f, iOS ported)
-// The where chip's place is whole or absent (pm 2026-12-01, after the model chip moved to the body face: "gemma 4 e2b · on
+// ports: teemoonTests/LiftLayoutTests.swift (iOS v1.3.0; testThePlaceShowsWholeOrDropsBeforeTheName only; ANDROID LEADS: 64042a0f, iOS ported)
+// The where chip's place is whole or absent (2026-12-01, after the model chip moved to the body face: "gemma 4 e2b · on
 // thi…" must never appear — a place cut mid-word reads as broken, and the locality glyph already says where). Light draws
 // `model · place`; with no room for the whole place, the place and its " · " go together and the model keeps its own rule.
 package ai.teemoon.app

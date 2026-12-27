@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; refetchBeforeAsk, GateRefetch, refetchingBeforeAsk), teemoon/Views/Chat/ChatView.swift (iOS v1.2.1)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; refetchBeforeAsk, GateRefetch, refetchingBeforeAsk), teemoon/Views/Chat/ChatView.swift (iOS v1.3.0)
 //        (presentSend's again, generate(reread:), retry(reread:)): the composer's confirm/block tap asks near.ai again before its ask
 //        (sendgate.json sendRefetchRule 0.9.1; after-112 B_nearai). A state holder, so it is tested on the JVM (SendRefetchGateTest,
 //        ComposerRefetchKitTest); ChatScreen holds one per chat, as it holds a ReverifyGate.
@@ -23,25 +23,31 @@ class SendRefetchGate(private val scope: CoroutineScope, private val port: Port)
         suspend fun refetch()
         /** The gate now, from the session (sendPolicyAfterConfirmations), not a composition's copy. */
         fun policy(): TrustSendPolicy
-        /** The selected place, "provider id|model" (iOS compares attestedContext), null with none. */
-        fun context(): String?
     }
 
     /** iOS refetchingBeforeAsk: a tap's refetch is out, and a second tap meanwhile is dropped. */
     var running = false
         private set
 
+    /** A tap waiting for the refetch. */
+    private class Waiting(val tapped: SendTap, val tap: () -> SendTap, val retireHeldRetry: () -> Unit, val again: (TrustSendPolicy) -> Unit)
+    private var waiting: Waiting? = null
+
     /**
      * True: the tap is the gate's to finish. [retireHeldRetry]: the held retry is the ask's to answer, so the re-read retires it and
      * holds it again if it still asks (iOS pendingRetry = nil); a switch retires it too. [again] re-runs the tap with the gate as it
-     * reads then, never refetching on that re-read.
+     * reads then, never refetching on that re-read. [tap] reads the tap's place and message: what stands at the end of the wait is
+     * compared with what stood at the tap ([SendTap.stands]; iOS compares attestedContext only, port pending (1.2.2)), and a tap
+     * that no longer stands does nothing. A second tap is dropped while the first still stands; once the draft was edited the
+     * first can't go, so the second takes its place in the same wait.
      */
-    fun first(prep: SendPrep, refetched: Boolean, retireHeldRetry: () -> Unit, again: (TrustSendPolicy) -> Unit): Boolean {
+    fun first(prep: SendPrep, refetched: Boolean, tap: () -> SendTap, retireHeldRetry: () -> Unit, again: (TrustSendPolicy) -> Unit): Boolean {
         if (refetched || (prep != SendPrep.CONFIRM_E2EE && prep != SendPrep.BLOCKED_E2EE)) return false
-        if (running) return true
+        val mine = Waiting(tap(), tap, retireHeldRetry, again)
+        if (running) { if (waiting?.let { it.tapped.stands(it.tap()) } != true) waiting = mine; return true }
         if (!port.due()) return false
         running = true
-        val context = port.context()
+        waiting = mine
         scope.launch {
             // the finally is iOS's defer: a refetch that throws must not leave every later ask dropped (audit of c172a4bd)
             // A throw is caught and the tap falls through to the gate's ask, as iOS's refetch can't throw: rememberCoroutineScope has no
@@ -54,10 +60,12 @@ class SendRefetchGate(private val scope: CoroutineScope, private val port: Port)
             } finally {
                 running = false
             }
-            retireHeldRetry()
-            // the user switched place during the wait: the old tap neither asks nor re-runs, and the draft stays (audit of c172a4bd)
-            if (port.context() != context) return@launch
-            again(port.policy())
+            val w = waiting ?: return@launch
+            waiting = null
+            w.retireHeldRetry()
+            // the place, key or draft changed during the wait: the old tap neither asks nor re-runs, and the draft stays
+            if (!w.tapped.stands(w.tap())) return@launch
+            w.again(port.policy())
         }
         return true
     }

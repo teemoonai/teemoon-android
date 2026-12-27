@@ -14,7 +14,7 @@ class TrustUi112LayoutTest {
         assertEquals(12.dp, l.CARD_RADIUS); assertEquals(12.dp, l.CARD_PAD); assertEquals(16.dp, l.CARD_GLYPH)
     }
 
-    /** Backlog #60 (iOS): the X's 44 target in the card's corner (glyph centred 22 in), the text column 44 − 12 = 32 short of it. */
+    /** (iOS): the X's 44 target in the card's corner (glyph centred 22 in), the text column 44 − 12 = 32 short of it. */
     @Test fun incidentCardX() {
         assertEquals(44.dp, l.DISMISS_TARGET); assertEquals(32.dp, l.DISMISS_TEXT_END); assertEquals(l.DISMISS_TARGET - l.CARD_PAD, l.DISMISS_TEXT_END)
     }

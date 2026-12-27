@@ -46,7 +46,7 @@ class TranscriptEndGrowthTest {
         assertEquals(0, TranscriptEndGrowth.scrollBy(atEnd.copy(overflow = above), atEnd.copy(size = 1020, overflow = above + 120), free = true, density = px))
     }
 
-    // backlog #59 (iOS, the maintainer 2026-12-13): developer mode off after the turn. The card leaves the row; the list clamps to its own
+    //  (iOS, the maintainer 2026-12-13): developer mode off after the turn. The card leaves the row; the list clamps to its own
     // end, 16 dp of item gap past the row (42 px at 2.625), and the reader at the end is put back on the row's bottom.
     @Test fun aRowThatShrinksUnderAReaderAtTheEndIsPutBackOnItsBottom() =
         assertEquals(-42, TranscriptEndGrowth.scrollBy(atEnd, atEnd.copy(size = 600, overflow = -42), free = true, density = px, trailing = 42))

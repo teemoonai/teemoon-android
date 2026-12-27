@@ -47,7 +47,7 @@ class RenderRecordTest {
         })
     }
 
-    /** 1.1's image prompts in 1.0.6's card (pm 2026-10-31): the second-download offer, and the refusal note with no title. */
+    /** 1.1's image prompts in 1.0.6's card (2026-10-31): the second-download offer, and the refusal note with no title. */
     @Test fun emitImageDownloadOffer() {
         emit(record("chat.alert.imageDownload") {
             AlertFor(AlertSpec(ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD_TITLE, ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD_BODY,
@@ -55,7 +55,7 @@ class RenderRecordTest {
         })
     }
 
-    /** An export opened or shared to teemoon, held until the tap (IncomingExport; pm 2026-11-01). */
+    /** An export opened or shared to teemoon, held until the tap (IncomingExport; 2026-11-01). */
     @Test fun emitHeldExport() {
         emit(record("chats.alert.heldExport") { AlertFor(AlertSpec("", ImportCopy.FOOTER, listOf(ImportCopy.ROW to {}, "cancel" to {}), onDismiss = {})) })
     }
@@ -68,7 +68,7 @@ class RenderRecordTest {
     @Test fun emitThreeChoiceAlert() {
         val choices = listOf(E2EESendChoice.RetryVerification, E2EESendChoice.SendAnyway(stillEncrypted = false), E2EESendChoice.DontSend)
         emit(record("chat.alert.e2ee") {
-            AlertFor(AlertSpec("end-to-end encryption unavailable", E2EESendChoice.message(hardFailure = false, cause = null), choices.map { it.label to {} }, onDismiss = {},
+            AlertFor(AlertSpec("couldn't lock this message", E2EESendChoice.message(hardFailure = false, cause = null), choices.map { it.label to {} }, onDismiss = {},
                 destructive = choices.filter { it.isDestructive }.map { it.label }.toSet()))
         })
     }

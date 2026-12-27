@@ -1,4 +1,4 @@
-// ports: teemoonTests/ThinkHarderTests.swift (iOS v1.2.1), ChatView.canThinkHarder (iOS v1.2.1; itReasksTheQuestionTheReplyAnswered,
+// ports: teemoonTests/ThinkHarderTests.swift (iOS v1.3.0), ChatView.canThinkHarder (iOS v1.3.0; itReasksTheQuestionTheReplyAnswered,
 //        itAsksForHighEffortAndRoomToThink — in :inference's ReasoningEffortTest — and
 //        thinkHarderRestampsTheQuestionAndARetryDoesNot), over the view model rather than SwiftData.
 //        + android-only: the newest-finished-reply gate (iOS ConversationView.thinkHarderAction, UI-tested there), and
@@ -87,6 +87,29 @@ class ThinkHarderTest {
         val ollama = vm(Wire(), place = custom, control = { ai.teemoon.inference.ReasoningControl.Effort(null) })
         ollama.send("q1"); advanceUntilIdle()
         assertTrue("an Ollama server takes reasoning_effort", ollama.canThinkHarder(ollama.state.value.messages.last().id))
+    }
+
+    /** One turn at a time: while a retry or a Think Harder waits for a stopped turn to end, neither is offered, and a tap starts nothing. */
+    @Test fun nothingIsOfferedWhileATurnWaitsToStart() = runTest(dispatcher) {
+        val hold = kotlinx.coroutines.CompletableDeferred<Unit>(); var asked = 0
+        // a read that outlives the stop, as a blocked socket's does
+        val stuck = object : GenerationTransport {
+            override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
+                if (++asked == 2) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { hold.await() }
+                return TurnResult(content = "answer $asked")
+            }
+        }
+        val vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock++ }, makeTransport = { _, _, _, _, _, effort, _ -> efforts += effort; stuck })
+        vm.send("q1"); advanceUntilIdle(); val reply = vm.state.value.messages.last().id
+        vm.thinkHarder(reply); testScheduler.runCurrent(); vm.stop(); testScheduler.runCurrent()
+        assertTrue("the control: nothing waits yet", vm.canThinkHarder(reply))
+        vm.thinkHarder(reply); testScheduler.runCurrent()          // the first of the two waits for the stopped turn
+        val offered = vm.canThinkHarder(reply)
+        vm.thinkHarder(reply); testScheduler.runCurrent()
+        hold.complete(Unit); advanceUntilIdle()
+        assertEquals("turns", 3, asked)
+        assertFalse("offered while a turn is under way", offered)
+        assertTrue("offered again after it", vm.canThinkHarder(vm.state.value.messages.last().id))
     }
 
     @Test fun thinkHarderReasksAtHighEffortInPlaceOfTheReplyAndRestampsTheQuestion() = runTest(dispatcher) {

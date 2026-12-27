@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/OllamaModelDownloadView.swift (iOS v1.2.1) — the sections in its order, its copy, and the
+// ports: teemoon/Views/Settings/OllamaModelDownloadView.swift (iOS v1.3.0) — the sections in its order, its copy, and the
 //        start / completion contract; the pull itself is OllamaDownloadCenter (providers)
 package ai.teemoon.app
 

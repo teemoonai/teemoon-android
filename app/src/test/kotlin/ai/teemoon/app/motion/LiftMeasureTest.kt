@@ -119,7 +119,7 @@ class LiftMeasureTest {
 
     /**
      * The header: the title block is ONE control at least 44 dp tall, between the 44 dp round buttons. No capsule behind it
-     * since the design-system draft (the maintainer's call, pm 2026-11-29, pick 7): the title's words are the block's own width.
+     * since the design-system draft (the maintainer's call, 2026-11-29, pick 7): the title's words are the block's own width.
      */
     @Test fun theHeaderIsOneControlAtLeast44TallWithNoCapsule() {
         chat(); rule.mainClock.advanceTimeBy(2_000); rule.waitForIdle()
@@ -143,17 +143,17 @@ class LiftMeasureTest {
     @Test fun liftsTokensAreThePicksNumbers() {
         val s = LightStyle.LIFT
         assertEquals(0.5.dp, s.hairlineWidth)
-        // 1.2.0 (pm 2026-11-29): the user's bubble is flat, #ECEAE6 on the ground, no shadow
+        // 1.2.0 (2026-11-29): the user's bubble is flat, #ECEAE6 on the ground, no shadow
         assertEquals(listOf(10.dp, 3.dp, 0.dp), listOf(s.controlElevation, s.cardElevation, s.bubbleElevation))
         assertEquals(14.dp, s.cardRadius)
         assertEquals(listOf(22.dp, 24.dp), listOf(s.transcriptMargin, s.turnGap))
         // the ready send: #E25B0B in the pick, the text orange in the 1.1.2 light polish, the user's tint since the design-system
-        // draft (pm 2026-11-29; PaletteContrastTest)
+        // draft (2026-11-29; PaletteContrastTest)
     }
 
     /**
      * The trust caption under the title is never cut where dark's isn't (design review of 1.1.2 light: "hardware not c…" at
-     * 320 dp, the capsule's 18 dp sides; the capsule is gone since pm 2026-11-29, and this holds the two appearances equal). The same NavBar at 320 dp, dark above light: light shows at least
+     * 320 dp, the capsule's 18 dp sides; the capsule is gone since 2026-11-29, and this holds the two appearances equal). The same NavBar at 320 dp, dark above light: light shows at least
      * as many of the caption's characters as dark does (Robolectric's font is wider than the phone's, so dark itself
      * may cut here; the rule is the comparison).
      */

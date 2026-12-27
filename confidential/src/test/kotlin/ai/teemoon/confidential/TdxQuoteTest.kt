@@ -51,7 +51,7 @@ class TdxQuoteTest {
         assertEquals(TdxQuoteVerifier.INTEL_ROOT_CA_FINGERPRINT, MessageDigest.getInstance("SHA-256").digest(pinDer).toHex())
         val qeUrl = KitFixtures.StubHttp().responses.keys.first { it.contains("qe/identity") }
         val pem = URLDecoder.decode(KitFixtures.StubHttp().responses[qeUrl]!!.second["SGX-Enclave-Identity-Issuer-Chain"]!!.replace("+", "%2B"), "UTF-8")
-        val pcsDer = IntelPcsCollateralProvider.pemCertificatesDer(pem).last()
+        val pcsDer = AmdFixtures.pemDer(pem.toByteArray()).last()
         assertEquals(TdxQuoteVerifier.INTEL_ROOT_CA_FINGERPRINT_PCS, MessageDigest.getInstance("SHA-256").digest(pcsDer).toHex())
         val pin = factory.generateCertificate(ByteArrayInputStream(pinDer)) as X509Certificate
         val pcs = factory.generateCertificate(ByteArrayInputStream(pcsDer)) as X509Certificate

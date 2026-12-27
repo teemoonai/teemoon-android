@@ -1,10 +1,12 @@
-// ports: teemoonTests/ChatPathTests.swift (iOS v1.2.1)
-//        backlog #7 (iOS on fix/121-ambiguous-path): the router-hop and nginx tests the iOS worker named
+// ports: teemoonTests/ChatPathTests.swift (iOS v1.3.0)
+//         (iOS on fix/121-ambiguous-path): the router-hop and nginx tests the iOS worker named
 //        (serverNamesFollowNginxRules, aQuotedRegexNameKeepsItsBraces, theServerBlockIsChosenAsNginxDoes, aCommentOrAQuotedBraceOpensNoBlock,
 //        anUnattributedIngressThatServesTheHostSaysSo, aRoutersEngineIsAHopOnItsOwnRevision, anEntrypointNamesEnginesLikeACommand,
-//        namedServicesAreFollowedTransitively), first written from the Swift diff and the kit's walkRule; then ChatPathTests.swift (iOS v1.2.1; pm's
+//        namedServicesAreFollowedTransitively), first written from the Swift diff and the kit's walkRule; then ChatPathTests.swift (iOS v1.3.0; the review's
 //        input/121-ios7 full/): every iOS case carried — each test below holds iOS's assertions, with Android's own checks beside them — plus
 //        anotherLocationThatProxiesMakesThePathUnproven and aServiceNameIsMatchedAsAWholeToken.
+//        android-only since 2026-12-23: the nginx cases ask NginxText (iOS port pending (1.2.2)), so iOS's asserts on the old helpers (blocks, tokens,
+//        serverNames, decommented) are asked of the path they led to.
 //
 // expected.json chat_path (audit 2026-11-06; fixtures/nearai-trust expected.json 6e8f1e1e… since iOS (prose only; af313e2b… since 2026-11-08, sheet_rows; was 27a39e6f…3a18), the small-models log
 // actions-5e513dbd72e1-2026-11-04T1933Z.json 4a427d46…641b, up-revision-services.json 55407e8f…01d7, byte-identical to
@@ -106,20 +108,38 @@ class ChatPathTest {
         val override = """
             services:
               proxy:
+                image: proxy
                 environment:
                   - VLLM_BACKEND_URLS=${'$'}{VLLM_BACKEND_URLS}
         """.trimIndent()
-        assertNull("an override the log can't show", ChatPath.Compose(override).services["proxy"]?.backendURLs)
+        fun backends(text: String) = ChatPath.backends(ComposeFile.parse(text).service("proxy")!!)
+        assertEquals("an override the log can't show", ChatPath.Backends.Unreadable, backends(override))
         val defaulted = override.replace("\${VLLM_BACKEND_URLS}", "\${VLLM_BACKEND_URLS:-http://e1:8000,http://e2:8000}")
-        assertEquals(listOf("http://e1:8000", "http://e2:8000"), ChatPath.Compose(defaulted).services["proxy"]?.backendURLs)
+        assertEquals(ChatPath.Backends.Urls(listOf("http://e1:8000", "http://e2:8000")), backends(defaulted))
     }
 
-    /** A backend URL's host is the compose name exactly — underscores and case kept, as iOS's URLComponents gives it. */
-    @Test fun aBackendNameKeepsItsUnderscoresAndCase() {
+    /** A backend URL's host is the compose name, underscores kept, as a client asks Docker for it: in lower case, and Docker answers in any. */
+    @Test fun aBackendNameKeepsItsUnderscoresAndNotItsCase() {
         assertEquals("model_sg_x", ChatPath.serviceName("http://model_sg_x:8000"))
-        assertEquals("Model.Engine_2", ChatPath.serviceName("http://Model.Engine_2:9000"))
+        assertEquals("model.engine_2", ChatPath.serviceName("HTTP://Model.Engine_2.:9000"))
         assertNull(ChatPath.serviceName("ftp://x:1"))
         assertNull(ChatPath.serviceName("unix:///run/engine.sock"))
+    }
+
+    /**
+     * protects: "a program teemoon names on a chat's path is where the chat goes". What stands behind the name was not read, so a damaged address
+     * still named its first program, which could drop another's review. An address with a user before the host names the host, as a client reads it. iOS the same.
+     */
+    @Test fun aDamagedBackendAddressMakesThePathUnproven() {
+        fun walk(address: String) = services(resolveOver(recipe("command:", " --model m").replace("VLLM_BACKEND_URLS=http://router:8000", "VLLM_BACKEND_URLS=$address"),
+            "a.completions.near.ai", listOf("nginx", "proxy", "router")))
+        val whole = listOf("nginx", "proxy", "router")
+        for (address in listOf("http://router:8000", "http://router", "https://router:8000/v1", "\${URLS:-http://router:8000}", "http://router:8000/v1 # the router", "http://proxy:8000@router:8000", "http://a@router"))
+            assertEquals(address, whole, walk(address))
+        for (address in listOf("http://router:80x0", "http://router:8000x", "http://router:x", "http://router:8000:8000", "http://router:-1", "http://router:80 00",
+            "http://router:8000 http://proxy:8000", "http://router:8000;http://proxy:8000", "http://router:8000\\v1", "http://router:8000\u00a0/v1",
+            "http://router:\u0661", "http://router /v1", "http://rou ter:8000", "http:/router:8000", "http//router:8000", "http://:8000", "\"http://router:8000/v1\"", "\"http://router:8000\" x", "http://router:8000,http://router:80x0"))
+            assertNull(address, walk(address))
     }
 
     @Test fun serverNamesMatchExactlyOrByRegex() {
@@ -132,12 +152,12 @@ class ChatPathTest {
                 location / { set ${'$'}up http://proxy-a:8000; proxy_pass ${'$'}up; }
             }
         """.trimIndent()
-        assertEquals("http://proxy-a:8000", ChatPath.Nginx.proxyTarget(conf, "a.completions.near.ai"))
-        assertEquals("http://proxy-a:8000", ChatPath.Nginx.proxyTarget(conf, "a-i3.completions-stg.near.ai"))
-        assertNull(ChatPath.Nginx.proxyTarget(conf, "b.completions.near.ai"))
+        assertEquals("http://proxy-a:8000", target(conf, "a.completions.near.ai"))
+        assertEquals("http://proxy-a:8000", target(conf, "a-i3.completions-stg.near.ai"))
+        assertNull(target(conf, "b.completions.near.ai"))
     }
 
-    // MARK: backlog #7 — a router's engines are hops; nginx's server_name as nginx reads it
+    // MARK: — a router's engines are hops; nginx's server_name as nginx reads it
 
     private val rev = DeployLog.Source("c0ffee", "prod/r.yaml", "ab".repeat(32))
     private fun resolveOver(compose: String, host: String, running: List<String>, others: Map<DeployLog.Source, Pair<String, List<String>>> = emptyMap()): ChatPath.Result {
@@ -209,7 +229,7 @@ configs:
     @Test fun anEntrypointNamesEnginesLikeACommand() {
         val compose = recipe("entrypoint:", "\n      - sglang-router\n      - --prefill\n      - http://engine-p:9100\n    environment:\n      - PEER=engine-d")
         assertEquals(listOf("nginx", "proxy", "router", "engine-p"), services(resolveOver(compose, "a.completions.near.ai", all)))
-        val block = ChatPath.Compose(compose).services.getValue("router")
+        val block = ComposeFile.parse(compose).service("router")!!
         assertTrue(ChatPath.names("engine-p", block.commandLine))
         assertFalse("the environment is not the command line", ChatPath.names("engine-d", block.commandLine))
     }
@@ -274,9 +294,11 @@ configs:
         assertEquals("svc-c, svc-a, svc-a's svc-b, then ghost (no block: null)", listOf("c".repeat(64), "a".repeat(64), "b".repeat(64), null), images.map { it?.digest })
     }
 
+    private fun target(conf: String, host: String) = (NginxText.read(conf, host) as? NginxText.Read.To)?.target
+
     /** server_name forms nginx knows: exact (caseless), `*.x`, `.x`, `x.*`, `~regex`. */
     @Test fun serverNamesFollowNginxRules() {
-        val m = ChatPath.Nginx::matches
+        val m = { name: String, host: String -> target("server { server_name $name; location / { proxy_pass http://p:8000; } }", host) != null }
         assertTrue(m("A.Completions.Near.AI", "a.completions.near.ai"))
         assertTrue(m("*.completions.near.ai", "a.completions.near.ai"))
         assertFalse("*.x is not x itself", m("*.completions.near.ai", "completions.near.ai"))
@@ -310,10 +332,9 @@ configs:
               location / { proxy_pass http://proxy-glm:8000; }
             }
         """.trimIndent()
-        assertEquals(listOf("glm.completions.near.ai", "~^glm-b[0-9a-f]{12}\\.completions(-stg)?\\.near\\.ai$"), ChatPath.Nginx.serverNames(ChatPath.Nginx.blocks("server", conf).single()))
-        assertEquals("http://proxy-glm:8000", ChatPath.Nginx.proxyTarget(conf, "glm-b0123456789ab.completions.near.ai"))
-        assertNull("{12} means twelve", ChatPath.Nginx.proxyTarget(conf, "glm-b0123.completions.near.ai"))
-        assertEquals("nginx unescapes \\\" and \\\\ in a quoted word and keeps \\d", listOf("a\"b", "~\\d"), ChatPath.Nginx.tokens("\"a\\\"b\" '~\\d'"))
+        assertEquals("the plain name beside it", "http://proxy-glm:8000", target(conf, "glm.completions.near.ai"))
+        assertEquals("http://proxy-glm:8000", target(conf, "glm-b0123456789ab.completions.near.ai"))
+        assertNull("{12} means twelve", target(conf, "glm-b0123.completions.near.ai"))
         // iOS's
         val ios = """
             server {
@@ -323,10 +344,8 @@ configs:
                 location / { proxy_pass http://proxy-glm53:8000; }
             }
         """.trimIndent()
-        val server = ChatPath.Nginx.blocks("server", ios).firstOrNull() ?: ""
-        assertEquals("~^glm-5-3-flash-b[0-9a-f]{12}\\.completions(-stg)?\\.near\\.ai${'$'}", ChatPath.Nginx.serverNames(server).last())
-        assertEquals("http://proxy-glm53:8000", ChatPath.Nginx.proxyTarget(ios, "glm-5-3-flash-b0123456789ab.completions.near.ai"))
-        assertNull("{12} is twelve", ChatPath.Nginx.proxyTarget(ios, "glm-5-3-flash-b0.completions.near.ai"))
+        assertEquals("http://proxy-glm53:8000", target(ios, "glm-5-3-flash-b0123456789ab.completions.near.ai"))
+        assertNull("{12} is twelve", target(ios, "glm-5-3-flash-b0.completions.near.ai"))
     }
 
     /** Exact, then the longest leading wildcard, then the longest trailing one, then the first regex in file order; no default_server assumed. */
@@ -334,7 +353,7 @@ configs:
         fun server(name: String, target: String) = "server {\n  server_name $name;\n  location / { proxy_pass http://$target:8000; }\n}\n"
         val conf = server("~^a", "re1") + server("~^a\\.", "re2") + server("a.completions.*", "trail") + server("a.completions.near.*", "trail2") +
             server("*.near.ai", "lead") + server("*.completions.near.ai", "lead2") + server("a.completions.near.ai", "exact")
-        fun target(host: String) = ChatPath.Nginx.proxyTarget(conf, host)
+        fun target(host: String) = target(conf, host)
         assertEquals("http://exact:8000", target("a.completions.near.ai"))
         assertEquals("the longest leading wildcard", "http://lead2:8000", target("b.completions.near.ai"))
         assertEquals("a leading wildcard beats a trailing one", "http://lead:8000", target("a.x.near.ai"))
@@ -346,11 +365,11 @@ configs:
         val regex = block("~^glm", "by-regex"); val trailing = block("glm.completions.*", "by-trailing")
         val shortLead = block("*.near.ai", "by-short-lead"); val longLead = block("*.completions.near.ai", "by-long-lead")
         val exact = block(host, "by-exact")
-        assertEquals("http://by-exact:8000", ChatPath.Nginx.proxyTarget(regex + trailing + shortLead + longLead + exact, host))
-        assertEquals("http://by-long-lead:8000", ChatPath.Nginx.proxyTarget(regex + trailing + shortLead + longLead, host))
-        assertEquals("http://by-trailing:8000", ChatPath.Nginx.proxyTarget(regex + trailing, host))
-        assertEquals("the first regex in file order", "http://by-regex:8000", ChatPath.Nginx.proxyTarget(regex + block("~glm", "second-regex"), host))
-        assertNull("only a default_server would take it", ChatPath.Nginx.proxyTarget("server {\n  listen 443 default_server;\n  server_name _;\n  location / { proxy_pass http://p:8000; }\n}", "a.completions.near.ai"))
+        assertEquals("http://by-exact:8000", target(regex + trailing + shortLead + longLead + exact, host))
+        assertEquals("http://by-long-lead:8000", target(regex + trailing + shortLead + longLead, host))
+        assertEquals("http://by-trailing:8000", target(regex + trailing, host))
+        assertEquals("the first regex in file order", "http://by-regex:8000", target(regex + block("~glm", "second-regex"), host))
+        assertNull("only a default_server would take it", target("server {\n  listen 443 default_server;\n  server_name _;\n  location / { proxy_pass http://p:8000; }\n}", "a.completions.near.ai"))
     }
 
     /** A brace in a comment or in quoted text is not syntax: it opens no block and closes none. */
@@ -364,10 +383,9 @@ configs:
             }
             # server { server_name b.completions.near.ai; location / { proxy_pass http://proxy-b:8000; } }
         """.trimIndent()
-        assertEquals(1, ChatPath.Nginx.blocks("server", ChatPath.Nginx.decommented(conf)).size)
-        assertEquals("http://proxy-a:8000", ChatPath.Nginx.proxyTarget(conf, "a.completions.near.ai"))
-        assertNull("a commented-out server serves nothing", ChatPath.Nginx.proxyTarget(conf, "b.completions.near.ai"))
-        assertEquals("a quoted # is no comment", "x \"#y\"", ChatPath.Nginx.decommented("x \"#y\" #z").trimEnd())
+        assertEquals("http://proxy-a:8000", target(conf, "a.completions.near.ai"))
+        assertEquals("a commented-out server serves nothing", NginxText.Read.NotServed, NginxText.read(conf, "b.completions.near.ai"))
+        assertEquals("a quoted # is no comment", "http://proxy-a:8000", target(conf.replace("a } in quotes", "#"), "a.completions.near.ai"))
         // iOS's
         val ios = """
             server {
@@ -377,7 +395,7 @@ configs:
                 location / { proxy_pass http://proxy-a:8000; }
             }
         """.trimIndent()
-        assertEquals("http://proxy-a:8000", ChatPath.Nginx.proxyTarget(ios, "a.completions.near.ai"))
+        assertEquals("http://proxy-a:8000", target(ios, "a.completions.near.ai"))
     }
 
     /**
@@ -395,7 +413,7 @@ configs:
                 location / { proxy_pass http://proxy-a:8000; }
             }
         """.trimIndent()
-        assertFalse(ChatPath.Nginx.otherLocationProxies(staticOnly, "a.completions.near.ai"))
+        assertEquals("http://proxy-a:8000", target(staticOnly, "a.completions.near.ai"))
         val proxied = """
             server {
                 server_name a.completions.near.ai;
@@ -403,8 +421,8 @@ configs:
                 location / { proxy_pass http://proxy-a:8000; }
             }
         """.trimIndent()
-        assertTrue(ChatPath.Nginx.otherLocationProxies(proxied, "a.completions.near.ai"))
-        assertFalse("another host's block", ChatPath.Nginx.otherLocationProxies(proxied, "b.completions.near.ai"))
+        assertEquals(NginxText.Read.Unread("another location in the server block for a.completions.near.ai proxies"), NginxText.read(proxied, "a.completions.near.ai"))
+        assertEquals("another host's block", NginxText.Read.NotServed, NginxText.read(proxied, "b.completions.near.ai"))
         // Android: the call site — resolve reads the walk as ambiguous, with iOS's reason
         val compose = recipe("command: ", "[\"--prefill\", \"http://engine-p:9100\"]")
             .replace("        location / { proxy_pass http://proxy:8000; }", "        location ^~ /v1/chat { grpc_pass grpc://proxy-b:9000; }\n        location / { proxy_pass http://proxy:8000; }")

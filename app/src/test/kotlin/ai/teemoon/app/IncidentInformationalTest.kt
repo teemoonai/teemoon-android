@@ -1,4 +1,4 @@
-// android-only (backlog #8, 1.2.1). The maintainer 2026-12-12 via pm: "the problem is that the near.ai hack notification made the lock orange. i think the
+// android-only (1.2.1). The maintainer 2026-12-12 via review: "the problem is that the near.ai hack notification made the lock orange. i think the
 // solution is that the hack notice is inforrmational and shouldnt change to orange. the attestation lock and the title lock should have same color".
 //
 // A near.ai incident, open or closed, its sheet seen or not, over a clean verified attestation: the trust page's hero and the title lock are the

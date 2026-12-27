@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// Backlog #63 (pm 2026-12-13: "We judge C on frame times, not on looks alone"). One sheet frame scrolled under flings,
+//  (2026-12-13: "We judge C on frame times, not on looks alone"). One sheet frame scrolled under flings,
 // once per corner (CornerVariantShapes.kt, sharedTest): A today (native circle, 44), B concentric (native circle, 38),
 // C_CLIP (the continuous Generic outline as clip and ground: what 2c9a984 / e041511 shipped and dbf6102 / f554eac took
 // out after the Pixel read p90 20-33 ms against 11.5-12.6), and C_GROUND (the continuous ground drawn from one cached

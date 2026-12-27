@@ -1,4 +1,4 @@
-// How many times TalkBack reads the chat's title when swiping through the top of the screen (iOS and pm, before the 1.2.0 cut:
+// How many times TalkBack reads the chat's title when swiping through the top of the screen (iOS and review, before the 1.2.0 cut:
 // XCUITest found three title-carrying elements at iOS's title pill). TalkBack walks the MERGED semantics tree: each node that
 // merges its descendants (the title pill is one clickable, so its title text and trust caption merge into it) or that speaks on
 // its own is one swipe stop. Here: a seeded chat with a generated title and a verified trust caption, the merged tree's

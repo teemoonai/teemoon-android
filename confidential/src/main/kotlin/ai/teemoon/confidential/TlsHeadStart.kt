@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TLSHeadStart.swift (iOS v1.2.1; backlog #52)
+// ports: teemoon/Confidential/TLSHeadStart.swift (iOS v1.3.0; backlog #52)
 //
 // The model node's TLS probe needs only the direct host, not the record, so it starts beside the record fetch and
 // `adopt` hands it to `verifyTls`. Until then nothing reads it: `tlsJob` is still set only at adopt, so the gate

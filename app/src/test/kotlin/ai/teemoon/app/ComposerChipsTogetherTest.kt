@@ -1,4 +1,4 @@
-// Backlog #47 (the maintainer 2026-12-12, seen on iOS): with a short model name ("grok 4.7") the composer's bottom row spread
+//  (the maintainer 2026-12-12, seen on iOS): with a short model name ("grok 4.7") the composer's bottom row spread
 // out — the where chip floated mid-row and "web" sat far right by send; with a long one (glm-5.3-flash) they sat
 // together. Wanted on both apps: "+", the where chip and the web chip sit left, side by side at the row's fixed gap
 // (ComposerSpacing.ROW_GAP) whatever the label's length; send stays at the right edge; a long name still truncates.

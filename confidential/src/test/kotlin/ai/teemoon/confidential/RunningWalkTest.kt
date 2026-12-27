@@ -1,9 +1,9 @@
-// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.2.1; the (c) walk and liveness tests: theRunningPairsAreAuditsUnderTheWholeFileRule,
+// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.3.0; the (c) walk and liveness tests: theRunningPairsAreAuditsUnderTheWholeFileRule,
 //        theCapNeverChangesWhichPairsAreListed, aWholeFileUpRetiresServicesItsRevisionDropped, aNewerEntryDecidesBeforeAnOlderWholeFile,
 //        aWholeFileDownTakesTheFile, anUnreadableWholeFileStillSupersedesItsFile, onlyTheNewestWholeFileOfEachFileIsFetched,
 //        aDownIsHashCheckedAgainstAnUpOfTheSameRevision)
 //        and (rule 3: anyUpRetiresServicesItsRevisionLacks, everyUpRevisionIsFetchedOnce),
-//        (iOS v1.2.1; aMiddleRevisionThatDroppedAServiceRetiresIt), (per-service liveness:
+//        (iOS v1.3.0; aMiddleRevisionThatDroppedAServiceRetiresIt), (per-service liveness:
 //        livenessIsAuditsPerService, livenessMutations, aNameTheLaterFileAlsoDefinesIsNotAnOrphanAndDownsNeverCount,
 //        theAnsweringProxyRefutesAnEviction)
 //
@@ -66,7 +66,7 @@ class RunningWalkTest {
         assertFalse("mutation #5: 1121ee56 is absent", got.any { g -> dropped.any { g.commit.startsWith(it) } })
     }
 
-    /** Mutation #9: an up of the canary whose revision lacks r4, newer than the last up naming r4, retires r4 (rule 3). */
+    /** Mutation : an up of the canary whose revision lacks r4, newer than the last up naming r4, retires r4 (rule 3). */
     @Test fun anyUpRetiresServicesItsRevisionLacks() {
         val canary = "prod/GLM-5.3-Flash-SGL-TP2x4-W4AFP8-Q8Canary.yaml"
         val i = actions.indexOfLast { val a = it.jsonObject
@@ -80,7 +80,7 @@ class RunningWalkTest {
         assertEquals("rule 3 leaves the fixture's four pairs", 4, ComposeFiles.pairs(DeployLog.runningServices(actions, vendored), emptyMap()).size)
     }
 
-    /** Mutation #10: a middle revision drops S, so S is retired there; neither the older revision nor another file claims it. */
+    /** Mutation : a middle revision drops S, so S is retired there; neither the older revision nor another file claims it. */
     @Test fun aMiddleRevisionThatDroppedAServiceRetiresIt() {
         val actions = log(
             mapOf("action" to "compose_up", "file" to "g.yaml", "commit" to "g0", "file_sha256" to "sg", "services" to listOf("S")),
@@ -96,7 +96,7 @@ class RunningWalkTest {
         assertEquals(47, sources.size); assertEquals(47, sources.toSet().size)
     }
 
-    /** Mutation #6: a cap on fetches changes only how many pairs are marked fetched, never the set. */
+    /** Mutation : a cap on fetches changes only how many pairs are marked fetched, never the set. */
     @Test fun theCapNeverChangesWhichPairsAreListed() {
         val table = DeployLog.runningServices(actions, vendored)
         val all = ComposeFiles.pairs(table, emptyMap()).map { it.key }
@@ -104,7 +104,7 @@ class RunningWalkTest {
         assertTrue(ComposeFiles.pairs(table, emptyMap()).none { it.check == ComposeFileCheck.NotFetched } == (all.size <= ComposeFiles.CAP))
     }
 
-    /** Mutation #5: a whole-file up of F, newer than a scoped up of F that named S, where the new revision has no S. */
+    /** Mutation : a whole-file up of F, newer than a scoped up of F that named S, where the new revision has no S. */
     @Test fun aWholeFileUpRetiresServicesItsRevisionDropped() {
         val a = log(mapOf("action" to "compose_up", "file" to "f.yaml", "commit" to "old", "file_sha256" to "s1", "services" to listOf("r1", "r2"), "timestamp" to "1"),
                     mapOf("action" to "compose_up", "file" to "f.yaml", "commit" to "new", "file_sha256" to "s2", "timestamp" to "2"))
@@ -155,7 +155,7 @@ class RunningWalkTest {
     }
 
     /**
-     * #7: rotate-token's up moved after every other up → running. #8: an up of another file after everything, whose
+     * : rotate-token's up moved after every other up → running. : an up of another file after everything, whose
      * revision defines only "late" → every service but that one undecidable.
      */
     @Test fun livenessMutations() {
@@ -193,7 +193,7 @@ class RunningWalkTest {
         val running = DeployLog.runningServices(small, vendored)
         val unrefuted = DeployLog.undecidableServices(small, running, vendored)
         assertTrue("precondition: sage-pull's later whole-file up reads as evicting the serving stack", unrefuted.size > 20)
-        val alive = running.filter { s -> ChatPath.sourceOf(s)?.let(ChatPathTest::body)?.let { ChatPath.Compose(it).services[s.service]?.modelName == "Qwen/Qwen3.8-27B" } == true }
+        val alive = running.filter { s -> ChatPath.sourceOf(s)?.let(ChatPathTest::body)?.let { ComposeFile.parse(it).service(s.service)?.environment?.get("MODEL_NAME")?.text == "Qwen/Qwen3.8-27B" } == true }
         assertEquals("MODEL_NAME matches exactly, not by prefix", listOf("proxy-qwen38-27b"), alive.map { it.service })
         assertEquals(emptyMap<String, Int>(), DeployLog.undecidableServices(small, running, vendored, alive))
     }

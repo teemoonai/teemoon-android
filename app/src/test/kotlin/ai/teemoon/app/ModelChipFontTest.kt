@@ -1,6 +1,6 @@
 // The composer's model chip reads in the composer's face (the maintainer 2026-12-01: "is the model text on the composer a different
 // font than the rest of the composer? i thought it used to be the same"). It was: the light themes drew the model's name
-// in monospace (Lift's mono line), teemoon dark in the body face. pm's spec: the model chip uses the theme's body face at
+// in monospace (Lift's mono line), teemoon dark in the body face. the review's spec: the model chip uses the theme's body face at
 // the "web" chip's weight and size, in every theme and mode. Monospace stays on developer readouts only.
 package ai.teemoon.app
 

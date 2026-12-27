@@ -9,7 +9,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 
 /**
@@ -41,7 +40,7 @@ class TurnService : Service() {
         // A turn that ended before this command arrived asked to stop; honour it now that startForeground has run.
         if (stopRequested && startsPending == 0) {
             stopRequested = false
-            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
         // NOT_STICKY: if the system kills us anyway the turn is gone with the socket, and relaunching a service
@@ -56,7 +55,7 @@ class TurnService : Service() {
      * long as the process lives — it just loses the priority — and its result still posts when it ends.
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
@@ -95,7 +94,6 @@ class TurnService : Service() {
 
         /** Creates both channels (no-op for ones that exist) and deletes the retired `turns`. See [TurnChannels]. */
         fun channel(context: Context) {
-            if (Build.VERSION.SDK_INT < 26) return
             val nm = context.getSystemService(NotificationManager::class.java)
             for (id in TurnChannels.RETIRED) if (nm.getNotificationChannel(id) != null) nm.deleteNotificationChannel(id)
             for (c in TurnChannels.ALL) {
@@ -119,7 +117,7 @@ class TurnService : Service() {
             turns.began()
             // Refused when the dataSync time is used up (Android 15+) and in the other cases Android 12+ lists: the turn
             // then runs without the service, as it does when notifications are denied — only the protection is lost.
-            runCatching { if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i) }
+            runCatching { context.startForegroundService(i) }
                 .onFailure { startsPending = (startsPending - 1).coerceAtLeast(0) }
         }
 
@@ -175,7 +173,7 @@ class TurnService : Service() {
                 // Android 12+ holds a foreground service's notification back ~10 s unless asked not to (measured on
                 // the AVD 2026-10-13: 10.1 s), so the moon appeared seconds after Home. It is the sign that leaving
                 // is safe; it has to be there when they leave.
-                .apply { if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
 
         private fun result(context: Context, icon: Int, title: String, body: String?, threadId: String?): Notification =

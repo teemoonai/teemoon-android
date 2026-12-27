@@ -1,4 +1,4 @@
-// The key-rejected ask on screen (1.1.2, the maintainer via pm 2026-11-26): two actions, fix key and don't send, and no retry. Drawn
+// The key-rejected ask on screen (1.1.2, the maintainer 2026-11-26): two actions, fix key and don't send, and no retry. Drawn
 // through SendAskAlert, the composable ChatScreen draws every send-gate question with.
 package ai.teemoon.app.motion
 
@@ -35,7 +35,7 @@ class KeyRejectedAskScreenTest {
         rule.onNodeWithText(TrustScopeText.KeyRejected.ASK_MESSAGE).assertExists()
         rule.onNodeWithText(TrustScopeText.KeyRejected.FIX_KEY).assertExists()
         rule.onNodeWithText("don't send").assertExists()
-        rule.onAllNodesWithText("retry verification").assertCountEquals(0)
+        rule.onAllNodesWithText("retry check").assertCountEquals(0)
         rule.onAllNodesWithText("send anyway").assertCountEquals(0)
         rule.onAllNodesWithText("send without encryption").assertCountEquals(0)
         rule.onNodeWithText(TrustScopeText.KeyRejected.FIX_KEY).performClick()

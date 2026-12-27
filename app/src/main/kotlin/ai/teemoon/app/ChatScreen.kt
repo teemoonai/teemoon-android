@@ -1,9 +1,11 @@
-// ports: teemoon/Confidential/TitleLockTint.swift, teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; the title lock is the trust page hero's colour when verified; audit 1.2.0 pre-cut LOW, 2026-12-09)
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; the title pill, TitlePill.kt), teemoon/Views/Chat/ConversationView.swift (iOS v1.2.1; the developer-mode title request card), iOS design notes (not published), chat titles (ANDROID LEADS: a long-press on the title opens rename; the maintainer's pick via pm, 2026-11-30)
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS port pending (1.2.2); backlog #78 cause 3: TitleLockBreath, the verifying breath on the sealed lock while a re-verify runs; an unsealed chat's open lock stays open)
+// ports: teemoon/Confidential/TitleLockTint.swift, teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.0; the title lock is the trust page hero's colour when verified; audit 1.2.0 pre-cut LOW, 2026-12-09)
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.0; the title pill, TitlePill.kt), teemoon/Views/Chat/ConversationView.swift (iOS v1.3.0; the developer-mode title request card), docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS: a long-press on the title opens rename; the maintainer's pick via pm, 2026-11-30)
 package ai.teemoon.app
 
 import ai.teemoon.inference.ReasoningEffort
 import android.os.SystemClock
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 
@@ -47,6 +49,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,10 +59,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,7 +89,9 @@ import ai.teemoon.chat.SendPrep
 import ai.teemoon.chat.TranscriptItemsPolicy
 import ai.teemoon.confidential.TrustSendPolicy
 import ai.teemoon.inference.LlmError
+import ai.teemoon.providers.FirstRunScreensCopy
 import ai.teemoon.providers.WhereLocality
+import ai.teemoon.providers.KeyFixModel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -151,11 +158,16 @@ fun ChatScreen(
     focusOnEmpty: Boolean = true,
     /** Bumped by the root when a sheet closes: iOS re-focuses an empty thread's prompt each time the chat is back in front. */
     focusEpoch: Int = 0,
+    /** A sheet or the chats list is over the chat: its empty composer takes no focus. */
+    underSheet: Boolean = false,
     hasProvider: Boolean = true,
     /** Any setup at all, equipped or not (iOS `!providerStore.providers.isEmpty`): the first-run welcome's half. */
     hasAnySetup: Boolean = true,
     /** The active setup will send a key, or needs none (ProviderCredentials.hasCredential): false → "no api key". */
     hasKey: Boolean = true,
+    /** False for a place saved without a model: a send opens [onChooseModel], its list, and the message stays in the composer. */
+    hasModel: Boolean = true,
+    onChooseModel: (() -> Unit)? = null,
     onBack: () -> Unit = {},
     /** The gear: the app settings. Null hides it (snapshots). */
     onOpenSettings: (() -> Unit)? = null,
@@ -195,6 +207,8 @@ fun ChatScreen(
     /** A 400 with the search tool attached is probably the tool: turn grounding off and ask again. Null when grounding was not attached. */
     onDisableWebSearchAndRetry: (() -> Unit)? = null,
     groundingAttached: Boolean = false,
+    /** The place chosen now ([answering]). */
+    chosenPlace: String? = null,
     onCopy: (String) -> Unit = {},
     /** A search hit to land on (TranscriptDeepLink): one-shot, scrolled to once the messages are in. */
     scrollToMessageId: String? = null,
@@ -233,6 +247,32 @@ fun ChatScreen(
      * its menu ("rename") and the sheet; the title's tap stays the trust ladder (the maintainer's pick, via pm, 2026-11-30).
      */
     onRename: ((String?) -> Unit)? = null,
+    /**
+     * #65 4a: the active phone model's id while the active setup is one (Provider.localModelID), else null. With it a send
+     * during a running download holds (SendPrep.HOLD_UNTIL_DOWNLOADED, HeldSendMachine); [heldInstalled] says whether a
+     * model RUNS on the phone — the ONE predicate the hold, the release and the stopped check all ask
+     * (AppState.heldModelRunnable); [heldRecheck] re-reads the downloads into the holds before a release is taken.
+     */
+    heldModelID: String? = null,
+    heldInstalled: (String) -> Boolean = { false },
+    heldRecheck: () -> Unit = {},
+    /** #65 1a/4a: the empty chat's first-run card (FirstRunCardView), drawn in the moon's place; null keeps the moon. */
+    firstRun: (@Composable () -> Unit)? = null,
+    /** True when [firstRun] draws a card (FirstRunCard.State not Hidden): F2's key panel never stacks under it. */
+    firstRunShown: Boolean = false,
+    /** #65 F1/F2: the fix-it card's model for the active setup (null: no cloud setup to fix); with it, "no api key" is a panel, not an alert. */
+    keyFixFor: ((KeyFixModel.Kind) -> KeyFixModel?)? = null,
+    keyFixStore: KeyFixModel.Store? = null,
+    onOpenKeyPage: (String) -> Unit = {},
+    /**
+     * #35 (A2) at expanded width: the sidebar toggle takes the leading slot in place of the ≡ (the list is on screen), and
+     * the transcript and composer sit in one column — [readingGutter] and 24 dp each side — while the title bar still
+     * spans the pane. [whereAnchor] is told where the where chip is, so the popover rises from it. On a phone all three are
+     * their defaults (null, 0, null) and nothing here changes (DuoLayout.kt).
+     */
+    sidebarToggle: SidebarToggle? = LocalSidebarToggle.current,
+    readingGutter: androidx.compose.ui.unit.Dp = LocalReadingGutter.current,
+    whereAnchor: WhereChipAnchor? = LocalWhereAnchor.current,
 ) {
     val motion = Motion
     val haptic = LocalHapticFeedback.current
@@ -263,6 +303,12 @@ fun ChatScreen(
     remember(sharedDraft) { sharedDraft?.let { d -> picked = d.images; imageNote = d.note; vm.pendingStarted(d.pending) } }
     /** The viewer (IMAGES.md §5): a message's images and the one tapped. */
     var viewing by remember { mutableStateOf<Pair<List<ChatImage>, Int>?>(null) }
+    /** Item 6: the not-sent question whose "remove" is being confirmed. */
+    var removing by remember { mutableStateOf<String?>(null) }
+    /** The composer chip's long-press menu (hoisted: it covers the chat, review of the pin-refusal round item 8). */
+    var chipMenu by remember { mutableStateOf(false) }
+    /** Menus open over the chat — a bubble's, a reply's, an image's (ReportMenu: balanced open/close). */
+    var menusOpen by remember { mutableStateOf(0) }
     val pickScope = rememberCoroutineScope()
     val reverifyScope = rememberCoroutineScope()
     // one bitmap per picked image, kept while it stays picked: the composer keys its thumbnails by them, so only a new one
@@ -395,20 +441,29 @@ fun ChatScreen(
     var gatedThinkHarder by remember { mutableStateOf(false) }
     /** The composer's message the gate above was raised for: its bypass sends this, not a draft typed since (GatedSend). */
     var gatedSend by remember { mutableStateOf<GatedSend<ai.teemoon.app.imaging.ImageDecodeFrame.Decoded>?>(null) }
+    /** #65 F1/F2: the fix-it card up over the composer, or null. Its model is the key's; the message stays (draft or transcript). */
+    var keyFix by remember { mutableStateOf<KeyFixModel?>(null) }
     // a retry from the error card or the search offer found no place: the same alert the composer shows
     LaunchedEffect(state.needsPlace) { if (state.needsPlace) { gatedRetry = true; gate = SendPrep.BLOCKED_NO_PROVIDER; vm.placeRequestShown() } }
+    val dropFocus = LocalFocusManager.current
+    LaunchedEffect(state.needsModel) { if (state.needsModel) { dropFocus.clearFocus(); gate = SendPrep.BLOCKED_NO_MODEL; vm.placeRequestShown() } }
     // Still checking at the settle timeout, the seal in hand: the still-checking question over the question just asked;
     // "send anyway" asks it again (near-send-gate-rule, iOS hardwareConfirmRequested).
     // A declined still-checking question comes back (reply-machine.json composerReturn): the question first, a blank line,
     // then whatever was typed since; every image kept — over the limit, the note shows and send waits.
-    LaunchedEffect(state.returnedQuestion) {
-        val q = state.returnedQuestion ?: return@LaunchedEffect
+    fun takeReturnedQuestion() {
+        val q = vm.state.value.returnedQuestion ?: return
         val back = ai.teemoon.chat.ComposerReturn.afterReturn(q.text, q.images, prompt, picked, imageLimit) { it.image }
         prompt = back.text
         fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.QUESTION_RETURNED, returned = back.images)
         vm.returnedQuestionTaken()
     }
-    LaunchedEffect(state.hardwareConfirmRequested) { if (state.hardwareConfirmRequested) { gatedRetry = true; gatedThinkHarder = false; gate = SendPrep.CONFIRM_E2EE } }
+    LaunchedEffect(state.returnedQuestion) { takeReturnedQuestion() }
+    // keyed on which ask it is too: one raised again inside its own answer leaves hardwareConfirmRequested true throughout, and
+    // the answer has just closed the alert (1.2.2)
+    LaunchedEffect(state.hardwareConfirmRequested, state.askSerial) { if (state.hardwareConfirmRequested) { gatedRetry = true; gatedThinkHarder = false; gate = SendPrep.CONFIRM_E2EE } }
+    // the checks it waited for ended: the question goes with them (the message is back in the composer)
+    LaunchedEffect(state.askEnded) { if (state.askEnded > 0 && gate == SendPrep.CONFIRM_E2EE && !state.hardwareConfirmRequested) { gate = null; gatedRetry = false } }
     val focus = LocalFocusManager.current
     // Weights still arriving for the equipped place — iOS's ChatView.arrival, which it passes to
     // prepareSend at BOTH call sites as `arrival != nil`. A fraction means a pull is in flight; no
@@ -423,41 +478,66 @@ fun ChatScreen(
     }
     // a confirm already given for this record and reason doesn't ask again (near-send-gate-rule)
     val sendPolicy = trust?.composerPolicy ?: TrustSendPolicy.ALLOW
+    // the same for a question the composer's own tap raised, whose message never left the composer: nothing asks any more ([questionIsOver])
+    LaunchedEffect(trust?.checkedClean) {
+        if (questionIsOver(gate, trust?.checkedClean == true, askUp = state.hardwareConfirmRequested)) { gate = null; gatedSend = null; gatedRetry = false; gatedThinkHarder = false }
+    }
 
     // Every entry point that can start a generation consults the session's ONE send policy.
-    var imageRecheckRunning by remember { mutableStateOf(false) }
-    // The gate would ask from a failed fetch (sendgate.json sendRefetchRule 0.9.1, iOS ChatView.presentSend (iOS v1.2.1)): ask near.ai
+    // EVERY SEND THAT STARTS LATER THAN ITS TAP compares the two (SendTap): the refetch below, the image recheck, a re-verify and the
+    // key card's save. What a tap was for is read here, by the kind of tap; the decisions are the holders', tested on the JVM.
+    val draftTap = { vm.draftTap(prompt, picked) }
+    val imageRecheck = remember(vm) { ImageRecheckGate() }
+    val keyFixTap = remember(vm) { KeyFixTap() }
+    /** The place whose key the card just stored: [hasKey] is the host's, read when the place or the route changes, and neither has. */
+    var keySavedAt by remember { mutableStateOf<TapPlace?>(null) }
+    fun hasKeyNow() = hasKey || keySavedAt.let { it != null && it == draftTap().place }
+    // The gate would ask from a failed fetch (sendgate.json sendRefetchRule 0.9.1, iOS ChatView.presentSend (iOS v1.3.0)): ask near.ai
     // again first, then re-read the gate ONCE, from the session, not this composition's [sendPolicy] (after-112 B_nearai).
     val sendRefetch = remember(vm) { SendRefetchGate(reverifyScope, vm.sendRefetchPort()) }
     // the held retry (gatedRetry, its effort) is the ask's to answer: the re-read retires it and a re-run that still asks holds it again
-    fun refetchFirst(prep: SendPrep, refetched: Boolean, again: (TrustSendPolicy) -> Unit): Boolean =
-        sendRefetch.first(prep, refetched, retireHeldRetry = { gatedRetry = false; gatedThinkHarder = false }, again = again)
+    fun refetchFirst(prep: SendPrep, refetched: Boolean, tap: () -> SendTap, again: (TrustSendPolicy) -> Unit): Boolean =
+        sendRefetch.first(prep, refetched, tap, retireHeldRetry = { gatedRetry = false; gatedThinkHarder = false }, again = again)
     fun attemptSend(refetched: Boolean = false, policy: TrustSendPolicy = sendPolicy) {
         // over the place's image limit nothing is sent and nothing dropped: the note says how many (pm, 2026-11-06)
         if (ai.teemoon.app.imaging.ComposerImages.overLimitNote(picked.size, imageLimit) != null) return
+        // no model at all: asked for first, not whether it sees the photo (iOS prepareSend); the message and the photo stay
+        if (picked.isNotEmpty() && hasProvider && hasKeyNow() && !hasModel) { focus.clearFocus(); gatedRetry = false; gate = SendPrep.BLOCKED_NO_MODEL; return }
         // images to a model that can't see them: the machine keeps them and raises the alert; nothing is cleared or sent
         val imageEvent = ai.teemoon.app.imaging.ComposerSend.event(picked.isNotEmpty(), cantSeeNow())
         // before the alert, a home model's own machine is asked once (iOS): a yes sends; a second refusal while
         // it is asked goes straight to the alert, never a loop. The composer machine is unchanged.
-        if (imageEvent == ai.teemoon.app.imaging.ComposerImagesMachine.Event.SEND_BLIND && !imageRecheckRunning) {
-            imageRecheckRunning = true
-            pickScope.launch { val sees = vm.recheckImages(); imageRecheckRunning = false; if (sees) attemptSend() else fire(imageEvent) }
+        if (imageEvent == ai.teemoon.app.imaging.ComposerImagesMachine.Event.SEND_BLIND && !imageRecheck.running) {
+            imageRecheck.ask(pickScope, draftTap, vm::recheckImages) { sees -> if (sees) attemptSend(policy = vm.composerPolicy()) else fire(imageEvent) }
             return
         }
         imageEvent?.let { e -> fire(e); if (e == ai.teemoon.app.imaging.ComposerImagesMachine.Event.SEND_BLIND) return }
         // A message of images alone is not an empty prompt: every other gate still applies to it.
-        val prep = SendPrep.prepare(prompt.ifBlank { if (picked.isNotEmpty()) "image" else prompt }, hasProvider = hasProvider, isDownloading = arrival != null, trust = policy, hasKey = hasKey)
-        if (refetchFirst(prep, refetched) { attemptSend(refetched = true, policy = it) }) return
-        // The field clears on send (ChatInputBar); the draft survives a gate so a cancelled send loses nothing.
+        val prep = SendPrep.prepare(prompt.ifBlank { if (picked.isNotEmpty()) "image" else prompt }, hasProvider = hasProvider, hasModel = hasModel, isDownloading = arrival != null,
+            canHold = vm.mayHold && ai.teemoon.chat.HeldSendMachine.canHold(arrival, heldModelID, heldInstalled), trust = policy, hasKey = hasKeyNow())
+        // #65 4a: a running phone download holds the question in the chat; it goes by itself when the file lands (the release below).
+        if (prep == SendPrep.HOLD_UNTIL_DOWNLOADED) {
+            if (heldModelID != null && vm.hold(prompt, heldModelID, picked)) {
+                prompt = ""; picked = emptyList(); imageNote = null; focus.clearFocus()
+                if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
+            return
+        }
+        // #65 F2: no key saved → the fix-it panel over the composer (it replaces the "no api key" alert); the draft stays.
+        if (prep == SendPrep.BLOCKED_NO_KEY) keyFixFor?.invoke(KeyFixModel.Kind.MISSING)?.let { keyFix = it; return }
+        if (prep == SendPrep.BLOCKED_NO_MODEL) focus.clearFocus()
+        if (refetchFirst(prep, refetched, draftTap) { attemptSend(refetched = true, policy = it) }) return
+        // The field clears on send (ChatInputBar), and only for one the view model took: a send it refuses keeps the draft and its
+        // photos (a second send while one waits out a stopped reply). The draft survives a gate so a cancelled send loses nothing.
         // ChatView.performGenerate: `isPromptFocused = false` after the send — the keyboard leaves and the reply has the screen
         // a fresh send retires any older question's kept retry (iOS): a later "send anyway" never resends it
-        if (prep == SendPrep.READY) { gatedRetry = false; gatedSend = null; vm.send(prompt, images = picked); prompt = ""; picked = emptyList(); imageNote = null; focus.clearFocus(); if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.Confirm) } else if (prep != SendPrep.BLOCKED_EMPTY_PROMPT) { gatedRetry = false; gatedSend = GatedSend(prompt, picked); gate = prep; reverifyGate.raised() }
+        if (prep == SendPrep.READY) { gatedRetry = false; gatedSend = null; if (vm.send(prompt, images = picked)) { prompt = ""; picked = emptyList(); imageNote = null; focus.clearFocus(); if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.Confirm) } } else if (prep != SendPrep.BLOCKED_EMPTY_PROMPT) { gatedRetry = false; gatedSend = GatedSend(prompt, picked); gate = prep; reverifyGate.raised() }
     }
     /** "send anyway" on a composer send: the gated message (GatedSend), with its images; a draft typed since stays. */
     fun sendGated(downgradeAskShown: Boolean, askedKey: String?) {
         val m = GatedSend.orComposer(gatedSend, prompt, picked) ?: return
         gatedSend = null
-        vm.send(m.prompt, acceptedDegrade = true, downgradeAskShown = downgradeAskShown, images = m.images, askedKey = askedKey)
+        if (!vm.send(m.prompt, acceptedDegrade = true, downgradeAskShown = downgradeAskShown, images = m.images, askedKey = askedKey)) return
         prompt = m.promptAfter(prompt); picked = m.imagesAfter(picked); if (picked.isEmpty()) imageNote = null; focus.clearFocus()
     }
 
@@ -470,19 +550,80 @@ fun ChatScreen(
      * `requirePrompt = false` — the question is already in the transcript; nothing else differs.
      */
     fun attemptRetry(refetched: Boolean = false, policy: TrustSendPolicy = sendPolicy) {
-        val prep = SendPrep.prepare("", hasProvider = hasProvider, isDownloading = arrival != null, trust = policy, requirePrompt = false, hasKey = hasKey)
-        if (refetchFirst(prep, refetched) { attemptRetry(refetched = true, policy = it) }) return
+        // a phone-only question's retry takes its phone model's checks, not the active place's (vm.retryPrep)
+        val prep = vm.retryPrep { SendPrep.prepare("", hasProvider = hasProvider, hasModel = hasModel, isDownloading = arrival != null, trust = policy, requirePrompt = false, hasKey = hasKeyNow()) }
+        if (refetchFirst(prep, refetched, { vm.questionTap() }) { attemptRetry(refetched = true, policy = it) }) return
         gatedThinkHarder = false   // a retry the no-place gate catches (needsPlace) re-runs as a plain one
         if (prep == SendPrep.READY) vm.retryLastTurn() else { gatedRetry = true; gate = prep; reverifyGate.raised() }
     }
+    /** Not while the key card asks the provider about a key either: the retry it was tapped for goes when that ends. */
+    fun canThinkHarderNow(replyId: String) = keyFix?.checking != true && vm.canThinkHarder(replyId)
     /** Think Harder is a retry, gated identically (ChatView.thinkHarder → retry(from:effort:)). */
     fun attemptThinkHarder(replyId: String, refetched: Boolean = false, policy: TrustSendPolicy = sendPolicy) {
-        if (!vm.canThinkHarder(replyId)) return
-        val prep = SendPrep.prepare("", hasProvider = hasProvider, isDownloading = arrival != null, trust = policy, requirePrompt = false, hasKey = hasKey)
-        if (refetchFirst(prep, refetched) { attemptThinkHarder(replyId, refetched = true, policy = it) }) return
+        if (!canThinkHarderNow(replyId)) return
+        val prep = vm.retryPrep(vm.question(answeredBy = replyId)) { SendPrep.prepare("", hasProvider = hasProvider, hasModel = hasModel, isDownloading = arrival != null, trust = policy, requirePrompt = false, hasKey = hasKeyNow()) }
+        if (refetchFirst(prep, refetched, { vm.questionTap(vm.question(answeredBy = replyId), thinkHarder = true) }) { attemptThinkHarder(replyId, refetched = true, policy = it) }) return
         gatedThinkHarder = true
         if (prep == SendPrep.READY) vm.thinkHarder(replyId) else { gatedRetry = true; gate = prep; reverifyGate.raised() }
     }
+    // #65 4a: the held send's release. A held question goes by itself when its model's file lands — also after a relaunch,
+    // and on opening the chat — through the ordinary retry and its gate (iOS ChatView.releaseHeldQuestion → retry(from:)).
+    // The machine hands it out at most once, one release at a time and never beside a live turn in any chat (rule 4), and
+    // only while the active place is the held phone model (rule 1, re-checked where the turn reads its provider). Keyed on
+    // what can make it due: the active phone model, whether it is still arriving, and the app-wide revision (any chat's
+    // hold, any turn's end, a download that ended a hold). Nothing here navigates: a release never moves the user.
+    val heldRevision by vm.heldRevision.collectAsStateWithLifecycle()
+    // F1 (the maintainer's call, 2026-12-18): a still-checking ask lives only while its chat is on screen; leaving declines it
+    androidx.compose.runtime.DisposableEffect(vm) { vm.chatOpened(); onDispose { vm.chatClosed() } }
+    // ...and while something of the chat's own covers it, or the app is not in front, an ask can't be seen: declined untapped
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) }
+    // the chat's own sheets, dialogs and menus (the ask's own alert is not one of them: it is what is being asked)
+    // ...the chip menu, a bubble's copy menu, and any root alert but the ask's own (gate is set to CONFIRM_E2EE BY the ask)
+    val coveredInChat = ChatCovered.of(resumed = true, sheetsOrDialogs = titleMenu || renamingChat || viewing != null || removing != null || offerImageDownload ||
+        keyFix != null || state.imageRefusal != null || chipMenu, menusOpen = menusOpen, rootAlertUp = gate != null, askUp = state.hardwareConfirmRequested)
+    val coveredInChatNow by androidx.compose.runtime.rememberUpdatedState(coveredInChat)
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        // reported to the view model HERE as well, not only by the effect below: in the background nothing recomposes, and an
+        // ask from a deferred re-entry (the stop window) must still find the chat covered (Fable, info a)
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            vm.chatCovered(!resumed || coveredInChatNow)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer); onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val covered = !resumed || coveredInChat
+    LaunchedEffect(covered) { vm.chatCovered(covered) }
+    LaunchedEffect(heldModelID, arrival == null, heldRevision, state.loaded) {
+        if (!state.loaded) return@LaunchedEffect
+        // rule 3: a download that stopped without a job change (its landed file deleted) ends its holds before anything is taken
+        heldRecheck()
+        // rule 3: a hold that ended with its download shows its question as not sent, with the ordinary retry
+        vm.showEndedHold()
+        // Nothing is taken while the model is still arriving (the image model's second download, same id): its turn would meet
+        // the download gate below and the question would be eaten. The release asks the same "runs here" as the hold.
+        val release = vm.takeHeldRelease(heldModelID, downloading = arrival != null, installed = heldInstalled) ?: return@LaunchedEffect
+        val prep = SendPrep.prepare("", hasProvider = hasProvider, hasModel = hasModel, isDownloading = arrival != null, trust = sendPolicy, requirePrompt = false, hasKey = hasKeyNow())
+        // The routing is the view model's (routeHeldRelease, tested): the download gate or no place keeps the hold; a trust
+        // gate ENDS it (never sent by itself, the not-sent line) and asks as for any retry ("send anyway" retries the same question).
+        vm.routeHeldRelease(release, prep)
+    }
+    // #65 F1: the saved key was refused at send (401/403 from the provider): the fix-it card, the message kept for its retry.
+    // It is about that send alone: the next message, of any turn, takes the card down, and what that one ends in says whether it is still true (2026-12-27)
+    LaunchedEffect(state.lastError, state.isTurnUnderWay) {
+        if (state.isTurnUnderWay) { keyFix = null; return@LaunchedEffect }
+        val e = state.lastError ?: return@LaunchedEffect
+        // the server that said it is not the one chosen now: that one's key was refused by nobody (its model doesn't matter)
+        val said = state.lastErrorPlace?.substringBeforeLast('\n')
+        if (said != null && chosenPlace != null && said != chosenPlace.substringBeforeLast('\n')) return@LaunchedEffect
+        val refused = keyFixFor?.invoke(KeyFixModel.Kind.REJECTED)?.takeIf {
+            KeyFixModel.kind(failed = true, fromProvider = e.source is LlmError.Source.Provider, httpStatus = e.httpStatus, provider = it.provider, hasKey = true) == KeyFixModel.Kind.REJECTED
+        }
+        if (keyFix?.kind == KeyFixModel.Kind.REJECTED && keyFix?.provider?.id != refused?.provider?.id) keyFix = null
+        if (keyFix == null) keyFix = refused
+    }
+    // the card's setup was removed, or moved to another address in its form: the card asks for a key of an address that is gone
+    LaunchedEffect(keyFixFor) { if (keyFix?.let { keyFixStore?.stands(it.provider) } == false) keyFix = null }
     // the list's prefetch with the far jump's own (JumpPrefetch.kt): the end's rows composed ahead of the snap
     val jumpPrefetch = remember { JumpPrefetch() }
     val listState = rememberTranscriptListState(jumpPrefetch)
@@ -500,9 +641,31 @@ fun ChatScreen(
     // Here it runs in its own scope: the pin effect restarts on every chunk, and a glide launched inside it was cancelled
     // a few ms in, then the 40 ms floor held the next pin — each pin covered a tenth of the gap and the follow fell ~500dp
     // behind a 17 s stream (FollowContractTest, 2026-09-07). A burst more than 28pt behind retargets it; a smaller one
-    // lets it finish; sub-8pt deltas and every settle pin snap.
+    // lets it finish; sub-8pt deltas snap when no glide is moving. Since #113 the settle pin glides too, and a glide in
+    // flight is never cut short and snapped (FollowStep, StreamJumpReplayTest).
     val glideScope = rememberCoroutineScope()
     var glide by remember { mutableStateOf<Job?>(null) }
+    // The live follow's glide (#113, FollowGlider): one scroll stepped a frame at a time; a retarget re-aims it in flight
+    // instead of cancelling it and starting an animation that stands still for its first frame.
+    val glider = remember { FollowGlider() }
+    fun followGlide(deltaPx: Float) {
+        if (glide?.isActive == true && glider.active) { glider.aim(deltaPx.toDouble(), FollowGlide.FOLLOW_GLIDE_DURATION); return }
+        glide?.cancel()
+        glider.aim(deltaPx.toDouble(), FollowGlide.FOLLOW_GLIDE_DURATION)
+        glide = glideScope.launch {
+            try {
+                listState.scroll {
+                    var prev: Long? = null
+                    while (glider.active) {
+                        val now = withFrameNanos { it }
+                        val step = glider.step(prev?.let { (now - it) / 1e9 } ?: FollowGlider.FIRST_FRAME)
+                        prev = now
+                        if (step != 0.0) scrollBy(step.toFloat())
+                    }
+                }
+            } finally { glider.stop() }
+        }
+    }
     var landed by remember { mutableStateOf(false) }
     var placeholderPx by remember { mutableStateOf(0) }
     var anchoredPrompt by remember { mutableStateOf(-1) }   // the user message phase A has anchored this turn (see pin)
@@ -633,16 +796,135 @@ fun ChatScreen(
                 }
             }
     }
+    // A RETRY MOVES NOTHING (iOS CardRoomLeft): the failure card goes in the tap's frame, and the list, shorter by the card, clamped and
+    // dropped the chat by its height. Its room stays under the question instead, from the composition that takes the card out.
+    var roomPx by remember { mutableIntStateOf(0) }
+    val cardRoom = remember { arrayOfNulls<CardRoom>(1) }
+    val cardUp = remember { arrayOfNulls<Pair<Int, String>>(1) }
+    val spacing = with(density) { (LocalLightStyle.current?.turnGap ?: 16.dp).roundToPx() }
+    run {
+        val at = state.messages.indexOfLast { it.role == "user" }
+        val question = if (at >= 0) at to state.messages[at].text else null
+        val card = state.lastError != null || state.error != null
+        if (!card && question != null && cardUp[0] == question) androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+            val i = listState.layoutInfo
+            val end = i.viewportEndOffset - i.afterContentPadding
+            val most = end - i.viewportStartOffset - i.beforeContentPadding - with(density) { CardRoom.QUESTION_SHOWN_DP.dp.roundToPx() }
+            val foot = i.visibleItemsInfo.firstOrNull { it.index == at }?.let { it.offset + it.size }
+            val room = CardRoom(question, (foot?.let { end - it } ?: most).coerceIn(0, most.coerceAtLeast(0)), SystemClock.uptimeMillis())
+            cardRoom[0] = room
+            roomPx = room.slack(ink = spacing, seen = room.below, driven = false, spare = with(density) { CardRoom.SPARE_DP.dp.roundToPx() })
+        }
+        else if (cardRoom[0]?.let { it.question != question } == true) { cardRoom[0] = null; roomPx = 0 }   // a new question takes the place
+        cardUp[0] = question.takeIf { card }
+    }
+    val currentTurn by rememberUpdatedState(state)
+    LaunchedEffect(listState) {
+        /** What is drawn under the question and how far the visible end is below its foot; null while the question is not laid out. */
+        fun read(room: CardRoom): Pair<Int, Int>? = listState.layoutInfo.let { i ->
+            val foot = i.visibleItemsInfo.firstOrNull { it.index == room.question.first }?.let { it.offset + it.size } ?: return null
+            val slack = i.totalItemsCount - 1
+            val tail = i.visibleItemsInfo.lastOrNull { it.index in room.question.first until slack } ?: return null
+            // rows past the visible end are not laid out: it is filled
+            (if (tail.index < slack - 1) Int.MAX_VALUE else tail.offset + tail.size - foot + spacing) to i.viewportEndOffset - i.afterContentPadding - foot
+        }
+        snapshotFlow { Triple(listState.layoutInfo, currentTurn.isTurnUnderWay, fingerDown || decelerating) }.collect { (_, underWay, driven) ->
+            val room = cardRoom[0] ?: return@collect
+            val (ink, seen) = read(room) ?: return@collect
+            if (underWay && room.filled(ink, seen)) { cardRoom[0] = null; roomPx = 0; return@collect }
+            roomPx = room.slack(ink, seen, driven || follow.interrupted, with(density) { CardRoom.SPARE_DP.dp.roundToPx() })
+        }
+    }
+    // The turn has landed (or none came): what is left goes in one ride. A reader above it is not moved.
+    LaunchedEffect(state.isTurnUnderWay, state.lastError != null, state.error != null, state.messages.lastOrNull()?.role) {
+        val room = cardRoom[0]
+        if (state.isTurnUnderWay || room == null) return@LaunchedEffect
+        delay(CardRoom.GRACE_MS)
+        do {
+            while (fingerDown || decelerating) delay(50)
+            if (cardRoom[0] !== room) return@LaunchedEffect
+            val i = listState.layoutInfo
+            // of the slack, what is on screen past the reserve; with no reserve the last row's foot comes to rest on the end, as the settle puts it
+            val over = i.visibleItemsInfo.lastOrNull { it.index == i.totalItemsCount - 1 }?.let { i.viewportEndOffset - i.afterContentPadding - it.offset - placeholderPx + if (placeholderPx == 0) spacing else 0 } ?: 0
+            var gone = 0f
+            // raw, not a scroll of its own: that would put the keyboard away under someone already typing
+            if (over > spacing) androidx.compose.animation.core.animate(0f, over.toFloat(), animationSpec = motion.disclosure()) { v, _ -> if (!fingerDown) { listState.dispatchRawDelta(gone - v); gone = v } }
+        } while (fingerDown)
+        if (cardRoom[0] === room) { cardRoom[0] = null; roomPx = 0 }
+    }
     // iOS re-reads anchorGeometry() on every layout pass. The keyed effect below sees the reply's text change, not the
     // layout under it: the developer card that appears after the hand-off, a row inside it opening, the sources chip
     // landing. Each grows the ink below the prompt and must shrink the reserve, or the band it reserved stands under the
     // card as a screen of nothing (Pixel 10 Pro, developer mode, 2026-09-17). Only the reserve is re-read here; the pin
     // is the keyed effect's, once per key change, as before.
     val currentState by rememberUpdatedState(state)
+    // A section the reader opens or closes by hand (DisclosureTap) unfolds below what they tapped: until its motion ends, its growth
+    // is not followed to the end, and a reserve the closed section will need again is held from the tap on. Without that the list is
+    // shorter than the screen for a frame, clamps, and the prompt slides down. Its clock is the section's own spec on the frame clock.
+    val disclosing = remember { arrayOfNulls<Job>(1) }
+    val drags = remember { IntArray(1) }   // the reader's own scrolls
+    LaunchedEffect(listState) { listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) drags[0]++ } }
+    val reserveFloor = remember { IntArray(1) }
+    val listTopInRoot = remember { FloatArray(1) }
+    val disclosureTap = remember(listState, motion) { DisclosureTap { id, lost, section, opens ->
+        val s = currentState
+        if (s.isStreaming) return@DisclosureTap false   // the live follow owns those frames
+        val opening = section.takeIf { opens }
+        // closing gives back what opening scrolled, in the same frames, unless the reader or a turn has moved the chat since
+        val here = drags[0] * 10_000 + s.messages.size
+        val back = section?.takeIf { !opens && it.place == here }?.scrolled ?: 0f
+        val before = section?.takeIf { !opens && it.place == here }?.reserve ?: 0
+        if (opens && section != null) { section.scrolled = 0f; section.from = section.line?.first; section.reserve = placeholderPx; section.place = here }
+        follow.onDisclosure(); glide?.cancel(); disclosing[0]?.cancel()
+        reserveFloor[0] = if (lost > 0 && (id == null || id == s.messages.lastOrNull()?.id)) transcriptReserve(listState.layoutInfo, s.messages, false, placeholderPx, lost)
+            else if (opening != null) placeholderPx else 0   // held while it opens: the scroll below has its room from the first frame
+        // the question is out of sight behind a long section, and nothing can be measured from it: the reserve it had before
+        reserveFloor[0] = maxOf(reserveFloor[0], before)
+        if (reserveFloor[0] > placeholderPx) placeholderPx = reserveFloor[0]
+        disclosing[0] = glideScope.launch {
+            // The one motion that goes with the unfolding: each frame the list has scrolled the share of the way that is unfolded, so the
+            // two end together (at once with animations off). How far is worked out once, from the whole section. A finger takes it over.
+            val reveal = opening?.let { section -> launch { listState.scroll {
+                var far = -1f; var gone = 0f
+                while (true) {
+                    withFrameNanos { }
+                    val whole = section.whole; val line = section.line
+                    if (whole <= 0 || line == null) continue
+                    val i = listState.layoutInfo; val top = listTopInRoot[0] + i.beforeContentPadding
+                    if (far < 0f) far = openingScroll(line.first, line.second, whole, top, top + i.viewportEndOffset - i.afterContentPadding)
+                    val shown = section.shown
+                    val by = far * (shown.toFloat() / whole).coerceAtMost(1f) - gone
+                    if (by > 0f) { scrollBy(by); gone += by; section.scrolled = gone }
+                    if (far == 0f || shown >= whole) break
+                }
+            } } } ?: section?.takeIf { back > 0f && it.whole > 0 }?.let { closed -> launch { listState.scroll {
+                val whole = closed.whole; var gone = 0f; var line = closed.line?.first
+                // the list's own end coming in may have moved it already: only the rest of the frame's share
+                while (gone < back - 0.5f) {
+                    withFrameNanos { }
+                    val at = closed.line?.first
+                    if (at != null && line != null) gone += (at - line).coerceAtLeast(0f)
+                    val by = (back * (1f - closed.shown.toFloat() / whole).coerceIn(0f, 1f) - gone).coerceAtLeast(0f)
+                    if (by > 0f) { scrollBy(-by); gone += by }
+                    line = at?.plus(by)
+                }
+                withFrameNanos { }
+                val off = closed.line?.first?.let { l -> closed.from?.let { l - it } } ?: 0f
+                if (kotlin.math.abs(off) <= 2f) scrollBy(off)   // the frames' own rounding: a pixel each time it was opened
+            } } }
+            repeat(2) { withFrameNanos { } }
+            unfoldCalmly(0f, 1f, motion.disclosure()) { }   // on the section's own clock
+            repeat(3) { withFrameNanos { } }
+            reveal?.cancel()
+            reserveFloor[0] = 0
+            currentState.let { if (!it.isStreaming) placeholderPx = transcriptReserve(listState.layoutInfo, it.messages, false, placeholderPx) }
+        }
+        true
+    } }
     LaunchedEffect(Unit) {
         snapshotFlow { listState.layoutInfo.let { info -> Triple(info.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) }, info.totalItemsCount, info.viewportEndOffset - info.viewportStartOffset) } }
             .distinctUntilChanged()
-            .collect { val s = currentState; val next = transcriptReserve(listState.layoutInfo, s.messages, s.isStreaming, placeholderPx); if (next != placeholderPx) placeholderPx = next }
+            .collect { val s = currentState; val next = transcriptReserve(listState.layoutInfo, s.messages, s.isStreaming, placeholderPx).coerceAtLeast(if (s.isStreaming) 0 else reserveFloor[0]); if (next != placeholderPx) placeholderPx = next }
     }
     // THE END INCLUDES THE DEBUG CARD, AND THE CARD GROWS AFTER THE TURN. The keyed pin below runs on the reply's text and the
     // turn's flags, and after the turn it re-lands for ~1 s and rests. The developer card is in the last row, under the reply,
@@ -666,11 +948,12 @@ fun ChatScreen(
             val before = prev
             prev = now
             if (now == null || before == null) return@collect
-            val free = !currentState.isStreaming && glide?.isActive != true && !listState.isScrollInProgress && !fingerDown &&
+            val free = cardRoom[0] == null && !currentState.isStreaming && glide?.isActive != true && !listState.isScrollInProgress && !fingerDown &&
                 !follow.interrupted && follow.intent() !is TranscriptViewport.Hold
             // what the list holds after the last row (its item gap and the slack spacer): all a shrink may scroll back (backlog #59)
             val trailing = listState.layoutInfo.let { i -> i.visibleItemsInfo.firstOrNull { it.index == i.totalItemsCount - 1 }?.let { slack ->
                 i.visibleItemsInfo.firstOrNull { it.index == now.index }?.let { row -> slack.offset + slack.size - (row.offset + row.size) } } } ?: 0
+            if (now.size > before.size && disclosing[0]?.isActive == true) return@collect   // the reader's own opening (DisclosureTap)
             val by = TranscriptEndGrowth.scrollBy(before, now, free, density.density.toDouble(), trailing)
             if (by != 0) { listState.scrollBy(by.toFloat()); prev = now.copy(overflow = now.overflow - by) }
         }
@@ -732,11 +1015,13 @@ fun ChatScreen(
             val deltaPx = (last.offset + last.size + info2.afterContentPadding - info2.viewportEndOffset).toFloat()
             if (deltaPx <= 0f) return
             val deltaDp = deltaPx / density.density.toDouble()
-            if (FollowGlide.shouldStart(deltaDp, mode)) {
-                if (glide?.isActive == true && !FollowGlide.shouldRetarget(deltaDp)) return   // let the one in flight finish
-                glide?.cancel()
-                glide = glideScope.launch { listState.animateScrollBy(deltaPx, motion.follow()) }
-            } else { glide?.cancel(); listState.scrollBy(deltaPx) }
+            // FollowStep (#113): a glide in flight is never cut short and snapped, and the hand-off's settle glides too
+            when (FollowStep.of(deltaDp, mode, glideInFlight = glide?.isActive == true)) {
+                FollowStep.Kind.NONE -> Unit   // let the one in flight finish
+                FollowStep.Kind.SNAP -> { glide?.cancel(); listState.scrollBy(deltaPx) }
+                FollowStep.Kind.GLIDE -> followGlide(deltaPx)
+                FollowStep.Kind.JUMP_GLIDE -> { glide?.cancel(); glide = glideScope.launch { listState.animateScrollBy(deltaPx, motion.jump()) } }
+            }
         }
         var passes = 0
         while (true) {
@@ -866,7 +1151,7 @@ fun ChatScreen(
     var insetPx by remember { mutableStateOf(chromePin?.inset ?: 0) }
     var titleBottomRootPx by remember { mutableStateOf(0) }
     var panelTopRootPx by remember { mutableStateOf(0) }
-    // the composer edge v2 (the maintainer's pick B, 2026-12-03; ComposerEdgeBlur.kt): blur on Android 12+, a solid fade on 10-11 and with high-contrast text
+    // the composer edge v2 (the maintainer's pick B, 2026-12-03; ComposerEdgeBlur.kt): blur, a solid fade with high-contrast text
     val edgeMode = rememberEdgeMode()
     // how far the transcript runs through the screen's bottom edge (the navigation bar), read in the layout phase: with the keyboard up the view ends at it
     val navInsets = WindowInsets.navigationBars; val imeInsets = WindowInsets.ime
@@ -905,6 +1190,9 @@ fun ChatScreen(
             val w = i.viewportSize.width; val r = i.viewportEndOffset - i.afterContentPadding - i.viewportStartOffset
             if (atEnd && ((theme != null && shownThemeId != theme) || (width >= 0 && w != width))) holdUntil = now + END_HOLD_MS
             else if (now < holdUntil && r != room) holdUntil = now + END_HOLD_MS
+            // a room of nothing given back, however late the keyboard settles after the turn: the list had clamped to its own end, past
+            // the last row by its gap, and stayed there, 16 dp off through the turn back (TurnKeepsTheComposerTest)
+            else if (atEnd && room <= 0 && room != Int.MIN_VALUE && r > 0) holdUntil = now + END_HOLD_MS
             theme = shownThemeId; width = w; room = r
             if (now < holdUntil && over != null && kotlin.math.abs(over) > 1 && !listState.isScrollInProgress) { listState.scrollBy(over.toFloat()); return@collect }
             // a room of nothing (the AVD's landscape keyboard leaves the transcript none: the composer right under the title)
@@ -951,19 +1239,20 @@ fun ChatScreen(
     appliedReserve[0] = with(density) { mascotReserve.roundToPx() }
     // The list's padding: the title block and the composer inset, measured. The bottom runs on through the screen's edge ([extendPx]), read
     // where the list measures, so the keyboard's frames re-measure and never recompose.
-    val sideMargin = LocalLightStyle.current?.transcriptMargin ?: 16.dp
+    val sideMargin = if (sidebarToggle != null) DuoLayout.COLUMN_EDGE else LocalLightStyle.current?.transcriptMargin ?: 16.dp
     val listTop = with(density) { titleHeightPx.toDp() } + 8.dp
     val listBottom = with(density) { insetPx.toDp() } + ComposerEdge.LIST_GAP
-    val listPadding = remember(sideMargin, listTop, listBottom, extendPx, extendTopPx, density) { EdgeListPadding(sideMargin, sideMargin, listTop, listBottom, { with(density) { extendTopPx().toDp() } }) { with(density) { extendPx().toDp() } } }
+    val listPadding = remember(sideMargin, readingGutter, listTop, listBottom, extendPx, extendTopPx, density) { EdgeListPadding(sideMargin + readingGutter, sideMargin + readingGutter, listTop, listBottom, { with(density) { extendTopPx().toDp() } }) { with(density) { extendPx().toDp() } } }
     // The panel is glass (85% fill) in the blur mode. A peeker's hidden part is not drawn under it (peekAboveEdge, ComposerEdgeBlur.kt;
     // The maintainer 2026-12-09: the panel hides the character as it hides the transcript).
-    val panelMode = if (!FrameCostArms.opaquePanel && edgeMode == EdgeMode.BLUR) EdgeMode.BLUR else EdgeMode.SOLID
+    // and opaque in the wide layout, where the card slides over a transcript that stands still: its frost is drawn with the transcript
+    val panelMode = if (!FrameCostArms.opaquePanel && edgeMode == EdgeMode.BLUR && sidebarToggle == null) EdgeMode.BLUR else EdgeMode.SOLID
     // only the default dark panel is glass: the Lift light panel is an opaque surface over the character
     val clipsPeek = panelMode == EdgeMode.BLUR && character != null && seat == CharacterSeat.PEEK && LocalLightStyle.current == null
     // the default dark panel is iOS's glass as drawn (ComposerGlass): the plain ground under it, ComposerGlass.fill at 85% over that
     val glassPanel = panelMode == EdgeMode.BLUR && LocalLightStyle.current == null
     // no transcript host (the empty chat, the thread being read): the ground alone stands under the panel, over the dots
-    val hosted = state.loaded && !(state.messages.isEmpty() && state.lastError == null && state.error == null)
+    val hosted = state.loaded && !(state.messages.isEmpty() && state.lastError == null && state.error == null && state.notice == null)
     val panelGround = TeemoonColors.background
     CompositionLocalProvider(LocalEdgeMode provides panelMode, LocalPanelGlass provides glassPanel) {
     Box(Modifier.fillMaxSize().background(TeemoonColors.background).themePattern().statusBarsPadding().navigationBarsPadding().imePadding()
@@ -973,24 +1262,54 @@ fun ChatScreen(
         // the colour crossfade over the transcript only, as iOS's (ThemeCrossfadeBox): the title bar and the composer re-colour at once
         ThemeCrossfadeBox(Modifier.fillMaxSize()) {
         if (!state.loaded) Unit
-        else if (state.messages.isEmpty() && state.lastError == null && state.error == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            MoonGlyph(modifier = Modifier.clearOfThemeArt().testTag("chat.moon")) }
+        else if (state.messages.isEmpty() && state.lastError == null && state.error == null && state.notice == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // #65 1a/4a: nothing set up, or the phone model still arriving: the first-run card in the moon's place
+            if (firstRun != null && firstRunShown) firstRun() else MoonGlyph(modifier = Modifier.clearOfThemeArt().testTag("chat.moon")) }
         else
         ComposerEdgeHost(edgeMode, EdgeGeometry(titleHeightPx = { titleHeightPx }, belowPanelTopPx = { (insetPx - appliedReserve[0] - with(density) { ComposerEdge.BLOCK_TOP.roundToPx() }).coerceAtLeast(0) },
             panelFrost = if (glassPanel) ({ with(density) { PanelFrost(16.dp.toPx(), 8.dp.toPx(), panelRadiusPx) } }) else null),
             extendPx = extendPx, ground = TeemoonColors.background, extendTopPx = extendTopPx) {
         // the row's stable inputs (TranscriptRow): one holder for the screen's actions, the image actions, the slot keys
         val rowActions = remember { TranscriptRowActions() }
-        SideEffect { rowActions.retry = { attemptRetry() }; rowActions.thinkHarder = { id -> attemptThinkHarder(id) }; rowActions.view = { images, i -> viewing = images to i } }
-        val imageActions = remember(onCopyImage, onSaveImage, onShareImage, hapticsEnabled) { ImageActions(onCopyImage, onSaveImage, onShareImage, haptics = hapticsEnabled) }
+        SideEffect { rowActions.retry = { attemptRetry() }; rowActions.retryQuestion = { id -> vm.retryQuestion(id) }; rowActions.removeQuestion = { id -> removing = id }; rowActions.copyMenu = { open -> menusOpen = (menusOpen + if (open) 1 else -1).coerceAtLeast(0) }; rowActions.thinkHarder = { id -> attemptThinkHarder(id) }; rowActions.canThinkHarder = { id -> canThinkHarderNow(id) }; rowActions.view = { images, i -> viewing = images to i } }
+        val imageActions = remember(onCopyImage, onSaveImage, onShareImage, hapticsEnabled) { ImageActions(onCopyImage, onSaveImage, onShareImage, haptics = hapticsEnabled,
+            menu = { open -> menusOpen = (menusOpen + if (open) 1 else -1).coerceAtLeast(0) }) }
         val slotKeys = remember { HashMap<String, String>() }
-        val chip: @Composable () -> Unit = { ActivityChip(ActivityState.of(state.isExecutingTools, state.sources.size, state.providerWait, chipClockMs, thinkingHarder = state.superseding.isActive, gateWaiting = state.waitingForVerification,
-            loadLine = if (state.turnOnDevice) EngineLoadObserver.shared.line(state.turnStartedAtMs, chipClockMs) else null), state.turnStartedAtMs?.let { (chipClockMs - it) / 1000.0 }) }
+        // the error whose card has faded in: scrolled away and back, the card is there, as every other (AppearFade)
+        val errorArrived = remember { arrayOfNulls<ai.teemoon.inference.LlmError>(1) }
+        // one breath a turn: the chip moves from the empty reply to the reply's foot, and breathes on
+        val breathSince = remember(state.turnStartedAtMs) { SystemClock.uptimeMillis() }
+        val activity = ActivityState.of(state.isExecutingTools, state.sources.size, state.waitingOn, thinkingHarder = state.superseding.isActive, gateWaiting = state.waitingForVerification, busy = state.providerBusy,
+            loadLine = if (state.turnOnDevice) EngineLoadObserver.shared.line(state.turnStartedAtMs, chipClockMs) else null)
+        val chipSaysThinking = activity == ActivityState.Thinking
+        val chip: @Composable () -> Unit = { ActivityChip(activity, state.turnStartedAtMs?.let { (chipClockMs - it) / 1000.0 }, breathSince = breathSince) }
         // keys, reply numbers and fresh starts: once per change of the messages (TranscriptRows)
         val rows = remember(state.messages, uiState.messages, state.superseding, singleTurn) { TranscriptRows.of(state.messages, uiState.messages, state.superseding, singleTurn, slotKeys) }
+        // #113 (ThinkFoldAnchor): a reasoning block folding wholly above the reader takes its height off the row's scroll offset
+        // in the same measure pass, so the answer under the reader stays put. The reader's first pixel is the list's top plus
+        // its top content padding (the title block's height), in root px.
+        val thinkFold = remember(listState) { ThinkFold { id, blockBottom, lost ->
+            val index = currentState.messages.indexOfFirst { it.id == id }
+            val info = listState.layoutInfo
+            ThinkFoldAnchor.offsetAfterFold(rowIsFirstVisible = index >= 0 && listState.firstVisibleItemIndex == index, firstVisibleOffset = listState.firstVisibleItemScrollOffset,
+                blockBottom = blockBottom, viewportTop = listTopInRoot[0] + info.beforeContentPadding, lostPx = lost)?.let { offset ->
+                val following = glide?.isActive == true
+                listState.requestScrollToItem(index, offset)
+                // the request ends a follow glide in flight: once the fold is laid out, the glide goes on from where it left the list
+                if (following) glideScope.launch {
+                    withFrameNanos { }
+                    val i = listState.layoutInfo
+                    val last = i.visibleItemsInfo.firstOrNull { it.index == i.totalItemsCount - 2 } ?: return@launch
+                    val d = (last.offset + last.size + i.afterContentPadding - i.viewportEndOffset).toFloat()
+                    if (d > 0f && follow.intent() is TranscriptViewport.PinToEnd) followGlide(d)
+                }
+            }
+        } }
+        CompositionLocalProvider(LocalThinkFold provides thinkFold, LocalDisclosureTap provides disclosureTap) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("chat.transcript"),   // XCUIApplication.transcript
+            modifier = Modifier.fillMaxSize().onGloballyPositioned { listTopInRoot[0] = it.positionInRoot().y }
+                .semantics { testTagsAsResourceId = true }.testTag("chat.transcript"),   // XCUIApplication.transcript
             // The title block and the composer inset are measured and become the list's content padding: at rest the
             // transcript sits between them, and what scrolls past either edge goes under its solid ground.
             // light (Lift) reads at 22dp margins and 24dp between turns; dark keeps 16 / 16
@@ -1004,16 +1323,28 @@ fun ChatScreen(
             // screen filled with earlier turns. A partial now recomposes the streaming row alone (StreamRowCompositionsTest).
             val lastUserIndex = rows.lastUserIndex
             val lastIndex = state.messages.lastIndex
+            // the error card has its question's retry, the chat's last (vm.retryTarget), and is a failed turn's one block (ErrorCard). A line with
+            // no card (state.error alone) leaves the retry under the question; a not-sent one has its own
+            val retryTargetId = vm.retryTarget()?.id
+            // M1: phone-only questions not held and not running, each with its note and "retry on <model>" (read on the revision)
+            val notSent = heldRevision.let { vm.notSent() }
+            // phone replies no cloud request carries: "kept on this phone" under each (read on the revision, as above)
+            val keptOnPhone = heldRevision.let { vm.keptOnPhone() }
             itemsIndexed(state.messages, key = { i, _ -> rows.keys[i] }, contentType = { _, m -> m.role }) { index, m ->
                 TranscriptRow(m, rowActions, vm, onCopy, imageActions, motion,
                     freshStart = index in rows.freshStarts, developerMode = developerMode,
                     lastQuestion = index == lastUserIndex,
-                    userRetry = index == lastUserIndex && (state.lastError != null || state.error != null) && !state.isStreaming,
+                    userRetry = m.id == retryTargetId && state.lastError == null && state.error != null && !state.isTurnUnderWay,
+                    notSent = m.id in notSent && !state.isTurnUnderWay,
+                    keptOnPhone = m.id in keptOnPhone,
                     swapActive = state.superseding.isActive, dimmed = state.superseding.isDimmed(m.id),
                     // the turn's live values reach the streaming row only: a finished row never reads them
-                    live = if (m.streaming) RowLive(state.isExecutingTools, state.awaitingModel, state.turnOnDevice, state.turnStartedAtMs, chipClockMs, chip) else null,
-                    offersThinkHarder = index == lastIndex && !state.isStreaming && !m.streaming,
-                    offersMarkerRetry = index == lastIndex && !state.isStreaming,
+                    live = if (m.streaming) RowLive(state.isExecutingTools, state.awaitingModel, state.turnOnDevice, state.turnStartedAtMs, chipClockMs, chip, chipSaysThinking, state.isReplyFinished) else null,
+                    offersThinkHarder = index == lastIndex && !state.isTurnUnderWay && !m.streaming,
+                    // a cut-off reply's retry is the ordinary retry: drawn only when one would act (none while the key is unreadable)
+                    // a stopped phone-only question that is "not sent" has its own retry under it
+                    offersMarkerRetry = index == lastIndex && !state.isTurnUnderWay && retryTargetId != null && !(m.marker == ai.teemoon.chat.ReplyMarker.STOPPED.rawValue && retryTargetId in notSent),
+                    failedInCard = index == lastIndex && state.lastError != null,
                     divider = exposureDivider?.takeIf { m.id == it.afterId },
                     debug = if (developerMode && index == lastIndex && !m.streaming && state.lastError == null) state.lastRequestDebugInfo to state.titleRequestFor(m.id) else null,
                     offer = state.offers[m.id]?.takeIf { TranscriptItemsPolicy.showsOffer(webSearchState.searchConfigured, offered = true) })
@@ -1021,14 +1352,44 @@ fun ChatScreen(
             // ConversationView.items: the error card is the last item, under the transcript it belongs to.
             state.lastError?.let { err ->
                 item(key = "error") {
-                    val toolLikely400 = err.httpStatus == 400 && groundingAttached
-                    AppearFade(err, "chat.errorCard", appearOnFirst = true) { ErrorCard(it, consoleRecovery(it), onDisableWebSearch = if (toolLikely400) onDisableWebSearchAndRetry else null, onCopy = onCopy) }
+                    // about the model that answered, so only while its place is the chosen one; a search service's own 400 is not about it
+                    val toolLikely400 = err.httpStatus == 400 && err.source is LlmError.Source.Provider && groundingAttached && state.lastErrorPlace == chosenPlace
+                    // a key that is wrong or missing is refused again: the key card asks for one and sends then. A 403 can be about the model alone
+                    val keyCardAsks = err.httpStatus == 401 && keyFix?.kind == KeyFixModel.Kind.REJECTED
+                    val arrives = errorArrived[0] !== err
+                    SideEffect { errorArrived[0] = err }
+                    AppearFade(err, "chat.errorCard", appearOnFirst = arrives) { ErrorCard(it, consoleRecovery(it), onDisableWebSearch = if (toolLikely400) onDisableWebSearchAndRetry else null, onCopy = onCopy,
+                        onRetry = if (retryTargetId != null && !state.isTurnUnderWay && !keyCardAsks) ({ rowActions.retry() }) else null, retryLabel = retryTargetId?.let(vm::retryLabel) ?: "retry") }
                 }
-            } ?: state.error?.let { item(key = "error") { Panel { Text("error: $it", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.red) } } }
+            } ?: state.error?.let { item(key = "error") { Panel {
+                // the card's key refused at another place (audit L2) is a state of the question, not an error
+                if (it == ChatViewModel.SEARCH_RETRY_NOT_SENT) Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
+                else Text("error: $it", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.red) } } }
+            // a line with no retry on any row: what it is about went back to the composer (ChatUiState.notice). Its "retry" is
+            // a control: the composer's own send of what is in the composer now, through every gate (attemptSend)
+                ?: state.notice?.let { n -> item(key = "error") { Panel {
+                    val lead = n.removeSuffix("retry")
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("error: $lead", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.red, modifier = Modifier.weight(1f, fill = false))
+                        // where the question was meant to go: its phone model, on the phone route (vm.retryNotice) — never the
+                        // active place. That model not usable: the control is off, with its reason
+                        val blocked = vm.noticeRetryBlocked()
+                        if (lead != n) Text("retry", style = MaterialTheme.typography.bodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                            color = if (blocked == null) TeemoonColors.tint else TeemoonColors.secondaryLabel,
+                            modifier = Modifier.clickable(enabled = blocked == null) {
+                                if (vm.retryNotice(prompt, picked)) { prompt = ""; picked = emptyList(); imageNote = null; focus.clearFocus() }
+                            }.semantics { contentDescription = blocked ?: "retry" }.testTag("chat.noticeRetry"))
+                    }
+                    vm.noticeRetryBlocked()?.takeIf { it != "nothing to retry" }?.let { why ->
+                        Text(why, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).testTag("chat.noticeRetryBlocked"),
+                            style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
+                    }
+                } } }
             // The reserved slack under the anchored prompt (phase A). Capped by the geometry; never a blank band the reader is held inside.
             // (tagged so the end-gap checks can tell the reserved room from the list's end: SmokeTourTest, EndInsetTest)
-            item(key = "slack") { Spacer(Modifier.height(with(LocalDensity.current) { placeholderPx.toDp() }).testTag("chat.slack")) }
+            item(key = "slack") { Spacer(Modifier.height(with(LocalDensity.current) { maxOf(placeholderPx, roomPx).toDp() }).testTag("chat.slack")) }
         }
+        }   // LocalThinkFold
         }   // ComposerEdgeHost
         }   // ThemeCrossfadeBox
 
@@ -1054,10 +1415,11 @@ fun ChatScreen(
         // cleanly instead of running into them. Light (Lift) keeps the solid band: its round buttons float on it with their
         // shadows (the title has no capsule since pm 2026-11-29), and no reply text shows inside it (ChatEdgesLightTest; round 2b's mock faded the band's foot, which let
         // the transcript show through its lower half once scrolled).
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().testTag("chat.titleBar").then(if (edgeMode == EdgeMode.BLUR) Modifier else Modifier.background(TeemoonColors.background).themePattern().titleRunOut(TeemoonColors.background))
-            .padding(bottom = TITLE_GROUND_BELOW_BUTTONS)
+        Column(Modifier.align(Alignment.TopCenter).slides(LocalChatSlide.current).fillMaxWidth().testTag("chat.titleBar").then(if (edgeMode == EdgeMode.BLUR) Modifier else Modifier.background(TeemoonColors.background).themePattern().titleRunOut(TeemoonColors.background))
+            // the wide layout's band (#35 call 2): DuoLayout.BAR tall, the sidebar's header the same, items centred on its line
+            .padding(bottom = if (sidebarToggle != null) 0.dp else TITLE_GROUND_BELOW_BUTTONS)
             .onGloballyPositioned { check(chromePin == null || chromePin.title == it.size.height) { "LocalTranscriptChrome pins the title block at ${chromePin?.title} px; it measures ${it.size.height}" }; titleHeightPx = it.size.height; titleBottomRootPx = (it.positionInRoot().y + it.size.height).toInt(); onEdges?.invoke(titleBottomRootPx, panelTopRootPx) }) {
-        NavBar(
+        NavBar(modifier = if (sidebarToggle != null) Modifier.height(DuoLayout.BAR).testTag("chat.band") else Modifier,
             title = title, wordArtTitle = true,
             // AttestationState.captionColor: secondary unless degraded (orange); a hard block or mismatch reads red.
             // Verified is NOT green here — the chip carries the word, the caption is quiet.
@@ -1070,7 +1432,9 @@ fun ChatScreen(
                 WhereLocality.PHONE -> ({ LocalityGlyph(WhereLocality.PHONE, tint = TeemoonColors.label, sizeDp = 16.dp) })
                 WhereLocality.HOME -> ({ LaptopLockGlyph(TeemoonColors.label, sizeDp = 18.dp) })
                 WhereLocality.CLOUD -> {
-                    when (trust?.chip?.tone) {
+                    // a user re-verify's fetch in flight: every attested lock breathes as verifying (backlog #78, TitleLockBreath)
+                    if (trust != null && TitleLockBreath.of(trust.chip.tone, trust.reverifying, trust.chip.sealed)) ({ VerifyingLock(verifying = true, hero = trust.heroTone) })
+                    else when (trust?.chip?.tone) {
                         TrustTone.OK, TrustTone.VERIFYING -> ({ VerifyingLock(verifying = trust.chip.tone == TrustTone.VERIFYING, hero = trust.heroTone) })
                         TrustTone.FAILED -> ({ Icon(Icons.Filled.Lock, null, tint = TitleLockTint.of(TrustTone.FAILED, trust.heroTone, TeemoonColors.palette)!!, modifier = Modifier.size(16.dp)) })
                         // sealed but the hardware not confirmed: the closed lock, in orange (trust-caption-sealed); else lock.open.fill
@@ -1085,8 +1449,17 @@ fun ChatScreen(
             titleChevron = true, onTitle = onOpenTrust, onTitleLong = onRename?.let { { titleMenu = true } },
             // the title and its caption in one pill: the buttons' glass with the ground at 85% over it, the solid ground where the screen draws no glass (TitlePill)
             titlePill = edgeMode,
-            leading = { CircleButton(Icons.AutoMirrored.Filled.List, "chats", onBack) },
-            trailing = { onOpenSettings?.let { CircleButton(Icons.Filled.Settings, "settings", it) } },
+            // wide (#35 call 6): the toggle is the band's leading edge — the sidebar header's while the list shows, here while it
+            // is folded, with compose beside it (the sidebar's compose went with the list); settings is this bar's trailing item
+            // in both states, on the band's line. A phone keeps its ≡.
+            leading = {
+                if (sidebarToggle == null) CircleButton(Icons.AutoMirrored.Filled.List, "chats", onBack)
+                else if (sidebarToggle.folded) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircleButton(sidebarToggle.glyph, sidebarToggle.label, sidebarToggle.onToggle, Modifier.testTag("chat.sidebarToggle"))
+                    sidebarToggle.onNew?.let { CircleButton(SidebarGlyphs.compose, SidebarGlyphs.NEW_CHAT, it, Modifier.testTag("chat.compose")) }
+                }
+            },
+            trailing = { onOpenSettings?.let { CircleButton(Icons.Filled.Settings, "settings", it, Modifier.testTag("chat.settings")) } },
         )
 
         }
@@ -1105,14 +1478,7 @@ fun ChatScreen(
                 // the cloud needs both a key and trusting someone else with the
                 // text. Android said "pick a place in settings first." with an ok
                 // button, which taught neither the order nor the way in.
-                SendPrep.BLOCKED_NO_PROVIDER -> AlertFor(AlertSpec(
-                    "no provider configured",
-                    "download a model to this phone, connect a computer, or add a cloud key — then send again.",
-                    listOfNotNull(
-                        onOpenWhere?.let { open -> "add a provider" to { gate = null; open() } },
-                        "cancel" to { gate = null },
-                    ),
-                    onDismiss = { gate = null }))
+                SendPrep.BLOCKED_NO_PROVIDER -> AlertFor(chooseWhereAlert(onOpenWhere?.let { open -> { gate = null; open() } }, { gate = null }))
                 // The weights are still on their way. Arrival owns the sentence (copy is data); the draft stays
                 // in the field so the question can be sent the moment the file lands.
                 // "no api key". Straight to the key field of THIS setup — not the
@@ -1141,24 +1507,20 @@ fun ChatScreen(
                 // through MainActivity is its own change. The button is
                 // deliberately absent rather than present and dead.
                 SendPrep.BLOCKED_DOWNLOADING -> arrival?.let { a ->
-                    AlertFor(AlertSpec(
-                        "still downloading", a.alertMessage,
-                        listOfNotNull(
-                            onOpenWhere?.let { open -> "choose another" to { gate = null; open() } },
-                            "wait" to { gate = null },
-                        ),
-                        onDismiss = { gate = null }))
+                    AlertFor(stillDownloadingAlert(a, onOpenWhere?.let { open -> { gate = null; open() } }, { gate = null }))
                 } ?: run { gate = null }
+                // #65 4a: a held send is no alert — attemptSend holds the question in the chat (HeldSendMachine).
+                SendPrep.HOLD_UNTIL_DOWNLOADED -> run { gate = null }
+                // no alert either: the place's own list, to pick from or type into
+                SendPrep.BLOCKED_NO_MODEL -> LaunchedEffect(Unit) { gate = null; gatedRetry = false; (onChooseModel ?: onOpenWhere)?.invoke() }
                 // HARD integrity break: no bypass — re-verify or don't send. The send option appears ONLY for soft degrades
                 // (E2EESendChoice.choices). "don't send" is a named row, not only a tap outside: it closes the question,
                 // keeps the draft and sends nothing (iOS).
                 SendPrep.CONFIRM_E2EE, SendPrep.BLOCKED_E2EE -> if (trust != null) {
                     val pendingAsk = state.hardwareConfirmRequested
-                    // 1.1.1 audit B8: the record this ask shows, read when it appears; "send anyway" answers that one only
-                    val shownKey = remember(gate, pendingAsk) { vm.askKey() }
                     // read live: a hard verdict that lands while the question is up turns it into the hard choices (iOS)
                     val blockedNow = trust.composerPolicy == TrustSendPolicy.BLOCK
-                    val asking = asksStillChecking(pendingAsk, trust.composerPolicy)
+                    val asking = asksStillChecking(pendingAsk, trust.composerPolicy, trust.sendPending)
                     // WHICH ask is drawn now (1.1.1 audit cut review item 1): the tier can flip while another ask is open, and the
                     // alert redraws live, so the flag comes from the ask this composition draws, never from when the alert was raised.
                     // Only the tier-downgrade ask's "send anyway" is the downgrade consent (SealedModels.accept).
@@ -1166,6 +1528,9 @@ fun ChatScreen(
                     // the settle timeout's question: the hardware kind is the only one that holds a send (1.1.2)
                     val ask = if (asking) E2EEAsk.make(hardFailure = false, pendingAsk = state.pendingAskKind,
                         softButSealed = true, cause = null) else E2EEAsk(trust.alertTitle, trust.alertMessage, trust.sendChoices)
+                    // 1.1.1 audit B8: the record and reason this ask shows, read when its words appear; "send anyway" answers that one only. Words and key are one
+                    // snapshot's (2026-12-24): when the check ends under the question both change, and a tap on the old words is no answer to the new
+                    val shownKey = remember(gate, pendingAsk, ask) { trust.askKey }
                     SendAskAlert(ask, actionFor = { choice ->
                         when (choice) {
                             // iOS retryE2EEAndGenerate (5638261c; the maintainer 2026-11-07, "1.1 should match"): a held turn is
@@ -1174,23 +1539,27 @@ fun ChatScreen(
                             // or still asking) and its "send anyway" resends what was kept; a clean state runs it.
                             E2EESendChoice.RetryVerification -> choice.label to {
                                 gate = null
-                                val wasHard = blockedNow
+                                val wasHard = vm.reverifyTappedOnABlock(drawnBlocked = blockedNow)
                                 if (pendingAsk) {
                                     val kept = vm.reverifyHeldTurn()
                                     gatedRetry = kept != null
                                     if (kept != null) gatedThinkHarder = kept == ReasoningEffort.THINK_HARDER
                                     // a fresh send's question went back to the composer: that is what a later "send anyway" sends
-                                    else gatedSend = null
+                                    // (now, not a frame later: the tap below is for the composer with it)
+                                    else { gatedSend = null; takeReturnedQuestion() }
                                 }
                                 val captured = vm.reverifyCapture()
-                                val ticket = reverifyGate.tapped()
+                                val resend = gatedRetry; val harder = gatedThinkHarder
+                                val tap = { if (resend) vm.questionTap(thinkHarder = harder) else draftTap() }
+                                val ticket = reverifyGate.tapped(tap())
                                 onRetryVerification()
                                 reverifyScope.launch {
-                                    when (reverifyGate.then(vm.afterReverify(wasHard, captured), ticket, gatedRetry)) {
+                                    when (reverifyGate.then(vm.afterReverify(wasHard, captured), ticket, tap(), gatedRetry = resend, onScreen = resumed)) {
                                         ReverifyGate.Then.SHOW_BLOCKED -> gate = SendPrep.BLOCKED_E2EE
                                         ReverifyGate.Then.SHOW_ASK -> gate = SendPrep.CONFIRM_E2EE
-                                        ReverifyGate.Then.RESEND_RETRY -> vm.retryLastTurn(effort = if (gatedThinkHarder) ReasoningEffort.THINK_HARDER else ReasoningEffort.CHAT_DEFAULT)
-                                        ReverifyGate.Then.SEND_COMPOSER -> attemptSend()
+                                        ReverifyGate.Then.RESEND_RETRY -> vm.retryLastTurn(effort = if (harder) ReasoningEffort.THINK_HARDER else ReasoningEffort.CHAT_DEFAULT)
+                                        // the gate as the wait left it: this closure's own policy is the one that raised the alert
+                                        ReverifyGate.Then.SEND_COMPOSER -> attemptSend(policy = vm.composerPolicy())
                                         ReverifyGate.Then.NOTHING -> Unit
                                     }
                                 }
@@ -1201,7 +1570,7 @@ fun ChatScreen(
                             is E2EESendChoice.SendAnyway -> if (prep == SendPrep.CONFIRM_E2EE && !blockedNow) choice.label to {
                                 gate = null
                                 // the still-checking question is answered on the turn that is waiting for it (the kit's confirm)
-                                if (pendingAsk) vm.answerStillChecking(sendIt = true)
+                                if (pendingAsk) vm.answerStillChecking(sendIt = true, askedKey = shownKey)
                                 else if (gatedRetry) vm.retryLastTurn(acceptedDegrade = true, downgradeAskShown = downgradeAskShown, effort = if (gatedThinkHarder) ReasoningEffort.THINK_HARDER else ReasoningEffort.CHAT_DEFAULT, askedKey = shownKey) else sendGated(downgradeAskShown, shownKey)
                             } else null
                             // "don't send" to the still-checking question is the kit's decline: the waiting reply ends stopped
@@ -1209,7 +1578,7 @@ fun ChatScreen(
                             // the seal holds; the send asks once per record and reason (the view model remembers it)
                             E2EESendChoice.SendSealedUnconfirmed -> if (prep == SendPrep.CONFIRM_E2EE && !blockedNow) choice.label to {
                                 gate = null
-                                if (pendingAsk) vm.answerStillChecking(sendIt = true)
+                                if (pendingAsk) vm.answerStillChecking(sendIt = true, askedKey = shownKey)
                                 else {
                                     // a re-shown or composer still-checking alert: this answer covers the pending ask too
                                     vm.confirmStillChecking(shownKey)
@@ -1236,13 +1605,19 @@ fun ChatScreen(
         // The composer block with the character it carries: the drawing, then the touch target (above the edge, over the
         // drawing's visible part), both placed from the block's own top, so neither waits a frame for a measured inset (a
         // snapshot drew the moon at the screen's foot before the inset was measured) and both ride with the composer.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        // The composer is the phone's card in the wide layout too, list and panel or not (the maintainer, 2026-12-27: the one row it had, #35 call 9, left the
+        // message too little room and hid the web button), on the message column's edges (call 8) rather than a fixed 16, and it slides with the
+        // list's; the character's trailing edge is the column's (no extra MascotPlacement.END in the wide layout)
+        val wide = sidebarToggle != null
+        val composerSide = if (wide) sideMargin else 16.dp
+        val characterEnd = if (wide) sideMargin else 16.dp + MascotPlacement.END
+        Box(Modifier.align(Alignment.BottomCenter).slides(LocalChatSlide.current, column = true).fillMaxWidth().padding(horizontal = readingGutter)) {
         val characterArt: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
             if (shownMascot != null) JumpCharacterArt(chatTheme, shownMascot, jumpAvailable = jump.visible, state = characterState,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = ComposerEdge.BLOCK_TOP, end = 16.dp + MascotPlacement.END))
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = ComposerEdge.BLOCK_TOP, end = characterEnd))
         }
         // the glass panel with no transcript host under it: the ground stands under the panel's shape (the host's backdrop's, without a transcript to frost)
-        if (glassPanel && !hosted) Box(Modifier.matchParentSize().padding(start = 16.dp, end = 16.dp, top = ComposerEdge.BLOCK_TOP + mascotReserve, bottom = 8.dp)
+        if (glassPanel && !hosted) Box(Modifier.matchParentSize().padding(start = composerSide, end = composerSide, top = ComposerEdge.BLOCK_TOP + mascotReserve, bottom = 8.dp)
             .clip(ContinuousCornerShape(with(density) { panelRadiusPx.toDp() })).background(panelGround))
         // a peeker: beneath the composer block, which covers its lower part
         if (seat == CharacterSeat.PEEK) {
@@ -1251,13 +1626,33 @@ fun ChatScreen(
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .onGloballyPositioned { check(chromePin == null || chromePin.inset == it.size.height) { "LocalTranscriptChrome pins the composer inset at ${chromePin?.inset} px; it measures ${it.size.height}" }; insetPx = it.size.height; insetBasePx = it.size.height - appliedReserve[0]; ComposerTrace.geometry(composerTraceId, it.positionInRoot().y, it.size.height, picked.size) }
-            .padding(start = 16.dp, end = 16.dp, top = ComposerEdge.BLOCK_TOP + mascotReserve, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // One panel (COMPOSER_PANEL.md (iOS v1.2.1)): the where chip and the web chip are its bottom row's, beside "+"
+            .padding(start = composerSide, end = composerSide,
+                top = ComposerEdge.BLOCK_TOP + mascotReserve, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // #65: above the composer, F2's / F1's fix-it card (never under the first-run card) and the held-send line.
+            keyFix?.let { fix ->
+                // FirstRunCard.keyPanelShows: in a thread, or with no first-run card up — never stacked under the card
+                if ((state.messages.isNotEmpty() || !firstRunShown) && keyFixStore != null)
+                    KeyFixCard(fix, keyFixStore, hapticsEnabled = hapticsEnabled,
+                        onSaveTapped = { keyFixTap.tapped(if (fix.kind == KeyFixModel.Kind.MISSING) draftTap() else vm.questionTap(), card = fix.provider) },
+                        onSaved = {
+                            keyFix = null
+                            val missing = fix.kind == KeyFixModel.Kind.MISSING
+                            val now = if (missing) draftTap() else vm.questionTap()
+                            keySavedAt = now.place?.takeIf { it.id == fix.provider.id }
+                            if (keyFixTap.saved(now)) { if (missing) attemptSend(policy = vm.composerPolicy()) else attemptRetry(policy = vm.composerPolicy()) }
+                        },
+                        onSomethingElse = { keyFix = null; onOpenWhere?.invoke() },
+                        onClose = { keyFix = null },
+                        onOpenKeyPage = onOpenKeyPage)
+            }
+            // read against the app-wide revision here, so the line follows a hold that changed in another chat or a download
+            heldRevision.let { vm.heldLine(whereProgress, heldModelID) }?.let { line -> HeldSendLine(line, sending = vm.heldReleasing()) }
+            // One panel (COMPOSER_PANEL.md (iOS v1.3.0)): the where chip and the web chip are its bottom row's, beside "+"
             // and send; no first-run line above it (the maintainer 2026-11-08, "remove it"): "choose where" is the prompt.
-            var chipMenu by remember { mutableStateOf(false) }
+            var chipLanded by remember { mutableStateOf(false) }
             val whereChip: @Composable (Boolean) -> Unit = { iconOnly -> Box {
-                WhereChip(model = whereModel, place = wherePlace, locality = whereLocality, onClick = onOpenWhere?.let { { fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.TAP_WHERE_CHIP) } }, modifier = Modifier.testTag("chat.whereChip"), progress = whereProgress, progressLabel = whereProgressLabel, needsDownload = whereNeedsDownload,
-                    onLongClick = if (onModelInfo != null) ({ chipMenu = true }) else null, iconOnly = iconOnly,
+                WhereChip(model = whereModel, place = wherePlace, locality = whereLocality, onClick = onOpenWhere?.let { { fire(ai.teemoon.app.imaging.ComposerImagesMachine.Event.TAP_WHERE_CHIP) } }, modifier = Modifier.testTag("chat.whereChip").then(if (whereAnchor != null) Modifier.onGloballyPositioned { whereAnchor.bounds = it.boundsInRoot() } else Modifier), progress = whereProgress, progressLabel = whereProgressLabel, needsDownload = whereNeedsDownload,
+                    onLongClick = if (onModelInfo != null) ({ chipMenu = true }) else null, iconOnly = iconOnly, drawsPlace = !wide, cutsMiddle = wide, onLanded = { chipLanded = it },
                     // a Think Harder turn shows the level it sent, then the pick again (only where a level shows at all)
                     level = shownChipLevel(whereLevel, state.thinkHarderLevel))
                 // Two items deliberately (iOS: a lone entry renders as an oversized pill, and is better as a direct action).
@@ -1272,7 +1667,10 @@ fun ChatScreen(
             // after "got it": iOS's chat has no keyboard there (pm 2026-11-28, the incident-sheet proof clip).
             var heldBySheet by remember(vm) { mutableStateOf(false) }
             if (!focusOnEmpty) heldBySheet = true
-            LaunchedEffect(state.loaded, state.messages.isEmpty(), focusEpoch, focusOnEmpty) { if (state.loaded && state.messages.isEmpty() && focusOnEmpty && !heldBySheet) runCatching { composerFocus.requestFocus() } }   // not before the thread is read: an unread thread is not an empty one
+            // under a sheet or the chats list nothing here takes the focus (the open chat deleted from the list left a fresh one behind it, and the
+            // keyboard rose over the list, 2026-12-26); once it closes, [focusEpoch] asks again, as for any empty chat
+            val sheetNow by rememberUpdatedState(underSheet)
+            LaunchedEffect(state.loaded, state.messages.isEmpty(), focusEpoch, focusOnEmpty) { if (state.loaded && state.messages.isEmpty() && focusOnEmpty && !heldBySheet && !sheetNow) runCatching { composerFocus.requestFocus() } }   // not before the thread is read: an unread thread is not an empty one
             // ChatComposer's imageNote: a caption above the field, left-aligned, never an alert (IMAGES.md §4 "the
             // paperclip is disabled and says why"; a modal here read as a refusal of the whole chat, the maintainer 2026-10-28).
             // THE DRAFT IS READ IN ITS OWN SCOPE, never in this body — and in that scope only as whether it is blank; the
@@ -1280,10 +1678,12 @@ fun ChatScreen(
             // every keystroke re-run the whole chat screen — the title bar, the transcript's list, the composer block — and
             // ~40% of the Pixel's 120 Hz frames were late while typing, in every chat (2026-11-29; iOS's same bug, 8dc80d62,
             // was the refusal alert reading the draft in ChatView.body). ChatTypingRecomposeTest counts what a key re-runs.
+            val plusAnchor = LocalPlusAnchor.current
             DraftScope {
             Composer(modifier = Modifier.testTag("chat.panel").onGloballyPositioned { c -> panelTopRootPx = c.positionInRoot().y.toInt(); onEdges?.invoke(titleBottomRootPx, panelTopRootPx)
-                    rowAnchor?.let { a -> a.panel = c.boundsInRoot(); a.radius = panelRadiusPx } },
-                draft = { prompt }, onValueChange = { prompt = it; characterState.typed() }, streaming = state.isStreaming, onSend = { attemptSend() }, onStop = vm::stop,
+                    rowAnchor?.let { a -> a.panel = c.boundsInRoot(); a.radius = panelRadiusPx }
+                    plusAnchor?.let { a -> a.bounds = c.boundsInRoot().let { b -> b.copy(left = b.left + with(density) { ComposerSpacing.ROW_EDGE.toPx() }) } } },
+                draft = { prompt }, onValueChange = { prompt = it; characterState.typed() }, streaming = state.isAnswering, onSend = { attemptSend() }, onStop = vm::stop,
                 // over the place's image limit, send waits until enough are removed (never dropped)
                 canSend = ai.teemoon.app.imaging.ComposerImages.canSend(promptBlank, picked.size, pending, imageLimit), pendingImages = pending, focusRequester = composerFocus,   // ChatComposer: .disabled(isPromptEmpty) — with or without a place
                 onAttach = if (pickImages != null) ::openAttach else null,   // tint on every model (§4d): it always opens the sheet
@@ -1291,9 +1691,10 @@ fun ChatScreen(
                 onPasteImages = if (pasteImages != null) ::pasted else null, onPasteDataUrl = if (pasteDataUrl != null) ::pastedDataUrl else null,
                 note = ai.teemoon.app.imaging.ComposerImages.overLimitNote(picked.size, imageLimit) ?: imageNote,
                 whereChip = whereChip, webChip = webChip,
-                // a status on the where chip: web goes icon-only to give it room (COMPOSER_PANEL.md (iOS v1.2.1))
+                // a status on the where chip: web goes icon-only to give it room (COMPOSER_PANEL.md (iOS v1.3.0))
                 // web goes glyph-only for a status, and for the level so the model's name stays whole (the maintainer 2026-11-13)
-                whereStatus = whereProgress != null || whereNeedsDownload || whereLevel != null)
+                whereStatus = whereProgress != null || whereNeedsDownload || whereLevel != null, whereNeedsDp = ComposerPanel.whereNeeds(nothingSetUp = whereModel == null, downloading = whereProgress != null, parked = whereProgress != null && whereProgressLabel != null, landed = chipLanded || LocalChipLanded.current),
+                keptAbove = if (wide) DuoLayout.BAR + ComposerPanel.CHAT_KEPT else 0.dp)
             }
             // A choice, so an alert (the reasons above are captions): download, or not now.
             // 1.0.6's card, as the mobile-data and E2EE choices beside it (the maintainer 2026-10-31, "Revert all to 1.0.6"; pm).
@@ -1301,6 +1702,10 @@ fun ChatScreen(
                 listOf(ai.teemoon.app.imaging.ImageCopy.OFFER_DOWNLOAD to { offerImageDownload = false; onImageDownload() },
                     ai.teemoon.app.imaging.ImageCopy.OFFER_NOT_NOW to { offerImageDownload = false }),
                 onDismiss = { offerImageDownload = false }))
+            // item 6: "remove" asks first; the question and its own replies go, nothing is sent
+            removing?.let { id -> AlertFor(AlertSpec(ai.teemoon.chat.HeldSendMachine.Copy.REMOVE_CONFIRM_TITLE, ai.teemoon.chat.HeldSendMachine.Copy.REMOVE_CONFIRM_BODY,
+                listOf(ai.teemoon.chat.HeldSendMachine.Copy.REMOVE to { removing = null; vm.removeQuestion(id) }, "cancel" to { removing = null }),
+                onDismiss = { removing = null }, destructive = setOf(ai.teemoon.chat.HeldSendMachine.Copy.REMOVE))) }
             viewing?.let { (images, start) -> ImageViewer(images, start, vm::imageBytesFor, onShareImage, onDone = { viewing = null }, onCopy = onCopyImage, onSave = onSaveImage, hapticsEnabled = hapticsEnabled) }
             // The send refused (IMAGES.md §4d): the alert stays; its button opens the where sheet filtered to models that
             // read images, and the images stay attached so the person sends again.
@@ -1325,7 +1730,7 @@ fun ChatScreen(
                 // its foot on the edge to the pixel: a box as tall as the block's top padding (the same dp, so the same rounding),
                 // the target hung from its bottom (a peeker's strip, PEEK × its size, is not a whole pixel; an offset rounded apart
                 // from the target's own height left its foot a pixel off the edge)
-                modifier = Modifier.align(Alignment.TopEnd).padding(end = (16.dp + MascotPlacement.END - (w - shownMascot) / 2).coerceAtLeast(0.dp))
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = (characterEnd - (w - shownMascot) / 2).coerceAtLeast(0.dp))
                     .height(ComposerEdge.BLOCK_TOP + mascotReserve).wrapContentHeight(Alignment.Bottom, unbounded = true))
         }
         }
@@ -1345,7 +1750,7 @@ fun ChatScreen(
  * The ground under the composer ([insetPx]: the composer block's height less the character's strip, which has no ground): from the
  * PANEL's top to the bottom of the host, across the full width, so nothing of the transcript shows beside or under the panel. Nothing
  * above the panel: the text is sharp to its top (the 12 dp ramp went with the blur band, iOS). In the margin under the panel
- * the ground is [marginDim] ([ChatGlassFade.solidBottomStops]): half on API 29-30 so the text shows faded, whole (hidden) for the
+ * the ground is [marginDim] ([ChatGlassFade.solidBottomStops]): faint in layoutlib so the text shows faded, whole (hidden) for the
  * Reduce Transparency stand-in, as iOS.
  */
 @Composable
@@ -1371,7 +1776,7 @@ private fun BottomEdge(insetPx: Int, marginDim: Double, modifier: Modifier) {
 private fun DraftScope(content: @Composable () -> Unit) = content()
 
 /**
- * The SOLID title bar's run-out (API 29-30, the high-contrast stand-in): below the bar's solid ground the ground fades to nothing over
+ * The SOLID title bar's run-out (the high-contrast stand-in, layoutlib): below the bar's solid ground the ground fades to nothing over
  * [TitleEdgeBands.SOLID_RUN_OUT] dp, so the transcript slides out from under it without a cut line (no blur here to soften one). Drawn outside the
  * bar's bounds, over the transcript.
  */
@@ -1401,9 +1806,9 @@ internal object ComposerEdge {
  * the reader left, or phase B pinned a reply taller than the band, and a lazy list cannot measure off-screen ink so it
  * must not keep the last size it saw; the prompt off screen mid-turn keeps the last size. The viewport spans the
  * chrome (content padding); the usable band is what is under the title and above the composer — with 0/0 a short
- * reply and its sources chip grew under the composer (2026-09-09).
+ * reply and its sources chip grew under the composer (2026-09-09). [inkLost]: ink about to go (a section closing).
  */
-private fun transcriptReserve(info: LazyListLayoutInfo, messages: List<ChatMessage>, isStreaming: Boolean, current: Int): Int {
+private fun transcriptReserve(info: LazyListLayoutInfo, messages: List<ChatMessage>, isStreaming: Boolean, current: Int, inkLost: Int = 0): Int {
     if (messages.isEmpty()) return current
     if (messages.last().role == "user") return 0
     val userIndex = messages.indexOfLast { it.role == "user" }
@@ -1416,7 +1821,7 @@ private fun transcriptReserve(info: LazyListLayoutInfo, messages: List<ChatMessa
         tailContinuesPastViewport = lastTail != null && lastTail.index < slackIndex - 1,
     )
     return TranscriptAnchorGeometry(userHeight = userItem.size.toDouble(), visibleHeight = (info.viewportEndOffset - info.viewportStartOffset).toDouble(),
-        topFade = info.beforeContentPadding.toDouble(), chrome = info.afterContentPadding.toDouble(), inkBelow = ink).placeholder.toInt()
+        topFade = info.beforeContentPadding.toDouble(), chrome = info.afterContentPadding.toDouble(), inkBelow = (ink - inkLost).coerceAtLeast(0.0)).placeholder.toInt()
 }
 
 /**
@@ -1431,8 +1836,24 @@ private fun transcriptReserve(info: LazyListLayoutInfo, messages: List<ChatMessa
  * the trust page's sealing-step check green (TeemoonColors.verified, the chain's OK node), so the two read as one signal (the maintainer
  * 2026-12-08 via pm: "Yes lock green on title") only when the trust page's [hero] is green: the hero's orange (a warning review, unchecked provenance, an
  * flagged run) and red (a failed run) carry to it, so the title is never greener than the trust page (audit 1.2.0 pre-cut LOW,
- * 2026-12-09; iOS TitleLockTint (iOS v1.2.1)), nor more orange: a near.ai incident is informational and tints neither (backlog #8, the maintainer 2026-12-12). ADVISORY and NEUTRAL draw other glyphs (the sealed orange lock, the open lock, none), so they are not this lock: null.
+ * 2026-12-09; iOS TitleLockTint (iOS v1.3.0)), nor more orange: a near.ai incident is informational and tints neither (backlog #8, the maintainer 2026-12-12). ADVISORY and NEUTRAL draw other glyphs (the sealed orange lock, the open lock, none), so they are not this lock: null.
  */
+/**
+ * Whether the title lock is the breathing [VerifyingLock] (backlog #78, iOS port pending (1.2.2)): while verifying, as always, and while a
+ * user re-verify's fetch runs ([TrustSnapshot.reverifying]) on every closed lock an attested chat draws (verified, failed, the sealed
+ * orange; never the open lock, which a closed one would contradict), so the tap shows it is working and the old verdict does not read as the answer. The existing breath, no new glyph or
+ * string. A plain chat (NEUTRAL) draws no lock, re-verify or not. Display only.
+ */
+internal object TitleLockBreath {
+    fun of(tone: TrustTone?, reverifying: Boolean, sealed: Boolean): Boolean = when (tone) {
+        TrustTone.VERIFYING -> true
+        TrustTone.OK, TrustTone.FAILED -> reverifying
+        // the sealed orange lock breathes; the OPEN lock (not sealed) stays open: a closed lock would claim the seal
+        TrustTone.ADVISORY -> reverifying && sealed
+        TrustTone.NEUTRAL, null -> false
+    }
+}
+
 internal object TitleLockTint {
     fun of(tone: TrustTone, hero: TrustTone, palette: TeemoonPalette): androidx.compose.ui.graphics.Color? = when {
         tone == TrustTone.FAILED -> palette.red
@@ -1494,5 +1915,23 @@ fun SendAskAlert(ask: E2EEAsk, actionFor: (E2EESendChoice) -> Pair<String, () ->
 /** The transcript's rows entering composition, counted for the jump's frame check (JumpSnapFrameTest). Never read by the app. */
 object TranscriptRowCompositions { @Volatile var composed: Int = 0 }
 
+/** Sending with nothing set up: the button's words are the chip's, "choose where", the step that gets the user on (1.2.2, DRAFT). */
+internal fun chooseWhereAlert(onChoose: (() -> Unit)?, onCancel: () -> Unit) = AlertSpec(FirstRunScreensCopy.CHOOSE_WHERE_TITLE, FirstRunScreensCopy.CHOOSE_WHERE_BODY,
+    listOfNotNull(onChoose?.let { FirstRunScreensCopy.CHOOSE_WHERE to it }, "cancel" to onCancel), onDismiss = onCancel, prominent = FirstRunScreensCopy.CHOOSE_WHERE)
+
+/** Sending while the model downloads: the draft stays in the composer (Arrival's own sentence). */
+internal fun stillDownloadingAlert(a: Arrival, onChoose: (() -> Unit)?, onWait: () -> Unit) =
+    AlertSpec("still downloading", a.alertMessage, listOfNotNull(onChoose?.let { "choose another" to it }, "wait" to onWait), onDismiss = onWait)
+
 /** How long a list at its end is held there after a re-theme or a turn, and after the room last moved during one (ms). */
 private const val END_HOLD_MS = 600L
+
+/**
+ * Whether something of the chat's own covers it, so an ask could not be seen (ChatViewModel.chatCovered): the app below
+ * RESUMED, a sheet or dialog of the chat's, any menu open over it, or a root alert other than the ask's own — the ask sets
+ * the gate to CONFIRM_E2EE itself, so the gate counts only while no ask is up. Pure, for the JVM (final lows, 8).
+ */
+internal object ChatCovered {
+    fun of(resumed: Boolean, sheetsOrDialogs: Boolean, menusOpen: Int, rootAlertUp: Boolean, askUp: Boolean): Boolean =
+        !resumed || sheetsOrDialogs || menusOpen > 0 || (rootAlertUp && !askUp)
+}

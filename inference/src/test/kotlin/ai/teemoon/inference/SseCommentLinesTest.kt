@@ -1,10 +1,10 @@
-// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.2.1; processLine: every non-empty line reaches SSEParser as its own event)
-//        + teemoonTests/SSECommentLineTests.swift (iOS v1.2.1; release/1.1.2; the same cases, all green on iOS)
+// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.3.0; processLine: every non-empty line reaches SSEParser as its own event)
+//        + teemoonTests/SSECommentLineTests.swift (iOS v1.3.0; release/1.1.2; the same cases, all green on iOS)
 //
 // SSE comment lines (a line starting with ':') are legal anywhere in a stream and real providers send them (OpenRouter's
 // ": OPENROUTER PROCESSING" keep-alives). A comment line that sat directly above its `data:` line, with no blank line
 // between, used to make the whole event start with ':' and the parser dropped the data with it: the turn ended
-// "sent an empty answer" (pm marketing locked-phone fixture, 2026-12-09). iOS never had it: its transport feeds each
+// "sent an empty answer" (review marketing locked-phone fixture, 2026-12-09). iOS never had it: its transport feeds each
 // line to the parser as its own event. Long lines are not capped anywhere on this path; an 8 KB line must arrive whole.
 package ai.teemoon.inference
 
@@ -27,7 +27,7 @@ class SseCommentLinesTest {
     private fun dataEvent(text: String) = "data: ${content(text)}\n\n"
     private val stop = """data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}""" + "\n\n" + "data: [DONE]\n\n"
 
-    /** (a)/(b) A comment line directly above each data line, in the same event (the pm fixture's shape). */
+    /** (a)/(b) A comment line directly above each data line, in the same event (the review fixture's shape). */
     private fun commentAbove(comment: String) = words.joinToString("") { ": $comment\n" + dataEvent(it) } + stop
     /** (b2) Marketing's exact shape: EVERY event, the finish and the [DONE] event included, opens with an 8 KB comment line. */
     private val everyEventCommented = (words.map { dataEvent(it) } + stop.split("\n\n").filter { it.isNotEmpty() }.map { it + "\n\n" })

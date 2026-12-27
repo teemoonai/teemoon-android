@@ -1,4 +1,4 @@
-// Backlog #16: the area-average downscale behind the bubble thumbnail (ImageResample), pinned on plain arrays. The stripe
+// : the area-average downscale behind the bubble thumbnail (ImageResample), pinned on plain arrays. The stripe
 // test through the real Skia re-encode is motion/ThumbnailStripeTest.
 package ai.teemoon.app
 

@@ -2,7 +2,7 @@
 // MaterialTheme's background — the BASE palette's, not the sheet's elevated one — so in dark the sheet's own 16dp top strip
 // showed as a lighter band above a darker body, its lower edge a square second layer inside the rounded corners; the body
 // drew no theme pattern, there was no grabber, the back pill sat 8dp from the curved edge and the name sat flush under it.
-// iOS (the ios session's stills, private notes; ModelDetailView.swift:217-232): one ground
+// iOS (the ios session's stills, the planning notes; ModelDetailView.swift:217-232): one ground
 // with the tiled dots (.themePage) to the sheet's edge, the system grabber ~6pt under the top, the back control 16pt in from
 // the sheet's side, the first card 45.7pt under the back disc (measured, SheetHeaderGapTest).
 package ai.teemoon.app
@@ -70,7 +70,7 @@ class ModelCardSheetTest {
         val d = rule.density.density
         val sheet = rule.onNodeWithTag("sheet").fetchSemanticsNode().boundsInRoot
         val shot = rule.onRoot().captureToImage()
-        // the evidence crop's still (private notes): written only when asked for
+        // the evidence crop's still (the planning notes): written only when asked for
         System.getenv("MODEL_CARD_SHOT")?.let { path ->
             java.io.FileOutputStream(path).use { shot.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
@@ -113,7 +113,7 @@ class ModelCardSheetTest {
         // 4. the grabber
         rule.onNodeWithTag("sheet.grabber", useUnmergedTree = true).assertExists("the model card shows the sheet's grabber, as iOS's")
 
-        // 5. the header: the back disc concentric with the sheet's corner (backlog #63, pm 2026-12-14: SheetButtons, the corner
+        // 5. the header: the back disc concentric with the sheet's corner (2026-12-14: SheetButtons, the corner
         // less 22 from the side and the top; it was iOS's 16 from the side, frame 16,78); the name a Form inset under the bar
         val back = rule.onNodeWithContentDescription("back").fetchSemanticsNode().boundsInRoot   // the round chevron button
         val inset = SheetButtons.inset((r / d).dp).value
@@ -124,8 +124,8 @@ class ModelCardSheetTest {
     }
 
     /**
-     * The card's three remaining differences from iOS (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74
-     * (iOS v1.2.1) and the stills under private notes), in slow sloth dark, where the theme's
+     * The card's three remaining differences from iOS (the maintainer 2026-12-09 in review: "Yes match ios"; ModelDetailView.swift:65-74
+     * (iOS v1.3.0) and the stills under the planning notes), in slow sloth dark, where the theme's
      * title colour is its accent and its dotted ground would show through a card that drew none:
      * 1. back is iOS's round chevron button — 44dp, no text, TalkBack "back" — not the "back" text pill;
      * 2. the "model" title is the text colour, not the theme's accent title;
@@ -136,7 +136,7 @@ class ModelCardSheetTest {
         showCard(Themes.SLOW_SLOTH)
         val d = rule.density.density
         val shot = rule.onRoot().captureToImage()
-        // the evidence crop's still (private notes): written only when asked for
+        // the evidence crop's still (the planning notes): written only when asked for
         System.getenv("MODEL_CARD_IOS_SHOT")?.let { path ->
             java.io.FileOutputStream(path).use { shot.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }

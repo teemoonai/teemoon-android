@@ -1,4 +1,4 @@
-// ports: teemoonTests/PlaintextExposureTests.swift (iOS v1.2.1; PlaintextExposureTests, MultiModelComposeTests,
+// ports: teemoonTests/PlaintextExposureTests.swift (iOS v1.3.0; PlaintextExposureTests, MultiModelComposeTests,
 //        AnchoredComposeTests minus measuredConfigSeesThroughAnchors (MeasuredConfig row), PlaintextCapabilityTests,
 //        RealComposeTests. NOT ported: the three realNodeScoped… tests, which read Fixtures/dsv4-qwen36-gemma4.yaml)
 package ai.teemoon.confidential
@@ -91,6 +91,7 @@ services:
     command: [--model-path, deepseek-ai/DeepSeek-V4-Flash, --served-model-name, deepseek-ai/DeepSeek-V4-Flash]
   gemma:
     <<: *gemma-common
+    entrypoint: ["/bin/bash", "-c"]
     command:
       - >
         exec vllm serve google/gemma-4-31B --served-model-name google/gemma-4-31B-it
@@ -113,9 +114,10 @@ services:
     }
 
     @Test fun stripsDigestAndRegistryAndTag() {
-        assertEquals("foo", PlaintextExposure.shortImageName("image: reg.io/ns/foo@sha256:abcd"))
-        assertEquals("bar", PlaintextExposure.shortImageName("image: bar:local"))
-        assertEquals("baz", PlaintextExposure.shortImageName("  image: ns/baz:1.2.3"))
+        fun short(image: String) = PlaintextExposure.shortImage(ComposeFile.parse("services:\n  a:\n    image: $image\n").services.single())
+        assertEquals("foo", short("reg.io/ns/foo@sha256:abcd"))
+        assertEquals("bar", short("bar:local"))
+        assertEquals("baz", short("ns/baz:1.2.3"))
     }
 
     // MARK: wrong-document regression
@@ -181,7 +183,7 @@ networks:
 
     @Test fun emptyToucherSetCaptionNeverReadsAsSafe() {
         val caption = PlaintextExposure(emptyList()).groupCaption
-        assertTrue(caption.contains("couldn't determine which images see your message"))
+        assertTrue(caption.contains("nothing is tagged, which isn't an all-clear."))
         assertFalse(caption.contains("only handle encrypted data"))
     }
 
@@ -390,6 +392,21 @@ services:
         assertEquals("can reach enclave processes", Capability.PROCESS_ACCESS.capsule)
         assertEquals("reads container logs", Capability.LOG_ACCESS.capsule)
         assertEquals("GPU-privileged", Capability.DEVICE_PRIVILEGE.capsule)
+        assertEquals("can ask for hardware proofs", Capability.PROOF_ACCESS.capsule)
+    }
+
+    /** protects: a proxy's address that isn't read may be any service's. The program behind it had no tag, under a caption that says images without one see nothing. */
+    @Test fun anAddressThatIsNotReadLeavesTheListOpen() {
+        fun of(url: String) = "services:\n  proxy:\n    image: nearaidev/vllm-proxy-rs@sha256:b1\n    environment: [OHTTP_ENABLED=true, 'VLLM_BASE_URL=$url']\n  filter:\n    image: x/filter:1\n"
+        for (url in listOf("HTTP://filter:8000", "http://FILTER:8000", "http://filter.:8000")) {
+            val x = PlaintextExposure.analyze(of(url), harness)
+            assertEquals(url, Role.MODEL_SERVER, x.role("x/filter")); assertTrue(x.isWhole); assertTrue(x.groupCaption.startsWith("images without a tag"))
+        }
+        for (url in listOf("http://%66ilter:8000", "http://filter:8000 http://filter:8001", "http://10.0.0.7:8000")) {
+            val x = PlaintextExposure.analyze(of(url), harness)
+            assertFalse(url, x.isWhole); assertTrue(x.groupCaption.startsWith("couldn't determine"))
+            assertEquals("what is known keeps its tag", Role.E2EE_TERMINATOR, x.role("vllm-proxy-rs")); assertEquals(Capability.PROCESS_ACCESS, x.capability("compose-manager"))
+        }
     }
 
     private val dcgmBlock = "\n    cap_add:\n      - SYS_ADMIN\n    runtime: nvidia\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia\n              count: all\n              capabilities: [gpu]\n"
@@ -405,11 +422,22 @@ services:
     }
 
     @Test fun eachDevicePrivilegeSignalDetects() {
-        assertTrue(PlaintextExposure.hasDevicePrivilegeSignal("    privileged: true"))
-        assertTrue(PlaintextExposure.hasDevicePrivilegeSignal("    cap_add:\n      - SYS_ADMIN"))
-        assertTrue(PlaintextExposure.hasDevicePrivilegeSignal("    runtime: nvidia\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia"))
-        assertFalse(PlaintextExposure.hasDevicePrivilegeSignal("    runtime: nvidia"))   // runtime alone is NOT the signal
-        assertFalse(PlaintextExposure.hasDevicePrivilegeSignal("    image: certbot/dns-cloudflare\n    volumes:\n      - certs:/etc/letsencrypt"))
+        fun capability(keys: String) = PlaintextExposure.accessors("services:\n  a:\n    image: x/y:1\n$keys").singleOrNull()?.capability
+        assertEquals(Capability.DEVICE_PRIVILEGE, capability("    runtime: nvidia\n    cap_add:\n      - SYS_ADMIN"))
+        for (own in listOf("", "    runtime: nvidia\n")) assertEquals("control of the machine, a GPU or not", Capability.PROCESS_ACCESS, capability("${own}    privileged: true"))
+        assertEquals("nothing here reads a GPU", Capability.PROCESS_ACCESS, capability("    cap_add:\n      - SYS_ADMIN"))
+        assertEquals(Capability.DEVICE_PRIVILEGE, capability("    runtime: nvidia\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia"))
+        assertNull("runtime alone is NOT the signal", capability("    runtime: nvidia"))
+        assertNull(capability("    volumes:\n      - certs:/etc/letsencrypt"))
+    }
+
+    /** protects: a privilege counts in every spelling Docker reads: the text was searched for `pid: host`, and `pid: "host"` was none. */
+    @Test fun aPrivilegeIsFoundInEverySpelling() {
+        fun capability(keys: String) = PlaintextExposure.accessors("services:\n  a:\n    image: x/y:1\n$keys").singleOrNull()?.capability
+        for (pid in listOf("host", "\"host\"", "  'host'", "\"\\x68ost\"", "\${P:-host}", "\${P}")) assertEquals(pid, Capability.PROCESS_ACCESS, capability("    pid: $pid"))
+        assertEquals(Capability.PROCESS_ACCESS, capability("    privileged:   true # so that"))
+        assertEquals(Capability.DEVICE_PRIVILEGE, capability("    runtime: \"nvidia\"\n    devices: [\"/dev/nvidia0\"]"))
+        assertNull("a label is no privilege", capability("    labels:\n      pid: host\n      privileged: \"true\""))
     }
 
     @Test fun processAccessOutranksDevicePrivilege() { assertEquals(Capability.PROCESS_ACCESS, both.capability("nearaidev/compose-manager")) }

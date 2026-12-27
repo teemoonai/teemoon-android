@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.2.1; the summary's and the confirm's
+// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.3.0; the summary's and the confirm's
 // lines, the progress line, the page's state walk), plus
 // Android's own: every failure's reason, and an imported answer's sources in the app's own encoding.
 package ai.teemoon.app
@@ -34,7 +34,7 @@ class ChatImportRunnerTest {
         val seen = ArrayList<Int>()
         val ui = ChatImportRunner.run({ fixture() }, Store(), progress = { seen += it })
         assertEquals(ChatImportUi.Finished(ImportSummary(6, 25, 0, 4)), ui)
-        // the progress is CHATS saved, once each (the Safari-style page's "4 of 6 chats", pm 2026-11-01): skips move nothing
+        // the progress is CHATS saved, once each (the Safari-style page's "4 of 6 chats", 2026-11-01): skips move nothing
         assertEquals((1..6).toList(), seen)
     }
 
@@ -205,7 +205,7 @@ class ChatImportRunnerTest {
         dir.deleteRecursively()
     }
 
-    /** The delete offer (pm 2026-11-01, iOS): only after an import that wrote chats, only for a file we may delete. */
+    /** The delete offer (2026-11-01, iOS): only after an import that wrote chats, only for a file we may delete. */
     @Test fun theDeleteOfferNeedsChatsWrittenAndADeletableFile() = runTest {
         assertTrue(ChatImportRunner.offersDelete(ImportSummary(2, 5), deletable = true))
         assertTrue("nothing new written", !ChatImportRunner.offersDelete(ImportSummary(chatsAlreadyHere = 3), deletable = true))
@@ -266,7 +266,7 @@ class ChatImportRunnerTest {
     }
 
     /**
-     * Leaving the page (back button or gesture, pm 2026-11-01): mid-import, the import carries on to its end and the
+     * Leaving the page (back button or gesture, 2026-11-01): mid-import, the import carries on to its end and the
      * arrival's copy stays; at the confirm, the flow ends — nothing written, the copy deleted.
      */
     @Test fun leavingMidImportFinishesItAndLeavingTheConfirmEndsTheFlow() = runTest {

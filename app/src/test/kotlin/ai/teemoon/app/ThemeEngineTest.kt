@@ -1,4 +1,4 @@
-// The 1.2.0 theme engine (ThemeEngine.kt, Themes.kt; Android leads, pm 2026-11-29): the default theme IS today's look,
+// The 1.2.0 theme engine (ThemeEngine.kt, Themes.kt; Android leads, 2026-11-29): the default theme IS today's look,
 // value for value, and a saved tint migrates to the nearest theme through a prefs key only.
 package ai.teemoon.app
 
@@ -81,7 +81,7 @@ class ThemeEngineTest {
 
     // ── the mascot's place and motion ───────────────────────────────────────────────────────────────────────────────
 
-    // one size everywhere: the empty chat draws the chat's 62 too (pm 2026-12-05; kit 0.2.7's mascotSlots {peek 62, empty 62})
+    // one size everywhere: the empty chat draws the chat's 62 too (2026-12-05; kit 0.2.7's mascotSlots {peek 62, empty 62})
     @Test fun theMascotIsOneSizeAndReservesItsPeek() {
         val m = Themes.MOCHI.character!!
         assertEquals(MascotSlots(peek = 62.dp), m.mascot); assertEquals(62.dp, m.drawn)

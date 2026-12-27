@@ -1,6 +1,6 @@
-// backlog #9 (pm's follow-up, after the maintainer 2026-12-12: "the attestation lock and the title lock should have same color"): the trust
+//  (the review's follow-up, after the maintainer 2026-12-12: "the attestation lock and the title lock should have same color"): the trust
 // page's hero in its orange state (a review that warns, unchecked provenance, a flagged run) beside the title's verified lock under
-// that hero, dark and light. Orange MARKS — the hero's shield, the lock — are Palette.warningMark; the proof crops for #9 (proof/9/).
+// that hero, dark and light. Orange MARKS — the hero's shield, the lock — are Palette.warningMark; the proof crops for (proof/9/).
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord

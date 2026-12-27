@@ -1,10 +1,10 @@
-// ports: teemoonTests/ThemeRowPickerTests.swift (iOS v1.2.1; theCloseWavesOutFromThePick, liftingOnTheStartKeepsTheTheme,
+// ports: teemoonTests/ThemeRowPickerTests.swift (iOS v1.3.0; theCloseWavesOutFromThePick, liftingOnTheStartKeepsTheTheme,
 //        awayShowsTheStartAndTheLiftKeepsTheTheme, liftingElsewhereCommits, reduceMotionFadesOnly,
-//        theCurvesOvershootAsTheMocksDo), teemoonTests/ThemeRowFeelTests.swift (iOS v1.2.1; aSlideDuringTheOpeningPicks);
-//        the motion under test is teemoon/Settings/ThemeRowPicker.swift (iOS v1.2.1).
+//        theCurvesOvershootAsTheMocksDo), teemoonTests/ThemeRowFeelTests.swift (iOS v1.3.0; aSlideDuringTheOpeningPicks);
+//        the motion under test is teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.0).
 //
 // The row's close (ThemeRowRelease.kt) as pure motion, and the session's release rule (ThemeRowSession): the maintainer 2026-12-08
-// (via pm), "Android also doesnt have the animation after selecting character in row where it cutely hops or moves to the
+// (via review), "Android also doesnt have the animation after selecting character in row where it cutely hops or moves to the
 // correct position". iOS's values one for one (pt → dp): the double hop with its land squashes, the sparkles from the first
 // landing, the hop home with its triangular 34 dp peak (only when the seat is more than 4 dp away), the others' duck-and-drop
 // wave to the row size + 6, closesAt; the same close for a lift that keeps nothing; Reduce Motion fades only and puts the

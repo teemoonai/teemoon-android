@@ -1,8 +1,8 @@
-// ports: iOS port pending (1.2.2) (the ask half: iOS reads ChatViewModel.e2eeAsk; Android's ask is the trust
-//        snapshot's, E2EEAsk in SendChoices.kt) and iOS port pending (1.2.2) (onlyAPassingVerdictIsWritten, through the
+// ports: teemoonTests/VerifyValuesGateGuardTests.swift (iOS, not in its public tree; the ask half: iOS reads ChatViewModel.e2eeAsk; Android's ask is the trust
+//        snapshot's, E2EEAsk in SendChoices.kt) and teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; onlyAPassingVerdictIsWritten, through the
 //        snapshot that reads the verdict, as iOS's goes through ConfidentialSession.trustVerdict)
 //
-// Backlog #10 part 2's trust rule on the app side: with every recorded value planted (all failing, then all passing) the ask
+//  part 2's trust rule on the app side: with every recorded value planted (all failing, then all passing) the ask
 // the composer shows, the verdict, the proof and the policy are exactly what they were. The full sendgate sweep of the ask's
 // inputs is :confidential's VerifyValuesGateGuardTest; this one compares the ask itself on the sessions the app tests build.
 package ai.teemoon.app
@@ -155,7 +155,9 @@ class VerifyValuesAskGuardTest {
     /** The app's send gate, asks and their wiring never name a typed outcome or a recorded value (iOS theGateNeverReadsTheRecordedValues). */
     @Test fun theAppsGateFilesNeverReadTheRecordedValues() {
         val names = listOf("verifyValues", "fetchValues", "VerifyValues", "FetchValues", "LegRecord", "LastPassing", "lastPassing", "rememberIfPassing",
-            "DcapOutcome", "NrasOutcome", "TlsProbeOutcome", "TlsProbeCheck", "RecipeDigests", "PcsStatus", "TransportStatus")
+            "DcapOutcome", "NrasOutcome", "TlsProbeOutcome", "TlsProbeCheck", "RecipeDigests", "PcsStatus", "TransportStatus",
+            // the SDK's errors as the trust page shows them, and a failure's words for the page
+            "NearFailure", "nearFailures", "TrustPageErrors", "IntelNotice", "Check?.failures", "check?.failures", "Check.failures", "check.failures", "ailure.said", "ailure?.said", "ailure.plain", "ailure?.plain")
         val dir = File("src/main/kotlin/ai/teemoon/app").also { assertTrue("run from the module dir", it.isDirectory) }
         for (path in listOf("SendChoices.kt", "GatedSend.kt", "ChatViewModel.kt", "ReverifyGate.kt", "SendRefetchGate.kt", "ChatGeneration.kt")) {
             val source = File(dir, path).readText()

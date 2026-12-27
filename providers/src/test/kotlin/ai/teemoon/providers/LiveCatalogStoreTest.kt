@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.2.1; 13 of 13 — the refresh/refreshAll four landed with
+// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.3.0; 13 of 13 — the refresh/refreshAll four landed with
 //        the store's fetch wiring, 2026-09-22), plus two Android-only cases on the read-back host rule.
 package ai.teemoon.providers
 
@@ -368,7 +368,7 @@ class LiveCatalogStoreTest {
     }
 
     /**
-     * pm sweep 2026-11-06 (Android-only): a list that throws (not a cancel) left its in-flight entry behind, so every
+     * review sweep 2026-11-06 (Android-only): a list that throws (not a cancel) left its in-flight entry behind, so every
      * later refresh of that server awaited a fetch that would never finish. A throw ends the fetch like a failure.
      */
     @Test fun aListThatThrowsDoesNotWedgeTheNextRefresh() = runTest {
@@ -378,5 +378,15 @@ class LiveCatalogStoreTest {
         s.list = { _, _, _, _ -> connected("accounts/fireworks/models/glm-5p3-flash") }
         val next = kotlinx.coroutines.withTimeoutOrNull(5_000) { s.refresh(fireworks, "fw-key", maxAgeMs = 0) }
         assertEquals(1, next?.size)
+    }
+
+    /** protects: file work that failed writes nothing to a release's log: its words can hold a server's address (2026-12-27). The debug build asks to be told. */
+    @Test fun aFailedWriteIsToldOnlyToWhoAsked() {
+        val err = System.err; val printed = java.io.ByteArrayOutputStream(); val told = java.util.concurrent.CopyOnWriteArrayList<String>()
+        fun fail() { val lane = DiskLane.ordered("test-fail"); lane.run { error("disk") }; lane.flush()
+            LiveCatalogStore(java.io.File(tmp.newFile(), "not-a-directory")).record(rows(listOf("a/one")), openRouter, "") }
+        System.setErr(java.io.PrintStream(printed, true))
+        try { fail(); assertEquals("", printed.toString()); DiskLane.log = { told += it }; fail() } finally { System.setErr(err); DiskLane.log = {} }
+        assertEquals("$told", 2, told.size)
     }
 }

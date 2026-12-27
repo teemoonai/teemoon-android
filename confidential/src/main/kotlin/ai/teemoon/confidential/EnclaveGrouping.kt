@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.2.1)
-// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.2.1; unverifiedEntry: one attestation-api link per repo asked)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.0)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.0; unverifiedEntry: one attestation-api link per repo asked)
 package ai.teemoon.confidential
 
 /**
@@ -17,9 +17,13 @@ class EnclaveGrouping(
     val actionLogBound: Boolean = true,
     /** Intel's DCAP verdict is still out: a locally checked quote's seal waits in the pending style (trust-pending-state). */
     val hardwarePending: Boolean = false,
+    /** The recipe card's mismatch row, worded by the session's one framing value (backlog #108 round 4). */
+    val recipeRow: RecipeRow = RecipeRow(),
+    /** [modelLayerManifest] is a longer file cut to the requested model ([PlaintextExposure.scoped]). */
+    val modelLayerIsCut: Boolean = false,
 ) {
     val exposure: PlaintextExposure
-        get() = PlaintextExposure.analyze(modelLayerManifest, attestation?.gpuNodeComposeManifest)
+        get() = PlaintextExposure.analyze(modelLayerManifest, attestation?.gpuNodeComposeManifest, modelLayerIsCut)
 
     /**
      * Model enclave first (primary — key bound + plaintext), then gateway. Empty when there's no provenance data yet.
@@ -30,7 +34,7 @@ class EnclaveGrouping(
      * its object and revision, so a loaded index re-groups. The groups are read, never written, by their callers.
      */
     fun groups(): List<EnclaveGroup> =
-        groupsMemo.get(GroupsKey(attestation, imageProvenance, modelLayerManifest, modelLayerVerification, audit, audit.revision.value, actionLogBound, hardwarePending)) { computeGroups() }
+        groupsMemo.get(GroupsKey(attestation, imageProvenance, modelLayerManifest, modelLayerVerification, audit, audit.revision.value, actionLogBound, hardwarePending, recipeRow, modelLayerIsCut)) { computeGroups() }
 
     /**
      * The parses [groups] reads, run ahead: the session runs this off the main thread as a record or a model layer lands
@@ -42,15 +46,16 @@ class EnclaveGrouping(
         val x = exposure
         if (inner != null) {
             ProvenanceParsing.hasInEnclaveEngineBuild(inner); ProvenanceParsing.dockerfileBaseImage(inner); ProvenanceParsing.tagPinnedImageRefs(inner)
-            for (t in x.touchers) MeasuredConfig.forRole(t.role, inner, if (t.role == PlaintextExposure.Role.MODEL_SERVER) modelComposeYamlLink() else null)
+            for (t in x.touchers) MeasuredConfig.forRole(t.role, inner, attestation?.model, if (t.role == PlaintextExposure.Role.MODEL_SERVER) modelComposeYamlLink() else null)
         }
         attestation?.gpuNodeComposeManifest?.let { MeasuredConfig.allowedEnvsCaption(it) }
+        attestation?.run { modelStartScript; gatewayStartScript }
     }
 
     internal class GroupsKey(val att: AttestationRecord?, val prov: ManifestProvenance?, val layer: String?, val layerVerification: ModelLayerVerification?,
-                            val audit: AuditIndex, val revision: Int, val bound: Boolean, val pending: Boolean) {
+                            val audit: AuditIndex, val revision: Int, val bound: Boolean, val pending: Boolean, val recipeRow: RecipeRow = RecipeRow(), val isCut: Boolean = false) {
         override fun equals(other: Any?) = other is GroupsKey && att === other.att && prov === other.prov && layer === other.layer &&
-            layerVerification == other.layerVerification && audit === other.audit && revision == other.revision && bound == other.bound && pending == other.pending
+            layerVerification == other.layerVerification && audit === other.audit && revision == other.revision && bound == other.bound && pending == other.pending && recipeRow == other.recipeRow && isCut == other.isCut
         override fun hashCode() = System.identityHashCode(att)
     }
 
@@ -90,6 +95,10 @@ class EnclaveGrouping(
         if (includeLocalEngine) localEngineEntry()?.let { entries.add(it) }
         entries.addAll(verified.filter(::belongs).map(::registryEntry))
         entries.addAll(thirdParty.filter(::belongs).map(::thirdPartyEntry))
+        // The words above the list and the tags below speak of the Compose file: an image that only the start script names has none of them, whatever its name.
+        val scripted = (verified + thirdParty + failures.map { it.ref }).filter { belongs(it) && (host in it.scriptOnly || (it.hosts.isEmpty() && it.isScriptOnly)) }.map { "sha256:${it.digest}" }.toSet()
+        fun isScripted(e: ImageEntry) = e.digestFull?.let { it in scripted } == true
+        for (e in entries) if (isScripted(e)) e.note = listOfNotNull(StartScriptCopy.NAMED, e.note).joinToString(" ")
         // In-enclave build (`:local`) is `FROM <base>@sha256:…`; drop the standalone
         // base row so its audit stays on the engine row.
         if (includeLocalEngine && entries.any { it.kind == ImageEntry.Kind.LOCAL }) {
@@ -116,18 +125,18 @@ class EnclaveGrouping(
             }
         }
         if (exposure != null) {
-            for (e in entries) e.plaintextRole = exposure.role(e.name)
+            for (e in entries) if (!isScripted(e)) e.plaintextRole = exposure.role(e.name)
             if (exposure.touchers.any { it.role == PlaintextExposure.Role.MODEL_SERVER } &&
                 entries.none { it.plaintextRole == PlaintextExposure.Role.MODEL_SERVER }) {
                 entries.firstOrNull { it.kind == ImageEntry.Kind.LOCAL }?.plaintextRole = PlaintextExposure.Role.MODEL_SERVER
             }
-            for (e in entries) if (e.plaintextRole == null) e.capability = exposure.capability(e.name)
+            for (e in entries) if (e.plaintextRole == null && !isScripted(e)) e.capability = exposure.capability(e.name)
             entries = ArrayList(entries.sortedBy { band(it) })
             modelLayerManifest?.let { inner ->
                 for (e in entries) {
                     val touchRole = e.plaintextRole ?: continue
                     val link = if (touchRole == PlaintextExposure.Role.MODEL_SERVER) modelComposeYamlLink() else null
-                    e.configLines = MeasuredConfig.forRole(touchRole, inner, link)?.lines ?: emptyList()
+                    e.configLines = MeasuredConfig.forRole(touchRole, inner, attestation?.model, link)?.lines ?: emptyList()
                 }
             }
         }
@@ -159,6 +168,7 @@ class EnclaveGrouping(
                 fileSHA = attestation?.modelFileHash,
                 yamlLink = modelComposeYamlLink(),
                 verification = modelLayerVerification,
+                row = recipeRow,
                 // "this exact file" only for a recipe that hashed to it (trust-audit-links-gated, the maintainer 2026-11-06)
                 auditURL = if (modelLayerVerification != ModelLayerVerification.VERIFIED) null
                     else attestation?.modelComposePath?.let { p -> attestation.modelFileHash?.let { audit.manifestAuditURL(p, it) } })
@@ -185,16 +195,20 @@ class EnclaveGrouping(
                 }
             }
         }
+        // a script the manifest runs beside the Compose file: said once under the images, and taken out of what the sentences around them claim
+        val startScript = attestation?.startScriptRow(model = primary)
         return EnclaveGroup(
             id = role, role = role, primary = primary,
-            binding = "the hardware seals a fingerprint (mr_config) of this enclave's compose file into its quote — proof it booted exactly the images below, and the operator can't swap in anything else without changing that fingerprint.",
+            binding = binding(startScript = startScript != null, amd = primary && attestation?.modelLaunchRecomputed == true),
             deployment = if (primary) attestation?.deploymentCaption(signed = actionLogBound) else null,
             mrConfig = mrConfig, quoteVerified = quoteVerified, images = entries,
-            plaintextCaption = exposure?.groupCaption,
+            plaintextCaption = exposure?.let { if (startScript != null && it.touchers.isNotEmpty()) "${it.groupCaption} ${StartScriptCopy.NOT_COVERED}" else it.groupCaption },
+            seesAll = exposure?.isWhole != false,
             measurementCaption = measurementCaption,
             configAuditURL = configAuditURL,
             recipe = recipeCard,
-            egressFindings = egress)
+            egressFindings = egress,
+            startScript = startScript)
     }
 
     fun modelComposeYamlLink(): RunLink? {
@@ -223,13 +237,19 @@ class EnclaveGrouping(
         return ImageEntry(id = "local·$name", name = name, kind = ImageEntry.Kind.LOCAL, digest = null, note = note, links = links, auditURL = auditURL)
     }
 
-    fun guestOSEntry(osHash: String) = ImageEntry(
-        id = "os·${osHash.take(8)}", name = "nearai/private-ml-sdk", kind = ImageEntry.Kind.GUEST_OS,
-        digest = "os_image sha256:${osHash.take(12)}…", digestFull = "sha256:$osHash",
-        note = "the confidential-VM guest image (kernel + rootfs) this enclave boots on — near.ai’s private-ml-sdk build, measured into the quote as os_image_hash.",
-        auditURL = audit.osAuditURL(osHash))
+    fun guestOSEntry(osHash: String): ImageEntry {
+        val measured = attestation?.osImageIsMeasured(osHash) ?: true
+        val source = GuestOSProvenance.source(osHash, measured)
+        return ImageEntry(
+            id = "os·${osHash.take(8)}", name = GuestOSCopy.name(source), kind = ImageEntry.Kind.GUEST_OS,
+            digest = "os_image sha256:${osHash.take(12)}…", digestFull = "sha256:$osHash",
+            note = GuestOSCopy.note(source, recomputed = attestation?.launchRecomputed(osHash) == true), auditURL = audit.osAuditURL(osHash), osMeasured = measured)
+    }
 
     companion object {
+        internal fun binding(startScript: Boolean, amd: Boolean): String =
+            if (startScript) RunningCodeDraftCopy.BINDING_WITH_SCRIPT else if (amd) RunningCodeDraftCopy.BINDING_AMD else RunningCodeDraftCopy.BINDING
+
         /** The last few groupings by their inputs ([groups]): the node audit and the expert sections ask with different flags. */
         private val groupsMemo = TextMemo<GroupsKey, List<EnclaveGroup>>(4)
         /** How many groupings were built (misses): the send-glide tests read it. */
@@ -240,7 +260,7 @@ class EnclaveGrouping(
 
         /** Unverified first, then plaintext touchers, then capability tiers. Stable within a band. */
         fun band(e: ImageEntry): Int {
-            if (e.kind == ImageEntry.Kind.UNVERIFIED) return 0
+            if (e.kind == ImageEntry.Kind.UNVERIFIED || e.kind == ImageEntry.Kind.UNREAD_FILE) return 0
             when (e.plaintextRole) {
                 PlaintextExposure.Role.E2EE_TERMINATOR -> return 1
                 PlaintextExposure.Role.MODEL_SERVER -> return 2
@@ -248,9 +268,10 @@ class EnclaveGrouping(
             }
             return when (e.capability) {
                 PlaintextExposure.Capability.PROCESS_ACCESS -> 3
-                PlaintextExposure.Capability.DEVICE_PRIVILEGE -> 4
-                PlaintextExposure.Capability.LOG_ACCESS -> 5
-                null -> 6
+                PlaintextExposure.Capability.PROOF_ACCESS -> 4
+                PlaintextExposure.Capability.DEVICE_PRIVILEGE -> 5
+                PlaintextExposure.Capability.LOG_ACCESS -> 6
+                null -> 7
             }
         }
 
@@ -263,11 +284,14 @@ class EnclaveGrouping(
             }
             links.add(RunLink("sigstore", "https://search.sigstore.dev/?hash=${r.digest}"))
             return ImageEntry(id = "reg·${r.image}·${r.digest.take(8)}", name = r.image, kind = ImageEntry.Kind.REGISTRY,
-                digest = "sha256:${r.digest.take(12)}…", digestFull = "sha256:${r.digest}", note = null, links = links)
+                digest = "sha256:${r.digest.take(12)}…", digestFull = "sha256:${r.digest}", note = null, links = links, usedOlderKeys = r.usedOlderKeys)
         }
 
         fun unverifiedEntry(f: ProvenanceFailure): ImageEntry {
             val why = f.reason.failureReason ?: "could not be traced to a published near.ai build"
+            // the file itself: nothing to look up, and no digest
+            if (f.isUnreadFile) return ImageEntry(id = "unv·file·${f.ref.hosts.joinToString()}", name = f.ref.image, kind = ImageEntry.Kind.UNREAD_FILE,
+                digest = null, digestFull = null, note = "couldn’t check: $why.", links = emptyList())
             val links = arrayListOf(RunLink("sigstore", "https://search.sigstore.dev/?hash=${f.ref.digest}"))
             // One link per repo the app asked, so the reader can see the same
             // answers it saw.
@@ -275,7 +299,7 @@ class EnclaveGrouping(
                 links.add(i, RunLink("attestation api · $repo", "https://api.github.com/repos/$repo/attestations/sha256:${f.ref.digest}"))
             }
             return ImageEntry(id = "unv·${f.ref.image}·${f.ref.digest.take(8)}", name = f.ref.image, kind = ImageEntry.Kind.UNVERIFIED,
-                digest = "sha256:${f.ref.digest.take(12)}…", digestFull = "sha256:${f.ref.digest}", note = "couldn’t verify: $why.", links = links)
+                digest = "sha256:${f.ref.digest.take(12)}…", digestFull = "sha256:${f.ref.digest}", note = "couldn’t verify: $why.", links = links, usedOlderKeys = f.ref.usedOlderKeys)
         }
 
         fun thirdPartyEntry(r: ImageRef) = ImageEntry(

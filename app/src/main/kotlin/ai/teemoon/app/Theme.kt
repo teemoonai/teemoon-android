@@ -1,4 +1,4 @@
-// design: iOS design notes (not published), design system, teemoon/Settings/Appearance.swift (iOS v1.2.1; PlatformColors) — REBUILD in Compose.
+// design: teemoon-ios docs/DESIGN.md (iOS, not in its public tree), teemoon/Settings/Appearance.swift (iOS v1.3.0; PlatformColors) — REBUILD in Compose.
 //         The iOS semantic palette and type scale expressed as a Material 3 color scheme plus the palette the kit reads
 //         directly. Dark-first: the chat sits on the system background (black / white), grouped screens on the grouped
 //         ground (black / #F2F2F7) with raised cards (#1C1C1E / white). The tint is the user's appearance choice; orange
@@ -62,7 +62,7 @@ fun splashThemeFor(mode: AppAppearanceMode): Int = when (mode) {
 }
 
 /**
- * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.2.1)).
+ * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.3.0)).
  * Change a value here, never at a use site; PaletteContrastTest keeps every text colour at 4.5:1 on its ground. Light values are pm's, approved as final (review entry light-theme-colors, the maintainer 2026-10-28).
  * Dark values are what Android drew before, except the verified green: #5CC78C, iOS's `teeVerified` (shipped there since
  * 08-01), replacing Android's #30D158 (design-system draft, pm 2026-11-29: one value for both apps, iOS's). The green TINT
@@ -431,12 +431,13 @@ fun Typography.withDisplay(display: FontFamily?): Typography {
         headlineLarge = headlineLarge.d(), headlineMedium = headlineMedium.d(), headlineSmall = headlineSmall.d())
 }
 
-fun AppFontDesign.family(width: AppFontWidth = AppFontWidth.STANDARD): FontFamily = when (this) {
+/** [cut]: the chosen width's own face, loaded ([FlexCuts]); null is the standard width. */
+fun AppFontDesign.family(cut: FontFamily? = null): FontFamily = when (this) {
     AppFontDesign.MONOSPACED -> FontFamily.Monospace
     AppFontDesign.SERIF -> FontFamily.Serif
     AppFontDesign.ROUNDED -> FontFamily.SansSerif   // Android's system font has no rounded cut
     // iOS applies `.fontWidth` to the standard design only (the width row is disabled for the others), and so does this
-    AppFontDesign.STANDARD -> width.flexFamily() ?: FontFamily.SansSerif
+    AppFontDesign.STANDARD -> cut ?: FontFamily.SansSerif
 }
 
 /**
@@ -447,22 +448,22 @@ fun AppFontWidth.wdth(): Float? = when (this) {
     AppFontWidth.COMPRESSED -> 62.5f; AppFontWidth.CONDENSED -> 82f; AppFontWidth.EXPANDED -> 125f; AppFontWidth.STANDARD -> null
 }
 
-/** Android ships Roboto Flex in /system/fonts (API 33 on; both the AVD and the Pixel have it). Read in place — no bundled font. */
+/** Android ships Roboto Flex in /system/fonts (API 33 on, so every supported release; both the AVD and the Pixel have it). Read in place — no bundled font. */
 internal val ROBOTO_FLEX = File("/system/fonts/RobotoFlex-Regular.ttf")
 
 /**
- * The standard design at [this] width, or null for STANDARD — and null where the system has no Roboto Flex (API < 33),
+ * The standard design's fonts at [this] width, or null for STANDARD — and null where the system has no Roboto Flex,
  * so the choice reads as the standard width there. The default `sans-serif` (Roboto) has a `wdth` axis too, but only
- * 75–100: it cannot expand.
+ * 75–100: it cannot expand. Reads the disk (the file's presence), so only [FlexCuts] calls it, on its lane.
  */
 @OptIn(ExperimentalTextApi::class)
-fun AppFontWidth.flexFamily(file: File = ROBOTO_FLEX): FontFamily? {
+internal fun AppFontWidth.flexFonts(file: File = ROBOTO_FLEX): List<Font>? {
     val w = wdth() ?: return null
     if (!file.canRead()) return null
-    return FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+    return listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
         Font(file, weight = weight, variationSettings = FontVariation.Settings(
             FontVariation.weight(weight.weight), FontVariation.width(w)))
-    })
+    }
 }
 
 /**
@@ -516,7 +517,7 @@ fun TeemoonTheme(
     val lightStyle = if (dark) null else spec.lightStyle
     // the theme's body font stands in for the standard design at the standard width; a design or width the user picked wins
     val themeBody = spec.type.body.takeIf { fontDesign == AppFontDesign.STANDARD && fontWidth == AppFontWidth.STANDARD }
-    val family = remember(fontDesign, fontWidth, themeBody) { themeBody ?: fontDesign.family(fontWidth) }
+    val family = bodyFamily(fontDesign, fontWidth, themeBody)
     val scale = fontSize.scale()
     val baseType = remember(family, scale, spec.type.display) { teemoonTypography(family, scale).withDisplay(spec.type.display) }
     // light (Lift): the reply reads airier — 17/26 instead of 17/22; secondary text 15/20. Dark keeps its scale.

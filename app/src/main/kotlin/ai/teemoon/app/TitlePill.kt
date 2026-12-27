@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
-//        teemoon/Views/ThemeDecorViews.swift (iOS v1.2.1; ThemeTitle's `sticker` switch: no sticker edge in the pill)
-//        (the maintainer 2026-12-05 "Good", private notes; the pill is pm 2026-12-04, variant C, "Just copy [Claude iOS]")
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.0; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
+//        teemoon/Views/ThemeDecorViews.swift (iOS v1.3.0; ThemeTitle's `sticker` switch: no sticker edge in the pill)
+//        (the maintainer 2026-12-05 "Good", the planning notes line 248; the pill is pm 2026-12-04, variant C, "Just copy [Claude iOS]")
 package ai.teemoon.app
 
 import androidx.compose.runtime.Composable
@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
  *
  * Android's "glass" is the side buttons' own fill ([chromeBackground]: dark's secondary background, light's Lift surface): Compose has no
  * backdrop glass, so the pill is opaque and the transcript never shows through it. Where the screen draws no glass at all, the title bar's
- * [EdgeMode.SOLID] (API 29-30, and the high-contrast stand-in for iOS's Reduce Transparency, where iOS's pill takes the solid ground too) the pill
+ * [EdgeMode.SOLID] (layoutlib, and the high-contrast stand-in for iOS's Reduce Transparency, where iOS's pill takes the solid ground too) the pill
  * is the solid ground.
  */
 internal object TitlePill {

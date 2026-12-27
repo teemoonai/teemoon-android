@@ -1,12 +1,11 @@
 // The settings root and places & keys at the phone's largest font size (200%, Android 14+), after iOS's AX fix for
-// the "places & keys" row broke it at default size on the maintainer's iPhone (pm, 2026-10-31): every label is still drawn and
+// the "places & keys" row broke it at default size on a test phone (2026-10-31): every label is still drawn and
 // no row balloons, at a Pixel 10 Pro's 412 dp width. At default size both are 3917's pixels (SettingsScreensSnapshotTest, PlacesKeysSnapshotTest).
-// The import page's start, file card, progress and done at the same size (pm 2026-11-01).
+// The import page's start, file card, progress and done at the same size (2026-11-01).
 package ai.teemoon.app
 
 import ai.teemoon.providers.EndpointDirectory
 import ai.teemoon.providers.NearAIModelCatalog
-import ai.teemoon.providers.PlacesKeysBadge
 import androidx.compose.material3.Surface
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -26,12 +25,9 @@ abstract class LargestTextLooks(private val light: Boolean, private val lightSca
     @Test fun settingsRoot_largestText() {
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {}) } } }
     }
-    @Test fun placesHub_largestText() {
-        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { PlacesKeysHubScreen(2, PlacesKeysBadge.cloud(keyed = 1, unkeyed = 2), {}, {}, {}) } } }
-    }
 
     /**
-     * text-size-system (pm, 2026-11-06: iOS found its chat-list rows on fixed sizes): the chat list — searching, so a
+     * text-size-system (2026-11-06: iOS found its chat-list rows on fixed sizes): the chat list — searching, so a
      * title match and a snippet are both drawn — and the chat with its composer, at 200%, to show they grow.
      */
     @Test fun chatsList_largestText() {

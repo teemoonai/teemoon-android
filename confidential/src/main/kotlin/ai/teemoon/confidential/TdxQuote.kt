@@ -1,9 +1,9 @@
-// ports: Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift (iOS v1.2.1; QuoteParser, TDXQuote)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.2.1; the on-device verifier)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/IntelRootCA.swift (iOS v1.2.1; the pinned root)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.2.1; 1.1.1 audit A2: the QE report must be Intel's TD
+// ports: Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift (iOS v1.3.0; QuoteParser, TDXQuote)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.3.0; the on-device verifier)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/IntelRootCA.swift (iOS v1.3.0; the pinned root)
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuoteVerifier.swift (iOS v1.3.0; 1.1.1 audit A2: the QE report must be Intel's TD
 //        Quoting Enclave's — MRSIGNER, ISVPRODID, MISCSELECT and attributes pinned from the kit's qe_identity; 21f04a5e + ba82440f)
-//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift + TDXQuoteVerifier.swift (iOS v1.2.1; 1.1.1 audit A2: the QE report
+//        Packages/TDXQuoteVerifier/Sources/TDXQuoteVerifier/TDXQuote.swift + TDXQuoteVerifier.swift (iOS v1.3.0; 1.1.1 audit A2: the QE report
 //        binding — qeReport / qeReportSignature / qeAuthData, attestationKeyIsBoundToChain)
 //
 // Intel TDX Quote v4 binary structure, and the minimal on-device verifier:
@@ -64,6 +64,11 @@ class TdxQuote(val header: Header, val body: TdReportBody, val signature: Signat
         val qeReport: ByteArray? = null,
         val qeReportSignature: ByteArray? = null,
         val qeAuthData: ByteArray? = null,
+        /**
+         * The chain stands where a quote carries its own: certification data of type 5. Of another type (an encrypted id, whose certificate
+         * would have to be looked up at Intel) or found only by scanning: false, and [DcapVerifier] refuses the quote before any request.
+         */
+        val embedsItsChain: Boolean = false,
     )
 }
 
@@ -100,12 +105,12 @@ object QuoteParser {
         val attestKey = data.copyOfRange(sigStart + 64, sigStart + 128)
         // QE Certification Data: uint16 type, uint32 size, data. Type 6 wraps a QE report + signature + auth data + nested cert data (type 5 = PEM chain).
         val remaining = data.copyOfRange(sigStart + 128, sigStart + sigDataSize)
-        var certData = remaining; var pemCerts = emptyList<String>()
+        var certData = remaining; var pemCerts = emptyList<String>(); var embeds = false
         var qeReport: ByteArray? = null; var qeReportSig: ByteArray? = null; var qeAuth: ByteArray? = null
         if (remaining.size >= 6) {
             val outerType = u16(remaining, 0); val outerSize = u32(remaining, 2).toInt(); val start = 6
             if (outerType == 5 && start + outerSize <= remaining.size) {
-                val payload = remaining.copyOfRange(start, start + outerSize); pemCerts = extractPemCertificates(payload); certData = payload
+                val payload = remaining.copyOfRange(start, start + outerSize); pemCerts = extractPemCertificates(payload); certData = payload; embeds = pemCerts.isNotEmpty()
             } else if (outerType == 6 && start + outerSize <= remaining.size) {
                 val inner = remaining.copyOfRange(start, start + outerSize)
                 var p = 384 + 64
@@ -116,14 +121,14 @@ object QuoteParser {
                     }
                     p += 2 + authSize
                     if (p + 6 <= inner.size) {
-                        p += 2; val nestedSize = u32(inner, p).toInt(); p += 4
-                        if (p + nestedSize <= inner.size) { val nested = inner.copyOfRange(p, p + nestedSize); pemCerts = extractPemCertificates(nested); certData = nested }
+                        val nestedType = u16(inner, p); p += 2; val nestedSize = u32(inner, p).toInt(); p += 4
+                        if (p + nestedSize <= inner.size) { val nested = inner.copyOfRange(p, p + nestedSize); pemCerts = extractPemCertificates(nested); certData = nested; embeds = nestedType == 5 && pemCerts.isNotEmpty() }
                     }
                 }
             }
         }
         if (pemCerts.isEmpty()) pemCerts = extractPemCertificates(remaining)   // fallback: scan everything
-        return TdxQuote.SignatureData(ecdsaSig, attestKey, pemCerts, certData, qeReport, qeReportSig, qeAuth)
+        return TdxQuote.SignatureData(ecdsaSig, attestKey, pemCerts, certData, qeReport, qeReportSig, qeAuth, embeds)
     }
 
     /** Scans raw bytes for PEM certificate blocks. */

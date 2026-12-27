@@ -15,7 +15,6 @@ import ai.teemoon.confidential.ProvenanceHttp
 import ai.teemoon.confidential.ProvenanceResponse
 import ai.teemoon.confidential.ProvenanceService
 import ai.teemoon.confidential.RecordDcapVerification
-import ai.teemoon.confidential.VerifyWork
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -66,7 +65,7 @@ object TrustReplaySeeding {
             fetchModelLayerManifest = layer,
             verifyManifests = { delay(STEP_MS); ManifestProvenance.AllVerified(listOf(ImageRef("nearaidev/cloud-api", "a".repeat(64))), emptyList()) },
             verifyDcap = { delay(DCAP_MS); manager },
-            offMainWork = VerifyWork.dispatcher,
+            offMainWork = kotlinx.coroutines.Dispatchers.Default,
         )
         if (active) {
             replaced = ProvenanceService.default
@@ -74,7 +73,7 @@ object TrustReplaySeeding {
                 delay(FILE_MS)
                 val body = f.composeFiles[url.substringAfter("/cvm-compose-files/", "")]
                 ProvenanceResponse(if (body != null) 200 else 404, emptyMap(), body ?: ByteArray(0))
-            }, cache = InMemoryProvenanceCacheStore(), upgradeAttempted = HashSet(), recentMisses = HashMap())
+            }, cache = InMemoryProvenanceCacheStore())
         }
     }
 

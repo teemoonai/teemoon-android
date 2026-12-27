@@ -1,7 +1,7 @@
-// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.1; 7 of 9 — the two card-copy tests need the iOS debug views),
-//        teemoonTests/MarkdownStreamSplitterTests.swift (iOS v1.2.1; both suites, 19), teemoonTests/TranscriptViewportTests.swift (iOS v1.2.1; 16),
-//        teemoonTests/TranscriptApplyPolicyTests.swift (iOS v1.2.1; 8), teemoonTests/FreshStartTests.swift (iOS v1.2.1; 7),
-//        teemoonTests/FollowGlideTests.swift (iOS v1.2.1; 5) + android-only: AppSettings migration and the grounding rule.
+// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.3.0; 7 of 9 — the two card-copy tests need the iOS debug views),
+//        teemoonTests/MarkdownStreamSplitterTests.swift (iOS v1.3.0; both suites, 19), teemoonTests/TranscriptViewportTests.swift (iOS v1.3.0; 16),
+//        teemoonTests/TranscriptApplyPolicyTests.swift (iOS v1.3.0; 8), teemoonTests/FreshStartTests.swift (iOS v1.3.0; 7),
+//        teemoonTests/FollowGlideTests.swift (iOS v1.3.0; 5) + android-only: AppSettings migration and the grounding rule.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -61,7 +61,29 @@ class DebugHeaderRedactionTest {
     @Test fun urlWithoutSecrets_isByteIdentical() {
         val plain = "https://cloud-api.near.ai/v1/chat/completions"; assertEquals(plain, DebugHeaderRedaction.copyURLString(plain))
         val q = "https://api.example.com/search?q=hello&count=10"; assertEquals(q, DebugHeaderRedaction.copyURLString(q))
-        assertEquals("Bearer $liveKey", DebugHeaderRedaction.value("Bearer $liveKey", "Authorization"))   // the display path is verbatim outside the UI-test host
+    }
+
+    /** protects: no key leaves half shown because it has a space in it (the review of 2026-12-24): its first word was taken for a scheme and kept. */
+    @Test fun onlyAKnownSchemeIsKept() {
+        for (scheme in listOf("Bearer", "basic", "Token", "Key", "ApiKey", "api-key", "Bot")) {
+            assertEquals("$scheme sk-or-…1f18", DebugHeaderRedaction.value("$scheme $liveKey", "Authorization")); assertEquals("$scheme ••••…1f18", DebugHeaderRedaction.copyValue("$scheme $liveKey", "Authorization")) }
+        val odd = "hunter2secretword $liveKey"
+        assertEquals("hunter…1f18", DebugHeaderRedaction.value(odd, "x-api-key")); assertEquals("••••…1f18", DebugHeaderRedaction.copyValue(odd, "x-api-key"))
+        assertEquals("•••••••", DebugHeaderRedaction.value("pass 12", "Authorization"))
+    }
+
+    /** protects: "nothing of a key under 16 characters" wherever a key's last characters are shown (the review of 2026-12-24). */
+    @Test fun aShortKeyIsNeverPartlyShown() {
+        assertEquals("•".repeat(8), maskedKey("BSA123456789")); assertEquals("…6789", maskedKey("BSA0123456780006789")); assertEquals("sk-or-…1f18", maskedKey(liveKey))
+    }
+
+    /** protects: "the last-request card shows Authorization, x-api-key and similar shortened" (the maintainer's call, 2026-12-23): the screen showed the whole key. */
+    @Test fun theCardOnTheScreenShowsAKeyShortened() {
+        ai.teemoon.providers.CredentialHeaders.attach(mutableMapOf(), liveKey, "X-Gateway-Pass")
+        assertEquals("Bearer sk-or-…1f18", DebugHeaderRedaction.value("Bearer $liveKey", "Authorization"))
+        for (name in listOf("x-api-key", "X-Api-Key", "api-key", "X-Subscription-Token", "X-Gateway-Pass")) assertEquals(name, "sk-or-…1f18", DebugHeaderRedaction.value(liveKey, name))
+        assertEquals("Bearer ••••••••", DebugHeaderRedaction.value("Bearer sk-9f2c81a12", "Authorization")); assertEquals("•••", DebugHeaderRedaction.value("abc", "x-api-key"))
+        assertEquals("application/json", DebugHeaderRedaction.value("application/json", "Content-Type"))
     }
 }
 
@@ -157,11 +179,11 @@ class TranscriptTest {
 
     // Follow glide
     @Test fun aWrapSizedDeltaStartsAGlide_settleDoesNot() { assertTrue(FollowGlide.shouldStart(23.0, PinMode.THROTTLED)); assertFalse(FollowGlide.shouldStart(23.0, PinMode.IMMEDIATE)); assertFalse(FollowGlide.shouldStart(23.0, PinMode.OFF)); assertFalse(FollowGlide.shouldStart(4.0, PinMode.THROTTLED)) }
-    /** FollowGlideTests.aReserveSizedDeltaIsAJump_aWrapBurstIsNot (iOS v1.2.1). */
+    /** FollowGlideTests.aReserveSizedDeltaIsAJump_aWrapBurstIsNot (iOS v1.3.0). */
     @Test fun aReserveSizedDeltaIsAJump_aWrapBurstIsNot() { assertTrue(FollowGlide.isJump(475.0)); assertFalse(FollowGlide.isJump(46.0)); assertFalse(FollowGlide.isJump(23.0)) }
     @Test fun midGlideNoiseDoesNotRetarget_aBurstDoes() { assertFalse(FollowGlide.shouldRetarget(23.0)); assertTrue(FollowGlide.shouldRetarget(46.0)) }
     /**
-     * FollowGlideTests.theSendJumpStepsAtMost21PointsAFrameAt120Hz (iOS v1.2.1): the send's jump strobed — 0.25 s smoothstep over a
+     * FollowGlideTests.theSendJumpStepsAtMost21PointsAFrameAt120Hz (iOS v1.3.0): the send's jump strobed — 0.25 s smoothstep over a
      * typical ~670 pt send moved up to 67 pt a frame at 60 Hz. The maintainer picked 0.40 s ("A", 2026-11-19).
      */
     @Test fun theSendJumpStepsAtMost21PointsAFrameAt120Hz() {
@@ -198,7 +220,7 @@ class AppSettingsTest {
         s.appFontSize = AppFontSize.XLARGE; assertEquals(AppFontSize.SYSTEM, AppSettings(InMemoryPrefs().also { it.putString(UserDefaultsKey.APP_FONT_SIZE, "large") }).appFontSize)
     }
 
-    /** 1.1.1 audit B18, searchKeyTurnedOff's truth table (iOS v1.2.1): with the chip off, only a stored key makes it "turned off". */
+    /** 1.1.1 audit B18, searchKeyTurnedOff's truth table (iOS v1.3.0): with the chip off, only a stored key makes it "turned off". */
     @Test fun searchKeyTurnedOffWithTheChipOffNeedsAStoredKey() {
         val s = AppSettings(InMemoryPrefs()); s.braveGroundingEnabled = false
         assertTrue(s.searchKeyTurnedOff(hasStoredKey = true))

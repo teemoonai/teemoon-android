@@ -20,7 +20,6 @@ import ai.teemoon.confidential.ModelLayerVerification
 import ai.teemoon.confidential.PlaintextExposure
 import ai.teemoon.confidential.RecordDcapVerification
 import ai.teemoon.confidential.SealedModels
-import ai.teemoon.confidential.VerifyWork
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
 import kotlinx.coroutines.CoroutineScope
@@ -91,7 +90,7 @@ class TrustSnapshotAnalysisTest {
         // no DCAP pass, so (a) never binds and nothing asks GitHub for compose files (ProvenanceService.default is the real one)
         val services = ConfidentialSession.Services(directBase = { "https://node.example" }, fetchRecord = { _, _, _, _, _ -> record }, verifyDcap = null,
             fetchModelLayerManifest = { _, _, _ -> ModelLayerFetch.Verified(layer) }, verifyManifests = { oneImage },
-            verifyNras = null, verifyTls = null, tierDeadlineMs = null, offMainWork = VerifyWork.dispatcher)
+            verifyNras = null, verifyTls = null, tierDeadlineMs = null, offMainWork = kotlinx.coroutines.Dispatchers.Default)
         val sessionScope = CoroutineScope(mainDispatcher + kotlinx.coroutines.SupervisorJob())
         var during: Int
         try {

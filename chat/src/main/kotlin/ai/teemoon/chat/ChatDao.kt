@@ -46,6 +46,14 @@ interface ChatDao {
     @Query("SELECT * FROM threads WHERE id = :id")
     suspend fun thread(id: String): ThreadEntity?
 
+    /** A reply that ended moves its chat up the list ([ThreadActivity.BUMP_SQL]). */
+    @Query(ThreadActivity.BUMP_SQL)
+    suspend fun bumpThreadActivity(id: String, at: Long)
+
+    /** The one-time pass for stores written before 1.2.2 ([ThreadActivity.BACKFILL_SQL]); [ThreadActivity.backfillOnce] runs it. */
+    @Query(ThreadActivity.BACKFILL_SQL)
+    suspend fun backfillThreadActivity()
+
     /**
      * A generated title's write, compare-and-set (iOS ChatViewModel.storeTitle, ChatTitleWrite): it lands only if the row
      * still holds the [oldTitle] and [oldSource] the rule was applied to, so a rename or import between the read and the
@@ -67,10 +75,7 @@ interface ChatDao {
     @Query("DELETE FROM messages")
     suspend fun deleteAllMessages()
 
-    /** Everything from a moment on — a retry regenerates from the user turn, so the old reply goes. */
-    @Query("DELETE FROM messages WHERE threadId = :threadId AND timestamp >= :sinceMs")
-    suspend fun deleteMessagesSince(threadId: String, sinceMs: Long)
-
+    /** Rows by exact id: a retry's old turn, a removed question, replaced replies. Nothing deletes by time (#65 lows2). */
     @Query("DELETE FROM messages WHERE id IN (:ids)")
     suspend fun deleteMessages(ids: List<String>)
 
@@ -85,12 +90,41 @@ interface ChatDao {
     @Query("UPDATE messages SET isE2EE = :sealed WHERE id = :id")
     suspend fun setSealed(id: String, sealed: Boolean)
 
+    /** What a message says of how it was sent ([MessageEntity.sentBeforeConfirmed]): written as it leaves ([gateSave]), and put back when it didn't. */
+    @Query("UPDATE messages SET sentBeforeConfirmed = :mark WHERE id = :id")
+    suspend fun setSentMark(id: String, mark: String?)
+
     /** Think Harder's new reply lands (iOS ReplySupersession .replace): the old one goes, in the same save. */
     @Transaction
     suspend fun supersede(oldIds: List<String>, questionId: String, askedAt: Long, reply: MessageEntity) {
         deleteMessages(oldIds)
         setTimestamp(questionId, askedAt)
         upsertMessage(reply)
+    }
+
+    /**
+     * The gate save (the sealed-mark rule, 2026-12-18): the question marked sealed — timed [at] when it was not sealed yet,
+     * its time never moved when it was — and the send's own reply row, created and sealed, in one transaction. Both say how the message
+     * was sent, the reply's own [MessageEntity.sentBeforeConfirmed] (reply-machine.json persistedFields; on the reply's end alone until 2026-12-25).
+     */
+    @Transaction
+    suspend fun gateSave(questionId: String, at: Long?, reply: MessageEntity) {
+        setSealed(questionId, true)
+        setSentMark(questionId, reply.sentBeforeConfirmed)
+        at?.let { setTimestamp(questionId, it) }
+        upsertMessage(reply)
+    }
+
+    /**
+     * A question's write: a retry's old turn goes (the rows [ids], by exact id; none for a new question) and the question is
+     * saved with its photos' rows, in ONE transaction — an observer of the chat never sees it with the question gone
+     * (send-path review of the not-sent round, item 3), and a kill never leaves it stored without its photos (1.2.2).
+     */
+    @Transaction
+    suspend fun replaceQuestion(ids: List<String>, question: MessageEntity, photos: List<AttachmentEntity>) {
+        if (ids.isNotEmpty()) deleteMessages(ids)
+        upsertMessage(question)
+        if (photos.isNotEmpty()) insertAttachments(photos)
     }
 
     // MARK: chat search (ChatSearchReconciler's two fetches — identity first, then content for the missing rows only)

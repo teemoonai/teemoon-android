@@ -6,7 +6,6 @@ package ai.teemoon.app
 
 import androidx.compose.ui.text.font.FontFamily
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,7 +15,7 @@ class FontWidthTest {
     @Test fun everyNonStandardWidthHasAnAxisValueAndStandardHasNone() {
         listOf(AppFontWidth.COMPRESSED, AppFontWidth.CONDENSED, AppFontWidth.EXPANDED).forEach { assertNotNull(it.name, it.wdth()) }
         assertNull(AppFontWidth.STANDARD.wdth())
-        assertNull(AppFontWidth.STANDARD.flexFamily())
+        assertNull(AppFontWidth.STANDARD.flexFonts())
     }
 
     @Test fun theWidthsRunNarrowToWideInsideRobotoFlexsAxis() {
@@ -26,14 +25,15 @@ class FontWidthTest {
     }
 
     @Test fun withoutRobotoFlexTheWidthReadsAsStandard() {
-        assertNull(AppFontWidth.CONDENSED.flexFamily(File("/nonexistent/RobotoFlex-Regular.ttf")))
-        // the JVM has no /system/fonts: the standard design keeps the sans rather than failing
-        assertEquals(FontFamily.SansSerif, AppFontDesign.STANDARD.family(AppFontWidth.CONDENSED))
+        assertNull(AppFontWidth.CONDENSED.flexFonts(File("/nonexistent/RobotoFlex-Regular.ttf")))
+        // no cut: the standard design keeps the sans rather than failing
+        assertEquals(FontFamily.SansSerif, AppFontDesign.STANDARD.family(cut = null))
     }
 
     @Test fun onlyTheStandardDesignTakesAWidth() {
-        assertEquals(FontFamily.Serif, AppFontDesign.SERIF.family(AppFontWidth.EXPANDED))
-        assertEquals(FontFamily.Monospace, AppFontDesign.MONOSPACED.family(AppFontWidth.COMPRESSED))
-        assertNotEquals(FontFamily.Serif, AppFontDesign.STANDARD.family(AppFontWidth.STANDARD))
+        val cut = FontFamily.Cursive
+        assertEquals(FontFamily.Serif, AppFontDesign.SERIF.family(cut))
+        assertEquals(FontFamily.Monospace, AppFontDesign.MONOSPACED.family(cut))
+        assertEquals(cut, AppFontDesign.STANDARD.family(cut))
     }
 }

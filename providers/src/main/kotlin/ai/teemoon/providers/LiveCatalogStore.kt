@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LiveCatalogStore.swift (iOS v1.2.1)
+// ports: teemoon/Providers/LiveCatalogStore.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.CompletableDeferred
@@ -29,13 +29,20 @@ class LiveCatalogStore(
     var list: suspend (EndpointModelCatalog.Source, String, String, String?) -> EndpointModelCatalog.ProbeResult =
         { source, base, key, header -> ModelCatalog.liveCatalog(source, base, key, header) },
     private val clockMs: () -> Long = { System.currentTimeMillis() },
+    /**
+     * Where this store's files are read and written (1.2.2, DiskLane). The app's lane keeps all of it off the main thread:
+     * the salt, the one-time sweep and the directory scan start at construction, in that order, and a caller that needs
+     * one of them before it has landed waits for it; a recorded list is in memory at once and its file follows, in order,
+     * as does a forgotten list's delete. The default does each on the caller's thread when first asked, as before.
+     */
+    private val disk: DiskLane = DiskLane.Inline,
 ) {
     /**
      * A per-install random salt for keyed scopes, kept beside the lists. The scope was an unsalted hash of the key, which
      * a copied file could be checked against and which outlived the key (the local audit, an INFO since 3910,
      * 2026-10-13). Without a directory (tests, previews) it lives for the process.
      */
-    private val salt: String by lazy {
+    private val saltLoad = disk.start {
         val file = directory?.let { File(it, "scope-salt") }
         file?.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.length >= 32 } ?: run {
             val fresh = java.security.SecureRandom().let { r -> ByteArray(16).also(r::nextBytes) }.joinToString("") { "%02x".format(it) }
@@ -43,9 +50,19 @@ class LiveCatalogStore(
             fresh
         }
     }
+    private val salt: String get() = saltLoad.get()
 
     // Lists saved under the old key-derived scope ("key-…") are swept once, on the first open after the upgrade.
-    init { sweepKeyDerivedScopes() }
+    init { disk.run { sweepKeyDerivedScopes() } }
+
+    /** Every saved list in the directory, read once: behind the sweep on the lane, so a swept file is never read back. */
+    private val scan = disk.start {
+        (directory?.listFiles() ?: emptyArray()).mapNotNull { f ->
+            if (f.extension != "json") return@mapNotNull null
+            val e = decode(runCatching { f.readText() }.getOrNull() ?: return@mapNotNull null) ?: return@mapNotNull null
+            Key(e.endpoint, e.scope) to e
+        }
+    }
 
     private fun sweepKeyDerivedScopes() {
         val files = directory?.listFiles() ?: return
@@ -156,7 +173,7 @@ class LiveCatalogStore(
     /** The saved rows for this server, or [] when it has never answered. */
     fun models(forProvider: Provider, apiKey: String): List<KnownModel> {
         val key = key(forProvider, apiKey) ?: return emptyList()
-        return synchronized(this) { entry(key)?.let { e -> e.models.map { it.toKnownModel(e) } } } ?: emptyList()
+        return asServed(synchronized(this) { entry(key)?.let { e -> e.models.map { it.toKnownModel(e) } } } ?: emptyList(), forProvider)
     }
 
     /** null, never 0: a row prints nothing rather than a number reading as "this server has no models". */
@@ -217,7 +234,10 @@ class LiveCatalogStore(
      * what comes back. A failure keeps the copy; the caller shows it either way.
      * Concurrent callers share one fetch.
      */
-    suspend fun refresh(provider: Provider, apiKey: String, maxAgeMs: Long): List<KnownModel>? {
+    suspend fun refresh(provider: Provider, apiKey: String, maxAgeMs: Long): List<KnownModel>? =
+        fetchedOrSaved(provider, apiKey, maxAgeMs)?.let { asServed(it, provider) }
+
+    private suspend fun fetchedOrSaved(provider: Provider, apiKey: String, maxAgeMs: Long): List<KnownModel>? {
         val key = key(provider, apiKey) ?: return null
         val source = WhereProviderPresentation.liveCatalogSource(provider) ?: return null
         val base = provider.openAIBaseUrl ?: return null
@@ -233,7 +253,9 @@ class LiveCatalogStore(
             // must not hand it a credential it did not ask for.
             val sent = if (listIsPublic(source)) "" else apiKey
             // a list for an endpoint forgotten while it was being listed is neither saved nor shown
-            (list(source, base, sent, provider.authHeaderName) as? EndpointModelCatalog.ProbeResult.Connected)
+            // a custom server on the Messages wire lists as its sends ask: x-api-key and anthropic-version, never Bearer
+            val asked = if (source == EndpointModelCatalog.Source.GENERIC && provider.wireFormat == Provider.WireFormat.ANTHROPIC_MESSAGES) EndpointModelCatalog.Source.ANTHROPIC else source
+            (list(asked, base, sent, provider.authHeaderName) as? EndpointModelCatalog.ProbeResult.Connected)
                 ?.models?.takeIf { it.isNotEmpty() }
                 ?.takeIf { recordIf(it, provider, apiKey, startedAt) }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -280,7 +302,7 @@ class LiveCatalogStore(
             loadAll()
             for (k in entries.keys.filter { it.endpoint == target }.toList()) {
                 entries.remove(k)
-                fileFor(k)?.delete()
+                fileFor(k)?.let { f -> disk.run { f.delete() } }
             }
         }
         _revision.value += 1
@@ -310,7 +332,7 @@ class LiveCatalogStore(
     /** [models] by the key's scope (ProviderCredentials.KeyFacts): drawing finds a list without opening the key. */
     fun models(forProvider: Provider, scope: KeyScope): List<KnownModel> {
         val key = key(forProvider, scope) ?: return emptyList()
-        return synchronized(this) { entry(key)?.let { e -> e.models.map { it.toKnownModel(e) } } } ?: emptyList()
+        return asServed(synchronized(this) { entry(key)?.let { e -> e.models.map { it.toKnownModel(e) } } } ?: emptyList(), forProvider)
     }
 
     /** [count] by the key's scope. */
@@ -329,7 +351,9 @@ class LiveCatalogStore(
     }
 
     private fun entry(key: Key): Entry? {
-        if (loaded.add(key)) read(key)?.let { entries[key] = it }
+        // On the app's lane the whole directory is already read (or being read: loadAll waits), and what this store wrote
+        // since is in [entries]: a key with no entry has no file, so no caller opens one from composition.
+        if (disk.background) loadAll() else if (loaded.add(key)) read(key)?.let { entries[key] = it }
         return entries[key]
     }
 
@@ -342,13 +366,8 @@ class LiveCatalogStore(
     private fun loadAll() {
         if (scanned) return
         scanned = true
-        val files = directory?.listFiles() ?: return
-        for (f in files) {
-            if (f.extension != "json") continue
-            val e = decode(runCatching { f.readText() }.getOrNull() ?: continue) ?: continue
-            val key = Key(e.endpoint, e.scope)
-            if (loaded.add(key)) entries[key] = e
-        }
+        // what this store recorded or read before the scan landed is newer than the file: `loaded` keeps it
+        for ((key, e) in scan.get()) if (loaded.add(key)) entries[key] = e
     }
 
     private fun decode(text: String): Entry? {
@@ -366,12 +385,15 @@ class LiveCatalogStore(
         // Atomic, as iOS writes `.atomic`: a torn file decodes as nothing, and
         // the server's list would silently vanish until the next fetch. The
         // directory is `noBackupFilesDir` in the app — iOS excludes it from backup.
-        runCatching {
-            dir.mkdirs()
-            val tmp = File(dir, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(Entry.serializer(), entry))
-            if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
-        }.onFailure { System.err.println("[catalog] could not save ${key.endpoint}: $it") }
+        // the entry is already in [entries]; its file follows on the lane, behind any write or delete asked for before it
+        disk.run {
+            runCatching {
+                dir.mkdirs()
+                val tmp = File(dir, file.name + ".tmp")
+                tmp.writeText(json.encodeToString(Entry.serializer(), entry))
+                if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+            }.onFailure { DiskLane.log("[catalog] could not save ${key.endpoint}: $it") }
+        }
     }
 
     /** One account's list replaces another's; two keys' entitlements must not stack up as one catalogue. */
@@ -379,7 +401,7 @@ class LiveCatalogStore(
         loadAll()
         for (other in entries.keys.filter { it.endpoint == key.endpoint && it.scope != key.scope }.toList()) {
             entries.remove(other)
-            fileFor(other)?.delete()
+            fileFor(other)?.let { f -> disk.run { f.delete() } }
         }
     }
 
@@ -444,8 +466,16 @@ class LiveCatalogStore(
             EndpointModelCatalog.Source.NVIDIA -> true
             EndpointModelCatalog.Source.XAI,
             EndpointModelCatalog.Source.FIREWORKS,
+            EndpointModelCatalog.Source.ANTHROPIC,
             EndpointModelCatalog.Source.GENERIC -> false
         }
+
+        /**
+         * The Messages wire seals nothing, so a near.ai row's tier note ("end-to-end encrypted") is not true over it: those rows say
+         * nothing. Every read of a saved list passes through here (iOS LiveCatalogStore.asServed, iOS port pending (1.2.2)).
+         */
+        fun asServed(models: List<KnownModel>, provider: Provider): List<KnownModel> =
+            if (provider.wireFormat != Provider.WireFormat.ANTHROPIC_MESSAGES) models else models.map { it.copy(confidentialityNote = null) }
 
         /**
          * A KEY NEVER LANDS ON DISK — not in a filename, not in a file's contents, and not as a hash that can be

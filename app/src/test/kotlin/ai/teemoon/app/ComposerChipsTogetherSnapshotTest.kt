@@ -1,4 +1,4 @@
-// Backlog #47 (the maintainer 2026-12-12): the composer's bottom row with a short model name ("grok 4.7") and a long one
+//  (the maintainer 2026-12-12): the composer's bottom row with a short model name ("grok 4.7") and a long one
 // ("glm-5.3-flash"), dark and light, at 412 dp — "+", the where chip and "web" sit left at the row's gap whatever the
 // label's length, send at the right edge. ComposerChipsTogetherTest measures it; these are the stills (proof/47/).
 package ai.teemoon.app

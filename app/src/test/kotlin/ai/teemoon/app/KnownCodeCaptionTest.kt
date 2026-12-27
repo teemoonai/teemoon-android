@@ -1,5 +1,5 @@
-// Audit LOW (iOS audit, relayed by release 2026-12-09): the expert "known code" caption ("… pinned, published build —
-// its operator can't swap in a version that logs your chats.") is a claim. It shows ONLY when image provenance is done
+// Audit LOW (iOS audit, relayed by release 2026-12-09): the expert "known code" caption ("the code this enclave reports is …'s
+// pinned, published build.") is a claim. It shows ONLY when image provenance is done
 // AND the review doesn't warn (TrustVerdict.reviewWarns: LEAKS or COMPROMISABLE). Otherwise the heading shows alone.
 // No iOS fix sha on release/1.1.2 at the time of writing (TrustLadderView+Sections.swift draws the caption unconditionally).
 package ai.teemoon.app
@@ -51,7 +51,7 @@ class KnownCodeCaptionTest {
             val caption = ExpertSections.make(s, sum, "glm", "near.ai").knownCodeIntro
             val shows = pName == "done" && rName == "ok"
             assertEquals("provenance $pName × review $rName: caption=$caption", shows, !caption.isNullOrEmpty())
-            if (shows) assertEquals("running glm's pinned, published build — its operator can't swap in a version that logs your chats.", caption)
+            if (shows) assertEquals("this enclave reports glm's pinned, published build.", caption)
         }
     }
 }

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceChatFilterVectors.swift (iOS v1.2.1; iOS on release/1.1.2; kit chatfilter 0.2.0: filter and expected `link`,
+// ports: teemoonTests/ConformanceChatFilterVectors.swift (iOS v1.3.0; iOS on release/1.1.2; kit chatfilter 0.2.0: filter and expected `link`,
 // expected `emptyResult`, case 2 renamed exposed-not-nearai-user, cases 6-8, and the exposureShown table)
 //
 // conformance/vendor/chatfilter.json, byte for byte iOS's (sha256 ab666a0d…fa02f on both sides). Until 0.2.0 this repo held no copy:
@@ -46,7 +46,7 @@ class ChatFilterKitTest {
 
     @Test fun theKitIsChatfilter020IOSsBytes() {
         val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        assertEquals("chatfilter.json sha256 (iOS)", "ab666a0da187379f64fdc5295479073522aad3c95da80a87da731591e8cfa02f", sha)
+        assertEquals("chatfilter.json sha256 (iOS)", "443797a187e63b9c1f377dfc94d9fcb50a8285858249a2f6ab0421d9411fae53", sha)
         assertEquals("chatfilter", doc.getValue("fixtureClass").jsonPrimitive.content)
         assertEquals("0.2.0", doc.getValue("kitVersion").jsonPrimitive.content)
         assertEquals(8, cases.size)
@@ -101,7 +101,7 @@ class ChatFilterKitTest {
         }
     }
 
-    /** The exposure filter's offer, per the kit's exposureShown table (the maintainer, pm 2026-12-06 12:30). */
+    /** The exposure filter's offer, per the kit's exposureShown table (the maintainer, 2026-12-06 12:30). */
     @Test fun theExposureFilterIsOfferedAsTheKitSays() {
         val f = TrustUi112Fixtures
         val named = ExposureFilter.state(ExposureFilter.incidents(f.audit()), emptyMap(), nearaiUser = true, nowMs = f.NOW.toEpochMilli()).qualifier!!

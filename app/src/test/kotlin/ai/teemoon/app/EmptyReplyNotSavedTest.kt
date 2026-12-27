@@ -1,4 +1,4 @@
-// A3 (pm sweep 2026-11-06): an empty reply was saved. GenerationEngine always reports its final text, and nothing
+// A3 (review sweep 2026-11-06): an empty reply was saved. GenerationEngine always reports its final text, and nothing
 // checked it was blank, so the store kept a blank assistant row: settle() hid it on screen, it came back on reopen,
 // and it went out on the wire with the next turn.
 package ai.teemoon.app

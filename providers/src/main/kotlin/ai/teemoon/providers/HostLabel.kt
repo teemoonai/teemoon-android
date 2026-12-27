@@ -1,11 +1,11 @@
-// ports: teemoon/Providers/HostLabel.swift (iOS v1.2.1)
+// ports: teemoon/Providers/HostLabel.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 /**
  * How a hostname becomes a place name. Lives with Provider so persistence and
  * the Where rows can name a machine without importing Presentation.
  *
- * A tailnet FQDN is mostly suffix: ringzero.tailnet-name.ts.net → "ringzero".
+ * A tailnet FQDN is mostly suffix: box.tailnet-name.ts.net → "box".
  * An IPv4 literal has no name to take, so it stays whole.
  */
 object HostLabel {

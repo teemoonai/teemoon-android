@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- teemoon play (#65): the ribbon's word alone, for the themed (monochrome) icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M41,72 L41,81.5 M41,75 a3,3 0 1,1 6,0 a3,3 0 1,1 -6,0 M50,69 L50,78 M52.5,75 a3,3 0 1,1 6,0 a3,3 0 1,1 -6,0 M58.5,72 L58.5,78 M61,72 L64,78 M67,72 L62.5,81.5" />
+</vector>

@@ -14,6 +14,8 @@ class ListChatDao : ChatDao {
     override suspend fun updateContent(id: String, content: String) { messages.replaceAll { if (it.id == id) it.copy(content = content) else it } }
     override suspend fun setTitle(id: String, title: String) { threads.replaceAll { if (it.id == id) it.copy(title = title) else it } }
     override suspend fun thread(id: String) = threads.firstOrNull { it.id == id }
+    override suspend fun bumpThreadActivity(id: String, at: Long) { threads.replaceAll { if (it.id == id) it.copy(timestamp = maxOf(it.timestamp, at)) else it } }
+    override suspend fun backfillThreadActivity() { threads.replaceAll { t -> messages.filter { it.threadId == t.id }.maxOfOrNull { it.timestamp }?.let { t.copy(timestamp = it) } ?: t } }
     override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int {
         var n = 0; threads.replaceAll { if (it.id == id && it.title == oldTitle && it.titleSource == oldSource) { n++; it.copy(title = title, titleSource = source) } else it }; return n }
     override suspend fun rename(id: String, title: String?): Int { var n = 0; threads.replaceAll { if (it.id == id) { n++; it.copy(title = title, titleSource = "manual") } else it }; return n }
@@ -23,11 +25,11 @@ class ListChatDao : ChatDao {
     private fun cascade() { attachments.removeAll { a -> messages.none { it.id == a.messageId } } }
     override suspend fun deleteAllThreads() { threads.clear() }
     override suspend fun deleteAllMessages() { messages.clear(); cascade() }
-    override suspend fun deleteMessagesSince(threadId: String, sinceMs: Long) { messages.removeAll { it.threadId == threadId && it.timestamp >= sinceMs }; cascade() }
     override suspend fun deleteMessages(ids: List<String>) { messages.removeAll { it.id in ids }; cascade() }
     override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int { var n = 0; messages.replaceAll { if (it.sentBeforeConfirmed == from) { n++; it.copy(sentBeforeConfirmed = to) } else it }; return n }
     override suspend fun setTimestamp(id: String, timestamp: Long) { messages.replaceAll { if (it.id == id) it.copy(timestamp = timestamp) else it } }
     override suspend fun setSealed(id: String, sealed: Boolean) { messages.replaceAll { if (it.id == id) it.copy(isE2EE = sealed) else it } }
+    override suspend fun setSentMark(id: String, mark: String?) { messages.replaceAll { if (it.id == id) it.copy(sentBeforeConfirmed = mark) else it } }
     override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
     override fun observeFirstUserTexts() = flowOf(emptyList<ThreadFirstUser>())
     override suspend fun threadIdsWithContent(needle: String) = messages.filter { needle in it.content }.map { it.threadId }.distinct()

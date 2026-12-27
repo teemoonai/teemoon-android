@@ -1,6 +1,6 @@
-// pm 2026-12-05 (the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing"): one size
+// 2026-12-05 (the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing"): one size
 // everywhere. The character draws its chat size on the empty chat too, so the first send no longer changes it (it eased
-// 118/96 → 76/62 from 2026-12-03 to 12-05), and the keyboard never did (pm 2026-12-03). With the keyboard up (340dp, as a
+// 118/96 → 76/62 from 2026-12-03 to 12-05), and the keyboard never did (2026-12-03). With the keyboard up (340dp, as a
 // send is made), font 1.0 and 2.0, every shown theme: frame by frame from the send, the drawn size is the empty chat's,
 // which is the chat's; and the newest turn is never under the drawing.
 package ai.teemoon.app.motion

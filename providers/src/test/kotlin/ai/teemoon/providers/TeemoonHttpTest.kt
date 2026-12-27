@@ -44,7 +44,7 @@ class TeemoonHttpTest {
         val client = TeemoonHttp.builder().build()
         assertTrue(client.interceptors.contains(TeemoonHttp.cleartextGate))
         assertTrue("every hop, not just the first", client.networkInterceptors.contains(TeemoonHttp.cleartextGate))
-        assertTrue("a key header stays with its host", client.networkInterceptors.contains(TeemoonHttp.keyHeadersStayHome))
+        assertTrue("a keyed request stays with its server", client.networkInterceptors.contains(TeemoonHttp.keyStaysOnOrigin))
         assertEquals(false, client.followSslRedirects)
     }
 
@@ -90,28 +90,8 @@ class TeemoonHttpTest {
     }
 
     /**
-     * A KEY HEADER DOES NOT FOLLOW A REDIRECT TO ANOTHER HOST. OkHttp drops only Authorization when a hop changes host;
-     * a key sent as X-Api-Key, X-Subscription-Token or a provider's own header rode the redirect (the local audit's
-     * residual, 2026-10-13). Both hosts here are this machine, by two names, so the hop is allowed and only the header
-     * is in question.
-     */
-    @Test fun aKeyHeaderIsDroppedWhenARedirectChangesHost() {
-        CredentialHeaders.register("X-Gateway-Pass")
-        val second = OneShot(); val first = OneShot(redirectTo = { port -> "http://localhost:$port/v1/models" })
-        val t2 = second.serve(); val t1 = first.serve(second.socket.localPort)
-        TeemoonHttp.client().newCall(Request.Builder().url("http://127.0.0.1:${first.socket.localPort}/v1/models")
-            .header("X-Api-Key", "secret-one").header("X-Gateway-Pass", "secret-two").header("Accept", "application/json").build()).execute().close()
-        t1.join(5_000); t2.join(5_000); first.socket.close(); second.socket.close()
-        assertTrue("the first host got the key", first.head.contains("secret-one"))
-        assertTrue("the redirect was not followed: ${second.head}", second.head.startsWith("GET /v1/models"))
-        assertTrue("x-api-key rode the redirect: ${second.head}", !second.head.contains("secret-one"))
-        assertTrue("a provider's own key header rode the redirect: ${second.head}", !second.head.contains("secret-two"))
-        assertTrue("an ordinary header was dropped too", second.head.lowercase().contains("accept: application/json"))
-    }
-
-    /**
      * EVERY KEY-SENDING REQUEST REGISTERS ITS HEADER. Only the chat transport did, so a /models fetch, a probe or an
-     * OpenRouter list sent a provider's own header unregistered until a chat turn had run — and the redirect filter and
+     * OpenRouter list sent a provider's own header unregistered until a chat turn had run — and the redirect rule and
      * the copy mask both read the registry (the local audit of c0ed24c, 2026-10-13).
      */
     @Test fun aModelListFetchRegistersItsKeyHeader() = kotlinx.coroutines.test.runTest {
@@ -122,15 +102,38 @@ class TeemoonHttpTest {
         assertTrue("the list fetch sent a key under a name nothing registered", CredentialHeaders.isCredential("x-list-pass"))
     }
 
-    /** Same host, another port, is another server: the key header stays behind (the filter compared hosts only). */
-    @Test fun aKeyHeaderIsDroppedWhenARedirectChangesPort() {
-        val second = OneShot(); val first = OneShot(redirectTo = { port -> "http://127.0.0.1:$port/v1/models" })
-        val t2 = second.serve(); val t1 = first.serve(second.socket.localPort)
-        TeemoonHttp.client().newCall(Request.Builder().url("http://127.0.0.1:${first.socket.localPort}/v1/models")
-            .header("X-Api-Key", "secret-port").build()).execute().close()
-        t1.join(5_000); t2.join(5_000); first.socket.close(); second.socket.close()
-        assertTrue("the redirect was not followed: ${second.head}", second.head.startsWith("GET /v1/models"))
-        assertTrue("x-api-key followed the redirect to another port: ${second.head}", !second.head.contains("secret-port"))
+    /** One-shot servers that answer [code] with a Location to [target]'s port, by another name for this machine. */
+    private fun redirectsOnce(code: Int, sendVia: (url: String) -> Unit): OneShot {
+        val second = OneShot()
+        val first = OneShot(redirectTo = { port -> "http://localhost:$port/v1/models" })
+        val t2 = second.serve()
+        val t1 = thread { runCatching { first.socket.accept().use { c ->
+            val rd = c.getInputStream().bufferedReader(); val lines = mutableListOf<String>()
+            while (true) { val l = rd.readLine() ?: break; if (l.isEmpty()) break; lines += l }
+            first.head = lines.joinToString("\n")
+            c.getOutputStream().write(("HTTP/1.1 $code Moved\r\nLocation: http://localhost:${second.socket.localPort}/v1/models\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\n\r\n").toByteArray()); c.getOutputStream().flush() } } }
+        runCatching { sendVia("http://127.0.0.1:${first.socket.localPort}/v1/models") }
+        t1.join(5_000); first.socket.close(); t2.join(2_000); second.socket.close()
+        assertTrue("the first host got the key: ${first.head}", first.head.contains("sk-redirect"))
+        return second
+    }
+
+    /**
+     * A REQUEST CARRYING x-api-key IS NEVER SENT AGAIN TO ANOTHER HOST (1.2.2 security review). OkHttp drops
+     * Authorization on a cross-host hop but not x-api-key; stripping it still re-sent the request, a 307's body (the whole
+     * conversation) included, to wherever the Location named. So a keyed request does not follow a redirect off its host at
+     * all: the chat (Messages wire), the model list and the save check alike, 302 and 307.
+     */
+    @Test fun aRequestCarryingXApiKeyIsNeverRedirectedToAnotherHost() {
+        for (code in listOf(302, 307)) {
+            val direct = redirectsOnce(code) { url -> TeemoonHttp.client().newCall(Request.Builder().url(url).header("x-api-key", "sk-redirect").build()).execute().close() }
+            assertEquals("$code: a second request reached the other host: ${direct.head}", "", direct.head)
+            val list = redirectsOnce(code) { url -> kotlinx.coroutines.runBlocking { EndpointModelCatalog.liveFetch(url, mapOf("x-api-key" to "sk-redirect", "anthropic-version" to AnthropicAdapter.VERSION), 5_000) } }
+            assertEquals("$code: the model list followed: ${list.head}", "", list.head)
+            val check = redirectsOnce(code) { url -> kotlinx.coroutines.runBlocking { liveStatusFetch(url, AnthropicAdapter.headers("sk-redirect")) } }
+            assertEquals("$code: the save check followed: ${check.head}", "", check.head)
+        }
     }
 
     /** iOS's point on Android: two clients built here share one pool, so a second send reuses the first's connection. */

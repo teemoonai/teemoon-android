@@ -1,4 +1,4 @@
-// 1.2.0 chat titles (Android leads; the maintainer's pick via pm, 2026-11-30): the rename sheet over the chats list and over the chat, the row menu, the
+// 1.2.0 chat titles (Android leads; the maintainer's pick via 2026-11-30): the rename sheet over the chats list and over the chat, the row menu, the
 // title menu and the settings row, in dark, light (Lift) and at the largest text. A popup window and the keyboard do not draw in Paparazzi, so a
 // menu is its card drawn where the popup opens, and the sheet is drawn at its detent (35% down; the keyboard would take the lower ~40%, under
 // the field). The behaviour under them is RenameStateTest, ChatTitleRequestTest and ChatListTitleSearchTest.

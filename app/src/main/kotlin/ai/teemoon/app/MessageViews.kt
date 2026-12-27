@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MessageView.swift (iOS v1.2.1) — the assistant row (the thinking disclosure, the answer, the
+// ports: teemoon/Views/Chat/MessageView.swift (iOS v1.3.0) — the assistant row (the thinking disclosure, the answer, the
 //        sources rule, copy), the user bubble's geometry and retry, TimeInterval.formatted, DisclosureState
 package ai.teemoon.app
 
@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -60,6 +64,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -117,9 +130,13 @@ fun AssistantMessageView(
     /** The trailing chip, drawn under text already on screen while [showTrailing] (TrailingActivityChip.visible). */
     trailing: (@Composable () -> Unit)? = null,
     showTrailing: Boolean = false,
+    /** The trailing chip would say "thinking…": the words, on the same clock, of the open reasoning's own line (said twice, filmed 2026-12-26). */
+    trailingSaysThinking: Boolean = false,
     /** The long-press menu's "copy" (iOS MessageView's context menu); null: no menu (a streaming reply). */
     onCopy: ((String) -> Unit)? = null,
     /** "think harder", only on the newest finished reply (ConversationView.thinkHarderAction); null elsewhere. */
+    /** The long-press menu opened or closed (it covers the chat). */
+    onMenu: (Boolean) -> Unit = {},
     onThinkHarder: (() -> Unit)? = null,
     /**
      * Whether the provider can be asked for more (ReasoningControl, iOS), asked when the menu OPENS: what it
@@ -163,10 +180,44 @@ fun AssistantMessageView(
     val shownAnswer = if (revealing) answer.take(revealed.length) else answer
     val fade = revealed.fadeFrom?.let { from -> revealed.fadeStartedAtMs?.let { RevealFade((shownAnswer.orEmpty().trimEnd().length - from).coerceAtLeast(0), it) } }
     var collapsed by remember(messageId) { mutableStateOf(!(DisclosureState.isExpanded(messageId) || isLLMRunning)) }
+    // where the open block's body ends (root px) and how much the fold takes (the body and the gap above it): read by the
+    // fold below, written by layout without a state write (a scroll re-lays the row every frame)
+    val thinkGeometry = remember(messageId) { FloatArray(2) }
+    val thinkFold = LocalThinkFold.current
+    val bodyGap = with(LocalDensity.current) { 12.dp.roundToPx() }
     // iOS's persisted MessageView APPEARS after the hand-off, collapsed unless the reader opened it; this composable
     // lives across the hand-off, so the open-while-thinking state has to fold when the turn ends (2026-09-09).
-    LaunchedEffect(isLLMRunning) { if (!isLLMRunning && !DisclosureState.isExpanded(messageId)) collapsed = true }
-    fun toggle() { collapsed = !collapsed; DisclosureState.setExpanded(messageId, !collapsed) }
+    // The transcript hears of the fold first (#113, ThinkFoldAnchor): a block wholly above the reader folds without moving
+    // the answer they are reading.
+    LaunchedEffect(isLLMRunning) {
+        if (!isLLMRunning && !DisclosureState.isExpanded(messageId)) {
+            if (!collapsed && thinkGeometry[1] > 0f) thinkFold?.folding(messageId, thinkGeometry[0], thinkGeometry[1].toInt() + bodyGap)
+            collapsed = true
+        }
+    }
+    val disclosureTap = LocalDisclosureTap.current
+    // The reader's own tap unfolds the block (Motion.disclosure) where the transcript holds still for it; the fold at the turn's
+    // end stays a cut, in one measure pass (ThinkFoldAnchor). [folding]: closing, and still drawn.
+    var unfold by remember(messageId) { mutableFloatStateOf(1f) }
+    var moving by remember(messageId) { mutableStateOf(false) }
+    var folding by remember(messageId) { mutableStateOf(false) }
+    val unfoldSpec = Motion.disclosure<Float>()
+    val unfoldScope = rememberCoroutineScope()
+    val unfolded = remember(messageId) { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val section = remember(messageId) { OpeningSection() }
+    fun toggle() {
+        val held = disclosureTap?.toggled(messageId, if (collapsed || thinkGeometry[1] == 0f) 0 else thinkGeometry[1].toInt() + bodyGap, section, collapsed) == true
+        val opens = collapsed
+        collapsed = !opens; DisclosureState.setExpanded(messageId, opens)
+        moving = held; folding = held && !opens
+        unfolded[0]?.cancel()
+        unfolded[0] = unfoldScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (!held) { unfold = 1f; return@launch }
+            if (opens && unfold == 1f) unfold = 0f
+            unfoldCalmly(unfold, if (opens) 1f else 0f, unfoldSpec) { unfold = it }
+            folding = false; moving = false; unfold = 1f
+        }
+    }
 
     // THE LONG PRESS IS A MENU, as on iOS (the maintainer, 2026-10-19, for Think Harder): "think harder" on the newest finished
     // reply and "copy". A DOUBLE TAP selects the word under the finger, with Android's handles and copy toolbar (iOS
@@ -174,6 +225,7 @@ fun AssistantMessageView(
     // (docs/ANDROID_NATIVE.md). A gesture, not clickable(): clickable merges the reply into one semantics node; the
     // actions ride as custom accessibility actions instead.
     var menu by remember(messageId) { mutableStateOf(false) }
+    ReportMenu(menu, onMenu)
     var offered by remember(messageId) { mutableStateOf(false) }
     val menuOn = onCopy != null && !streaming
     val gestures = if (!menuOn) Modifier else Modifier
@@ -186,12 +238,13 @@ fun AssistantMessageView(
         }
     Box {
     Column(Modifier.fillMaxWidth().then(gestures), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (thinking != null) Column(Modifier.clickable(onClick = ::toggle), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (thinking != null) Column(Modifier.clickable(onClick = ::toggle)) {
+            Row(Modifier.onGloballyPositioned { section.header = it }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chevron(down = !collapsed, TeemoonColors.secondaryLabel)
                 EllipsisText(thinkingHeader(isThinking, thinkingElapsedMs, generatingTimeMs), style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic), color = TeemoonColors.secondaryLabel)
             }
-            if (!collapsed && thinking.isNotBlank()) Row(Modifier.padding(start = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if ((!collapsed || folding) && thinking.isNotBlank()) Row(Modifier.onGloballyPositioned { section.part = it }.then(if (moving) Modifier.unfolding { unfold } else Modifier).onGloballyPositioned { section.full = it }.padding(start = 5.dp, top = 12.dp).onGloballyPositioned { c ->
+                thinkGeometry[0] = c.positionInRoot().y + c.size.height; thinkGeometry[1] = c.size.height.toFloat() }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 1.dp).clip(CircleShape).background(TeemoonColors.fill))
                 CompositionLocalProvider(LocalContentColor provides TeemoonColors.secondaryLabel) { MarkdownBody(thinking, streaming = streaming) }
             }
@@ -206,9 +259,9 @@ fun AssistantMessageView(
             // iOS: `.padding(.bottom, hasSources ? 12 : 0)` under a Text whose box ends at its last line. Compose's text box
             // carries the line-height slack (bodyLarge 24/16: 4dp under the descender) and the renderer its block
             // padding, so the same 12 measured 39dp to the chip against iOS's 28 (Pixel, 2026-09-17): 2 here lands at 28.
-            else if (ReplyPlaceholder.bodyShown(streaming, thinking, shownAnswer)) ReplySelection(longPressSelects = !menuOn) { Box(Modifier.padding(bottom = if (hasSources) 2.dp else 0.dp)) { MarkdownBody(shownAnswer, streaming = streaming, fade = fade) } }
+            else if (ReplyPlaceholder.bodyShown(streaming, thinking, shownAnswer)) ReplySelection(longPressSelects = !menuOn) { Box(Modifier.padding(bottom = if (hasSources) 2.dp else 0.dp).testTag("chat.turn.answer")) { MarkdownBody(shownAnswer, streaming = streaming, fade = fade) } }
         } else if (placeholderShown) placeholder?.invoke()
-        if (streaming && showTrailing && trailing != null && !placeholderShown) Box(Modifier.padding(top = 8.dp)) { trailing() }
+        if (streaming && showTrailing && trailing != null && !placeholderShown && !(isThinking && trailingSaysThinking)) Box(Modifier.padding(top = 8.dp)) { trailing() }
         // the sources chip arrives as the reply finishes: it fades and grows in, not a cut (motion-pass item 8)
         AppearFade(sources.takeIf { hasSources && !streaming }, "chat.sourcesFade", scaleFrom = 0.92f) { SourcesChip(it) }
     }
@@ -216,6 +269,69 @@ fun AssistantMessageView(
         onCopy = { onCopy(answer ?: content) })
     }
 }
+
+/**
+ * The transcript's ear for a reasoning block folding at the turn's end (#113, ThinkFoldAnchor): the reply's id, where the
+ * block's body ends (root px) and the height the fold takes away. Null outside a transcript (snapshots, the share card).
+ */
+fun interface ThinkFold { fun folding(messageId: String, blockBottomInRoot: Float, lostPx: Int) }
+val LocalThinkFold = androidx.compose.runtime.staticCompositionLocalOf<ThinkFold?> { null }
+
+/** Its content whole, [part] of its height shown from the top as it fades in. */
+internal fun Modifier.unfolding(part: () -> Float): Modifier = graphicsLayer { alpha = part(); clip = true }.layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    layout(p.width, (p.height * part()).roundToInt()) { p.place(0, 0) }
+}
+
+/**
+ * A section's unfolding on the frames it gets, not on the time that passes: a frame that comes late counts as [LATE_FRAME_NANOS]. Laying out a
+ * long request body can hold a frame for 0.2 s, longer than the whole motion, which then went by in one step (727 px, filmed 2026-12-26).
+ */
+internal suspend fun unfoldCalmly(from: Float, to: Float, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>, set: (Float) -> Unit) {
+    val motion = androidx.compose.animation.core.TargetBasedAnimation(spec, Float.VectorConverter, from, to)
+    val scale = kotlin.coroutines.coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor ?: 1f
+    if (scale > 0f && motion.durationNanos > 0) {
+        var last = withFrameNanos { it }; var played = 0L
+        // set in the frame's own callback, as an Animatable's: laid out in that frame, and the transcript's scroll goes with it
+        while (played < motion.durationNanos) withFrameNanos { now ->
+            played += ((now - last).coerceAtMost(LATE_FRAME_NANOS) / scale).toLong(); last = now
+            set(motion.getValueFromNanos(played.coerceAtMost(motion.durationNanos)))
+        }
+    }
+    set(to)
+}
+/** Two frames at 60 Hz. */
+private const val LATE_FRAME_NANOS = 33_333_333L
+
+/**
+ * The transcript's ear for a section the reader opens or closes by hand (a card's "details" and its rows, "thought for 4s"),
+ * told before the height changes: what they tapped stays where it is and the section unfolds below it. Growth at the end is
+ * otherwise followed (TranscriptEndGrowth), which carried the whole screen up by the section's height (2026-12-26).
+ * [toggled]: the message whose row it is in (null: the last row), and the height closing takes off (0 when it opens). True when the
+ * transcript holds its place, so the section may take its time; false while a reply streams (the follow owns those frames).
+ * [section]: the one tapped (null: a change inside an open one). On its way open, the transcript scrolls up to show it when it would end
+ * behind the composer; closing, it scrolls back by as much, so the chat rests where it was before.
+ */
+fun interface DisclosureTap { fun toggled(messageId: String?, lostPx: Int, section: OpeningSection?, opens: Boolean): Boolean }
+
+/** A section unfolding, read off its laid-out nodes: the line that was tapped, the part shown so far, and the whole it unfolds to. */
+class OpeningSection {
+    internal var header: LayoutCoordinates? = null; internal var part: LayoutCoordinates? = null; internal var full: LayoutCoordinates? = null
+    /** The tapped line's top and foot in root px, or null while it is not laid out. */
+    val line: Pair<Float, Float>? get() = header?.takeIf { it.isAttached }?.let { h -> h.positionInRoot().y.let { it to it + h.size.height } }
+    val shown: Int get() = part?.takeIf { it.isAttached }?.size?.height ?: 0
+    val whole: Int get() = full?.takeIf { it.isAttached }?.size?.height ?: 0
+    /** What opening it scrolled the transcript by (px), where its line stood and the reserve under the reply before that, good while [place] is the transcript's. */
+    internal var scrolled = 0f; internal var from: Float? = null; internal var reserve = 0; internal var place = -1
+}
+
+/**
+ * How far the transcript scrolls up as a section opens (px): just enough to bring its foot into the band between the title and the
+ * composer, and never so far that the tapped line leaves the band's top. 0 when it all fits.
+ */
+internal fun openingScroll(lineTop: Float, lineBottom: Float, whole: Int, bandTop: Float, bandBottom: Float): Float =
+    minOf(lineBottom + whole - bandBottom, lineTop - bandTop).coerceAtLeast(0f)
+val LocalDisclosureTap = androidx.compose.runtime.staticCompositionLocalOf<DisclosureTap?> { null }
 
 /**
  * The answer's text selection (iOS `.textSelection(.enabled)` with the reply's long press waiting on the menu's,
@@ -244,18 +360,30 @@ private fun Chevron(down: Boolean, color: Color) = Canvas(Modifier.size(12.dp)) 
     else { drawLine(color, Offset(w * 0.38f, h * 0.2f), Offset(w * 0.68f, h * 0.5f), s, cap); drawLine(color, Offset(w * 0.68f, h * 0.5f), Offset(w * 0.38f, h * 0.8f), s, cap) }
 }
 
+/** The failed turn's retry ring: 16 dp, its top [RETRY_GAP] under the bubble (so the ring's own bottom is [RETRY_DROP] below it). */
+private val RETRY_RING = 16.dp
+private val RETRY_GAP = 4.dp
+private val RETRY_DROP = RETRY_RING + RETRY_GAP
+
 /**
  * MessageView, user role: the bubble at 24pt radius on the secondary background, 16 × 12 inside, 48pt of leading air;
- * the retry — a 16pt ring at the bottom-trailing corner, 8pt below, holding an 8pt arrow.clockwise — when the turn
+ * the retry — a 16pt ring at the bottom-trailing corner, under the bubble and clear of it, holding an 8pt arrow.clockwise — when the turn
  * failed; "copy" on a long press (the iOS context menu).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null, onCopy: ((String) -> Unit)? = null,
+               /** The retry control's words: "retry on gemma" on a phone-only question (#65 4a). */
+               retryLabel: String = "retry",
                /** IMAGES.md §5: thumbnails above the text, up to 4 in a 2×2 grid and "+N" on the 4th; a tap opens the viewer. */
-               images: List<ChatImage> = emptyList(), onOpenImage: (Int) -> Unit = {}, imageActions: ImageActions = ImageActions()) {
+               images: List<ChatImage> = emptyList(), onOpenImage: (Int) -> Unit = {}, imageActions: ImageActions = ImageActions(),
+               /** The copy menu opened or closed (it covers the chat). */
+               onMenu: (Boolean) -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().padding(start = 48.dp, bottom = if (onRetry != null) 8.dp else 0.dp), horizontalAlignment = Alignment.End) {
+    ReportMenu(menu, onMenu)
+    // the retry ring hangs wholly under the bubble, RETRY_GAP clear of its outline (1.2.2 visual QA, the maintainer's call
+    // 2026-12-19): centred on the bottom edge as it was (8 below, half its 16), it sat on the bubble's outline at the corner
+    Column(modifier.fillMaxWidth().padding(start = 48.dp, bottom = if (onRetry != null) RETRY_DROP else 0.dp), horizontalAlignment = Alignment.End) {
         if (images.isNotEmpty()) ImageThumbRow(images, onOpenImage, Modifier.padding(bottom = if (text.isNotEmpty()) 6.dp else 0.dp), imageActions)
         if (text.isNotEmpty()) Box {
             val bubbleShape = ContinuousCornerShape(drawnShape().bubbleRadius)
@@ -279,8 +407,8 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
             }
             CopyContextMenu(expanded = menu, onDismiss = { menu = false }, onCopy = { onCopy?.invoke(text) })
             AppearFade(onRetry, "chat.retryFade", Modifier.align(Alignment.BottomEnd)) {
-                Box(Modifier.offset(x = (-10).dp, y = 8.dp).size(16.dp).clip(CircleShape).background(TeemoonColors.secondaryBackground)
-                    .border(1.dp, TeemoonColors.secondaryLabel.copy(alpha = 0.4f), CircleShape).clickable(onClick = it).semantics { contentDescription = "retry" }.testTag("chat.retry"), contentAlignment = Alignment.Center) {
+                Box(Modifier.offset(x = (-10).dp, y = RETRY_DROP).size(RETRY_RING).clip(CircleShape).background(TeemoonColors.secondaryBackground)
+                    .border(1.dp, TeemoonColors.secondaryLabel.copy(alpha = 0.4f), CircleShape).clickable(onClick = it).semantics { contentDescription = retryLabel }.testTag("chat.retry"), contentAlignment = Alignment.Center) {
                     RefreshGlyph(TeemoonColors.secondaryLabel, 8.dp)
                 }
             }
@@ -289,7 +417,7 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
 }
 
 /**
- * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS v1.2.1); the grid MessageImageGrid.swift (iOS v1.2.1)),
+ * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS v1.3.0); the grid MessageImageGrid.swift (iOS v1.3.0)),
  * sized by IMAGES.md §4d (the 1.1.0 image flow, the maintainer 2026-11-14 for both apps): at most [SHOWN] tiles, [PER_ROW] to a
  * row; the last carries "+(count − 3)" when there are more and opens at its own index; each is "image n of count",
  * that one "images 4 to count of count". The viewer pages through every image of the message with page dots when
@@ -323,6 +451,7 @@ internal object ImageGrid {
 @Composable
 fun ImageThumbRow(images: List<ChatImage>, onOpen: (Int) -> Unit, modifier: Modifier = Modifier, actions: ImageActions = ImageActions()) {
     var menuFor by remember { mutableStateOf<Int?>(null) }
+    ReportMenu(menuFor != null, actions.menu)
     val (w, h) = ImageGrid.tileSize(images.size)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) { ImageGrid.rows(images.size).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         row.forEach { tile ->
@@ -365,8 +494,20 @@ fun CopyContextMenu(expanded: Boolean, onDismiss: () -> Unit, onCopy: () -> Unit
 /** What an image's menu offers; a null action is left out (iOS S42: copy, save, share). */
 data class ImageActions(val copy: ((ChatImage) -> Unit)? = null, val save: ((ChatImage) -> Unit)? = null, val share: ((ChatImage) -> Unit)? = null,
                         /** The long press's haptic, behind the chats setting as every other (ThreadsScreen). */
-                        val haptics: Boolean = true) {
+                        val haptics: Boolean = true,
+                        /** An image's menu opened or closed: it covers the chat (ReportMenu). */
+                        val menu: (Boolean) -> Unit = {}) {
     val any: Boolean get() = copy != null || save != null || share != null
+}
+
+/**
+ * A menu covering the chat reports itself (ChatViewModel.chatCovered): true while [open] is shown, and false when it closes
+ * OR leaves the composition — a row scrolled away or a chat left with its menu open (final lows, L2: a LaunchedEffect with no
+ * dispose left it reported open). Balanced, so the screen can count menus open.
+ */
+@Composable
+internal fun ReportMenu(open: Boolean, onMenu: (Boolean) -> Unit) {
+    if (open) androidx.compose.runtime.DisposableEffect(Unit) { onMenu(true); onDispose { onMenu(false) } }
 }
 
 /**

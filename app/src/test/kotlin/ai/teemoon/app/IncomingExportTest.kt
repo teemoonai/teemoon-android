@@ -1,4 +1,4 @@
-// android-only: the import redesign's (f), an export opened from Files or shared to teemoon (pm 2026-10-30).
+// android-only: the import redesign's (f), an export opened from Files or shared to teemoon (2026-10-30).
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/OllamaDownloadCenter.swift (iOS v1.2.1)
+// ports: teemoon/Providers/OllamaDownloadCenter.swift (iOS v1.3.0)
 //
 // App-level owner of in-flight Ollama model pulls, so a download survives
 // leaving the download sheet AND survives the app being backgrounded. The pull
@@ -185,7 +185,7 @@ class OllamaDownloadCenter(
     }
 
     companion object {
-        private val terseCode = Regex("^\\d{3}:?$")
+        private val terseCode = Regex("^[0-9]{3}:?$")
 
         /**
          * Classifies a raw pull error. Matching is on the phrases Ollama actually

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ModelArtifact.swift (iOS v1.2.1; canonicalRepo: the HF-cache path names the repo, not the snapshot)
+// ports: teemoon/Confidential/ModelArtifact.swift (iOS v1.3.0; canonicalRepo: the HF-cache path names the repo, not the snapshot)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.NearAIModelCatalog
@@ -76,56 +76,27 @@ data class ModelArtifact(
         // MARK: Parsing
 
         /**
-         * Extracts the model artifact from a compose YAML by reading the inference
-         * server's launch flags — `--model-path`, `--revision`, `--served-model-name`
-         * — wherever they appear (inline command string or YAML list form, with or
-         * without `=`). Returns null if no `--model-path` is present.
+         * Every model server's launch: near.ai runs several models through one reused node via COMBINED files. Weights are declared in one of
+         * two forms, `--model-path <repo>` (sglang, older vLLM) or `vllm serve <repo>`, and each is paired with the `--served-model-name` /
+         * `--revision` behind it in the SAME service's command: a download job beside the engine has a `--revision` of its own.
+         * Empty for a file that isn't read: no model is named from one.
          */
-        fun parse(composeYaml: String): ModelArtifact? {
-            val tokens = flatten(composeYaml)
-            val declared = value("--model-path", tokens) ?: return null
-            val (modelPath, snapshot) = canonicalRepo(declared)
-            return ModelArtifact(
-                modelPath = modelPath,
-                revision = value("--revision", tokens) ?: snapshot,
-                servedName = value("--served-model-name", tokens),
-                quant = quantTag(modelPath))
-        }
+        fun parseAll(composeYaml: String): List<ModelArtifact> = ComposeFile.of(composeYaml)?.services.orEmpty().flatMap { launches(it.flags) }
 
-        /**
-         * Every model server declared in the compose — one [ModelArtifact] per
-         * `--model-path`. near.ai runs several models through one reused node via
-         * COMBINED composes (e.g. `dsv4-qwen36-gemma4.yaml` runs DeepSeek + Qwen +
-         * Gemma), so a parse that took the first `--model-path` mis-identified the
-         * model. Each declaration is paired with the `--served-model-name` /
-         * `--revision` that follow it, up to the next declaration.
-         */
-        fun parseAll(composeYaml: String): List<ModelArtifact> {
-            val tokens = flatten(composeYaml)
-            // A model server declares its weights in one of two forms:
-            //   • `--model-path <repo>`            (sglang / older vLLM), or
-            //   • `vllm serve <repo>` (positional)  (newer vLLM — e.g. gemma-4).
-            // Collect each declaration's (token index, repo path); a compose that
-            // mixes forms (combined multi-model nodes do) yields one per server.
-            val decls = ArrayList<Pair<Int, String>>()
-            for (i in tokens.indices) {
-                val t = tokens[i]
+        private fun launches(flags: List<String>): List<ModelArtifact> {
+            val found = flags.indices.mapNotNull { i ->
+                val f = flags[i]
                 when {
-                    t == "--model-path" && i + 1 < tokens.size -> decls.add(i to tokens[i + 1])
-                    t.startsWith("--model-path=") -> decls.add(i to t.removePrefix("--model-path="))
-                    t == "serve" && i > 0 && tokens[i - 1] == "vllm" && i + 1 < tokens.size && !tokens[i + 1].startsWith("-") ->
-                        decls.add(i to tokens[i + 1])
-                }
+                    f == "--model-path" -> flags.getOrNull(i + 1)
+                    f.startsWith("--model-path=") -> f.removePrefix("--model-path=")
+                    f == "serve" && flags.getOrNull(i - 1) == "vllm" -> flags.getOrNull(i + 1)?.takeIf { !it.startsWith("-") }
+                    else -> null
+                }?.let { i to it }
             }
-            return decls.mapIndexed { k, (start, path) ->
-                val end = if (k + 1 < decls.size) decls[k + 1].first else tokens.size
-                val slice = tokens.subList(start, end)
+            return found.mapIndexed { k, (start, path) ->
+                val own = flags.subList(start, found.getOrNull(k + 1)?.first ?: flags.size)
                 val (modelPath, snapshot) = canonicalRepo(path)
-                ModelArtifact(
-                    modelPath = modelPath,
-                    revision = value("--revision", slice) ?: snapshot,
-                    servedName = value("--served-model-name", slice),
-                    quant = quantTag(modelPath))
+                ModelArtifact(modelPath, ComposeFile.flag("--revision", own) ?: snapshot, ComposeFile.flag("--served-model-name", own), quantTag(modelPath))
             }
         }
 
@@ -133,10 +104,9 @@ data class ModelArtifact(
          * The artifact for the REQUESTED model on a (possibly multi-model) node: the
          * server whose `--served-model-name` is [requested] — exact first, then
          * same-vendor to tolerate alias spellings (`z-ai` vs `zai-org`). Falls back
-         * to the first server when nothing matches or [requested] is null, so it is
-         * never worse than [parse].
+         * to the first server when nothing matches or [requested] is null.
          */
-        fun parse(composeYaml: String, servingModel: String?): ModelArtifact? {
+        fun parse(composeYaml: String, servingModel: String? = null): ModelArtifact? {
             val all = parseAll(composeYaml)
             if (all.isEmpty()) return null
             val requested = servingModel ?: return all.first()
@@ -162,35 +132,6 @@ data class ModelArtifact(
             val repo = idParts[0] + "/" + idParts.drop(1).joinToString("--")
             val s = parts.indexOf("snapshots")
             return repo to (if (s >= 0 && s + 1 < parts.size) parts[s + 1] else null)
-        }
-
-        /**
-         * Flattens compose YAML into an ordered token stream: strips the leading
-         * list marker (`- `) from each line, then splits on whitespace and trims
-         * surrounding quotes/commas. Handles both the list form (flag and value on
-         * separate items) and an inline command string.
-         */
-        private fun flatten(yaml: String): List<String> {
-            val tokens = ArrayList<String>()
-            for (rawLine in yaml.split('\n', '\r')) {
-                var line = rawLine.trim { it == ' ' || it == '\t' }
-                if (line.startsWith("- ")) line = line.substring(2)
-                else if (line == "-") continue
-                for (part in line.split(' ')) {
-                    val t = part.trim { it == '"' || it == '\'' || it == ',' || it == '[' || it == ']' }
-                    if (t.isNotEmpty()) tokens.add(t)
-                }
-            }
-            return tokens
-        }
-
-        /** The value following [flag] in the token stream, supporting both `--flag value` and `--flag=value`. */
-        private fun value(flag: String, tokens: List<String>): String? {
-            for ((i, t) in tokens.withIndex()) {
-                if (t == flag && i + 1 < tokens.size) return tokens[i + 1]
-                if (t.startsWith("$flag=")) return t.substring(flag.length + 1)
-            }
-            return null
         }
 
         /** The recognized quantization tag inside a repo/alias string, matched on non-alphanumeric boundaries so "FP8" won't match inside "FP16". */

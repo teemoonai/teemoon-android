@@ -1,4 +1,4 @@
-// The 1.2.0 screen tour (pm 2026-11-29; the maintainer: "be comprehensive. for example, wheres the debug screen that was a problem
+// The 1.2.0 screen tour (2026-11-29; the maintainer: "be comprehensive. for example, wheres the debug screen that was a problem
 // before"): every screen and state the app draws, orange, light and dark, at 411 dp on a tall canvas the review script
 // crops to its content. Reuses the snapshot fixtures (TrustUi112Fixtures, SendGateFixtures, the settings, places, model
 // browser and import states). Not a golden suite: it runs only with TEEMOON_DS_TOUR=1 and its images are copied out.
@@ -24,7 +24,6 @@ import ai.teemoon.providers.EndpointModelCatalog
 import ai.teemoon.providers.KnownModel
 import ai.teemoon.providers.ModelBrowserDoor
 import ai.teemoon.providers.ModelCapability
-import ai.teemoon.providers.PlacesKeysBadge
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.OllamaDownloadCenter
 import ai.teemoon.providers.Provider
@@ -242,17 +241,13 @@ abstract class DsTourLooks(private val light: Boolean) {
 
     // ── places & keys ───────────────────────────────────────────────────────────────────────────────────────────────
 
-    @Test fun placesHub() = shot("23_places-keys", sheet = true) { PlacesKeysHubScreen(2, PlacesKeysBadge.cloud(keyed = 1, unkeyed = 2), {}, {}, {}) }
-    @Test fun cloudKeys() {
+    @Test fun placesHub() {
         val near = Provider.nearAI.copy(id = "n", name = "near.ai glm 5.2", equippedModels = listOf("z-ai/glm-5.2", "z-ai/glm-5.1"))
         val grok = Provider.grok.copy(id = "g", model = "grok-4.5", equippedModels = listOf("grok-4.5"))
-        shot("24_cloud-keys", sheet = true) { PlacesManageScreen(WhereLocality.CLOUD, listOf(near, grok), subtitle = { placeManageSubtitle(it, null, it.id == "n") }, onAdd = {}, onEdit = {}, onDelete = {}, onBack = {}) }
-    }
-    @Test fun homeMachines() {
         val home = Provider(id = "h", name = "second mac", endpoint = "http://10.0.2.2:11434/v1", model = "qwen3:14b", requiresAPIKey = false)
-        shot("25_home-machines", sheet = true) { PlacesManageScreen(WhereLocality.HOME, listOf(home), subtitle = { "ollama · 10.0.2.2" }, onAdd = {}, onEdit = {}, onDelete = {}, onBack = {}) }
+        shot("23_places-keys", tall = 2600, sheet = true) { PlacesKeysScreen(listOf(near, grok), listOf(home), subtitle = { placeManageSubtitle(it, null, it.id == "n") }, onFound = {}, onPickProvider = {}, onConnectComputer = {}, onEdit = {}, onDelete = {}, onBack = {}) }
     }
-    @Test fun cloudKeyPicker() = shot("26_add-cloud-key", tall = 2600, sheet = true) { CloudKeyProviderPickerScreen(Provider.presets.filter { !it.name.contains("near", ignoreCase = true) }, onPickPreset = {}, onPickCustom = {}, onBack = {}) }
+    @Test fun cloudKeyPicker() = shot("26_add-cloud-key", tall = 2600, sheet = true) { CloudKeyProviderPickerScreen(Provider.presets.filter { !it.name.contains("near", ignoreCase = true) }, onPickPreset = {}, onPickCustom = {}, onBack = {}, onFound = {}) }
 
     // ── add / edit provider ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -265,15 +260,6 @@ abstract class DsTourLooks(private val light: Boolean) {
         val model = AddEditProviderModel(AddEditProviderModel.Mode.Edit(near)).apply { apiKey = "sk-near-revoked-0000"; keyFieldError = failureMessage(EndpointModelCatalog.FailureKind.UNAUTHORIZED); keyFocusRequest = 0 }
         shot("28_edit-provider-key-rejected", tall = 2600, sheet = true) { AddEditProviderScreen(model, onDone = {}, focusOnOpen = false) }
     }
-    @Test fun editProviderKeyUnchecked() {
-        val near = Provider.nearAI.copy(id = "n", name = "near.ai glm 5.2")
-        val model = AddEditProviderModel(AddEditProviderModel.Mode.Edit(near)).apply { apiKey = "sk-near-typed-offline" }
-        shot("29_edit-provider-key-saved-not-checked", tall = 1400, sheet = true) {
-            AddEditProviderScreen(model, onDone = {}, focusOnOpen = false)
-            AlertFor(AlertSpec(AddEditProviderModel.KeySaveCopy.UNCHECKED_TITLE, AddEditProviderModel.KeySaveCopy.UNCHECKED, listOf("ok" to {}), onDismiss = {}))
-        }
-    }
-
     // ── model browser, local download, import ───────────────────────────────────────────────────────────────────────
 
     private val rows = listOf(

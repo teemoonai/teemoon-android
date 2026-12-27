@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchServiceTests.swift (iOS v1.2.1; Message/ModelContext become ChatMessageRecord + the
+// ports: teemoonTests/ChatSearchServiceTests.swift (iOS v1.3.0; Message/ModelContext become ChatMessageRecord + the
 //        isPersisted flag; backup exclusion becomes the injected harden callback)
 package ai.teemoon.chat.search
 
@@ -158,7 +158,7 @@ class ChatSearchServiceTest {
     }
 
     /**
-     * A8 (pm sweep 2026-11-06): reconcile ran outside the hook queue. A delete that landed while it was reading the
+     * A8 (review sweep 2026-11-06): reconcile ran outside the hook queue. A delete that landed while it was reading the
      * store applied first, then reconcile wrote back the snapshot it had read — the deleted message stayed searchable
      * until the next launch. Reconcile now takes its turn in the queue, so the delete applies after it.
      */

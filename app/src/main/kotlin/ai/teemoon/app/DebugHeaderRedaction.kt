@@ -1,13 +1,14 @@
-// ports: teemoon/Views/Chat/DebugHeaderRedaction.swift (iOS v1.2.1; iOS took this file's rule there: stored keys and a provider's auth header name)
+// ports: teemoon/Views/Chat/DebugHeaderRedaction.swift (iOS v1.3.0; iOS took this file's rule there: stored keys and a provider's auth header name)
 //
-// Credentials never leave the device through a copied debug card. The display
-// path is verbatim except under the UI-test host; the COPY path always masks.
+// Credentials never leave the device through a copied debug card, and the card on
+// the screen shows a key as a saved one is drawn (KeyMask), never whole.
 package ai.teemoon.app
 
+import ai.teemoon.providers.KeyMask
 import java.net.URLDecoder
 
 object DebugHeaderRedaction {
-    /** The UI-test host's display masking; production shows headers verbatim on screen. */
+    /** The UI-test host's display masking: nothing of the key at all, so a capture carries none of it. */
     @Volatile var displayMaskingActive: Boolean = false
     /**
      * The keys the app holds (AppState sets it): a copied header or query value containing one is masked whatever it is
@@ -29,24 +30,34 @@ object DebugHeaderRedaction {
     private val secretHeaders = ai.teemoon.providers.CredentialHeaders.STANDARD
     private val secretQueryParams = setOf("key", "api_key", "apikey", "api-key", "access_token", "accesstoken", "token", "auth", "auth_token", "subscription_token", "password", "secret")
 
-    /** The on-screen value. */
+    /**
+     * The on-screen value: a credential keeps its scheme, and of the key what [KeyMask] shows of a saved one: the first six and last four of a
+     * long key, nothing of a short one (the maintainer's call, 2026-12-23; it was whole). By the header's name alone: [storedSecrets]
+     * reads the key store, which a drawing never does.
+     */
     fun value(value: String, forName: String): String {
-        if (!displayMaskingActive || forName.lowercase() !in secretHeaders) return value
-        if (value.contains(' ')) return value.substringBefore(' ') + " ••••••••••••••••"
-        return "••••••••••••••••"
+        if (!isCredential(forName)) return value
+        val scheme = scheme(value)
+        return scheme + if (displayMaskingActive) "••••••••••••••••" else KeyMask.masked(value.drop(scheme.length).trim())
     }
+
+    private fun isCredential(name: String) = name.lowercase() in secretHeaders || ai.teemoon.providers.CredentialHeaders.isCredential(name)
 
     /**
      * The value as copied: a credential keeps its scheme and its last four characters, nothing else. A credential is one
      * of the standard four names, or a header a transport sent a key under (a provider's own `authHeaderName`).
      */
     fun copyValue(value: String, forName: String): String =
-        if (forName.lowercase() in secretHeaders || ai.teemoon.providers.CredentialHeaders.isCredential(forName) || carriesStoredSecret(value)) mask(value) else value
+        if (isCredential(forName) || carriesStoredSecret(value)) mask(value) else value
+
+    private val schemes = setOf("bearer", "basic", "token", "key", "apikey", "api-key", "bot")
+
+    /** The value's scheme and its space, or nothing: a first word that is no known scheme can be the start of the key (the shared kit's rule). */
+    private fun scheme(value: String): String =
+        if (value.contains(' ') && value.substringBefore(' ').lowercase() in schemes) value.substringBefore(' ') + " " else ""
 
     private fun mask(value: String): String {
-        var scheme = ""; var secret = value
-        if (value.contains(' ')) { val head = value.substringBefore(' '); scheme = "$head "; secret = value.drop(head.length + 1) }
-        val trimmed = secret.trim()
+        val scheme = scheme(value); val trimmed = value.drop(scheme.length).trim()
         if (trimmed.length < 8) return "$scheme••••"
         return "$scheme••••…${trimmed.takeLast(4)}"
     }

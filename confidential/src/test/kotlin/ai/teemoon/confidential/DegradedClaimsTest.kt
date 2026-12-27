@@ -15,11 +15,11 @@ import java.time.Instant
  * Found in the 1.2.0 audit of the Intel PCS outage path: headerTitle / headerSubtitle said "verified hardware" and
  * "tamper-proof hardware verified, but E2EE is unavailable." with Intel's collateral unreachable
  * (DcapVerification.Unchecked from CollateralHttpException(-1)). No screen rendered them, but they were false-claim
- * text waiting to be wired up or quoted on an audit page. pm (1.2.0): delete them, with dcapEvidence (also unrendered,
+ * text waiting to be wired up or quoted on an audit page. review (1.2.0): delete them, with dcapEvidence (also unrendered,
  * "verified · TCB up to date" over an unchecked model quote). The same sweep found timestampText and shareText's first
  * line claiming in every degraded state; reworded in 1.2.0 as hardening (see [FUNCTIONS]).
  *
- * EVERY STATE IS ONE THE APP PRODUCES (audit correction, pm 2026-12-02): each is the send-gate kit's baseline session
+ * EVERY STATE IS ONE THE APP PRODUCES (audit correction, 2026-12-02): each is the send-gate kit's baseline session
  * with one failure injected where the session takes it ([SendGateRuleTest.sessionWith]: the Intel outage through the real
  * DCAP verifier and CollateralHttpException(-1), NVIDIA and TLS verdicts, provenance), summarised by
  * [AttestationSummary.of], which is what the trust screen builds. A hand-set summary once paired DEGRADED with an unpaused
@@ -112,11 +112,14 @@ class DegradedClaimsTest {
         "getNonceEvidence" to { s -> s.nonceEchoed != true },
         "getResponseSigDetail" to { s -> s.responseSigState != StepState.DONE },
         "getResponseSigEvidence" to { s -> s.responseSigState != StepState.DONE },
+        // AMD's row (1.2.2): its passing line says "verified" (the maintainer's wording, 2026-12-17). With no AMD report snpState is
+        // null and nothing shows the line: the pillar row, the evidence row and the export line each read snpState first.
+        "getSnpDetail" to { s -> s.snpState != null && s.snpState != StepState.DONE },
     )
 
     /**
      * The String functions that take arguments, each with the call that sweeps it. Two were rendered claims in every
-     * degraded state until 1.2.0 (WORDING GO 2026-12-02, the maintainer via pm: private notes, "WORDING GO 2026-12-02"):
+     * degraded state until 1.2.0 (WORDING GO 2026-12-02, the maintainer: the planning notes, "WORDING GO 2026-12-02"):
      *  - timestampText: the trust hero's meta line (TrustChain.metaLine) read "verified just now"; now "checked …".
      *  - shareText's first line: the copied report read "(VERIFIED)" on the gateway quote alone; now only when every check passed.
      * shareText's lines below the first are per-check rows ("Gateway TDX Signature: Valid"), the expert detail of a leg.

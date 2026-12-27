@@ -1,6 +1,6 @@
 // Startup and scroll macrobenchmarks of :app (docs/PERFORMANCE_1.0.6.md). Android-only: no Swift counterpart.
 //
-//   ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest      (an API 29+ device or the teemoon AVD; never the owner's phone)
+//   ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest      (an API 34+ device or the teemoon AVD; never the owner's phone)
 //   ./gradlew :app:generateBaselineProfile                       (API 33+; BaselineProfileGenerator)
 //
 // The measured app is :app's `benchmark` build type (release, profileable, debug-signed, ai.teemoon.benchmark). This module
@@ -17,7 +17,7 @@ android {
     namespace = "ai.teemoon.macrobenchmark"
     compileSdk = 37
     defaultConfig {
-        minSdk = 29
+        minSdk = 34
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // An emulator is fine for a smoke run (the numbers are not); without this the library refuses to run on one.

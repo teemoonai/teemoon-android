@@ -1,4 +1,4 @@
-// The maintainer's pick B, composer edge v2 (2026-12-03, private notes; mock private notes): the transcript runs
+// The maintainer's pick B, composer edge v2 (2026-12-03, the planning notes; mock the planning notes): the transcript runs
 // to the screen's bottom, sharp until 12 dp above the composer's top, blurred from there behind and under it; the top blurs only behind the
 // title bar. These are ChatFadeBandTests' edge-v2 assertions (teemoon-ios 65f34c9a) laid on the band's real placement in a host, in dp from the
 // host's top: the pixels are the device's (the smoke tour's composerEdgeSharp); here the geometry is what must hold in every theme and keyboard state.
@@ -14,13 +14,10 @@ class ComposerEdgeBandsTest {
     private val belowPanelTop = 92.0 + 24.0
     private val panelTop = host - belowPanelTop
 
-    /** API 31+ blurs; 29 and 30 (Android 10 and 11) fade instead, and so does Reduce Transparency's stand-in. */
-    @Test fun blurOn31AndUp_fadeOn29And30() {
-        assertEquals(EdgeMode.BLUR, EdgeMode.of(31, reduceTransparency = false))
-        assertEquals(EdgeMode.BLUR, EdgeMode.of(36, reduceTransparency = false))
-        assertEquals(EdgeMode.SOLID, EdgeMode.of(30, reduceTransparency = false))
-        assertEquals(EdgeMode.SOLID, EdgeMode.of(29, reduceTransparency = false))
-        assertEquals(EdgeMode.SOLID, EdgeMode.of(36, reduceTransparency = true))
+    /** Every supported release blurs; Reduce Transparency's stand-in fades instead. */
+    @Test fun blurs_fadeUnderReduceTransparency() {
+        assertEquals(EdgeMode.BLUR, EdgeMode.of(reduceTransparency = false))
+        assertEquals(EdgeMode.SOLID, EdgeMode.of(reduceTransparency = true))
     }
 
     /** The check: text is fully sharp down to the panel's top, in any host height (the keyboard's too), and the band starts exactly there. */
@@ -40,7 +37,7 @@ class ComposerEdgeBandsTest {
     }
 
     /**
-     * No hole under the panel, and no tint: the ground's wash only, and only where the blur is (the maintainer via pm 2026-12-05, "Match" Claude iOS's
+     * No hole under the panel, and no tint: the ground's wash only, and only where the blur is (the maintainer 2026-12-05, "Match" Claude iOS's
      * faint strip): none to the panel's middle, then the wash rises with the blur weight to the margin's stop. ComposerEdgeMarginTest reads
      * what that leaves of the text (at most 0.12 of its contrast).
      */

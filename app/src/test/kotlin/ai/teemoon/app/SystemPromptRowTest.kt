@@ -1,4 +1,4 @@
-// UI audit #10 (private notes; the maintainer 2026-10-25, both platforms): settings → chats shows the system
+// UI audit (the planning notes; the maintainer 2026-10-25, both platforms): settings → chats shows the system
 // prompt as a row with its value, opening its own screen to edit it, with "reset to default". The whole prompt
 // used to fill the screen and push "import chats" to the bottom.
 package ai.teemoon.app

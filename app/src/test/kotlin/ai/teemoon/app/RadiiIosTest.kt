@@ -1,4 +1,4 @@
-// pm 2026-12-09, match iOS (under the maintainer's match-iOS direction): the grouped radii as iOS draws them, teemoon-ios 424e4640.
+// 2026-12-09, match iOS (under the maintainer's match-iOS direction): the grouped radii as iOS draws them, teemoon-ios 424e4640.
 //   InsetGroup: iOS's system .insetGrouped card (PlatformChrome.swift:358), 26 pt on iOS 26, in dark AND light (was 20 / 14).
 //   The trust and expert cards: 12 in light as in dark (TrustLadderSupport.swift:70, EnclaveGroupView.swift:138,
 //   TrustUi112Views.swift:14; light drew Lift's 14).

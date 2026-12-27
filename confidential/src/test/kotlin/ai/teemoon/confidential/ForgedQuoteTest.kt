@@ -21,6 +21,9 @@ import java.security.spec.ECGenParameterSpec
  * report's report_data is SHA-256(attestation key || QE auth data) followed by 32 zero bytes.
  */
 class ForgedQuoteTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private fun quoteOf(e: JsonObject) = e.getValue("intel_quote").jsonPrimitive.content.removePrefix("0x").hexToBytes()
 

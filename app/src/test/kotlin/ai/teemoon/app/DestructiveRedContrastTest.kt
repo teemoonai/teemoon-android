@@ -1,5 +1,5 @@
 // Every destructive control drawn with the red, measured on its real background in every theme, light and dark, with the smoke
-// tour's measure (RenderedContrast: WCAG 2.x luminance and ratio, its 4.5:1 text floor). pm 2026-12-09 ("Yes"): the rows that
+// tour's measure (RenderedContrast: WCAG 2.x luminance and ratio, its 4.5:1 text floor). 2026-12-09 ("Yes"): the rows that
 // draw the system red take iOS's Increase-Contrast red (DestructiveInk); theme reds stay. The Pixel smoke on 32b9b10f read
 // "delete these chats" at 4.09:1 (#FF453A on the dark sheet card #2C2C2E), and "delete all chats", "remove key", "delete this
 // setup" / "forget this computer" and "stop" draw the same pair.
@@ -57,12 +57,13 @@ class DestructiveRedContrastTest {
             Destructive("alert: delete all chats", "AppSettingsScreens.kt", "AlertSpec(\"are you sure?\"", Ground.ALERT),
             Destructive("alert: delete the export", "NearImportScreen.kt", "destructive = setOf(delete)", Ground.ALERT),
             Destructive("alert: send-gate destructive choice", "ChatScreen.kt", "destructive = ask.choices", Ground.ALERT),
+            Destructive("alert: remove a not-sent question (#65 4a, item 6)", "ChatScreen.kt", "destructive = setOf(ai.teemoon.chat.HeldSendMachine.Copy.REMOVE)", Ground.ALERT),
             Destructive("alert colours, dark", "DesignKit.kt", "message = p.alertMessage, accent = p.tint, destructive = p.red", Ground.ALERT),
             Destructive("alert colours, light", "DesignKit.kt", "message = p.secondaryLabel, accent = p.tint, destructive = p.red", Ground.ALERT),
             Destructive("swipe (definition)", "DesignKit.kt", "fun TrailingSwipe(", Ground.SWIPE),
             Destructive("swipe fill", "DesignKit.kt", ".background(TeemoonColors.red).testTag(\"swipe.action\")", Ground.SWIPE),
             Destructive("swipe: chats list delete", "ThreadsScreen.kt", "TrailingSwipe(\"delete\", { pendingDeletion", Ground.SWIPE),
-            Destructive("swipe: places delete", "PlacesKeysScreens.kt", "TrailingSwipe(\"delete\", { pendingDelete", Ground.SWIPE),
+            Destructive("swipe: places delete", "PlacesKeysScreens.kt", "TrailingSwipe(\"delete\", onDelete", Ground.SWIPE),
             Destructive("swipe: setup delete", "AddEditProviderScreen.kt", "TrailingSwipe(\"delete\", onDelete", Ground.SWIPE),
             Destructive("swipe: where row", "SettingsScreen.kt", "TrailingSwipe(swipe.first", Ground.SWIPE),
             // ── reds that are not destructive controls
@@ -71,9 +72,27 @@ class DestructiveRedContrastTest {
             NotDestructive("AddEditProviderScreen.kt", "provider.keyFieldErrorMark", STATUS),
             NotDestructive("AddEditProviderScreen.kt", "GroupFooter(it.lowercase(), color = TeemoonColors.red", STATUS),
             NotDestructive("AddEditProviderScreen.kt", "Modifier.size(14.dp).clip(CircleShape).background(TeemoonColors.red)", STATUS),
+            NotDestructive("AddEditProviderScreen.kt", "FormMessage(help.title, help.steps, TeemoonColors.red", STATUS),
+            // 1.2.2's add forms: a missing or refused key, nothing answering, an address that isn't one
+            NotDestructive("AddPlaceForms.kt", "placeholderColor = if (missing) TeemoonColors.red", STATUS),
+            NotDestructive("AddPlaceForms.kt", "Text(model.keyFieldError!!.lowercase()", STATUS),
+            NotDestructive("AddPlaceForms.kt", "that doesn't look like a valid url", STATUS),
+            NotDestructive("AddPlaceForms.kt", "Reveal(model.showsRejectedChecklist)", STATUS),
+            NotDestructive("AddPlaceForms.kt", "Reveal(help != null)", STATUS),
+            NotDestructive("AddPlaceForms.kt", "Reveal(model.keyRefused)", STATUS),
+            NotDestructive("AddPlaceForms.kt", "Reveal(failure != null)", STATUS),
             NotDestructive("DesignKit.kt", "Text(\"not downloaded\"", STATUS),
             NotDestructive("DesignKit.kt", "Text(\"· not downloaded\"", STATUS),
             NotDestructive("WebSearchOffer.kt", "KeyCheck.REJECTED) TeemoonColors.red", STATUS),
+            // a pasted text no key could be taken from: the field's own line
+            NotDestructive("WebSearchOffer.kt", "run.refusal?.line?.let", STATUS),
+            NotDestructive("OnboardingViews.kt", "model.refusal?.line?.let", STATUS),
+            NotDestructive("AddPlaceForms.kt", "model.keyRefusal?.line?.let", STATUS),
+            // : a key its provider refused (the add-several-keys row, the fix-it card, the B3 checklist's title)
+            NotDestructive("AddKeysScreen.kt", "Check.Rejected -> KeyAddCopy.rejectedTitle", STATUS),
+            NotDestructive("AddKeysScreen.kt", "Notice.NewGoogleKeyRefused -> return", STATUS),
+            NotDestructive("OnboardingViews.kt", "if (model.rejected) Text(model.rejectedLine", STATUS),
+            NotDestructive("OnboardingViews.kt", "Text(KeyAddCopy.rejectedTitle(provider)", STATUS),
             NotDestructive("TrustScreen.kt", "^node.status == ChainNode.Status.FAIL -> TeemoonColors.red", TRUST),
             NotDestructive("TrustScreen.kt", "val titleColor = when { node.dimmed", TRUST),
             NotDestructive("TrustScreen.kt", "ChainNode.Status.FAIL -> FilledCircleGlyph", TRUST),
@@ -83,8 +102,10 @@ class DestructiveRedContrastTest {
             NotDestructive("TrustLadderViews.kt", "image.note?.let", TRUST),
             NotDestructive("TrustLadderViews.kt", "HASH_MISMATCH -> TeemoonColors.red", TRUST),
             NotDestructive("TrustLadderViews.kt", "Text(\"quote failed\"", TRUST),
+            NotDestructive("TrustLadderViews.kt", "CardMark.FAILED -> SealGlyph(TeemoonColors.red", TRUST),
             NotDestructive("TrustLadderViews.kt", "TrustScopeLine.Tone.BROKEN -> TeemoonColors.red", TRUST),
             NotDestructive("ChatScreen.kt", "Text(\"error: \$it\"", STATUS),
+            NotDestructive("ChatScreen.kt", "Text(\"error: \$lead\"", STATUS),   // the "couldn't save" notice (ChatUiState.notice)
             NotDestructive("ChatScreen.kt", "TrustTone.FAILED -> TeemoonColors.red; else", TRUST),
             NotDestructive("MessageViews.kt", "color = if (failed) TeemoonColors.red", STATUS),
             NotDestructive("OllamaDownloadScreen.kt", "CircledMark(\"!\", TeemoonColors.red", STATUS),
@@ -94,18 +115,18 @@ class DestructiveRedContrastTest {
         )
 
         /**
-         * The floor each control is held to where it is not the text floor (4.5), by pm's decision 2026-12-09 (both agreed):
+         * The floor each control is held to where it is not the text floor (4.5), by the review's decision 2026-12-09 (both agreed):
          * entry name to (theme, dark) -> floor, null for the text floor. Every other control, and these in every other mode,
          * still assert 4.5.
          */
         val EXCEPTIONS: Map<String, (ThemeSpec, Boolean) -> Double?> = run {
             // Context-menu "delete" in LIGHT: today's red, 4.35-4.48 on the menus' light fills (#ECEAE6 4.48, mochi #FFE1E4
             // 4.40, nap cat #E2EAD5 4.35), as iOS's own context menus draw the system red; Apple's IC light red #E9152D reads
-            // lower there (3.8), so it is no answer. pm 2026-12-09: light keeps today's red, held at 4.3. Dark takes the IC
+            // lower there (3.8), so it is no answer. 2026-12-09: light keeps today's red, held at 4.3. Dark takes the IC
             // red (DestructiveInk.menu) and asserts 4.5.
             val menu: (ThemeSpec, Boolean) -> Double? = { _, dark -> if (dark) null else 4.3 }
             // Swipe "delete": the white label on the red fill, as iOS draws it (white on systemRed; dark 2.43-3.41, light 5.39).
-            // pm 2026-12-09: it stays; exempt from the floor (0.0), still measured and printed.
+            // 2026-12-09: it stays; exempt from the floor (0.0), still measured and printed.
             val swipe: (ThemeSpec, Boolean) -> Double? = { _, _ -> 0.0 }
             mapOf("chat row menu: delete" to menu, "places menu: delete" to menu) +
                 REGISTRY.filterIsInstance<Destructive>().filter { it.ground == Ground.SWIPE }.associate { it.name to swipe }

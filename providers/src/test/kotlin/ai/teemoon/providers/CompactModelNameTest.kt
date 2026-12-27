@@ -1,4 +1,4 @@
-// ports: teemoonTests/CompactModelNameTests.swift (iOS v1.2.1)
+// ports: teemoonTests/CompactModelNameTests.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

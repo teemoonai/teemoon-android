@@ -1,8 +1,17 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.1; SignedExchange, ContentBinding, TEEMessageSignature,
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.3.0; SignedExchange, ContentBinding, TEEMessageSignature,
 //        SignedText, Ed25519Signature, and the verifier's decision over an injected fetch seam — TEEContext is the
 //        AttestationService row)
+//        android leads (docs/SDK_ADOPTION.md step 9, 2026-12-22; iOS port pending (1.2.2)): the signature itself is checked by near.ai's shared
+//        SDK, against the identity of a report it verified; teemoon keeps the kinds, the words and the timing.
 package ai.teemoon.confidential
 
+import ai.teemoon.nearai.CompletionSignature
+import ai.teemoon.nearai.ErrorCode
+import ai.teemoon.nearai.NearAIException
+import ai.teemoon.nearai.SignatureKind
+import ai.teemoon.nearai.SigningAlgorithm
+import ai.teemoon.nearai.SigningIdentity
+import ai.teemoon.nearai.VerifiedAttestation
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -12,8 +21,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.bouncycastle.crypto.signers.Ed25519Signer
 
 /** The request/response content a signature is supposed to cover, captured by GenerationEngine as the bytes actually sent and received. */
 data class SignedExchange(
@@ -79,6 +86,11 @@ object SignedText {
         }
     }
 
+    /** [text] fits this exchange but for the reply's hash at its end: the model's name, when it carries one, and the request's hash are this request's. */
+    fun onlyResponseDiffers(text: String, kind: TEEMessageSignature.Kind, exchange: SignedExchange): Boolean =
+        expected(kind, exchange).let { fits -> text !in fits && HASH.matches(text.substringAfterLast(':')) && fits.any { it.substringBeforeLast(':') == text.substringBeforeLast(':') } }
+    private val HASH = Regex("[0-9a-fA-F]{64}")
+
     /** null when [text] is exactly what [kind] must sign for this exchange. */
     fun mismatch(text: String, kind: TEEMessageSignature.Kind, exchange: SignedExchange): String? {
         if (text in expected(kind, exchange)) return null
@@ -89,14 +101,13 @@ object SignedText {
     }
 }
 
-object Ed25519Signature {
-    fun isValid(text: String, signatureHex: String, publicKey: ByteArray): Boolean {
-        val sig = signatureHex.removePrefix("0x").hexToBytesOrNull()?.takeIf { it.size == 64 } ?: return false
-        if (publicKey.size != 32) return false
-        return runCatching {
-            Ed25519Signer().apply { init(false, Ed25519PublicKeyParameters(publicKey, 0)); text.toByteArray(Charsets.UTF_8).let { update(it, 0, it.size) } }.verifySignature(sig)
-        }.getOrDefault(false)
-    }
+/**
+ * The reports a signature may be held to, each verified: the model's ([AttestationRecord.modelCheck], whose Ed25519 key every listed enclave
+ * holds), the gateway's, and for an ECDSA signature by a model node the same enclaves' ECDSA identities ([NearReports.ecdsaSigners]). A
+ * report that did not verify is no signer.
+ */
+internal class ReceiptSigners(val model: VerifiedAttestation?, val gateway: VerifiedAttestation?, val ecdsa: EcdsaSigners = EcdsaSigners.NONE) {
+    companion object { fun of(att: AttestationRecord) = ReceiptSigners(att.modelCheck?.verified, att.gatewayCheck?.verified) }
 }
 
 /**
@@ -105,8 +116,8 @@ object Ed25519Signature {
  * `{ text, signature, signing_address, signing_algo, signature_kind: "provider_tee" | "gateway" }`.
  *
  * [ResponseVerification.Verified] needs all of: the exact text for the kind (provider_tee carries the request's model
- * prefix, gateway does not); the signer recovered (ecdsa) or checked (ed25519) from the signature itself; and that
- * signer being a model-node key bound to its quote's report_data. A gateway signature is at most
+ * prefix, gateway does not); a signature that checks; and its signer being the identity of a verified model report. The SDK's
+ * `verifyModelResponse` holds all three to the bytes that went out and came back. A gateway signature is at most
  * [ResponseVerification.UnverifiedReason.GatewayTrustOnly].
  *
  * Before 1.0.6 this returned Verified for any non-ecdsa signature on the server-asserted address, counted the gateway's
@@ -114,9 +125,9 @@ object Ed25519Signature {
  *
  * The network is injected: [verify]'s fetchSignature answers the signature GET for one `signing_algo` with (status, body).
  * ed25519 is asked FIRST when the model key is attested: a model-node signature then checks against the key the model
- * quote binds, the same key E2EE seals to, with no extra leg. Live 2026-10-19 (iOS, glm-5.3-flash, E2EE): a sealed
- * reply comes back signature_kind=provider_tee; its ecdsa signer is the model node's address, which only the GPU leg
- * reports — on main it passed through the deleted rotation path. A gateway-kind answer is refetched as ecdsa: the
+ * report binds, the same key E2EE seals to, with no extra leg. Live 2026-10-19 (iOS, glm-5.3-flash, E2EE): a sealed
+ * reply comes back signature_kind=provider_tee; its ecdsa signer is the model node's address, which the enclaves' ECDSA
+ * reports name: they are asked for once, for a record's first such signature (D19). A gateway-kind answer is refetched as ecdsa: the
  * gateway's ed25519 key is not attested. Plaintext requests come back kind=gateway.
  */
 object TEESignatureVerifier {
@@ -128,7 +139,13 @@ object TEESignatureVerifier {
         exchange: SignedExchange?,
         fetchSignature: suspend (chatID: String, algo: String) -> Pair<Int, ByteArray>,
         sleepMs: suspend (Long) -> Unit = { delay(it) },
+        /** The turn's own context: where an ECDSA signature's reports are asked for. Null asks for none. */
+        context: TeeContext? = null,
+        /** The setup has the turn's model, address and key: read right before each request that carries that key. Once not, nothing more is asked. */
+        setupStands: () -> Boolean = { true },
     ): ResponseVerification {
+        fun mustStand() { if (!setupStands()) throw CancellationException("the setup changed") }
+        @Suppress("NAME_SHADOWING") val fetchSignature: suspend (String, String) -> Pair<Int, ByteArray> = { id, algo -> mustStand(); fetchSignature(id, algo) }
         val attestedSigners = listOfNotNull(attestation.signingAddress, attestation.gpuSigningAddress).filter { it.isNotEmpty() }
         if (attestedSigners.isEmpty() && attestation.modelEd25519PubKey == null) return ResponseVerification.Unverified(ResponseVerification.UnverifiedReason.SignatureUnavailable)
         exchange ?: return ResponseVerification.Unverified(ResponseVerification.UnverifiedReason.ContentMismatch("no captured exchange to bind"))
@@ -141,7 +158,12 @@ object TEESignatureVerifier {
             fetched = fetch(chatID, "ecdsa", fetchSignature, sleepMs)
         }
         return when (fetched) {
-            is Fetched.Success -> evaluate(fetched.sig, attestation, exchange)
+            is Fetched.Success -> {
+                val byAModelNode = fetched.sig.kind == TEEMessageSignature.Kind.PROVIDER_TEE && fetched.sig.signingAlgo.lowercase() == "ecdsa"
+                val known = ReceiptSigners.of(attestation)
+                val signers = if (!byAModelNode || context == null) known else { mustStand(); ReceiptSigners(known.model, known.gateway, AttestationService.reports.ecdsaSigners(context)) }
+                evaluate(fetched.sig, attestation, exchange, signers)
+            }
             is Fetched.Failure -> fetched.verdict
         }
     }
@@ -175,47 +197,51 @@ object TEESignatureVerifier {
     }
 
     /**
-     * Pure verdict for one signature. Verified only for a model-node (`provider_tee`) signature whose signer is a key
-     * bound to its quote; a gateway signature is never more than GatewayTrustOnly. Never trust `signing_address`
-     * without checking the signature against it.
+     * Pure verdict for one signature. Verified only for a model node's (`provider_tee`) signature by the identity of a verified report; a
+     * gateway's is never more than GatewayTrustOnly, whatever checks. `signing_address` is only ever a claim: the SDK recovers or checks the
+     * signer from the signature, and holds it to the report's.
      */
-    fun evaluate(sig: TEEMessageSignature, att: AttestationRecord, exchange: SignedExchange): ResponseVerification {
+    internal fun evaluate(sig: TEEMessageSignature, att: AttestationRecord, exchange: SignedExchange, signers: ReceiptSigners = ReceiptSigners.of(att)): ResponseVerification {
         fun unverified(reason: ResponseVerification.UnverifiedReason) = ResponseVerification.Unverified(reason)
         fun mismatch(expected: String, got: String) = unverified(ResponseVerification.UnverifiedReason.SignatureMismatch(expected, got))
         val kind = sig.kind
         if (kind == TEEMessageSignature.Kind.UNKNOWN) return mismatch("a provider_tee or gateway signature", "signature_kind ${sig.signatureKind.orEmpty()}")
-        SignedText.mismatch(sig.text, kind, exchange)?.let { return unverified(ResponseVerification.UnverifiedReason.ContentMismatch(it)) }
-
-        val signer = when (sig.signingAlgo.lowercase()) {
-            "ecdsa" -> EthereumSignature.recoverAddress(sig.text, sig.signature) ?: return mismatch("a valid ecdsa signature", "unrecoverable signature")
-            "ed25519" -> {
-                // Only the model's Ed25519 key is attested (and quote-bound); a gateway Ed25519 key never is.
-                val key = att.modelEd25519PubKey?.takeIf { it.size == 32 }
-                if (kind != TEEMessageSignature.Kind.PROVIDER_TEE || key == null || att.e2eeKeyBoundToModelTEE != true ||
-                    sig.signingAddress.lowercase() != key.toHex() || !Ed25519Signature.isValid(sig.text, sig.signature, key)) {
-                    return mismatch("a valid ed25519 signature by the attested model key", sig.signingAddress.lowercase())
-                }
-                return ResponseVerification.Verified(key.toHex())
-            }
+        // which half differs, in words; the SDK compares the whole text again
+        SignedText.mismatch(sig.text, kind, exchange)?.let { return unverified(ResponseVerification.UnverifiedReason.ContentMismatch(it, SignedText.onlyResponseDiffers(sig.text, kind, exchange))) }
+        val algorithm = when (sig.signingAlgo.lowercase()) {
+            "ecdsa" -> SigningAlgorithm.ECDSA
+            "ed25519" -> SigningAlgorithm.ED25519
             else -> return mismatch("ecdsa or ed25519", "unsupported signing_algo ${sig.signingAlgo}")
         }
+        val claimed = sig.signingAddress.lowercase()
+        val receipt = CompletionSignature(SignatureKind(kind.raw), sig.text, sig.signature, SigningIdentity(algorithm, sig.signingAddress))
+        val answer = exchange.responseText.toByteArray(Charsets.UTF_8)
 
-        return when (kind) {
-            TEEMessageSignature.Kind.PROVIDER_TEE -> {
-                val model = att.gpuSigningAddress?.lowercase()
-                when {
-                    model != null && signer == model && att.gpuSigningKeyBoundToHardware == true -> ResponseVerification.Verified(signer)
-                    att.gpuSigningKeyBoundToHardware != true && model == signer -> unverified(ResponseVerification.UnverifiedReason.SignerUnattested(signer))
-                    else -> mismatch(model ?: "an attested model key", signer)
-                }
-            }
-            TEEMessageSignature.Kind.GATEWAY -> {
-                val gw = att.signingAddress?.lowercase()
-                if (gw != null && signer == gw && att.signingKeyBoundToHardware == true && att.quoteVerification?.isVerified == true) {
-                    unverified(ResponseVerification.UnverifiedReason.GatewayTrustOnly(signer))
-                } else mismatch(gw ?: "an attested gateway key", signer)
-            }
-            TEEMessageSignature.Kind.UNKNOWN -> mismatch("a known signature_kind", "unknown")
+        if (kind == TEEMessageSignature.Kind.GATEWAY) {
+            val gateway = signers.gateway?.takeIf { algorithm == SigningAlgorithm.ECDSA }   // the gateway's ed25519 key is in no report
+            return if (gateway != null && checks(exchange) { gateway.verifyGatewayResponse(it, answer, receipt) } == null)
+                unverified(ResponseVerification.UnverifiedReason.GatewayTrustOnly(claimed))
+            else mismatch(att.signingAddress?.lowercase() ?: "an attested gateway key", claimed)
         }
+        if (algorithm == SigningAlgorithm.ED25519) {
+            return if (signers.model != null && checks(exchange) { signers.model.verifyModelResponse(it, answer, receipt) } == null) ResponseVerification.Verified(claimed)
+            else mismatch("a valid ed25519 signature by the attested model key", claimed)
+        }
+        val refusals = signers.ecdsa.checked.map { report -> checks(exchange) { report.verifyModelResponse(it, answer, receipt) } ?: return ResponseVerification.Verified(claimed) }
+        val node = att.gpuSigningAddress?.lowercase()
+        return when {
+            refusals.any { it == ErrorCode.SIGNATURE_INVALID || it == ErrorCode.SIGNATURE_FORMAT_INVALID } -> mismatch("a valid ecdsa signature", "unrecoverable signature")
+            // no verified report says which enclaves sign so, or none names the address the model's own host gives as its own; or the signer is
+            // a machine NVIDIA was never asked about ([EcdsaSigners])
+            signers.ecdsa.checked.isEmpty() || node == claimed || signers.ecdsa.gpuUnasked.any { report -> checks(exchange) { report.verifyModelResponse(it, answer, receipt) } == null } -> unverified(ResponseVerification.UnverifiedReason.SignerUnattested(claimed))
+            else -> mismatch(node ?: "an attested model key", claimed)
+        }
+    }
+
+    /** null when [check] passes for one of the bodies the signer may have hashed; else why the last one didn't. An unknown code is no pass. */
+    private fun checks(exchange: SignedExchange, check: (ByteArray) -> Unit): ErrorCode? {
+        var why: ErrorCode? = ErrorCode.SIGNATURE_PAYLOAD_MISMATCH
+        for (body in exchange.requestBodyCandidates) try { check(body); return null } catch (e: NearAIException) { if (e.code != ErrorCode.SIGNATURE_PAYLOAD_MISMATCH) why = e.code }
+        return why
     }
 }

@@ -1,10 +1,12 @@
 // android-only until iOS's sha: audit's 1.1.0 near.ai trust spec (2026-10-30, every value checked against a live
 // glm-5-3-flash report), items (a) and (b). The fixture both platforms pin is
 // src/test/resources/fixtures/nearai-trust/ (audit's bytes; iOS vendors the same files).
-// ports: teemoon/Confidential/ActionLogBinding.swift (iOS v1.2.1; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
+// ports: teemoon/Confidential/ActionLogBinding.swift (iOS v1.3.0; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
 package ai.teemoon.confidential
 
+import ai.teemoon.nearai.verifier.RuntimeMeasurements
 import java.security.MessageDigest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -108,8 +110,10 @@ object ComposeManagerBinding {
 }
 
 /**
- * (b) RTMR3's event log replayed against the model node quote: what binds compose_hash and os_image_hash to the
- * hardware. The log is info.tcb_info.event_log — not the top-level event_log and not the compose manager's, which are
+ * (b) RTMR3's event log replayed against the model node quote, by near.ai's own rule (its SDK since 2026-12-24; the cases are the iPhone's
+ * conformance/bootlog.json): what binds compose_hash and os_image_hash to the hardware. The measurements are the ones named before
+ * `system-ready`. Software goes on writing to RTMR3 after the boot, so never take a name's last event, and never read a log that doesn't
+ * say where the boot ended. The log is info.tcb_info.event_log — not the top-level event_log and not the compose manager's, which are
  * different logs. `imr` and `event_type` arrive as decimal strings or numbers (both seen live, 2026-10-30).
  */
 object Rtmr3Replay {
@@ -128,8 +132,8 @@ object Rtmr3Replay {
         }
     }.getOrNull()
 
-    /** 48 zero bytes, then SHA384(rtmr3 ‖ digest) for every imr-3 entry in array order. */
-    fun replay(entries: List<Entry>): ByteArray = entries.filter { it.imr == 3 }.fold(ByteArray(48)) { acc, e -> sha384(acc + e.digest) }
+    /** 48 zero bytes, then SHA384(rtmr3 ‖ digest) for every imr-3 entry in array order, each digest computed ([read] holds a stated one to it). */
+    fun replay(entries: List<Entry>): ByteArray = entries.filter { it.imr == 3 }.fold(ByteArray(48)) { acc, e -> sha384(acc + digest(e)) }
 
     /** An entry's digest is SHA384(u32le(event_type) ‖ ":" ‖ event ‖ ":" ‖ payload). */
     fun digest(e: Entry): ByteArray {
@@ -139,45 +143,134 @@ object Rtmr3Replay {
     }
     fun digestRecomputes(e: Entry): Boolean = digest(e).contentEquals(e.digest)
 
+    /** What the boot measured, in hex as near.ai's SDK gives it. Null: the boot named none, or an empty one. [keyProvider]: the payload as served, JSON. */
+    class Measured(val composeHash: String?, val osImageHash: String?, val instanceId: String?, val mrKms: String?, val keyProvider: ByteArray?)
+
+    enum class Why {
+        RTMR3,
+        /** An event of register 3 that is no dstack runtime event (nothing hashes its name), or a name with ":" in it: the digest joins type, name and payload with ":", so another name and payload have the same one. */
+        EVENT,
+        /** A name that is read, twice before `system-ready`. */
+        TWICE,
+        NO_SYSTEM_READY,
+        EVENT_DIGEST,
+    }
+
+    sealed interface Reading {
+        /** No boot event log. */
+        data object Absent : Reading
+        data class Refused(val why: Why, val event: String = "") : Reading
+        class Read(override val measured: Measured) : Reading
+
+        val measured: Measured? get() = null
+    }
+
+    /** dstack's runtime event, the only type register 3 holds. */
+    private const val RUNTIME_EVENT = 0x0800_0001L
+    private val READ = setOf("compose-hash", "os-image-hash", "instance-id", "mr-kms", "app-id", "key-provider")
+
+    /** Every entry of register 3 is held to the rule, the ones after `system-ready` too; only the ones before it name anything. */
+    fun read(entries: List<Entry>?, nodeRtmr3: ByteArray): Reading {
+        if (entries.isNullOrEmpty()) return Reading.Absent
+        val named = HashMap<String, ByteArray>()
+        var isBoot = true
+        for (e in entries) {
+            if (e.imr != 3) continue
+            if (e.eventType != RUNTIME_EVENT || ':' in e.event) return Reading.Refused(Why.EVENT, e.event)
+            if (e.digest.isNotEmpty() && !digestRecomputes(e)) return Reading.Refused(Why.EVENT_DIGEST, e.event)
+            if (!isBoot) continue
+            if (e.event == "system-ready") isBoot = false
+            else if (e.event in READ && named.put(e.event, e.payload) != null) return Reading.Refused(Why.TWICE, e.event)
+        }
+        if (isBoot) return Reading.Refused(Why.NO_SYSTEM_READY)
+        if (!replay(entries).contentEquals(nodeRtmr3)) return Reading.Refused(Why.RTMR3)
+        fun value(name: String) = named[name]?.takeIf { it.isNotEmpty() }
+        return Reading.Read(Measured(value("compose-hash")?.toHex(), value("os-image-hash")?.toHex(), value("instance-id")?.toHex(), value("mr-kms")?.toHex(), value("key-provider")))
+    }
+
+    /** The enclave's instance id as dstack measured it. null is no id. Never read `info.instance_id` for this (1.1.2, iOS, audit trust1e): it is unsigned. */
+    fun instanceID(entries: List<Entry>?, nodeRtmr3: ByteArray): String? = read(entries, nodeRtmr3).measured?.instanceId
+
+    /** No list of the app's own: none, null or an empty one. Any other value there is a list, read or refused. */
+    internal fun isAbsent(list: JsonElement?): Boolean = list == null || list is JsonNull || (list is JsonArray && list.isEmpty())
+
     /**
-     * The enclave's instance id as dstack measured it: the RTMR3 `instance-id` event's payload (hex), only when the IMR3 log replays to the quote's RTMR3 and the
-     * event hashes to its digest. null is no id. Never read `info.instance_id` for this (1.1.2, iOS, audit trust1e): it is unsigned.
+     * The answer for a report near.ai's SDK verified. It replayed the report's own `event_log` by the same rule, and its measurements count. [list], the app's
+     * own (`info.tcb_info.event_log`), must say the same when it is there; with none the SDK's reading is enough. Then the guest image the report claims without
+     * a signature. Null: the SDK didn't verify it, so [check] reads the list. The cases are the iPhone's (bootlog.json, `verified`).
      */
-    fun instanceID(entries: List<Entry>?, nodeRtmr3: ByteArray): String? {
-        if (entries == null || !replay(entries).contentEquals(nodeRtmr3)) return null
-        val event = entries.lastOrNull { it.imr == 3 && it.event == "instance-id" } ?: return null
-        if (event.payload.isEmpty() || !digestRecomputes(event)) return null
-        return event.payload.toHex()
+    internal fun result(check: ReportCheck?, list: JsonElement?, nodeRtmr3: ByteArray, claimedOsImage: String?): BootLogReplay? {
+        val theirs = check?.verified?.deployment?.runtimeMeasurements ?: return null
+        fun mismatch(what: BootLogReplay.What) = BootLogReplay.Mismatch(what)
+        if (!isAbsent(list)) {
+            val entries = (list as? JsonArray)?.let(::entries) ?: return mismatch(BootLogReplay.What.OTHER_READING)
+            when (val own = read(entries, nodeRtmr3)) {
+                Reading.Absent -> Unit
+                is Reading.Refused -> return mismatch(if (own.why == Why.EVENT_DIGEST) BootLogReplay.What.EVENT_DIGEST else BootLogReplay.What.RTMR3)
+                is Reading.Read -> if (!agrees(own.measured, theirs)) return mismatch(BootLogReplay.What.OTHER_READING)
+            }
+        }
+        if (plainHex(theirs.composeHash) == null) return BootLogReplay.Absent
+        val os = plainHex(theirs.osImageHash)
+        return if (os != null && claimedOsImage != null && os != plainHex(claimedOsImage)) mismatch(BootLogReplay.What.OS_IMAGE_HASH) else BootLogReplay.Matches
+    }
+
+    private fun agrees(own: Measured, theirs: RuntimeMeasurements): Boolean = plainHex(theirs.instanceId) == own.instanceId && plainHex(theirs.mrKms) == own.mrKms &&
+        plainHex(theirs.osImageHash) == own.osImageHash && plainHex(theirs.composeHash) == own.composeHash
+
+    /** The SDK's hex as the log had it: a prefix and capitals are allowed there. Null: none. */
+    internal fun plainHex(hex: String?): String? = hex?.lowercase()?.removePrefix("0x")?.takeIf { it.isNotEmpty() }
+
+    /** The list near.ai's SDK read: a report's own `event_log`, JSON or JSON in a text. */
+    internal fun readOwnList(report: JsonObject, nodeQuoteHex: String?): Reading {
+        val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return Reading.Absent
+        val log = report["event_log"].let { v -> if (v is JsonPrimitive && v.isString) runCatching { Json.parseToJsonElement(v.content) }.getOrNull() else v }
+        return read((log as? JsonArray)?.let(::entries), node.body.rtmr3)
     }
 
     /** Every report-level replay ([instanceID] over a report's `info`) this process has run: the send-glide tests read it. */
     val reportReplays: Int get() = reportReplayCount.get()
     private val reportReplayCount = java.util.concurrent.atomic.AtomicInteger()
 
-    /** The instance id from a report's `info` (its `tcb_info.event_log`, object or JSON string) against the node's quote. */
-    fun instanceID(info: JsonObject?, nodeQuoteHex: String?): String? {
+    /** The instance id from a report's `info` against the node's quote ([read]). */
+    fun instanceID(info: JsonObject?, nodeQuoteHex: String?): String? = read(info, nodeQuoteHex).measured?.instanceId
+
+    /** A report's log (its `info.tcb_info.event_log`, `tcb_info` an object or a JSON string) against its own quote. */
+    fun read(info: JsonObject?, nodeQuoteHex: String?): Reading {
         reportReplayCount.incrementAndGet()
-        val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return null
+        val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return Reading.Absent
         val tcb = when (val t = info?.get("tcb_info")) {
             is JsonObject -> t
             is kotlinx.serialization.json.JsonPrimitive -> t.takeIf { it.isString }?.content?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             else -> null
         }
-        return instanceID((tcb?.get("event_log") as? JsonArray)?.let(::entries), node.body.rtmr3)
+        return read((tcb?.get("event_log") as? JsonArray)?.let(::entries), node.body.rtmr3)
     }
 
     fun check(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?): BindingCheck {
         val log = (tcbInfo?.get("event_log") as? JsonArray) ?: return BindingCheck.Inconclusive("no boot event log")
         val entries = entries(log) ?: return BindingCheck.Failed("the boot event log does not parse")
-        val compose = entries.lastOrNull { it.imr == 3 && it.event == "compose-hash" } ?: return BindingCheck.Inconclusive("the boot event log names no compose")
+        if (entries.isEmpty()) return BindingCheck.Inconclusive("no boot event log")
         val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return BindingCheck.Inconclusive("no model node quote to replay against")
-        if (!replay(entries).contentEquals(node.body.rtmr3)) return BindingCheck.Failed("the boot event log does not replay to the quote's RTMR3")
-        val os = entries.lastOrNull { it.imr == 3 && it.event == "os-image-hash" }
-        for (e in listOfNotNull(compose, os)) if (!digestRecomputes(e)) return BindingCheck.Failed("$DIGEST_MISMATCH_PREFIX${e.event}” does not match its digest")
-        val appCompose = tcbInfo.str("app_compose") ?: return BindingCheck.Inconclusive("no launch config to compare")
-        if (!compose.payload.contentEquals(sha256(appCompose.toByteArray(Charsets.UTF_8))) || tcbInfo.str("compose_hash")?.lowercase() != compose.payload.toHex())
-            return BindingCheck.Failed(COMPOSE_MISMATCH)
-        if (os != null && osImageHash != null && os.payload.toHex() != osImageHash.lowercase()) return BindingCheck.Failed(OS_MISMATCH)
+        return check(read(entries, node.body.rtmr3), tcbInfo.str("app_compose"), tcbInfo.str("compose_hash"), osImageHash)
+    }
+
+    internal fun check(log: Reading, appCompose: String?, composeHash: String?, osImageHash: String?): BindingCheck {
+        val measured = when (log) {
+            Reading.Absent -> return BindingCheck.Inconclusive("no boot event log")
+            is Reading.Refused -> return BindingCheck.Failed(when (log.why) {
+                Why.RTMR3 -> "the boot event log does not replay to the quote's RTMR3"
+                Why.EVENT -> "the boot event log has an event nothing measures by name"
+                Why.TWICE -> "the boot event log names “${log.event}” twice"
+                Why.NO_SYSTEM_READY -> "the boot event log does not say where the boot ended"
+                Why.EVENT_DIGEST -> "$DIGEST_MISMATCH_PREFIX${log.event}” does not match its digest"
+            })
+            is Reading.Read -> log.measured
+        }
+        val compose = measured.composeHash ?: return BindingCheck.Inconclusive("the boot event log names no compose")
+        if (appCompose == null) return BindingCheck.Inconclusive("no launch config to compare")
+        if (compose != sha256(appCompose.toByteArray(Charsets.UTF_8)).toHex() || composeHash?.lowercase() != compose) return BindingCheck.Failed(COMPOSE_MISMATCH)
+        if (measured.osImageHash != null && osImageHash != null && measured.osImageHash != osImageHash.lowercase()) return BindingCheck.Failed(OS_MISMATCH)
         return BindingCheck.Verified("launch config and OS image bound to the model's hardware")
     }
 }
@@ -232,7 +325,7 @@ object DeployLog {
 
     /**
      * (c) What the log names as up, walked newest first (audit 2026-11-06, canonical rule A; iOS
-     * ActionLogReading.runningServices (iOS v1.2.1)): an entry naming services decides the ones no newer entry decided
+     * ActionLogReading.runningServices (iOS v1.3.0)): an entry naming services decides the ones no newer entry decided
      * (an up attributes, a down retires). An entry naming none is the whole file — compose-manager runs
      * `up -d --remove-orphans` per model project — so it decides every service [servicesIn] reads from that revision,
      * and every older entry of that file is ignored. A whole file it can't read is one row with service "", services
@@ -241,11 +334,36 @@ object DeployLog {
      * so an older file naming the same service can't reclaim it. Cross-file eviction (two files sharing one project)
      * isn't in the log and isn't modelled. Each row carries its entry's index, for [undecidableServices].
      */
-    fun runningServices(actions: JsonArray, servicesIn: (Source) -> List<String>?): List<RunningService> {
+    fun runningServices(actions: JsonArray, servicesIn: (Source) -> List<String>?): List<RunningService> = walk(actions, servicesIn).rows
+
+    /**
+     * The services a file's newest running revision names that no retained entry decides (android leads, the audit round of 2026-12-22;
+     * iOS port pending (1.2.2)). near.ai's compose manager prunes its log, and an up that names services replaces only those: on the
+     * DeepSeek-V4.1-Flash-1017 machines the retained entries attribute 5 of the 19 services the newest revision names, and the eight
+     * engines and the router have none. They run, but nothing in the log says from which revision, so the file's text (and the review
+     * of what it names) says nothing sure about them. For each file with a row the log vouches for: the names of its newest up
+     * revision, less every name an entry decided, up or down. A revision that can't be read names nothing here (the walk already
+     * says "services unknown" for it); a file whose only rows in [running] are undecidable leftovers is left out, as nothing says it still runs.
+     * Read by the audit rollup alone, as a gap: never evidence, never the gate's.
+     */
+    fun unattributedServices(actions: JsonArray, servicesIn: (Source) -> List<String>?, running: List<RunningService>): List<String> {
+        val walked = walk(actions, servicesIn)
+        val out = LinkedHashSet<String>()
+        for ((file, newest) in walked.newestUp) {
+            if (running.none { it.file == file && it.service.isNotEmpty() && !it.undecidable }) continue
+            servicesIn(newest)?.filterTo(out) { it !in walked.decided }
+        }
+        return out.toList()
+    }
+
+    private class Walk(val rows: List<RunningService>, val decided: Set<String>, /** Each file's newest up the walk reached, by file. */ val newestUp: Map<String, Source>)
+
+    private fun walk(actions: JsonArray, servicesIn: (Source) -> List<String>?): Walk {
         val pinned = pinnedHashes(actions)
         val decided = HashSet<String>(); val deadFiles = HashSet<String>()
         val bound = HashMap<String, Set<String>>()
         val rows = ArrayList<RunningService>()
+        val newestUp = LinkedHashMap<String, Source>()
         for (index in actions.indices.reversed()) {
             val a = actions[index] as? JsonObject ?: continue
             val action = a.str("action")
@@ -257,7 +375,7 @@ object DeployLog {
             if (named == null) deadFiles += file
             fun row(service: String) = RunningService(service, file, source.fileSha256, commit, a.str("tag"), a.str("timestamp"), entry = index)
             val limit = bound[file]
-            if (action == "compose_up") servicesIn(source)?.toSet()?.let { revision -> bound[file] = limit?.intersect(revision) ?: revision }
+            if (action == "compose_up") { newestUp.putIfAbsent(file, source); servicesIn(source)?.toSet()?.let { revision -> bound[file] = limit?.intersect(revision) ?: revision } }
             val all = named ?: servicesIn(source)
             if (all == null) { if (action == "compose_up") rows += row(""); continue }
             // A name a newer up's revision lacks was removed as an orphan: this entry still decides it, as gone.
@@ -265,7 +383,7 @@ object DeployLog {
             decided += retired
             for (name in all) if (name !in retired && decided.add(name) && action == "compose_up") rows += row(name)
         }
-        return rows
+        return Walk(rows, decided, newestUp)
     }
 
     /** The whole-file entries the walk can reach: the newest of each file, since it kills the older ones. Fetched before the walk. */
@@ -340,8 +458,5 @@ object DeployLog {
 
     /** The service names of a compose file (manifest JSON unwrapped first): the headers of its `services:` block. */
     fun serviceNames(compose: String): List<String> =
-        PlaintextExposure.serviceBlocks(PlaintextExposure.dockerComposeYaml(compose)).mapNotNull { block ->
-            val header = block.substringBefore('\n').trim()
-            if (header.endsWith(":")) header.dropLast(1) else null
-        }
+        ComposeFile.of(compose)?.services.orEmpty().map { it.name }
 }

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.2.1; 1.2.1 audit FIX 2, pm 2026-12-16): the trace half of each case —
+// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.0; 1.2.1 audit FIX 2, 2026-12-16): the trace half of each case —
 //        anUnboundLogWithItsBootLogPresentShowsTheFinding, theUnboundLogCause, noActionsInTheReportCause, noGPUNodeHostCause,
 //        aListedEnclaveWithNoReportCause, aRecordWithNoNodeReportNeverTraces, aBoundLogWithAHostIsPendingUntilTheWalkAnswers,
 //        theSessionsTraceFollowsItsScope. The rollup half (orange hero, orange lock, AmbiguousPathCopy) is app ChatPathUntraceableRollupTest:
@@ -50,7 +50,7 @@ class ChatPathUntraceableTest {
     @Before fun offline() {
         NearAIModelCatalog.resetTierCache()
         NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null })
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> throw IOException("offline test") }, upgradeAttempted = HashSet(), sleepMs = {})
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> throw IOException("offline test") })
     }
 
     /** The live report with [edit] applied to its compose_manager_attestation, through (a) and (b), no file fetched. */
@@ -78,28 +78,42 @@ class ChatPathUntraceableTest {
     /**
      * Round 3 (iOS, audit of record M1): an unbound log still names what runs (iOS TrustScope.running reads names and hashes whatever
      * (a) said; only the walk needs the bind), so the rollup's untraceable walk has every running revision's page to add. Android-only shape:
-     * the rows sit in [NearTrustScope.unboundRunning], read by the rollup alone. Nothing the gate or the sheet reads moves: no running row, no
-     * pair, no hash check, and a file that doesn't hash to the log's pin can't break an unbound scope here.
+     * the rows sit in [NearTrustScope.unboundRunning]. The sheet still reads none of them: no running row, no path, no image.
+     *
+     * Rewritten for (1.2.2, kit sendgate 0.9.9; was anUnboundLogStillNamesWhatRunsForTheRollupOnly, which pinned 1.2.1: no pair, no
+     * hash check, and a file that doesn't hash to the log's pin couldn't break an unbound scope). One rule on both platforms now: the unbound
+     * log's files are compared with the bound log's pairs, and a mismatch is a hard break with the unconfirmed line, never the signed-log one.
+     * protects: one unbound-log rule on both platforms (the )
      */
-    @Test fun anUnboundLogStillNamesWhatRunsForTheRollupOnly() {
+    @Test fun anUnboundLogStillNamesWhatRunsAndItsFilesAreCompared() {
         val bound = scope(host)
         val unbound = scope(host) { JsonObject(it - "quote") }
         assertTrue("precondition: the bound log names running revisions", bound.runningSources.isNotEmpty())
         assertTrue("a bound log's rows are its own", bound.unboundRunning.isEmpty())
         assertEquals("the same revisions, read off the unbound log", bound.runningSources.toSet(), unbound.runningSources.toSet())
         assertEquals(bound.runningServices.map { it.service to it.file }, unbound.unboundRunning.map { it.service to it.file })
-        // what the sheet and the gate read is as it was
+        // what the sheet reads is as it was: nothing from a log no hardware confirms
         assertTrue(unbound.runningServices.isEmpty()); assertTrue(unbound.activeRunning.isEmpty())
-        assertTrue(unbound.composeFiles.isEmpty()); assertTrue(unbound.wholeFileSources.isEmpty())
         assertNull(unbound.chatPath); assertNull(unbound.runningImages)
+        // the files to fetch and the pairs to compare are the bound log's: the same whole files, the same pairs, the same cap
+        assertTrue("precondition: the bound log has pairs", bound.composeFiles.isNotEmpty())
+        assertEquals(bound.wholeFileSources, unbound.wholeFileSources)
+        assertEquals(bound.composeFiles.map { it.key to it.fileSHA256 }, unbound.composeFiles.map { it.key to it.fileSHA256 })
+        assertEquals(ComposeFiles.toFetch(bound.runningServices), ComposeFiles.toFetch(unbound.comparedRunning))
+        // nothing fetched yet: not bound is soft, as before, and nothing is a break
         assertEquals(NearTrustScope.Severity.SOFT, unbound.severity)
         assertNull(unbound.hardBreakReason)
-        // a body that doesn't hash to the log's pin: evidence on a bound log, nothing on an unbound one (the gate reads composeFiles only)
+        // a body that doesn't hash to the log's pin is evidence under either log; what it is called depends on the bind
         val pair = ComposeFiles.toFetch(bound.runningServices).first()
         val wrong = mapOf(pair to ComposeFileFetch.Digest("00".repeat(32)))
         fun with(edit: (JsonObject) -> JsonObject) = NearTrustScope.fromDcap(JsonObject(report + ("compose_manager_attestation" to edit(cm))), nonce, nodeQuote, ok, ok, wrong, emptyMap(), host)
-        assertEquals("precondition: the mismatch blocks on the bound log", NearTrustScope.Severity.HARD, with { it }.severity)
-        assertEquals("the unbound log's severity is the bind's alone", NearTrustScope.Severity.SOFT, with { JsonObject(it - "quote") }.severity)
+        val boundWrong = with { it }; val unboundWrong = with { JsonObject(it - "quote") }
+        assertEquals("the mismatch blocks on the bound log", NearTrustScope.Severity.HARD, boundWrong.severity)
+        assertEquals(NearTrustScope.RECIPE_UNVERIFIED, boundWrong.hardBreakReason)
+        assertEquals("a bound log's mismatch is never the unconfirmed kind", NearTrustScope.Severity.HARD, boundWrong.severity(countUnconfirmedRunning = false))
+        assertEquals("the mismatch blocks on the unbound log too (backlog #108)", NearTrustScope.Severity.HARD, unboundWrong.severity)
+        assertEquals("unconfirmed, never the signed-log line", TrustScopeText.UnboundRunning.REASON, unboundWrong.hardBreakReason)
+        assertEquals("it is the unbound scope's only break", NearTrustScope.Severity.SOFT, unboundWrong.severity(countUnconfirmedRunning = false))
         // no actions: nothing to name
         assertTrue(scope(host) { JsonObject(it - "actions") }.runningSources.isEmpty())
     }
@@ -188,8 +202,7 @@ class ChatPathUntraceableTest {
     @Test fun aFailedGitHubFetchIsUntraceableNotPending() = runTest {
         val intel = CompletableDeferred<Unit>(); val github = CompletableDeferred<Unit>()
         val asked = java.util.concurrent.atomic.AtomicInteger()
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); asked.incrementAndGet(); throw IOException("github unreachable") },
-            upgradeAttempted = HashSet(), sleepMs = {}, io = StandardTestDispatcher(testScheduler))
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); asked.incrementAndGet(); throw IOException("github unreachable") }, io = StandardTestDispatcher(testScheduler))
         val record = recordWithTheLiveReport()
         val s = session(this, ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { intel.await(); RecordDcapVerification(manager = ok) }, monotonicMs = { 0L }))
         s.attestation = record
@@ -215,8 +228,7 @@ class ChatPathUntraceableTest {
 
     /** The same pass with GitHub answering files that are not the pinned ones: no body is kept, and the path is not left pending either. */
     @Test fun aFetchThatAnswersTheWrongFilesIsNotLeftPending() = runTest {
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> ProvenanceResponse(200, emptyMap(), "x".toByteArray()) },
-            upgradeAttempted = HashSet(), sleepMs = {}, io = StandardTestDispatcher(testScheduler))
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> ProvenanceResponse(200, emptyMap(), "x".toByteArray()) }, io = StandardTestDispatcher(testScheduler))
         val record = recordWithTheLiveReport()
         val s = session(this, ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { RecordDcapVerification(manager = ok) }, monotonicMs = { 0L }))
         s.attestation = record
@@ -230,8 +242,7 @@ class ChatPathUntraceableTest {
     /** A switch drops the pass: nothing of the old record reads as still walking. */
     @Test fun aSwitchEndsTheWalk() = runTest {
         val github = CompletableDeferred<Unit>()
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); throw IOException("github unreachable") },
-            upgradeAttempted = HashSet(), sleepMs = {}, io = StandardTestDispatcher(testScheduler))
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> github.await(); throw IOException("github unreachable") }, io = StandardTestDispatcher(testScheduler))
         val record = recordWithTheLiveReport()
         val s = session(this, ConfidentialSession.Services(skipLiveAttestation = true, verifyDcap = { RecordDcapVerification(manager = ok) }, monotonicMs = { 0L }))
         s.attestation = record

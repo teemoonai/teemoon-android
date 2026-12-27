@@ -1,4 +1,4 @@
-// ports: teemoonTests/ForgedSiblingQuoteTests.swift (iOS v1.2.1; 1.1.1 audit A2/A1). everyGenuineListedQuoteStillVerifiesLocally is
+// ports: teemoonTests/ForgedSiblingQuoteTests.swift (iOS v1.3.0; 1.1.1 audit A2/A1). everyGenuineListedQuoteStillVerifiesLocally is
 //        ForgedQuoteTest.everyGenuineListedQuoteStillVerifies here, and aQuoteSignedByAKeyItCarriesItselfIsNotVerified is its
 //        forged-fixture twin below; the fixture is audit's forge of live entry [1] (forge.py, sha256 61d22619...dbc5), byte-identical.
 package ai.teemoon.confidential
@@ -37,6 +37,9 @@ internal object ForgedSibling {
 }
 
 class ForgedSiblingQuoteTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     @Test fun theFixtureIsAuditsForgeByteForByte() = assertEquals(ForgedSibling.FIXTURE_SHA256, ForgedSibling.fixtureSha256())
 
     @Test fun aQuoteSignedByAKeyItCarriesItselfIsNotVerified() {
@@ -53,8 +56,7 @@ class ForgedSiblingQuoteTest {
         val c = LiveCandidates.load()
         val record = AttestationRecord.preview.copy(modelCandidates = ModelCandidates.enclaves(c.body, c.nonce, c.key))
         val seen = Collections.synchronizedList(mutableListOf<ByteArray>())
-        val collateral = CollateralProvider { quote -> seen.add(quote); throw java.io.IOException("timed out") }
-        val result = DcapService(collateral, DcapQvlEngine { _, _, _ -> throw AssertionError("no collateral, no engine") }).verify(record)
+        val result = DcapService(intelDown(seen)).verify(record)
         for (listed in c.list) {
             val quote = listed.getValue("intel_quote").jsonPrimitive.content.removePrefix("0x").hexToBytes()
             assertTrue("a listed quote never reached DCAP", seen.any { it.contentEquals(quote) })

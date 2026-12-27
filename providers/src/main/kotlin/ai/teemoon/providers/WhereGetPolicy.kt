@@ -1,6 +1,6 @@
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.1)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.1; catalogCount, presetTrailingText, canBrowse by live source)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.2.1; recommendedPhoneModel reads the RAM floor)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.0)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.0; catalogCount, presetTrailingText, canBrowse by live source)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.0; recommendedPhoneModel reads the RAM floor)
 package ai.teemoon.providers
 
 /**
@@ -47,6 +47,10 @@ class WhereGetPolicy(
             WhereLocality.of(p) == f
         }
 
+    /** The tab's cloud setups with no model: saved before their list could be read, or their last one taken off. No model's row speaks for them. */
+    val withoutAModel: List<Provider>
+        get() = filteredProviders.filter { WhereLocality.of(it) == WhereLocality.CLOUD && it.equipped.isEmpty() && !it.isFixedAnswerService }
+
     val downloadableModels: List<LocalModel>
         get() {
             val owned = providers.mapNotNull { it.localModelID }.toSet()
@@ -73,6 +77,15 @@ class WhereGetPolicy(
         get() = filteredProviders.filter { canBrowse(it) }
 
     /**
+     * The user's own cloud setups `get` offers to browse; the known providers have rows of their own. One with no model already has a row up in
+     * the list that opens the same models ([withoutAModel]), so none here, except [filtered] ("show only"), which hides that one.
+     */
+    fun ownToBrowse(filtered: Boolean): List<Provider> {
+        val listed = if (filtered) emptySet() else withoutAModel.mapTo(HashSet()) { it.id }
+        return browseableProviders.filter { isCustom(it) && it.id !in listed }
+    }
+
+    /**
      * The trailing text on a `get` row: "add key" until there is one, then the
      * model count. Nothing at all when the server has not answered yet — a
      * made-up number is worse than no number.
@@ -97,11 +110,15 @@ class WhereGetPolicy(
         if (WhereLocality.of(provider) == WhereLocality.HOME) return false
         if (provider.isFixedAnswerService) return false
         if (!hasKey(provider)) return false
-        // A known catalogue is browsable; a custom endpoint only when its setup says so, since its `/models` may not
-        // exist and a 401 there reads as a bad key (iOS). There is no "search-first" class any more: every
+        // One with no model has no other row: its list is the way to one, even if it has to be typed.
+        if (provider.equipped.isEmpty()) return true
+        // A known catalogue is browsable, and a server that has answered with a list ([catalogCount]: the saved one). Any
+        // other custom endpoint only when its setup says so, since its `/models` may not exist and a 401 there reads as a
+        // bad key (iOS). Never a flag written at the save: setups saved before would not have it. There is no "search-first" class any more: every
         // cloud catalogue browses the same way (df74f65).
         val source = WhereProviderPresentation.liveCatalogSource(provider)
-        return provider.supportsModelBrowsing || (source != null && source != EndpointModelCatalog.Source.GENERIC)
+        return provider.supportsModelBrowsing || (source != null && source != EndpointModelCatalog.Source.GENERIC) ||
+            KeyServer.knows(Provider.parsedHost(provider.openAIBaseUrl)) || catalogCount(provider) != null
     }
 
 

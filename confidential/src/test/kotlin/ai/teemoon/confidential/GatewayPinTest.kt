@@ -1,8 +1,8 @@
-// ports: teemoonTests/GatewayPinTests.swift (iOS v1.2.1; SDK track C1b, docs/NEARAI_SDK_C.md rules 4-5, TLA+ GatewayPin)
+// ports: teemoonTests/GatewayPinTests.swift (iOS v1.3.0; SDK track C1b, docs/NEARAI_SDK_C.md rules 4-5, TLA+ GatewayPin)
 //
 // The chat connection is pinned to the gateway's attested TLS key, and a refused pin sends nothing, never wedges, and
-// refetches on the next send. The transport's half (the client a sealed request rides, the refusal's mapping) is
-// inference's GatewayPinTransportTest.
+// refetches on the next send. The connection itself is NearWireTest's; what a turn does with a refusal is inference's
+// GatewayPinTransportTest.
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.EndpointDirectory
@@ -14,11 +14,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -32,7 +29,7 @@ class GatewayPinTest {
     /** A record whose gateway leg is bound: the live capture through fetch, the peer captured on its connection. */
     private fun boundRecord(): AttestationRecord = runBlocking {
         val c = LiveGatewayTLS.load()
-        AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> error("unused") }, gatewayHttp = { _, _ -> Triple(200, c.body, c.peerSPKI) })
+        AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> error("unused") }, gatewayHttp = { _, _ -> Triple(200, c.body, c.peerSPKI) }, reports = NearKit.reports())
     }
 
     // MARK: the decision
@@ -50,35 +47,21 @@ class GatewayPinTest {
         assertEquals(GatewayPin.Decision.ACCEPT, GatewayPin.decide(trustPassed = true, leafSPKI = fp.uppercase(), pins = setOf(fp)))
     }
 
-    // MARK: the handshake the pinned client inspects (OkHttp's network interceptor reads these certificates)
-
-    private fun liveLeaf() = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(LiveGatewayTLS.load().peerLeafDER))
-
+    /** near.ai's own certificate, as its gateway served it, is accepted under its pin and no other. */
     @Test fun theLiveLeafPassesItsOwnPinAndNoOther() {
         val c = LiveGatewayTLS.load()
-        GatewayPin.session(c.peerSPKI).inspect(listOf(liveLeaf()))           // no throw
-        val other = GatewayPin.session("cd".repeat(32))
-        val before = other.refusals
-        try { other.inspect(listOf(liveLeaf())); fail("a leaf outside the pin must be refused") } catch (e: GatewayPinRefused) { /* expected */ }
-        assertEquals(before + 1, other.refusals)
+        val leaf = TlsAttestationVerifier.spkiSha256(CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(c.peerLeafDER)).encoded)
+        assertEquals(GatewayPin.Decision.ACCEPT, GatewayPin.decide(trustPassed = true, leafSPKI = leaf, pins = setOf(c.peerSPKI)))
+        assertEquals(GatewayPin.Decision.REFUSE_OUTSIDE_PIN, GatewayPin.decide(trustPassed = true, leafSPKI = leaf, pins = setOf("cd".repeat(32))))
     }
 
-    @Test fun aHandshakeWithNoCertificateIsRefused() {
-        val s = GatewayPin.session("ef".repeat(32))
-        try { s.inspect(emptyList()); fail() } catch (e: GatewayPinRefused) { /* expected */ }
-        assertEquals(1, s.refusals)
-    }
+    // MARK: which key a request is pinned to
 
-    // MARK: which client a request rides
-
-    @Test fun sealedRequestsUseThePinnedClient() {
+    @Test fun sealedRequestsArePinnedToTheAttestedKey() {
         val record = boundRecord()
         val pin = record.gatewayTLS!!.fingerprint!!
         val ctx = TeeContext(LiveGatewayTLS.BASE, "m", "", record, null, null)
         assertEquals(pin.lowercase(), ctx.pinnedFingerprint)
-        // One session per pin, for the app's life: the same key in either case is the same session.
-        assertSame(GatewayPin.session(pin), GatewayPin.session(pin.uppercase()))
-        assertNotSame(GatewayPin.session(pin), GatewayPin.session("12".repeat(32)))
     }
 
     /**
@@ -87,7 +70,7 @@ class GatewayPinTest {
      */
     @Test fun aBindingWithNoCapturedPeerStillPinsTheChat() {
         val c = LiveGatewayTLS.load()
-        val record = runBlocking { AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> error("unused") }, gatewayHttp = { _, _ -> Triple(200, c.body, null) }) }
+        val record = boundRecord().let { it.copy(gatewayTLS = it.gatewayTLS!!.copy(peerSPKI = null)) }
         assertNull(record.gatewayTLS?.peerSPKI)
         assertEquals(GatewayTLSBinding.Bound, record.gatewayTLSBinding)
         assertEquals(c.leg["tls_cert_fingerprint"]!!.toString().trim('"').removePrefix("0x").lowercase(), TeeContext(LiveGatewayTLS.BASE, "m", "", record, null, null).pinnedFingerprint)
@@ -122,7 +105,7 @@ class GatewayPinTest {
     }
 
     /**
-     * pm's case: near.ai renewed its key between the fetch and the send. The send is refused once; the session is not
+     * the review's case: near.ai renewed its key between the fetch and the send. The send is refused once; the session is not
      * hard and doesn't block; the next send refetches before it goes (formal RotationRecovers).
      */
     @Test fun aRenewedCertificateRefusesThenRefetches() {
@@ -148,7 +131,7 @@ class GatewayPinTest {
         assertNull("no sealed version for a turn that sent nothing", s.lastSealedE2EEVersion)
     }
 
-    /** near.ai renewed its certificate: after the refusal, the refetched record's new key is the pin on the next send, a new session. */
+    /** near.ai renewed its certificate: after the refusal, the refetched record's new key is the pin on the next send. */
     @Test fun aRenewedCertificateIsPinnedOnTheNextSend() {
         val s = session()
         val old = s.attestation!!   // the preview is computed per read (its fetchedAt is the read's moment): keep the one the session holds
@@ -161,7 +144,6 @@ class GatewayPinTest {
         assertEquals(GatewayTLSBinding.Bound, renewed.gatewayTLSBinding)
         val ctx = TeeContext(LiveGatewayTLS.BASE, "m", "", renewed, null, null)
         assertEquals(renewedFp, ctx.pinnedFingerprint)
-        assertNotSame(GatewayPin.session(AttestationRecord.PREVIEW_GATEWAY_FINGERPRINT), ctx.gatewayPinSession())
         assertFalse(s.degradeIsHardFailure)
         assertNotEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
     }

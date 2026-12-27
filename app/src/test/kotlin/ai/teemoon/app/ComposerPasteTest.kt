@@ -1,4 +1,4 @@
-// the paste rule shared with iOS (pm for the maintainer, 2026-11-07): a pasted image enters the composer as a picked one.
+// the paste rule shared with iOS (review for the maintainer, 2026-11-07): a pasted image enters the composer as a picked one.
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ComposerPaste

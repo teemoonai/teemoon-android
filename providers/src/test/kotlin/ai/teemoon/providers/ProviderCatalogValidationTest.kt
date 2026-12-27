@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogValidationTests.swift (iOS v1.2.1; fireworksPricesAreWellFormed; the four gates over the
+// ports: teemoonTests/ProviderCatalogValidationTests.swift (iOS v1.3.0; fireworksPricesAreWellFormed; the four gates over the
 //        captured near.ai lists are OWED — see below)
 package ai.teemoon.providers
 
@@ -65,7 +65,7 @@ class ProviderCatalogValidationTest {
             assertTrue("${p.name} has a signup URL", !ProviderPresets.signupURL(p.id).isNullOrEmpty())
             assertTrue("${p.name} has a description", !ProviderPresets.description(p.id).isNullOrEmpty())
             assertEquals("${p.name} picks by rule, not a shortlist",
-                ModelDefaultRule.StrongestOpenWeight, ProviderPresets.defaultModelRules[p.id])
+                ModelDefaultRule.StrongestOpenWeight, ProviderPresets.defaultModelRules[p.id].let { (it as? ModelDefaultRule.Preferring)?.otherwise ?: it })
             assertTrue("${p.name} lists publicly, so it is not key-gated",
                 URI(p.endpoint).host !in ProviderPresets.modelListRequiresKeyHosts)
         }

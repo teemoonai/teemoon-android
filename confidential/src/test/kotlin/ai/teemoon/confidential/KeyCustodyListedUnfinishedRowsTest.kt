@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
 //        listedStates table in sendgate.json 0.7.0 says every running outcome leaves CHECKED), on real sessions
 //
 // History: the 1.1.1 audit (LOW, on 9951e20d) made KeyCustodyCopy.listed read UNFINISHED while a listed enclave's scope had running compose rows teemoon
@@ -96,13 +96,30 @@ class KeyCustodyListedUnfinishedRowsTest {
     /**
      * 1.1.2 (sendgate.json listedScope runningMismatch; iOS SendGateRuleTests): a two-entry live list whose second log's one running file
      * was fetched at its pinned commit and doesn't hash to its pin, with [dcap] answering for both entries and their managers, and the fetches to plant.
+     * [unboundSecond] (kit sendgate 0.9.9): the second entry's compose manager sends its log with no quote, so no hardware confirms
+     * the log the mismatching file is pinned by, and there is no manager verdict for it.
      */
-    internal fun listedWithARunningMismatch(dcap: RecordDcapVerification): Triple<ModelCandidates.Listed, RecordDcapVerification, Map<Pair<String, String>, ComposeFileFetch>> {
+    internal fun listedWithARunningMismatch(dcap: RecordDcapVerification, unboundSecond: Boolean = false): Triple<ModelCandidates.Listed, RecordDcapVerification, Map<Pair<String, String>, ComposeFileFetch>> {
         val logs = listOf(log(0, 2), log(1, 3))
         val c = LiveCandidates.load()
-        val listed = ListedNearScopeTest.listed(logs.mapIndexed { i, log -> entryWithLog(c, i, log) }, c.nonce, c.key)
+        val entries = logs.mapIndexed { i, log ->
+            entryWithLog(c, i, log).let { e -> if (unboundSecond && i == 1) ListedNearScopeTest.editManager(e) { cm -> JsonObject(cm - "quote") } else e }
+        }
+        val listed = ListedNearScopeTest.listed(entries, c.nonce, c.key)
         val bad = logs[1][1].let { it.str("commit") to it.str("file") }
-        return Triple(listed, dcap.copy(listed = List(2) { ok }, listedManagers = List(2) { ok }), matching(logs) + (bad to ComposeFileFetch.Digest("0".repeat(64))))
+        return Triple(listed, dcap.copy(listed = List(2) { ok }, listedManagers = listOf(ok, if (unboundSecond) null else ok)), matching(logs) + (bad to ComposeFileFetch.Digest("0".repeat(64))))
+    }
+
+    /**
+     * Kit sendgate 0.9.13 `beside: logAbsent` (round 5, H1): a two-entry live list whose first log is bound with every file fetched and
+     * matching, and whose second entry serves no compose-manager attestation, so no action log at all; [dcap] answers for both node quotes
+     * and for the one manager there is.
+     */
+    internal fun listedWithAnAbsentLog(dcap: RecordDcapVerification): Triple<ModelCandidates.Listed, RecordDcapVerification, Map<Pair<String, String>, ComposeFileFetch>> {
+        val logs = listOf(log(0, 2))
+        val c = LiveCandidates.load()
+        val listed = ListedNearScopeTest.listed(listOf(entryWithLog(c, 0, logs[0]), JsonObject(c.list[1] - "compose_manager_attestation")), c.nonce, c.key)
+        return Triple(listed, dcap.copy(listed = List(2) { ok }, listedManagers = listOf(ok, null)), matching(logs))
     }
 
     /** The control: every listed running row was fetched and matches the log, so "checked every enclave" holds. */
@@ -138,7 +155,7 @@ class KeyCustodyListedUnfinishedRowsTest {
     }
 
     /**
-     * Android only (private notes 2026-11-22): Android can publish a listed scope while one of its running files is still being
+     * Android only (the maintainer's call, 2026-11-22): Android can publish a listed scope while one of its running files is still being
      * fetched (no entry yet, so the pair reads Checking); iOS awaits every fetch before it publishes a scope. Still being
      * compared is not "checked every enclave".
      */
@@ -190,7 +207,7 @@ class KeyCustodyListedUnfinishedRowsTest {
                 val p = java.net.URI(url).path; asked += p
                 val served = logs.flatten().any { it.str("action") == "compose_up" && path(it.str("commit"), it.str("file")) == p }
                 ProvenanceResponse(if (served) 200 else 404, emptyMap(), if (served) body(p) else ByteArray(0))
-            }, cache = InMemoryProvenanceCacheStore(), upgradeAttempted = HashSet(), sleepMs = {}, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+            }, cache = InMemoryProvenanceCacheStore(), io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
             val c = LiveCandidates.load()
             val listedRecord = ListedNearScopeTest.listed(logs.mapIndexed { i, log -> entryWithLog(c, i, log) }, c.nonce, c.key)
             val verdict = RecordDcapVerification(model = ok, manager = ok, listed = List(logs.size) { ok }, listedManagers = List(logs.size) { ok })

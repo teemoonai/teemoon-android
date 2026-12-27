@@ -5,10 +5,10 @@
 // give extending bytes, keys sorted) is ConformanceRequestsTest's, on the plain JVM; here OkHttp would pick its Android
 // platform once Paparazzi has run in the same JVM. A guard only: the live three-send cache check is the gate.
 //
-// The three cases below (the maintainer via pm, 2026-10-22, for 1.0.6) measure the rule where a chat's history is not plain
+// The three cases below (the maintainer via 2026-10-22, for 1.0.6) measure the rule where a chat's history is not plain
 // text: a turn that searched, a reply re-asked with Think Harder, a reply that came with thinking. Each compares the
 // sorted-key JSON of request N's `messages`, its closing `]` dropped, against request N+1's: a byte prefix or not, and
-// where not, the first byte offset, message index and role that differ (the shape pm handed iOS).
+// where not, the first byte offset, message index and role that differ (the shape review handed iOS).
 package ai.teemoon.app
 
 import ai.teemoon.inference.GenerationTransport

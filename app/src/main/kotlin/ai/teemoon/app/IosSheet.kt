@@ -5,6 +5,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 
 // android-only: the iOS 26 sheet, measured on the tag's captures rather than Material's fixed half detent.
 //   floating: 8pt side and bottom insets at rest (edge to edge at the large detent), corners concentric with the screen's, the medium detent puts the sheet top at 47.5% of the
@@ -65,6 +72,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.unit.Dp
 import kotlin.math.sqrt
 import kotlinx.coroutines.Job
@@ -134,12 +145,15 @@ fun IosSheet(
     atRest: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // how far the window's bottom is below this sheet's frame (px): what the keyboard covers of the window is not all the sheet's
+    val belowFrame = remember { mutableIntStateOf(0) }
+    BoxWithConstraints(Modifier.fillMaxSize().onPlaced { c -> belowFrame.intValue = (c.findRootCoordinates().size.height - c.boundsInWindow().bottom).roundToInt().coerceAtLeast(0) }) {
         val density = LocalDensity.current
         val screenPx = with(density) { maxHeight.toPx() }
         val margin = with(density) { 8.dp.toPx() }
-        val anchors = tops.sorted().map { it * screenPx }          // tallest first
-        val hiddenPx = screenPx
+        val screenNow by rememberUpdatedState(screenPx)            // a turn or a resized window changes it under a remembered gesture
+        val anchors = tops.sorted()                                // shares of the screen's height, tallest first
+        val anchorsNow by rememberUpdatedState(anchors)            // the page changes them under a remembered gesture
         val scope = rememberCoroutineScope()
         var shown by remember { mutableStateOf(atRest && visible) }
         val settleSpec = Motion.spatial<Float>()
@@ -148,47 +162,104 @@ fun IosSheet(
         // first ones stepped backwards. And the settle started from rest: onPreFling settled with the fling's velocity,
         // then onPostFling settled AGAIN with zero and cancelled it — a flick reached y 297, snapped back 163 px and crept
         // up from a standstill (Pixel 10 Pro at 60 fps, 2026-10-06). UIKit carries the release velocity into the spring.
-        val motion = remember { SheetMotion(if (atRest && visible) anchors.last() else hiddenPx) }
+        val motion = remember { SheetMotion(if (atRest && visible) anchors.last() else CLOSED) }
 
-        fun nearest(y: Float, velocity: Float): Float {
-            // a decisive fling goes one detent in its direction; otherwise the closest resting position, hidden included
-            val rest = anchors + hiddenPx
-            val current = rest.minByOrNull { abs(it - y) } ?: hiddenPx
+        fun nearest(at: Float, velocity: Float): Float {
+            // a decisive fling (px/s) goes one detent in its direction; otherwise the closest resting position, closed included
+            val rest = anchorsNow + CLOSED
+            val current = rest.minByOrNull { abs(it - at) } ?: CLOSED
             if (abs(velocity) > 1600f) {
                 val idx = rest.indexOf(current)
-                return if (velocity > 0) rest.getOrElse(idx + 1) { hiddenPx } else rest.getOrElse(idx - 1) { rest.first() }
+                return if (velocity > 0) rest.getOrElse(idx + 1) { CLOSED } else rest.getOrElse(idx - 1) { rest.first() }
             }
             return current
         }
-        /** One spring to [target], from where the sheet is and how fast it is moving (px/s, down positive). */
+        // Leaving begins HERE, where the release (or the scrim's tap) decides it, not when the slide ends and onDismiss moves
+        // the route: a form's key check that answered during the slide saved the setup of a sheet the user had put away (1.2.2).
+        val leaving = remember { SheetLeaving() }
+        remember(visible) { if (visible) leaving.set(false); visible }   // shown again: before its content's own effects read it
+        /**
+         * One spring to [target] (a share of the screen), from where the sheet is and how fast it is moving (px/s, down positive).
+         * The spring runs in pixels, the sheet keeps the share: a screen that turns meanwhile lands it on the same resting height.
+         * A sheet sent to a resting height is not leaving, whoever sent it: back during its slide out brought the page under a form
+         * back up in a sheet that still read as leaving, and the next form opened from it could not save (1.2.2).
+         */
         fun animateTo(target: Float, velocity: Float = 0f, then: () -> Unit = {}) {
             motion.job?.cancel()
+            motion.target = target
+            if (target < CLOSED) leaving.set(false)
+            val px = screenNow
+            val from = motion.at * px; val to = target * px
             // A critically damped spring overshoots its target when it starts faster than ω·distance (ω = √stiffness), and
             // the clamp then stopped it dead at the detent. Capped there, the release speed carries into a deceleration
             // that lands on the detent (measured against the iOS sheet: a flick at rest in ~250 ms against 291, a 0.7 s
             // drag in 861 against 868 — close enough; the stiffness is Compose's, not tuned to UIKit's).
-            val toward = (target - motion.y) * velocity > 0
-            val cap = sqrt(SHEET_STIFFNESS) * abs(target - motion.y)
+            val toward = (to - from) * velocity > 0
+            val cap = sqrt(SHEET_STIFFNESS) * abs(to - from)
             val v0 = if (toward) velocity.coerceIn(-cap, cap) else velocity
-            val label = traceLabel + when { target >= hiddenPx -> ":close"; motion.y >= hiddenPx -> ":open"; else -> ":detent" }
+            val label = traceLabel + when { target >= CLOSED -> ":close"; motion.at >= CLOSED -> ":open"; else -> ":detent" }
             motion.job = scope.launch {
                 val cookie = NavTrace.begin(label)
-                try { animate(motion.y, target, v0, settleSpec) { v, _ -> motion.y = v.coerceIn(anchors.first(), hiddenPx) } }
+                try { animate(from, to, v0, settleSpec) { v, _ -> motion.at = (v / px).coerceIn(anchorsNow.first(), CLOSED) } }
                 finally { NavTrace.end(label, cookie) }
                 then()
             }
         }
+        fun dismiss(velocity: Float = 0f) { leaving.set(true); animateTo(CLOSED, velocity) { shown = false; onDismiss() } }
         fun settle(velocity: Float) {
-            val target = nearest(motion.y, velocity)
-            animateTo(target, velocity) { if (target >= hiddenPx) { shown = false; onDismiss() } }
+            val target = nearest(motion.at, velocity)
+            // back to a detent: not leaving, a sheet caught again on its way out included
+            if (target >= CLOSED) dismiss(velocity) else animateTo(target, velocity)
         }
-        fun dragBy(delta: Float) { motion.job?.cancel(); motion.y = (motion.y + delta).coerceIn(anchors.first(), hiddenPx) }
+        /** The finger's [delta] px. A sheet it catches on its way out has not left, from the catch: it is in the user's hand again. */
+        fun dragBy(delta: Float) {
+            motion.job?.cancel(); leaving.set(false)
+            motion.at = (motion.at + delta / screenNow).coerceIn(anchorsNow.first(), CLOSED)
+        }
+
+        // A page that rests only at full height (a form, pushed into the where sheet at two thirds) raises the sheet as it slides in, and
+        // the page it was pushed from finds the sheet where it left it. Settled in composition, so the rise is measured from the same
+        // place on the frame the page changes; the effect only moves it.
+        val raised = remember { RaisedFrom() }
+        remember(tops) {
+            // the detent it was at or on its way to, never a height between two (a row tapped while the sheet was still rising).
+            // Only a sheet that was already up is raised: one that opens as the form itself (the chat asked) rises from nowhere.
+            if (tops.size == 1 && visible && raised.wasUp && raised.at == null)
+                raised.at = raised.tops.minByOrNull { abs(it - motion.at) }?.takeIf { it > tops[0] + 0.001f }
+            // kept while the sheet is down too: a closed sheet's detents are the settings sheet's, so opening settings changes nothing
+            // here, and a list cleared on the way down left a form pushed from settings at half height
+            raised.tops = tops
+            tops
+        }
+        SideEffect { raised.wasUp = visible }
+        LaunchedEffect(tops, visible) {
+            if (!visible) { raised.at = null; return@LaunchedEffect }   // the next opening starts afresh
+            val from = raised.at
+            if (from != null) { if (tops.size == 1) animateTo(anchors.first()) else { raised.at = null; animateTo(from) } }
+            // resting heights that changed under a sheet (a short screen's, after a turn): it goes to the nearest one there is now
+            else if (motion.target < CLOSED && anchors.none { near(it, motion.target) }) animateTo(anchors.minBy { abs(it - motion.target) })
+        }
+        val liftTops = raised.at?.takeIf { tops.size == 1 }?.let { listOf(it) + tops } ?: tops
 
         LaunchedEffect(visible) {
-            // a user drag is the only thing that cancels these now (a field focusing itself — bringIntoView — is not user
-            // input and never reaches the sheet), so the open always ends at its detent rather than parked half-way
-            if (visible) { shown = true; if (motion.y != anchors.last()) animateTo(anchors.last()) }   // in from the bottom to the first (lowest) detent
-            else if (shown) animateTo(hiddenPx) { shown = false }
+            // the user's finger is the only thing that cancels these (a field scrolled into view never reaches the sheet: SheetGrip),
+            // so the open always ends at its detent rather than parked half-way
+            if (visible) { shown = true; if (!near(motion.at, anchors.last())) animateTo(anchors.last()) }   // in from the bottom to the first (lowest) detent
+            else if (shown) animateTo(CLOSED) { shown = false }
+        }
+        // #211: a field in a sheet resting below its top detent had little room or none above the keyboard (the web search key page,
+        // half height). As on iOS, the keyboard coming up for a field in it takes the sheet to its top detent.
+        val ime = WindowInsets.ime
+        // only for a field in this sheet: the composer's keyboard, still going down as a sheet opens over it, took the where sheet to the top
+        var focusInside by remember { mutableStateOf(false) }
+        val keyboardUp by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+        // and as on iOS, a sheet the keyboard raised goes back to where it was when the keyboard or the focus leaves it, unless it was moved since
+        var raisedFrom by remember { mutableStateOf<Float?>(null) }
+        LaunchedEffect(keyboardUp, visible, focusInside) {
+            val wants = keyboardUp && focusInside && visible && !leaving.now
+            if (wants && motion.target < CLOSED && motion.target > anchorsNow.first() + 0.001f) { raisedFrom = motion.target; animateTo(anchorsNow.first()) }
+            else if (!wants) raisedFrom?.let { from -> raisedFrom = null
+                if (visible && !leaving.now && near(motion.target, anchorsNow.first()) && anchorsNow.any { near(it, from) }) animateTo(from) }
         }
         // a committed back gesture's shrink carries into the exit (Material's preview continues; the caller's progress
         // springs back to 0 as the route changes, and the sheet re-widened while it sank: design review of f57ea4f5)
@@ -199,44 +270,63 @@ fun IosSheet(
         if (visible) SideEffect { heldBack.floatValue = backNow }
         val shownBack = if (visible) backNow else heldBack.floatValue
         if (lift != null) {
-            LaunchedEffect(tops, screenPx) { snapshotFlow { motion.y }.collect { y -> lift.floatValue = sheetLift(y / screenPx, tops) } }
+            LaunchedEffect(liftTops) { snapshotFlow { motion.at }.collect { lift.floatValue = sheetLift(it, liftTops) } }
         }
         if (!shown && !visible) return@BoxWithConstraints
 
-        val progress = ((hiddenPx - motion.y) / (hiddenPx - anchors.last())).coerceIn(0f, 1f)
+        val progress = ((CLOSED - motion.at) / (CLOSED - anchors.last())).coerceIn(0f, 1f)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrimAlpha * progress))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { animateTo(hiddenPx) { shown = false; onDismiss() } }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { dismiss() }
             .testTag("sheet.scrim").semantics { contentDescription = A11yLabels.DISMISS_SHEET; motionAlpha = scrimAlpha * progress })
 
         val drag = rememberDraggableState { delta -> dragBy(delta) }
         val visibleNow by rememberUpdatedState(visible)   // the connection is remembered once; read the live flag
+        val grip = remember { SheetGrip() }
+        fun resting() = near(motion.at, CLOSED) || anchorsNow.any { near(it, motion.at) }
+        // The last word on a gesture: every release settles in its own handler, with its speed; a touch that moved the sheet and ended
+        // without one (taken by another gesture, a content that went) is settled here two frames on. Nothing is left between heights.
+        fun onFingersUp() {
+            scope.launch {
+                repeat(2) { withFrameNanos {} }
+                if (grip.down) return@launch
+                grip.moved = false
+                if (visibleNow && !resting() && motion.job?.isActive != true) settle(0f)
+            }
+        }
         val nested = remember {
             object : NestedScrollConnection {
                 /** The sheet took this gesture's scroll, so its fling is the sheet's too — settled once, in onPreFling. */
                 var sheetTookScroll = false
+                /**
+                 * The source alone does not say whose scroll it is: Compose sends the scroll that keeps a focused field in view as
+                 * UserInput too (foundation 1.12, ContentInViewNode.launchAnimation), and as the sheet slid away it shrank, the field in
+                 * use went out of view, and that scroll was taken for a finger: it cancelled the slide and pulled the sheet back up,
+                 * parked half-way (the emulator run, 2026-12-22).
+                 */
+                fun fingers(source: NestedScrollSource) = source == NestedScrollSource.UserInput && visibleNow && grip.scrolls
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                     // only the user's finger moves the sheet: a bringIntoView (a field taking focus) or a programmatic scroll is
                     // not a drag, and a sheet on its way out ignores everything
-                    if (source != NestedScrollSource.UserInput || !visibleNow) return Offset.Zero
+                    if (!fingers(source)) return Offset.Zero
                     // scrolling up while the sheet can still rise: the sheet takes it
-                    if (available.y < 0 && motion.y > anchors.first()) {
-                        val take = maxOf(available.y, anchors.first() - motion.y)
+                    if (available.y < 0 && motion.at > anchorsNow.first()) {
+                        val take = maxOf(available.y, (anchorsNow.first() - motion.at) * screenNow)
                         dragBy(take); sheetTookScroll = true; return Offset(0f, take)
                     }
                     return Offset.Zero
                 }
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    if (source != NestedScrollSource.UserInput || !visibleNow) return Offset.Zero
+                    if (!fingers(source)) return Offset.Zero
                     // scrolling down with the child at its top: the sheet comes down
                     if (available.y > 0) { dragBy(available.y); sheetTookScroll = true; return Offset(0f, available.y) }
                     return Offset.Zero
                 }
                 override suspend fun onPreFling(available: Velocity): Velocity {
                     if (!visibleNow) return Velocity.Zero
-                    val resting = anchors.any { abs(it - motion.y) < 1f }
                     val took = sheetTookScroll; sheetTookScroll = false
-                    // the sheet is between detents: the whole fling is its settle, and the list does not fling under it
-                    if (took || !resting) { settle(available.y); return available }
+                    // the sheet is between detents: the whole fling is its settle, and the list does not fling under it (one already
+                    // settling that this gesture never moved goes on where it was going)
+                    if (took || (!resting() && motion.job?.isActive != true)) { settle(available.y); return available }
                     return Velocity.Zero
                 }
                 // a fling the list ran (the sheet resting at a detent the whole gesture) is not the sheet's to settle; only
@@ -247,19 +337,19 @@ fun IosSheet(
                 }
             }
         }
-        val topPx = motion.y
+        val topPx = motion.at * screenPx
         // The sheet carries its own ground AND its theme pattern, anchored to its top edge, so a drag moves the dots with it
-        // (the maintainer via pm 2026-12-09: "Ios actually looks like a sheet is pulled but android doesnt"). The ground is
+        // (the maintainer 2026-12-09: "Ios actually looks like a sheet is pulled but android doesnt"). The ground is
         // [containerColor], opaque; the pattern is the page's themePattern, which reads this frame (ThemeDecor.kt).
         val patternFrame = remember { SheetPatternFrame(top = SHEET_CONTENT_TOP) }
         // the bottom edge sits 8pt above the screen's bottom, over the home-indicator area (measured: 0.99 of the screen on the
         // tag; subtracting the gesture-nav inset here left every Android sheet ~23pt short)
-        // iOS 26's frame (the where sheet's reference, iOS, private notes): at its resting detent
+        // iOS 26's frame (the where sheet's reference, iOS, the planning notes): at its resting detent
         // the sheet floats 8pt in from each side with corners concentric with the screen's (~53pt on the iPhone); dragged to the
         // large detent it widens to the screen's edges, the corners still the screen's. Here the side inset follows the rise
-        // (sheetLift) and the corner is the display's own radius less the inset (Android 12+ reports it), else 52dp (44 at rest,
+        // (sheetLift) and the corner is the display's own radius less the inset (the window reports it), else 52dp (44 at rest,
         // the value measured on the tag before the display's radius was read).
-        val rise = sheetLift(topPx / screenPx, tops)
+        val rise = sheetLift(motion.at, liftTops)
         val sideInset = SHEET_SIDE_INSET * (1f - rise)
         val corner = (screenCorner() - sideInset).coerceAtLeast(0.dp)
         // the header's buttons nest in this corner (SheetButtons): read through a state so the bar re-lays, not recomposes
@@ -284,21 +374,30 @@ fun IosSheet(
                 .height(heightDp)
                 // the pattern's anchor: the sheet's own frame, so its dots travel with it (LocalSheetPatternFrame)
                 .onPlaced { patternFrame.coords = it }
-                // Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (private notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md). The ground is drawn in the shape too, so its edge is anti-aliased; the clip trims the content
+                // Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (the planning notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md). The ground is drawn in the shape too, so its edge is anti-aliased; the clip trims the content
                 // and the theme pattern under it
                 .clip(RoundedCornerShape(corner))
                 .background(containerColor, RoundedCornerShape(corner))
-                .draggable(drag, Orientation.Vertical, enabled = visible, onDragStopped = { v -> settle(v) })
+                .sheetGrip(grip, ::onFingersUp)
+                .draggable(drag, Orientation.Vertical, enabled = visible, onDragStarted = { grip.header = true }, onDragStopped = { v -> grip.header = false; settle(v) })
                 .nestedScroll(nested)
                 .consumeWindowInsets(WindowInsets.statusBars).consumeWindowInsets(WindowInsets.navigationBars),
         ) {
             Box(Modifier.fillMaxSize()) {
                 // read RAW here, before the consumption below reaches the content: that is the height a page must end above
                 val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-                CompositionLocalProvider(LocalSheetBottomInset provides navBottom, LocalSheetPatternFrame provides patternFrame, LocalSheetCorner provides readCorner) {
+                CompositionLocalProvider(LocalSheetBottomInset provides navBottom, LocalSheetPatternFrame provides patternFrame, LocalSheetCorner provides readCorner, LocalSheetLeaving provides leaving) {
                     // ONE inset, grabber or not: on iOS 26 a sheet's bar title sits ~27pt under its top edge either way. 18/6
                     // put the chats title 2dp low and every settings page's 10dp high (parity capture, 2026-10-05).
-                    Box(Modifier.fillMaxSize().padding(top = SHEET_CONTENT_TOP)) { content() }
+                    // #211: the content ends where the keyboard begins. A page's own imePadding came up short here: the sheet consumes the
+                    // navigation bar's inset, which the keyboard's includes, so a focused field was scrolled to an edge under the keys.
+                    // Measured in layout from the keyboard and this frame (the sheet ends `margin` above its box's bottom, less as it rises).
+                    val bottomGap = margin * (1f - rise)
+                    Box(Modifier.fillMaxSize().layout { m, c ->
+                        val pad = if (!focusInside) 0 else (ime.getBottom(this) - belowFrame.intValue - bottomGap).roundToInt().coerceIn(0, c.maxHeight)
+                        val placeable = m.measure(c.copy(minHeight = (c.minHeight - pad).coerceAtLeast(0), maxHeight = c.maxHeight - pad))
+                        layout(c.maxWidth, c.maxHeight) { placeable.place(0, 0) }
+                    }.onFocusChanged { focusInside = it.hasFocus }.consumeWindowInsets(WindowInsets.ime).padding(top = SHEET_CONTENT_TOP)) { content() }
                 }
                 // the grabber as iOS 26 draws it, measured on the where sheet's still (iOS): ~57 x 3.5pt, its top 6pt under the
                 // sheet's edge; a fixed width, not a share of the sheet's (10% drew 39dp on a Pixel)
@@ -313,14 +412,13 @@ internal val SHEET_SIDE_INSET = 8.dp
 internal val GRABBER_W = 57.dp
 internal val GRABBER_H = 3.5.dp
 
-/** The display's corner radius (Android 12+: the top-left rounded corner the window reports), else 52dp. */
+/** The display's corner radius (the top-left rounded corner the window reports), else 52dp. */
 @Composable
 private fun screenCorner(): Dp {
     val view = androidx.compose.ui.platform.LocalView.current
     val density = LocalDensity.current
     // read each time, not remembered: the window's insets are null until the view is attached
-    val px = if (android.os.Build.VERSION.SDK_INT >= 31)
-        view.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius else null
+    val px = view.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius
     return if (px != null && px > 0) with(density) { px.toDp() } else 52.dp
 }
 
@@ -334,7 +432,7 @@ internal val SHEET_CONTENT_TOP = 16.dp
  * float inset; the buttons go [inset] from the top AND the side, so a 44 dp disc's centre is the corner arc's centre (screen →
  * sheet → button, iOS's nesting). Worked out per device and per frame of a drag: at the large detent the corner is the
  * display's own and the inset grows with it, the side inset shrinking by as much, so the button stays put across the screen.
- * Below Android 12 (no display radius: 52 − 8 = 44 at rest) it is 22. SheetButtonInsetTest holds the centres.
+ * Where the display reports no radius (52 − 8 = 44 at rest) it is 22. SheetButtonInsetTest holds the centres.
  * The same native round rect draws the corner as before (Outline.Rounded, HWUI's fast path): only where the buttons sit moved.
  */
 object SheetButtons {
@@ -351,13 +449,75 @@ object SheetButtons {
  */
 internal val LocalSheetCorner = androidx.compose.runtime.staticCompositionLocalOf<(() -> Dp)?> { null }
 
+/**
+ * Whether the sheet this content is in is on its way out by the user's own release or scrim tap; its host's route moves only when the
+ * slide ends. Told in the same call as the release, never a frame later: a check can answer in between.
+ */
+internal class SheetLeaving {
+    var now = false; private set
+    private val listeners = LinkedHashSet<(Boolean) -> Unit>()
+    fun set(leaving: Boolean) { if (now != leaving) { now = leaving; listeners.toList().forEach { it(leaving) } } }
+    /** [listener] hears every change until the returned call. */
+    fun listen(listener: (Boolean) -> Unit): () -> Unit { listeners += listener; return { listeners -= listener } }
+}
+
+/** The enclosing sheet's [SheetLeaving]; null outside a sheet. */
+internal val LocalSheetLeaving = androidx.compose.runtime.staticCompositionLocalOf<SheetLeaving?> { null }
+
 /** The sheet's settle spring: Compose's own medium-low stiffness, critically damped (no bounce). */
 /** Motion.spatial's stiffness: the fling cap above is worked out from it. */
 private const val SHEET_STIFFNESS = Spring.StiffnessMediumLow
 
-/** The sheet's position (px from the top of the screen) and the settle in flight, if any. */
+/** Where a full-height page found its sheet, as a fraction of the screen; null when no page raised it. */
+private class RaisedFrom { var at: Float? = null; /** The detents before this page's. */ var tops: List<Float> = emptyList(); /** Shown as of the last composition. */ var wasUp = false }
+
+/** A closed sheet's top edge, as a share of the screen's height: its bottom. */
+private const val CLOSED = 1f
+
+/** The same resting height: shares under a third of a pixel apart on a 3000 px screen. */
+private fun near(a: Float, b: Float) = abs(a - b) < 1e-4f
+
+/**
+ * The sheet's position and the settle in flight, if any. The position is its top edge as a SHARE of the screen's height, as the detents
+ * are: a screen that turns, or a window that is resized, keeps a sheet at rest at its height. In pixels it stayed where it had been.
+ */
 private class SheetMotion(start: Float) {
-    var y by mutableFloatStateOf(start)
+    var at by mutableFloatStateOf(start)
+    /** Where it rests, or is on its way to. */
+    var target = start
     var job: Job? = null
+}
+
+/** The user's fingers on a sheet: what tells their drag from every other scroll inside it. */
+private class SheetGrip {
+    /** A finger is down on the sheet. */
+    var down = false
+    /** ...and has moved past a touch's wobble (a finger resting on a field while the keyboard comes up drags nothing). */
+    var moved = false
+    /** The finger drags the sheet itself, by its header: no scroll inside it is the finger's. */
+    var header = false
+    val scrolls get() = down && moved && !header
+}
+
+/** Keeps [grip], and says when the last finger is up. Watches only (the initial pass): it takes nothing from the content. */
+private fun Modifier.sheetGrip(grip: SheetGrip, onUp: () -> Unit): Modifier = pointerInput(grip) {
+    awaitPointerEventScope {
+        var gone = Offset.Zero
+        try {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                val down = e.changes.any { it.pressed }
+                // a new touch starts clean: a header drag whose end was never told (its content gone mid-drag) must not leave every later
+                // scroll inside the sheet read as "not the finger's"
+                if (down && !grip.down) { gone = Offset.Zero; grip.moved = false; grip.header = false }
+                e.changes.firstOrNull()?.let { gone += it.positionChangeIgnoreConsumed() }
+                // half the slop: a scroll starts at the whole of it, and its first delta comes in this same event
+                if (down && gone.getDistance() > viewConfiguration.touchSlop / 2) grip.moved = true
+                val lifted = grip.down && !down
+                grip.down = down
+                if (lifted) onUp()
+            }
+        } finally { grip.down = false }
+    }
 }
 

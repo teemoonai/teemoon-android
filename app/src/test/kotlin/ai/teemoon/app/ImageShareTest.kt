@@ -44,7 +44,7 @@ class ImageShareTest {
 
     /**
      * The viewer's "save" (review item android-viewer-save-zoom, the maintainer 2026-11-07): the image goes to
-     * Pictures/teemoon through MediaStore — no storage permission at minSdk 29 — named for the image, with its own type.
+     * Pictures/teemoon through MediaStore — no storage permission (API 29+) — named for the image, with its own type.
      */
     @Test fun aSavedImageGoesToPicturesTeemoonWithItsOwnType() {
         val j = ai.teemoon.app.imaging.ImageSave.of("a1", "image/jpeg")
@@ -57,7 +57,7 @@ class ImageShareTest {
     }
 
     /**
-     * After a save (the maintainer 2026-11-07, via pm): a brief toast "saved to photos" when the gallery took the image; a
+     * After a save (the maintainer 2026-11-07, via review): a brief toast "saved to photos" when the gallery took the image; a
      * failed save shows nothing new.
      */
     @Test fun aSaveSaysSoOnlyWhenItSaved() {

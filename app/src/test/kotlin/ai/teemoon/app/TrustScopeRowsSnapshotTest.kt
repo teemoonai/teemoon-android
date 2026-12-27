@@ -52,22 +52,24 @@ internal object TrustScopeFixtures {
         listOf(pair(services[0], ComposeFileCheck.Mismatch("0".repeat(64)))))
 
     /** The preview record's model enclave group, with a compose-manager image so its row shows. */
-    fun group(bound: Boolean) = EnclaveGrouping(AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now()),
-        ManifestProvenance.AllVerified(listOf(ImageRef("nearaidev/compose-manager", d, hosts = listOf("model")),
+    fun group(bound: Boolean, usedOlderKeys: Boolean = false) = EnclaveGrouping(AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now()),
+        ManifestProvenance.AllVerified(listOf(ImageRef("nearaidev/compose-manager", d, hosts = listOf("model"), usedOlderKeys = usedOlderKeys),
             ImageRef("nearaidev/cloud-api", "a".repeat(64), hosts = listOf("model"))), emptyList()),
         null, ModelLayerVerification.VERIFIED, ai.teemoon.confidential.AuditIndex(fixedIndex = null), actionLogBound = bound).groups().first { it.primary }
 }
 
 @androidx.compose.runtime.Composable
-private fun Rows(scope: NearTrustScope, light: Boolean = false) = TeemoonTheme(dark = !light) { Surface {
+private fun Rows(scope: NearTrustScope, light: Boolean = false, usedOlderKeys: Boolean = false) = TeemoonTheme(dark = !light) { Surface {
     androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
-        EnclaveGroupView(TrustScopeFixtures.group(bound = scope.deployLogBinding == DeployLogBinding.Bound), TrustRung.EXPERT, ai.teemoon.confidential.AuditIndex(fixedIndex = null), scope = scope)
+        EnclaveGroupView(TrustScopeFixtures.group(bound = scope.deployLogBinding == DeployLogBinding.Bound, usedOlderKeys = usedOlderKeys), TrustRung.EXPERT, ai.teemoon.confidential.AuditIndex(fixedIndex = null), scope = scope)
     } } }
 
 abstract class TrustScopeRowsLooks(private val light: Boolean, private val lightScale: Float?) {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 2000, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
     @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
     @Test fun trustScope_proven() = paparazzi.snapshot { Rows(TrustScopeFixtures.proven, light) }
+    /** Sigstore's newest keys couldn't be fetched: one line on the row of the image it is about, in the caption's grey. */
+    @Test fun trustScope_olderKeys() = paparazzi.snapshot { Rows(TrustScopeFixtures.proven, light, usedOlderKeys = true) }
     @Test fun trustScope_notBound() = paparazzi.snapshot { Rows(TrustScopeFixtures.notBound, light) }
     @Test fun trustScope_unchecked() = paparazzi.snapshot { Rows(TrustScopeFixtures.unchecked, light) }
     @Test fun trustScope_broken() = paparazzi.snapshot { Rows(TrustScopeFixtures.broken, light) }

@@ -1,14 +1,24 @@
-// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import kotlin.math.abs
 
 class ModelDefaultRuleTest {
+    /**
+     * These rules are about a near.ai catalogue whose tier list has been seen. Before it is, no id guess claims own fleet
+     * (NearAIModelCatalog.confidentiality, iOS), the e2ee pool is empty and every e2ee rule falls back to the
+     * first row. The tests read whatever another test left in the process flag: run alone (or first) two of them failed
+     * (expected z-ai/glm-5.3-flash, was moonshotai/kimi-k3; expected z-ai/glm-5.2, was zai-org/GLM-5.1-FP8; 1.2.2).
+     */
+    @Before fun tierListSeen() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.tierListSeenOverride = true }
+    @After fun follow() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.tierListSeenOverride = null }
 
     private fun km(id: String, price: String, ctx: String) =
         KnownModel(id = id, displayName = id, vendor = "v", price = price, contextWindow = ctx)
@@ -166,5 +176,20 @@ class ModelDefaultRuleTest {
     @Test fun strongestOpenWeightWithNothingOpenTakesTheFirstModel() {
         assertEquals("a", ModelDefaultRule.StrongestOpenWeight.resolve(listOf(closed("a", "$1/$1"), closed("b", "$9/$9"))))
         assertNull(ModelDefaultRule.StrongestOpenWeight.resolve(emptyList()))
+    }
+
+    /** protects: no rule starts a setup on an abliterated model while it has another to take (the maintainer, 2026-12-27): near.ai's is listed first, at the normal one's price. By id or by name, in any case. */
+    @Test fun noRulePicksAnAbliteratedModel() {
+        val loud = km("z-ai/glm-5.2-Abliterated", "$9.00/$9.00", "2M"); val named = km("z-ai/glm-x", "$9.00/$9.00", "2M").copy(displayName = "GLM X (abliterated)"); val plain = km("z-ai/glm-5.2", "$1.40/$4.40", "1M")
+        val models = listOf(loud, named, plain).map { it.copy(openWeights = true) }
+        val rules = listOf(ModelDefaultRule.First, ModelDefaultRule.StrongestOpenWeight, ModelDefaultRule.MostExpensive(true), ModelDefaultRule.MostExpensive(false), ModelDefaultRule.Newest(true), ModelDefaultRule.Newest(false),
+            ModelDefaultRule.Curated(listOf("nope")), ModelDefaultRule.Curated(listOf(loud.id, plain.id)))
+        for (rule in rules) { assertEquals("$rule", plain.id, rule.resolve(models)); assertEquals("$rule: what there is", loud.id, rule.resolve(listOf(loud))) }
+    }
+
+    /** protects: near.ai's rule stays with what teemoon can seal: an abliterated model there comes before one that is only passed on. */
+    @Test fun anUnsealedModelIsNoWayAroundIt() {
+        val models = listOf(km("z-ai/glm-5.2-abliterated", "$1/$1", "1M"), km("anthropic/claude-opus-4-7", "$5/$25", "1M"))
+        for (rule in listOf(ModelDefaultRule.MostExpensive(true), ModelDefaultRule.Newest(true))) assertEquals("z-ai/glm-5.2-abliterated", rule.resolve(models))
     }
 }

@@ -70,9 +70,9 @@ class TransitionBenchmarks(private val hop: Hop) {
             // have never been built in this process (the activity is recreated each iteration)
             val listFromShort: MacrobenchmarkScope.() -> Unit = { openBenchChat(short = true); tap(By.desc("chats")); await(By.res(THREADS_LIST)) }
             val settings: MacrobenchmarkScope.() -> Unit = { openBenchChat(); tap(By.desc("settings")); await(By.text("appearance")) }
-            val places: MacrobenchmarkScope.() -> Unit = { settings(); tapLast(By.text("places & keys")); await(By.text("home machines")) }
+            val places: MacrobenchmarkScope.() -> Unit = { settings(); tapLast(By.text("places & keys")); await(By.text("pick a provider instead")) }
             val where: MacrobenchmarkScope.() -> Unit = { openBenchChat(); tap(By.text(BENCH_MODEL)); await(By.text("connect a computer")) }
-            val inChat = By.res(TRANSCRIPT); val inSettings = By.text("appearance"); val inPlaces = By.text("home machines")
+            val inChat = By.res(TRANSCRIPT); val inSettings = By.text("appearance"); val inPlaces = By.text("pick a provider instead")
             return listOf(
                 // the chat's own sheets
                 // back on the chats list leaves the app (MainActivity's back handler stands down there), so this pop is its close button
@@ -93,8 +93,7 @@ class TransitionBenchmarks(private val hop: Hop) {
                 // the scroll to the row is setup: inside the measure it counted as frames after the slide
                 Hop("credits", "credits", { settings(); settle(inSettings); raiseSheet(); settle(inSettings); reveal(By.text("credits")) }, { tap(By.text("credits")) }, null, popped = By.text("credits")),
                 Hop("places-keys", "placeshub", settings, { tapLast(By.text("places & keys")) }, inPlaces, popped = inSettings),
-                Hop("home-machines", "manage", places, { tap(By.text("home machines")) }, null, popped = inPlaces),
-                Hop("cloud-keys", "manage", places, { tap(By.text("cloud keys")) }, By.text("no cloud keys yet."), popped = inPlaces),
+                Hop("pick-provider", "cloudkeypicker", places, { tap(By.text("pick a provider instead")) }, By.text("custom server"), popped = inPlaces),
                 // where's child sheet: the add form (its field takes focus and raises the keyboard)
                 Hop("add-computer", "add", where, { tap(By.text("connect a computer")) }, null,
                     // the first back only lowers the keyboard the form raised

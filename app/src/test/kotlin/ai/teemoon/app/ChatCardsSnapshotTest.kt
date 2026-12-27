@@ -34,7 +34,7 @@ abstract class ChatCardsLooks(private val light: Boolean, private val lightScale
 
     /**
      * A finished reply that kept an inline <think> block, with stored sources: the chip shows under the answer (iOS
-     * 2fd9f7e; pm sources-ui). Gated on `thinking == null` until 1.1.0, so this reply drew no chip.
+     * 2fd9f7e; review sources-ui). Gated on `thinking == null` until 1.1.0, so this reply drew no chip.
      */
     @Test fun finishedReply_withThinking_showsItsSourcesChip() {
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp)) {
@@ -92,7 +92,7 @@ abstract class ChatCardsLooks(private val light: Boolean, private val lightScale
             responseBody = "62°F, partly cloudy.", toolCalls = listOf(ToolCallRecord("web_search", "{\"query\":\"weather today San Francisco\"}", "<source index=\"1\"><url>https://sfgate.com/weather</url><title>SF Weather</title><content>62°F</content></source>")),
             threadID = "t", totalDuration = 4.137, timeToFirstToken = 0.821, outputTokens = 312, isE2EEActive = false, teeVerification = null)
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ErrorCard(error, consoleRecovery = "https://cloud.near.ai/" to "near.ai", onDisableWebSearch = {}, onCopy = {})
+            ErrorCard(error, consoleRecovery = "https://cloud.near.ai/" to "near.ai", onDisableWebSearch = {}, onCopy = {}, onRetry = {})
             RequestDebugCard(info, onCopy = {})
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ActivityChip(ActivityState.Thinking, 45.0); ActivityChip(ActivityState.SourcesFound(5), null)

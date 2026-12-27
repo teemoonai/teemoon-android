@@ -97,6 +97,7 @@ exit 0
 # a device that answers tools/phone_settings.sh: reachable, its scales at 1, its night mode off (tools/test_phone_settings.py
 # holds that file's own rules)
 FAKE_ADB = """#!/bin/sh
+[ "$1" = -s ] && shift 2
 case "$*" in
   get-state) echo device ;;
   "shell settings get"*) echo 1 ;;

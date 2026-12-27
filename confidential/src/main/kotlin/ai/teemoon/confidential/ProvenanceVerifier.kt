@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.2.1; BuildIdentityPolicy, ProvenanceVerifier, the bundle model;
+// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.3.0; BuildIdentityPolicy, ProvenanceVerifier;
 //        the ImageProvenance value type is ImageProvenance.kt)
 //
 // Verifies that a container image running inside the enclave was built and
@@ -7,42 +7,25 @@
 // itself provide.
 //
 // Input is a GitHub Artifact Attestation (a Sigstore bundle) fetched for an
-// image digest. Verification (all against the kit's sigstore class in tests):
-//   1. DSSE signature over the in-toto payload, ECDSA-P256-SHA256, under the
-//      bundle's leaf certificate's public key.
-//   2. Leaf certificate chains to the pinned Sigstore/Fulcio roots.
-//   3. The leaf's SAN identity (the GitHub workflow URI) matches a pinned
-//      near.ai repository policy — this binds the signature to near.ai's
-//      source, not merely to "some Fulcio-issued cert."
-//   4. The signed SLSA subject digest equals the running image digest.
-//   5. Rekor transparency-log inclusion: the entry's signed entry timestamp
-//      (SET) verifies under the pinned Rekor key, that key's ID matches the
-//      entry's logId, and the logged entry is bound to THIS attestation by
-//      payloadHash == SHA256(our DSSE payload). Surfaced as
-//      `transparencyLogChecked`.
-//
-// Scope note: (5) verifies the inclusion *promise* (SET) — the standard
-// Sigstore client check — not a Merkle inclusion *proof* against a fetched
-// checkpoint.
+// image digest. The Sigstore module of the SDK (:sigstore) says whether the
+// bundle holds: the signature, the certificate and its authority at the time
+// of signing, the certificate's own log, the transparency log's entry and its
+// proof, and the digest among what was signed. What is teemoon's own is here:
+// whose signature counts, for which digest, and what the reader is told.
 package ai.teemoon.confidential
 
-import kotlinx.serialization.json.Json
+import ai.teemoon.sigstore.BundleRefusal
+import ai.teemoon.sigstore.BundleRefusedException
+import ai.teemoon.sigstore.SigstoreBundle
+import ai.teemoon.sigstore.VerificationPolicy
+import ai.teemoon.sigstore.VerifiedBundle
+import ai.teemoon.sigstore.Verifier
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import java.io.ByteArrayInputStream
-import java.security.KeyFactory
-import java.security.MessageDigest
-import java.security.PublicKey
-import java.security.Signature
-import java.security.cert.CertPathValidator
 import java.security.cert.CertificateFactory
-import java.security.cert.PKIXParameters
-import java.security.cert.TrustAnchor
 import java.security.cert.X509Certificate
-import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.Date
 
@@ -74,96 +57,71 @@ data class BuildIdentityPolicy(val organizationURL: String) {
     }
 }
 
-class ProvenanceVerifier(val policies: List<BuildIdentityPolicy> = BuildIdentityPolicy.nearAI) {
+/** [keys]: whose keys count, and the one part of a check that may ask somebody ([CurrentSigstoreKeys]). Nothing is asked unless AppState's are given. */
+class ProvenanceVerifier(val policies: List<BuildIdentityPolicy> = BuildIdentityPolicy.nearAI, private val keys: SigstoreKeys = SigstoreKeys.BuiltIn) {
+    /** Verifies a GitHub Artifact Attestation bundle against [expectedDigest] (hex sha256, no prefix). The caller fetches the bundle. */
+    suspend fun verify(attestationJson: ByteArray, expectedDigest: String): ImageProvenance = try {
+        checked(attestationJson, expectedDigest)
+    } catch (e: Refused) { ImageProvenance.Unverified(e.reason, e.usedOlderKeys) }
 
-    /** Verifies a GitHub Artifact Attestation bundle against [expectedDigest] (hex sha256, no prefix). Pure/offline — the caller fetches the bundle. */
-    fun verify(attestationJson: ByteArray, expectedDigest: String): ImageProvenance {
-        // Parse the GitHub response envelope → the first bundle.
-        val bundle = runCatching { parseBundle(attestationJson) }.getOrNull()
-            ?: return ImageProvenance.Unverified(ImageProvenance.Reason.MalformedBundle("no attestation bundle"))
-        val payload = b64(bundle.payload); val signature = b64(bundle.signature); val certDer = b64(bundle.certificateRawBytes)
-        if (payload == null || signature == null || certDer == null)
-            return ImageProvenance.Unverified(ImageProvenance.Reason.MalformedBundle("payload/signature/certificate not decodable"))
+    private class Refused(val reason: ImageProvenance.Reason, val usedOlderKeys: Boolean = false) : Exception(null, null, false, false)
+    private fun malformed(detail: String): Nothing = throw Refused(ImageProvenance.Reason.MalformedBundle(detail))
 
-        // 1. DSSE signature (ECDSA-P256-SHA256 over the PAE) under the leaf key.
-        val leaf = runCatching { certificate(certDer) }.getOrNull()
-            ?: return ImageProvenance.Unverified(ImageProvenance.Reason.MalformedBundle("leaf certificate public key unreadable"))
-        val pae = preAuthEncoding(bundle.payloadType, payload)
-        if (!ecdsaP256Valid(leaf.publicKey, pae, signature)) return ImageProvenance.Unverified(ImageProvenance.Reason.SignatureInvalid)
+    private suspend fun checked(attestationJson: ByteArray, expectedDigest: String): ImageProvenance.Verified {
+        // GitHub's answer: a list, of which the first is read
+        val answer = StrictJson.parse(attestationJson.decodeToString())
+        val bundle = answer["attestations"].first["bundle"] as? JsonObject ?: malformed("no attestation bundle")
+        val certificate = certificate(bundle) ?: malformed("leaf certificate unreadable")
+        val identity = subjectAltNameURI(certificate) ?: malformed("no SAN URI in leaf certificate")
 
-        // 2. Leaf chains to the pinned Sigstore roots, evaluated AS OF the
-        //    signing time. Fulcio leaf certs live ~10 minutes and are expected
-        //    to be expired at verification time, so we evaluate against the
-        //    Rekor-logged `integratedTime` rather than "now". That time is
-        //    taken from the bundle; step 5's Rekor SET verification
-        //    (transparencyLogChecked) is what makes it authoritative — chain
-        //    validity is evaluated first, against the claimed time.
-        val signingTime = bundle.tlog?.integratedTime?.toLongOrNull()?.let { Date(it * 1000) }
-        chainError(leaf, signingTime)?.let { return ImageProvenance.Unverified(ImageProvenance.Reason.CertificateChainInvalid(it)) }
+        // Whoever the certificate names: that it is near.ai is asked below, of what then holds.
+        var usedOlderKeys = false
+        val held = try {
+            val proof = SigstoreBundle.fromJson(bundle.toString().toByteArray())
+            keys.withKeys { root, usedOlder ->
+                usedOlderKeys = usedOlder
+                // The time is the log's or a timestamp authority's: a Rekor v2 log signs none.
+                Verifier(root, requiresLogTime = false).verifyDigest(proof, expectedDigest.hexToBytesOrNull() ?: ByteArray(0),
+                    VerificationPolicy(identity, VerificationPolicy.GITHUB_ACTIONS_ISSUER))
+            }
+        } catch (e: BundleRefusedException) { throw Refused(reason(e.refusal, bundle, certificate, identity, expectedDigest), usedOlderKeys) }
 
-        // 3. SAN identity matches a pinned near.ai workflow.
-        val identity = subjectAltNameURI(certDer)
-            ?: return ImageProvenance.Unverified(ImageProvenance.Reason.MalformedBundle("no SAN URI in leaf certificate"))
-        val repositoryURL = policies.firstNotNullOfOrNull { it.repository(identity) }
-            ?: return ImageProvenance.Unverified(ImageProvenance.Reason.IdentityNotTrusted(identity))
-
-        // 4. Signed subject digest equals the running image digest.
-        val statement = runCatching { InTotoStatement.parse(payload) }.getOrNull()
-        val subjectDigest = statement?.subjectSha256
-            ?: return ImageProvenance.Unverified(ImageProvenance.Reason.MalformedBundle("no subject digest in statement"))
-        if (!subjectDigest.equals(expectedDigest, ignoreCase = true))
-            return ImageProvenance.Unverified(ImageProvenance.Reason.DigestMismatch(expectedDigest, subjectDigest))
-
-        // 5. Rekor transparency-log inclusion: prove the entry was publicly
-        //    logged, and that the logged entry is THIS attestation.
-        val tlogVerified = transparencyLogVerified(bundle.tlog, payload)
-
-        return ImageProvenance.Verified(repositoryURL, identity, statement.workflowRef, statement.sourceCommit, tlogVerified)
-    }
-
-    // MARK: Rekor transparency log
-
-    /** Verifies the Rekor entry's SET under the pinned Rekor key, and binds it to our attestation via the entry's payloadHash. True only when both hold. */
-    private fun transparencyLogVerified(entry: TlogEntry?, dssePayload: ByteArray): Boolean {
-        entry ?: return false
-        val setSig = b64(entry.signedEntryTimestamp) ?: return false
-        val bodyData = b64(entry.canonicalizedBody) ?: return false
-        val integratedTime = entry.integratedTime.toLongOrNull() ?: return false
-        val logIndex = entry.logIndex.toLongOrNull() ?: return false
-        val keyId = b64(entry.logIdKeyId) ?: return false
-
-        // Pinned Rekor key, and its identity must match the entry's logId (keyId is SHA256 of the key's DER SubjectPublicKeyInfo).
-        val rekorDer = pemBody(SigstoreTrustRoot.REKOR_PUBLIC_KEY_PEM, "PUBLIC KEY") ?: return false
-        if (!sha256(rekorDer).contentEquals(keyId)) return false
-        val rekorKey = runCatching { KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(rekorDer)) }.getOrNull() ?: return false
-
-        // Bind the logged entry to THIS attestation: its payloadHash must equal SHA256(our DSSE payload).
-        val body = runCatching { Json.parseToJsonElement(String(bodyData, Charsets.UTF_8)) as JsonObject }.getOrNull() ?: return false
-        val hashValue = ((body["spec"] as? JsonObject)?.get("payloadHash") as? JsonObject)?.get("value")?.str ?: return false
-        if (sha256(dssePayload).toHex() != hashValue.lowercase()) return false
-
-        // Verify the SET signature over the canonical {body,integratedTime,logIndex,logID}.
-        val canonical = rekorSETCanonicalJSON(entry.canonicalizedBody, integratedTime, logIndex, keyId.toHex())
-        return ecdsaP256Valid(rekorKey, canonical, setSig)
-    }
-
-    // MARK: Bundle model (GitHub attestations API → Sigstore bundle subset)
-
-    private class TlogEntry(val integratedTime: String, val logIndex: String, val logIdKeyId: String, val signedEntryTimestamp: String, val canonicalizedBody: String)
-    private class Bundle(val payload: String, val payloadType: String, val signature: String, val certificateRawBytes: String, val tlog: TlogEntry?)
-
-    /** Strict like Swift's Decodable: a missing required field throws, so the caller answers malformedBundle. */
-    private fun parseBundle(data: ByteArray): Bundle {
-        val root = Json.parseToJsonElement(String(data, Charsets.UTF_8)) as JsonObject
-        val bundle = ((root["attestations"] as JsonArray).first() as JsonObject)["bundle"] as JsonObject
-        val env = bundle["dsseEnvelope"] as JsonObject
-        val vm = bundle["verificationMaterial"] as JsonObject
-        val sig = ((env["signatures"] as JsonArray).firstOrNull() as? JsonObject)?.get("sig")?.str ?: ""
-        val tlog = (vm["tlogEntries"] as? JsonArray)?.firstOrNull()?.let { it as JsonObject }?.let { t ->
-            TlogEntry(t["integratedTime"]!!.str!!, t["logIndex"]!!.str!!, (t["logId"] as JsonObject)["keyId"]!!.str!!,
-                (t["inclusionPromise"] as JsonObject)["signedEntryTimestamp"]!!.str!!, t["canonicalizedBody"]!!.str!!)
+        val repositoryURL = policies.firstNotNullOfOrNull { it.repository(held.certificateIdentity) }
+            ?: throw Refused(ImageProvenance.Reason.IdentityNotTrusted(held.certificateIdentity))
+        // A workflow another repository calls signs under its own name, whoever called it: the run must be the named repository's own.
+        // Near.ai's name on the signature says nothing of a caller outside near.ai. No repository named counts as another's of its own.
+        val caller = held.source?.repository
+        if (caller != repositoryURL) {
+            val ours = caller == null || policies.any { it.repository("$caller/.github/workflows/") != null }
+            throw Refused((caller ?: held.certificateIdentity).let { if (ours) ImageProvenance.Reason.IdentityNotThisBuild(it) else ImageProvenance.Reason.IdentityNotTrusted(it) })
         }
-        return Bundle(env["payload"]!!.str!!, env["payloadType"]!!.str!!, sig, (vm["certificate"] as JsonObject)["rawBytes"]!!.str!!, tlog)
+        val statement = (held.content as? VerifiedBundle.Content.Statement)?.let { Statement(StrictJson.parse(it.json)) } ?: malformed("not a statement about an image")
+        // GitHub's build attestations are about one image each. The module looks for the digest among all a statement names; teemoon asks for the first.
+        if (!statement.subjectSha256.equals(expectedDigest, ignoreCase = true)) throw Refused(digest(statement, expectedDigest))
+        return ImageProvenance.Verified(repositoryURL, held.certificateIdentity, statement.workflowRef, statement.sourceCommit, usedOlderKeys)
+    }
+
+    /** What the reader is told of [refusal]. The verdict stands by then: nothing read here, unverified, can turn it. */
+    private fun reason(refusal: BundleRefusal, bundle: JsonObject, certificate: X509Certificate, identity: String, expectedDigest: String): ImageProvenance.Reason = when (refusal) {
+        BundleRefusal.SIGNATURE_INVALID -> ImageProvenance.Reason.SignatureInvalid
+        BundleRefusal.CERTIFICATE_UNTRUSTED, BundleRefusal.SCT_INVALID, BundleRefusal.TRUSTED_ROOT_INVALID -> ImageProvenance.Reason.CertificateChainInvalid(refusal.code)
+        // the log did not sign this, or signed something else; a time the certificate was not valid at is said as that
+        BundleRefusal.LOG_UNKNOWN, BundleRefusal.LOG_ENTRY_INVALID, BundleRefusal.INCLUSION_PROOF_INVALID, BundleRefusal.TIMESTAMP_INVALID ->
+            if (isOutOfTime(bundle, certificate)) ImageProvenance.Reason.CertificateChainInvalid(refusal.code) else ImageProvenance.Reason.SignatureInvalid
+        BundleRefusal.IDENTITY_MISMATCH, BundleRefusal.SOURCE_MISMATCH -> ImageProvenance.Reason.IdentityNotTrusted(identity)
+        BundleRefusal.SUBJECT_MISMATCH -> digest(Statement(b64(bundle["dsseEnvelope"]["payload"].text)?.let { StrictJson.parse(it.decodeToString()) }), expectedDigest)
+        BundleRefusal.BUNDLE_UNSUPPORTED ->
+            if (isOutOfTime(bundle, certificate)) ImageProvenance.Reason.CertificateChainInvalid(refusal.code) else ImageProvenance.Reason.MalformedBundle(refusal.code)
+        BundleRefusal.BUNDLE_INVALID, BundleRefusal.CERTIFICATE_INVALID, BundleRefusal.STATEMENT_INVALID -> ImageProvenance.Reason.MalformedBundle(refusal.code)
+    }
+
+    private fun digest(statement: Statement, expected: String): ImageProvenance.Reason =
+        statement.subjectSha256?.let { ImageProvenance.Reason.DigestMismatch(expected, it) } ?: ImageProvenance.Reason.MalformedBundle("no subject digest in statement")
+
+    /** Whether the log entry states a time [certificate] was not valid at. */
+    private fun isOutOfTime(bundle: JsonObject, certificate: X509Certificate): Boolean {
+        val stated = bundle["verificationMaterial"]["tlogEntries"].first["integratedTime"].text?.toLongOrNull() ?: return false
+        return runCatching { certificate.checkValidity(Date(stated * 1000)) }.isFailure
     }
 
     /**
@@ -171,66 +129,24 @@ class ProvenanceVerifier(val policies: List<BuildIdentityPolicy> = BuildIdentity
      * every level: a payload without it still verifies — the digest match is
      * the requirement; ref/commit are extra attested claims.
      */
-    private class InTotoStatement(val subjectSha256: String?, val workflowRef: String?, val sourceCommit: String?) {
-        companion object {
-            fun parse(payload: ByteArray): InTotoStatement {
-                val root = Json.parseToJsonElement(String(payload, Charsets.UTF_8)) as JsonObject
-                val subject = (root["subject"] as? JsonArray)?.firstOrNull() as? JsonObject
-                val sha = (subject?.get("digest") as? JsonObject)?.get("sha256")?.str
-                val build = (root["predicate"] as? JsonObject)?.get("buildDefinition") as? JsonObject
-                val ref = ((build?.get("externalParameters") as? JsonObject)?.get("workflow") as? JsonObject)?.get("ref")?.str
-                val commit = (build?.get("resolvedDependencies") as? JsonArray)?.firstNotNullOfOrNull { ((it as? JsonObject)?.get("digest") as? JsonObject)?.get("gitCommit")?.str }
-                return InTotoStatement(sha, ref, commit)
-            }
-        }
+    private class Statement(root: JsonElement?) {
+        private val build = root["predicate"]["buildDefinition"]
+        val subjectSha256: String? = root["subject"].first["digest"]["sha256"].text
+        val workflowRef: String? = build["externalParameters"]["workflow"]["ref"].text
+        val sourceCommit: String? = (build["resolvedDependencies"] as? JsonArray)?.firstNotNullOfOrNull { it["digest"]["gitCommit"].text }
     }
 
     companion object {
-        /** Rekor's canonical SET message: JSON with lexicographically sorted keys and no whitespace ("logID" < "logIndex" since 'D' < 'n'). */
-        fun rekorSETCanonicalJSON(body: String, integratedTime: Long, logIndex: Long, logID: String): ByteArray =
-            "{\"body\":\"$body\",\"integratedTime\":$integratedTime,\"logID\":\"$logID\",\"logIndex\":$logIndex}".toByteArray(Charsets.UTF_8)
-
-        /** DSSE PAE v1: `DSSEv1 SP len(type) SP type SP len(payload) SP payload`, payload raw bytes. */
-        fun preAuthEncoding(payloadType: String, payload: ByteArray): ByteArray =
-            "DSSEv1 ${payloadType.toByteArray(Charsets.UTF_8).size} $payloadType ${payload.size} ".toByteArray(Charsets.UTF_8) + payload
-
-        /**
-         * Null when [leaf] chains to the pinned Sigstore roots, else an error string.
-         * [verifyDate] should be the signing time (Fulcio leaves are short-lived);
-         * null falls back to "now", which will reject any real (expired) Fulcio leaf.
-         */
-        fun chainError(leaf: X509Certificate, verifyDate: Date?): String? {
-            val intermediate = pinnedCertificate(SigstoreTrustRoot.INTERMEDIATE_PEM)
-            val root = pinnedCertificate(SigstoreTrustRoot.ROOT_PEM)
-            if (intermediate == null || root == null) return "pinned Sigstore roots not loadable"
-            return try {
-                val cf = CertificateFactory.getInstance("X.509")
-                val path = cf.generateCertPath(listOf(leaf, intermediate))
-                val params = PKIXParameters(setOf(TrustAnchor(root, null))).apply { isRevocationEnabled = false; date = verifyDate }
-                CertPathValidator.getInstance("PKIX").validate(path, params); null
-            } catch (e: Exception) { e.message ?: "chain evaluation failed" }
-        }
-
-        private fun pinnedCertificate(pem: String): X509Certificate? = pemBody(pem, "CERTIFICATE")?.let { runCatching { certificate(it) }.getOrNull() }
-
-        private fun certificate(der: ByteArray): X509Certificate =
-            CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(der)) as X509Certificate
+        private fun certificate(bundle: JsonObject): X509Certificate? = b64(bundle["verificationMaterial"]["certificate"]["rawBytes"].text)?.let { der ->
+            runCatching { CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate }.getOrNull() }
 
         /** The first URI (GeneralName type 6) in the certificate's SubjectAltName extension — the workflow identity Fulcio signs. */
-        fun subjectAltNameURI(certDer: ByteArray): String? {
-            val cert = runCatching { certificate(certDer) }.getOrNull() ?: return null
-            return runCatching { cert.subjectAlternativeNames }.getOrNull()?.firstOrNull { (it[0] as? Int) == 6 }?.get(1) as? String
-        }
+        internal fun subjectAltNameURI(certificate: X509Certificate): String? =
+            runCatching { certificate.subjectAlternativeNames }.getOrNull()?.firstOrNull { (it[0] as? Int) == 6 }?.get(1) as? String
 
-        private fun ecdsaP256Valid(key: PublicKey, message: ByteArray, derSignature: ByteArray): Boolean = runCatching {
-            Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(message); verify(derSignature) }
-        }.getOrDefault(false)
-
-        private fun pemBody(pem: String, label: String): ByteArray? =
-            b64(pem.replace("-----BEGIN $label-----", "").replace("-----END $label-----", "").replace("\n", "").trim())
-
-        private fun b64(s: String): ByteArray? = runCatching { Base64.getDecoder().decode(s) }.getOrNull()
-        private fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
-        private val JsonElement.str: String? get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        private fun b64(s: String?): ByteArray? = s?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
+        private operator fun JsonElement?.get(name: String): JsonElement? = (this as? JsonObject)?.get(name)
+        private val JsonElement?.first: JsonElement? get() = (this as? JsonArray)?.firstOrNull()
+        private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
 }

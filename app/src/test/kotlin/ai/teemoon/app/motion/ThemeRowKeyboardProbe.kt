@@ -1,4 +1,4 @@
-// diag (backlog #14, the maintainer 12-11: "character line slow with the keyboard down"): the row's cost with the keyboard down and
+// diag (the maintainer 12-11: "character line slow with the keyboard down"): the row's cost with the keyboard down and
 // with it up, side by side on the JVM. Numbers only, printed; not a gate. Robolectric, the motion JVM.
 @file:OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- teemoon's jump character: the full moon "B3: the icon's colours" (the maintainer's pick 2026-12-03 via pm, "ok lets do b3"; pm's
-     art private notes, viewBox 0 0 32 32, converted by hand). A disc r11 at (16,16) on a radial
+     art the planning notes, viewBox 0 0 32 32, converted by hand). A disc r11 at (16,16) on a radial
      gradient (objectBoundingBox cx 35% cy 32% r 92% of the disc's 22-unit box: centre (12.7,12.04), radius 20.24; stops
      #f6efe1, #d9ccb3 at 70%, #a8977a), and five soft maria #cbbb9d clipped to the disc at the group's 0.7 opacity (a vector
      group has no alpha: each path carries 0.7; two pairs touch over a few tenths of a unit, where the overlap reads a shade

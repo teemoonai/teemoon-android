@@ -1,4 +1,4 @@
-// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.2.1)
+// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.0)
 //
 // Freeze item A, "honesty" (the maintainer, 2026-11-08). Each test pins the CONDITION a line must meet in the state that
 // shows it, not its words: the words went through the review page.
@@ -77,7 +77,7 @@ class HonestyFreezeTest {
     }
 
     /**
-     * The gateway pin lines, approved word for word (the maintainer 2026-12-09 in release): the chat is pinned to the key the gateway's attestation
+     * The gateway pin lines, approved word for word (the maintainer 2026-12-26): the chat is pinned to the key the gateway's attestation
      * binds (TeeContext.pinnedFingerprint) only when that binding holds, so the probe row says "pinned" only then; the limits row names
      * what rides standard WebPKI.
      */
@@ -85,14 +85,14 @@ class HonestyFreezeTest {
         val bound = session(); bound.tlsAttestation = TlsAttestation.Verified
         assertEquals(ai.teemoon.confidential.GatewayTLSBinding.Bound, bound.attestation?.gatewayTLSBinding)
         val pinned = ExpertSections.make(bound, summary(tls = TlsAttestation.Verified), "glm", "near.ai")
-        assertTrue(pinned.transport!!.detail, pinned.transport.detail.endsWith("your chat doesn't use this connection: it goes through near.ai's gateway, pinned to the key the gateway's own attestation binds."))
-        assertTrue(pinned.limits.contains("gateway — pinned only once attested" to
-            "your chats to near.ai's gateway are pinned to the key the gateway's attestation binds. near.ai's attestation requests, model and enclave lists, the key check, and a send after \"send anyway\" use standard WebPKI."))
+        assertTrue(pinned.transport!!.detail, pinned.transport.detail == "your chat doesn't use this link. it uses near.ai's gateway, pinned to its attested key. teemoon's probe confirmed the model node's certificate key in `report_data`.")
+        assertTrue(pinned.limits.contains("pinned only after attestation" to
+            "chats pin to the gateway's attested key. attestation calls, model and enclave lists, key checks, and \"send anyway\" messages use standard WebPKI."))
         assertTrue(pinned.limits.none { (t, d) -> "not certificate-pinned" in d || "standard WebPKI only" in t })
         val unbound = session(); unbound.tlsAttestation = TlsAttestation.Verified
         unbound.attestation = unbound.attestation!!.copy(gatewayTLS = null)
         val plain = ExpertSections.make(unbound, summary(tls = TlsAttestation.Verified), "glm", "near.ai").transport!!.detail
-        assertTrue(plain, plain.endsWith("it goes through near.ai's gateway, which isn't pinned."))
+        assertTrue(plain, "it uses near.ai's gateway, which isn't pinned." in plain && "attested key" !in plain)
     }
 
     /** The verification run's TLS section: same condition, in its "why" and every step it can show. */
@@ -127,7 +127,7 @@ class HonestyFreezeTest {
             assertEquals("$nras", s.nrasDetail, s.gpuRowDetail)
         }
         // A node that sent no NVIDIA evidence says exactly that; the banner keeps S37's reason line.
-        assertEquals("no nvidia evidence in this attestation", AttestationSummary.NO_NVIDIA_EVIDENCE)
+        assertEquals("no NVIDIA evidence in this attestation", AttestationSummary.NO_NVIDIA_EVIDENCE)
         assertEquals(AttestationSummary.NO_NVIDIA_EVIDENCE, summary(nras = NrasVerification.Inconclusive(NrasVerification.EVIDENCE_ABSENT)).gpuRowDetail)
         val passed = summary(nras = NrasVerification.Verified).gpuRowDetail.lowercase()
         assertFalse(passed, "tdx" in passed)

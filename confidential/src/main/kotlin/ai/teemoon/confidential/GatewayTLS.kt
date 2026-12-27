@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/GatewayTLS.swift (iOS v1.2.1; GatewayTLSEvidence, GatewayTLSBinding, GatewayBootLog, PeerSPKICapture) and
-//        (iOS v1.2.1; GatewayPinRefused, GatewayPin, TEEContext.pinnedFingerprint)
+// ports: teemoon/Confidential/GatewayTLS.swift (iOS v1.3.0; GatewayTLSEvidence, GatewayTLSBinding, GatewayBootLog, PeerSPKICapture) and
+//        (iOS v1.3.0; GatewayPinRefused, GatewayPin, TEEContext.pinnedFingerprint)
 // docs/NEARAI_SDK_C.md C1, C1b, C2; inference-sdk 9cc67f72 attestation_gateway.py; TLA+ GatewayPin (iOS release/1.1.1; its rows are not yet in docs/TLA_MAPPING.md, see STATE.md).
 //
 // (iOS release/1.1.1 only, never on a shipped iOS line; on Android from 549e6415, brought to 1.2.0 on fix/120-gateway-pin.
@@ -9,12 +9,12 @@
 //
 // WHERE THE PIN COMES FROM. Never a constant, never a list shipped in the app. It is the gateway attestation's own
 // `gateway_attestation.tls_cert_fingerprint` (SHA-256 of its certificate's SPKI), asked for with include_tls_fingerprint=true
-// on the gateway leg (AttestationService.fetchGatewayLeg, the same gateway host every attestation fetch already uses), and
+// on the gateway leg (near.ai's shared SDK asks, [NearReports.gateway]), and
 // it becomes a pin ONLY when [GatewayTLSBinding.check] says Bound: the leg's TDX quote's report_data[0:32] is
 // SHA256(signing_address ‖ fingerprint), and the fingerprint equals the leaf SPKI of the connection that served the leg
 // when that was captured. The quote itself is the record's (TdxQuoteVerifier; DCAP judges it as before). The pin lives as
 // long as its record: a refusal marks the record for refetch (ConfidentialSession.gatewayPinRefused), and the next record's
-// fingerprint is a new pin (GatewayPin.session), never a re-pinned old one.
+// fingerprint is a new pin with connections of its own, never a re-pinned old one.
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.TeemoonHttp
@@ -63,7 +63,7 @@ sealed interface GatewayTLSBinding {
          * A peer that was NOT captured (a seam with no connection, a handshake that exposed no leaf) is Bound on the quote
          * binding alone. That is the 1.2.0 rule (iOS's NEARAI_SDK_C.md rule 2, amended for 1.2.0: no soft couldn't-check here):
          * the capture on the attestation leg is only a cross-check, and the real check is the send-time pin
-         * ([GatewayPin.Session.guard]), which refuses every chat and signature request whose leaf is not this fingerprint
+         * ([NearWire]), which refuses every chat and signature request whose leaf is not this fingerprint
          * before a byte of it is written.
          */
         fun check(reportData: ByteArray, signingAddress: String?, fingerprintHex: String?, peerSPKIHex: String?): GatewayTLSBinding {
@@ -83,8 +83,11 @@ object GatewayBootLog {
     /** Approved 2026-11-18 (card gateway-pin-mismatch): the model node's banner names the model; this one names the gateway. */
     const val REASON_LINE = "the boot event log doesn't match the gateway's hardware quote."
 
-    /** Reads only `info.tcb_info.event_log`, the list the quote proves; the leg's top-level `event_log` string differs. */
-    fun check(leg: JsonObject): BootLogReplay {
+    /**
+     * Reads only `info.tcb_info.event_log`, the list the quote proves; the leg's top-level `event_log` string differs. [sdk]: near.ai's SDK's check of
+     * the same report, whose measurements must be the ones read here.
+     */
+    internal fun check(leg: JsonObject, sdk: ReportCheck? = null): BootLogReplay {
         val quoteHex = (leg["intel_quote"] as? JsonPrimitive)?.contentOrNull ?: return BootLogReplay.Absent
         if (runCatching { QuoteParser.parseHex(quoteHex) }.isFailure) return BootLogReplay.Absent
         val info = leg["info"] as? JsonObject
@@ -94,12 +97,19 @@ object GatewayBootLog {
             else -> null
         }
         val osImage = (info?.get("os_image_hash") as? JsonPrimitive)?.contentOrNull
-        return NearTrustScope.bootLogReplay(tcb, quoteHex, osImage)
+        return NearTrustScope.bootLogReplay(tcb, quoteHex, osImage, sdk)
     }
 }
 
 /** A chat request's pin failed: nothing was sent (TLA+ GatewayPin Send's refused branch). Never a hard verdict. */
-class GatewayPinRefused : IOException("the gateway's certificate is outside its attested pin") {
+class GatewayPinRefused(
+    /**
+     * Whether any bytes of the turn may have left before the refusal. Always false from [NearWire], whose request goes out on one connection or not
+     * at all; ChatViewModel counts the turn's earlier requests itself. Only a refusal with NOTHING written proves the turn sent nothing (the
+     * sealed-mark rule, 2026-12-18).
+     */
+    val requestBytesWritten: Boolean = false,
+) : IOException("the gateway's certificate is outside its attested pin") {
     companion object {
         /** Approved 2026-11-18 (review card gateway-pin-mismatch). */
         const val USER_MESSAGE = "near.ai's gateway presented a certificate its attestation doesn't cover, so nothing was sent. send again to recheck."
@@ -107,17 +117,9 @@ class GatewayPinRefused : IOException("the gateway's certificate is outside its 
 }
 
 /**
- * The chat connection pinned to the gateway's attested key (C1b). CA and hostname checks stay on; the pin is on top.
- *
- * HOW, on OkHttp (iOS does it in a URLSession challenge delegate). OkHttp's CertificatePinner cannot express this: it pins
- * a host to a fixed list and gives no "system trust FIRST, then the pin" order and no count of refusals (the pin here is
- * the key the attestation just named, not a constant, and a refusal must be told apart from an ordinary TLS failure so the
- * turn reads "nothing was sent" and the record is refetched). A TrustManager wrapper could do it but would have to
- * re-implement hostname checking's ordering and sees refusals mid-handshake as SSL errors. A NETWORK interceptor runs
- * after the connection is up, so OkHttp's own trust evaluation (the system CAs) and hostname verification have ALREADY
- * passed — a chain the system refuses never reaches it, which is [Decision.REFUSE_UNTRUSTED] without code — and before a
- * byte of the request is written. It reads the connection's handshake and applies [decide] to the leaf. CA validation is
- * untouched: nothing here sets a trust manager.
+ * The rule of the pin to the gateway's attested key (C1b). CA and hostname checks stay on; the pin is on top. What enforces it is near.ai's
+ * shared SDK's transport, in the TLS handshake and on the connection ([NearWire]); teemoon reads the connection's key by this rule once more
+ * before the first byte, and the answer's before it is read.
  */
 object GatewayPin {
     enum class Decision { ACCEPT, REFUSE_UNTRUSTED, REFUSE_OUTSIDE_PIN }
@@ -128,60 +130,6 @@ object GatewayPin {
         if (leafSPKI == null || leafSPKI.lowercase() !in pins) return Decision.REFUSE_OUTSIDE_PIN
         return Decision.ACCEPT
     }
-
-    /** One pin's guard, connection pool and refusal count. */
-    class Session internal constructor(val pin: String) {
-        private val count = AtomicInteger(0)
-
-        /** Refusals this pin has made; a caller snapshots it before a request. */
-        val refusals: Int get() = count.get()
-        fun noteRefusal() { count.incrementAndGet() }
-
-        /** The pin's own pool: a connection that refused is evicted, and no other client borrows one this pin accepted. */
-        val pool = ConnectionPool()
-
-        /** The leaf of a completed handshake against the pin; throws [GatewayPinRefused] (counted) when it is outside it. */
-        fun inspect(chain: List<Certificate>) {
-            val leaf = (chain.firstOrNull() as? X509Certificate)?.let { runCatching { it.encoded }.getOrNull() }?.let(TlsAttestationVerifier::spkiSha256)
-            when (decide(trustPassed = true, leafSPKI = leaf, pins = setOf(pin))) {
-                Decision.ACCEPT -> Unit
-                Decision.REFUSE_OUTSIDE_PIN, Decision.REFUSE_UNTRUSTED -> { noteRefusal(); throw GatewayPinRefused() }
-            }
-        }
-
-        val guard = Interceptor { chain ->
-            val peers = chain.connection()?.handshake()?.peerCertificates.orEmpty()
-            try { inspect(peers) } catch (e: GatewayPinRefused) { pool.evictAll(); throw e }
-            chain.proceed(chain.request())
-        }
-
-        private val handed = AtomicInteger(0)
-
-        /** Requests handed to a client of this pin (each then passes [guard] before a byte of it is written). */
-        val requestsOnPin: Int get() = handed.get()
-
-        /** First of the pinned client's interceptors, so it counts even a request a test's own interceptor answers. */
-        private val counter = Interceptor { chain -> handed.incrementAndGet(); chain.proceed(chain.request()) }
-
-        private var derived: Pair<OkHttpClient, OkHttpClient>? = null
-
-        /**
-         * [base] (the chat client: its timeouts) with this pin on top; the same client again for the same base, and always this
-         * pin's own pool. No redirects: the pin is about one host and a redirect could only lead off it. No retry: OkHttp re-dials
-         * a failed connection, which would knock again on a refused door and count it twice.
-         */
-        @Synchronized fun clientOver(base: OkHttpClient): OkHttpClient {
-            derived?.let { (b, c) -> if (b === base) return c }
-            return base.newBuilder().apply { interceptors().add(0, counter) }
-                .connectionPool(pool).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
-                .addNetworkInterceptor(guard).build().also { derived = base to it }
-        }
-    }
-
-    private val registry = HashMap<String, Session>()
-
-    /** One session per pin, for the app's life: a renewed key gets a new session, never a re-pinned old one. */
-    @Synchronized fun session(fingerprint: String): Session = fingerprint.lowercase().let { key -> registry.getOrPut(key) { Session(key) } }
 }
 
 /** The attested gateway key a sealed request is pinned to; null when the gateway's binding didn't hold (the gate blocks that record) or there was no gateway leg. */
@@ -191,22 +139,9 @@ val TeeContext.pinnedFingerprint: String?
         return attestation.gatewayTLS?.fingerprint?.removePrefix("0x")?.lowercase()
     }
 
-fun TeeContext.gatewayPinSession(): GatewayPin.Session? = pinnedFingerprint?.let(GatewayPin::session)
-
-/** Records the leaf SPKI hash of a connection and leaves trust to the system: CA and hostname checks stay on. */
-internal class PeerSpkiCapture {
-    @Volatile var spki: String? = null; private set
-    val interceptor = Interceptor { chain ->
-        (chain.connection()?.handshake()?.peerCertificates?.firstOrNull() as? X509Certificate)?.let { leaf ->
-            spki = runCatching { leaf.encoded }.getOrNull()?.let(TlsAttestationVerifier::spkiSha256)
-        }
-        chain.proceed(chain.request())
-    }
-}
-
 /**
  * Rule 7 (the maintainer 2026-11-18: b; in 1.2.0 per iOS's 1.2.0 spec): no gateway evidence, so no pin. A soft ask before a sealed send.
- * Approved 2026-11-18T18:43:59Z (card gateway-no-evidence-ask, v2 body; private notes; iOS).
+ * Approved 2026-11-18T18:43:59Z (card gateway-no-evidence-ask, v2 body; the planning notes; iOS).
  * Trust copy is data: the screen renders these through [TierDowngradeAsk] and the session's reason, never composes them.
  */
 object GatewayNoEvidence {

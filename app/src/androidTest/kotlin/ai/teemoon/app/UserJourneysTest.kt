@@ -146,7 +146,7 @@ class UserJourneysTest {
 
     /**
      * The id and stored title of the thread whose user asked [question]. 1.2.0 titles a chat from its first reply
-     * (4689062c, the maintainer via pm 2026-11-30): the fake server's title is its paragraphs, so a chats-list row no longer
+     * (4689062c, the maintainer 2026-11-30): the fake server's title is its paragraphs, so a chats-list row no longer
      * carries the question's words and is found by the title the store holds. Waits for the title request to land.
      */
     private fun threadOf(question: String): Pair<String, String> {
@@ -181,21 +181,24 @@ class UserJourneysTest {
     /** The confirmation's own "delete": inside the dialog, not the swipe's red background or a row. */
     private fun confirmDelete() { compose.onAllNodes(hasText("delete") and hasAnyAncestor(isDialog()))[0].performClick(); compose.waitForIdle() }
 
-    /** Nothing configured. From the where sheet: connect a computer, fetch its models, pick one, save — and the next message goes to it. */
+    /** Nothing configured. From the where sheet: connect a computer, connect, pick one of its models, save — and the next message goes to it. */
     @Test fun connectAComputerFromWhereAndChatOnIt() {
         launch()
         tapTag("chat.whereChip"); golden("connect.where-sheet"); tap("connect a computer")
-        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 3 }   // composer + label + host
-        sheetField(1).performTextInput("loop")
-        sheetField(0).performTextInput("127.0.0.1:1/v1"); Thread.sleep(500)   // the chip already says http://
+        compose.waitUntil(10_000) { tagExists("computer.address") }
+        tapTag("form.advanced"); compose.waitUntil(5_000) { tagExists("form.label") }
+        compose.onAllNodesWithTag("form.label")[0].performTextInput("loop"); tapTag("form.advanced")
+        val address = compose.onAllNodesWithTag("computer.address")[0]
+        address.performTextInput("127.0.0.1:1/v1"); Thread.sleep(500)   // http unless "use https" is on
         golden("connect.form-filled")   // before the real port goes in: the golden must not carry a port that changes per run
-        sheetField(0).performTextClearance(); sheetField(0).performTextInput(server.baseUrl.removePrefix("http://")); Thread.sleep(500)
-        tap("fetch models")
+        address.performTextClearance(); address.performTextInput(server.baseUrl.removePrefix("http://")); Thread.sleep(500)
+        tapTag("form.connect")
         compose.waitUntil(30_000) { exists("fake-model") }
         tap("fake-model"); tap("save")
         // From FIRST RUN a save ends the sheet, not just the push (iOS): the user came to start chatting, and the
-        // composer with the chip naming the new model is that. (From a populated sheet, save still returns to it.)
-        compose.waitUntil(10_000) { !exists("save") && !exists("ready now") && !exists("start here") }
+        // composer with the chip naming the new model is that. (So does one from a populated sheet since 1.2.2; settings' own forms return to their list.)
+        // the form's own field gone, not only its "save": a saved form shows its check while it closes, and the picture was taken of that
+        compose.waitUntil(10_000) { !tagExists("computer.address") && !exists("save") && !exists("ready now") && !exists("start here") }
         golden("connect.chip-names-the-place")
         assertTrue("the chip does not name the new place's model", compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() && exists("fake-model"))
         send("hello"); waitForReply(); golden("connect.reply", settleMs = 2_000)
@@ -214,9 +217,9 @@ class UserJourneysTest {
         val (_, title) = threadOf("remember this one")
         askToDeleteRow("remember this one"); golden("persist.delete-ask")
         confirmDelete()
-        // deleting the OPEN chat leaves a fresh one behind, the list dismissed (iOS ChatsListView.deleteThread)
-        compose.waitUntil(10_000) { tagExists("chat.composer") && !exists("Paragraph 5:") }
-        tap("chats"); Thread.sleep(800); golden("persist.chats-after-delete")
+        // deleting the OPEN chat leaves a fresh one behind and the list stays up, so the next can be deleted too
+        compose.waitUntil(10_000) { tagExists("threads.list") && !exists("Paragraph 5:") }
+        Thread.sleep(800); golden("persist.chats-after-delete")
         assertTrue("the deleted chat is still listed", compose.onAllNodes(hasAnyAncestor(hasTestTag("threads.list")) and hasText(title)).fetchSemanticsNodes().isEmpty())
     }
 
@@ -225,11 +228,11 @@ class UserJourneysTest {
         keyFile(".NEAR_AI_API_KEY", "uitest-near-key")
         launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "degraded")
         tapTag("chat.composer"); field(0).performTextInput("hello"); Thread.sleep(300); tapTag("chat.send")
-        compose.waitUntil(15_000) { exists("retry verification") }; golden("gate.ask")
+        compose.waitUntil(15_000) { exists("retry check") }; golden("gate.ask")
         assertTrue("the question does not say nothing was sent", exists(E2EESendChoice.UNAVAILABLE_MESSAGE))
         assertTrue("the gate offers no way out", exists("don't send"))
         tap("don't send")
-        compose.waitUntil(5_000) { !exists("retry verification") }
+        compose.waitUntil(5_000) { !exists("retry check") }
         assertTrue("don't send sent", !tagExists("chat.stop"))
         assertTrue("don't send lost the draft", compose.onAllNodes(hasText("hello")).fetchSemanticsNodes().isNotEmpty())
     }
@@ -243,13 +246,13 @@ class UserJourneysTest {
         keyFile(".NEAR_AI_API_KEY", "uitest-near-key")
         launch(UiTestSeeding.EXTRA_PRESETS to "nearai", UiTestSeeding.EXTRA_ATTESTATION to "degraded")
         tapTag("chat.composer"); field(0).performTextInput("hello"); Thread.sleep(300); tapTag("chat.send")
-        compose.waitUntil(15_000) { exists("retry verification") }
-        tap("retry verification")
-        compose.waitUntil(15_000) { exists("retry verification") }
+        compose.waitUntil(15_000) { exists("retry check") }
+        tap("retry check")
+        compose.waitUntil(15_000) { exists("retry check") }
         assertTrue("the question came back without its words", exists(E2EESendChoice.UNAVAILABLE_MESSAGE))
         assertTrue("a re-verify sent", !tagExists("chat.stop"))
         tap("don't send")
-        compose.waitUntil(5_000) { !exists("retry verification") }
+        compose.waitUntil(5_000) { !exists("retry check") }
         assertTrue("the draft was lost", compose.onAllNodes(hasText("hello")).fetchSemanticsNodes().isNotEmpty())
     }
 
@@ -270,7 +273,7 @@ class UserJourneysTest {
      * Save checks a near.ai key against near.ai's attestation report (4c569c1f), which answers the stand-in 401 and keeps the
      * form open at "key rejected": the journeys that add one seed that check's answer (EXTRA_NEAR_KEY_CHECK, 200).
      */
-    @Test fun addingACloudKeyFromWhereLeavesTheRowKeyedAndTheFilterKept() {
+    @Test fun addingACloudKeyFromWhereEndsInTheChatAndLeavesTheRowKeyed() {
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200)
         tapTag("chat.whereChip"); tap("cloud")
         compose.waitUntil(10_000) { presetRowText("near.ai") != null }
@@ -280,22 +283,17 @@ class UserJourneysTest {
         sheetField(0).performTextInput("uitest-near-key"); Thread.sleep(400)
         tap("save")
         compose.waitUntil(15_000) { !exists("add near.ai key") }
-        Thread.sleep(1_500)
-        assertTrue("the sheet did not come back on the cloud filter", exists("runs on someone else's hardware"))
-        val row = presetRowText("near.ai")
-        assertTrue("near.ai's get row still says \"add key\" after its key was saved: $row", row != null && !row.contains("add key"))
-        assertTrue("near.ai is not in ready now", exists("near.ai · end-to-end encrypted"))
-        // and again from a closed sheet: the state is the store's, not the screen's memory of the save
-        // the sheet fully gone before the chip is tapped again, so the tap is not made into its closing animation
-        tap("close"); compose.waitUntil(5_000) { !tagExists("sheet") }; Thread.sleep(500)
+        // a save from the where sheet ends in the chat since 1.2.2 (FormOpener.afterAdding), the sheet fully gone
+        compose.waitUntil(5_000) { !tagExists("sheet") }; Thread.sleep(500)
         assertNoIncidentSheet()   // near.ai is the place now; the seeded index has no incident
         tapTag("chat.whereChip"); tap("cloud")
         compose.waitUntil(10_000) { presetRowText("near.ai") != null }
-        assertTrue("reopened, near.ai's row says \"add key\" again: ${presetRowText("near.ai")}", !presetRowText("near.ai")!!.contains("add key"))
+        assertTrue("near.ai's row still says \"add key\" after its key was saved: ${presetRowText("near.ai")}", !presetRowText("near.ai")!!.contains("add key"))
+        assertTrue("near.ai is not in ready now", exists("near.ai · end-to-end encrypted"))
     }
 
     /**
-     * A4 from the ALL filter, through the same row: save returns to the sheet, and the row reads keyed there too.
+     * A4 from the ALL filter, through the same row: save ends in the chat, and the row reads keyed when the sheet is opened again.
      */
     @Test fun addingACloudKeyFromTheAllFilterLeavesTheRowKeyed() {
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200)
@@ -306,7 +304,8 @@ class UserJourneysTest {
         sheetField(0).performTextInput("uitest-near-key"); Thread.sleep(400)
         tap("save")
         compose.waitUntil(15_000) { !exists("add near.ai key") }
-        Thread.sleep(1_500)
+        compose.waitUntil(5_000) { !tagExists("sheet") }; Thread.sleep(500)
+        tapTag("chat.whereChip"); compose.waitUntil(10_000) { presetRowText("near.ai") != null }
         val row = presetRowText("near.ai")
         assertTrue("near.ai's get row still says \"add key\" after its key was saved: $row", row != null && !row.contains("add key"))
     }
@@ -392,7 +391,7 @@ class UserJourneysTest {
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model")
         keepingSettings {
         tap("settings"); tapLast("chats")
-        // UI audit #10 (1.1.0): the prompt is a row ("default") that opens its own screen with the editor and the footer
+        // UI audit (1.1.0): the prompt is a row ("default") that opens its own screen with the editor and the footer
         tap("system prompt")
         compose.waitUntil(10_000) { exists("{{date}} is replaced") }
         val promptField = sheetField(0)
@@ -512,16 +511,19 @@ class UserJourneysTest {
         assertTrue("all is missing a place", exists(home) && exists("near.ai · end-to-end encrypted"))
     }
 
+    /** A place's row on places & keys, scrolled to. */
+    private fun openRow(title: String) { compose.onAllNodes(hasText(title))[0].performScrollTo().performClick(); compose.waitForIdle() }
+
     /**
      * C5: edit a place — rename it, and delete it from places & keys (asked first; keep keeps it). A home machine's row
-     * is titled by its HOST (PlaceManageRow's rule, as on iOS), so the row is opened by its "edit".
+     * is titled by its HOST (PlaceManageRow's rule, as on iOS), so the row is opened by that.
      */
     @Test fun aPlaceIsRenamedAndDeletedFromPlacesAndKeys() {
         launch(*local(UiTestSeeding.EXTRA_LOCAL_NAME to "studio box"))
         tap("settings"); compose.waitUntil(5_000) { exists("appearance") }
-        tapLast("places & keys"); tap("home machines")
+        tapLast("places & keys")
         compose.waitUntil(5_000) { exists("127.0.0.1") }
-        tap("edit"); compose.waitUntil(5_000) { exists("computer") && exists("save") }
+        openRow("127.0.0.1"); compose.waitUntil(5_000) { exists("computer") && exists("save") }
         val nameField = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().indexOfLast { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "studio box" }
         assertTrue("the edit form has no field holding the place's name", nameField >= 0)
         compose.onAllNodes(hasSetTextAction())[nameField].performTextClearance()
@@ -529,10 +531,10 @@ class UserJourneysTest {
         tap("save"); Thread.sleep(800)
         assertEquals("the rename did not reach the store", listOf("attic server"), appState.providers.value.map { it.name })
         // delete from the place's own form: "forget this computer" asks; cancel keeps it; "delete provider" removes it.
-        // The save returns to home machines (settings' pages are one stack now, each with its back): the row is opened
+        // The save returns to places & keys (settings' pages are one stack now, each with its back): the row is opened
         // again from there. A "close" here found only the settings root's hidden "close settings" and did nothing.
         compose.waitUntil(5_000) { exists("home machines") && exists("127.0.0.1") && !exists("forget this computer") }
-        tap("edit"); compose.onAllNodes(hasText("forget this computer"))[0].performScrollTo().performClick(); Thread.sleep(600)
+        openRow("127.0.0.1"); compose.onAllNodes(hasText("forget this computer"))[0].performScrollTo().performClick(); Thread.sleep(600)
         compose.waitUntil(5_000) { exists("delete this provider?") }
         tapLast("cancel"); assertTrue("cancel removed the place", appState.providers.value.isNotEmpty())
         compose.onAllNodes(hasText("forget this computer"))[0].performScrollTo().performClick(); Thread.sleep(600)
@@ -543,42 +545,42 @@ class UserJourneysTest {
 
     /**
      * C5: a keyed setup's key cannot be emptied from its form — the save is refused, saying why, and the key stays. To
-     * revoke a key the setup is deleted (the cloud keys page says so), as on iOS (NoKeySendGate: "empty-key save refused").
+     * revoke a key the setup is deleted (from its row on places & keys), as on iOS (NoKeySendGate: "empty-key save refused").
      */
     @Test fun aKeyedSetupRefusesToSaveWithItsKeyEmptied() {
         InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("am force-stop org.chromium.webview_shell").close()
         keyFile(".FIREWORKS_API_KEY", "uitest-fireworks-key")
         launch(UiTestSeeding.EXTRA_PRESETS to "fireworks")
         tap("settings"); compose.waitUntil(5_000) { exists("appearance") }
-        tapLast("places & keys"); tap("cloud keys")
-        tap("edit"); compose.waitUntil(5_000) { exists("cloud key") && exists("save") }
+        tapLast("places & keys"); compose.waitUntil(5_000) { exists("fireworks") }
+        openRow("fireworks"); compose.waitUntil(5_000) { exists("provider") && exists("save") }
         val texts = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty() }
         val keyField = texts.indexOfLast { it == "uitest-fireworks-key" || (it.isNotEmpty() && it.all { c -> c == '•' }) }
         assertTrue("no field holds the key: ${texts.size} fields", keyField >= 0)
         compose.onAllNodes(hasSetTextAction())[keyField].performTextClearance(); Thread.sleep(400)
-        // the LAST "save": the form is a sheet over cloud keys (FormOpener), whose "saved" section label comes first in the tree
-        tapLast("save"); Thread.sleep(1_000)
+        // the form is the sheet's one page (FormOpener), and its button is the first "save" on it
+        tap("save"); Thread.sleep(1_000)
         assertTrue("the refusal does not say why", exists("enter your fireworks api key to save this setup."))
-        assertTrue("the form closed on a refused save", exists("save") && exists("cloud key"))
+        assertTrue("the form closed on a refused save", exists("save") && exists("provider"))
         assertTrue("the stored key was lost to a refused save", appState.credentials.credential(appState.providers.value.first()).isNotEmpty())
     }
 
     /**
-     * the maintainer on the Pixel, 2026-11-06 (FormOpener): settings › cloud keys › edit, then cancel, returns to cloud keys at
+     * the maintainer on the Pixel, 2026-11-06 (FormOpener): settings › places & keys › a row, then back, returns to the page at
      * its own height — not the where sheet at half height with a judder behind the push.
      */
-    @Test fun cancellingAnEditFromCloudKeysReturnsToCloudKeys() {
+    @Test fun cancellingAnEditFromPlacesAndKeysReturnsToIt() {
         InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("am force-stop org.chromium.webview_shell").close()
         keyFile(".FIREWORKS_API_KEY", "uitest-fireworks-key")
         launch(UiTestSeeding.EXTRA_PRESETS to "fireworks")
         tap("settings"); compose.waitUntil(5_000) { exists("appearance") }
-        tapLast("places & keys"); tap("cloud keys")
-        tap("edit"); compose.waitUntil(5_000) { exists("cloud key") && exists("save") }
-        // "saved" is cloud keys' own header, so the form's "save" is no test of having left it: its "cancel" is
-        tap("cancel"); compose.waitUntil(5_000) { !exists("cancel") }
-        assertFalse("cancel landed on the where sheet", exists("ready now"))
-        assertTrue("cancel did not return to cloud keys", exists("add cloud key") && exists("edit"))
-        golden("keys.cancel-returns-to-cloud-keys", settleMs = 1_200)
+        tapLast("places & keys"); compose.waitUntil(5_000) { exists("fireworks") }
+        openRow("fireworks"); compose.waitUntil(5_000) { exists("provider") && exists("save") }
+        assertFalse("a second sheet: places & keys is still behind the form", tagExists("places.pickProvider")); assertEquals("one sheet", 1, compose.onAllNodesWithTag("sheet").fetchSemanticsNodes().size)
+        tap("back"); compose.waitUntil(5_000) { !exists("remove key") }
+        assertFalse("back landed on the where sheet", exists("ready now"))
+        assertTrue("back did not return to places & keys", tagExists("places.pickProvider") && exists("fireworks"))
+        golden("keys.cancel-returns-to-places", settleMs = 1_200)
     }
 
     /**
@@ -608,13 +610,13 @@ class UserJourneysTest {
         tap("settings"); tap("appearance"); compose.waitUntil(5_000) { exists("width") }
         back(); compose.waitUntil(5_000) { exists("places & keys") && !exists("width") }
         back(); compose.waitUntil(5_000) { !exists("places & keys") }
-        tapTag("chat.whereChip"); tap("connect a computer"); compose.waitUntil(5_000) { exists("http is unencrypted") }
+        tapTag("chat.whereChip"); tap("connect a computer"); compose.waitUntil(5_000) { exists("HTTP isn't encrypted") }
         // the form focuses its host field 0.4 s after it opens (AddEditProviderScreen, iOS's .task); a back pressed
         // before the keyboard is up pops the form instead, and the next back then closes the where sheet
         compose.waitUntil(5_000) { runCatching { sheetField(0).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }.getOrDefault(false) }
         Thread.sleep(800)   // the keyboard's slide
         back()   // the form's field has focus: the first back puts the keyboard away, as on every Android form
-        back(); compose.waitUntil(5_000) { exists("ready now") && !exists("http is unencrypted") }
+        back(); compose.waitUntil(5_000) { exists("ready now") && !exists("HTTP isn't encrypted") }
         back(); compose.waitUntil(5_000) { !exists("ready now") }
         // the chat's own back opens the chats list (docs/ANDROID_NATIVE.md: chat → the list; the list → leaves the app).
         // Closing a sheet hands focus back to the composer, so the keyboard is up and the first back puts it away.
@@ -635,8 +637,8 @@ class UserJourneysTest {
         tapTag("chat.composer"); field(0).performTextInput("hello?"); Thread.sleep(400)
         assertTrue("send is still off with text typed", sendEnabled())
         tapTag("chat.send")
-        compose.waitUntil(5_000) { exists("no provider configured") }
-        assertTrue("the ask offers no way in", exists("add a provider"))
+        compose.waitUntil(5_000) { exists(ai.teemoon.providers.FirstRunScreensCopy.CHOOSE_WHERE_TITLE) }
+        assertTrue("the ask offers no way in", countOf(ai.teemoon.providers.FirstRunScreensCopy.CHOOSE_WHERE) >= 2)   // the alert's button and the chip
         assertEquals("a message went out with nowhere to go", 0, server.turnBodies.size)
     }
 
@@ -702,13 +704,13 @@ class UserJourneysTest {
         nearAI("hardFailure")
         compose.waitUntil(15_000) { exists("sending blocked") }
         send("should-not-leave")
-        // The trust chip's caption already reads "verification failed — sending blocked": the question is a SECOND match (its
+        // The trust chip's caption already reads "check failed, sending blocked": the question is a SECOND match (its
         // title), or the refusal card's "verification failed while preparing".
-        compose.waitUntil(5_000) { countOf("verification failed") > 1 || countOf("sending blocked") > 1 }
+        compose.waitUntil(5_000) { countOf("check failed") > 1 || countOf("sending blocked") > 1 }
         assertFalse("the hard block offered a way to send anyway", exists("send anyway"))
         assertFalse("a send went out under a hard block", tagExists("chat.stop"))
         // iOS: the hard block names its way out, and taking it keeps the draft.
-        if (countOf("verification failed") > 1) {
+        if (countOf("check failed") > 1) {
             assertTrue("the hard block has no visible way out", exists("don't send"))
             tap("don't send")
             assertTrue("don't send lost the draft", compose.onAllNodes(hasText("should-not-leave")).fetchSemanticsNodes().isNotEmpty())
@@ -768,18 +770,18 @@ class UserJourneysTest {
         compose.waitUntil(10_000) { presetRowText("near.ai") != null }
         tapTag("where.preset.near.ai")
         compose.waitUntil(20_000) { exists("search models") }
-        compose.waitUntil(30_000) { exists("qwen") || exists("Qwen") }
+        compose.waitUntil(30_000) { exists("uitest deepseek flash") }   // the seeded list (UiTestModelsFixture)
         val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size - 1
-        compose.onAllNodes(hasSetTextAction())[search].performTextInput("qwen"); Thread.sleep(1_000)
+        compose.onAllNodes(hasSetTextAction())[search].performTextInput("deepseek"); Thread.sleep(1_000)
         hideKeyboard()   // the keyboard covers the rows
-        val rows = compose.onAllNodes(hasText("qwen", substring = true, ignoreCase = true)).fetchSemanticsNodes()
+        val rows = compose.onAllNodes(hasText("uitest deepseek flash", substring = true)).fetchSemanticsNodes()
             .filter { it.boundsInRoot.height > 0 && it.config.getOrNull(SemanticsProperties.EditableText) == null }
-        assertTrue("the search for qwen found no row", rows.isNotEmpty())
+        assertTrue("the search for deepseek found no row", rows.isNotEmpty())
         val picked = rows.first().config[SemanticsProperties.Text].first().text
         compose.onAllNodes(hasText(picked)).fetchSemanticsNodes().let { compose.onAllNodes(hasText(picked))[0].performClick() }; Thread.sleep(1_500)
         compose.waitUntil(10_000) { !exists("search models") }
         assertTrue("the pick did not become the chat's model: ${appState.providers.value.map { it.model }}",
-            appState.providers.value.any { it.model.contains("qwen", ignoreCase = true) && it.id == appState.selectedId.value })
+            appState.providers.value.any { it.model.contains("deepseek", ignoreCase = true) && it.id == appState.selectedId.value })
     }
 
     /** C7: an id the list does not have is offered as typed ("use … as model id"), and using it makes it the chat's model. */
@@ -802,8 +804,10 @@ class UserJourneysTest {
     }
 
     /**
-     * C7: a catalogue that cannot be fetched says so, and "try again" fetches again. Fireworks with a key it refuses and
-     * nothing saved from an earlier visit: the browser has no list to fall back on, so the failure is the whole screen.
+     * C7: a catalogue that cannot be fetched says so, and "try again" fetches again. Fireworks with nothing saved from an
+     * earlier visit: the browser has no list to fall back on, so the failure is the whole screen. Offline: under
+     * ui-testing every cloud catalogue but near.ai's is UiTestModelsFixture's failure (a refused key), so the case no longer
+     * reaches Fireworks over the real wire, as it did until 1.2.2; the fetch is still the browser's own, through the store.
      */
     @Test fun aCatalogThatFailsToLoadSaysSoAndTryAgainFetchesAgain() {
         keyFile(".FIREWORKS_API_KEY", "uitest-refused-key")
@@ -821,6 +825,19 @@ class UserJourneysTest {
         compose.waitUntil(30_000) { browseFetches() > before }
         compose.waitUntil(10_000) { exists("couldn't load models") }
         assertTrue("the failed state lost its retry", tagExists("modelBrowser.retry"))
+    }
+
+    /**
+     * : opening the where sheet refreshes the catalogues, and a seeded launch's near.ai list is the fixed /v1/models body
+     * (UiTestModelsFixture), never near.ai's real one: the chip names the SEEDED model.
+     */
+    @Test fun theWhereSheetsNearAICatalogueIsTheSeededOne() {
+        keyFile(".NEAR_AI_API_KEY", "uitest-near-key")
+        launch(UiTestSeeding.EXTRA_PRESETS to "nearai")
+        tapTag("chat.whereChip"); compose.waitUntil(10_000) { exists(NEAR_AI_ROW) }
+        back()
+        compose.waitUntil(20_000) { chipText().contains(UiTestModelsFixture.NEAR_AI_NAME) }
+        assertTrue("the chip does not name the seeded near.ai model: ${chipText()}", chipText().contains(UiTestModelsFixture.NEAR_AI_NAME))
     }
 
     /**
@@ -854,19 +871,18 @@ class UserJourneysTest {
         sheetField(0).performTextInput("uitest-near-key"); Thread.sleep(400)
         tap("save")
         compose.waitUntil(10_000) { !exists("add near.ai key") && !exists("start here") && !exists("ready now") }
-        assertTrue("the chip does not name near.ai's model: ${appState.providers.value.map { it.model }}", exists(NEAR_AI_ROW) || exists(Provider.nearAI.model.substringAfterLast('/')))
+        assertTrue("the chip does not name near.ai's model: ${appState.providers.value.map { it.model }}", exists(NEAR_AI_ROW.replace('-', ' ')) || exists(UiTestModelsFixture.NEAR_AI_NAME))   // the shipped name, then the seeded list's
         assertTrue("first run did not end in the chat", tagExists("chat.composer") && !exists("add near.ai key"))
     }
 
-    /** A8: a keyed setup with no key stored: the send is gated with "no api key", and "add a key" leads to its key form. */
+    /** A8: a keyed setup with no key stored: the send asks for the key in the chat ("no key saved for fireworks"), and nothing goes out. */
     @Test fun aKeylessSetupAsksForAKeyInsteadOfSending() {
         File(File(ctx.filesDir, UiTestSeeding.KEY_DIR).apply { mkdirs() }, ".FIREWORKS_API_KEY").let { f -> if (f !in replacedKeys) replacedKeys[f] = f.takeIf { it.isFile }?.readText(); f.delete() }
         launch(UiTestSeeding.EXTRA_PRESETS to "fireworks")
         send("hello?")
-        compose.waitUntil(10_000) { exists("no api key") }
+        compose.waitUntil(10_000) { exists(ai.teemoon.providers.KeyAddCopy.missingAtSend("fireworks")) }
         assertFalse("a keyless send went out", tagExists("chat.stop"))
-        tap("add a key")
-        compose.waitUntil(10_000) { exists("api key — required") || exists("cloud key") || exists("add fireworks key") }
+        assertTrue("the draft was lost", exists("hello?"))
     }
 
     /** B11: the title names the model and says where it runs ("on your own machine") for a home server. */
@@ -909,42 +925,39 @@ class UserJourneysTest {
         compose.waitUntil(5_000) { !tagExists("chat.debugCard") }
     }
 
-    /** Opens "connect a computer" from where and types [host] (the scheme chip says http:// already), then fetches. */
+    /** Opens "connect a computer" from where and types [host] (http unless "use https" is on), then connects. */
     private fun connectAndFetch(host: String) {
         tapTag("chat.whereChip"); tap("connect a computer")
-        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 3 }
-        sheetField(1).performTextInput("box"); sheetField(0).performTextInput(host); Thread.sleep(500)
-        tap("fetch models")
+        compose.waitUntil(10_000) { tagExists("computer.address") }
+        compose.onAllNodesWithTag("computer.address")[0].performTextInput(host); Thread.sleep(500)
+        tapTag("form.connect")
     }
 
-    /** A3: connect a computer, failure paths — nothing listening, a server with no models, and http to a public host refused. */
+    /** A3: connect a computer, failure paths — nothing listening, and a server with no models. (Http to a public host never reaches the wire in a seeded launch, UiTestKeyWire: TeemoonHttpTest, EndpointModelCatalogTest and CleartextGateDeviceTest hold it.) */
     @Test fun connectingAComputerSaysWhyItFailed() {
         launch()
         connectAndFetch("127.0.0.1:9/v1")
-        compose.waitUntil(20_000) { exists("nothing listening there") }
+        compose.waitUntil(20_000) { exists("no reply from 127.0.0.1:9") }
         assertFalse("a failed probe can be saved", appState.providers.value.isNotEmpty())
         server.close(); server = FakeSseServer(models = emptyList())
         launch()
         connectAndFetch(server.baseUrl.removePrefix("http://"))
         compose.waitUntil(20_000) { exists("no models were returned") }
-        launch()
-        connectAndFetch("example.com/v1")
-        compose.waitUntil(20_000) { exists("android blocked http") }
     }
 
     /**
      * A5: a key the host refuses (401 on /models). Offline through "connect a computer" — the custom cloud form is
      * https-only and the fake wire is http: the first fetch learns a key is required and shows the key field; with a
-     * key the host still refuses, the form says "key rejected", and nothing is saved.
+     * key the host still refuses, the form says so under it, and nothing is saved.
      */
     @Test fun aRejectedKeyIsSaidAndNothingIsSaved() {
         server.close(); server = FakeSseServer(rejectKey = true)
         launch()
         connectAndFetch(server.baseUrl.removePrefix("http://"))
-        compose.waitUntil(20_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 4 }   // the key field appeared
-        sheetField(0).performTextInput("uitest-bad-key"); Thread.sleep(500)
-        tap("fetch models")
-        compose.waitUntil(20_000) { exists("key rejected") }
+        compose.waitUntil(20_000) { tagExists("key.field") }   // "advanced" opened on it
+        compose.onAllNodesWithTag("key.field")[0].performTextInput("uitest-bad-key"); Thread.sleep(500)
+        tapTag("form.connect")
+        compose.waitUntil(20_000) { exists("rejected this key") }
         assertTrue("a refused key left a setup behind", appState.providers.value.isEmpty())
     }
 
@@ -1043,20 +1056,22 @@ class UserJourneysTest {
         }
     }
 
-    /** H3: places & keys — the hub counts the computers, and "add cloud key" from cloud keys adds a row there. */
+    /** H3: places & keys — no "cloud keys" while none is saved; "pick a provider instead" ends back on the page, the new row on it. */
     @Test fun placesAndKeysAddsACloudKeyToItsList() {
         launch(*local(UiTestSeeding.EXTRA_NEAR_KEY_CHECK to 200))
         tap("settings"); tapLast("places & keys")
-        compose.waitUntil(5_000) { exists("home machines") && exists("cloud keys") }
-        tap("cloud keys"); compose.waitUntil(5_000) { exists("no cloud keys yet.") }
-        tap("add cloud key")
+        compose.waitUntil(5_000) { exists("home machines") && tagExists("addKeys.card") }
+        assertFalse("a section with nothing in it", exists("cloud keys"))
+        tapTag("places.pickProvider")
         compose.waitUntil(10_000) { tagExists("cloudKey.preset.near.ai") }
+        assertFalse("the card is on the page before", tagExists("addKeys.card"))
         tapTag("cloudKey.preset.near.ai")
         compose.waitUntil(10_000) { exists("add near.ai key") }
         sheetField(0).performTextInput("uitest-near-key"); Thread.sleep(400)
-        tapLast("save")   // the cloud keys page under the form says "saved": the form's button is the last match
+        tap("save")   // the form is the sheet's one page: no page of the sheet under it
         compose.waitUntil(10_000) { !exists("add near.ai key") }
         assertTrue("near.ai was not saved", appState.providers.value.any { it.endpoint.contains("near.ai") })
+        compose.waitUntil(5_000) { exists("cloud keys") && tagExists("places.pickProvider") }
     }
 
     // I5 (rotating mid-stream) is RotationJourneysTest.rotatingMidStreamKeepsTheStream: under this class's compose rule a rotation
@@ -1089,7 +1104,9 @@ class UserJourneysTest {
             compose.waitUntil(30_000) { tagExists("chat.webOffer") && !tagExists("chat.stop") }
             setClipboard("uitest-brave-key")
             tapTag("chat.webOffer.paste")
-            compose.waitUntil(10_000) { exists("brave accepted this key") }
+            // the key's outcome, not the card's passing line: under a long answer the card is off screen and not composed, and the
+            // line shows only until the question is asked again (it failed alone and on int while the app had done all of it)
+            compose.waitUntil(10_000) { server.searchRequests.get() >= 1 && appState.settings.braveGroundingEnabled }
             // the re-ask: a third completion, now carrying the KEYED search tool, answered (this fake calls the tool on its
             // first request only, so the re-asked turn answers straight away)
             compose.waitUntil(30_000) { server.turnBodies.size >= 3 && !tagExists("chat.stop") && exists("Paragraph 5:") }
@@ -1249,7 +1266,7 @@ class UserJourneysTest {
 
     private fun shell(cmd: String): String = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
         .let { pfd -> ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() } }
-    /** How many live catalogue fetches the browser has logged for Fireworks since the last `logcat -c`. */
+    /** How many catalogue fetches the browser has logged for Fireworks since the last `logcat -c` (C7). */
     private fun browseFetches(): Int = shell("logcat -d -s teemoon").lines().count { it.contains("[browse] Fireworks:") }
 
     /** Text in every window that is NOT this app's — the browser a link opened, say. */
@@ -1302,10 +1319,7 @@ class UserJourneysTest {
                 throw AssertionError("no where.preset.$tag row; texts: " + compose.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }.joinToString(" | ").take(800))
             }
             tapTag("where.preset.$tag")
-            // the link names the vendor's console ("get xai api key" on grok's form), so it is found, not spelled
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("api key", substring = true)).fetchSemanticsNodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("get ") } == true } }
-            val link = compose.onAllNodes(hasText("api key", substring = true)).fetchSemanticsNodes().firstNotNullOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull { it.text.startsWith("get ") }?.text }
-            linkOpens(link, host)
+            linkOpens(ai.teemoon.providers.FirstRunScreensCopy.getKey(name), host)
         }
     }
 
@@ -1315,15 +1329,17 @@ class UserJourneysTest {
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to server.baseUrl, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model", UiTestSeeding.EXTRA_PRESETS to "nearai")
         tapTag("chat.whereChip"); compose.waitUntil(10_000) { exists(NEAR_AI_ROW) }; golden("switch.where-sheet"); tap(NEAR_AI_ROW)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() }
-        // The chip reads chipLabel since backlog #45 (36d7a818, iOS WhereProviderPresentation.chipLabel): near.ai's own
+        // The chip reads chipLabel since (36d7a818, iOS WhereProviderPresentation.chipLabel): near.ai's own
         // display name for the model when a /models list is saved, the row's id-derived label only without one. So the
         // chip is held to chipLabel of the place now selected, read off the chip itself — not to the row's words.
         val picked = appState.providers.value.firstOrNull { it.id == appState.selectedId.value }
         assertTrue("picking $NEAR_AI_ROW did not select near.ai: ${picked?.endpoint}", picked != null && picked.presetMatchKey == Provider.nearAI.presetMatchKey)
-        // read each frame: a list saved while the chip redraws moves its name, and the chip follows it
-        fun chipSays() = WhereProviderPresentation.chipLabel(picked!!, appState.catalogStore)
-        runCatching { compose.waitUntil(10_000) { chipText().contains(chipSays()) } }
-        assertTrue("the chip does not name ${chipSays()} after picking $NEAR_AI_ROW; it says: ${chipText()}", chipText().contains(chipSays()))
+        // : the list behind chipLabel is the seeded /v1/models body (UiTestModelsFixture), never near.ai's real one, so the
+        // chip is held to the SEEDED name: chipLabel must say it, and the chip must show it
+        compose.waitUntil(20_000) { chipText().contains(UiTestModelsFixture.NEAR_AI_NAME) }
+        assertEquals("chipLabel is not the seeded near.ai name", UiTestModelsFixture.NEAR_AI_NAME, WhereProviderPresentation.chipLabel(picked!!, appState.catalogStore))
+        assertTrue("the chip does not name the seeded ${UiTestModelsFixture.NEAR_AI_NAME} after picking $NEAR_AI_ROW; it says: ${chipText()}",
+            chipText().contains(UiTestModelsFixture.NEAR_AI_NAME))
         assertNoIncidentSheet()   // near.ai is the place now; the seeded index has no incident
         tapTag("chat.whereChip"); tap("fake-model")
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.whereChip").fetchSemanticsNodes().isNotEmpty() }
@@ -1468,7 +1484,9 @@ class UserJourneysTest {
         var first: String? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync { first = app.state!!.providerStore.addProvider(Provider.local(e2b)) }
         try {
-            tapTag("chat.whereChip"); tap("phone")
+            // the filter by its whole label: near.ai's row says "checked on your phone"
+            tapTag("chat.whereChip"); compose.waitUntil(10_000) { compose.onAllNodes(hasText("phone")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(hasText("phone"))[0].performClick(); compose.waitForIdle(); Thread.sleep(600)
             tap(e4b.displayName.lowercase())
             compose.waitUntil(20_000) { (app.state!!.localDownloads.jobs.value[e4b.id]?.fraction ?: 0.0) > 0.0 }
             val providers = app.state!!.providers.value
@@ -1585,8 +1603,8 @@ class UserJourneysTest {
         val search = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size - 1
         compose.onAllNodes(hasSetTextAction())[search].performTextInput(NEAR_AI_ROW); Thread.sleep(1_000)
         hideKeyboard()   // the keyboard covers the rows
-        // the browser names it by display name ("glm 5.3 flash"), the ready row by id ("glm-5.3-flash")
-        val shown = NEAR_AI_ROW.replace('-', ' ')
+        // the browser names it as the seeded list does, the ready row by id
+        val shown = UiTestModelsFixture.NEAR_AI_NAME
         val rows = compose.onAllNodes(hasText(shown, substring = true, ignoreCase = true)).fetchSemanticsNodes()
             .filter { it.boundsInRoot.height > 0 && it.config.getOrNull(SemanticsProperties.EditableText) == null }
         assertTrue("the browser does not offer the unequipped model ($shown)", rows.isNotEmpty())

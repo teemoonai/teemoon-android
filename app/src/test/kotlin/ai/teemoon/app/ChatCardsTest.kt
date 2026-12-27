@@ -1,10 +1,9 @@
-// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.2.1; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
-//        teemoonTests/TurnPhasesTests.swift (iOS v1.2.1; theCardsTimingRowEndsWithEffortAndCache),
+// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.3.0; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
+//        teemoonTests/TurnPhasesTests.swift (iOS v1.3.0; theCardsTimingRowEndsWithEffortAndCache),
 //        plus Kotlin-self pins for consoleAction, webSearchChipState, the activity label and the path crumb (no Swift tests exist)
 package ai.teemoon.app
 
 import ai.teemoon.inference.LlmError
-import ai.teemoon.inference.ProviderWait
 import ai.teemoon.inference.ToolCallRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +23,7 @@ class ChatCardsTest {
         assertFalse(copied.contains(liveKey))
         assertTrue(copied.contains("--- Headers ---")); assertTrue(copied.contains("Content-Type: application/json"))
         assertTrue(copied.contains("--- Request Body ---")); assertTrue(copied.contains("z-ai/glm-5.2")); assertTrue(copied.contains("HTTP 401"))
-        assertEquals("the display path is verbatim outside the UI-test host", "Bearer $liveKey", DebugHeaderRedaction.value("Bearer $liveKey", "Authorization"))
+        assertEquals("the card on the screen shows a key as a saved one is drawn", "Bearer sk-or-…1f18", DebugHeaderRedaction.value("Bearer $liveKey", "Authorization"))
     }
     @Test fun requestCardCopy_carriesNoLiveToken() {
         val info = LastRequestDebugInfo(providerName = "near.ai", modelID = "zai-org/GLM-5.1-FP8", url = "https://cloud-api.near.ai/v1/chat/completions", requestHeaders = headers,
@@ -88,27 +87,17 @@ class ChatCardsTest {
         assertEquals("3 sources", sourcesChipLabel(3))
     }
 
-    /** iOS + 4510788: a running tool wins, then a request past 5 s without headers, then thinking; the number is the turn's. */
-    @Test fun theWaitingChipShowsFromFiveSecondsWithTheTurnsCount() {
-        val wait = ProviderWait(turn = 2, sentAtMs = 10_000, providerName = "fireworks")
-        assertEquals(ActivityState.Thinking, ActivityState.of(false, 0, wait, nowMs = 14_999))
-        assertEquals(ActivityState.WaitingForProvider("fireworks"), ActivityState.of(false, 0, wait, nowMs = 15_000))
-        assertEquals(ActivityState.Searching, ActivityState.of(true, 0, wait, nowMs = 60_000))
-        assertEquals(ActivityState.SourcesFound(3), ActivityState.of(true, 3, wait, nowMs = 60_000))
-        assertEquals(ActivityState.Thinking, ActivityState.of(false, 0, null, nowMs = 60_000))
-        // the follow-up request waited 5 s; the turn has run 31 s, and the chip says 31
+    /** A running tool wins, then a request whose model has not started (2026-12-26, no threshold), then thinking; the number is the turn's. */
+    @Test fun theWaitingChipShowsUntilTheModelStartsWithTheTurnsCount() {
+        assertEquals(ActivityState.WaitingForProvider("fireworks"), ActivityState.of(false, 0, "fireworks"))
+        assertEquals(ActivityState.WaitingForProvider("fireworks"), ActivityState.of(false, 0, "fireworks", thinkingHarder = true))
+        assertEquals(ActivityState.Searching, ActivityState.of(true, 0, "fireworks"))
+        assertEquals(ActivityState.SourcesFound(3), ActivityState.of(true, 3, "fireworks"))
+        assertEquals(ActivityState.Busy, ActivityState.of(false, 0, "fireworks", busy = true))
+        assertEquals(ActivityState.Thinking, ActivityState.of(false, 0, null))
+        assertEquals("waiting for fireworks\u2026", activityLabel(ActivityState.WaitingForProvider("fireworks"), 0.9))
+        // the turn has run 31 s, whichever request this is
         assertEquals("waiting for fireworks\u2026 31s", activityLabel(ActivityState.WaitingForProvider("fireworks"), 31.4))
-    }
-
-    @Test fun aRequestsHeadersClearOnlyItsOwnWait() {
-        val g = ChatGeneration()
-        g.noteResponseWait(1, 1_000, "nvidia")
-        g.noteResponseWait(2, 2_000, "nvidia")
-        assertEquals(2, g.providerWait?.turn)
-        g.noteResponseWait(1, 3_000, "nvidia"); assertEquals("an older request does not take over", 2_000L, g.providerWait?.sentAtMs)
-        g.noteResponseWait(1, null, "nvidia"); assertEquals("an older request's headers leave the newer wait", 2, g.providerWait?.turn)
-        g.noteResponseWait(2, null, "nvidia"); assertNull(g.providerWait)
-        g.noteResponseWait(3, 4_000, "nvidia"); g.endTurn(); assertNull("the turn's end clears it", g.providerWait)
     }
     @Test fun pathCrumb_isBoundedAndAbsentForARoot() {
         assertNull(sourcePathCrumb("https://redact.dev")); assertNull(sourcePathCrumb("https://redact.dev/"))

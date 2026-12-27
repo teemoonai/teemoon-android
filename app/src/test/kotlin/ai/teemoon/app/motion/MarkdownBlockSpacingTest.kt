@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
  * iOS draws replies with Textual, whose blocks keep CSS-style margins that collapse to the larger of the two
  * (BlockVStack; teemoon MarkdownStreamSplitter.spacingEm, release/1.1.2): a paragraph or a list 0.8 em above, a heading
  * 1.6 above and 0.8 below, a code block 0.88 above; list items 0.25 em apart. android put ~4 dp between paragraphs (the
- * renderer's 2 dp a side), so "Japan." ran into "A few notes:" (pm 2026-11-28, the reply-line-clip probe). Body is 17 sp.
+ * renderer's 2 dp a side), so "Japan." ran into "A few notes:" (2026-11-28, the reply-line-clip probe). Body is 17 sp.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi", application = android.app.Application::class)

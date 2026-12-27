@@ -143,7 +143,28 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(trustSnapshot(s, p), onBack = {}, onReverify = {}, onCopyScript = {}, initialRung = TrustRung.EXPERT) } } }
     }
 
-    /** trust-stale-record: past 10 minutes, the refetch failed. */
+    /** : while a user re-verify runs, the status line says so and the control shows its spinner, greyed. */
+    @Test fun trustReverifying_everyday() {
+        val (s, p) = unreachable()
+        val snap = trustSnapshot(s, p).copy(reverifying = true, reverifyStatus = ai.teemoon.confidential.ReverifyStatus.Checking)
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(snap, onBack = {}, onReverify = {}) } } }
+    }
+
+    /** : after a re-verify that failed again, the attempt and its time; a new reason is long enough to wrap, the control stays at the line's end. */
+    @Test fun trustTriedAgain_everyday() {
+        val (s, p) = unreachable()
+        val zone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+        try {
+            val at = java.time.Instant.parse("2026-12-17T09:12:00Z")
+            val base = trustSnapshot(s, p)
+            paparazzi.snapshot("same") { TeemoonTheme(dark = !light) { Surface { TrustScreen(base.copy(reverifyStatus = ai.teemoon.confidential.ReverifyStatus.Tried(at, reason = null)), onBack = {}, onReverify = {}) } } }
+            paparazzi.snapshot("new-reason") { TeemoonTheme(dark = !light) { Surface { TrustScreen(base.copy(reverifyStatus = ai.teemoon.confidential.ReverifyStatus.Tried(at,
+                reason = ai.teemoon.confidential.ReverifyStatus.trimmed(ai.teemoon.confidential.FailedCheck.NONCE.sentence!!))), onBack = {}, onReverify = {}) } } }
+        } finally { java.util.TimeZone.setDefault(zone) }
+    }
+
+    /** trust-stale-record: past its hour, the refetch failed. */
     @Test fun trustStaleRecord_everyday() {
         val now = java.time.Instant.parse("2026-11-06T12:00:00Z")
         val (s, p) = settled(AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now()).copy(nvidiaPayload = "{}", fetchedAt = now.minusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 60)), now) { it.attestationFetchFailed = true }
@@ -235,7 +256,7 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
         val (s, p) = seeded()
         val snap = trustSnapshot(s, p)
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
-            EvidenceCard("what you still trust", "verification shrinks what you trust — it can't take it to zero. this is the part no proof removes.") {
+            EvidenceCard("what you still trust", "checks reduce what you have to trust. they can't remove it.") {
                 snap.expert.residualExpert.forEach { (icon, text) -> TrustRow(icon, text) }
             }
             ReverifySection(snap, onCopyScript = {})

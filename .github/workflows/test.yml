@@ -20,24 +20,38 @@ on:
 jobs:
   jvm:
     if: github.repository == 'teemoonai/teemoon-android'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
+    # Memory fit for the shared self-hosted runner (3 cores, 4 GB for all jobs, the maintainer 2026-12-19): set only when
+    # vars.LINUX_RUNNER is, so GitHub-hosted runs keep gradle.properties' -Xmx4g. Gradle daemon 1.5g + Kotlin daemon 512m
+    # + one test worker (Gradle's default 512m) stays near 2.5 GB, inside the 3 GB budget.
+    env:
+      GRADLE_OPTS: ${{ vars.LINUX_RUNNER && '-Dorg.gradle.jvmargs="-Xmx1536m -XX:+UseParallelGC" -Dkotlin.daemon.jvmargs=-Xmx512m -Dorg.gradle.workers.max=2' || '' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '25'
+      # node 22: `./gradlew test` runs :nearai-verifier:test and the confidential suite, which run near.ai's pinned modules under node (NodeEngine)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # A bare self-hosted Ubuntu has no Android SDK (the hosted image does); installs cmdline-tools and accepts licences.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        if: runner.environment == 'self-hosted'
       - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
       - name: Unit tests
         run: ./gradlew test --no-daemon --console=plain
       - name: Snapshots
         run: ./gradlew :app:verifyPaparazziDebug --no-daemon --console=plain
       - name: Keep the snapshot deltas when they differ
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paparazzi-deltas
           path: app/build/paparazzi/failures

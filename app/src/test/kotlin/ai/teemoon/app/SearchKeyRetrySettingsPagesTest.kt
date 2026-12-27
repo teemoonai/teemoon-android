@@ -6,7 +6,6 @@ package ai.teemoon.app
 
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.ModelBrowserQuery
-import ai.teemoon.providers.WhereLocality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,15 +18,15 @@ class SearchKeyRetrySettingsPagesTest {
         fun go(route: Route?) { if (!SettingsPages.contains(route)) retry.returnedToChat(currentKey = "good") { reAsks++; true } }
     }
 
-    private val places = listOf(Route.PlacesHub, Route.PlacesManage(WhereLocality.CLOUD), Route.CloudKeyPicker,
-        Route.AddPlace("OpenRouter", null), Route.AddPlace(null, AddEditProviderModel.CustomStart.COMPUTER), Route.PlacesManage(WhereLocality.HOME), Route.EditPlace("p1"))
+    private val places = listOf(Route.PlacesHub, Route.CloudKeyPicker, Route.AddKeys,
+        Route.AddPlace("OpenRouter", null), Route.AddPlace(null, AddEditProviderModel.CustomStart.COMPUTER), Route.EditPlace("p1"))
 
     @Test fun thePlaceFormsAndTheirListsAreSettingsPages() {
         for (r in places) assertTrue("$r is not a settings page: the re-ask fires when it opens", SettingsPages.contains(r))
     }
 
     /**
-     * pm 2026-12-16: the edit form's "download" and the model browser are pages over the form, still in settings. They
+     * 2026-12-16: the edit form's "download" and the model browser are pages over the form, still in settings. They
      * were not settings pages, so a key accepted first was re-asked when one opened.
      */
     private val overTheForm = listOf(Route.Download("p1"), Route.Browse("p1"), Route.Browse("p1", imagesOnly = true),
@@ -43,7 +42,7 @@ class SearchKeyRetrySettingsPagesTest {
         w.retry.offerRaised("t1", "q1", "on-device", "gemma", "on-device")
         w.go(Route.Settings); w.go(Route.Search)
         w.retry.keyAccepted("good")
-        for (r in listOf(Route.Settings, Route.PlacesHub, Route.PlacesManage(WhereLocality.HOME), Route.EditPlace("p1"))) w.go(r)
+        for (r in listOf(Route.Settings, Route.PlacesHub, Route.EditPlace("p1"))) w.go(r)
         for (r in overTheForm) { w.go(r); assertEquals("re-asked when $r opened, still in settings", 0, w.reAsks); w.go(Route.EditPlace("p1")) }
         assertEquals(0, w.reAsks)
         w.go(null)

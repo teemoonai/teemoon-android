@@ -1,11 +1,17 @@
-// ports: iOS port pending (1.2.2) (backlog #10 part 2: the values the re-verify card shows)
-//        teemoon/Inference/HTTPClient.swift (iOS v1.2.1; the fetch legs' answering address: LegMetricsTap → an OkHttp EventListener here)
+// ports: teemoon/Confidential/VerifyValues.swift (iOS, not in its public tree; backlog #10 part 2: the values the re-verify card shows)
+//        teemoon/Inference/HTTPClient.swift (iOS v1.3.0; the fetch legs' answering address: LegMetricsTap → an OkHttp EventListener here)
 //
 // The raw values a re-verify card shows (docs/REVERIFY.md "What's stored"), per context, in memory. Display only: nothing
 // that decides a send, a verdict or a re-check may read them (VerifyValuesGateGuardTest). Never store a body, a key or a
 // nonce here.
 package ai.teemoon.confidential
 
+import ai.teemoon.nearai.ErrorCode
+import ai.teemoon.nearai.HttpTransport
+import ai.teemoon.nearai.NearAIException
+import ai.teemoon.nearai.TransportRequest
+import ai.teemoon.nearai.TransportResponse
+import ai.teemoon.nearai.TransportStreamingResponse
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -105,50 +111,33 @@ class FetchLegLog : AbstractCoroutineContextElement(FetchLegLog) {
     }
 }
 
-/**
- * Forwards every call unchanged and notes the answer's status (or error class) for its leg. It keeps both client capabilities
- * the fetch asks for by type, answering them exactly as [AttestationService] would for the wrapped client: a capped GET on a
- * client that can't cap checks the size afterwards, and a capturing GET on a client that can't capture captures nothing.
- */
-class LegRecordingHttp private constructor(
-    private val base: AttestationHttp,
-    private val leg: VerifyLeg,
-    private val log: FetchLegLog,
-) : suspend (String, Map<String, String>) -> Pair<Int, ByteArray>, AttestationService.LimitedHttp, AttestationService.CapturingHttp {
-
+/** Forwards every call of the direct node's leg unchanged and notes the answer's status (or error class). */
+class LegRecordingHttp private constructor(private val base: AttestationHttp, private val leg: VerifyLeg, private val log: FetchLegLog) : suspend (String, Map<String, String>) -> Pair<Int, ByteArray> {
     companion object {
         /** [base] itself when no log is bound: nothing is wrapped outside a recorded fetch. */
-        suspend fun wrap(base: AttestationHttp, leg: VerifyLeg): AttestationHttp {
-            val log = FetchLegLog.current() ?: return base
-            return LegRecordingHttp(base, leg, log)
-        }
-
-        /** The gateway's capturing client, recorded the same way; [base] itself when no log is bound. */
-        suspend fun wrapCapturing(base: AttestationHttpCapturing, leg: VerifyLeg): AttestationHttpCapturing {
-            val log = FetchLegLog.current() ?: return base
-            return { u, h -> recorded(log, leg, u) { base(u, h) }.also { log.note(leg, host(u), TransportStatus.Http(it.first)) } }
-        }
-
-        private fun host(url: String): String = runCatching { URI(url).host }.getOrNull() ?: ""
-
-        private suspend fun <T> recorded(log: FetchLegLog, leg: VerifyLeg, url: String, call: suspend () -> T): T =
-            try { withContext(FetchLegLog.Leg(leg)) { call() } } catch (e: Throwable) { log.note(leg, host(url), TransportStatus.of(e)); throw e }
+        suspend fun wrap(base: AttestationHttp, leg: VerifyLeg): AttestationHttp = FetchLegLog.current()?.let { LegRecordingHttp(base, leg, it) } ?: base
     }
 
     override suspend fun invoke(url: String, headers: Map<String, String>): Pair<Int, ByteArray> =
-        recorded(log, leg, url) { base(url, headers) }.also { log.note(leg, host(url), TransportStatus.Http(it.first)) }
+        (try { withContext(FetchLegLog.Leg(leg)) { base(url, headers) } } catch (e: Throwable) { log.note(leg, host(url), TransportStatus.of(e)); throw e })
+            .also { log.note(leg, host(url), TransportStatus.Http(it.first)) }
+}
 
-    override suspend fun getLimited(url: String, headers: Map<String, String>, limit: Int): Pair<Int, ByteArray> =
-        recorded(log, leg, url) {
-            if (base is AttestationService.LimitedHttp) base.getLimited(url, headers, limit)
-            else base(url, headers).also { if (it.second.size > limit) throw HttpBodyTooLarge() }
-        }.also { log.note(leg, host(url), TransportStatus.Http(it.first)) }
+private fun host(url: String): String = runCatching { URI(url).host }.getOrNull() ?: ""
 
-    override suspend fun getCapturingPeer(url: String, headers: Map<String, String>): Triple<Int, ByteArray, String?> =
-        recorded(log, leg, url) {
-            if (base is AttestationService.CapturingHttp) base.getCapturingPeer(url, headers)
-            else base(url, headers).let { Triple(it.first, it.second, null) }
-        }.also { log.note(leg, host(url), TransportStatus.Http(it.first)) }
+/** The same for a leg near.ai's SDK asks: the gateway's report and the list. It observes; the request, its pin and the answer are the SDK's. */
+internal class RecordingTransport(private val base: HttpTransport, private val leg: VerifyLeg, private val log: FetchLegLog) : HttpTransport {
+    override suspend fun stream(request: TransportRequest): TransportStreamingResponse = base.stream(request)
+    override suspend fun send(request: TransportRequest): TransportResponse =
+        (try { base.send(request) } catch (e: Throwable) {
+            log.note(leg, host(request.url), when {
+                e !is NearAIException -> TransportStatus.of(e)
+                e.code == ErrorCode.API_BODY_TOO_LARGE -> TransportStatus.Transport("tooLarge")
+                e.code == ErrorCode.BINDING_SPKI_FINGERPRINT_MISMATCH || e.details["reason"] == "tls" -> TransportStatus.Transport("tlsFailed")
+                else -> TransportStatus.of(e.cause ?: e)
+            })
+            throw e
+        }).also { log.note(leg, host(request.url), TransportStatus.Http(it.status)) }
 }
 
 /**

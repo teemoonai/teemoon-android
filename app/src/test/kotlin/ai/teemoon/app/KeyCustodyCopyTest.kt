@@ -1,5 +1,5 @@
-// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS v1.2.1; 1.1.1 audit A9: the card's banned list over every string literal; a Kotlin lexer in place of iOS's Swift lexer)
-// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS v1.2.1)
+// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS v1.3.0; 1.1.1 audit A9: the card's banned list over every string literal; a Kotlin lexer in place of iOS's Swift lexer)
+// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS v1.3.0)
 package ai.teemoon.app
 
 // The key-custody copy (card key-custody-copy, the maintainer 2026-11-18): near.ai's key service derives the model key from
@@ -33,15 +33,15 @@ class KeyCustodyCopyTest {
         "no one else holds the key")
 
     /**
-     * PERMANENT allow-list: the glossary primer's "a sealed region of the chip (a TEE) whose memory the machine's operator can't read
-     * from outside." the maintainer approved it on 2026-11-21 (card tee-glossary-111). The line describes the TEE's memory isolation, a hardware
+     * PERMANENT allow-list: the glossary primer's "the machine's operator can't read enclave memory from outside." the maintainer approved it
+     * on 2026-12-26. The line describes the TEE's memory isolation, a hardware
      * guarantee listed under "what you still trust" (Intel's and NVIDIA's promises), not key custody. Each entry is (file, the literal's
      * normalised text); [theAllowListHoldsOnlyLiveHits] fails on an entry that no longer hits, so a stale entry cannot stay.
      * The near.ai descriptions that once waited here (card nearai-descriptions-111) were replaced with the maintainer's approved wording
      * on 2026-11-21 and are under the tripwire like any other copy.
      */
     private val teeGlossaryHardwareGuarantee = listOf(
-        "TrustPresentation.kt" to "operator can't read from outside.",   // the literal of the glossary primer's first beat that holds "can't read from outside"
+        "TrustPresentation.kt" to "operator can't read enclave memory from outside.",   // the literal of the glossary primer's first beat that holds "can't read"
     )
 
     /** Every module's main sources; Gradle runs a module's tests from that module's directory. */

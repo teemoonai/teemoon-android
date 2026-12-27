@@ -1,8 +1,8 @@
-// ports: teemoonTests/UnsealedTurnReverifyTests.swift (iOS v1.2.1; backlog #11: an unsealed turn's block and re-verify)
+// ports: teemoonTests/UnsealedTurnReverifyTests.swift (iOS v1.3.0; : an unsealed turn's block and re-verify)
 //
 // docs/VERIFY_FAILURES.md row 76 (`send.wentPlain`), gap 11 (iOS): a turn that recorded `lastRequestUsedE2EE == false` held the hard block
 // through any number of same-context re-verifies; only a provider or model switch cleared it, though the block's own ask says
-// "sending is blocked until this re-verifies." and offers "retry verification".
+// "sending is blocked until this re-verifies." and offers "retry check".
 //
 // The rule (iOS TLA+ TeemoonTrust `plainRec`, PlainBlocksItsRecordOnly): the block holds on the record the unsealed turn went out
 // under. A newly adopted record clears it for NEW sends, which its own verdicts then gate; the old turn keeps its mark, which is the
@@ -91,7 +91,7 @@ class UnsealedTurnReverifyTest {
     @Test fun anUnsealedTurnUnderTheNewRecordBlocksAgain() {
         val s = wentPlain()
         adoptFrozen(s, refetched(s))
-        s.beginRequest(expectingE2EE = false)
+        s.unsealedRequestLeaves()
         assertTrue(s.sendPolicy == TrustSendPolicy.BLOCK && s.degradeIsHardFailure)
     }
 }

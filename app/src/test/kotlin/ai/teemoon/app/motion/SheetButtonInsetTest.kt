@@ -1,5 +1,5 @@
-// Backlog #63 (the maintainer 2026-12-13: "in ios the corners are designed so that they look correct next to each other but in android,
-// we're using the standard rounded corner and it doesnt look right next to the circle buttons"; pm's decision 2026-12-14:
+//  (the maintainer 2026-12-13: "in ios the corners are designed so that they look correct next to each other but in android,
+// we're using the standard rounded corner and it doesnt look right next to the circle buttons"; the review's decision 2026-12-14:
 // variant B with the sheet's corner still the display's). A sheet's round header buttons sit concentric with the sheet's
 // corner: inset = corner − 22 (the 44 dp disc's radius), the same from the top and from the side, so the disc's centre is
 // the corner arc's centre. The corner itself stays the display's radius less the sheet's float inset (screen → sheet → X,
@@ -47,7 +47,7 @@ class SheetButtonInsetTest {
 
     @Test fun theInsetIsTheCornerLessTheDiscsRadius() {
         assertEquals(22.dp, SheetButtons.RADIUS)
-        // Android 10-11 (no display radius): 52 - 8 = 44 at rest, so 22, pm's number
+        // no display radius (Paparazzi): 52 - 8 = 44 at rest, so 22, the review's number
         assertEquals(22.dp, SheetButtons.inset(44.dp))
         assertEquals(30.dp, SheetButtons.inset(52.dp))
         // a corner too tight to nest in keeps today's 8

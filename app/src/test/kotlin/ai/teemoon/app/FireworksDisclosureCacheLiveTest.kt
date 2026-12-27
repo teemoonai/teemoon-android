@@ -1,4 +1,4 @@
-// android-only: the request-path check after DisclosurePolicy (a6e80c8f; pm 2026-11-12, "live cache check on Fireworks").
+// android-only: the request-path check after DisclosurePolicy (a6e80c8f; 2026-11-12, "live cache check on Fireworks").
 //
 // LIVE. Costs three small GLM 5.3 Flash requests. Never part of the offline gate: it runs only when TEEMOON_LIVE=1 and
 // ~/.FIREWORKS_API_KEY exists (read here, never printed), and skips otherwise.

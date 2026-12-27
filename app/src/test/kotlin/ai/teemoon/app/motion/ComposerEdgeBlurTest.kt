@@ -1,9 +1,9 @@
-// The composer edge (the maintainer 2026-12-04 via pm; iOS's ComposerEdgeBlurTests, fix 6aa2bc9f): text stays fully sharp down to the composer's top,
+// The composer edge (the maintainer 2026-12-04 via review; iOS's ComposerEdgeBlurTests, fix 6aa2bc9f): text stays fully sharp down to the composer's top,
 // with no band above it, and runs on faint and blurred (7 dp under the ground's wash, 2026-12-05) in the margin under the panel. The band's start is a 1 dp marker the transcript's host lays
 // (`chat.edgeBlurStart`), so the rule is read as geometry in the shipping ChatScreen: every shown theme, light and dark, font 1.0 and 2.0, keyboard
 // down and up (260 and 340 dp). The marker is AT the panel's top, the last line of a chat resting at
 // its end is above it, and with the keyboard down the margin under the panel is there to show text. The pixels (sharpness 1.00 above the panel, the
-// margin's contrast) are the device's (SmokeTourTest.composerEdgeSharp) and ComposerEdgeMarginTest's blur model; Robolectric does not blur. On Android 10-11 and with the high-contrast stand-in for Reduce Transparency, the band is a solid fade: no marker.
+// margin's contrast) are the device's (SmokeTourTest.composerEdgeSharp) and ComposerEdgeMarginTest's blur model; Robolectric does not blur. With the high-contrast stand-in for Reduce Transparency, the band is a solid fade: no marker.
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.AppSettings
@@ -116,7 +116,7 @@ class ComposerEdgeBlurTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    /** The fade (Android 10-11, the high-contrast stand-in): no blur band, the solid bottom edge stays. */
+    /** The fade (the high-contrast stand-in): no blur band, the solid bottom edge stays. */
     @Test fun theFadeModeLaysNoBlurBand() {
         show(Themes.all.first(), 1f, mode = EdgeMode.SOLID)
         assertTrue("a blur band in the fade mode", marker() == null)

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.2.1; "The send gate at an attested place": anAttestedChatsTitleGoesSealed,
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.0; "The send gate at an attested place": anAttestedChatsTitleGoesSealed,
 //        anAttestedChatsTitleIsNeverPlain, noTitleWhenTheSendPolicyNoLongerAllows, noTitleWhileASendWouldWait,
 //        noTitleWhenTheTurnNoLongerOwnsTheSession). TLA+ TeemoonTrust `RequestTitle` (docs/TLA_MAPPING.md, "RequestTitle").
 //
@@ -31,7 +31,7 @@ import ai.teemoon.providers.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -47,7 +47,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatTitleSendGateTest {
-    private val dispatcher = StandardTestDispatcher()
+    private val dispatcher = UnconfinedTestDispatcher()
     @Before fun up() { Dispatchers.setMain(dispatcher); ChatTitlesThisLaunch.reset() }
     @After fun down() { Dispatchers.resetMain(); NearAIModelCatalog.resetTierCache() }
 
@@ -134,6 +134,114 @@ class ChatTitleSendGateTest {
         assertTrue("precondition: a sealed context is still there", run.session.currentTeeContext()?.e2eePeer != null)
         assertEquals("the title went out while the send policy forbids sending", 0, run.title.sent)
         assertTrue(run.made.isEmpty())
+    }
+
+    // protects: a deleted or edited place gets nothing more (send faults, 2026-12-22): the title request carried the chat's first words to the
+    // address the turn was tapped for, with whatever key the place has by then
+    @Test fun noTitleToAPlaceDeletedOrEditedMeanwhile() = runTest(dispatcher) {
+        for (what in listOf("deleted or moved", "another key", "nothing changed")) {
+            ChatTitlesThisLaunch.reset()
+            var stands = true; var key = 1; val title = Title()
+            val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
+            val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, credential = { "sk-test" },
+                keyRevision = { key }, placeStands = { stands }, generatedTitlesEnabled = { true }, makeTitleTransport = { _, _ -> title },
+                makeTransport = { _, _, _, _, _, _, _ -> Turn(false) { when (what) { "another key" -> key = 2; "deleted or moved" -> stands = false } } })
+            vm.send("a private question"); advanceUntilIdle()
+            assertEquals("precondition: answered", "The Louvre.", dao.messages.last { it.role == "assistant" }.content)
+            assertEquals(what, if (what == "nothing changed") 1 else 0, title.sent)
+        }
+    }
+
+    // protects: a check counts for an hour, for the title as for the message (security review, 2026-12-23). The record passed its age while the
+    // reply streamed, or while the phone lay asleep before a dropped title's retry; the policy alone still allows (nothing has failed) and no
+    // refetch is in flight, so the title was sealed to that record's key with no check behind it for over an hour.
+    @Test fun noTitleOnARecordPastItsHour() = runTest(dispatcher) {
+        val model = "zai-org/TITLE-GATE-AGE-PROBE"
+        var now = AttestationRecord.preview.fetchedAt
+        val run = turn(near(model), model = model, services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, now = { now })) {
+            now = now.plusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 60) }
+        assertTrue("precondition: the record is past its age", run.session.heldRecordExpired)
+        assertTrue("precondition: the policy alone allows and nothing is pending", run.session.sendPolicy == TrustSendPolicy.ALLOW && !run.session.sendPending)
+        assertTrue("precondition: a sealed context is still there", run.session.currentTeeContext()?.e2eePeer != null)
+        assertEquals("the title was sealed to a record past its hour", 0, run.title.sent)
+        assertTrue(run.made.isEmpty())
+    }
+
+    // protects: the same for a record whose gateway pin a send refused (N3): it is asked for again before anything is sealed to it
+    @Test fun noTitleOnARecordWhosePinWasRefused() = runTest(dispatcher) {
+        val run = turn(near("zai-org/TITLE-GATE-PIN-PROBE")) { s -> s.gatewayPinRefused(requestBytesWritten = true) }
+        assertTrue("precondition: the record is marked for a refetch", run.session.heldRecordPinRefused)
+        assertTrue("precondition: the policy alone allows and nothing is pending", run.session.sendPolicy == TrustSendPolicy.ALLOW && !run.session.sendPending)
+        assertEquals("the title was sealed to a record whose pin was refused", 0, run.title.sent)
+        assertTrue(run.made.isEmpty())
+    }
+
+    // protects: a title goes only where a send could go now (the send-path security review, 2026-12-23; iOS port pending (1.2.2)). The guards were
+    // read before the coroutine that sends was started; one that has to wait for the main thread sent on what had stood before the wait. Each
+    // case changes one thing in that gap, after the guards were read and before the request.
+    @Test fun aChangeBeforeTheTitlesCoroutineRunsSendsNothing() = runTest(dispatcher) {
+        for (what in listOf("nothing changed", "the place deleted or moved", "another key", "the chat deleted", "titles turned off", "a record past its hour", "a refused pin", "a check that began", "a failed check")) {
+            ChatTitlesThisLaunch.reset(); ChatTitlesOwed.reset()
+            val model = "zai-org/TITLE-GATE-GAP-PROBE"; val place = near(model); val record = AttestationRecord.preview.copy(model = model); var at = record.fetchedAt
+            val session = ConfidentialSession(this, { place }, credentialFor = { "" }, sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()),
+                services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, directBase = { "https://model.example" }, verifyTls = { awaitCancellation() }, now = { at }))
+            session.attestation = record; session.lastRequestUsedE2EE = true; session.imageProvenance = ManifestProvenance.AllVerified(emptyList(), emptyList())
+            session.dcapVerification = RecordDcapVerification(gateway = upToDate, model = upToDate); session.gpuAttestation = NrasVerification.Verified; session.tlsAttestation = TlsAttestation.Verified
+            runCurrent()
+            var stands = true; var key = 1; var on = true; val title = Title(); val made = ArrayList<TeeContext?>(); lateinit var vm: ChatViewModel
+            val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
+            vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session,
+                keyRevision = { key }, placeStands = { stands }, generatedTitlesEnabled = { on }, makeTitleTransport = { _, c -> made += c; title },
+                makeTransport = { _, _, _, tee, _, _, _ -> Turn(tee?.e2eePeer != null) {} })
+            // told as the request's work starts, which is after the guards were read and before its coroutine runs
+            vm.onTitleWork = { starts -> if (starts) when (what) {
+                "the place deleted or moved" -> stands = false; "another key" -> key = 2; "the chat deleted" -> vm.threadDeleted(); "titles turned off" -> on = false
+                "a record past its hour" -> at = at.plusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 60); "a refused pin" -> session.gatewayPinRefused(requestBytesWritten = true)
+                "a check that began" -> session.verifyTls(place); "a failed check" -> session.tlsAttestation = TlsAttestation.Failed("fingerprint mismatch") } }
+            vm.send("a private question"); advanceUntilIdle()
+            // (a deleted chat's reply is written nowhere)
+            if (what != "the chat deleted") assertEquals("$what, precondition: answered", "The Louvre.", dao.messages.last { it.role == "assistant" }.content)
+            assertEquals(what, if (what == "nothing changed") 1 else 0, title.sent)
+            assertEquals("$what: a transport was built for it", title.sent, made.size)
+            session.clearDerivedState(resetCounts = true)
+        }
+    }
+
+    /**
+     * protects: a request is sealed to the record its gate read (the iPhone's security review, 2026-12-23). A title's body is built and sealed on
+     * another thread after its last read on the main one: a newer record, or a check that failed, in that gap leaves word on the title's
+     * context, which the transport reads last thing before the request. The title is owed, not tried.
+     */
+    @Test fun aChangeWhileTheTitleIsSealedSendsNothing() = runTest(dispatcher) {
+        for (what in listOf("nothing changed", "a newer record", "a failed check", "a refused pin")) {
+            ChatTitlesThisLaunch.reset(); ChatTitlesOwed.reset()
+            val model = "zai-org/TITLE-SEAL-GAP-PROBE"; val place = near(model); val record = AttestationRecord.preview.copy(model = model)
+            fun pass(s: ConfidentialSession, r: AttestationRecord) {
+                s.attestation = r; s.lastRequestUsedE2EE = true; s.imageProvenance = ManifestProvenance.AllVerified(emptyList(), emptyList())
+                s.dcapVerification = RecordDcapVerification(gateway = upToDate, model = upToDate); s.gpuAttestation = NrasVerification.Verified; s.tlsAttestation = TlsAttestation.Verified
+            }
+            val session = ConfidentialSession(this, { place }, credentialFor = { "" }, sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()),
+                services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, now = { record.fetchedAt }))
+            pass(session, record); runCurrent()
+            var sent = 0
+            val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
+            val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session, generatedTitlesEnabled = { true },
+                makeTransport = { _, _, _, tee, _, _, _ -> Turn(tee?.e2eePeer != null) {} },
+                // as OpenAiTransport: the body is built, then the context's word is read, then the request leaves
+                makeTitleTransport = { _, tee -> object : GenerationTransport {
+                    override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
+                        when (what) { "a newer record" -> pass(session, record.copy(gpuNonce = "newer", fetchedAt = record.fetchedAt.plusSeconds(30)))
+                            "a failed check" -> session.tlsAttestation = TlsAttestation.Failed("fingerprint mismatch"); "a refused pin" -> session.gatewayPinRefused(requestBytesWritten = true) }
+                        kotlinx.coroutines.yield()
+                        tee!!.refusalAtSeal()?.let { throw ai.teemoon.inference.LlmError(ai.teemoon.inference.LlmError.Source.Provider(place.name), it.reason, underlyingError = it) }
+                        tee.noteRequestLeaves(); sent++; return TurnResult(content = "paris", finishReason = "stop")
+                    }
+                } })
+            vm.send("a private question"); advanceUntilIdle()
+            assertEquals(what, if (what == "nothing changed") 1 else 0, sent)
+            assertEquals("$what: owed", what != "nothing changed", ChatTitlesOwed.contains("t"))
+            session.clearDerivedState(resetCounts = true)
+        }
     }
 
     /** Check 3: a TLS re-check starts while the reply streams; a send would wait, so the title does not go. */

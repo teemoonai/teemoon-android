@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.2.1)
+// ports: teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.3.0)
 package ai.teemoon.app
 
 import ai.teemoon.providers.Provider
@@ -6,7 +6,6 @@ import ai.teemoon.providers.ProviderCapability
 import ai.teemoon.providers.WhereProviderPresentation
 import ai.teemoon.providers.presetDescription
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,7 +18,8 @@ class CloudKeyPickerTest {
     @Test fun everyOfferedPresetBecomesARow() {
         val rows = CloudKeyPicker.rows(Provider.presets)
         assertEquals(Provider.presets.size, rows.size)
-        assertEquals(Provider.presets.map { it.name }, rows.map { it.presetName })
+        assertEquals(Provider.presets.map { it.name }.toSet(), rows.map { it.presetName }.toSet())
+        assertEquals("near.ai first, and anthropic is not offered", listOf("near.ai", "grok", "fireworks", "openrouter", "nvidia", "brave answers"), rows.map { it.title })
     }
 
     /** Titles are lowercase, like every other title in this app. */
@@ -65,22 +65,5 @@ class CloudKeyPickerTest {
     @Test fun theEmptyListHasSomewhereToSend() {
         assertTrue(CloudKeyPicker.rows(emptyList()).isEmpty())
         assertTrue(CloudKeyPicker.NOTHING_LEFT.contains("places & keys"))
-    }
-
-    /**
-     * The form pops back here the same way on save and on cancel, so the picker decides by comparing ids.
-     * First appearance (`before` empty) is not an add — without that guard the picker would dismiss itself
-     * before the user had picked anything, since every configured provider looks "new" against an empty set.
-     */
-    @Test fun aSavedSetupDismissesThePickerAndACancelDoesNot() {
-        assertTrue("a new id appeared", CloudKeyPicker.dismissAfterReturn(setOf("a"), setOf("a", "b")))
-        assertFalse("cancelled: same ids", CloudKeyPicker.dismissAfterReturn(setOf("a"), setOf("a")))
-        assertFalse("first appearance", CloudKeyPicker.dismissAfterReturn(emptySet(), setOf("a", "b")))
-        assertFalse("first appearance, nothing configured", CloudKeyPicker.dismissAfterReturn(emptySet(), emptySet()))
-    }
-
-    /** A DELETE while the form was up is not an add, and must not dismiss the picker. */
-    @Test fun losingAProviderIsNotAnAdd() {
-        assertFalse(CloudKeyPicker.dismissAfterReturn(setOf("a", "b"), setOf("a")))
     }
 }

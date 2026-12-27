@@ -1,11 +1,12 @@
-// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.1; the tool, GroundingBudget,
+// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.0; the tool, GroundingBudget,
 //        BraveGroundingResponse, parseSources, parseMarkdownLinks, contextXML, checkKey. AHEAD of iOS: the result
 //        carries CITATION_ASK after the sources (2026-10-02; near.ai's GLM ignored the description-only ask).
 //        NOT here: ChatGeneration offer lifetime; GenerationEngine.sourcesInToolResult now IS parseSources, as iOS —
 //        the wiring seam lives in that file.)
-//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.1)
+//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.0)
 package ai.teemoon.inference
 
+import ai.teemoon.providers.CredentialHeaders
 import ai.teemoon.providers.TeemoonHttp
 
 import kotlinx.serialization.Serializable
@@ -389,7 +390,7 @@ class BraveWebSearchTool(
         private val wire = Json { ignoreUnknownKeys = true }
 
         private val sourcePattern = Regex(
-            """<source[^>]*>\s*<url>(.*?)</url>\s*<title>(.*?)</title>(?:\s*<published>.*?</published>)?\s*<content>(.*?)</content>\s*</source>""",
+            """<source[^>]*>[ \t\r\n]*<url>(.*?)</url>[ \t\r\n]*<title>(.*?)</title>(?:[ \t\r\n]*<published>.*?</published>)?[ \t\r\n]*<content>(.*?)</content>[ \t\r\n]*</source>""",
             RegexOption.DOT_MATCHES_ALL,
         )
         /** Appended to every search result; see fetchContext. */
@@ -416,7 +417,7 @@ class BraveWebSearchTool(
             fetch: suspend (url: String, headers: Map<String, String>, timeoutMs: Long) -> Pair<Int, ByteArray> = ::liveFetch,
         ): KeyCheckResult {
             val trimmed = apiKey.trim()
-            if (trimmed.isEmpty()) return KeyCheckResult(KeyCheck.REJECTED)
+            if (!CredentialHeaders.isSendable(trimmed)) return KeyCheckResult(KeyCheck.REJECTED)
             val url = endpoint.toHttpUrl().newBuilder()
                 .addQueryParameter("q", "teemoon key check")
                 .addQueryParameter("maximum_number_of_urls", "1")
@@ -438,6 +439,8 @@ class BraveWebSearchTool(
                     429 -> KeyCheckResult(KeyCheck.OUT_OF_CREDIT)
                     else -> KeyCheckResult(KeyCheck.BRAVE_UNAVAILABLE, status)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e   // a cancelled check is no answer at all (1.2.1 delta audit), not "Brave unavailable"
             } catch (_: Exception) {
                 // No signal about the key itself — offline, DNS, timeout. Telling
                 // the user their key is wrong here would be a guess, and the wrong
@@ -578,6 +581,8 @@ class BraveWebSearchTool(
         }
         if (resolvedCount != 10) builder.addQueryParameter("count", resolvedCount.toString())
         val url = builder.build().toString()
+        // a stored key that is not one key is Brave's rejected key, with nothing sent
+        if (!CredentialHeaders.isSendable(apiKey)) throw LlmError(LlmError.Source.BraveGrounding, LlmError.groundingMessage(401, ""), httpStatus = 401, url = url)
         val headers = mapOf(
             "X-Subscription-Token" to apiKey,
             "Accept" to "application/json",

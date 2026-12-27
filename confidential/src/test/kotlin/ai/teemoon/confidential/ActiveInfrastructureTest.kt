@@ -1,7 +1,7 @@
-// ports: teemoonTests/ActiveInfrastructureTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ActiveInfrastructureTests.swift (iOS v1.3.0)
 //
 // The sheet's "running now, per the action log" list shows active infrastructure only (the maintainer, 2026-11-08): the rows
-// the log vouches for, plus this chat's path. Vectors: fixtures/nearai-trust expected.json sheet_rows (6e8f1e1e… since iOS, prose only; af313e2b… before,
+// the log vouches for, plus this chat's path. Vectors: fixtures/nearai-trust expected.json sheet_rows (c8da7ccb… since 2026-12-24, with fills_in; 6e8f1e1e… before,
 // byte-identical to iOS's conformance/nearai-trust). Before this, the 2026-11-08 glm-5-3-flash sheet listed all 20
 // never-closed services, among them GLM 5.2's 2 Oct proxy and engines, the 21 Oct canary set and a 23 Sep TP4 pair, each
 // "can't tell whether this is still running", beside the four live engines. When the path can't be derived the whole list
@@ -40,7 +40,9 @@ class ActiveInfrastructureTest {
         return if (s.fileSha256.isEmpty() || hex(t.toByteArray()) == s.fileSha256) t else null
     }
 
-    private class Case(val name: String, val actions: JsonArray, val model: String, val host: String, val rows: List<JsonObject>, val path: List<String>?)
+    private class Case(val name: String, val actions: JsonArray, val model: String, val host: String, val rows: List<JsonObject>, val path: List<String>?,
+        /** The variable Compose fills in inside the relay's nginx text. The case is about the file with its value written out; as recorded the path is ambiguous (expected.json `fills_in_rule`). */
+        val fillsIn: String?)
 
     private fun cases(): List<Case> {
         val sheet = Json.parseToJsonElement(text("expected.json")).jsonObject.getValue("sheet_rows").jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
@@ -53,17 +55,18 @@ class ActiveInfrastructureTest {
             val model = report?.s("model_name")?.takeIf { it.isNotEmpty() } ?: if ("5e513dbd72e1" in file) "Qwen/Qwen3.8-27B" else "z-ai/glm-5.3-flash"
             Case(c.s("name"), actions, model, c.s("host"),
                 ((c["rows"] as? JsonArray).orEmpty() + (c["dropped"] as? JsonArray).orEmpty()).map { it.jsonObject },
-                (c["path"] as? JsonArray)?.map { it.jsonPrimitive.content })
+                (c["path"] as? JsonArray)?.map { it.jsonPrimitive.content }, c.s("fills_in").ifEmpty { null })
         }
     }
 
     /** The scope as the session builds it from a bound log; [check] is each attributed pair's fetch outcome. */
-    private fun scope(c: Case, extra: Revisions, host: String? = null, check: (Pair<String, String>) -> ComposeFileFetch? = { null }): NearTrustScope {
+    private fun scope(c: Case, extra: Revisions, host: String? = null, asRecorded: Boolean = false, check: (Pair<String, String>) -> ComposeFileFetch? = { null }): NearTrustScope {
         val sources = (DeployLog.wholeFileSources(c.actions) + DeployLog.upRevisionSources(c.actions)).distinct()
         val names = sources.associateWith { s -> extra.services["${s.commit}/${s.file}"] ?: ChatPathTest.vendored(s) }
         val bodies = sources.mapNotNull { s -> body(s, extra)?.let { s to it } }.toMap().toMutableMap()
         val walked = DeployLog.runningServices(c.actions) { names[it] }
         for (r in walked) ChatPath.sourceOf(r)?.let { s -> if (s !in bodies) body(s, extra)?.let { bodies[s] = it } }
+        if (c.fillsIn != null && !asRecorded) bodies.replaceAll { _, text -> text.replace(Regex("\\$\\{${c.fillsIn}[^}]*\\}"), "written") }
         val (running, path) = NearTrustScope.runningSection(c.actions, { names[it] }, bodies, c.model, host ?: c.host)
         val fetched = running.mapNotNull { r -> val k = (r.commit ?: return@mapNotNull null) to (r.file ?: return@mapNotNull null); check(k)?.let { k to it } }.toMap()
         return NearTrustScope(DeployLogBinding.Bound, BootLogReplay.Matches, null, running, LauncherIndex.NotChecked,
@@ -92,6 +95,17 @@ class ActiveInfrastructureTest {
                 assertTrue("${c.name} resolved: ${scope.chatPath}", scope.chatPath is ChatPath.Result.Ambiguous)
                 assertEquals("${c.name}: ambiguous keeps the full list", scope.runningServices, scope.activeRunning)
             }
+        }
+    }
+
+    /** protects: a value Compose fills in inside any running nginx's text can be a server for the chat's host: no path, the full list. */
+    @Test fun aRelayWithAFilledInTokenLeavesNoPath() {
+        val filled = cases().filter { it.fillsIn != null }
+        assertEquals(2, filled.size)
+        for (c in filled) {
+            val scope = scope(c, revisions(), asRecorded = true)
+            assertTrue("${c.name}: ${scope.chatPath}", scope.chatPath is ChatPath.Result.Ambiguous)
+            assertEquals(c.name, scope.runningServices, scope.activeRunning)
         }
     }
 
@@ -145,6 +159,7 @@ services:
       - "443:443"
     configs:
       - source: nginx_conf
+        target: /etc/nginx/conf.d/default.conf
   proxy:
     image: nearaidev/vllm-proxy-rs@sha256:${"b".repeat(64)}
     environment:
@@ -170,7 +185,7 @@ configs:
     image: lmsysorg/sglang@sha256:${"d".repeat(64)}"""
 
     private fun resolve(text: String): ChatPath.Result {
-        val running = ChatPath.Compose(text).services.keys.sorted().map { RunningService(it, "prod/m.yaml", "", "c1", null, null) }
+        val running = ComposeFile.parse(text).services.map { it.name }.sorted().map { RunningService(it, "prod/m.yaml", "", "c1", null, null) }
         return ChatPath.resolve("m.completions.near.ai", running) { text }
     }
 

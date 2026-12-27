@@ -19,10 +19,6 @@ class AppSettingsScreensTest {
     @Test fun thePlacesFooterSaysWhereTheModelChipIs() =
         assertEquals("manage hosts and keys here. to switch model mid-chat, tap the model chip in the message box.", SettingsCopy.PLACES_FOOTER)
 
-    /** The same approved phrase on the places & keys page (card settings-chip-footer, pm 2026-11-13). */
-    @Test fun thePlacesPageSaysWhereTheModelChipIs() =
-        assertEquals("to switch model mid-chat, tap the model chip in the message box — not here.", SettingsCopy.PLACES_PAGE_FOOTER)
-
     @Test fun placesSummaryCountsManagedSetups() { assertEquals("none", placesSummary(0)); assertEquals("1 setup", placesSummary(1)); assertEquals("3 setups", placesSummary(3)) }
     @Test fun everyKeyCheckOutcomeHasCopyAndAllButRejectedSayTheKeyIsSaved() {
         for (k in BraveWebSearchTool.KeyCheck.entries) {
@@ -37,7 +33,7 @@ class AppSettingsScreensTest {
     @Test fun creditsNameRealDependenciesWithHttpsLinks() {
         assertTrue(CREDITS.size >= 5)
         for (d in CREDITS) { assertTrue(d.url.startsWith("https://")); assertTrue(d.license.isNotEmpty()); assertTrue(d.role == d.role.lowercase()) }
-        assertTrue(CREDITS.any { it.name.contains("dcap-qvl") }); assertTrue(CREDITS.any { it.name.contains("secp256k1") })
+        assertTrue(CREDITS.any { it.name.contains("dcap-qvl") }); assertTrue(CREDITS.any { it.name.contains("near.ai") && it.name.contains("inference-sdk") }); assertTrue(CREDITS.any { it.name == "Jetpack JavaScriptEngine" }); assertTrue(CREDITS.any { it.name.contains("secp256k1") })
     }
     /**
      * 1.1.1 audit B16: credits list what the app redistributes. Coil is in the version catalog but no module depends on
@@ -61,11 +57,11 @@ class AppSettingsScreensTest {
             override suspend fun deleteThread(id: String) {}
             override suspend fun deleteAllThreads() { swept++ }
             override suspend fun deleteAllMessages() { swept++ }
-            override suspend fun deleteMessagesSince(threadId: String, sinceMs: Long) {}
             override suspend fun deleteMessages(ids: List<String>) {}
             override suspend fun rewriteSentBeforeConfirmed(from: String, to: String?): Int = 0
             override suspend fun setTimestamp(id: String, timestamp: Long) {}
             override suspend fun setSealed(id: String, sealed: Boolean) {}
+            override suspend fun setSentMark(id: String, mark: String?) {}
             override suspend fun indexableMessageIds() = emptyList<String>()
             override suspend fun messagesByIds(ids: List<String>) = emptyList<MessageEntity>()
             override fun observePreviews() = flowOf(emptyList<ThreadPreview>())
@@ -79,6 +75,8 @@ class AppSettingsScreensTest {
             override suspend fun attachmentPaths() = emptyList<String>()
             override suspend fun setTitleIfNone(id: String, title: String) {}
             override suspend fun thread(id: String): ai.teemoon.chat.ThreadEntity? = null
+            override suspend fun bumpThreadActivity(id: String, at: Long) {}
+            override suspend fun backfillThreadActivity() {}
             override suspend fun setTitleIf(id: String, title: String, source: String, oldTitle: String?, oldSource: String?): Int = 0
             override suspend fun rename(id: String, title: String?): Int = 0
             override suspend fun insertThread(thread: ThreadEntity) {}

@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/EncryptedModelCTA.swift (iOS v1.2.1)
+// ports: teemoon/Presentation/EncryptedModelCTA.swift (iOS v1.3.0)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -51,7 +51,18 @@ sealed class EncryptedModelCTA {
     val opensPicker: Boolean get() = this is SwitchToNearAI
 
     companion object {
-        fun resolve(nearAI: Provider?, hasKey: Boolean): EncryptedModelCTA =
-            if (nearAI != null && hasKey) SwitchToNearAI(nearAI) else AddNearAIKey(nearAI)
+        /**
+         * Whether a pick from the encrypted-only picker may be written onto [provider]: near.ai on the CHAT wire only. A setup posting to
+         * /v1/messages seals nothing (plain TLS, `x-serving-provider: non-attested`), so "switch to an end-to-end encrypted model" landing
+         * there would promise what that wire cannot keep (1.2.2 security review, backlog #23).
+         */
+        fun acceptsEncryptedPick(provider: Provider): Boolean =
+            provider.isNearAI && !provider.isLocal && provider.wireFormat == Provider.WireFormat.OPENAI_CHAT
+
+        /** A Messages setup is never the switch's target nor the key form's: with no chat-wire near.ai setup, the add-near.ai path. */
+        fun resolve(nearAI: Provider?, hasKey: Boolean): EncryptedModelCTA {
+            val target = nearAI?.takeIf(::acceptsEncryptedPick)
+            return if (target != null && hasKey) SwitchToNearAI(target) else AddNearAIKey(target)
+        }
     }
 }

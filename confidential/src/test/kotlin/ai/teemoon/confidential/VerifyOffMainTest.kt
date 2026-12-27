@@ -16,6 +16,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 class VerifyOffMainTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     private val main = Executors.newSingleThreadExecutor { Thread(it, "fake-main") }
     @After fun stop() = main.shutdown()
 
@@ -29,15 +32,14 @@ class VerifyOffMainTest {
     }
 
     @Test fun theDcapCheckRunsOffMain() {
-        val verifier = DcapVerifier(CollateralProvider { mark("collateral"); ByteArray(0) },
-            DcapQvlEngine { _, _, _ -> mark("engine"); throw IllegalStateException("fake") })
-        fromMain { verifier.verify("00", 0) }
+        val verifier = DcapVerifier(TdxQuoteCheck { _, _ -> mark("check"); throw IllegalStateException("fake") })
+        fromMain { verifier.verify(KitFixtures.quoteHex) }
         assertOffMain("DcapVerifier.verify")
     }
 
     @Test fun theNrasCheckRunsOffMain() {
         val nras = NrasService(http = { _, _ -> mark("post"); "not a response".toByteArray() }, keys = { mark("jwks"); ByteArray(0) })
-        fromMain { nras.verify("""{"nonce":"ab"}""", "ab") }
+        fromMain { nras.verify("""{"nonce":"${"ab".repeat(32)}"}""", "ab".repeat(32)) }
         assertOffMain("NrasService.verify")
     }
 
@@ -52,7 +54,7 @@ class VerifyOffMainTest {
             override fun load(): Map<String, List<String>> { mark("cache.load"); return emptyMap() }
             override fun save(cache: Map<String, List<String>>) { mark("cache.save") }
         }
-        val service = ProvenanceService(http = { _, _ -> mark("http"); ProvenanceResponse(404, emptyMap(), ByteArray(0)) }, cache = cache, upgradeAttempted = HashSet())
+        val service = ProvenanceService(http = { _, _ -> mark("http"); ProvenanceResponse(404, emptyMap(), ByteArray(0)) }, cache = cache)
         fromMain { service.verifyManifests(listOf("" to "image: ghcr.io/nearai/private-ml-sdk@sha256:" + "a".repeat(64))) }
         assertOffMain("ProvenanceService.verifyManifests")
     }

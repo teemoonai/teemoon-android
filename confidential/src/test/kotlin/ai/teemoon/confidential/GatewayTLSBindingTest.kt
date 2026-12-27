@@ -1,5 +1,5 @@
-// ports: teemoonTests/GatewayTLSBindingTests.swift (iOS v1.2.1; SDK track C1a/C2, docs/NEARAI_SDK_C.md)
-//        teemoonTests/GatewayTLSBindingTests.swift, ConformanceVectorsAttestation.swift (iOS v1.2.1; iOS release/1.1.2, the 1.2.0 gateway pin;
+// ports: teemoonTests/GatewayTLSBindingTests.swift (iOS v1.3.0; SDK track C1a/C2, docs/NEARAI_SDK_C.md)
+//        teemoonTests/GatewayTLSBindingTests.swift, ConformanceVectorsAttestation.swift (iOS v1.3.0; iOS release/1.1.2, the 1.2.0 gateway pin;
 //        first at d8fab4f8 / 6a87b724 on release/1.1.1): tls.json 0.7.2's `gateway` block, every case yields exactly its outcome
 //
 // The gateway's attested TLS key and boot log, against a live capture of cloud-api.near.ai on 2026-11-19
@@ -105,9 +105,8 @@ class GatewayTLSBindingTest {
      */
     @Test fun aFetchedTLSLegKeepsItsFingerprintAndItsSigner() = runBlocking {
         val c = LiveGatewayTLS.load()
-        val record = AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> 200 to c.body })
+        val record = AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> 200 to c.body }, gatewayHttp = { _, _ -> Triple(200, c.body, c.peerSPKI) }, reports = NearKit.reports())
         assertEquals(c.leg["tls_cert_fingerprint"]?.jsonPrimitive?.content, record.gatewayTLS?.fingerprint)
-        assertNull("a seam with no connection captures no peer", record.gatewayTLS?.peerSPKI)
         assertEquals(GatewayTLSBinding.Bound, record.gatewayTLSBinding)
         assertEquals(true, record.signingKeyBoundToHardware)
     }
@@ -116,12 +115,12 @@ class GatewayTLSBindingTest {
     @Test fun aCapturingSeamGivesThePeerItsKey() = runBlocking {
         val c = LiveGatewayTLS.load()
         val record = AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> error("the gateway leg rides the capturing seam") },
-            gatewayHttp = { _, _ -> Triple(200, c.body, c.peerSPKI) })
+            gatewayHttp = { _, _ -> Triple(200, c.body, c.peerSPKI) }, reports = NearKit.reports())
         assertEquals(c.peerSPKI, record.gatewayTLS?.peerSPKI)
         assertEquals(GatewayTLSBinding.Bound, record.gatewayTLSBinding)
         // …and another peer on the same bytes is the mismatch the gate blocks on.
         val other = AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> error("unused") },
-            gatewayHttp = { _, _ -> Triple(200, c.body, "ab".repeat(32)) })
+            gatewayHttp = { _, _ -> Triple(200, c.body, "ab".repeat(32)) }, reports = NearKit.reports())
         assertEquals(GatewayTLSBinding.Mismatch(GatewayTLSBinding.Why.PEER_DIFFERS), other.gatewayTLSBinding)
         assertTrue(other.gatewayEvidenceBroken)
     }
@@ -190,13 +189,30 @@ class GatewayBootLogTest {
         assertEquals(BootLogReplay.Matches, GatewayBootLog.check(JsonObject(leg + ("event_log" to JsonPrimitive("[]")))))
     }
 
+    /** protects: near.ai's SDK's verified reading counts. A report without the app's own list takes it, a list that says something else is refused, and one nobody verified has no claim. */
+    @Test fun aVerifiedReportWithNoListOfItsOwnIsReadAsTheSdkMeasuredIt() {
+        val leg = LiveGatewayTLS.load().leg; val info = leg.getValue("info").jsonObject
+        val own = Rtmr3Replay.read(info, leg.getValue("intel_quote").jsonPrimitive.content).measured!!
+        fun said(os: String? = own.osImageHash, compose: String? = own.composeHash) = ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), gateway = true,
+            measured = ai.teemoon.nearai.verifier.RuntimeMeasurements(osImageHash = os, composeHash = compose, instanceId = own.instanceId, mrKms = own.mrKms)), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
+        for (none in listOf<(Map<String, kotlinx.serialization.json.JsonElement>) -> Map<String, kotlinx.serialization.json.JsonElement>>({ it - "event_log" }, { it + ("event_log" to kotlinx.serialization.json.JsonNull) }, { it + ("event_log" to JsonArray(emptyList())) })) {
+            val bare = withTcb(leg) { none(it) }
+            assertEquals(BootLogReplay.Matches, GatewayBootLog.check(bare, said()))
+            assertEquals("the guest image it claims", BootLogReplay.Mismatch(BootLogReplay.What.OS_IMAGE_HASH), GatewayBootLog.check(bare, said(os = "ab".repeat(32))))
+            assertEquals("no compose file measured", BootLogReplay.Absent, GatewayBootLog.check(bare, said(compose = null)))
+            assertEquals("nobody verified it", BootLogReplay.Absent, GatewayBootLog.check(bare))
+        }
+        assertEquals(BootLogReplay.Matches, GatewayBootLog.check(leg, said()))
+        assertTrue("its own list says something else", GatewayBootLog.check(leg, said(compose = "ab".repeat(32))) is BootLogReplay.Mismatch)
+    }
+
     @Test fun aLegWithNoQuoteMakesNoClaim() {
         assertEquals(BootLogReplay.Absent, GatewayBootLog.check(buildJsonObject { put("signing_address", "0x") }))
     }
 
     @Test fun aFetchKeepsTheGatewayBootLogResult() = runBlocking {
         val c = LiveGatewayTLS.load()
-        val record = AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> 200 to c.body })
+        val record = AttestationService.fetch(LiveGatewayTLS.BASE, "", providerID = "p", http = { _, _ -> error("unused") }, gatewayHttp = { _, _ -> Triple(200, c.body, c.peerSPKI) }, reports = NearKit.reports())
         assertEquals(BootLogReplay.Matches, record.gatewayBootLog)
     }
 }

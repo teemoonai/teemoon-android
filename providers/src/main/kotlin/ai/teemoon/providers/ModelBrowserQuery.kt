@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.2.1)
+// ports: teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 /**
@@ -87,6 +87,8 @@ data class ModelBrowserListing(
             selectedID: String = "",
             allowsCustomID: Boolean = false,
             carried: Set<ModelBrowserQuery.Filter> = emptySet(),
+            /** The screen's title ([ModelBrowserDoor.title]): one vendor's header that only repeats it goes. */
+            title: String? = null,
             tier: (String) -> NearAIModelCatalog.Confidentiality? = { NearAIModelCatalog.confidentiality(it) },
         ): ModelBrowserListing {
             val tierOf: (KnownModel) -> NearAIModelCatalog.Confidentiality? =
@@ -105,6 +107,7 @@ data class ModelBrowserListing(
                 model = model, tier = tierOf(model), showsVendor = flat, showsTier = showsTier,
                 isSelected = selectedID.isNotEmpty() && model.id == selectedID)
 
+            val said = ModelListTitle.isSaidByTheTitle(models.mapTo(HashSet()) { it.vendor }, title)
             val sections = when {
                 flat -> listOf(Section("all", null, ordered.map { row(it, tiered) }))
                 // TRUST IS THE RESTING STRUCTURE for near.ai: what teemoon can
@@ -118,7 +121,7 @@ data class ModelBrowserListing(
                     else Section(want.name, want.label, rows.map { row(it, showsTier = false) })
                 }
                 else -> ordered.map { it.vendor }.distinct().map { vendor ->
-                    Section(vendor, vendor.lowercase(),
+                    Section(vendor, vendor.lowercase().takeUnless { said },
                         ordered.filter { it.vendor == vendor }.map { row(it, showsTier = false) })
                 }
             }
@@ -137,7 +140,7 @@ data class ModelBrowserListing(
 
         /** Every typed word must match something: "qwen 27" finds Qwen3.8-27B. */
         fun matches(model: KnownModel, text: String): Boolean {
-            val tokens = text.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val tokens = text.lowercase().split(Regex("[\\s\\p{Z}\\x85]+")).filter { it.isNotEmpty() }
             if (tokens.isEmpty()) return true
             val haystack = listOf(model.displayName, model.id, model.vendor).joinToString(" ").lowercase()
             return tokens.all { haystack.contains(it) }

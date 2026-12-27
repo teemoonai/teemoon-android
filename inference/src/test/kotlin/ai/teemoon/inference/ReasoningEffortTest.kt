@@ -1,10 +1,10 @@
-// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.2.1; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.3.0; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.3.0)
 //        + Android-only: the transport's body with no effort is pinned byte-for-byte to the 1.0.5 shape, and a set
 //        effort lands in that body, every round alike.
 //
 // Effort maps to each provider's own parameter, and only where it was seen
 // to work (live probes 2026-10-19). Chat sends low by default (the maintainer,
-// 2026-10-19, via pm's eval v2: 5 models × 3 levels × 24 objective tasks).
+// 2026-10-19, via the review's eval v2: 5 models × 3 levels × 24 objective tasks).
 // null changes nothing at the transport: that send is byte-identical to 1.0.5.
 package ai.teemoon.inference
 
@@ -40,6 +40,20 @@ class ReasoningEffortTest {
             assertEquals(url, "low", level(ReasoningEffort.FAST.bodyFields(p)))
             assertEquals(url, "high", level(ReasoningEffort.THINK_HARDER.bodyFields(p)))
         }
+    }
+
+    /** protects: an ordinary message to near.ai's DeepSeek starts its answer at once (2026-12-26: it thought up to 10 s and ignored "low"). */
+    @Test fun nearsDeepSeekThinksOnlyWhenAsked() {
+        val near = "https://cloud-api.near.ai/v1/chat/completions"
+        val p = provider(near).copy(model = "deepseek-ai/DeepSeek-V4.1-Flash-1214")
+        assertEquals("none", level(ReasoningEffort.FAST.bodyFields(p)))
+        assertEquals("high", level(ReasoningEffort.THINK_HARDER.bodyFields(p)))
+        assertEquals("a developer's pick stands", "low", level(ReasoningEffort.FAST.bodyFields(p, "low")))
+        assertEquals("none", ReasoningLevel.defaultLevel(ReasoningControl.current(p)))
+        assertEquals(listOf("none", "low", "medium", "high"), ReasoningLevel.menu(ReasoningControl.current(p), emptyList()))
+        assertEquals("low", level(ReasoningEffort.FAST.bodyFields(p.copy(model = "z-ai/glm-5.3-flash"))))
+        assertEquals("the model a new near.ai setup starts with, in an ordinary message", "none", level(ReasoningEffort.CHAT_DEFAULT.bodyFields(Provider.nearAI)))
+        assertEquals("near.ai alone", "low", level(ReasoningEffort.FAST.bodyFields(p.copy(endpoint = "https://api.fireworks.ai/inference/v1/chat/completions"))))
     }
 
     /** Only a model whose /models entry lists `reasoning` gets the field; the rest get nothing. */
@@ -164,7 +178,7 @@ class ReasoningEffortTest {
 
     /**
      * With no pick — what AppSettings hands over with developer mode off, whatever is stored — the body on the wire is
-     * byte-identical to the 1.0.x send's low, whether the transport asks a chooser or not (pm 2026-11-13; iOS asserts the
+     * byte-identical to the 1.0.x send's low, whether the transport asks a chooser or not (2026-11-13; iOS asserts the
      * same). The control: a pick does change the bytes.
      */
     @Test fun withNoPickTheBodyIsTheSameBytesWhateverTheChooser() {
@@ -232,6 +246,37 @@ class ReasoningEffortTest {
         assertTrue(!ReasoningEffort.isRefusal(400, """{"error":"invalid effort"}"""))
         // android-only: the bare word is not enough
         assertTrue(!ReasoningEffort.isRefusal(400, """{"error":"low effort request rejected"}"""))
+    }
+
+    private val ollamaOpenAi = """{"error":{"message":"\"qwen2.5:0.5b\" does not support thinking","type":"api_error","param":null,"code":null}}"""
+    private val ollamaPlain = """{"error":"\"qwen2.5:0.5b\" does not support thinking"}"""
+
+    /** Ollama names the ability, not the field: with a model that can't think, every message failed with this 400 (2026-12-22). */
+    @Test fun ollamasModelThatCannotThinkIsARefusal() {
+        assertTrue(ReasoningEffort.isRefusal(400, ollamaOpenAi))
+        assertTrue(ReasoningEffort.isRefusal(400, ollamaPlain))
+    }
+
+    /** Only a 400, and only the server's own error saying it: an answer or another error that mentions thinking is not one. */
+    @Test fun mentioningThinkingIsNotARefusal() {
+        for (status in listOf(200, 401, 404, 422, 500)) assertTrue("$status", !ReasoningEffort.isRefusal(status, ollamaOpenAi))
+        assertTrue(!ReasoningEffort.isRefusal(400, """{"error":"thinking budget is larger than max_tokens"}"""))
+        assertTrue(!ReasoningEffort.isRefusal(400, """{"error":"the template does not support thinking blocks in history"}"""))
+        assertTrue(!ReasoningEffort.isRefusal(400, """{"choices":[{"message":{"content":"that model does not support thinking"}}]}"""))
+        assertTrue(!ReasoningEffort.isRefusal(400, """{"error":{"message":"invalid message","param":"it does not support thinking"}}"""))
+        assertTrue(!ReasoningEffort.isRefusal(400, "that model does not support thinking"))
+    }
+
+    @Test fun ollamasRefusalIsRetriedWithoutTheFieldAndRemembered() = runBlocking {
+        for ((i, body) in listOf(ollamaOpenAi, ollamaPlain).withIndex()) {
+            val server = EffortRefusing(body)
+            val transport = refusingTransport("https://api.x.ai/v1", server, model = "qwen2.5:0.5b-$i")
+            assertEquals("ok", transport.runTurn(listOf(mapOf("role" to "user", "content" to "hi")), false, emptyList()) {}.content)
+            assertEquals(2, server.bodies.size)
+            assertTrue(!server.bodies.last().contains("reasoning_effort"))
+            transport.runTurn(listOf(mapOf("role" to "user", "content" to "hi")), false, emptyList()) {}
+            assertEquals("the next message doesn't try it again", 3, server.bodies.size)
+        }
     }
 
     /** 400s any body carrying `"reasoning_effort":"low"`, as grok-4.7 answers "none"; answers "ok" otherwise. */

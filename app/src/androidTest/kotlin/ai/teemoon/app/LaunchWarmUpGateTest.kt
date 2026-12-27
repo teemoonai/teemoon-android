@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart. The load gate at LAUNCH on a real 6–8 GB phone (pm 2026-10-30): availMem read
+// android-only: no Swift counterpart. The load gate at LAUNCH on a real 6–8 GB phone (2026-10-30): availMem read
 // 2645 MB on a Pixel 8a right after the process started and 3399 MB a moment later (Test Lab, OnDeviceVisionBenchTest),
 // under the old gate's 2980 MB need. LoadMemoryGate now asks the file size alone at or above the RAM floor and looks
 // twice; this shows whether the app's own warm-up — MainActivity.onStart / AppState.select — loads in a FRESH process.

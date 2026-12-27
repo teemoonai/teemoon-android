@@ -1,5 +1,9 @@
-// ports: teemoon/Confidential/MeasuredConfig.swift (iOS v1.2.1)
+// ports: teemoon/Confidential/MeasuredConfig.swift (iOS v1.3.0)
 package ai.teemoon.confidential
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The measured-configuration panel for each plaintext-touching image: the
@@ -66,37 +70,51 @@ data class MeasuredConfig(val lines: List<Line>) {
          * the flags themselves. null when the compose has no block matching the
          * role — the panel simply doesn't render rather than claiming anything.
          */
-        fun forRole(role: PlaintextExposure.Role, innerComposeYaml: String, yamlLink: RunLink? = null): MeasuredConfig? =
-            forRoleMemo.get(Triple(role, innerComposeYaml, yamlLink ?: NO_LINK)) { forRoleUncached(role, innerComposeYaml, yamlLink) }
-        /** By role, text and link ([TextMemo]): the snapshot builds each toucher's panel on every change of the session. */
-        private val forRoleMemo = TextMemo<Triple<PlaintextExposure.Role, String, RunLink>, MeasuredConfig?>()
-        private val NO_LINK = RunLink("", "")
+        fun forRole(role: PlaintextExposure.Role, innerComposeYaml: String, model: String? = null, yamlLink: RunLink? = null): MeasuredConfig? =
+            forRoleMemo.get(listOf(role, innerComposeYaml, model, yamlLink)) {
+                when (role) {
+                    PlaintextExposure.Role.MODEL_SERVER -> engineConfig(innerComposeYaml, model, yamlLink)
+                    PlaintextExposure.Role.E2EE_TERMINATOR -> proxyConfig(innerComposeYaml, model)
+                }
+            }
+        /** By role, text, model and link ([TextMemo]): the snapshot builds each toucher's panel on every change of the session. */
+        private val forRoleMemo = TextMemo<List<Any?>, MeasuredConfig?>()
 
-        private fun forRoleUncached(role: PlaintextExposure.Role, innerComposeYaml: String, yamlLink: RunLink?): MeasuredConfig? = when (role) {
-            PlaintextExposure.Role.MODEL_SERVER -> engineConfig(innerComposeYaml, yamlLink)
-            PlaintextExposure.Role.E2EE_TERMINATOR -> proxyConfig(innerComposeYaml)
+        /**
+         * Those of [services] that may answer for [model]: all but the ones that name another. When none names it, all of them: near.ai may
+         * spell an id in another way. Never the first one: a service that only mentions an engine may stand before it.
+         */
+        private fun asked(services: List<ComposeFile.Service>, model: String?, name: (ComposeFile.Service) -> String?): List<ComposeFile.Service> {
+            fun isAsked(s: ComposeFile.Service): Boolean? = if (s.start.isRead) name(s)?.equals(model, ignoreCase = true) else null
+            return if (services.any { isAsked(it) == true }) services.filter { isAsked(it) != false } else services
         }
 
-        private fun expandedBlocks(yaml: String): List<String> {
-            val anchors = PlaintextExposure.anchorBlocks(yaml)
-            return PlaintextExposure.serviceBlocks(yaml).map { PlaintextExposure.expand(it, anchors) }
+        /** One panel for several services: a property holds when it holds in each. */
+        private fun together(panels: List<List<Line>>): MeasuredConfig? {
+            val first = panels.firstOrNull() ?: return null
+            return MeasuredConfig(first.mapIndexed { i, line -> panels.map { it[i] }.firstOrNull { it.state == Line.State.ATTENTION } ?: line })
         }
 
         /** sglang: request logging off, no crash/disk-dump flags, weights pinned. */
-        fun engineConfig(innerComposeYaml: String, yamlLink: RunLink? = null): MeasuredConfig? {
-            // Anchor expansion first: in production the engine's launch flags live
-            // in an `x-…-cmd: &cmd` anchor referenced via `command: *cmd` — the raw
-            // block carries no signal.
-            val block = expandedBlocks(innerComposeYaml).firstOrNull { PlaintextExposure.hasModelServerSignal(it) } ?: return null
-            val tokens = flagTokens(block)
+        fun engineConfig(innerComposeYaml: String, model: String? = null, yamlLink: RunLink? = null): MeasuredConfig? =
+            together(asked(ComposeFile.of(innerComposeYaml)?.services.orEmpty().filter { it.isModelServer }, model, PlaintextExposure::servedModel).map { engineLines(it, yamlLink) })
+
+        private fun engineLines(engine: ComposeFile.Service, yamlLink: RunLink?): List<Line> {
+            val tokens = engine.flags
+            val isRead = engine.start.isRead
             val lines = ArrayList<Line>()
             val links = listOfNotNull(yamlLink)
+            /** Never "holds" of a command that isn't known whole. */
+            fun open(id: String, title: String, what: String) = Line(id, Line.State.ATTENTION, title,
+                "part of the launch command comes from a value this compose doesn't show — teemoon can't say $what.", if (id == "logging") links else emptyList())
 
             // Request logging. `--log-requests` must be matched as an exact flag —
             // `--log-requests-level` shares the prefix and means something else.
             val logRequestsOn = tokens.any { it == "--log-requests" || it.startsWith("--log-requests=") }
-            val level = value("--log-requests-level", tokens)
-            if (!logRequestsOn && (level == null || level == "0")) {
+            val level = engine.flag("--log-requests-level")
+            if (!isRead && !logRequestsOn && (level == null || level == "0")) {
+                lines.add(open("logging", "request logging not known", "whether requests are logged"))
+            } else if (!logRequestsOn && (level == null || level == "0")) {
                 val evidence = if (level == "0") "`--log-requests` absent, `--log-requests-level 0` (the minimum)" else "`--log-requests` absent"
                 lines.add(Line("logging", Line.State.HOLDS, "request logging off", "$evidence — $RECONFIGURE_QUALIFIER", links))
             } else {
@@ -107,7 +125,9 @@ data class MeasuredConfig(val lines: List<Line>) {
 
             // Crash / disk dump flags — named literally when present.
             val dumpFlags = tokens.filter { t -> t.startsWith("--") && (t.lowercase().contains("dump") || t.lowercase().contains("crash")) }
-            if (dumpFlags.isEmpty()) {
+            if (!isRead && dumpFlags.isEmpty()) {
+                lines.add(open("dumps", "dump flags not known", "whether requests or crash state are written to disk"))
+            } else if (dumpFlags.isEmpty()) {
                 lines.add(Line("dumps", Line.State.HOLDS, "no crash or disk-dump flags",
                     "no launch flag writes requests or crash state to disk (`dump`/`crash` flags absent from the command)."))
             } else {
@@ -115,21 +135,26 @@ data class MeasuredConfig(val lines: List<Line>) {
             }
 
             // Weights pinned to an immutable revision.
-            val rev = value("--revision", tokens)
-            if (rev != null) {
+            val rev = engine.flag("--revision")
+            if (!isRead) {
+                lines.add(open("revision", "weights pin not known", "which weights are loaded"))
+            } else if (rev != null) {
                 lines.add(Line("revision", Line.State.HOLDS, "weights pinned to an immutable revision",
                     "`--revision ${rev.take(12)}…` — the exact weight files are fixed; a swapped model is a different document hash."))
             } else {
                 lines.add(Line("revision", Line.State.ATTENTION, "weights not revision-pinned",
                     "the launch command carries no `--revision` — the model path could serve moving weights."))
             }
-            return MeasuredConfig(lines)
+            return lines
         }
 
         /** vllm-proxy-rs: OHTTP on — E2EE terminates here, by literal env. */
-        fun proxyConfig(innerComposeYaml: String): MeasuredConfig? {
-            val block = expandedBlocks(innerComposeYaml).firstOrNull { PlaintextExposure.hasTerminatorSignal(it) } ?: return null
-            val ohttp = envValue("OHTTP_ENABLED", block)
+        fun proxyConfig(innerComposeYaml: String, model: String? = null): MeasuredConfig? =
+            together(asked(ComposeFile.of(innerComposeYaml)?.services.orEmpty().filter { it.isTerminator }, model) { it.environment["MODEL_NAME"]?.text }.map(::proxyLines))
+
+        private fun proxyLines(proxy: ComposeFile.Service): List<Line> {
+            // as written: a default the operator can override is no literal
+            val ohttp = proxy.environment["OHTTP_ENABLED"]?.raw
             val line = when {
                 ohttp?.lowercase() == "true" -> Line("ohttp", Line.State.HOLDS, "end-to-end encryption terminates here",
                     "`OHTTP_ENABLED=true` is literal in this compose — your sealed request is decrypted only inside this service, next to the model.")
@@ -139,43 +164,21 @@ data class MeasuredConfig(val lines: List<Line>) {
                 else -> Line("ohttp", Line.State.ATTENTION, "OHTTP flag not found",
                     "this block terminates TLS but sets no `OHTTP_ENABLED` — the E2EE claim rests on the key-binding check above, not this compose.")
             }
-            return MeasuredConfig(listOf(line))
+            return listOf(line)
         }
 
         // MARK: Group-level invariant — allowed_envs (outer measured compose)
 
         /**
          * Env names the operator can set without a new measurement, parsed from the
-         * outer app_compose's `allowed_envs` (JSON array or YAML list form). null
-         * when no `allowed_envs` section is present — no claim then.
+         * outer app_compose's `allowed_envs`. null when it has none — no claim then.
          */
         fun allowedEnvs(outerManifest: String): List<String>? {
-            val key = outerManifest.indexOf("allowed_envs"); if (key < 0) return null
-            val after = outerManifest.substring(key + "allowed_envs".length)
-            // JSON form: "allowed_envs": ["A", "B", …] — only when the bracket
-            // directly follows the key (just quote/colon/whitespace between).
-            val open = after.indexOf('[')
-            if (open >= 0 && after.substring(0, open).all { it in "\": \n\t" }) {
-                val close = after.indexOf(']', open)
-                if (close >= 0) {
-                    return after.substring(open + 1, close).split(',')
-                        .map { it.trim { c -> c in " \"'\n\t" } }.filter { it.isNotEmpty() }
-                }
-            }
-            // YAML list form:
-            //   allowed_envs:
-            //     - NAME
-            val names = ArrayList<String>()
-            var seenList = false
-            for (rawLine in after.split("\n").drop(1)) {
-                val line = rawLine.trim { it == ' ' || it == '\t' }
-                when {
-                    line.startsWith("- ") -> { seenList = true; names.add(line.substring(2).trim { it in " \"'" }) }
-                    line.isEmpty() || line.startsWith("#") -> continue
-                    else -> break   // next key ends the list
-                }
-            }
-            return if (seenList) names else null
+            if (ComposeFile.refusal(outerManifest) != null) return null
+            // A manifest is JSON and is read as dstack reads it. Never take its list from the text: another key can hold the first
+            // "allowed_envs", and a name can be written with an escape (the iPhone's security review, 2026-12-23).
+            val manifest = StrictJson.parse(outerManifest) as? JsonObject ?: return null
+            return (manifest["allowed_envs"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: return null }
         }
 
         /** The allowed envs that look like logging/debug switches — the invariant is that this comes back empty. */
@@ -197,7 +200,8 @@ data class MeasuredConfig(val lines: List<Line>) {
             val envs = allowedEnvs(outerManifest) ?: return null
             val suspects = loggingSuspects(envs)
             if (suspects.isEmpty()) {
-                return "none of the ${envs.size} operator-settable env vars (`allowed_envs`, outer measured compose) is a logging or debug switch — every log knob in the launch config is a literal the operator can't reach without a new measurement or a signed action-log trace."
+                return "none of the ${envs.size} operator-settable env vars (`allowed_envs`, outer measured compose) is a logging or debug switch — every log knob in the launch config is a literal the operator can't reach without a new measurement or a signed action-log trace." +
+                    if (StartScript.runsIn(outerManifest)) " ${StartScriptCopy.NOT_COVERED}" else ""
             }
             return "operator-settable env vars include ${suspects.joinToString(", ") { "`$it`" }} — a logging/debug-shaped switch reachable without a measurement change."
         }
@@ -211,44 +215,6 @@ data class MeasuredConfig(val lines: List<Line>) {
          * derives a *disclosed limit*, not a finding — confinement of the
          * plaintext-handling containers rests on their audited code behavior.
          */
-        fun lacksEgressConfinement(composeYaml: String): Boolean =
-            composeYaml.split("\n").none { it.trim { c -> c == ' ' || c == '\t' }.startsWith("internal: true") }
-
-        // MARK: Token helpers (launch-command parsing, list or inline form)
-
-        /** Flattens a service block into whitespace tokens with YAML list markers and quotes stripped — the same normalization ModelArtifact uses, local so the two parsers stay independently testable. */
-        private fun flagTokens(block: String): List<String> {
-            val tokens = ArrayList<String>()
-            for (rawLine in block.split('\n', '\r')) {
-                var line = rawLine.trim { it == ' ' || it == '\t' }
-                if (line.startsWith("- ")) line = line.substring(2) else if (line == "-") continue
-                for (part in line.split(' ')) {
-                    val t = part.trim { it == '"' || it == '\'' || it == ',' || it == '[' || it == ']' }
-                    if (t.isNotEmpty()) tokens.add(t)
-                }
-            }
-            return tokens
-        }
-
-        /** The value following [flag], supporting `--flag value` and `--flag=value`. */
-        private fun value(flag: String, tokens: List<String>): String? {
-            for ((i, t) in tokens.withIndex()) {
-                if (t == flag && i + 1 < tokens.size) return tokens[i + 1]
-                if (t.startsWith("$flag=")) return t.substring(flag.length + 1)
-            }
-            return null
-        }
-
-        /** The literal value of `NAME=` in the block's environment entries (or the `NAME: value` mapping form). */
-        private fun envValue(name: String, block: String): String? {
-            for (rawLine in block.split("\n")) {
-                var line = rawLine.trim { it == ' ' || it == '\t' }
-                if (line.startsWith("- ")) line = line.substring(2)
-                line = line.trim { it == '"' || it == '\'' }
-                if (line.startsWith("$name=")) return line.substring(name.length + 1).trim { it in " \"'" }
-                if (line.startsWith("$name:")) return line.substring(name.length + 1).trim { it in " \"'" }
-            }
-            return null
-        }
+        fun lacksEgressConfinement(composeYaml: String): Boolean = ComposeFile.of(composeYaml)?.internalNetworks.isNullOrEmpty()
     }
 }

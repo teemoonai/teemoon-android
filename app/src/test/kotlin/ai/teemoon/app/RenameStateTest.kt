@@ -1,4 +1,4 @@
-// Android leads (the maintainer's pick via pm, 2026-11-30): the rename sheet's state holder. Save writes the trimmed name; a cleared field writes no
+// Android leads (the maintainer's pick via 2026-11-30): the rename sheet's state holder. Save writes the trimmed name; a cleared field writes no
 // title and keeps the source manual, so the chat is never auto-titled (CHAT_TITLES.md "Storage").
 package ai.teemoon.app
 
@@ -25,7 +25,7 @@ class RenameStateTest {
         }
     }
 
-    /** The final words (the maintainer via pm, 2026-11-30): changing one needs his go. */
+    /** The final words (the maintainer, 2026-11-30): changing one needs his go. */
     @Test fun theWordsAreTheApprovedOnes() {
         assertEquals("generate chat titles", TitleCopy.SETTING)
         assertEquals("after the first reply, the app asks your chosen model for a short title.", TitleCopy.FOOTER)
@@ -40,7 +40,7 @@ class RenameStateTest {
         settings.generatedTitlesEnabled = false; assertEquals(false, settings.generatedTitlesEnabled)
     }
 
-    /** pm 2026-11-30: the field opens on the shown name, all selected, so typing replaces it and a small edit is no retype. */
+    /** 2026-11-30: the field opens on the shown name, all selected, so typing replaces it and a small edit is no retype. */
     @Test fun theFieldOpensOnTheShownNameAllSelected() {
         val s = RenameState("lisbon weekend")
         assertEquals(androidx.compose.ui.text.TextRange(0, 14), s.input.selection)

@@ -1,8 +1,8 @@
-// Backlog #62 (the maintainer, Pixel a7b5f04c1, 2026-12-13): "if i choose fireworks, click title, click on choose e2ee models, then
+//  (the maintainer, Pixel a7b5f04c1, 2026-12-13): "if i choose fireworks, click title, click on choose e2ee models, then
 // the browse models has cancel button instead of X". That path is the trust sheet's encrypted picker (MainActivity's
 // Route.Browse(encryptedOnly)): the browser as the ROOT of its own sheet, onBack null. It led with the text pill
 // "cancel"; every other sheet root here closes with the shared X (DesignKit's CircleButton(Icons.Filled.Close, "close"):
-// the trust sheet it came from, where, settings, chats, sources). The pushed browser (#17) keeps its back "‹".
+// the trust sheet it came from, where, settings, chats, sources). The pushed browser keeps its back "‹".
 package ai.teemoon.app
 
 import ai.teemoon.providers.KnownModel

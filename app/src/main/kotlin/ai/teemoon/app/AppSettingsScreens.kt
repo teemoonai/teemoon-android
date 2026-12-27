@@ -1,14 +1,16 @@
-// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.2.1), ChatsSettingsView.swift (iOS v1.2.1), AppearanceSettingsView.swift (iOS v1.2.1),
-//        ChatsSettingsView.swift (iOS v1.2.1; the 'generate chat titles' row and footer; the maintainer via pm, 2026-11-30)
-//        SearchSettingsView.swift (iOS v1.2.1; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
-//        CreditsView.swift (iOS v1.2.1; the list names Android's dependencies) — REBUILD in Compose
-//        teemoon/Chat/ChatViewModel.swift, the Settings close path (iOS fix/121-search-off-stays-off, being written; no sha yet):
+// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.3.0), ChatsSettingsView.swift (iOS v1.3.0), AppearanceSettingsView.swift (iOS v1.3.0),
+//        ChatsSettingsView.swift (iOS v1.3.0; the 'generate chat titles' row and footer; the maintainer, 2026-11-30)
+//        SearchSettingsView.swift (iOS v1.3.0; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
+//        CreditsView.swift (iOS v1.3.0; the list names Android's dependencies) — REBUILD in Compose
+//        teemoon/Chat/ChatViewModel.swift, the Settings close path (no sha: iOS fix/121-search-off-stays-off has not landed):
 //        SearchKeyVisit — only a Brave key added or changed during the Settings visit is saved, checked and re-asked for
 package ai.teemoon.app
 
+import ai.teemoon.providers.KeyEntry
 import androidx.compose.ui.text.font.FontWeight
 
 import ai.teemoon.inference.BraveWebSearchTool
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -81,22 +85,31 @@ val CREDITS: List<Dependency> = listOf(
     Dependency("Jetpack Compose · Room", "Apache-2.0", "the ui and the chat store", "https://developer.android.com/jetpack"),
     Dependency("kotlinx.serialization · coroutines", "Apache-2.0", "json and concurrency", "https://github.com/Kotlin/kotlinx.serialization"),
     Dependency("Bouncy Castle", "MIT", "the crypto behind e2ee and attestation", "https://www.bouncycastle.org"),
+    Dependency("snakeyaml-engine", "Apache-2.0", "reads the enclaves' compose files", "https://github.com/teemoonai/teemoon-android/blob/main/THIRD_PARTY_NOTICES.md"),   // DRAFT words (2026-12-24)
+    Dependency("Nimbus JOSE+JWT", "Apache-2.0", "checks nvidia's signed answers", "https://github.com/teemoonai/teemoon-android/blob/main/THIRD_PARTY_NOTICES.md"),   // DRAFT words (2026-12-24)
     Dependency("secp256k1-kmp", "Apache-2.0", "signature checks on attested replies", "https://github.com/ACINQ/secp256k1-kmp"),
-    Dependency("dcap-qvl-android", "MIT", "intel tdx quote verification", "https://github.com/Phala-Network/dcap-qvl"),
+    Dependency("near.ai inference-sdk", "MIT", "near.ai's own intel tdx and amd sev-snp verifiers", "https://github.com/nearai/inference-sdk"),
+    Dependency("dcap-qvl", "MIT", "intel tdx quote verification, inside near.ai's verifier", "https://github.com/Phala-Network/dcap-qvl"),
+    Dependency("Jetpack JavaScriptEngine", "Apache-2.0", "runs near.ai's verifiers in the phone's web engine", "https://developer.android.com/jetpack/androidx/releases/javascriptengine"),
 )
 
 // MARK: - Screens
 
 // The settings screens are insetGrouped lists (iOS Form): a back pill, section footnotes, raised groups.
-@Composable private fun Header(title: String, onBack: () -> Unit) = NavBar(title, leading = { BackButton(onBack) })
+// #35 V2: a page the two-column settings list opens directly draws no "‹" (LocalSettingsColumnRoot): the list is its way back
+@Composable private fun Header(title: String, onBack: () -> Unit) = NavBar(title, leading = { if (!LocalSettingsColumnRoot.current) BackButton(onBack) })
 @Composable private fun Section(title: String, first: Boolean = false) = SectionLabel(title, first = first)
 @Composable private fun Footer(text: String) = GroupFooter(text)
 /** One nav row as its own group; rows that belong together use [Group]. */
 @Composable private fun NavRow(label: String, trailing: String? = null, onClick: () -> Unit) = InsetGroup { NavItem(label, trailing, divider = false, onClick = onClick) }
-@Composable private fun NavItem(label: String, trailing: String? = null, divider: Boolean = true, glyph: ImageVector? = null, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) =
+@Composable private fun NavItem(label: String, trailing: String? = null, divider: Boolean = true, glyph: ImageVector? = null, leading: (@Composable () -> Unit)? = null, selected: Boolean = false, onClick: () -> Unit) {
+    // #35 V2: the two-column list marks the open page's row with the sidebar's selection look (SidebarSelection)
+    val look = if (selected) SidebarSelection.of(TeemoonColors.palette) else null
     // two lines, not one: at font 2.0 "places & keys" beside its "2 setups" truncated to "places & k…" (the theme sweep, 2026-11-30)
-    InsetRow(label, onClick = onClick, chevron = true, divider = divider, titleMaxLines = 2, leading = leading ?: glyph?.let { { Icon(it, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) } },
-        trailing = { trailing?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) } })
+    InsetRow(label, modifier = if (look != null) Modifier.background(look.fill).semantics { this.selected = true } else Modifier, onClick = onClick, chevron = look == null, divider = divider, titleMaxLines = 2,
+        titleColor = look?.title ?: TeemoonColors.label, leading = leading ?: glyph?.let { { Icon(it, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) } },
+        trailing = { trailing?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = look?.meta ?: TeemoonColors.secondaryLabel) } })
+}
 @Composable private fun Group(content: @Composable () -> Unit) = InsetGroup(content = content)
 @Composable private fun ToggleRow(label: String, on: Boolean, onSet: (Boolean) -> Unit, enabled: Boolean = true) = InsetGroup { ToggleInsetRow(label, on, onSet, enabled = enabled, divider = false) }
 @Composable private fun Page(header: (@Composable () -> Unit)? = null, topInset: Dp = 35.dp, content: @Composable ColumnScope.() -> Unit) = GroupedPage(header = header, topInset = topInset, content = content)
@@ -106,20 +119,33 @@ val CREDITS: List<Dependency> = listOf(
 object SettingsCopy {
     /** The maintainer 2026-11-13 (card settings-chip-footer): the model chip sits in the message box since the one-panel composer. */
     const val PLACES_FOOTER = "manage hosts and keys here. to switch model mid-chat, tap the model chip in the message box."
-    /** The places & keys page's own footer, the same phrase (the same card, pm 2026-11-13). */
-    const val PLACES_PAGE_FOOTER = "to switch model mid-chat, tap the model chip in the message box — not here."
 }
 
 /** SettingsView: you / places & keys / app. Its xmark is chrome, so it is ink (chromeTint). */
 @Composable
 fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloperMode: (Boolean) -> Unit, onOpenAppearance: () -> Unit, onOpenChats: () -> Unit, onOpenSearch: () -> Unit, onOpenPlaces: () -> Unit, onOpenCredits: () -> Unit, onBack: () -> Unit,
     /** The build's version line (VersionLine.current, from MainActivity); null draws none, so a snapshot never shows a commit's sha. */
-    versionLine: String? = null, onCopyVersion: (String) -> Unit = {}, haptics: Boolean = true) = Page(header = { NavBar("settings", leading = { CircleButton(Icons.Filled.Close, A11yLabels.CLOSE_SETTINGS, onBack) }) }, topInset = LABEL_FIRST_INSET) {
+    versionLine: String? = null, onCopyVersion: (String) -> Unit = {}, haptics: Boolean = true,
+    /** A dev build's own pages (DevPages.all: label and open), under developer mode; a store build has none. */
+    devPages: List<Pair<String, () -> Unit>> = emptyList(),
+    /** #35 V2: the two-column list's open category (DuoLayout.settingsCategory); null on a phone, where the list is a page. */
+    selected: String? = null) {
+    // teemoon play (#65): its section's page opens in place of the root, back returns to it. Every other build's PlayBuild
+    // draws no section, so this stays false there and the root is what it was.
+    var playPage by rememberSaveable { mutableStateOf(false) }
+    if (playPage) { PlayBuild.SettingsPage(onBack = { playPage = false }); return }
+    SettingsRoot(managedCount, developerMode, onSetDeveloperMode, onOpenAppearance, onOpenChats, onOpenSearch, onOpenPlaces, onOpenCredits, onBack,
+        versionLine, onCopyVersion, haptics, devPages, selected, onOpenPlay = { playPage = true })
+}
+
+@Composable
+private fun SettingsRoot(managedCount: Int, developerMode: Boolean, onSetDeveloperMode: (Boolean) -> Unit, onOpenAppearance: () -> Unit, onOpenChats: () -> Unit, onOpenSearch: () -> Unit, onOpenPlaces: () -> Unit, onOpenCredits: () -> Unit, onBack: () -> Unit,
+    versionLine: String?, onCopyVersion: (String) -> Unit, haptics: Boolean, devPages: List<Pair<String, () -> Unit>>, selected: String?, onOpenPlay: () -> Unit) = Page(header = { NavBar("settings", leading = { CircleButton(Icons.Filled.Close, A11yLabels.CLOSE_SETTINGS, onBack) }) }, topInset = LABEL_FIRST_INSET) {
     // SettingsView is a sheet: xmark, then the groups with their glyphs.
     Section("you", first = true)
-    InsetGroup(dividerInset = 52.dp) { NavItem("appearance", leading = { PaletteGlyph() }, onClick = onOpenAppearance); NavItem("chats", leading = { BubbleGlyph() }, onClick = onOpenChats); NavItem("search", glyph = Icons.Filled.Search, divider = false, onClick = onOpenSearch) }
+    InsetGroup(dividerInset = 52.dp) { NavItem("appearance", leading = { PaletteGlyph() }, selected = selected == "appearance", onClick = onOpenAppearance); NavItem("chats", leading = { BubbleGlyph() }, selected = selected == "chats", onClick = onOpenChats); NavItem("search", glyph = Icons.Filled.Search, divider = false, selected = selected == "search", onClick = onOpenSearch) }
     Section("places & keys")
-    InsetGroup(dividerInset = 52.dp) { NavItem("places & keys", trailing = placesSummary(managedCount), leading = { KeyGlyph() }, divider = false, onClick = onOpenPlaces) }
+    InsetGroup(dividerInset = 52.dp) { NavItem("places & keys", trailing = placesSummary(managedCount), leading = { KeyGlyph() }, divider = false, selected = selected == "places & keys", onClick = onOpenPlaces) }
     Footer(SettingsCopy.PLACES_FOOTER)
     Section("app")
     InsetGroup(dividerInset = 52.dp) {
@@ -127,8 +153,11 @@ fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloper
         ToggleInsetRow("developer mode", developerMode, onSetDeveloperMode, checkedTrack = TeemoonColors.verified,
             leading = { Icon(Icons.Filled.Build, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
     }
+    if (developerMode && devPages.isNotEmpty()) { Gap(); Group { devPages.forEachIndexed { i, (label, open) -> NavItem(label, divider = i < devPages.lastIndex, onClick = open) } } }
     Gap()
-    Group { NavItem("credits", divider = false, onClick = onOpenCredits) }
+    Group { NavItem("credits", divider = false, selected = selected == "credits", onClick = onOpenCredits) }
+    // iOS draws the play section last, under the version line; here the version line is the page's foot, so it stays last
+    PlayBuild.SettingsSection(onOpen = onOpenPlay)
     versionLine?.let { VersionFooter(it, onCopyVersion, haptics) }
 }
 
@@ -164,8 +193,9 @@ fun AppearanceSettingsScreen(settings: AppSettings, onBack: () -> Unit,
     // route's own back (MainActivity) took appearance away with them, straight to settings (the H1 journey, 2026-10-04).
     BackHandler(enabled = page != null) { page = null }
     when (page) {
-        "mode" -> OptionPage(AppearanceCopy.MODE, AppAppearanceMode.entries, settings.appAppearanceMode, { it.label }, onPick = { settings.appAppearanceMode = it; tick++ }, onBack = { page = null })
-        "size" -> OptionPage("size", AppFontSize.entries, settings.appFontSize, { it.name.lowercase() }, onPick = { settings.appFontSize = it; tick++ }, onBack = { page = null })
+        // the mode and size pages are pushes inside appearance: they keep their "‹" in the two-column settings too
+        "mode" -> androidx.compose.runtime.CompositionLocalProvider(LocalSettingsColumnRoot provides false) { OptionPage(AppearanceCopy.MODE, AppAppearanceMode.entries, settings.appAppearanceMode, { it.label }, onPick = { settings.appAppearanceMode = it; tick++ }, onBack = { page = null }) }
+        "size" -> androidx.compose.runtime.CompositionLocalProvider(LocalSettingsColumnRoot provides false) { OptionPage("size", AppFontSize.entries, settings.appFontSize, { it.name.lowercase() }, onPick = { settings.appFontSize = it; tick++ }, onBack = { page = null }) }
         else -> Page(header = { Header("appearance", onBack) }) {
             // the theme grid (ThemeGrid.kt): every theme as its own chat in the current mode; a tap applies it. The tints
             // retired with the theme cards: a saved one reads as its nearest theme (AppSettings.appTheme).
@@ -239,11 +269,11 @@ fun ChatsSettingsScreen(
     Gap()
     ToggleRow("haptics", haptics, onSet = { haptics = it; settings.shouldPlayHaptics = it })
     Gap()
-    // iOS ChatsSettingsView (iOS v1.2.1): its own section under haptics, with the footer. Final wording (the maintainer via pm, 2026-11-30): TitleCopy.
+    // iOS ChatsSettingsView (iOS v1.3.0): its own section under haptics, with the footer. Final wording (the maintainer, 2026-11-30): TitleCopy.
     Box(Modifier.testTag("chats.generatedTitles")) { ToggleRow(TitleCopy.SETTING, titles, onSet = { titles = it; settings.generatedTitlesEnabled = it }) }
     Footer(TitleCopy.FOOTER)
     Gap()
-    // iOS ChatsSettingsView (iOS v1.2.1): a row that pushes the import page, where the steps, the file and its progress are.
+    // iOS ChatsSettingsView (iOS v1.3.0): a row that pushes the import page, where the steps, the file and its progress are.
     Group { InsetRow(ImportCopy.PAGE_TITLE, onClick = onImport, chevron = true, modifier = Modifier.testTag("chats.import")) }
     // the footer alone: "how to export" and its sheet went with import-page-strings v5 (pm default, the maintainer approved
     // 2026-11-01) — the import page itself names the export path
@@ -321,11 +351,12 @@ fun SearchSettingsScreen(
     }
     // SearchSettingsView's Form renders its headers prominent — 17pt semibold, secondary — unlike the settings lists' footnote headers
     SectionLabel(if (showsGetKeyPath) "already have a key?" else "brave api key", style = MaterialTheme.typography.titleMedium)
+    val whole = guardRevealedKey(showKey && key.isNotEmpty(), onMask = { showKey = false })
     Group {
         // SearchSetupSections: the toggle carries the magnifier; the key row ends in square.on.square and eye; the key
         // is committed when the field is left (`onSubmit` / focus loss) — there is no save row.
         if (key.isNotEmpty() && storedKey != null) ToggleInsetRow("enabled", groundingEnabled, onSetEnabled, leading = { Icon(Icons.Filled.Search, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
-        InsetField(key, { if (it != key) keyCheck.edited(); key = it }, "api key", secret = !showKey, sensitive = true, singleLine = !showKey, onFocusLost = { visit.commit(key) }, trailing = {
+        InsetField(key, { if (it != key) keyCheck.edited(); key = it }, "api key", secret = !whole, sensitive = true, singleLine = !whole, onFocusLost = { key = visit.commit(key) }, trailing = {
             if (key.isNotEmpty()) Box(Modifier.clickable { onCopySensitive(key) }.semantics { contentDescription = A11yLabels.COPY_KEY }) { CopyGlyph() }
             Box(Modifier.clickable { showKey = !showKey }.semantics { contentDescription = if (showKey) A11yLabels.HIDE_KEY else A11yLabels.SHOW_KEY }) { EyeGlyph(open = !showKey) }
         })
@@ -355,13 +386,20 @@ internal class SearchKeyCheck(
     /** The key field changed: whatever was being checked no longer answers for it. */
     fun edited() { run++; checking = false; result = null }
 
+    /**
+     * A CANCELLED CHECK IS NEVER A PASS (1.2.1 delta audit): the check runs in the page's scope and leaving the page
+     * cancels it. A verify that does not stop at the cancellation (a blocking fetch that came back 200 as the page went)
+     * still returned VALID, and onValid turned search on and armed the re-ask for a check the user had walked away from.
+     * The coroutine is checked after the answer, before anything counts it; a cancelled run shows nothing and arms nothing.
+     */
     suspend fun commit(key: String) {
         val mine = ++run
         result = null
         if (key.isEmpty()) { checking = false; return }
         checking = true
-        val r = verify(key)
+        val r = try { verify(key) } catch (e: kotlinx.coroutines.CancellationException) { if (mine == run) checking = false; throw e }
         if (mine != run) return
+        if (!kotlin.coroutines.coroutineContext.isActive) { checking = false; return }
         result = r; checking = false
         if (r.kind == BraveWebSearchTool.KeyCheck.VALID) onValid(key)
     }
@@ -393,10 +431,21 @@ internal class SearchKeyVisit(
     var problem by mutableStateOf<String?>(null); private set
     private var held = storedKey.orEmpty().trim()
 
-    fun commit(key: String) {
-        if (key.trim() == held) return   // unchanged this visit: no save, no Brave request, search and the offer as they were
+    /** Returns what the field shows then: the one key taken out of the text, or the saved one. */
+    fun commit(text: String): String {
+        problem = null
+        if (text.trim() == held) return text   // unchanged this visit: no save, no Brave request, search and the offer as they were
+        val key = when (val read = KeyEntry.read(text, KeyEntry.Place.webSearch)) {
+            is KeyEntry.Read.Key -> read.key
+            is KeyEntry.Read.Refused -> { problem = read.line; return held }   // not saved, not sent: the field shows the saved key again
+            KeyEntry.Read.Empty -> ""
+        }
+        if (key == held) return key
         problem = save(key)
-        if (problem == null) { held = key.trim(); launch { check.commit(key) } }
+        // Brave is sent the key as it is stored, and nothing at all for a blank field (1.2.1 delta audit): the
+        // untrimmed text went to Brave once, and a field cleared to spaces sent the spaces
+        if (problem == null) { held = key; if (key.isNotEmpty()) launch { check.commit(key) } }
+        return key
     }
 }
 

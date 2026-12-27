@@ -1,4 +1,4 @@
-// pm 2026-12-09, match iOS: the eight Material AlertDialogs become AlertFor (ProductAlert on iOS), a mechanical container
+// 2026-12-09, match iOS: the eight Material AlertDialogs become AlertFor (ProductAlert on iOS), a mechanical container
 // swap. Each keeps its title, message, labels, red delete (or none), and what an outside tap or back does. Material put the
 // confirm trailing and the dismiss leading, and stacked the confirm on top; AlertFor stacks the actions in that stacked
 // order, as every AlertFor in the app does (the action above "cancel" / "keep"). Robolectric: the motion package's own JVM.

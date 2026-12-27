@@ -2,7 +2,7 @@
 // device back online, and the first send asked the GENERIC "end-to-end encryption unavailable" with "send without encryption",
 // not "near.ai rejected this key". The offline save's refresh failed (no key answer), nothing refetched when the network came
 // back, and the composer read that stale failure: the 60 s retry lives in prepareTurn, which a CONFIRM never reaches.
-// Only "retry verification" refetched and met the 401. A key near.ai rejects must reach the fix-key ask on the FIRST send,
+// Only "retry check" refetched and met the 401. A key near.ai rejects must reach the fix-key ask on the FIRST send,
 // whatever order the fetch and the send land in.
 package ai.teemoon.app
 
@@ -62,7 +62,7 @@ class StaleFailedFetchAtSendTest {
         val s = session(this, net) { throw AttestationKeyRejected(401) }
         s.refreshAttestation(); advanceUntilIdle()   // AppState.setCredential, offline
         // precondition: the stale failure is the generic ask, the one the AVD showed
-        assertEquals("end-to-end encryption unavailable", s.ask().alertTitle)
+        assertEquals("couldn't lock this message", s.ask().alertTitle)
         net.online = true                            // back online: nothing refetches by itself
         // the first send, as the composer runs it: the refetch before the ask, then the gate it reads
         s.refetchFailedBeforeAsk(waitingUpToMs = 10_000); advanceUntilIdle()
@@ -70,7 +70,7 @@ class StaleFailedFetchAtSendTest {
     }
 
     /**
-     * The same sequence through prepareTurn (iOS SendRefetchAfterUnreachableTests.theFirstSendOnlineGetsTheFixKeyAsk (iOS v1.2.1)): the
+     * The same sequence through prepareTurn (iOS SendRefetchAfterUnreachableTests.theFirstSendOnlineGetsTheFixKeyAsk (iOS v1.3.0)): the
      * failed fetch is seconds old, so the 60 s interval kept the send from asking near.ai again; and the key wait ran its full 15 s.
      */
     @Test fun prepareTurnAsksNearAIAgainAfterAnUnreachableFetch() = runTest {
@@ -93,7 +93,7 @@ class StaleFailedFetchAtSendTest {
         val s = session(this, net) { rejected }
         s.refreshAttestation(); advanceUntilIdle()
         assertTrue("precondition: the offline refresh failed", s.attestationFetchFailed)
-        assertEquals("end-to-end encryption unavailable", s.ask().alertTitle)
+        assertEquals("couldn't lock this message", s.ask().alertTitle)
         net.online = true
         s.refetchFailedBeforeAsk(waitingUpToMs = 10_000); advanceUntilIdle()
         assertTheKeysAsk(s, "record keyRejected")

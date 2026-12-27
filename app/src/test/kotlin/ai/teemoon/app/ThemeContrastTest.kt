@@ -51,7 +51,7 @@ class ThemeContrastTest {
         out += Pair("raisedEdge on ground", c.raisedEdge, c.ground, 3.0)
         // the composer's placeholder: a hint at 3:1 (not text's 4.5) over the fill the composer actually draws
         // (ComposerSurface: a poster block holds the light set on its white field in both modes), the inks it actually
-        // draws there. The composer is opaque: the theme's pattern never draws under it (pm 2026-11-30)
+        // draws there. The composer is opaque: the theme's pattern never draws under it (2026-11-30)
         val composer = ComposerSurface.fill(t, dark)
         out += Pair("placeholder on the composer", ComposerSurface.colors(t, dark).placeholder, composer, 3.0)
         // the theme's background drawn over the ground, under the chat's text (ThemeDecor.drawPattern: the coconut can's palm
@@ -72,7 +72,7 @@ class ThemeContrastTest {
                 "ok" to c.ok, "warning" to c.warning, "danger" to c.danger) + titles
             for ((n, fg) in text) out += Pair("$n over the pattern", fg, over, 4.5)
             out += Pair("ink3 over the pattern", c.ink3, over, 3.0)
-            // every view is themed (pm 2026-11-30): a dark sheet (the chats list, settings, where) draws its tiled pattern over
+            // every view is themed (2026-11-30): a dark sheet (the chats list, settings, where) draws its tiled pattern over
             // the sheet's own ground, under its section labels and footers
             if (dark && tiled) {
                 val sheetOver = layer.compositeOver(c.sheetGround)
@@ -117,7 +117,7 @@ class ThemeContrastTest {
 
     /**
      * A sheet's close and back controls, non-text (WCAG 1.4.11, 3:1), every theme × mode, from the values the controls paint
-     * ([SheetControlSurface]; iOS: pond dark at AX3 read 1.65:1 beside the close glyph, pm 2026-12-02): the glyph on its disc,
+     * ([SheetControlSurface]; iOS: pond dark at AX3 read 1.65:1 beside the close glyph, 2026-12-02): the glyph on its disc,
      * and the disc on the sheet's ground — or, a near-ground disc (every theme's, by design), the glyph on the ground. The circle and
      * the pill alike (a flat shape draws the circle's glyph bare). The control is 44dp with a 22dp glyph at every font scale,
      * so 1.0 and 2.0 are one set of tokens here; the sweep reads both on the pixels.
@@ -212,7 +212,7 @@ class ThemeContrastTest {
     }
 
     /**
-     * The composer's inks against the fill ACTUALLY drawn under them (pm 2026-12-01: the coconut can's dark composer is the
+     * The composer's inks against the fill ACTUALLY drawn under them (2026-12-01: the coconut can's dark composer is the
      * can's white block, and a check measured the dark set's ink2 there at 2.07:1). For every theme and mode, from the engine
      * ([ComposerSurface], which the poster block's theme reads too): the placeholder a hint (3.0-3.3, dimmer than ink2), ink2
      * as text (4.5), and the chips' text, ink and ink2, on the chips' fill (4.5). The fill a poster block draws is its light

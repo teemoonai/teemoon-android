@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
-//        (iOS v1.2.1; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.2.1; the context menus, the
-//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.1) — the interaction contract of the chat
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
+//        (iOS v1.3.0; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.3.0; the context menus, the
+//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.0) — the interaction contract of the chat
 //        screen, one test per control: what a tap opens, and what it must NOT open.
 package ai.teemoon.app
 
@@ -14,12 +14,14 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -75,6 +77,8 @@ class ChatControlsContractTest {
         tapTag("chat.composer"); compose.onAllNodesWithTag("chat.composer")[0].performTextInput(text); Thread.sleep(300); tapTag("chat.send")
         compose.waitUntil(30_000) { exists("Paragraph 2:") && !tagExists("chat.stop") }; Thread.sleep(1_500)
     }
+    /** The [index]th row of the transcript, brought on screen: only rows on screen exist, and what fits beside the newest turn depends on the phone. */
+    private fun showRow(index: Int) { compose.onAllNodesWithTag("chat.transcript")[0].performScrollToIndex(index); compose.waitForIdle(); Thread.sleep(500) }
 
     /** ToolbarItem(.topBarLeading) list.bullet → the chats list. */
     @Test fun theChatsButtonOpensTheChatsList() { launch(); tap("chats"); compose.waitUntil(5_000) { exists("search") && exists("close") }; assertTrue("the where sheet opened", !exists("ready now")) }
@@ -99,10 +103,10 @@ class ChatControlsContractTest {
     }
 
     /** WebSearchChip with no Brave key → the web search settings page (ChatView: `if settings.braveSearchKey.isEmpty { showSettingsSearch = true }`). */
-    @Test fun theWebChipWithoutAKeyOpensWebSearchSettings() { launch(braveKey = false); tapTag("chat.webSearchChip"); compose.waitUntil(5_000) { exists("web search") }; assertTrue("it stayed on the chat instead", exists("web search")) }
+    @Test fun theWebChipWithoutAKeyOpensWebSearchSettings() { launch(braveKey = false); tapTag("chat.webSearchChip"); compose.waitUntil(5_000) { exists("already have a key?") }; assertTrue("it stayed on the chat instead", exists("already have a key?")) }
 
     /** WebSearchChip with a key → toggles grounding in place; nothing opens. */
-    @Test fun theWebChipWithAKeyTogglesInPlace() { launch(braveKey = true); tapTag("chat.webSearchChip"); Thread.sleep(800); assertTrue("something opened over the chat", tagExists("chat.send") && !exists("web search") && !exists("ready now")) }
+    @Test fun theWebChipWithAKeyTogglesInPlace() { launch(braveKey = true); tapTag("chat.webSearchChip"); Thread.sleep(800); assertTrue("something opened over the chat", tagExists("chat.send") && !exists("already have a key?") && !exists("brave api key") && !exists("ready now")) }
 
     /** The user bubble's context menu: copy. */
     /**
@@ -113,23 +117,24 @@ class ChatControlsContractTest {
     @Test fun theNewestReplyOffersThinkHarderAndAnEarlierOneDoesNot() {
         // On a server whose effort field takes effect (iOS): the fake, stored as an Ollama box.
         launch(ollama = true); sendAndWait("first question"); sendAndWait("second question")
-        val replies = compose.onAllNodes(hasText("first question") or hasText("second question")).fetchSemanticsNodes().size
-        assertTrue(replies >= 2)
+        // rows: question, reply, question, reply. Each is scrolled to: on a shorter screen the first turn was above the list and not composed
         val answers = compose.onAllNodes(reply)
-        val n = answers.fetchSemanticsNodes().size
-        assertTrue("both replies carry the menu's actions", n >= 2)
+        showRow(1)
+        assertTrue("the first reply carries the menu's actions", answers.fetchSemanticsNodes().isNotEmpty())
         answers[0].performTouchInput { down(center); advanceEventTime(1_000); up() }
         compose.waitUntil(5_000) { exists(ReplyMenu.COPY) }
         assertTrue("an earlier reply: no think harder", !exists(ReplyMenu.THINK_HARDER)); assertTrue("select text is gone", !exists("select text"))
         // the menu's own "copy" closes it (copying the earlier reply): a system back must not run on a phone (StayInApp)
         compose.onNodeWithText(ReplyMenu.COPY).performClick(); compose.waitUntil(5_000) { !exists(ReplyMenu.COPY) }
-        answers[n - 1].performTouchInput { down(center); advanceEventTime(1_000); up() }
+        showRow(3)
+        answers[answers.fetchSemanticsNodes().size - 1].performTouchInput { down(center); advanceEventTime(1_000); up() }
         compose.waitUntil(5_000) { exists(ReplyMenu.THINK_HARDER) }
         compose.onNodeWithText(ReplyMenu.THINK_HARDER).performClick()
-        compose.waitUntil(30_000) { !tagExists("chat.stop") && exists("second question") }
-        // Counted as replies, not question texts: the header's title carries the question too, and whether the first
-        // bubble is composed depends on the scroll (Think Harder no longer empties the list under it, iOS).
-        assertEquals("the reply was replaced, not added to", n, answers.fetchSemanticsNodes().size)
+        compose.waitUntil(30_000) { server!!.turnBodies.size == 3 && !tagExists("chat.stop") }; Thread.sleep(1_500)
+        // Read from the store: which replies are composed depends on the screen and the scroll
+        val stored = kotlinx.coroutines.runBlocking { ai.teemoon.chat.ChatDatabase.get(ctx).chatDao().let { dao ->
+            dao.observeThreads().first().flatMap { dao.messages(it.id) } } }
+        assertEquals("the reply was replaced, not added to", 2, stored.count { it.role == "assistant" })
     }
 
     /** A custom endpoint takes no effort field, so Think Harder would only ask again: not offered (iOS). */
@@ -153,7 +158,7 @@ class ChatControlsContractTest {
     }
 
     /**
-     * 1.0.6 (iOS 57/58, the maintainer via pm 2026-10-21): the thinking block is not selectable — a double tap on the open
+     * 1.0.6 (iOS 57/58, the maintainer via 2026-10-21): the thinking block is not selectable — a double tap on the open
      * reasoning raises no selection toolbar — while the same double tap on the answer does (the control that proves the
      * toolbar would be seen). The toolbar is a platform window, so it is looked for through accessibility.
      */
@@ -191,9 +196,12 @@ class ChatControlsContractTest {
         card.assertIsDisplayed()
         val prompt = compose.onAllNodes(hasText("hello there", substring = true))[0]
         // Text node to header node, so the bubble's and the card's own insets are inside the number: measured 54dp
-        // with the placeholder row gone, 90dp with it left behind (Pixel 10 Pro, 2026-09-17).
+        // with the placeholder row gone, 90dp with it left behind (Pixel 10 Pro, 2026-09-17). 12dp more since the retry ring hangs wholly
+        // under the bubble (UserBubble's RETRY_DROP, the maintainer's call 2026-12-19): 66 in dark, 74 in light, whose turns stand 8dp wider.
+        // Since the one failure block (2026-12-23) the card carries the retry and the ring is not drawn beside it: 46 in dark on the AVD
+        // (2026-12-24), 54 in light; a blank reply row left behind would add 36 more.
         val gapDp = (card.getBoundsInRoot().top - prompt.getBoundsInRoot().bottom).value
-        assertTrue("the error card sits ${gapDp}dp under the prompt; 54 with no blank row between them", gapDp in 40.0..64.0)
+        assertTrue("the error card sits ${gapDp}dp under the prompt; 46 (light: 54) with no blank row between them, 82 with one", gapDp in 38.0..64.0)
     }
 
     /**

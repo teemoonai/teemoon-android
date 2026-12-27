@@ -1,5 +1,5 @@
-// ports: teemoonTests/VerificationRunTests.swift (iOS v1.2.1; RecipeClassification, TagPinnedExtraction, RecipeRowPartition)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.2.1; EgressRollupTests)
+// ports: teemoonTests/VerificationRunTests.swift (iOS v1.3.0; RecipeClassification, TagPinnedExtraction, RecipeRowPartition)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; EgressRollupTests)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -70,10 +70,15 @@ networks:
         assertEquals(listOf("nvcr.io/nvidia/k8s/dcgm-exporter:4.5.2-4.8.1-distroless"), ProvenanceParsing.tagPinnedImageRefs(yaml))
     }
 
-    /** Flood guards: digest-pinned refs belong to imageRefs, :local builds to the local-engine row. */
+    /**
+     * Flood guards: digest-pinned refs belong to imageRefs, the model server built here (`:local`) to the local-engine row, and so does
+     * a service that runs that same build. Any other image tagged `local` is a row: nothing built it here (the security review of 2026-12-23).
+     */
     @Test fun digestPinnedAndLocalBuildsAreExcluded() {
-        val yaml = "services:\n  proxy:\n    image: nearaidev/vllm-proxy-rs@sha256:${"a".repeat(64)}\n  engine:\n    image: glm51-sgl-awq-tp4-patched:local\n  nginx:\n    image: nginx:1.25"
+        val engine = "  engine:\n    image: glm51-sgl-awq-tp4-patched:local\n    build:\n      dockerfile_inline: |\n        FROM lmsysorg/sglang@sha256:${"b".repeat(64)}\n    command: python3 -m sglang.launch_server --model-path a/b\n"
+        val yaml = "services:\n  proxy:\n    image: nearaidev/vllm-proxy-rs@sha256:${"a".repeat(64)}\n$engine  check:\n    image: glm51-sgl-awq-tp4-patched:local\n    pull_policy: never\n  nginx:\n    image: nginx:1.25"
         assertEquals(listOf("nginx:1.25"), ProvenanceParsing.tagPinnedImageRefs(yaml))
+        assertEquals(listOf("registry.example/tool:local", "nginx:1.25"), ProvenanceParsing.tagPinnedImageRefs(yaml.replace("  check:\n    image: glm51-sgl-awq-tp4-patched:local\n    pull_policy: never", "  check:\n    image: registry.example/tool:local")))
     }
 
     @Test fun replicasDedupeByFullRef() {

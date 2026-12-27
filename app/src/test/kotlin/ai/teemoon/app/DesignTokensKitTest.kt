@@ -5,7 +5,7 @@
 // reply treatments and hero art were Android's coconut can's (and its siblings'), deleted 2026-12-09 (the maintainer: "Delete them"):
 // Android's themes are held at the kit's plain value on each of those axes, and the kit's own entries for them are
 // [deletedWithTheHiddenThemes]. The kit wins: a difference here is a parity question for the maintainer, never a reason to edit the
-// kit. The mapping follows iOS's own cross-check, tools/conformance/design_tokens_vs_android.py (iOS v1.2.1), and the kit's
+// kit. The mapping follows iOS's own cross-check, tools/conformance/design_tokens_vs_android.py (iOS v1.3.0), and the kit's
 // `roles.<role>.android` names. What Android draws that kit 0.2.0 does not carry yet is listed in [androidAhead] (Android
 // leads visible changes; each waits for iOS), never deleted to match.
 package ai.teemoon.app
@@ -64,7 +64,7 @@ class DesignTokensKitTest {
         "surface" to { it.card }, "hairline" to { it.separator }, "hairlineStrong" to { it.separator },
         "panelEdge" to { it.separator }, "chipSelectedFill" to { it.raised },
         // the stop button while a reply streams: DesignKit's dark disc is the theme's own fill, its square the ink
-        // (kit 0.1.2: dark stopFill aliases `fill`, iOS, after pm's 2026-11-30 parity check)
+        // (kit 0.1.2: dark stopFill aliases `fill`, iOS, after the review's 2026-11-30 parity check)
         "stopFill" to { it.fill }, "stopGlyph" to { it.ink },
     )
 
@@ -154,14 +154,14 @@ class DesignTokensKitTest {
 
     @Test fun theVendoredBytesAreIOSsKit() {
         val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        assertEquals("tokens.json sha256 (iOS / release/1.1.2 99a4ed54, kit 0.2.8)", "8cb8eb0213ffb990e3bed556240dffd3ee741573de5ff167731de6f7c84a990b", sha)
+        assertEquals("tokens.json sha256 (iOS / release/1.1.2 99a4ed54, kit 0.2.8)", "38792eb52274839935930e0d1e6cadf398360a662603a5de691e576d1062fbf7", sha)
         assertEquals("designtokens", kit.str("fixtureClass"))
-        assertEquals("0.2.8", kit.str("kitVersion"))   // 0.2.8: the six later standers' character.ink is their outline rows (held by motion/CharacterSeatKitTest); 0.2.7: every character's mascotSlots.empty = its peek (one size everywhere, pm 2026-12-05); 0.2.6: nap cat, pond and slow sloth's light titles darker (3B5C0E, 046132, 01604E); 0.2.5's contrast.capsuleInk is held by CapsuleInkKitTest
+        assertEquals("0.2.8", kit.str("kitVersion"))   // 0.2.8: the six later standers' character.ink is their outline rows (held by motion/CharacterSeatKitTest); 0.2.7: every character's mascotSlots.empty = its peek (one size everywhere, 2026-12-05); 0.2.6: nap cat, pond and slow sloth's light titles darker (3B5C0E, 046132, 01604E); 0.2.5's contrast.capsuleInk is held by CapsuleInkKitTest
     }
 
     /**
      * Kit 0.2.0 carries all 15 of Android's themes of the time (the round-2 cute themes, proposed from Android, joined at 0.2.0),
-     * in order. Seven were kept for later from 2026-12-02 (private notes), and cloud sheep from 2026-12-03; all
+     * in order. Seven were kept for later from 2026-12-02 (the planning notes:504), and cloud sheep from 2026-12-03; all
      * eight were deleted 2026-12-09 (the maintainer: "Delete them"): Android defines the other seven, in the kit's order, and each kit
      * theme it does not define has a migration row.
      */
@@ -305,7 +305,7 @@ class DesignTokensKitTest {
      * Theme rows where Android is ahead of the kit (Android leads visible changes), each named: [everyAxisIsAndroids] skips
      * exactly these rows and fails once the kit agrees, so the entry is removed when the kit catches up. The kit's character
      * fields (ink, hides, glow, rules.characterSeat) are held per character by motion/CharacterSeatKitTest. Empty again since
-     * kit 0.2.7 (iOS): its mascotSlots.empty is each character's peek, the one size Android draws (pm 2026-12-05,
+     * kit 0.2.7 (iOS): its mascotSlots.empty is each character's peek, the one size Android draws (2026-12-05,
      * after the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing").
      */
     private val pendingThemeRows = emptyMap<String, String>()
@@ -390,7 +390,7 @@ class DesignTokensKitTest {
                 // Kit 0.2.7: one size, the empty slot = the peek. So the sizes Android draws are held, whichever field carries them.
                 val objectSize = ThemeCharacter(0, JumpReaction.LEAP).size.value.toDouble()
                 check("$id.character.size", kc.num("size"), objectSize)
-                // what Android draws: one size, in a chat and on the empty chat alike (pm 2026-12-05)
+                // what Android draws: one size, in a chat and on the empty chat alike (2026-12-05)
                 val drawn = c.drawn.value.toDouble() to c.drawn.value.toDouble()
                 val slotted = drawn.takeIf { c.mascot != null || it != objectSize to objectSize }
                 // kit 0.2.1: the seat on the composer's top edge, "peek" (an animal behind it) or "stand" (an object whole)

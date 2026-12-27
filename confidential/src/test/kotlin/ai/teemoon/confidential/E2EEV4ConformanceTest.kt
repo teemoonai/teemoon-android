@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EEV4ConformanceTests.swift (iOS v1.2.1; teemoon-ios release/1.1.2, merge 2a5bc4f7; red commit 52260799)
+// ports: teemoonTests/E2EEV4ConformanceTests.swift (iOS v1.3.0; teemoon-ios release/1.1.2, merge 2a5bc4f7; red commit 52260799)
 //
 // conformance/e2ee-v4.sdk.json: near.ai's v4 vectors, byte-identical to inference-proxy tests/fixtures/e2ee-v4.json
 // (provenance in e2ee-v4.sdk.source.json, inference-proxy 71ab6d13). Both suites' request AADs, request frames, response keys,
@@ -6,7 +6,8 @@
 // The ECDSA request is opened with the vector's shared secret: the app has no secp256k1 and seals only Ed25519.
 //
 // Android differs from the Swift suite in spelling only: the classpath resource instead of the source tree (so the fixture-pin
-// test always runs), and `E2EEError.LowOrderPublicKey` where Swift's non-contributory ECDH throws CryptoKit's own error.
+// test always runs), and `ReferenceE2EEError.LowOrderPublicKey` where Swift's non-contributory ECDH throws CryptoKit's own error.
+// Run against teemoon's own reading of the format (testFixtures, ReferenceE2EE.kt) until the kit retires it (docs/SDK_ADOPTION.md, Q5); what ships is near.ai's SDK, held to the kit in E2EESealTest.
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.Json
@@ -162,7 +163,7 @@ class E2EEV4ConformanceTest {
     @Test fun ourSealOpensModelSide() {
         for (key in listOf("request", "stream_request")) {
             val s = suiteJson("ed25519")
-            val peer = E2EEPeer(s["client_private_key_hex"].hex(), s["model_public_key_hex"].hex())
+            val peer = ReferencePeer(s["client_private_key_hex"].hex(), s["model_public_key_hex"].hex())
             assertEquals(s["client_public_key_header_hex"].str(), peer.clientPubKeyHex)
             val req = s[key].obj()
             val inner = req["inner_json"].obj()
@@ -195,7 +196,7 @@ class E2EEV4ConformanceTest {
 
     @Test fun aFreshSealDrawsAFreshNonceEachTime() {
         val s = suiteJson("ed25519")
-        val peer = E2EEPeer(s["model_public_key_hex"].hex())
+        val peer = ReferencePeer(s["model_public_key_hex"].hex())
         val inner = Json.parseToJsonElement("""{"model":"m","messages":[{"role":"user","content":"x"}]}""").jsonObject
         val a = E2EEV4.sealChat(inner, peer)
         val b = E2EEV4.sealChat(inner, peer)
@@ -206,22 +207,22 @@ class E2EEV4ConformanceTest {
     }
 
     @Test fun aNonContributoryModelKeyNeverSeals() {
-        val peer = E2EEPeer.bypassingConversion(fixture["non_contributory_x25519_pub_hex"].hex(), "0".repeat(64))
+        val peer = ReferencePeer.bypassingConversion(fixture["non_contributory_x25519_pub_hex"].hex(), "0".repeat(64))
         try {
             E2EEV4.sealChat(Json.parseToJsonElement("""{"model":"m","messages":[]}""").jsonObject, peer)
             fail("sealed to a non-contributory key")
-        } catch (_: E2EEError) {
+        } catch (_: ReferenceE2EEError) {
         }
     }
 
     @Test fun aBodyWithoutAModelOrWithANonBoolStreamIsNotSealed() {
-        val peer = E2EEPeer(suiteJson("ed25519")["model_public_key_hex"].hex())
+        val peer = ReferencePeer(suiteJson("ed25519")["model_public_key_hex"].hex())
         for (body in listOf("""{"messages":[]}""", """{"model":"m","stream":"yes"}""", """{"model":"m","stream":1}""")) {
             try {
                 E2EEV4.sealChat(Json.parseToJsonElement(body).jsonObject, peer)
                 fail("sealed $body")
-            } catch (e: E2EEError) {
-                assertEquals(E2EEError.EncryptionFailed, e)
+            } catch (e: ReferenceE2EEError) {
+                assertEquals(ReferenceE2EEError.EncryptionFailed, e)
             }
         }
     }

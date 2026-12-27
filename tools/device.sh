@@ -37,7 +37,7 @@ if [ $mode = suite ]; then
   for a in "$@"; do case "$a" in --record) record=1 ;; --release) release=1 ;; *) classes+=("$a") ;; esac; done
   variant=debug; task=connectedDebugAndroidTest; flavorArgs=""
   if [ $release -eq 1 ]; then variant=benchmark; task=connectedBenchmarkAndroidTest; flavorArgs="-Pteemoon.testRelease=true"; fi
-  [ ${#classes[@]} -eq 0 ] && classes=(UserJourneysTest GroundedTurnTest ScreenInvariantsTest MainThreadNetworkTest FollowContractTest WhereSheetContractTest PlacesKeysContractTest TurnServiceRaceTest TurnChannelsTest ForegroundTimeLimitTest KeyCacheCleanupTest ClipboardClearTest SeedGateTest CleartextGateDeviceTest DownloadServiceTest)
+  [ ${#classes[@]} -eq 0 ] && classes=(UserJourneysTest GroundedTurnTest ScreenInvariantsTest MainThreadNetworkTest FollowContractTest WhereSheetContractTest PlacesKeysContractTest TurnServiceRaceTest TurnChannelsTest ForegroundTimeLimitTest KeyCacheCleanupTest ClipboardClearTest SeedGateTest CleartextGateDeviceTest DownloadServiceTest LeaveFormMidSlideTest)
   out=build/device-suite; mkdir -p "$out"; summary="$out/summary.txt"; : > "$summary"; failed=0
   results=app/build/outputs/androidTest-results/connected/$variant
 else
@@ -54,6 +54,8 @@ fi
 # dead run is restored first. app/build.gradle.kts's testOptions.animationsDisabled makes AGP start each instrumentation
 # with --no-window-animation, which zeroes the scales for the run and relies on the run ending cleanly to put them back
 # (the maintainer's Pixel read 0/0/0 on 2026-12-08 after a USB drop mid-tour). The end check fails the run, loudly, when they differ.
+# Every adb call here and in phone_settings.sh names the device when a serial is set, and Gradle gets the same one.
+if [ -n "${ANDROID_SERIAL:-}" ]; then export ANDROID_SERIAL; adb() { command adb -s "$ANDROID_SERIAL" "$@"; }; fi
 source tools/phone_settings.sh
 ps_begin || exit $?
 cleanup() {

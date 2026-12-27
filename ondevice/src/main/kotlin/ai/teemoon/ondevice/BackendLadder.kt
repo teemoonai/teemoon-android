@@ -173,8 +173,8 @@ object BackendLadder {
     }
 
     /**
-     * Pixel silicon, by the SoC name the device reports ("Tensor G5"). `Build.SOC_MODEL` arrives only on API 31+ and
-     * some devices leave it empty, so the Pixel board names are a second source rather than the primary one.
+     * Pixel silicon, by the SoC name the device reports ("Tensor G5"). Some devices leave `Build.SOC_MODEL`
+     * empty, so the Pixel board names are a second source rather than the primary one.
      */
     fun isGoogleTensor(socModel: String, hardware: String): Boolean {
         val soc = socModel.lowercase()

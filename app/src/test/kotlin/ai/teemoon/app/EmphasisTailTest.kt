@@ -1,4 +1,4 @@
-// Unclosed emphasis in the streaming tail (the maintainer 2026-10-25, via pm: "Both"): `*Have a good` painted its literal
+// Unclosed emphasis in the streaming tail (the maintainer 2026-10-25, via review: "Both"): `*Have a good` painted its literal
 // asterisk until the closing one arrived (the 02 stream clip). Held back like a link: the marker goes, the words show
 // plain, and they turn italic or bold when the closer arrives.
 package ai.teemoon.app

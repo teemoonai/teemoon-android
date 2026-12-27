@@ -1,4 +1,4 @@
-// Backlog #16 (marketing's 1040px capture, 2026-12): the photo in a chat bubble was streaky — moiré — since 1.1.x. iOS makes
+//  (marketing's 1040px capture, 2026-12): the photo in a chat bubble was streaky — moiré — since 1.1.x. iOS makes
 // its thumbnail with ImageIO's downsampler (CGImageSourceCreateThumbnailAtIndex with a max pixel size), which filters;
 // Android made it with one bilinear Bitmap.createScaledBitmap from the stored image, a 2-tap filter at a ~8× reduction,
 // which samples rather than averages and folds fine detail into stripes. The stripe test (planned 12-10, "plan b + a

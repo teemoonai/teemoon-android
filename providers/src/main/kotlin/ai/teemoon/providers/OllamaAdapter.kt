@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/OllamaAdapter.swift (iOS v1.2.1; pullModel + OllamaPullProgress added 2026-09-02; deleteModel ported with the add/edit form)
+// ports: teemoon/Providers/Adapters/OllamaAdapter.swift (iOS v1.3.0; pullModel + OllamaPullProgress added 2026-09-02; deleteModel ported with the add/edit form)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +67,7 @@ object OllamaAdapter {
             val body = runCatching {
                 callClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@withContext false
-                    resp.body.string()
+                    BoundedAnswer.bytes(resp, BoundedAnswer.LIST_CAP).decodeToString()
                 }
             }.getOrNull() ?: return@withContext false
             runCatching { json.decodeFromString<OllamaVersionResponse>(body) }.getOrNull() != null
@@ -94,7 +94,7 @@ object OllamaAdapter {
         val callClient = client.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
         val (status, body) = try {
             callClient.newCall(req).execute().use { resp ->
-                resp.code to resp.body.bytes()
+                resp.code to BoundedAnswer.bytes(resp, BoundedAnswer.LIST_CAP)
             }
         } catch (_: ConnectException) {
             return@withContext EndpointModelCatalog.ProbeResult.Failed(
@@ -137,19 +137,21 @@ object OllamaAdapter {
         if (tags.models.isEmpty()) {
             return EndpointModelCatalog.ProbeResult.Connected(emptyList())
         }
-        val models = tags.models.map { m ->
-            val meta = if (root != null && client != null) showMeta(m.name, root, client) else OllamaModelMeta(null, "")
+        // each model is asked about on its own: past the deadline the rest are listed without what that would have said
+        val until = System.nanoTime() + BoundedAnswer.DEADLINE_MS * 1_000_000
+        val models = tags.models.take(ModelCatalog.MAX_LISTED).filter { ModelCatalog.isPlainId(it.name) }.map { m ->
+            val meta = if (root != null && client != null && System.nanoTime() < until) showMeta(m.name, root, client) else OllamaModelMeta(null, "")
             KnownModel(
                 id = m.name,
                 displayName = m.name,
-                vendor = m.details.family.orEmpty(),
+                vendor = ModelCatalog.plainLabel(m.details.family).orEmpty(),
                 price = "",
                 contextWindow = meta.contextWindow,
                 capabilities = meta.caps?.toCapabilitySet(),
                 huggingFaceURL = huggingFaceURL(m.name),
                 modelPageURL = libraryURL(m.name),
                 quantization = meta.quantization,
-                parameterSize = m.details.parameter_size,
+                parameterSize = ModelCatalog.plainLabel(m.details.parameter_size),
             )
         }
         return EndpointModelCatalog.ProbeResult.Connected(models)
@@ -175,7 +177,7 @@ object OllamaAdapter {
         val bytes = runCatching {
             callClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return OllamaModelMeta(null, "")
-                resp.body.bytes()
+                BoundedAnswer.bytes(resp, BoundedAnswer.KEY_CHECK_CAP)
             }
         }.getOrNull() ?: return OllamaModelMeta(null, "")
         val obj = runCatching {
@@ -185,8 +187,7 @@ object OllamaAdapter {
             el.jsonPrimitive.contentOrNull
         } ?: emptyList()
         val caps = ModelCapabilities.fromOllama(capList)
-        val quant = ((obj["details"] as? JsonObject)?.get("quantization_level") as? JsonPrimitive)
-            ?.contentOrNull
+        val quant = ModelCatalog.plainLabel(((obj["details"] as? JsonObject)?.get("quantization_level") as? JsonPrimitive)?.contentOrNull)
         var ctxLen: Long? = null
         val mi = obj["model_info"] as? JsonObject
         if (mi != null) {
@@ -241,7 +242,7 @@ object OllamaAdapter {
             val body = runCatching {
                 callClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@withContext emptySet()
-                    resp.body.string()
+                    BoundedAnswer.bytes(resp, BoundedAnswer.LIST_CAP).decodeToString()
                 }
             }.getOrNull() ?: return@withContext emptySet()
             val obj = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()

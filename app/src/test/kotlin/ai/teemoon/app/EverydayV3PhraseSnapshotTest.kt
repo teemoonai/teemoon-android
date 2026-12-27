@@ -1,4 +1,4 @@
-// iOS (wording go: the maintainer 2026-12-06 in pm, private notes): the everyday rung of "who can read
+// iOS (wording go: the maintainer 2026-12-06 in review, private notes): the everyday rung of "who can read
 // this?" after a v3 sealed send, its sealed step naming near.ai's encryption (v3). Dark and light; the production
 // snapshot from TrustUi112Fixtures with ConfidentialSession.lastSealedE2EEVersion = "3".
 package ai.teemoon.app

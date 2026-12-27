@@ -1,5 +1,5 @@
-// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.1; A8 body says retry verification)
-// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.1; the ask selection and its copy; the wire half is confidential's EnclaveListReverifyTest)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.3.0; A8 body says retry check)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.3.0; the ask selection and its copy; the wire half is confidential's EnclaveListReverifyTest)
 //
 // Audit 1.1.1 A8 (card trust-copy-sweep-111 v4): when near.ai's list of enclaves failed and nothing is in flight, the send
 // asks to re-verify the list — not "still checking … wait", which waited on nothing.
@@ -62,10 +62,10 @@ class EnclaveListAskTest {
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
         assertFalse("near.ai's list not loading is not tamper", s.degradeIsHardFailure)
         val ask = ask(s)
-        assertEquals("couldn't load near.ai's list of enclaves", ask.title)
+        assertEquals("couldn't load near.ai's enclave list", ask.title)
         assertEquals(E2EESendChoice.LIST_FAILED_MESSAGE, ask.message)
         assertEquals(listOf(E2EESendChoice.RetryVerification, E2EESendChoice.DontSend), ask.choices)
-        assertEquals(listOf("retry verification", "don't send"), ask.choices.map { it.label })
+        assertEquals(listOf("retry check", "don't send"), ask.choices.map { it.label })
     }
 
     /**
@@ -100,7 +100,7 @@ class EnclaveListAskTest {
     /** A hard verdict is never softened into a list ask; a failed list outranks a settle-timeout ask (nothing may send, 1.1.2). */
     @Test fun theNewAskNeverOutranksAHardBreakButOutranksAPendingAsk() {
         val soft = E2EEAsk.make(hardFailure = true, pendingAsk = null, softButSealed = false, cause = "x", enclaveListFailed = true)
-        assertEquals("verification failed — sending blocked", soft.title)
+        assertEquals("check failed, sending blocked", soft.title)
         val pendingAsk = E2EEAsk.make(hardFailure = false, pendingAsk = ConfidentialSession.PendingKind.HARDWARE, softButSealed = true, cause = null, enclaveListFailed = true)
         assertEquals(E2EESendChoice.LIST_FAILED_TITLE, pendingAsk.title)
         assertEquals(listOf(E2EESendChoice.RetryVerification, E2EESendChoice.DontSend), pendingAsk.choices)

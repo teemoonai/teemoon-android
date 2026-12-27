@@ -1,5 +1,5 @@
 // android leads (1.1.2 trust UI, the maintainer's picks 1B / 2A / 3A / 4A / D1 / Q1, 2026-11-26; the incident's one-time sheet and lock,
-// "B + lock tweak" 2026-11-27, private notes): the built surfaces, dark and light, and the incident
+// "B + lock tweak" 2026-11-27, the planning notes): the built surfaces, dark and light, and the incident
 // sheet and the filter chips at the largest text size too. iOS ports these screens from this commit's goldens.
 // Every string is the production one; fixture data (the threads, the readers' audit classes) is the test's.
 package ai.teemoon.app
@@ -209,7 +209,7 @@ abstract class TrustUi112Looks(private val light: Boolean, private val lightScal
     @Test fun chatsList_chips() { val e = f.exposure(); shoot { ThreadsScreen(f.threads, onOpen = {}, onNew = {}, onClose = {}, previews = f.previews, nowMs = { f.now }, exposure = e) } }
     @Test fun chatsList_filtered() { val e = f.exposure(); shoot { ThreadsScreen(f.threads, onOpen = {}, onNew = {}, onClose = {}, previews = f.previews, nowMs = { f.now }, exposure = e, initialFiltering = true) } }
     /**
-     * iOS / the maintainer's rule (pm 2026-12-06): filtered with nothing marked, the empty state and "what happened" are the
+     * iOS / the maintainer's rule (2026-12-06): filtered with nothing marked, the empty state and "what happened" are the
      * result, drawn at body size (iOS's chatsList_emptyResult). With some chats (chatsList_filtered) the qualifier ends with the link.
      */
     @Test fun chatsList_emptyResult() { val e = f.exposureNone(); shoot { ThreadsScreen(f.threads, onOpen = {}, onNew = {}, onClose = {}, previews = f.previews, nowMs = { f.now }, exposure = e, initialFiltering = true) } }

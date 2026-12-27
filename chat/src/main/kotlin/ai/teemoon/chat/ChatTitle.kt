@@ -1,7 +1,7 @@
-// ports: teemoon/Chat/ChatTitle.swift (iOS v1.2.1)
+// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.0)
 //
-// Generated chat titles (iOS design notes (not published), chat titles): the request's prompt, the reply's sanitiser, when a request is sent and what a
-// returned title may overwrite. Plain rules; the fixture is conformance/vendor/chattitles.json (kit chattitles 0.1.0,
+// Generated chat titles (docs/CHAT_TITLES.md): the request's prompt, the reply's sanitiser, when a request is sent and what a
+// returned title may overwrite. Plain rules; the fixture is conformance/vendor/chattitles.json (kit chattitles 0.2.1,
 // ChatTitleKitTest). Nothing here sends a request or touches the store: the trigger wiring and rename are later slices.
 package ai.teemoon.chat
 
@@ -65,7 +65,7 @@ private fun prefixClusters(s: String, n: Int): String = clusters(s).take(n).join
 
 object ChatTitlePrompt {
     const val system = "Write a title for this chat in at most 6 words. Use the language the user wrote in. Lowercase. No quotes, no emoji, no ending punctuation. Reply with the title only."
-    const val maxTokens = 24
+    const val maxTokens = 1024  // room for a model that thinks first (docs/CHAT_TITLES.md)
     const val cut = 1500
     const val separator = "\n\n---\n\n"
     const val imageOnly = "[image]"
@@ -162,7 +162,7 @@ object ChatTitleSanitiser {
 
 /**
  * Unicode's Emoji property above U+00FF, as inclusive ranges (generated once from JDK 25's `Character.isEmoji`, Unicode 16;
- * `ChatTitleEmojiTest` holds this table to it, scalar by scalar, so a table that drifts fails there).
+ * `ChatTitleEmojiTest` holds this table to Unicode 16's published data, scalar by scalar, so a table that drifts fails there).
  */
 internal object EmojiTable {
     private val ranges = intArrayOf(
@@ -236,7 +236,7 @@ object ChatTitleTrigger {
         /**
          * An earlier completed reply was due but its send was not clear (backlog #46): the first clear completed reply takes its
          * place. Without it a first reply sent on "send anyway" while a check ran passed the count with no title, and every later
-         * reply counts 2 — the chat never got one. Not in kit chattitles 0.1.0 (its cases all read false: second-reply stands).
+         * reply counts 2 — the chat never got one. In the kit since chattitles 0.2.0.
          */
         val owed: Boolean = false,
     )

@@ -1,5 +1,5 @@
 // The maintainer 2026-12-03, on the iPhone build: "Is there too much vertical padding at the end?" (iOS measured ~127 pt from the last
-// line to the composer against ~55 pt of visible character). pm's rule for both apps: at the end of a chat, the gap from the
+// line to the composer against ~55 pt of visible character). the review's rule for both apps: at the end of a chat, the gap from the
 // last line's bottom to the composer's top edge is the character's visible height above the composer + 12dp; with no visible
 // character, 16dp. Every shown theme, font 1.0 and 2.0, keyboard down and up (260 and 340dp), a long chat resting at its end.
 // Sizes come from positionInRoot and the laid-out size, never the clipped boundsInRoot. The table is printed.
@@ -10,7 +10,7 @@
 // the end can scroll into it. Its size alone does not tell the two states apart; where the list is does.) The one-exchange
 // chat (the smoke tour's "lisbon weekend plan") is the other state: the prompt pinned at the top, the list not scrolled, the
 // reply growing into reserved room under it (as on iOS and in the Claude iOS and ChatGPT apps). theOneExchangeChatGrowsIntoReservedRoom
-// measures it for pm and holds only that it IS that state; the end rule is not applied there (49a9d250's tour applied it,
+// measures it for review and holds only that it IS that state; the end rule is not applied there (49a9d250's tour applied it,
 // and failed every theme).
 package ai.teemoon.app.motion
 

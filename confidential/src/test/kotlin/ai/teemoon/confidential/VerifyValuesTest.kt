@@ -1,4 +1,4 @@
-// ports: iOS port pending (1.2.2) (backlog #10 part 2: the values docs/REVERIFY.md marks newlyRecorded are kept in memory
+// ports: teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; part 2: the values docs/REVERIFY.md marks newlyRecorded are kept in memory
 //        per context, and the last passing run's compare fields go to nearai-last-passing.json)
 //
 // None of it reaches a gate: VerifyValuesGateGuardTest. Android adds the connection tap's own tests (an OkHttp EventListener,
@@ -35,13 +35,12 @@ import java.time.Instant
 private fun statusRouter(r: LiveGlm53Reports, gatewayStatus: Int = 200): AttestationHttp = { url, _ ->
     val isModel = "signing_algo=ed25519" in url
     val isGateway = !isModel && url.startsWith(LiveGlm53Reports.GATEWAY)
-    val body = when { isModel -> r.model; isGateway -> r.gateway; else -> r.gpu }
-    (if (isGateway) gatewayStatus else 200) to body.toString().toByteArray()
+    (if (isGateway) gatewayStatus else 200) to when { isModel -> NearKit.list.body; isGateway -> NearKit.gateway.body; else -> r.gpu.toString().toByteArray() }
 }
 
 private suspend fun fetchWith(http: AttestationHttp): AttestationRecord =
     AttestationService.fetch(LiveGlm53Reports.GATEWAY, "", LiveGlm53Reports.MODEL, "p", LiveGlm53Reports.NODE, http = http,
-        directBase = { LiveGlm53Reports.NODE }, now = { Instant.ofEpochSecond(1_762_600_000) })
+        directBase = { LiveGlm53Reports.NODE }, now = { Instant.ofEpochSecond(1_762_600_000) }, reports = NearKit.reports())
 
 /** Fetch legs: server and status per leg (iOS FetchLegValuesTests). */
 class FetchLegValuesTest {
@@ -52,7 +51,7 @@ class FetchLegValuesTest {
         assertNotNull(values)
         assertTrue("$values", values!!.legs(VerifyLeg.Gateway).any { it.host == "cloud-api.near.ai" && it.status == TransportStatus.Http(200) })
         assertTrue("$values", values.legs(VerifyLeg.GpuNode).any { it.host == "glm-5-3-flash.completions.near.ai" && it.status == TransportStatus.Http(200) })
-        assertTrue(values.legs(VerifyLeg.Model).isNotEmpty())
+        assertTrue("$values", values.legs(VerifyLeg.EnclaveList).any { it.host == "cloud-api.near.ai" && it.status == TransportStatus.Http(200) })
         assertTrue("a planted client has no connection to read", values.legs.all { it.remoteAddress == null })
         if (record.modelCandidates == null) assertNotNull(values.listFailure) else assertNull(values.listFailure)
         assertEquals(log.snapshot, values)
@@ -89,19 +88,6 @@ class FetchLegValuesTest {
         assertEquals(plain.keyRejected, recorded.keyRejected)
     }
 
-    /** The wrapper answers both client capabilities exactly as the fetch would for the client it wraps. */
-    @Test fun theWrapperKeepsTheCapabilities() = runBlocking {
-        val plain: AttestationHttp = { _, _ -> 200 to ByteArray(10) }
-        withContext(FetchLegLog()) {
-            val wrapped = LegRecordingHttp.wrap(plain, VerifyLeg.EnclaveList)
-            assertTrue(wrapped is AttestationService.LimitedHttp && wrapped is AttestationService.CapturingHttp)
-            assertEquals(200, (wrapped as AttestationService.LimitedHttp).getLimited("https://cloud-api.near.ai/x", emptyMap(), 10).first)
-            assertTrue("a plain client's body past the cap is too large, as fetchCandidateList judges it",
-                runCatching { wrapped.getLimited("https://cloud-api.near.ai/x", emptyMap(), 9) }.exceptionOrNull() is HttpBodyTooLarge)
-            assertNull("a client with no connection captures nothing", (wrapped as AttestationService.CapturingHttp).getCapturingPeer("https://cloud-api.near.ai/x", emptyMap()).third)
-        }
-    }
-
     @Test fun theListFailureIsReadOffItsLastAnswer() {
         fun settled(status: TransportStatus?, noted: ListFailure? = null): ListFailure? {
             val log = FetchLegLog()
@@ -124,17 +110,16 @@ class FetchLegValuesTest {
         assertNull(loaded.snapshot.listFailure)
     }
 
-    /** The list's cap and its over-8 answer are noted where they are decided. */
-    @Test fun anOversizeListIsNotedAsOver4MB() = runBlocking {
-        val log = FetchLegLog()
-        val big: AttestationHttp = { _, _ -> 200 to ByteArray(AttestationService.MAX_LIST_BYTES + 1) }
-        assertNull(withContext(log) { AttestationService.candidateList("https://cloud-api.near.ai/v1", "m", "", LegRecordingHttp.wrap(big, VerifyLeg.EnclaveList)) })
-        log.settleListFailure(listLoaded = false)
-        assertEquals(ListFailure.OVER4MB, log.snapshot.listFailure)
-        val emptyLog = FetchLegLog()
-        val empty: AttestationHttp = { _, _ -> 200 to """{"model_attestations":[]}""".toByteArray() }
-        assertNull(withContext(emptyLog) { AttestationService.candidateList("https://cloud-api.near.ai/v1", "m", "", LegRecordingHttp.wrap(empty, VerifyLeg.EnclaveList)) })
-        assertEquals(ListFailure.EMPTY, emptyLog.snapshot.listFailure)
+    /** The list's cap and an empty answer are noted where they are decided. */
+    @Test fun anOversizeOrEmptyListIsNoted() = runBlocking {
+        suspend fun failure(body: ByteArray): ListFailure? {
+            val log = FetchLegLog()
+            withContext(log) { NearKit.reports().list(NearKit.GATEWAY, "m", "", RecordingTransport(SeamTransport { _, _ -> Triple(200, body, null) }, VerifyLeg.EnclaveList, log)) { null } }
+            log.settleListFailure(listLoaded = false); return log.snapshot.listFailure
+        }
+        assertEquals(ListFailure.OVER4MB, failure(ByteArray(AttestationService.MAX_LIST_BYTES + 1)))
+        assertEquals(ListFailure.EMPTY, failure("""{"model_attestations":[]}""".toByteArray()))
+        assertEquals(ListFailure.OVER8, failure(NearKit.listBody { l -> repeat(6) { l += l[0] } }))
     }
 
     @Test fun transportClassesNeverCarryABody() {
@@ -200,7 +185,7 @@ class LegConnectionTapTest {
     }
 }
 
-/** The session records each verifier's values beside its verdict (iOS port pending (1.2.2)). */
+/** The session records each verifier's values beside its verdict (iOS SessionVerifyValuesTests). */
 class SessionVerifyValuesTest {
     @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
 
@@ -333,7 +318,7 @@ class LastPassingStoreTest {
     private val now = 1_800_000_000.0
     private fun makeStore(at: Double = now): Pair<LastPassingStore, File> {
         val file = File.createTempFile("last-passing-", ".json").also { it.delete(); it.deleteOnExit() }
-        return LastPassingStore(LastPassingFile.OnDisk(file), nowEpochSeconds = { at }) to file
+        return LastPassingStore(LastPassingFile.OnDisk(file), nowEpochSeconds = { at }, recording = true) to file
     }
 
     private fun entry(at: Double): LastPassing {
@@ -416,7 +401,7 @@ class LastPassingStoreTest {
             override fun write(data: ByteArray) { writes++; inner.write(data) }
             override fun remove() = inner.remove()
         }
-        val store = LastPassingStore(counting)
+        val store = LastPassingStore(counting, recording = true)
         // near.ai's tier list seen, as iOS's seeTierListForTests: an unknown tier is a pending verdict
         NearAIModelCatalog.recordTiers(mapOf((AttestationRecord.preview.model ?: Provider.nearAI.model) to NearAIModelCatalog.Confidentiality.TEE_OWN))
         val s = SendGateRuleTest().baselineSessionWithStore(store)
@@ -457,6 +442,66 @@ class LastPassingStoreTest {
         waitForWrites { writes > 0 }
         assertEquals(0, writes)
         s.clearDerivedState(resetCounts = true)
+    }
+
+    /**
+     * Audit L4: the file names the near.ai host and model used and when, for 30 days, and nothing reads it yet. The app's
+     * store (no [LastPassingStore.recording]) writes nothing for an ok verdict: the write is held until the card that uses it.
+     */
+    @Test fun theAppsStoreWritesNothingUntilACardReadsIt() {
+        var writes = 0
+        val counting = object : LastPassingFile {
+            override fun read(): ByteArray? = null
+            override fun write(data: ByteArray) { writes++ }
+            override fun remove() {}
+        }
+        val store = LastPassingStore(counting)
+        NearAIModelCatalog.recordTiers(mapOf((AttestationRecord.preview.model ?: Provider.nearAI.model) to NearAIModelCatalog.Confidentiality.TEE_OWN))
+        val s = SendGateRuleTest().baselineSessionWithStore(store)
+        val provider = Provider.nearAI.copy(id = AttestationRecord.preview.providerID, model = AttestationRecord.preview.model ?: Provider.nearAI.model)
+        s.rememberIfPassing(isOk = true, provider)
+        store.record(entry(now), "cloud-api.near.ai", "m")
+        waitForWrites { writes > 0 }
+        assertEquals("a held store wrote", 0, writes)
+    }
+
+    /** Audit L4: delete all chats clears the file, and a write queued before the clear never lands after it. */
+    @Test fun aClearRemovesTheFileAndAWriteQueuedBeforeItNeverLands() {
+        val (store, file) = makeStore()
+        store.record(entry(now), "cloud-api.near.ai", "a")
+        val queued = store.ticket()                 // the session queues its write under this ticket...
+        store.clear()                               // ...delete all chats runs first
+        assertFalse("the clear left the file", file.exists())
+        store.record(entry(now), "cloud-api.near.ai", "b", queued)   // ...then the queued write runs
+        assertFalse("a write queued before the clear landed after it", file.exists())
+        assertTrue(store.entries().isEmpty())
+        store.record(entry(now), "cloud-api.near.ai", "c", store.ticket())
+        assertEquals("a write queued after the clear is written", listOf("cloud-api.near.ai|c"), store.entries().keys.sorted())
+        file.delete()
+    }
+
+    /** Audit L4: the same for a provider's removal — a write queued before the drop does not put the host back. */
+    @Test fun aWriteQueuedBeforeADropNeverLands() {
+        val (store, file) = makeStore()
+        store.record(entry(now), "cloud-api.near.ai", "a")
+        val queued = store.ticket()
+        store.drop("cloud-api.near.ai")
+        store.record(entry(now), "cloud-api.near.ai", "a", queued)
+        assertTrue(store.entries().isEmpty())
+        file.delete()
+    }
+
+    /** Audit L3: removing one of two setups on the same near.ai host keeps the other's last passing record. */
+    @Test fun removingOneOfTwoSetupsOnAHostKeepsTheOthersRecord() {
+        val (store, file) = makeStore()
+        store.record(entry(now), "cloud-api.near.ai", "kept-model")
+        val removed = "https://cloud-api.near.ai/v1"
+        val kept = listOf<String?>("https://Cloud-API.near.ai/v1", "https://other.example/v1")
+        LastPassingStore.hostReleased(removed, kept)?.let(store::drop)
+        assertEquals("the kept setup's record was dropped", listOf("cloud-api.near.ai|kept-model"), store.entries().keys.sorted())
+        assertEquals("the host's last setup releases it", "cloud-api.near.ai", LastPassingStore.hostReleased(removed, listOf("https://other.example/v1", null)))
+        assertNull("no base URL, nothing to drop", LastPassingStore.hostReleased(null, emptyList()))
+        file.delete()
     }
 
     private fun waitForWrites(done: () -> Boolean) { repeat(50) { if (done()) return; Thread.sleep(10) } }

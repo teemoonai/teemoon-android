@@ -1,0 +1,3 @@
+# Test JVMs only (root build.gradle.kts, NO LIVE HOST IN A JVM TEST): no negative DNS cache, so every lookup of a live
+# host reaches NoLiveNetGuard, even one a moment after another test's expected refusal of the same host.
+networkaddress.cache.negative.ttl=0

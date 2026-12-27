@@ -1,7 +1,7 @@
-// The sheet's corner is iOS's continuous corner, not a circular arc (the maintainer on the Pixel, build 73111382, via pm
+// The sheet's corner is iOS's continuous corner, not a circular arc (the maintainer on the Pixel, build 73111382, via review
 // 2026-12-09: "The Android sheets dont have as nice curves as ios sheets").
 //
-// THE iOS EDGE, read off two simulator stills by tools/ios_corner_profile.py (private notes: the where sheet
+// THE iOS EDGE, read off two simulator stills by tools/ios_corner_profile.py (the planning notes: the where sheet
 // at rest, iOS, and the model card at the large detent, iOS; both 2.736 px/pt). For each still: the
 // corner's 45-degree point gives its radius r (a circle and the 60% continuous curve of radius r both cross the diagonal
 // r(1 - 1/sqrt 2) in from each side): 35.76 pt at rest, 37.51 pt at the large detent. Then the edge's inset from the
@@ -23,7 +23,7 @@
 // DELIBERATE EXCEPTION (the maintainer 2026-12-09, typed in the perf session: "Lets just use Androids native primatives for the
 // corners that are causibf slowdown"): the SHEET itself now draws Android's circular round rect at the same radius, since
 // HWUI has no fast path for a path clip and the continuous corner cost ~4-5 ms a frame while a sheet scrolls
-// (private notes; docs/ANDROID_NATIVE.md). So the sheet's case below
+// (the planning notes; docs/ANDROID_NATIVE.md). So the sheet's case below
 // holds the circle (within 0.6 px of the ideal arc, the rasteriser's ~0.3 px with room) and records that it no longer
 // meets iOS's edge. The shape-alone cases still hold ContinuousCornerShape to iOS, for the surfaces that keep it.
 package ai.teemoon.app

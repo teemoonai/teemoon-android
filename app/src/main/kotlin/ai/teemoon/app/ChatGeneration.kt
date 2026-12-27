@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.2.1; the per-turn state; generate()'s prologue and epilogue),
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.2.1; iOS fix/121-offline-brave-card, unmerged),
-//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.2.1; the callback folds; the model factory is GenerationEngine's transport seam),
-//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.2.1),
-//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.2.1; LastRequestDebugInfo; ToolCallRecord is in :inference)
-//        teemoon/Inference/GenerationTransport.swift (iOS v1.2.1) — PromptBudget lives in :inference (GenerationReport.kt)
+// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.3.0; the per-turn state; generate()'s prologue and epilogue),
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.0; iOS fix/121-offline-brave-card, unmerged),
+//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.3.0; the callback folds; the model factory is GenerationEngine's transport seam),
+//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.3.0),
+//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.3.0; LastRequestDebugInfo; ToolCallRecord is in :inference)
+//        teemoon/Inference/GenerationTransport.swift (iOS v1.3.0) — PromptBudget lives in :inference (GenerationReport.kt)
 //
 // The generation STATE, pure. iOS keeps the stream loop in this class; here
 // the loop is GenerationEngine (so there is one loop to keep in step with the
@@ -11,7 +11,6 @@
 // the methods below. Nothing here touches the network or the UI.
 package ai.teemoon.app
 
-import ai.teemoon.inference.ProviderWait
 import ai.teemoon.confidential.ResponseVerification
 import ai.teemoon.inference.BraveWebSearchTool
 import ai.teemoon.inference.ConversationReuse
@@ -128,8 +127,6 @@ class ChatGeneration {
     /** The turn currently waiting on the model, or null. Monotonic: a late "awaiting" for an older turn cannot resurrect the spinner. */
     @Volatile var awaitingTurn: Int? = null
     val isAwaitingModel: Boolean get() = awaitingTurn != null
-    /** The request in flight with no response headers yet, or null. */
-    @Volatile var providerWait: ProviderWait? = null
     /**
      * Think Harder's old reply while the new one has no text (ReplySupersession). Set and cleared by ChatViewModel,
      * which also leaves it out of the request and notes the swap — the loop is GenerationEngine's, not this class's.
@@ -141,6 +138,11 @@ class ChatGeneration {
     var unconfiguredSearchThreadID: String? = null
     /** Offer cards outlive the turn that raised them: the answer stands; the card explains it. */
     val offerByMessageID = LinkedHashMap<String, String>()
+    /**
+     * The place each offer card was raised at (audit L2): its question, the thread, and the place, model and address the
+     * turn went to. The card's key re-asks THERE or nowhere, as the Settings route does (audit F1).
+     */
+    val offerPinByMessageID = LinkedHashMap<String, PendingSearchRetry>()
     val declinedOfferThreadIDs = HashSet<String>()
     /**
      * Whether the phone has a network (iOS fix/121-offline-brave-card 0df3d8d). The app reads NetworkPathObserver
@@ -178,14 +180,14 @@ class ChatGeneration {
     @Synchronized fun beginTurn(nowMs: Long): Boolean {
         if (running) return false
         running = true; cancelled = false; output = ""; turn += 1
-        groundingSources.clear(); searchQueries.clear(); isExecutingTools = false; awaitingTurn = null; providerWait = null
+        groundingSources.clear(); searchQueries.clear(); isExecutingTools = false; awaitingTurn = null
         unconfiguredSearchQuery = null; unconfiguredSearchThreadID = null
         lastError = null; lastErrorThreadID = null; lastRequestDebugInfo = null
         startTimeMs = nowMs; firstTokenTimeMs = null; gateAtMs = null; lastPhases = emptyList()
         return true
     }
 
-    @Synchronized fun endTurn() { running = false; awaitingTurn = null; providerWait = null }
+    @Synchronized fun endTurn() { running = false; awaitingTurn = null }
 
     /** True the first time a turn produces output — the "recently used" moment. */
     @Synchronized fun markFirstToken(nowMs: Long): Boolean {
@@ -196,11 +198,6 @@ class ChatGeneration {
     @Synchronized fun noteAwaiting(turn: Int, awaiting: Boolean) {
         if (awaiting) { if ((awaitingTurn ?: Int.MIN_VALUE) < turn) awaitingTurn = turn }
         else if (awaitingTurn == turn) awaitingTurn = null
-    }
-    /** ChatGeneration+Stream's onAwaitingResponse fold: a newer request's wait replaces an older one; only its own headers clear it. */
-    @Synchronized fun noteResponseWait(turn: Int, sentAtMs: Long?, providerName: String) {
-        if (sentAtMs != null) { if ((providerWait?.turn ?: Int.MIN_VALUE) < turn) providerWait = ProviderWait(turn, sentAtMs, providerName) }
-        else if (providerWait?.turn == turn) providerWait = null
     }
     @Synchronized fun noteSources(sources: List<GroundingSource>) { groundingSources.addAll(sources) }
     @Synchronized fun noteQueries(queries: List<String>) { searchQueries.addAll(queries); isExecutingTools = true }
@@ -216,7 +213,7 @@ class ChatGeneration {
 
     @Synchronized fun declineOffer(threadID: String, messageIDs: Collection<String>) {
         declinedOfferThreadIDs.add(threadID)
-        for (id in messageIDs) offerByMessageID.remove(id)
+        for (id in messageIDs) { offerByMessageID.remove(id); offerPinByMessageID.remove(id) }
         unconfiguredSearchQuery = null; unconfiguredSearchThreadID = null
     }
 
@@ -230,7 +227,14 @@ class ChatGeneration {
      * off sends nothing, and keyless sends [WebSearchOfferTool], the offer trigger with `query` only. Cloud is unchanged.
      */
     fun makeGroundingTools(provider: Provider, groundingAPIKey: String?, threadID: String, localContextTokens: Int? = null, today: String? = null,
-                           searchTurnedOff: Boolean = false): List<Tool> {
+                           searchTurnedOff: Boolean = false,
+                           /**
+                            * #65 4a rule 1 strict (the maintainer's call, 2026-12-18): a released held question runs with NO tools. It was
+                            * asked of the phone while it downloaded and goes by itself; a web search would carry it to Brave. So does
+                            * any phone turn whose history holds a phone-only question not yet answered (HeldSendMachine.phoneOnly).
+                            */
+                           heldRelease: Boolean = false): List<Tool> {
+        if (heldRelease) return emptyList()
         val offerDeclined = synchronized(this) { threadID in declinedOfferThreadIDs }
         val keyless = groundingAPIKey.isNullOrEmpty()
         if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities || !provider.modelSupportsTools
@@ -340,10 +344,17 @@ class ChatGeneration {
 
     companion object {
         /** The transcript as the wire sees it: system prompt (unless the provider forbids one), then the prior turns, capped from the END so the newest survive. */
+        /**
+         * The ONE rule for a history row that goes on the wire (security check of the armed-latch round, I4): what [buildWireMessages]
+         * keeps, and what ChatViewModel counts as sent ("carried") before the same cap — any role the wire drops is left
+         * out of both, so the count can never disagree with the bytes.
+         */
+        fun goesOnWire(role: String): Boolean = role == "user" || role == "assistant"
+
         fun buildWireMessages(messages: List<WireMessage>, systemPrompt: String, maxMessages: Int?, omitSystemPrompt: Boolean = false): List<WireMessage> {
             val wire = ArrayList<WireMessage>()
             if (!omitSystemPrompt) wire += WireMessage("system", systemPrompt)
-            val prior = messages.dropLast(1).filter { it.role != "system" }
+            val prior = messages.dropLast(1).filter { goesOnWire(it.role) }
             val priorToInclude = if (maxMessages != null) prior.takeLast(maxOf(0, maxMessages - 1)) else prior
             for (message in priorToInclude) when (message.role) {
                 "user", "assistant" -> wire += message   // images ride along (IMAGES.md §4); ImageHistory caps them

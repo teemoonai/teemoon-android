@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.2.1), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
-//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.2.1) — REBUILD in Compose.
+// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.0), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
+//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.3.0) — REBUILD in Compose.
 //        Not carried: the model-detail sheet. Keys, web search and developer mode live where iOS keeps them — the edit
 //        screen and settings — not on this sheet. A ready-now row's destructive action is a trailing swipe AND a long-press
 //        menu item, the same action from both, as `.swipeActions` + `.contextMenu` both call rowDestructiveActions.
@@ -147,6 +147,8 @@ fun WhereSheet(
     /** Developer mode's reasoning bar for the selected model (ReasoningUi.bar), pinned to the sheet's bottom; null: none. */
     reasoningBar: ReasoningUi.Bar? = null,
     onOpenReasoning: () -> Unit = {},
+    /** #35 (A2): false in the expanded-width popover, which a tap outside dismisses — no X (DuoScaffold.kt WherePopover). */
+    showClose: Boolean = true,
     // The Where sheet proper
     policyFor: (WhereLocality?) -> WhereGetPolicy = { f -> WhereGetPolicy(f, providers, true, emptyMap(), { "" }, { "" }) },
     networkSatisfied: Boolean = true,
@@ -240,7 +242,7 @@ fun WhereSheet(
 
     // WhereSheetView: close / "where"; the locality picker; ready now / recently used / get as inset groups.
     // the picker leads, not a card: 15.4 pt under the close disc on iOS (SheetHeaderGapTest); 11 here drew 19
-    GroupedPage(header = { NavBar("where", leading = { CircleButton(Icons.Filled.Close, "close", onBack) }) }, topInset = 7.dp,
+    GroupedPage(header = { NavBar("where", leading = { if (showClose) CircleButton(Icons.Filled.Close, "close", onBack) }) }, topInset = 7.dp,
         footer = reasoningBar?.let { bar -> { ReasoningBar(bar, onOpenReasoning) } }) {
         
         if (!networkSatisfied) Banner("you're offline", "cloud and home need a network. models on this phone still answer.")
@@ -266,12 +268,8 @@ fun WhereSheet(
             SectionHeader("other places")
             InsetGroup(dividerInset = 52.dp) {
                 // firstRunPlaceRow: the locality's own glyph in the tint, a tertiary chevron.
-                AddRow("connect a computer", "ollama, lmstudio, llama.cpp or any llm engine", WhereLocality.HOME, chevron = true) { onFirstRunPush(FirstRunPush.COMPUTER) }
-                // One line at phone width — "your key ·" pushed it to two.
-                // and it shrinks a little rather than wrap "brave" onto its own line (lineLimit 1, minimumScaleFactor 0.8)
-                CompositionLocalProvider(LocalSubtitleShrinksToFit provides true) {
-                    AddRow("use a cloud api", "near.ai, grok, fireworks, openrouter, nvidia, brave", WhereLocality.CLOUD, chevron = true) { onFirstRunPush(FirstRunPush.CLOUD_KEY) }
-                }
+                AddRow("connect a computer", ai.teemoon.providers.FirstRunScreensCopy.COMPUTER_ROW_CAPTION, WhereLocality.HOME, chevron = true) { onFirstRunPush(FirstRunPush.COMPUTER) }
+                AddRow("use a cloud api", ai.teemoon.providers.FirstRunScreensCopy.CLOUD_ROW_CAPTION, WhereLocality.CLOUD, chevron = true) { onFirstRunPush(FirstRunPush.CLOUD_KEY) }
             }
             Caption("whichever you pick, you can switch per message afterwards.")
         } else {
@@ -288,7 +286,9 @@ fun WhereSheet(
         }
         sheet.line?.let { Caption(it) }
         // MARK: ready now
-        if (rows.isEmpty()) {
+        // a setup with no model is there too, last, and its row opens its models; no filter can be asked of a model it hasn't got
+        val unpicked = if (showOnly.isEmpty()) policy.withoutAModel else emptyList()
+        if (rows.isEmpty() && policy.withoutAModel.isEmpty()) {
             val (title, description) = when {
                 problem != null -> "couldn't read your setups" to "your setups are still on this device — teemoon couldn't open the file that lists them, and has kept a copy of it. reopening the app may be enough."
                 // The second clause is the point and was missing until 2026-09-21: an offline user reading only
@@ -304,7 +304,7 @@ fun WhereSheet(
                 Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                 Text(description, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp), color = TeemoonColors.secondaryLabel, textAlign = TextAlign.Center)
             } }
-        } else if (sheet.ready.isNotEmpty() || sheet.refused.isNotEmpty()) {
+        } else if (sheet.ready.isNotEmpty() || sheet.refused.isNotEmpty() || unpicked.isNotEmpty()) {
             SectionHeader("ready now", topPadding = 8.dp)
             // a refused phone model is listed in its place (IMAGES.md §4b), with the permanent caption
             InsetGroup(dividerInset = 52.dp) { rows.filter { it in sheet.ready || it in sheet.refused }.forEach { row ->
@@ -366,7 +366,11 @@ fun WhereSheet(
                     menu = listOfNotNull("use for chat" to { onActivate(row) }, "edit" to { onEdit(row.provider.id) }, destructive),
                     swipe = destructive,
                 )
-            } }
+            }
+            unpicked.forEach { p -> WhereRowView(title = ai.teemoon.providers.KeyAddCopy.CHOOSE_A_MODEL, titleColor = TeemoonColors.tint, caption = WhereProviderPresentation.placeCaption(p), locality = WhereLocality.CLOUD, isSelected = p.id == selectedId, chevron = true,
+                // its key gone too, there is no list to open: the key first
+                onClick = { if (policy.canBrowse(p)) browse(p.id) else onEdit(p.id) }, menu = listOf("edit" to { onEdit(p.id) }), modifier = Modifier.testTag("where.chooseModel.${p.id}")) }
+            }
         }
 
         refusedTapped?.let { row ->
@@ -419,7 +423,7 @@ fun WhereSheet(
                         val caption = shown.trailing?.takeIf { showOnly.isNotEmpty() }?.let { "$it models on this setup" } ?: policy.browseCaption(p)
                         AddRow("browse ${policy.browseName(p)}", caption, WhereLocality.CLOUD, glyph = Icons.Filled.Search) { browse(p.id) }
                     } else Provider.presets.firstOrNull { it.name.lowercase() == row.name }?.let { PresetRow(it, providers, hasKey, shown.trailing, onAddPlace, browse) }
-                WhereFilter.GetRow.AddCloudKey -> AddRow("add a cloud key", "configures an api key for any provider", WhereLocality.CLOUD, leadingGlyph = { KeyGlyph() }) { onAddPlace(null, AddEditProviderModel.CustomStart.CLOUD_KEY) }
+                WhereFilter.GetRow.AddCloudKey -> AddRow("add a cloud key", "configures an api key for any provider", WhereLocality.CLOUD, leadingGlyph = { KeyGlyph() }) { onFirstRunPush(FirstRunPush.CLOUD_KEY) }   // the provider list, the same screen first run and settings open (1.2.2)
             }
         } }
         // the section's footer (iOS's getSectionBody footer): it leaves with the section, so the phone tab's memory line
@@ -514,6 +518,8 @@ private fun WhereRowBody(
         InsetRow(
             modifier = modifier,
             title = title.lowercase(), titleColor = titleColor, titleWeight = FontWeight.SemiBold,
+            // a row that leads somewhere says all of it at any text size; a model's row stays two lines
+            titleMaxLines = if (chevron) 3 else 1, subtitleMaxLines = if (chevron) 6 else 2,
             subtitle = if (progress != null) null else caption?.lowercase(), subtitleColor = if (captionWarns) TeemoonColors.warning else TeemoonColors.secondaryLabel,
             onClick = onClick, onLongClick = if (menu.isNotEmpty()) ({ setOpen(true) }) else null,
             leading = { if (leadingGlyph != null) leadingGlyph() else if (glyph != null) Icon(glyph, null, tint = tint, modifier = Modifier.size(20.dp)) else locality?.let { LocalityGlyph(it, tint = tint) } },

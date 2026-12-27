@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/SendChoices.swift (KeyRejectedCopy) (iOS v1.2.1)
+// ports: teemoon/Presentation/SendChoices.swift (KeyRejectedCopy) (iOS v1.3.0)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -10,7 +10,7 @@ class ApprovedKeyRejected112Test {
         assertEquals("near.ai rejected this key, so teemoon couldn't check its enclaves.", TrustScopeText.KeyRejected.REASON)
         assertEquals("near.ai rejected this key", TrustScopeText.KeyRejected.ASK_TITLE)
         assertEquals(
-            "near.ai didn't accept the api key saved for this setup, so teemoon couldn't check its enclaves and nothing is sent. fix the key and teemoon checks again.",
+            "near.ai rejected your saved API key. teemoon couldn't check near.ai's secure enclaves, so nothing was sent. update the key to check again.",
             TrustScopeText.KeyRejected.ASK_MESSAGE)
         assertEquals("fix key", TrustScopeText.KeyRejected.FIX_KEY)
     }

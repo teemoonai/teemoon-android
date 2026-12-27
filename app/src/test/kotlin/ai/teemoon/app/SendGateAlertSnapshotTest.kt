@@ -54,7 +54,9 @@ private fun Alert(t: TrustSnapshot, light: Boolean = false) =
 
 abstract class SendGateAlertLooks(private val light: Boolean, private val lightScale: Float?) {
     @get:Rule val paparazzi = Paparazzi(deviceConfig = lookOf(DeviceConfig.PIXEL_5.copy(screenWidth = 320, screenHeight = 800, density = com.android.resources.Density.MEDIUM), light, lightScale), useDeviceResolution = lightScale != null, theme = paparazziTheme(light))
-    @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }) }
+    // the model's tier is known, as after any launch: until 2026-12-25 it was only because an earlier test of the process had recorded one, and run first these drew "still checking"
+    @Before fun offline() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null })
+        NearAIModelCatalog.recordTiers(mapOf((AttestationRecord.preview.model ?: Provider.nearAI.model) to NearAIModelCatalog.Confidentiality.TEE_OWN)) }
 
     @Test fun sendGate_nvidiaOutage() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.nvidiaOutage); paparazzi.snapshot { Alert(t, light) } }
     @Test fun sendGate_intelOutage() = run { val t = SendGateFixtures.snapshot(SendGateFixtures.intelOutage); paparazzi.snapshot { Alert(t, light) } }

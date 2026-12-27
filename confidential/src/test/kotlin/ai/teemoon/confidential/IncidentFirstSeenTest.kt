@@ -1,8 +1,8 @@
-// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.2.1; theFirstLoadIsRecordedOnceAndNeverOverwritten, aClosedIncidentFirstSeenToday…,
+// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.3.0; theFirstLoadIsRecordedOnceAndNeverOverwritten, aClosedIncidentFirstSeenToday…,
 //        theWindowPlusThirtyDaysNoLongerEndsItEarly; iOS feat/incident-month-per-device, kit incidentwarning 0.4.0)
 //
 // The maintainer 2026-12-08: "The incident screen should stay for a month after launch, not dismiss tomorrow." The month runs from this
-// device's first load of the record (pm: the first launch of a build whose index contains it), recorded where the index loads.
+// device's first load of the record (review: the first launch of a build whose index contains it), recorded where the index loads.
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.advanceUntilIdle

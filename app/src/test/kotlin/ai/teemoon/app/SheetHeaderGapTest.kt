@@ -1,16 +1,16 @@
-// The gap between a sheet's title row and its first content, held to iOS's (the maintainer on his Pixel, bada4f50, via pm 2026-12-09:
+// The gap between a sheet's title row and its first content, held to iOS's (the maintainer on his Pixel, bada4f50, via 2026-12-09:
 // "Android sheet does not have padding between title and contents like ios does"; the workspace rule: where the apps differ,
 // Android matches iOS without asking). Measured from the bottom of the title row's leading control (close / back / cancel)
 // to the first row of the sheet's centre column that is not the sheet's ground (the first card, the picker, the hero's ink).
 //
 // iOS, measured the same way on native 3x simulator stills of teemoon-ios release/1.1.2 (424e4640 and its ancestors), every
 // sheet a NavigationStack with the system inline bar (.navigationBarTitleDisplayMode(.inline)):
-//   settings  42.0 pt  private notes
+//   settings  42.0 pt  the planning notes
 //             (close disc y 1290-1419 px, first card 1545; SettingsView.swift:136, a grouped Form with a "you" header)
 //   chats     42.0 pt  …/chatlist_teemoon_light.png (the same rows: disc 1290-1419, card 1545; ChatsListView.swift:379)
-//   where     15.4 pt  private notes (2.736 px/pt: disc 193-309,
+//   where     15.4 pt  the planning notes (2.736 px/pt: disc 193-309,
 //             picker 351; WhereSheetView.swift:289 .contentMargins(.top, 0))
-//   model     45.7 pt  private notes (back disc 213-334, card 459;
+//   model     45.7 pt  the planning notes (back disc 213-334, card 459;
 //             ModelDetailView.swift:232, a Form with no header)
 //   trust     no native still: TrustLadderView.swift:151 .padding(20) under the bar, as TrustScreen's 20 (not inked here)
 //   browser   no native still (ModelBrowserView.swift:80, .searchable): its rest is not held here, only its band (below)
@@ -91,7 +91,7 @@ class SheetHeaderGapTest {
         }
         error("no content under the header")
     }
-    /** The evidence stills (private notes): written only when asked for. */
+    /** The evidence stills (the planning notes): written only when asked for. */
     private fun save(name: String) {
         val dir = System.getenv("SHEET_GAP_SHOT_DIR") ?: return
         val shot = rule.onRoot().captureToImage().asAndroidBitmap()
@@ -131,7 +131,7 @@ class SheetHeaderGapTest {
     }
 
     /**
-     * Scrolled (the maintainer's pair, private notes): the list passes UNDER the
+     * Scrolled (the maintainer's pair, the planning notes): the list passes UNDER the
      * header's band — the sheet's ground just under the title row, where the scrolled card used to be cut flat at the bar's
      * edge — and fades out at the band's lower edge and above the search pill instead of stopping at a line.
      */

@@ -1,4 +1,4 @@
-// The chats list beside settings, themed as settings is (the maintainer via pm 2026-12-06: "the chat list looks half themed"; iOS
+// The chats list beside settings, themed as settings is (the maintainer 2026-12-06: "the chat list looks half themed"; iOS
 // 61746cb7): mochi, nap cat and teemoon, light and dark, and teemoon at the largest text. Each golden is the two sheets
 // side by side, so a title, preview, date, header or divider that is not settings' shows beside the one that is. The
 // measured half is ChatListThemeTest.

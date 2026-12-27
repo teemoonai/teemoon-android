@@ -1,6 +1,6 @@
-// ports: private notes (iOS's row profile) and the crop script of
-//        private notes (cmp.py: line 1 = 0-18 pt below the pills, the best-ink frame) — the top edge held to
-//        iOS's numbers on the PIXEL's own text (fix/120-title-edge-match-ios, pm 2026-12-06: iOS is the reference).
+// ports: the planning notes (iOS's row profile) and the crop script of
+//        the planning notes (cmp.py: line 1 = 0-18 pt below the pills, the best-ink frame) — the top edge held to
+//        iOS's numbers on the PIXEL's own text (fix/120-title-edge-match-ios, 2026-12-06: iOS is the reference).
 //
 // TitleEdgeProfileTest models the edge on Java2D text with a blur of sigma = radius in pt; the Pixel's stills of 8488c67c read line 1 under the pills
 // SHARPER than that model (cmp.py: teemoon dark 1.21, nap cat light 0.91; iOS 0.84 and 0.56). Two reasons, both fixed here: Android's BlurEffect radius
@@ -149,10 +149,10 @@ class TitleEdgePixelModelTest {
             return ink.average() to sh.sumOf { (it.grad / it.ink) / ar * (it.ink / ir) } / sh.sumOf { it.ink / ir }
         }
         val (i1, s1) = zone(0.0, 18.0); val (i2, s2) = zone(27.0, 45.0)
-        // The band level with the pills (the maintainer 2026-12-07 via pm, dark mode: "you can make out the text still behind title"): its rows (the host's top,
+        // The band level with the pills (the maintainer 2026-12-07 via review, dark mode: "you can make out the text still behind title"): its rows (the host's top,
         // 172 px of 1080, to the pills' bottom) in the gaps between the pills on the Pixel (3 dp in from each), against the still's ground (the median of
         // its body rows' grounds). ink: mean |luma - ground| over a sharp line's; edge: mean gradient over a sharp line's (ink x sharpness), so 1 is
-        // sharp text and 0 nothing to read. band.py in private notes>/compare reads the same off a still.
+        // sharp text and 0 nothing to read. band.py in the planning notes reads the same off a still.
         val g = ref.map { it.ground }.sorted().let { v -> if (v.size % 2 == 1) v[v.size / 2] else (v[v.size / 2 - 1] + v[v.size / 2]) / 2 }
         val s = OUT_W / 1080.0
         val gapCols = BAND_GAPS.flatMap { (a, b) -> ((a * s).roundToInt() until (b * s).roundToInt()).toList() }
@@ -179,7 +179,7 @@ class TitleEdgePixelModelTest {
     private fun best(z: List<Zones>) = z.maxBy { it.l1Ink }
 
     /**
-     * pm 2026-12-06 (iOS is the reference): line 1 under the pills reads iOS's sharpness by cmp.py's arithmetic, teemoon dark 0.84 and nap cat
+     * 2026-12-06 (iOS is the reference): line 1 under the pills reads iOS's sharpness by cmp.py's arithmetic, teemoon dark 0.84 and nap cat
      * light 0.56, within [SHARP_TOLERANCE]; its ink stays about where 8488c67c had it (0.50 / 0.36; iOS 0.41 / 0.42), within [INK_TOLERANCE] of iOS's;
      * and line 2 (27-45 pt) is sharp again, at least [LINE2_SHARP] of the unblurred picture's in every frame, as on iOS.
      */
@@ -200,7 +200,7 @@ class TitleEdgePixelModelTest {
 
     /** The check bites: 8488c67c's layers (1.1 dp and 0.5 dp under the pills), which the Pixel read at 1.21 / 0.91, read too sharp here too. */
     /**
-     * The band level with the pills unreadable (the maintainer 2026-12-07 via pm: "in dark mode you can make out the text still behind title"; the 33659de1
+     * The band level with the pills unreadable (the maintainer 2026-12-07 via review: "in dark mode you can make out the text still behind title"; the 33659de1
      * crop showed "intent" and "inds t" in the gaps between the pills): in its worst frame (text right behind the pills) the band's ink at most
      * [BAND_INK_OVER] and its edge at most [BAND_EDGE_OVER] over iOS's worst still (band.py on its top-<look> stills, the same rows and gaps:
      * teemoon dark ink 0.21 edge 0.08, nap cat light 0.29 / 0.08). Line 1 stays held by [lineOneUnderThePillsReadsIOSsSharpnessOnThePixelsText].

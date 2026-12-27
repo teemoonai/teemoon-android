@@ -138,13 +138,28 @@ class ReplyLifecycleWiringTest {
         val (_, vm) = setup(Scripted())
         val key = "1730851200000|n0"
         vm.restore(listOf(MessageEntity("m-1", "t", "user", "q", 1), MessageEntity("a-2", "t", "assistant", "a", 2, status = "complete", sentBeforeConfirmed = "pending|$key"),
-            MessageEntity("m-3", "t", "user", "q2", 3), MessageEntity("a-4", "t", "assistant", "b", 4, status = "complete", sentBeforeConfirmed = "pending|other")))
+            MessageEntity("m-3", "t", "user", "q2", 3), MessageEntity("a-4", "t", "assistant", "b", 4, status = "complete", sentBeforeConfirmed = "pending|other"),
+            MessageEntity("a-5", "t", "assistant", "c", 5, status = "complete", sentBeforeConfirmed = "unconfirmed|other")))
         vm.resolveSentMarks(key, ai.teemoon.chat.SentBeforeConfirmed.Outcome.HARD_FAIL)
-        assertEquals(listOf(null, "failed|$key", null, "pending|other"), vm.state.value.messages.map { it.sentBeforeConfirmed })
+        assertEquals(listOf(null, "failed|$key", null, "pending|other", "unconfirmed|other"), vm.state.value.messages.map { it.sentBeforeConfirmed })
         assertEquals("near.ai's hardware failed its check after this was sent. treat this reply as not private.", ReplyMarkerCopy.text("mark.checkFailedAfterSend"))
         assertEquals("sent while near.ai's hardware was still being checked", ReplyMarkerCopy.text("mark.sentWhileChecking"))
+        assertEquals("sent without a finished hardware check. nothing failed.", ReplyMarkerCopy.text("mark.sentUnconfirmed"))
         vm.resolveSentMarks("other", ai.teemoon.chat.SentBeforeConfirmed.Outcome.PASS)
-        assertNull("a pass clears the mark", vm.state.value.messages.last().sentBeforeConfirmed)
+        assertEquals("a pass clears both marks", listOf(null, null), vm.state.value.messages.takeLast(2).map { it.sentBeforeConfirmed })
+    }
+
+    /** kit 0.6.7 `lines`: the words under a reply and their colour, by its stored value. An unknown word shows nothing. */
+    @Test fun everyStoredValueHasItsLine() {
+        fun kotlinx.serialization.json.JsonElement?.at(name: String) = (this as kotlinx.serialization.json.JsonObject).getValue(name)
+        val rows = (kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResourceAsStream("/reply-machine.json")!!.readBytes().decodeToString())
+            .at("sentBeforeConfirmedResolution").at("lines").at("vectors") as kotlinx.serialization.json.JsonArray)
+        assertEquals(5, rows.size)
+        for (row in rows) {
+            fun text(name: String) = (row.at(name) as kotlinx.serialization.json.JsonPrimitive).takeIf { it.isString }?.content
+            val shown = sentMarkOf(text("value"))
+            assertEquals("${text("value")}", listOf(text("mark"), text("line"), text("color")), listOf(shown?.first, shown?.let { ReplyMarkerCopy.text(it.first) }, shown?.let { if (it.second) "red" else "secondary" }))
+        }
     }
 
     @Test fun theDecryptLineIsTheApprovedOne() {
@@ -155,7 +170,7 @@ class ReplyLifecycleWiringTest {
     /**
      * The engine reports the WHOLE reply so far on every chunk. The machine appends what it is sent (the kit's vectors
      * send deltas), so a per-chunk event made its held text grow as the sum of every prefix — N chunks, N-fold
-     * memory churn on every provider (#51 follow-up). iOS sends the machine `.firstToken` once
+     * memory churn on every provider (follow-up). iOS sends the machine `.firstToken` once
      * (ChatViewModel.swift:607/:702) and keeps the streaming text out of it; the saved row still has the full reply.
      */
     private class Cumulative(val chunks: List<String>) : GenerationTransport {

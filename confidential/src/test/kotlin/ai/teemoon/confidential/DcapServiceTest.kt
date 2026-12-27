@@ -1,8 +1,9 @@
-// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.2.1) — the engine is a fake that answers what the kit recorded dcap-qvl
-//        answering at the snapshot's now_secs; the real engine is exercised on the device (DcapQvlDeviceTest)
+// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.0) — the engine is near.ai's dcap.wasm through the SDK, on the kit's quote and captured PCS answers
+//        (the real engine also runs on the device: DcapQvlDeviceTest)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.KitFixtures.s
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,17 +13,16 @@ import org.junit.Test
 import java.time.Instant
 
 class DcapServiceTest {
-    /** What dcap-qvl answered for the real quote at now_secs (from the kit); anything else is outside the collateral window. */
-    private val kitEngine = DcapQvlEngine { _, _, now ->
-        if (now != KitFixtures.nowSecs) throw IllegalStateException("collateral expired at $now")
-        DcapVerifiedQuote(KitFixtures.realQuote.s("tcbStatus")!!, KitFixtures.realQuote.s("dcapMrConfigIdHex")!!, KitFixtures.realQuote.s("dcapReportDataHex")!!)
-    }
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
+    /** near.ai's dcap.wasm through the SDK: the real engine, on the kit's quote and captured PCS answers (until, the kit's recorded answer stood in). */
     private fun record(quoteHex: String = KitFixtures.quoteHex, parse: TdxVerificationResult? = null) = AttestationRecord(
         composeHash = "", mrtd = "", osImageHash = "", intelQuote = quoteHex, composeManifest = null, gpuArch = null, gpuNodeComposeHash = null,
         modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
         quoteVerification = parse, gpuQuoteVerification = null, modelQuoteVerification = null,
         fetchedAt = Instant.ofEpochSecond(KitFixtures.nowSecs), providerID = "p")
-    private fun service() = DcapService(IntelPcsCollateralProvider(KitFixtures.StubHttp()), kitEngine)
+    private fun service(at: Long = KitFixtures.nowSecs) = DcapService(kitQuotes(at = at))
 
     @Test fun realQuote_verifiesThroughService_withCrossCheck() = runTest {
         val result = service().verify(record(parse = TdxQuoteVerifier.verify(KitFixtures.quoteHex)))
@@ -54,23 +54,26 @@ class DcapServiceTest {
         assertNull(result.gateway); assertNull(result.model); assertNull(result.gpu); assertFalse(result.hasHardFailure); assertFalse(result.allPresentVerified)
     }
 
-    /** The verification time defaults to the record's fetch time, so fresh collateral is judged inside its own window. */
-    @Test fun nowDefaultsToTheRecordFetchTime() = runTest {
-        val late = service().verify(record(), nowSecs = KitFixtures.nowSecs + 2 * 365 * 86400)
-        assertTrue(late.gateway is DcapVerification.Failed)
+    /** The quote is judged at the phone's clock now, not at the record's fetch time: collateral past its window fails, whatever the record says. */
+    @Test fun theQuoteIsJudgedAtThePhonesClock() = runTest {
+        assertTrue(service(at = KitFixtures.nowSecs + 2L * 365 * 86400).verify(record()).gateway is DcapVerification.Failed)
         assertTrue(service().verify(record()).gateway is DcapVerification.Verified)
     }
 
     /**
-     * pm sweep 2026-11-06 (Android-only): `catch (e: Exception)` caught CancellationException too, so a cancelled check
+     * review sweep 2026-11-06 (Android-only): `catch (e: Exception)` caught CancellationException too, so a cancelled check
      * became Failed — a hard verdict — and kept running. A cancel must stay a cancel.
      */
     @Test fun aCancelledCheckIsACancelNotAFailedQuote() = runTest {
         val cancelled = kotlinx.coroutines.CancellationException("switched away")
-        val byCollateral = DcapVerifier(CollateralProvider { throw cancelled }, kitEngine)
-        assertThrowsCancellation { byCollateral.verify("00", 0) }
-        val byEngine = DcapVerifier(CollateralProvider { ByteArray(0) }, DcapQvlEngine { _, _, _ -> throw cancelled })
-        assertThrowsCancellation { byEngine.verify("00", 0) }
+        val verifier = DcapVerifier(TdxQuoteCheck { _, _ -> throw cancelled })
+        assertThrowsCancellation { verifier.verify(KitFixtures.quoteHex) }
+        // and through the SDK: the coroutine cancelled while Intel is being asked
+        val asking = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val check = DcapVerifier(kitQuotes({ asking.complete(Unit); kotlinx.coroutines.awaitCancellation() }))
+        val running = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).async { check.verify(KitFixtures.quoteHex) }
+        asking.await(); running.cancel()
+        assertThrowsCancellation { running.await() }
     }
 
     private suspend fun assertThrowsCancellation(block: suspend () -> Any?) {

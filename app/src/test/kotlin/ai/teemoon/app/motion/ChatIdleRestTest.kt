@@ -1,4 +1,4 @@
-// The character rests when nobody is using the chat (the maintainer 2026-12-07 via pm, "Rest when idle"; iOS). The idle bob
+// The character rests when nobody is using the chat (the maintainer 2026-12-07 via review, "Rest when idle"; iOS). The idle bob
 // was an infinite transition (JumpCharacterArt's rememberInfiniteTransition("idle")), so an open chat redrew the character
 // every frame forever: the Pixel measured it with ChatIdleFrameRateTest. Here, as a user leaves it: for every character
 // theme, light and dark, an empty chat with no touch, scroll, reply or typing for 6 s, then the next 2 s of frames: the bob

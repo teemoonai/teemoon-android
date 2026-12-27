@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS v1.2.1; all 13)
+// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS v1.3.0; all 13)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -209,5 +209,19 @@ class ModelBrowserQueryTest {
         assertEquals("images", empty.activeSummary)
         // not carried: the old rule — a filter every row satisfies is a control that does nothing
         assertNull(ModelBrowserListing.of(allSee, q, tiered = false).activeSummary)
+    }
+
+    /** protects: one vendor's list under that vendor's own name says it once; a catalogue of several keeps its headers (iOS aHeaderThatOnlyRepeatsTheTitleIsDropped). */
+    @Test fun aHeaderThatOnlyRepeatsTheTitleIsDropped() {
+        fun row(id: String, vendor: String) = KnownModel(id, id, vendor, "")
+        fun headers(models: List<KnownModel>, title: String?, text: String = "", tiered: Boolean = false) =
+            ModelBrowserListing.of(models, ModelBrowserQuery(text = text), tiered, title = title, tier = { NearAIModelCatalog.Confidentiality.TEE_OWN }).sections.map { it.header }
+        val claude = listOf(row("claude-a", "anthropic"), row("claude-b", "anthropic"))
+        assertEquals(listOf(null), headers(claude, "anthropic")); assertEquals(listOf(null), headers(claude, "Anthropic"))
+        assertEquals("it says who made them", listOf("anthropic"), headers(claude, "my gateway")); assertEquals(listOf("anthropic"), headers(claude, null))
+        val router = listOf(row("openrouter/auto", "OpenRouter"), row("openai/gpt", "OpenAI"))
+        assertEquals(listOf("openrouter", "openai"), headers(router, "openrouter"))
+        assertEquals("a search does not change the list's headers", listOf("openrouter"), headers(router, "openrouter", text = "auto"))
+        assertTrue("trust headers stay", headers(listOf(row("a", "near.ai")), "near.ai", tiered = true).all { it != null })
     }
 }

@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Where/HomeServerProbe.swift (iOS v1.2.1)
+// ports: teemoon/Views/Where/HomeServerProbe.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import java.net.URI
@@ -69,8 +69,10 @@ class HomeServerProbe(
                 if (WhereLocality.of(provider) != WhereLocality.HOME) continue
                 val base = provider.openAIBaseUrl ?: continue
                 if (!inFlight.add(provider.id)) continue
-                val key = credential(provider); val header = provider.authHeaderName; val id = provider.id
+                val key = credential(provider); val id = provider.id
                 forgottenInFlight[id] = HashSet()
+                // a home server on the Messages wire: its key in the header its sends use
+                val header = provider.authHeaderName ?: TeemoonHttp.API_KEY_HEADER.takeIf { provider.wireFormat == Provider.WireFormat.ANTHROPIC_MESSAGES }
                 async {
                     val answer = probe(base, header, key)
                     val gone = forgottenInFlight.remove(id).orEmpty()

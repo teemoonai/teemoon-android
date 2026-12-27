@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.2.1; the month from this device's first load, kit 0.4.0; iOS feat/incident-month-per-device)
+// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.3.0; the month from this device's first load, kit 0.4.0; iOS feat/incident-month-per-device)
 //        before it (iOS release/1.1.2; red-first d8cf0c01, a354747b, 7d073e88, 2bc95fd0, 87fd63be)
-//        teemoon/Confidential/TrustScope.swift (iOS v1.2.1; runningImages: see NearTrustScope)
+//        teemoon/Confidential/TrustScope.swift (iOS v1.3.0; runningImages: see NearTrustScope)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -146,6 +146,8 @@ object IncidentWarning {
                     listedScopes: List<NearTrustScope>?): KnownImages? {
         if (provenance == null || listFailed) return null
         if (recordNamesModelLayer && modelLayer != ModelLayerVerification.VERIFIED) return null
+        // a Compose file that isn't read may start any image ([ComposeFile])
+        if (modelLayerManifest?.let(ComposeFile::refusal) != null || (provenance as? ManifestProvenance.Incomplete)?.failures?.any { it.isUnreadFile } == true) return null
         val rows = when (provenance) {
             is ManifestProvenance.AllVerified -> provenance.verified + provenance.thirdParty
             is ManifestProvenance.Incomplete -> provenance.verified + provenance.failures.map { it.ref } + provenance.thirdParty

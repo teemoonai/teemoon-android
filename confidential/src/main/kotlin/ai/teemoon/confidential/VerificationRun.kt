@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.2.1; everything but SectionResult, its own file)
+// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.3.0; everything but SectionResult, its own file)
 package ai.teemoon.confidential
 
 /*
@@ -76,6 +76,9 @@ val AttestationSummary.runResult: SectionResult
         return if (results.isEmpty()) SectionResult.RUNNING else SectionResult.PASSED
     }
 
+/** A failed quote's step: FAIL when it is evidence, FLAG when it is a check that couldn't be done (security review of #137, 2026-12-19). */
+private val DcapVerification.Failed.runStatus: RunStepStatus get() = if (couldntCheck != null) RunStepStatus.FLAG else RunStepStatus.FAIL
+
 private fun rollup(steps: List<RunStep>): SectionResult {
     if (steps.any { it.status == RunStepStatus.FAIL }) return SectionResult.FAILED
     if (steps.any { it.status == RunStepStatus.RUNNING }) return SectionResult.RUNNING
@@ -96,7 +99,23 @@ private val AttestationSummary.modelSection: VerificationSection?
                 when (nras) { StepState.DONE -> RunStepStatus.PASS; StepState.STUCK -> RunStepStatus.FAIL; StepState.UNCHECKED -> RunStepStatus.FLAG; else -> RunStepStatus.RUNNING }))
         }
         val dcap = dcapVerification
-        if (dcap != null) {
+        val modelSnp = attestation.modelSnp
+        if (modelSnp != null) {
+            // An AMD guest's report is checked under AMD's pinned root at the fetch (near.ai's verifier, #137), not by dcap.wasm: this step reads that verdict
+            // and never Intel's (the gateway's, or "verifying with Intel…"), in any state (1.2.2; wording approved, final: the maintainer's decision 2026-12-17).
+            steps.add(when (modelSnp.auth) {
+                is SnpAuth.Verified -> RunStep("hardware quote", "the AMD hardware report verifies under AMD's root key", RunStepStatus.PASS)
+                is SnpAuth.Failed -> RunStep("hardware quote",
+                    if (modelSnp.why == ModelCandidates.Why.UNKNOWN_CPU) ListedEnclaveReason.AMD_UNKNOWN_CPU else ListedEnclaveReason.AMD_REPORT_FAILED, RunStepStatus.FAIL)
+                is SnpAuth.Unreachable -> RunStep("hardware quote", ListedEnclaveReason.AMD_UNREACHABLE, RunStepStatus.FLAG)
+                // couldn't check (security review of #137, 2026-12-19): flagged, as Unreachable is, never a failure's FAIL
+                is SnpAuth.Busy -> RunStep("hardware quote", ListedEnclaveReason.AMD_BUSY, RunStepStatus.FLAG)
+                is SnpAuth.Fault -> RunStep("hardware quote",
+                    if (modelSnp.auth.engineUnavailable) ListedEnclaveReason.ENGINE_UNAVAILABLE else ListedEnclaveReason.AMD_LOCAL_FAULT, RunStepStatus.FLAG)
+                is SnpAuth.RevocationUnchecked -> RunStep("hardware quote", ListedEnclaveReason.AMD_CRL_STALE, RunStepStatus.FLAG)
+                is SnpAuth.CollateralUnusable -> RunStep("hardware quote", ListedEnclaveReason.AMD_COLLATERAL_UNUSABLE, RunStepStatus.FLAG)
+            })
+        } else if (dcap != null) {
             when (val modelDcap = dcap.model ?: dcap.gateway) {
                 is DcapVerification.Verified ->
                     if (modelDcap.tcbStatus == DcapTcbStatus.UP_TO_DATE) {
@@ -109,7 +128,7 @@ private val AttestationSummary.modelSection: VerificationSection?
                         // dcapVerification.hasHardFailure, a separate path).
                         steps.add(RunStep("hardware quote", "dcap-qvl → `${modelDcap.tcbStatus.rawValue}` (genuine hardware, behind on Intel platform updates)", RunStepStatus.PASS))
                     }
-                is DcapVerification.Failed -> steps.add(RunStep("hardware quote", modelDcap.reason, RunStepStatus.FAIL))
+                is DcapVerification.Failed -> steps.add(RunStep("hardware quote", modelDcap.reason, modelDcap.runStatus))
                 is DcapVerification.Unchecked -> steps.add(RunStep("hardware quote", modelDcap.reason, RunStepStatus.FLAG))
                 // Answered, but with no verdict on either quote: still unconfirmed, never a dropped step (T1).
                 null -> steps.add(RunStep("hardware quote", "verifying with Intel dcap-qvl…", RunStepStatus.PENDING))
@@ -130,7 +149,9 @@ private val AttestationSummary.modelSection: VerificationSection?
         if (steps.isEmpty()) return null
         return VerificationSection(
             id = "model", command = "verify model", isExtra = false,
-            why = "proves the AI model runs inside sealed hardware — so its operator can’t swap in a version that logs your chats.",
+            // beside a start script, whose text nobody checks, the sentence ends with what the hardware proves (as on iOS)
+            why = if (attestation.modelStartScript) "proves the AI model runs inside sealed hardware."
+                else RunningCodeDraftCopy.MODEL_PROOF,
             docURL = "$DOC_BASE/model", result = rollup(steps), steps = steps)
     }
 
@@ -146,7 +167,7 @@ private val AttestationSummary.gatewaySection: VerificationSection?
                 is DcapVerification.Verified ->
                     if (gw.tcbStatus == DcapTcbStatus.UP_TO_DATE) steps.add(RunStep("hardware quote", "dcap-qvl → `UpToDate`", RunStepStatus.PASS))
                     else steps.add(RunStep("hardware quote", "dcap-qvl → `${gw.tcbStatus.rawValue}` (genuine, behind on patches)", RunStepStatus.PASS))
-                is DcapVerification.Failed -> steps.add(RunStep("hardware quote", gw.reason, RunStepStatus.FAIL))
+                is DcapVerification.Failed -> steps.add(RunStep("hardware quote", gw.reason, gw.runStatus))
                 is DcapVerification.Unchecked -> steps.add(RunStep("hardware quote", gw.reason, RunStepStatus.FLAG))
             }
         } else {
@@ -179,8 +200,8 @@ private val AttestationSummary.tlsSection: VerificationSection?
         TlsAttestation.Verified -> tlsSection(SectionResult.PASSED, listOf(
             RunStep("cert bound to hardware", "`report_data[0:32]` == `sha256(address ‖ tls fingerprint)`", RunStepStatus.PASS),
             RunStep("live cert matches", "live `SPKI` hash == attested fingerprint", RunStepStatus.PASS)))
-        is TlsAttestation.Failed -> tlsSection(SectionResult.FAILED,
-            listOf(RunStep("model node certificate", tls.reason, RunStepStatus.FAIL)))
+        is TlsAttestation.Failed -> if (tls.couldntCheck != null) tlsSection(SectionResult.FLAGGED, listOf(RunStep("model node certificate", tls.reason, RunStepStatus.FLAG)))
+            else tlsSection(SectionResult.FAILED, listOf(RunStep("model node certificate", tls.reason, RunStepStatus.FAIL)))
         // Couldn't complete (unreachable/unparseable) — advisory, not a
         // MITM verdict. Fail-closed elsewhere, but shown orange here.
         is TlsAttestation.Inconclusive -> tlsSection(SectionResult.FLAGGED,
@@ -196,7 +217,7 @@ private val AttestationSummary.chatSection: VerificationSection?
                 RunStep("signature", responseSigEvidence ?: "`ecrecover(sig)` == attested signer", RunStepStatus.PASS))
             StepState.STUCK -> listOf(RunStep("signature", responseSigDetail, RunStepStatus.FAIL))
             StepState.UNCHECKED -> listOf(RunStep("signature", responseSigDetail, RunStepStatus.FLAG))
-            StepState.LIVE, StepState.PENDING -> listOf(RunStep("signature", "waiting for a signed response…", RunStepStatus.PENDING))
+            StepState.LIVE, StepState.PENDING -> listOf(RunStep("signature", KeyCustodyCopy.waitingForSignedReply, RunStepStatus.PENDING))
         }
         return VerificationSection(
             id = "chat", command = "verify chat", isExtra = false,
@@ -228,7 +249,7 @@ private val AttestationSummary.provenanceSection: VerificationSection?
         }
         return VerificationSection(
             id = "provenance", command = "verify provenance", isExtra = true,
-            why = "proves the running images were built from near.ai’s public source, not modified in secret. (beyond near.ai’s docs — teemoon adds this.)",
+            why = (if (hasStartScript) "proves the images near.ai's launch files name were" else "proves the running images were") + " built from near.ai’s public source, not modified in secret. (beyond near.ai’s docs — teemoon adds this.)",
             docURL = "https://search.sigstore.dev", result = rollup(steps), steps = steps)
     }
 
@@ -253,6 +274,8 @@ private val AttestationSummary.engineStep: RunStep?
             ModelLayerVerification.VERIFIED -> RunStepStatus.PASS to "hash verified on this device"
             ModelLayerVerification.HASH_MISMATCH -> RunStepStatus.FAIL to "does NOT match the action log’s pinned hash — recipe unverified, do not trust"
             ModelLayerVerification.FETCH_FAILED -> RunStepStatus.FLAG to "source unreachable — could not verify (transient)"
+            // reached, not read, and not transient (backlog #108 round 4, kit sendgate 0.9.11 recipeTooLarge; DRAFT)
+            ModelLayerVerification.TOO_LARGE -> RunStepStatus.FLAG to TrustScopeText.UnboundRunning.RECIPE_TOO_LARGE
             null -> RunStepStatus.PENDING to "verifying…"
         }
         val tag = att.modelComposeTag?.let { " · $it" } ?: ""

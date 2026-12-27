@@ -1,5 +1,5 @@
 // Test-only themes, never in Themes.all: each is a shipped theme with other values on some axes, to
-// prove the axes are independent (pm 2026-11-30, after the maintainer: "The design of coconut doesnt seem orthogonal to the cat
+// prove the axes are independent (2026-11-30, after the maintainer: "The design of coconut doesnt seem orthogonal to the cat
 // etc"). Nothing in the engine knows them: they render through the same code as the seven (ThemeAxesTest,
 // motion/ThemeAxesRenderTest). The poster / banner / square mixes left with the coconut can, the only theme that set those
 // axes (deleted 2026-12-09, the maintainer: "Delete them"; the tag archive/hidden-themes holds them).

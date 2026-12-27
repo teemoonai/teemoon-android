@@ -10,7 +10,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import ai.teemoon.providers.LocalModelDownloader
 
@@ -45,7 +44,7 @@ class DownloadService : Service() {
         }
         if (stopRequested && startsPending == 0) {
             stopRequested = false
-            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
         // NOT_STICKY: if the system kills the process anyway, the transfer died with it; the row offers resume, and a
@@ -62,7 +61,7 @@ class DownloadService : Service() {
         if (running) refused = true
         running = false
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
@@ -107,7 +106,7 @@ class DownloadService : Service() {
             running = true; startsPending += 1; stopRequested = false; startRequests += 1
             val i = Intent(context, DownloadService::class.java)
             // Refused when the dataSync time is used up (Android 15+): the download still moves while the app is open.
-            runCatching { if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i) }
+            runCatching { context.startForegroundService(i) }
                 .onFailure { running = false; refused = true; startsPending = (startsPending - 1).coerceAtLeast(0) }
         }
 
@@ -118,7 +117,6 @@ class DownloadService : Service() {
         }
 
         private fun channel(context: Context) {
-            if (Build.VERSION.SDK_INT < 26) return
             val nm = context.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL_DOWNLOADS) != null) return
             // LOW: a progress bar the user asked for, never a sound.

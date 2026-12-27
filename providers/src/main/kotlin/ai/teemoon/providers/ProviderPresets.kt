@@ -1,9 +1,9 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; the preset facts and helpers that Provider.kt's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the preset facts and helpers that Provider.kt's
 //        preset table lacks: signup URLs, descriptions, default-model rules, key-gated hosts, console recovery;
 //        the KnownModel tables are KnownModelNearAI.kt). The four presets themselves are Provider.presets.
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; open-weight default rules for fireworks/openrouter/nvidia,
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; open-weight default rules for fireworks/openrouter/nvidia,
 //        defaultModelRule through matchingPreset, nvidia's 40-per-minute caption). keyValidationEndpoint's OpenRouter
-//        case (iOS v1.2.1).
+//        case (iOS v1.3.0).
 package ai.teemoon.providers
 
 import java.net.URI
@@ -17,6 +17,8 @@ object ProviderPresets {
         Provider.fireworks.id to "https://fireworks.ai/api-keys",
         Provider.openRouter.id to "https://openrouter.ai/settings/keys",
         Provider.nvidia.id to "https://build.nvidia.com/settings/api-keys",
+        // not offered (Provider.presets), known: the page Anthropic's own "get an API key" doc names (read 2026-12-22); opened in the browser, on a tap only
+        Provider.anthropic.id to "https://platform.claude.com/keys/api-keys",
     )
     private val descriptions = mapOf(
         Provider.nearAI.id to "open models running inside attested secure enclaves. for its attested models, your chats are sealed to the model's enclave key, and teemoon checks the proof on the device.",
@@ -31,19 +33,22 @@ object ProviderPresets {
     )
 
     /** Hosts whose `/models` answers 401 without a key (measured), so the first probe is skipped rather than shown failing. */
-    val modelListRequiresKeyHosts: Set<String> = setOf("api.x.ai", "api.fireworks.ai")
+    val modelListRequiresKeyHosts: Set<String> = setOf("api.x.ai", "api.fireworks.ai", "api.anthropic.com")
 
     val defaultModelRules: Map<String, ModelDefaultRule> = mapOf(
-        Provider.nearAI.id to ModelDefaultRule.MostExpensive(e2eeOnly = true),
+        // The model a provider starts with (the maintainer, 2026-12-27) is its preset's own; the rule after it is for a list that no longer has it.
+        Provider.nearAI.id to ModelDefaultRule.Preferring(Provider.nearAI.model, ModelDefaultRule.MostExpensive(e2eeOnly = true)),
         Provider.grok.id to ModelDefaultRule.First,          // closed weights; the list is newest-first
         // Open-weight hosts: the strongest published model wins, by price tier, then parameter count, then recency —
         // no shortlist to keep.
-        Provider.fireworks.id to ModelDefaultRule.StrongestOpenWeight,
+        Provider.fireworks.id to ModelDefaultRule.Preferring(Provider.fireworks.model, ModelDefaultRule.StrongestOpenWeight),
         Provider.braveAnswers.id to ModelDefaultRule.Fixed("brave"),   // no /models endpoint
         // Catalogues too large to shortlist and too uniform to sort by price: the
         // rule picks by published weights, then size, then recency (2d76b10).
         Provider.openRouter.id to ModelDefaultRule.StrongestOpenWeight,
-        Provider.nvidia.id to ModelDefaultRule.StrongestOpenWeight,
+        Provider.nvidia.id to ModelDefaultRule.Preferring(Provider.nvidia.model, ModelDefaultRule.StrongestOpenWeight),
+        // Live models only: Anthropic's /v1/models lists newest first.
+        Provider.anthropic.id to ModelDefaultRule.First,
     )
 
     fun signupURL(presetID: String): String? = signupURLs[presetID]
@@ -69,7 +74,7 @@ object ProviderPresets {
     fun consoleRecovery(isBraveGrounding: Boolean, errorHost: String?, sourceLabel: String?, activeProvider: Provider?): Pair<String, String>? {
         if (isBraveGrounding) return Provider.braveAnswers.consoleURL?.let { it to Provider.braveAnswers.name }
         errorHost?.lowercase()?.let { host ->
-            for (preset in Provider.presets) {
+            for (preset in Provider.known) {
                 val presetHost = runCatching { URI(preset.endpoint).host }.getOrNull()?.lowercase() ?: continue
                 if (vendorDomain(host) == vendorDomain(presetHost)) preset.consoleURL?.let { return it to preset.name }
             }

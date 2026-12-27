@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeychainTests.swift (iOS v1.2.1; all 14; the roundtrip tests run against the file store with an
+// ports: teemoonTests/KeychainTests.swift (iOS v1.3.0; all 14; the roundtrip tests run against the file store with an
 //        in-memory AES-GCM cipher — the Android Keystore master key itself needs a device)
 package ai.teemoon.providers
 
@@ -65,7 +65,10 @@ class KeystoreTest {
     @Test fun save_specialCharacters() {
         val k = keystore(); val v = "sk-proj-abc123!@#\$%^&*()_+-=[]{}|;':\",./<>?"; k.save(v, testKey); assertEquals(v, k.load(testKey))
     }
-    @Test fun save_unicodeValue() { val k = keystore(); val v = "日本語テスト-🔑-مفتاح"; k.save(v, testKey); assertEquals(v, k.load(testKey)) }
+    /** protects: only one key is ever stored ([CredentialHeaders.isSendable]); what was there stays. */
+    @Test fun save_refusesWhatIsNotOneKey() { val k = keystore(); k.save("sk-one", testKey)
+        for (v in listOf("日本語テスト-🔑", "sk-one sk-two", "sk-one\nsk-two", "sk-\u0000one", " sk-one")) assertTrue(v, runCatching { k.save(v, testKey) }.exceptionOrNull() is KeystoreException.InvalidInput)
+        assertEquals("sk-one", k.load(testKey)) }
     @Test fun save_longValue() { val k = keystore(); val v = "a".repeat(10_000); k.save(v, testKey); assertEquals(v, k.load(testKey)) }
 
     @Test fun keystoreError_messages() {

@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: a sheet's list under flings (perf/120-sheet-scroll, the maintainer on the Pixel, build 32b9b10f, via pm 2026-12-09:
+// android-only: a sheet's list under flings (perf/120-sheet-scroll, the maintainer on the Pixel, build 32b9b10f, via 2026-12-09:
 // "scroll performance is slow on sheets now"). Two sheets, each in dark and in light (the app's own appearance setting, so
 // light draws Lift's rows with their shadow and hairline):
 //   - the where sheet at its full height: a fireworks setup with 16 equipped models makes it long enough to fling;
@@ -9,7 +9,7 @@ package ai.teemoon.app
 // the activity's window collects every frame from the first fling to the last one's settle; logcat (tag teemoon,
 // "[sheetscroll]") and sheetscroll/<scenario>.txt get the frame count, p50 / p90 / p99 / max, frames over one refresh and
 // jank (JankStats' heuristic: over twice the refresh interval), and p50/p99 per stage.
-// THE BAR (pm 2026-12-09): each scenario's p90 within +10% of 4d7bec30's, the build before the continuous corner, and its jank
+// THE BAR (2026-12-09): each scenario's p90 within +10% of 4d7bec30's, the build before the continuous corner, and its jank
 // no more than 1.5x 4d7bec30's (LIMITS; 4d7bec30 on the Pixel 10 Pro, 2026-12-09 18:15). One refresh at 120 Hz (8.3 ms) was
 // the first bar; 4d7bec30 itself reads p90 11.5-12.6 ms, so it measured the sheets, not this regression.
 //
@@ -75,7 +75,7 @@ class SheetScrollJankTest : RealClockDriver() {
         assertOpen("where", "fireworks"); tap(waitFor("no fireworks row in the cloud tab") { byTag("where.preset.fireworks") }); Thread.sleep(1_500)
         waitFor("the browser did not list the models", 20_000) { find { it.text().contains(FAKE.first().displayName.lowercase()) } }
         Thread.sleep(1_000)
-        measure("browser-${mode.stored}", "browse models") { n -> n.descendants().any { it.text().contains(FAKE.first().displayName.lowercase()) } }
+        measure("browser-${mode.stored}", "fireworks") { n -> n.descendants().any { it.text().contains(FAKE.first().displayName.lowercase()) } }
     }
 
     // ── the app
@@ -186,7 +186,7 @@ class SheetScrollJankTest : RealClockDriver() {
     /** The sheet is open in the e2e app (its title [open] in the tree): the only state any input here may go into. */
     private fun assertOpen(open: String, why: String) {
         assertE2eInFront()
-        val there = onTree { a -> a.any { it.tag() == "page.scroll" || it.text() == "browse models" } && a.any { it.text() == open || it.text() == "browse models" } }
+        val there = onTree { a -> a.any { it.tag() == "page.scroll" || it.text() == "fireworks" } && a.any { it.text() == open || it.text() == "fireworks" } }
         assertTrue("$why: the $open sheet is not on screen (it closed?): refusing input", there)
     }
     /** Animator scale 1 for the flings (see the header), put back as found. */

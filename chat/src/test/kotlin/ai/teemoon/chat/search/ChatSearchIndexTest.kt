@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchIndexTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ChatSearchIndexTests.swift (iOS v1.3.0)
 package ai.teemoon.chat.search
 
 import ai.teemoon.chat.search.ChatSearchGranularity.MESSAGES
@@ -114,6 +114,8 @@ class ChatSearchIndexTest {
     // MARK: - Query sanitiser: every case is something a user types by accident and FTS5 treats as syntax.
 
     @Test fun match_quotesEachTokenAndPrefixesTheLast() { assertEquals("\"hello\" \"world\"*", ChatSearchIndex.matchExpression("hello world")) }
+    /** As on a phone, whose `\s` is every script's space (2026-12-23): two words typed with the full-width one are two words. */
+    @Test fun match_splitsAtAnyScriptsSpace() { assertEquals("\"東京\" \"大阪\"*", ChatSearchIndex.matchExpression("東京\u3000大阪")) }
     @Test fun match_survivesOperatorCharacters() { assertEquals("\"c++\"*", ChatSearchIndex.matchExpression("c++")) }
     @Test fun match_neutralisesBareOperators() {
         assertEquals("\"NOT\"*", ChatSearchIndex.matchExpression("NOT")); assertEquals("\"cats\" \"AND\" \"dogs\"*", ChatSearchIndex.matchExpression("cats AND dogs"))

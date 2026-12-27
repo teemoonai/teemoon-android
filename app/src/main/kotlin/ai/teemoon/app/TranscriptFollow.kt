@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1; the follow contract: the 50 pt interruption rule, the 40 ms
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0; the follow contract: the 50 pt interruption rule, the 40 ms
 //        pin floor, armSettle / armHold, the drag callbacks) and docs/TRANSCRIPT_ANCHOR.md (phase A slack / phase B pin) — as a
 //        pure policy the Compose transcript drives; the formulas it consumes are Transcript.kt
 package ai.teemoon.app
@@ -62,6 +62,9 @@ class TranscriptFollow(private val now: () -> Double) {
 
     // MARK: - the scroll callbacks (UIScrollViewDelegate, in order)
 
+    /** The reader opened or closed a section after the turn: their place, so what is left of the settle no longer pins the end. */
+    fun onDisclosure() { settleUntil = 0.0 }
+
     fun onDragBegan(offsetY: Double) { isUserDriving = true; dragAnchorY = offsetY; settleUntil = 0.0; releaseHold() }
 
     /** Every offset change; [distanceFromEnd] is how far the viewport's bottom sits above the content's end. */
@@ -83,6 +86,114 @@ class TranscriptFollow(private val now: () -> Double) {
         const val SETTLE_AT_START = 0.6
         const val SETTLE_AT_END = 1.0
         const val HOLD_AT_END = 1.0
+    }
+}
+
+/**
+ * android-only (#113, the maintainer 2026-12-16: "the screen jumping around a few lines when generation is happening especially at end
+ * of generation", DeepSeek on near.ai): how one phase-B pin moves the transcript, given how far the end is below its rest
+ * ([deltaDp]) and whether a glide is still moving. Each rule is a jump the replay measured (StreamJumpReplayTest):
+ *  - A GLIDE IN FLIGHT IS NOT CUT SHORT. The next chunk's pin found the glide's last few dp left (under START_THRESHOLD), cancelled
+ *    it and snapped them: a 7–10 dp step after three 3 dp ones, once per wrapped line of every streamed reply. A pin under the
+ *    retarget distance now lets the glide finish (a burst over it still retargets, as FollowGlide says).
+ *  - THE HAND-OFF GLIDES. The settle pin snapped whatever the turn's end left below the composer in one frame: the glide's
+ *    remainder (13.5 dp), the final markdown's height (a closed fence 84.5 dp, a table 44.5 dp), the developer card (244 dp).
+ *    It now glides like the live follow: a wrap-sized move over FollowGlide's 0.12 s, a card-sized one (over JUMP_THRESHOLD)
+ *    over its 0.40 s smoothstep. A glide still in flight at the hand-off is RE-AIMED at the whole remaining distance from where
+ *    it stands (no step, a new target): standing back for it left the end under the composer when the glide had been aimed
+ *    before the card landed and the settle's next pass came after its window (216 dp short in the replay). iOS snaps the
+ *    settle pin (TranscriptView: "settle and thread-open still snap"); the thread-open window still does here (ChatScreen's
+ *    landing window, not this).
+ */
+object FollowStep {
+    enum class Kind { NONE, SNAP, GLIDE, JUMP_GLIDE }
+
+    fun of(deltaDp: Double, mode: PinMode, glideInFlight: Boolean): Kind {
+        if (deltaDp <= 0 || mode == PinMode.OFF) return Kind.NONE
+        if (deltaDp <= FollowGlide.START_THRESHOLD) return if (glideInFlight) Kind.NONE else Kind.SNAP
+        if (glideInFlight && mode == PinMode.THROTTLED && !FollowGlide.shouldRetarget(deltaDp)) return Kind.NONE
+        if (mode == PinMode.IMMEDIATE && FollowGlide.isJump(deltaDp)) return Kind.JUMP_GLIDE
+        return Kind.GLIDE
+    }
+}
+
+/**
+ * android-only (#113): the live follow's glide, OWNED by the transcript as iOS's display-link write is (FollowGlide), stepped
+ * once a frame by the screen. A burst that retargets RE-AIMS it: the whole remaining distance, from where the list stands,
+ * over a fresh [FollowGlide.FOLLOW_GLIDE_DURATION] — with no dead frame. Retargeting by cancelling animateScrollBy and
+ * launching another cost the new animation's first frame (an animation does not move on the frame it starts): when a stream
+ * outran the glide — a table row or a burst of near.ai chunks every frame or two — the follow moved on every OTHER frame,
+ * 10 dp, 0, 9 dp, 0 (the replay's table and think cases), a 30 Hz judder. Pure: distances in px, time in seconds.
+ */
+class FollowGlider {
+    private var remaining = 0.0
+    private var timeLeft = 0.0
+    val active: Boolean get() = remaining != 0.0
+
+    /** Glide [distance] from here over [duration]: a new glide, or the one in flight re-aimed. */
+    fun aim(distance: Double, duration: Double) { remaining = distance; timeLeft = duration }
+
+    /** The scroll for a frame [dt] seconds after the last one: the linear share of what is left; the rest on the last frame. */
+    fun step(dt: Double): Double {
+        if (remaining == 0.0) return 0.0
+        val s = if (dt >= timeLeft) remaining else remaining * dt / timeLeft
+        timeLeft -= dt; remaining -= s
+        if (timeLeft <= 0) remaining = 0.0
+        return s
+    }
+
+    fun stop() { remaining = 0.0; timeLeft = 0.0 }
+
+    companion object {
+        /** The first frame of a glide has no previous frame to measure from: a 60 Hz frame. */
+        const val FIRST_FRAME = 1.0 / 60
+    }
+}
+
+/**
+ * android-only (#113): the reasoning block folds when the turn ends (AssistantMessageView), and the lazy list holds the reply
+ * row's TOP. A reader whose view starts below the block — scrolled up into the answer, or following a reply taller than the
+ * screen — saw everything under it slide up by the block's height in one frame (−748.5 dp in the replay, a reasoning section
+ * of a few paragraphs). The fold reports itself here first; when the block lies wholly above the list's first visible pixel
+ * and its row is the first one shown, the row's scroll offset drops by what the fold takes, in the same measure pass, so the
+ * answer stays where the reader is looking. A block the reader can still see folds in place, as before.
+ */
+object ThinkFoldAnchor {
+    /** The row's new first-visible offset (px), or null to leave the list alone. */
+    fun offsetAfterFold(rowIsFirstVisible: Boolean, firstVisibleOffset: Int, blockBottom: Float, viewportTop: Float, lostPx: Int): Int? {
+        if (!rowIsFirstVisible || lostPx <= 0 || blockBottom > viewportTop) return null
+        return maxOf(0, firstVisibleOffset - lostPx)
+    }
+}
+
+/**
+ * The room a failure card leaves under its question on a retry (iOS CardRoomLeft, docs/MOTION.md): the question stays where it was from the tap
+ * until the reply has filled that room; what a short reply, or a second failure, leaves of it goes in one short ride once the turn has
+ * landed. Pure, in px from the question's foot down: [below] reaches the visible end as it stood at the tap.
+ */
+class CardRoom(val question: Pair<Int, String>, below: Int, val since: Long) {
+    var below = below; private set
+
+    /**
+     * The slack to keep under the rows on this layout: [ink] is what is drawn under the question (its gaps included), [seen] how far the
+     * visible end is below the question's foot. A reader who scrolls ([driven]) gives back what they leave behind, and is never pulled:
+     * the room always reaches the end they look at. [SPARE] more than that, for a row that gets shorter by a line in between (the chip,
+     * then one word): a list is clamped in the layout itself, before anything can be put back.
+     */
+    fun slack(ink: Int, seen: Int, driven: Boolean, spare: Int): Int {
+        if (driven) below = minOf(below, seen).coerceAtLeast(0)
+        return (maxOf(below + spare, seen) - ink).coerceAtLeast(0)
+    }
+
+    /** The reply has filled it. */
+    fun filled(ink: Int, seen: Int): Boolean = ink >= maxOf(below, seen)
+
+    companion object {
+        /** How long it waits for the turn: a tap may have to ask first. */
+        const val GRACE_MS = 1_000L
+        /** How much of the question stays under the title, however tall the card was. */
+        const val QUESTION_SHOWN_DP = 44f
+        const val SPARE_DP = 32f
     }
 }
 

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.2.1)
+// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.3.0)
 //
 // Full-text search over stored chat messages, backed by an FTS5 sidecar
 // database beside the Room store.
@@ -330,7 +330,8 @@ class ChatSearchIndex(
          * a claim about the user's history that a blank search box has not earned.
          */
         fun matchExpression(query: String, mode: ChatSearchMatchMode = ChatSearchMatchMode.ALL_TERMS): String? {
-            val tokens = query.split(Regex("\\s+")).map { it.replace("\"", "") }.filter { it.isNotEmpty() }
+            // any script's space, the full-width one included: `\s` alone is that on a phone and ASCII on the JVM
+            val tokens = query.split(Regex("[\\s\\p{Z}\\x85]+")).map { it.replace("\"", "") }.filter { it.isNotEmpty() }
             if (tokens.isEmpty()) return null
             return when (mode) {
                 ChatSearchMatchMode.ALL_TERMS -> tokens.mapIndexed { i, t -> if (i == tokens.lastIndex) "\"$t\"*" else "\"$t\"" }.joinToString(" ")

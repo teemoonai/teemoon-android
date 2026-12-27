@@ -11,3 +11,8 @@ build/
 local.properties
 confidential/src/androidTest/
 __pycache__/
+
+# keystores never live in this repository (the dev key is made outside it)
+*.jks
+*.keystore
+*.p12

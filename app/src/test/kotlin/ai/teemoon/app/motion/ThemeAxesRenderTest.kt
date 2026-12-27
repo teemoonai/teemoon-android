@@ -1,4 +1,4 @@
-// The axes' render proof (pm 2026-11-30): the test-only themes (AxisThemes: nap cat with teemoon's plain title, type and
+// The axes' render proof (2026-11-30): the test-only themes (AxisThemes: nap cat with teemoon's plain title, type and
 // shape; teemoon with the animals' sticker title, type and shape) beside their bases, through the same code as every theme —
 // zero theme-specific code. (The poster / banner mixes left with the coconut can, deleted 2026-12-09.) The main screens under a Pixel's bars (24 dp status, 48 dp
 // gesture nav), dark and light: the chat with the keyboard down and up, the empty chat, the chats list, settings and

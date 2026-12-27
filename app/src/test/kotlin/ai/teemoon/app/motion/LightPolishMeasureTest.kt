@@ -1,5 +1,5 @@
 // design: 1.1.2 light polish (the maintainer 2026-11-28, "Park themes, fix light"): the request panel is variant "1 white card" and the
-// sources chip variant "b one capsule" (private notes). The goldens show the picks; this
+// sources chip variant "b one capsule" (the planning notes). The goldens show the picks; this
 // measures them on the composed layout, light against dark, so dark's drawing is pinned by the same test.
 package ai.teemoon.app.motion
 // Robolectric, so it runs in the motion check's JVM (testDebugMotionCheck), apart from Paparazzi's (app/build.gradle.kts).
@@ -104,6 +104,6 @@ class LightPolishMeasureTest {
     /** Light: one capsule with the count; no peeks behind it and no room kept for them. */
     @Test fun inLightTheSourcesChipIsOneCapsule() = assertEquals(0f, peekWidth(dark = false), 0.5f)
 
-    /** Dark is one capsule too since the quiet sources chip (1.2.0, pm 2026-11-29): no peeks, no room kept for them. */
+    /** Dark is one capsule too since the quiet sources chip (1.2.0, 2026-11-29): no peeks, no room kept for them. */
     @Test fun inDarkTheSourcesChipIsOneCapsuleToo() = assertEquals(0f, peekWidth(dark = true), 0.5f)
 }

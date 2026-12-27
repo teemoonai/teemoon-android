@@ -1,7 +1,7 @@
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.1; theQuantFollowsTheModelsEnclaveKey)
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.2.1), (trust-leaks-wording: leaksReviewQualifiesTheHero,
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.0; theQuantFollowsTheModelsEnclaveKey)
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.0), (trust-leaks-wording: leaksReviewQualifiesTheHero,
 //        theReadingClaimNeedsAReviewedBuild, aReviewedLeakOutranksAnUnpublishedImage)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.2.1; everydayRollupWorstClassWins only)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; everydayRollupWorstClassWins only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AuditVerdictClass.COMPROMISABLE
@@ -43,10 +43,10 @@ class TrustVerdictTest {
         val found = "every prompt is written to the container log and shipped to telemetry."
         val v = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS, leaksExposure = found) })
         assertEquals("encrypted to glm-5.2", v.heroTitle)
-        assertEquals("sealed to the model's hardware on the way in. a review of this exact build found: $found", v.heroSubtitle)
+        assertEquals("sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit of this exact build found: $found", v.heroSubtitle)
         assertTrue(v.everydayClaims.any { it.id == "audit" && it.status == TrustClaim.Status.ALERT && it.title == found })
         assertFalse("the fixed sentence is gone", v.everydayClaims.any { it.title.contains("copies what you type") })
-        // nor the blanket claim in its detail: untrue where chat never passes the leaking service (pm, FLUX-only pages)
+        // nor the blanket claim in its detail: untrue where chat never passes the leaking service (review, FLUX-only pages)
         assertEquals("The seal still protects your message on the way in; this is about what happens after it's unlocked.",
             v.everydayClaims.first { it.id == "audit" }.detail)
         val bare = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS) })
@@ -55,7 +55,7 @@ class TrustVerdictTest {
     }
 
     /**
-     * Backlog #7 (iOS, TrustVerdictTests.theAmbiguousCopyIsNotIntroducedAsAFinding, its three checks plus the exact hero): AmbiguousPathCopy is no reviewer's finding, so the
+     * (iOS, TrustVerdictTests.theAmbiguousCopyIsNotIntroducedAsAFinding, its three checks plus the exact hero): AmbiguousPathCopy is no reviewer's finding, so the
      * hero never puts it after "a review of this exact build found:"; the audit row carries it as its title, still an alert.
      */
     @Test fun theAmbiguousCopyIsNotIntroducedAsAFinding() {
@@ -76,13 +76,13 @@ class TrustVerdictTest {
         val caveat = TrustVerdict.make(input { copy(auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT) })
         assertEquals("encrypted to glm-5.2", caveat.heroTitle)
         // COMPROMISABLE (iOS reviewedWithCaveat) names the review's finding, not "not everything … reviewed"; approved by the maintainer 2026-11-26 ("All ok", android session)
-        assertEquals("sealed to the model's hardware on the way in. teemoon's review found code inside that could expose it — see below.", caveat.heroSubtitle)
+        assertEquals("sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit found code inside that could expose it — see below.", caveat.heroSubtitle)
         assertEquals("row 5: the chip is unchanged", "end-to-end encrypted", caveat.chipCaption)
         val reviewed = TrustVerdict.make(input())
         for (v in listOf(reviewed, TrustVerdict.make(input { copy(auditState = null) }), TrustVerdict.make(input { copy(auditState = EverydayAuditState.INCOMPLETE) }),
                 TrustVerdict.make(input { copy(provenanceUnchecked = true) }))) {
             assertEquals(reviewed.heroTitle, v.heroTitle)
-            assertEquals("sealed to glm-5.2's enclave key. near.ai's key service decides which secure enclaves hold it.", v.heroSubtitle)
+            assertEquals("locked to glm-5.2's key. near.ai's key service picks which secure enclaves get it.", v.heroSubtitle)
         }
     }
 
@@ -92,7 +92,7 @@ class TrustVerdictTest {
         })
         assertEquals("sending blocked", v.heroTitle)
         assertEquals(TrustSendPolicy.BLOCK, v.sendPolicy)
-        assertEquals("verification failed — sending blocked", v.chipCaption)
+        assertEquals("check failed, sending blocked", v.chipCaption)
     }
 
     @Test fun softDegradeAsksBeforeSending() {
@@ -177,7 +177,7 @@ class TrustVerdictTest {
         val sealed = v.everydayLadder.first { it.id == "sealed" }
         assertEquals(TrustClaim.Status.ALERT, sealed.status)
         assertEquals("couldn't lock this chat", sealed.title)
-        assertEquals("glm-5.2's key wasn't available, so nothing was sealed to it.", sealed.detail)
+        assertEquals("the header's own cause", "couldn't reach the attestation server.", sealed.detail)
         assertFalse("nothing in the ladder is still checking", v.everydayLadder.any { it.status == TrustClaim.Status.PENDING })
         // still verifying: the step is in progress, as before
         val verifying = TrustVerdict.make(input { copy(attestationState = AttestationState.VERIFYING, e2eeKeyBound = null) })
@@ -199,15 +199,110 @@ class TrustVerdictTest {
                 degradeIsHardFailure = true, e2eeDegradedReason = "the enclave's key changed.")
         })
         assertEquals(TrustChipMode.HARD_BLOCK, v.chipMode)
-        assertEquals("the enclave's key changed. sending is blocked until it re-verifies.", v.heroSubtitle)
+        assertEquals("sending is blocked. the enclave's key changed.", v.heroSubtitle)
         val soft = TrustVerdict.make(input { copy(attestationState = AttestationState.DEGRADED, requiresConfirmation = true) })
-        assertEquals("end-to-end encryption isn't established. nothing is sent without your confirmation.", soft.heroSubtitle)
+        assertEquals("nothing is sent without your confirmation. end-to-end encryption isn't established.", soft.heroSubtitle)
+    }
+
+    // ---- the paused header's last sentence, per state (1.2.2) -----------------------------------------------------------------
+    // The 1.2.2 device run: sending was paused because a check couldn't finish, the question offered only "retry check" and
+    // "don't send", and the header still said "nothing is sent without your confirmation". There was nothing to confirm.
+
+    private fun paused(check: FailedCheck?, line: String, sendOffered: Boolean, hard: Boolean = false, framing: BlockFraming? = null) = TrustVerdict.make(input {
+        copy(attestationState = AttestationState.DEGRADED, requiresConfirmation = true, degradeIsHardFailure = hard, e2eeDegradedReason = line,
+            failure = check?.let { CheckFailure(it, line) }, sendOffered = sendOffered, blockFraming = framing)
+    })
+
+    private val unfinished = setOf(FailedCheck.NEAR_UNREACHABLE, FailedCheck.NODE_REFUSED, FailedCheck.NODE_MISROUTED, FailedCheck.LIST_NOT_LOADED, FailedCheck.CHECK_UNFINISHED)
+
+    /** Which checks count as never having come to an answer: these five, and no check that ran and found something. */
+    @Test fun theUnfinishedChecksAreTheFiveThatNeverCameToAnAnswer() {
+        assertEquals(unfinished, FailedCheck.entries.filter { it.unfinished }.toSet())
+    }
+
+    /** Paused because a check never came to an answer, with no send on offer: the send waits for the check, and the header says that. */
+    @Test fun pausedOnAnUnfinishedCheckWithNoSendOfferedWaitsForTheCheck() {
+        val v = paused(FailedCheck.CHECK_UNFINISHED, ListedEnclaveReason.AMD_UNREACHABLE, sendOffered = false)
+        assertEquals("sending blocked", v.heroTitle)
+        assertEquals("nothing is sent yet. ${ListedEnclaveReason.AMD_UNREACHABLE}", v.heroSubtitle)
+        assertEquals("the gate itself is unchanged", TrustSendPolicy.CONFIRM, v.sendPolicy)
+        // the read node that never answered (the kit's read-node-unreached rows): its everyday sentence, then the same wait
+        assertEquals("nothing is sent yet. couldn't reach near.ai to check this model.",
+            paused(FailedCheck.NEAR_UNREACHABLE, FailedCheck.UNREACHED_LINE, sendOffered = false).heroSubtitle)
+        for (check in unfinished) {
+            val line = "the gate's line for $check."
+            assertEquals("$check", "${TrustVerdict.UNFINISHED_LEAD} ${CheckFailure(check, line).plain}", paused(check, line, sendOffered = false).heroSubtitle)
+        }
+    }
+
+    /** The same kinds of check while the question does offer "send anyway": the confirmation is real, and the line stays. */
+    @Test fun pausedOnAnUnfinishedCheckWithASendOfferedKeepsTheConfirmationLine() {
+        val v = paused(FailedCheck.CHECK_UNFINISHED, ConfidentialSession.INTEL_UNREACHABLE, sendOffered = true)
+        assertEquals("nothing is sent without your confirmation. ${ConfidentialSession.INTEL_UNREACHABLE}", v.heroSubtitle)
+        for (check in unfinished) {
+            val line = "the gate's line for $check."
+            assertEquals("$check", "${TrustVerdict.PAUSED_LEAD} ${CheckFailure(check, line).plain}", paused(check, line, sendOffered = true).heroSubtitle)
+        }
+    }
+
+    /**
+     * Paused with no send on offer, whatever the check (2026-12-17; DRAFT wording pending the maintainer): the header says the
+     * send waits for the check. Every kind of check, and a paused state that names none. Rewritten: it was
+     * pausedOnAnyOtherCheckKeepsTheConfirmationLine, which kept "without your confirmation" for every check outside the five unfinished
+     * ones even where the question had no row that sends (key rejected, no host, no key).
+     */
+    @Test fun pausedWithNoSendOfferedWaitsForTheCheckWhateverTheCheck() {
+        for (check in FailedCheck.entries) {
+            val line = "the gate's line for $check."
+            assertEquals("$check", "nothing is sent yet. ${CheckFailure(check, line).plain}", paused(check, line, sendOffered = false).heroSubtitle)
+        }
+        val none = TrustVerdict.make(input { copy(attestationState = AttestationState.DEGRADED, requiresConfirmation = true, sendOffered = false) })
+        assertEquals("nothing is sent yet. end-to-end encryption isn't established.", none.heroSubtitle)
+    }
+
+    /** Paused with a send on offer, whatever the check: the confirmation is real, and the line stays. */
+    @Test fun pausedWithASendOfferedKeepsTheConfirmationLineWhateverTheCheck() {
+        for (check in FailedCheck.entries) {
+            val line = "the gate's line for $check."
+            assertEquals("$check", "nothing is sent without your confirmation. ${CheckFailure(check, line).plain}", paused(check, line, sendOffered = true).heroSubtitle)
+        }
+        val none = TrustVerdict.make(input { copy(attestationState = AttestationState.DEGRADED, requiresConfirmation = true, sendOffered = true) })
+        assertEquals("nothing is sent without your confirmation. end-to-end encryption isn't established.", none.heroSubtitle)
+    }
+
+    /** A block keeps its own line in every framing: an unfinished check under a hard block never reads as a wait. */
+    @Test fun aBlockOnAnUnfinishedCheckKeepsTheBlocksLine() {
+        val line = TrustScopeText.UnboundRunning.REASON; val said = "sending is blocked. ${line.removeSuffix(" sending is blocked.")}"
+        assertEquals(said, paused(FailedCheck.CHECK_UNFINISHED, line, sendOffered = false, hard = true).heroSubtitle)
+        assertEquals("$said ${TrustScopeText.UnboundRunning.HERO_TAIL}", paused(FailedCheck.CHECK_UNFINISHED, line, sendOffered = false, hard = true, framing = BlockFraming.UNCONFIRMED).heroSubtitle)
+        assertEquals("$said ${TrustScopeText.UnboundRunning.CHECKING_HERO_TAIL}", paused(FailedCheck.CHECK_UNFINISHED, line, sendOffered = false, hard = true, framing = BlockFraming.CHECKING).heroSubtitle)
+    }
+
+    /**
+     * iOS round 5 of (kit sendgate 0.9.13 `ask: cannotRecheck`; iOS TrustVerdict.heroSubtitle, E2EESendChoice.blockedCaption):
+     * a known mismatch on a model near.ai no longer serves attested. The hero is the block's, its line is the kit's and nothing follows it
+     * (the line already says sending is blocked and names the way out), and the chip carries the ask's title. Also with the state a
+     * demoted model has: NONE.
+     */
+    @Test fun aBlockThatCannotBeCheckedAgainSaysItsLineAndNothingAfterIt() {
+        val line = TrustScopeText.UnboundRunning.CANNOT_RECHECK_REASON
+        val degraded = paused(FailedCheck.CHECK_UNFINISHED, line, sendOffered = false, hard = true, framing = BlockFraming.CANNOT_RECHECK)
+        val demoted = TrustVerdict.make(input { copy(attestationState = AttestationState.NONE, requiresConfirmation = true, degradeIsHardFailure = true,
+            e2eeDegradedReason = line, sendOffered = false, blockFraming = BlockFraming.CANNOT_RECHECK) })
+        for (v in listOf(degraded, demoted)) {
+            assertEquals("sending blocked", v.heroTitle)
+            assertEquals("sending is blocked. ${line.replace(" sending is blocked.", "")}", v.heroSubtitle)
+            assertTrue(v.heroSubtitle.endsWith("switch models to keep chatting."))
+            assertEquals(TrustChipMode.HARD_BLOCK, v.chipMode)
+            assertEquals("can't check this model again", v.chipCaption)
+        }
     }
 
     @Test fun pluralMismatchAndQuantLabel() {
         val v = TrustVerdict.make(input { copy(mismatchedResponseCount = 3) })
         assertEquals("3 replies didn't check out", v.heroTitle)
-        assertTrue(v.heroSubtitle.contains("but 3 replies couldn't be verified"))
+        assertEquals("3 replies failed their signature check. your chat is still locked to glm-5.2.", v.heroSubtitle)
+        assertEquals("one reply failed its signature check. your chat is still locked to glm-5.2.", TrustVerdict.make(input { copy(mismatchedResponseCount = 1) }).heroSubtitle)
         val q = TrustVerdict.make(input { copy(quant = "fp8") })
         assertEquals("encrypted to glm-5.2's enclave key · fp8", q.heroTitle)
     }
@@ -220,8 +315,8 @@ class TrustVerdictTest {
         // Subtitle and sealed row name the model only, with or without a quant.
         for (quant in listOf(null, "AWQ")) {
             val v = make { copy(quant = quant) }
-            assertEquals("sealed to GLM-5.1's enclave key. near.ai's key service decides which secure enclaves hold it.", v.heroSubtitle)
-            assertEquals("sealed to GLM-5.1's enclave key", v.everydayClaims.first { it.id == "sealed" }.title)
+            assertEquals("locked to GLM-5.1's key. near.ai's key service picks which secure enclaves get it.", v.heroSubtitle)
+            assertEquals("locked to GLM-5.1's key", v.everydayClaims.first { it.id == "sealed" }.title)
         }
         // 1.1.2: the headline speaks for hardware and key only, so an unreviewed build keeps the enclave-key title.
         assertEquals("encrypted to GLM-5.1's enclave key · AWQ", make { copy(quant = "AWQ", auditState = null) }.heroTitle)
@@ -236,9 +331,10 @@ class TrustVerdictTest {
         })
         val byId = v.everydayClaims.associateBy { it.id }
         assertEquals(TrustClaim.Status.FAIL, byId.getValue("sealed").status)
-        assertEquals("your phone couldn't confirm glm-5.2 holds the key — so nothing has been sent.", byId.getValue("sealed").detail)
+        assertEquals("nothing was sent. your phone couldn't confirm glm-5.2's key.", byId.getValue("sealed").detail)
         assertEquals(TrustClaim.Status.FAIL, byId.getValue("identity").status)
-        assertEquals("digest mismatch", byId.getValue("identity").detail)
+        //  (Android leads; iOS port pending (1.2.2)): the everyday step says the one not-traced sentence; the image and the reason stay in the expert chain
+        assertEquals(FailedCheck.CODE_NOT_TRACED, byId.getValue("identity").detail)
         assertEquals(TrustClaim.Status.INFO, byId.getValue("audit").status)
         assertEquals(TrustClaim.Status.INFO, byId.getValue("drift").status)
         assertEquals(TrustClaim.Status.FAIL, byId.getValue("signed").status)
@@ -265,7 +361,7 @@ class TrustVerdictTest {
         val v = TrustVerdict.make(TrustVerdict.Input(attestationState = AttestationState.OK, modelName = "m", auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT))
         val c = v.everydayClaims.first { it.id == "audit" }
         assertEquals(TrustClaim.Status.INFO, c.status)
-        assertEquals("the code that can read your message was reviewed, with a catch", c.title)
-        assertEquals("teemoon's AI-assisted review found nothing set to copy your words in this exact setup, but someone with near.ai's operator access could change that.", c.detail)
+        assertEquals("fable miniaudit done, with a catch", c.title)
+        assertEquals("teemoon's AI-assisted fable miniaudit found nothing copying messages here. near.ai operators could still change the setup.", c.detail)
     }
 }

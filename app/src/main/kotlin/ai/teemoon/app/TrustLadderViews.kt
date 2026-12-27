@@ -1,16 +1,18 @@
 // ports: teemoon/Views/Chat/EnclaveGroupView.swift, TrustSeamDivider.swift, NoActionLogNotice.swift, RecipeCardView.swift,
-//        ImageRowView.swift, NodeEgressSection.swift, FableAuditBlock.swift (iOS v1.2.1; TrustSeamDivider.swift (iOS v1.2.1)) — every branch, in the same
+//        ImageRowView.swift, NodeEgressSection.swift, FableAuditBlock.swift (iOS v1.3.0; TrustSeamDivider.swift (iOS v1.3.0)) — every branch, in the same
 //        registers. (These were one 892-line TrustLadderKnownCode.swift until iOS split them into "honest filenames"
 //        in 4f367df on 2026-08-30 — two days BEFORE the 2026-09-01 baseline, so the old name never existed at the sha
-//        this header pins to. Corrected 2026-09-22.) teemoon/Views/Chat/TrustLadder.swift (iOS v1.2.1)
-//        (ValuePill), teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.1; proofText), teemoon/Views/Chat/TrustLadderView+Sections.swift (iOS v1.2.1)
+//        this header pins to. Corrected 2026-09-22.) teemoon/Views/Chat/TrustLadder.swift (iOS v1.3.0)
+//        (ValuePill), teemoon/Views/Chat/VerificationRunView.swift (iOS v1.3.0; proofText), teemoon/Views/Chat/TrustLadderView+Sections.swift (iOS v1.3.0)
 //        (EvidenceCard / EvidenceRowView) — the section views, rebuilt in Compose. Registers, as the Swift keeps them: teeVerified for
 //        facts that are the design working, red only for tamper evidence, orange for what cannot be checked, secondary for plain facts.
 package ai.teemoon.app
 
+import androidx.compose.ui.platform.testTag
 import ai.teemoon.confidential.AuditIndex
 import ai.teemoon.confidential.AuditVerdictClass
 import ai.teemoon.confidential.EnclaveGroup
+import ai.teemoon.confidential.GuestOSDraftCopy
 import ai.teemoon.confidential.GuestOSProvenance
 import ai.teemoon.confidential.ImageEntry
 import ai.teemoon.confidential.MeasuredConfig
@@ -18,6 +20,8 @@ import ai.teemoon.confidential.ModelLayerVerification
 import ai.teemoon.confidential.NodeFinding
 import ai.teemoon.confidential.PlaintextExposure
 import ai.teemoon.confidential.StepState
+import ai.teemoon.confidential.CardMark
+import ai.teemoon.confidential.CardProof
 import ai.teemoon.confidential.DeployLogBinding
 import ai.teemoon.confidential.TrustScopeLine
 import ai.teemoon.confidential.TrustScopeText
@@ -95,6 +99,7 @@ object ImageRowPresentation {
             PlaintextExposure.Capability.PROCESS_ACCESS -> 2
             PlaintextExposure.Capability.DEVICE_PRIVILEGE -> 3
             PlaintextExposure.Capability.LOG_ACCESS -> 4
+            PlaintextExposure.Capability.PROOF_ACCESS -> 5
             null -> null
         }
     }
@@ -102,21 +107,33 @@ object ImageRowPresentation {
         if (image.kind == ImageEntry.Kind.GUEST_OS || image.plaintextRole != null) return "sees your message"
         return image.capability?.capsule
     }
+    /** The quiet line under an image whose build proof was checked with older Sigstore keys. The expert view's alone; no colour and no verdict reads it. */
+    fun keysNote(image: ImageEntry, rung: TrustRung): String? = ai.teemoon.confidential.SigstoreKeysDraftCopy.OLDER.takeIf { image.usedOlderKeys && rung == TrustRung.EXPERT }
     fun capNote(image: ImageEntry): String? {
-        if (image.kind == ImageEntry.Kind.GUEST_OS) return "as the kernel it manages every container’s memory, so your plaintext is unavoidably visible to it — intrinsic to any OS, which is why its image is measured into the quote."
+        if (image.kind == ImageEntry.Kind.GUEST_OS) return ai.teemoon.confidential.GuestOSDraftCopy.SEES_MEMORY
         return when (image.plaintextRole) {
             PlaintextExposure.Role.E2EE_TERMINATOR -> "decrypts your request sealed to the model key."
             PlaintextExposure.Role.MODEL_SERVER -> "runs the model over your plaintext tokens."
             null -> null
         }
     }
-    fun egress(tier: Int?): String = when (tier) { 1 -> "plaintext egress"; 2 -> "process-access egress"; 3 -> "metrics egress"; 4 -> "log-forwarding egress"; else -> "" }
+    fun egress(tier: Int?): String = when (tier) { 1 -> "plaintext egress"; 2 -> "process-access egress"; 3 -> "metrics egress"; 4 -> "log-forwarding egress"; 5 -> "proof-access egress"; else -> "" }
 
     /** RecipeCardView's verdict line and scope caption. */
-    fun recipeVerdict(verification: ModelLayerVerification?, tagPinnedCount: Int): String? = when (verification) {
-        ModelLayerVerification.VERIFIED -> if (tagPinnedCount == 0) "verified on this device ✓" else "recipe file verified on this device ✓"
-        ModelLayerVerification.HASH_MISMATCH -> "✗ does not match the action log — recipe unverified, do not trust"
+    /**
+     * [row]: how a mismatch is worded (backlog #108 round 4, kit sendgate 0.9.11): by ConfidentialSession.blockFraming, the ONE value the ask,
+     * the chip, the hero and the refusal read, and as its own row when the mismatch is known from before. Round 3 chose it by the log's
+     * binding, which while the read scope was in flight said "that log isn't confirmed by hardware" beside surfaces that said "still
+     * checking" (Android audit round 3, L1). The default row is the failed one. A recipe over 512 KB reads "too large to check", never
+     * "source unreachable … (transient)": the source was reached and the state is permanent (audit L6). The words are the session's
+     * ([ai.teemoon.confidential.TrustScopeText.UnboundRunning], DRAFT).
+     */
+    fun recipeVerdict(verification: ModelLayerVerification?, tagPinnedCount: Int, row: ai.teemoon.confidential.RecipeRow = ai.teemoon.confidential.RecipeRow(),
+                      /** The tick stands only on a log whose quote does. */ proof: CardProof = CardProof()): String? = when (verification) {
+        ModelLayerVerification.VERIFIED -> (if (tagPinnedCount == 0) "verified on this device" else "recipe file verified on this device") + if (proof.actionLog) " ✓" else ""
+        ModelLayerVerification.HASH_MISMATCH -> row.mismatchText
         ModelLayerVerification.FETCH_FAILED -> "source unreachable — could not verify (transient)"
+        ModelLayerVerification.TOO_LARGE -> ai.teemoon.confidential.TrustScopeText.UnboundRunning.RECIPE_TOO_LARGE
         null -> null
     }
     fun recipeScopeCaption(verification: ModelLayerVerification?, images: List<ImageEntry>): String? {
@@ -168,7 +185,7 @@ private val footnote @Composable get() = MaterialTheme.typography.bodySmall
  * Every colour the expert rows draw (the audit block, the exposure caption), one place, so ExpertColoursContrastTest reads
  * what the screen draws: text at 4.5:1 and glyphs at 3:1 on the evidence card, light and dark.
  *
- * The maintainer's pick "B" (q14, pm 2026-11-29; private notes "trust/expert screen"): the verdict is an INK word after a
+ * The maintainer's pick "B" (q14, pm 2026-11-29; the planning notes "trust/expert screen"): the verdict is an INK word after a
  * dot in its trust hue (pass = ok green, qualified = warning, leaks and compromisable = red, inconclusive and unknown = ink2) —
  * no filled badge, so no off-palette teal (2.22:1) and no hue as text; the exposure is a plain ink2 caption, not a green
  * capsule (green reads as good); the audit is a borderless row under a hairline with a chevron, not a peach card with an
@@ -206,6 +223,9 @@ object ExpertColours {
         leading?.invoke(); Text(text, style = caption2.copy(fontWeight = weight), color = drawn.ink)
     }
 }
+/** A chip that states a fact and claims nothing: grey on the fill. */
+@Composable private fun QuietTag(text: String, weight: FontWeight = FontWeight.Normal) =
+    Text(text, style = caption2.copy(fontWeight = weight), color = TeemoonColors.secondaryLabel, modifier = Modifier.clip(CircleShape).background(TeemoonColors.fill).padding(horizontal = 6.dp, vertical = 2.dp))
 @Composable private fun SubHeader(text: String, color: Color = TeemoonColors.secondaryLabel) = Text(text.uppercase(), style = caption2.copy(fontWeight = FontWeight.SemiBold), color = color, modifier = Modifier.padding(top = 2.dp))
 
 // The SF glyphs this screen speaks in, drawn (no symbol font here): the seal, the octagon, the triangle, the magnifier over a
@@ -252,7 +272,7 @@ object ExpertColours {
 /** The tier glyph on the plaintext capsule: eye (sees), cpu (process access), memorychip (device privilege), doc.text (logs). */
 @Composable private fun TierGlyph(tier: Int?, color: Color, sizeDp: Dp = 11.dp) {
     when (tier) {
-        2 -> Canvas(Modifier.size(sizeDp)) { val w = size.width; val h = size.height; val s = w * 0.1f; drawRoundRect(color, topLeft = Offset(w * 0.22f, h * 0.22f), size = Size(w * 0.56f, h * 0.56f), cornerRadius = CornerRadius(w * 0.08f), style = Stroke(s)); for (f in listOf(0.35f, 0.5f, 0.65f)) { drawLine(color, Offset(w * f, h * 0.06f), Offset(w * f, h * 0.22f), s); drawLine(color, Offset(w * f, h * 0.78f), Offset(w * f, h * 0.94f), s); drawLine(color, Offset(w * 0.06f, h * f), Offset(w * 0.22f, h * f), s); drawLine(color, Offset(w * 0.78f, h * f), Offset(w * 0.94f, h * f), s) } }
+        2, 5 -> Canvas(Modifier.size(sizeDp)) { val w = size.width; val h = size.height; val s = w * 0.1f; drawRoundRect(color, topLeft = Offset(w * 0.22f, h * 0.22f), size = Size(w * 0.56f, h * 0.56f), cornerRadius = CornerRadius(w * 0.08f), style = Stroke(s)); for (f in listOf(0.35f, 0.5f, 0.65f)) { drawLine(color, Offset(w * f, h * 0.06f), Offset(w * f, h * 0.22f), s); drawLine(color, Offset(w * f, h * 0.78f), Offset(w * f, h * 0.94f), s); drawLine(color, Offset(w * 0.06f, h * f), Offset(w * 0.22f, h * f), s); drawLine(color, Offset(w * 0.78f, h * f), Offset(w * 0.94f, h * f), s) } }
         3 -> Canvas(Modifier.size(sizeDp)) { val w = size.width; val h = size.height; val s = w * 0.1f; drawRoundRect(color, topLeft = Offset(w * 0.1f, h * 0.28f), size = Size(w * 0.8f, h * 0.44f), cornerRadius = CornerRadius(w * 0.08f), style = Stroke(s)); for (f in listOf(0.28f, 0.44f, 0.6f, 0.76f)) drawLine(color, Offset(w * f, h * 0.72f), Offset(w * f, h * 0.9f), s) }
         4 -> Canvas(Modifier.size(sizeDp)) { val w = size.width; val h = size.height; val s = w * 0.1f; val cap = StrokeCap.Round; drawRoundRect(color, topLeft = Offset(w * 0.16f, h * 0.06f), size = Size(w * 0.68f, h * 0.88f), cornerRadius = CornerRadius(w * 0.1f), style = Stroke(s)); for (i in 0..2) { val y = h * (0.32f + i * 0.18f); drawLine(color, Offset(w * 0.32f, y), Offset(w * 0.68f, y), s, cap) } }
         else -> EyeGlyph(open = true, tint = color, sizeDp = sizeDp)
@@ -280,27 +300,75 @@ fun ValuePill(value: String, fullValue: String? = null, onCopy: (String) -> Unit
 @Composable
 fun EvidenceCard(title: String, subtitle: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().floatingSurface(themeCorners(CardRadii.trustCard(LocalLightStyle.current)), TeemoonColors.groupedCard, card = true).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall); caption(subtitle); content()
+        Text(title, style = MaterialTheme.typography.titleSmall); if (subtitle.isNotEmpty()) caption(subtitle); content()
+    }
+}
+
+/** A check's mark: a row's, and the failed check's card. */
+@Composable
+internal fun EvidenceMark(state: StepState) {
+    // the ✓/✕ are text and grow with the reader's text size: the mark's column grows with them, or at 200% the mark ran
+    // into its label (A6 screen check, pm 2026-11-06)
+    val markW = 16.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    when (state) {
+        // iOS EvidenceRow: `.live, .pending, .none` are a small ProgressView. A green dot read as a pass while the
+        // check was still in flight (T1 goldens, 2026-11-06).
+        StepState.LIVE, StepState.PENDING ->
+            androidx.compose.foundation.layout.Box(Modifier.width(markW).padding(top = 3.dp)) { SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.size(14.dp)) }
+        StepState.DONE -> Text("✓", color = TrustTone.OK.color(), modifier = Modifier.width(markW))
+        StepState.STUCK -> Text("✕", color = TrustTone.FAILED.color(), modifier = Modifier.width(markW))
+        // couldn't check (an outage): orange, never the red of evidence (trust-unchecked-glyph, the maintainer 2026-11-06)
+        StepState.UNCHECKED -> androidx.compose.foundation.layout.Box(Modifier.width(markW).padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.warningMark) }
     }
 }
 
 @Composable
-fun EvidenceRowView(item: EvidenceItem) {
-    // the ✓/✕ are text and grow with the reader's text size: the mark's column grows with them, or at 200% the mark ran
-    // into its label (A6 screen check, pm 2026-11-06)
-    val markW = 16.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+fun EvidenceRowView(item: EvidenceItem, onCopy: (String) -> Unit = {}, onJump: (ai.teemoon.confidential.NearHome) -> Unit = {}) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        when (item.state) {
-            // iOS EvidenceRow: `.live, .pending, .none` are a small ProgressView. A green dot read as a pass while the
-            // check was still in flight (T1 goldens, 2026-11-06).
-            StepState.LIVE, StepState.PENDING ->
-                androidx.compose.foundation.layout.Box(Modifier.width(markW).padding(top = 3.dp)) { SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.size(14.dp)) }
-            StepState.DONE -> Text("✓", color = TrustTone.OK.color(), modifier = Modifier.width(markW))
-            StepState.STUCK -> Text("✕", color = TrustTone.FAILED.color(), modifier = Modifier.width(markW))
-            // couldn't check (an outage): orange, never the red of evidence (trust-unchecked-glyph, the maintainer 2026-11-06)
-            StepState.UNCHECKED -> androidx.compose.foundation.layout.Box(Modifier.width(markW).padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.warningMark) }
+        EvidenceMark(item.state)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(item.label, style = MaterialTheme.typography.bodyMedium); ProofText(item.detail, captionStyle)
+            item.line?.let { Text(ai.teemoon.confidential.NearFailureText.clean(it), style = captionStyle, color = TeemoonColors.secondaryLabel) }
+            if (item.errors.isNotEmpty()) NearFailureRows(item.errors, onCopy, item.detail)
+            item.jump?.let { home -> Text("${home.title} ↑", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, textDecoration = LinkUnderline), color = TeemoonColors.link, modifier = Modifier.padding(top = 2.dp).clickable { onJump(home) }) }
+            if (item.notices.isNotEmpty()) IntelNoticeLinks(item.notices)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(item.label, style = MaterialTheme.typography.bodyMedium); ProofText(item.detail, captionStyle) }
+    }
+}
+
+/** Each error's code in the value pill, whose copy button yields the whole error, over its details. A plain Text: the words may be a server's. */
+@Composable
+internal fun NearFailureRows(errors: List<ai.teemoon.confidential.NearFailureEntry>, onCopy: (String) -> Unit, /** What stands above them, never said twice. */ said: String = "") {
+    errors.forEach { e ->
+        Column(Modifier.padding(top = 4.dp).testTag("trust.error"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ValuePill(e.pill, e.copied, onCopy)
+            if (e.detail.isNotEmpty() && e.detail != ai.teemoon.confidential.NearFailureText.clean(said)) Text(e.detail, style = captionStyle, color = TeemoonColors.secondaryLabel)
+        }
+    }
+}
+
+/** A section's error in place of its general text: the mark, the sentence, the check's own line, and each error. */
+@Composable
+internal fun SectionErrorView(error: ai.teemoon.confidential.SectionError, onCopy: (String) -> Unit) {
+    fun clean(text: String) = ai.teemoon.confidential.NearFailureText.clean(text)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        EvidenceMark(error.state)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(clean(error.sentence), style = captionStyle, color = TeemoonColors.label)
+            error.line?.let { Text(clean(it), style = captionStyle, color = TeemoonColors.secondaryLabel) }
+            NearFailureRows(error.entries, onCopy, error.sentence)
+        }
+    }
+}
+
+/** Intel's notices on a quote that passed: a link to Intel's own page, or plain text for an id that isn't shaped like Intel's. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun IntelNoticeLinks(notices: List<ai.teemoon.confidential.IntelNotice>) {
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(ai.teemoon.confidential.NearFailureCopy.NOTICES, style = captionStyle, color = TeemoonColors.secondaryLabel)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            notices.forEach { n -> if (n.url != null) LinkLine(n.id, n.url) else Text(n.id, style = caption2, color = TeemoonColors.secondaryLabel) }
+        }
     }
 }
 
@@ -337,7 +405,7 @@ fun FableAuditBlock(url: String, title: String, subtitle: String, verdict: Strin
 
 /** The review block's lines when the index records no verdict for the page (pm audit-index sweep #4f). */
 internal object FableAuditCopy {
-    const val VERDICT_NOT_RECORDED = "verdict not recorded — open the review"
+    const val VERDICT_NOT_RECORDED = "verdict not recorded — open the fable miniaudit"
     /** (subtitle shown, the note under it): no "reviewed" claim without a verdict (trust-audit-links-gated, the maintainer 2026-11-06). */
     fun withoutVerdict(@Suppress("UNUSED_PARAMETER") subtitle: String): Pair<String?, String> = null to VERDICT_NOT_RECORDED
 }
@@ -365,7 +433,7 @@ fun NodeEgressSection(findings: List<NodeFinding>) {
     Column(Modifier.fillMaxWidth().padding(top = 3.dp).border(0.5.dp, TeemoonColors.separator, themeCorners(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("plaintext egress · this node", style = captionStyle.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.label)
-            caption("what ${if (sources == 1) "the published review" else "the $sources published reviews"} found at this attestation's exact identities — live at deployed flags first.")
+            caption("what ${if (sources == 1) "the published fable miniaudit" else "the $sources published fable miniaudits"} found at this attestation's exact identities — live at deployed flags first.")
         }
         if (split.live.isNotEmpty()) { SubHeader("live at deployed flags", TeemoonColors.red); split.live.forEach { row(it) } }
         if (split.latent.isNotEmpty()) { SubHeader("latent — off, armed, or opt-in"); split.latent.forEach { row(it) } }
@@ -382,13 +450,13 @@ fun NodeEgressSection(findings: List<NodeFinding>) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ImageRowView(image: ImageEntry, rung: TrustRung, audit: AuditIndex = AuditIndex.shared, onCopy: (String) -> Unit = {},
-                 /** Trust scope's word on this image's value, e.g. " · in the quote ✓" for the guest OS. */
+                 /** Trust scope's word on this image's value, e.g. " · reported in the quote" for the guest OS. */
                  valueSuffix: String = "",
                  /** Trust scope's line for this image, e.g. the compose manager's running digest. */
-                 scopeLine: TrustScopeLine? = null, reviewLine: TrustScopeLine? = null) {
+                 scopeLine: TrustScopeLine? = null, reviewLine: TrustScopeLine? = null, proof: CardProof = CardProof()) {
     val expert = rung == TrustRung.EXPERT
     val tier = ImageRowPresentation.tier(image)
-    val unverified = image.kind == ImageEntry.Kind.UNVERIFIED; val tagPinned = image.kind == ImageEntry.Kind.TAG_PINNED
+    val unverified = image.kind == ImageEntry.Kind.UNVERIFIED; val tagPinned = image.kind == ImageEntry.Kind.TAG_PINNED; val uncheckable = tagPinned || image.kind == ImageEntry.Kind.UNREAD_FILE
     Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         // A FlowRow: the provenance chip goes under the name when both don't fit, instead of squeezing the name to a few
         // letters (large text, the maintainer 2026-11-01). The name wraps, breaking after "/" and before "@" — never cut mid-word
@@ -398,9 +466,9 @@ fun ImageRowView(image: ImageEntry, rung: TrustRung, audit: AuditIndex = AuditIn
             // The provenance-tier chip beside the name: a red `unverified` always shows; a tag-pinned row's chip is ORANGE
             // (cannot-check — a tag pins no bytes), never red (red = positive evidence of tamper).
             if (image.kind != ImageEntry.Kind.LOCAL) {
-                val color = if (unverified) TeemoonColors.red else if (tagPinned) TeemoonColors.orange else TeemoonColors.secondaryLabel
-                if (unverified || tagPinned) CapsuleTag(image.kind.label, if (unverified) CapsuleTone.DANGER else CapsuleTone.WARNING, weight = FontWeight.Normal)
-                else Text(image.kind.label, style = caption2, color = color, modifier = Modifier.clip(CircleShape).background(TeemoonColors.fill).padding(horizontal = 6.dp, vertical = 2.dp))
+                val color = if (unverified) TeemoonColors.red else if (uncheckable) TeemoonColors.orange else TeemoonColors.secondaryLabel
+                if (unverified || uncheckable) CapsuleTag(image.kind.label, if (unverified) CapsuleTone.DANGER else CapsuleTone.WARNING, weight = FontWeight.Normal)
+                else QuietTag(image.kind.label)
             }
         }
         // Green plaintext-tier capsule — one soft teeVerified register at every tier: these facts are the design working, not warnings.
@@ -410,37 +478,38 @@ fun ImageRowView(image: ImageEntry, rung: TrustRung, audit: AuditIndex = AuditIn
                 TierGlyph(tier, ExpertColours.exposureGlyph(p)); Text(label, style = caption2, color = ExpertColours.exposureText(p)) } }
         ImageRowPresentation.capNote(image)?.let { caption(it) }
         if (expert && tier != null) image.auditURL?.let { url ->
-            if (image.kind == ImageEntry.Kind.GUEST_OS) FableAuditBlock(url, "fable miniaudit · guest OS", "image + disk-encryption posture reviewed · this measurement", audit.verdict(url), audit.verdictClass(url))
-            else FableAuditBlock(url, "fable miniaudit", "source reviewed for ${ImageRowPresentation.egress(tier)} · this exact build", audit.verdict(url), audit.verdictClass(url))
+            if (image.kind == ImageEntry.Kind.GUEST_OS) FableAuditBlock(url, "fable miniaudit · guest OS", "image + disk-encryption posture audited · this measurement", audit.verdict(url), audit.verdictClass(url))
+            else FableAuditBlock(url, "fable miniaudit", "source audited for ${ImageRowPresentation.egress(tier)} · this exact build", audit.verdict(url), audit.verdictClass(url))
         }
         // The tag of a tag-pinned image — PLAIN secondary text, never a ValuePill: a tag is a name, not a content hash.
         if (tagPinned) image.tag?.let { caption("tag $it — a name, not a content hash") }
         // Register matches the claim: red = tamper evidence, ORANGE = structurally uncheckable, secondary = plain fact.
-        image.note?.let { Text(it, style = captionStyle, color = if (unverified) TeemoonColors.red else if (tagPinned) TeemoonColors.orange else TeemoonColors.secondaryLabel) }
+        image.note?.let { Text(it, style = captionStyle, color = if (unverified) TeemoonColors.red else if (uncheckable) TeemoonColors.orange else TeemoonColors.secondaryLabel) }
+        ImageRowPresentation.keysNote(image, rung)?.let { caption(it, TeemoonColors.secondaryLabel) }
         if (expert) image.digest?.let { ValuePill(it, image.digestFull, onCopy) }
         // its own line, not inside the pill: the pill is one line and ellipsizes, which cut the suffix off
-        if (expert && valueSuffix.isNotEmpty()) Text(valueSuffix.removePrefix(" · "), style = caption2.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.verified)
+        if (expert && valueSuffix.isNotEmpty()) Text(valueSuffix.removePrefix(" · "), style = caption2.copy(fontWeight = FontWeight.SemiBold), color = if (proof.quote) TeemoonColors.verified else TeemoonColors.secondaryLabel)
         scopeLine?.let { TrustScopeLineView(it) }
         reviewLine?.let { TrustScopeLineView(it) }
         if (image.kind == ImageEntry.Kind.GUEST_OS) {
             // A recorded, out-of-band digest match — a muted source link, never a peer of the orange provenance links; NOT
             // recorded → an amber caution that states what is true and does not claim "doesn't match latest".
-            val src = GuestOSProvenance.source(image.digestFull ?: "")
+            val src = GuestOSProvenance.source(image.digestFull ?: "", image.osMeasured)
             if (src != null) Column(Modifier.padding(top = 1.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (expert) LinkText("${src.tag} · ${src.commit.take(7)}", src.releaseURL, color = TeemoonColors.secondaryLabel, leading = { BoxGlyph(TeemoonColors.secondaryLabel) })
-                caption("recorded match, not a live check: this measured hash equals the image digest that release publishes — reproducible by anyone (download it, compare digest.txt), unlike the per-image provenance links which the app re-derives each session.", TeemoonColors.secondaryLabel)
+                caption(ai.teemoon.confidential.GuestOSDraftCopy.RECORDED_MATCH, TeemoonColors.secondaryLabel)
             } else Row(Modifier.padding(top = 1.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Top) {
                 TriangleGlyph(TeemoonColors.warningMark, 11.dp)
-                Text("teemoon hasn’t matched this guest-OS build to a published near.ai release — it may be newer than this app’s records, or a build outside the public releases. it can’t confirm this is a known-good image.", style = caption2, color = TeemoonColors.orange)
+                Text(GuestOSDraftCopy.UNMATCHED_CAUTION, style = caption2, color = TeemoonColors.orange)
             }
         }
         // What the attested launch config forbids, live-parsed from the hash-verified inner compose — the soft verified register.
-        if (expert && image.configLines.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 2.dp).clip(themeCorners(10.dp)).background(TeemoonColors.verified.copy(alpha = 0.06f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (expert && image.configLines.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 2.dp).clip(themeCorners(10.dp)).background((if (proof.actionLog) TeemoonColors.verified else TeemoonColors.secondaryLabel).copy(alpha = 0.06f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             SubHeader("in the attested compose")
             image.configLines.forEach { line ->
                 val holds = line.state == MeasuredConfig.Line.State.HOLDS
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { CircleMark(ok = holds, color = if (holds) TeemoonColors.verified else TeemoonColors.orange) }
+                    Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { if (holds && !proof.actionLog) Text("–", style = caption2, color = TeemoonColors.secondaryLabel) else CircleMark(ok = holds, color = if (holds) TeemoonColors.verified else TeemoonColors.orange) }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(line.title, style = captionStyle.copy(fontWeight = FontWeight.Medium), color = TeemoonColors.label); ProofText(line.detail)
                         if (line.links.isNotEmpty()) LinkFlow(Modifier.padding(top = 1.dp)) { line.links.forEach { LinkText(it.title, it.url) } }
@@ -482,24 +551,24 @@ fun TrustSeamDivider(signed: Boolean = true) = Row(Modifier.fillMaxWidth().paddi
 @Composable
 fun RecipeCardView(recipe: EnclaveGroup.RecipeCard, images: List<ImageEntry>, rung: TrustRung, audit: AuditIndex = AuditIndex.shared, onCopy: (String) -> Unit = {},
                    /** Trust scope for this record: (a) on top of the card, (c) below its rows. */
-                   scope: NearTrustScope? = null) {
+                   scope: NearTrustScope? = null, proof: CardProof = CardProof()) {
     val expert = rung == TrustRung.EXPERT
     val isFailure = recipe.verification == ModelLayerVerification.HASH_MISMATCH
-    val tint = when (recipe.verification) { ModelLayerVerification.VERIFIED -> TeemoonColors.verified; ModelLayerVerification.HASH_MISMATCH -> TeemoonColors.red; ModelLayerVerification.FETCH_FAILED -> TeemoonColors.orange; null -> TeemoonColors.secondaryLabel }
+    val tint = when (recipe.verification) { ModelLayerVerification.VERIFIED -> if (proof.actionLog) TeemoonColors.verified else TeemoonColors.secondaryLabel; ModelLayerVerification.HASH_MISMATCH -> TeemoonColors.red; ModelLayerVerification.FETCH_FAILED, ModelLayerVerification.TOO_LARGE -> TeemoonColors.orange; null -> TeemoonColors.secondaryLabel }
     val tagPinned = images.count { it.kind == ImageEntry.Kind.TAG_PINNED }
     Column(Modifier.fillMaxWidth().clip(themeCorners(12.dp)).background(tint.copy(alpha = if (isFailure) 0.08f else 0.05f)).border(if (isFailure) 1.5.dp else 1.dp, tint.copy(alpha = if (isFailure) 0.9f else 0.35f), RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // header
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { ListDocGlyph(TeemoonColors.secondaryLabel); Text("the running recipe", style = footnote.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.label) }
             // (a), the card's first line (near-trust-scope, iOS)
-            TrustScopeText.actionLogLine(scope?.deployLogBinding)?.let { TrustScopeLineView(it) }
+            TrustScopeText.actionLogLine(scope?.deployLogBinding, proof)?.let { TrustScopeLineView(it) }
             // near-trust-scope (the maintainer 2026-11-06): the log NAMES the images ("pinned"/"the exact" overclaimed); a tag names, it doesn't pin
-            Text(MarkdownInline.annotate(if (tagPinned == 0) "the images the action log names — the engine + proxy that handle your message, plus their telemetry sidecars — checked on this device against its `file_sha256`."
+            Text(MarkdownInline.annotate((if (tagPinned == 0) TrustScopeText.RECIPE_NAMES
                                           // before (a) binds the log it may not be called signed (near-trust-scope)
-                                          else ai.teemoon.confidential.TrustScopeText.recipeDeclaresCaption(scope?.deployLogBinding)), style = caption2, color = TeemoonColors.secondaryLabel)
-            val verdict = ImageRowPresentation.recipeVerdict(recipe.verification, tagPinned)
+                                          else TrustScopeText.recipeDeclaresCaption(scope?.deployLogBinding)) + if (recipe.verification == ModelLayerVerification.VERIFIED) TrustScopeText.recipeChecked(DeviceNoun.BOUNDARY) else ""), style = caption2, color = TeemoonColors.secondaryLabel)
+            val verdict = ImageRowPresentation.recipeVerdict(recipe.verification, tagPinned, recipe.row, proof)
             if (verdict != null) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Top) {
-                when (recipe.verification) { ModelLayerVerification.VERIFIED -> SealGlyph(tint, ok = true); ModelLayerVerification.HASH_MISMATCH -> OctagonGlyph(tint); else -> TriangleGlyph(tint) }
+                when (recipe.verification) { ModelLayerVerification.VERIFIED -> if (proof.actionLog) SealGlyph(tint, ok = true) else Text("–", style = caption2, color = tint); ModelLayerVerification.HASH_MISMATCH -> OctagonGlyph(tint); else -> TriangleGlyph(tint) }
                 Text(verdict, style = caption2.copy(fontWeight = FontWeight.SemiBold), color = tint)
             } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(10.dp), color = TeemoonColors.secondaryLabel, strokeWidth = 1.5.dp); EllipsisText("verifying recipe…", style = caption2.copy(fontWeight = FontWeight.Medium), color = TeemoonColors.secondaryLabel)
@@ -507,35 +576,44 @@ fun RecipeCardView(recipe: EnclaveGroup.RecipeCard, images: List<ImageEntry>, ru
             ImageRowPresentation.recipeScopeCaption(recipe.verification, images)?.let { caption(it, TeemoonColors.orange) }
             if (expert) recipe.fileSHA?.takeIf { it.isNotEmpty() }?.let { ValuePill("file_sha256 ${it.take(12)}…", it, onCopy) }
             if (expert) recipe.yamlLink?.let { LinkText(it.title, it.url) }
-            if (expert) recipe.auditURL?.let { FableAuditBlock(it, "fable miniaudit · recipe", "launch flags, logging & egress reviewed · this exact file", audit.verdict(it), audit.verdictClass(it)) }
+            if (expert) recipe.auditURL?.let { FableAuditBlock(it, "fable miniaudit · recipe", "launch flags, logging & egress audited · this exact file", audit.verdict(it), audit.verdictClass(it)) }
         }
         // Two labelled sub-sections INSIDE the one card, partitioned by DATA PATH — never by name. FAIL-SOFT: no handler identified ⇒ the flat list.
         val split = partitionRecipeRows(images, ImageRowPresentation::handlesMessage)
         if (split != null) {
             val (handlers, telemetry) = split
             SubHeader("handles your message")
-            handlers.forEach { ScopedImageRow(it, rung, audit, onCopy, scope) }
+            handlers.forEach { ScopedImageRow(it, rung, audit, onCopy, scope, proof) }
             if (telemetry.isNotEmpty()) {
                 SubHeader("telemetry sidecars")
                 caption(if (telemetry.any { it.kind == ImageEntry.Kind.TAG_PINNED }) "pinned by the same action log and verified the same way — except rows marked ‘pinned by tag’, which the action log names but cannot pin by content — not on your message’s path, but each runs with real privileges inside the enclave: see each row’s tag."
                         else "pinned by the same action log and verified the same way — not on your message’s path, but each runs with real privileges inside the enclave: see each row’s tag.", TeemoonColors.secondaryLabel)
-                telemetry.filterNot(ImageRowPresentation::collapsible).forEach { ScopedImageRow(it, rung, audit, onCopy, scope) }
+                telemetry.filterNot(ImageRowPresentation::collapsible).forEach { ScopedImageRow(it, rung, audit, onCopy, scope, proof) }
                 val collapsed = telemetry.filter(ImageRowPresentation::collapsible)
                 if (collapsed.isNotEmpty()) caption("${collapsed.size} more pinned by tag only — not individually verifiable here: ${collapsed.joinToString(", ") { it.name }}", TeemoonColors.orange)
             }
-        } else images.forEach { ScopedImageRow(it, rung, audit, onCopy, scope) }
+        } else images.forEach { ScopedImageRow(it, rung, audit, onCopy, scope, proof) }
         // (c): what the action log names as running, after the image lists (near-trust-scope, iOS)
-        scope?.let { TrustScopeText.runningRows(it) }?.takeIf { it.isNotEmpty() }?.let { RunningNowSection(it, Modifier.padding(top = 4.dp)) }
+        scope?.let { TrustScopeText.runningRows(it, proof) }?.takeIf { it.isNotEmpty() }?.let { RunningNowSection(it, Modifier.padding(top = 4.dp)) }
         // A mismatch drops the inner compose, so the card can be image-less. Say so — an empty red card must not read as "nothing to see."
         if (images.isEmpty() && isFailure) caption("recipe contents unavailable — the fetched file didn’t match the pinned hash, so its images aren’t shown.")
     }
 }
 
+/** near.ai's start script on this machine ([EnclaveGroup.startScript]); nothing when its manifest has none. */
+@Composable
+private fun StartScriptRow(group: EnclaveGroup) = group.startScript?.let { Text(it, style = captionStyle, color = TeemoonColors.secondaryLabel) } ?: Unit
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EnclaveGroupView(group: EnclaveGroup, rung: TrustRung, audit: AuditIndex = AuditIndex.shared, onCopy: (String) -> Unit = {},
                      /** Trust scope for the model enclave's record; the gateway has none. */
-                     scope: NearTrustScope? = null) {
+                     scope: NearTrustScope? = null,
+                     /** Its check's own error, in place of what the group is when it passed. */
+                     error: ai.teemoon.confidential.SectionError? = null,
+                     /** The card's mark; null outside the trust page: the group's own reading of its quote. */
+                     mark: CardMark? = null,
+                     /** What rests on a quote that stands: the rest is grey, with no tick. */ proof: CardProof = CardProof()) {
     val expert = rung == TrustRung.EXPERT
     Column(Modifier.fillMaxWidth().floatingSurface(themeCorners(CardRadii.trustCard(LocalLightStyle.current)), TeemoonColors.groupedCard, card = true).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -543,20 +621,22 @@ fun EnclaveGroupView(group: EnclaveGroup, rung: TrustRung, audit: AuditIndex = A
             // row, and "quote failed" (then the role) was squeezed to a letter a line (T6 goldens, 2026-11-06).
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(group.role, style = footnote.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.label, modifier = Modifier.align(Alignment.CenterVertically))
-                if (group.primary) CapsuleTag("primary · own quote", CapsuleTone.OK)
+                if (group.primary) { if (proof.quote) CapsuleTag("primary · own quote", CapsuleTone.OK) else QuietTag("primary · own quote", FontWeight.Medium) }
             }
             // Tri-state: a FAILED quote must show a red counter-signal, not silently drop the seal. While Intel's verdict
             // is out the seal waits, as every pending check does (trust-pending-state: no green while pending).
-            if (group.quotePending) SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.size(12.dp))
-            else when (group.quoteVerified) {
-                true -> SealGlyph(TeemoonColors.verified, ok = true)
-                false -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { SealGlyph(TeemoonColors.red, ok = false); Text("quote failed", style = caption2.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.red, maxLines = 1, softWrap = false) }
-                null -> Unit
+            when (mark ?: CardMark.of(group.quoteVerified, group.quotePending, emptyList(), emptyList(), error)) {
+                CardMark.PENDING -> SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.size(12.dp))
+                CardMark.PASSED -> SealGlyph(TeemoonColors.verified, ok = true)
+                CardMark.FAILED -> SealGlyph(TeemoonColors.red, ok = false)
+                CardMark.UNCHECKED -> TriangleGlyph(TeemoonColors.warningMark)
+                CardMark.QUOTE_FAILED -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { SealGlyph(TeemoonColors.red, ok = false); Text("quote failed", style = caption2.copy(fontWeight = FontWeight.SemiBold), color = TeemoonColors.red, maxLines = 1, softWrap = false) }
+                CardMark.NONE -> Unit
             }
         }
-        Text(group.binding, style = captionStyle, color = TeemoonColors.secondaryLabel)
+        if (error != null) SectionErrorView(error, onCopy) else ProofText(group.binding, captionStyle)
         // (b), directly under the binding text (near-trust-scope, iOS)
-        if (group.primary) TrustScopeText.bootLogLine(scope?.bootLogReplay)?.let { TrustScopeLineView(it) }
+        if (group.primary) TrustScopeText.bootLogLine(scope?.bootLogReplay, proof)?.let { TrustScopeLineView(it) }
         group.deployment?.let { caption(it, TeemoonColors.secondaryLabel) }
         if (expert) group.mrConfig?.let { ValuePill("mr_config ${it.take(12)}…", it, onCopy) }
         // Recipe IA (model enclave only): the images split at a dashed trust seam. The seam + recipe are load-bearing — NEVER
@@ -564,31 +644,33 @@ fun EnclaveGroupView(group: EnclaveGroup, rung: TrustRung, audit: AuditIndex = A
         val recipe = group.recipe
         if (recipe != null) {
             val measured = group.images.filter { !it.isRecipe }; val recipeImages = group.images.filter { it.isRecipe }
-            measured.forEach { ScopedImageRow(it, rung, audit, onCopy, scope) }
+            measured.forEach { ScopedImageRow(it, rung, audit, onCopy, scope, proof) }
+            // the measured manifest's own script, beside the images it names and above the seam: a plain fact, no glyph, no hue
+            StartScriptRow(group)
             if (measured.isNotEmpty()) TrustSeamDivider(signed = scope?.deployLogBinding == DeployLogBinding.Bound)
-            if (recipeImages.isNotEmpty() || recipe.fileSHA != null || recipe.verification != null) RecipeCardView(recipe, recipeImages, rung, audit, onCopy, scope) else NoActionLogNotice()
-        } else group.images.forEach { ScopedImageRow(it, rung, audit, onCopy, scope) }
+            if (recipeImages.isNotEmpty() || recipe.fileSHA != null || recipe.verification != null) RecipeCardView(recipe, recipeImages, rung, audit, onCopy, scope, proof) else NoActionLogNotice()
+        } else { group.images.forEach { ScopedImageRow(it, rung, audit, onCopy, scope, proof) }; StartScriptRow(group) }
         // The one caption stating the counterpart of the role tags — rendered even (especially) when no image is tagged.
         group.plaintextCaption?.let { Text(it, style = captionStyle, color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(top = 2.dp)) }
         if (group.images.any { it.configLines.isNotEmpty() }) caption(ai.teemoon.confidential.TrustScopeText.measuredBindingNote(scope?.deployLogBinding), TeemoonColors.secondaryLabel)
         group.measurementCaption?.let { Text(proofText(it, TeemoonColors.label, TeemoonColors.secondaryLabel), style = caption2) }
         if (expert && group.egressFindings.isNotEmpty()) NodeEgressSection(group.egressFindings)
-        if (expert) group.configAuditURL?.let { FableAuditBlock(it, "fable miniaudit · deployment config", "allowed_envs, egress & telemetry reviewed · this measurement", audit.verdict(it), audit.verdictClass(it)) }
+        if (expert) group.configAuditURL?.let { FableAuditBlock(it, "fable miniaudit · deployment config", "allowed_envs, egress & telemetry audited · this measurement", audit.verdict(it), audit.verdictClass(it)) }
     }
 }
 
 /**
- * An image row with trust scope's words on it (iOS EnclaveGroupView.row (iOS v1.2.1)/711e006b): the guest OS's value
- * gains " · in the quote ✓" when the boot log puts it there; the compose manager's row gains its running line, and
+ * An image row with trust scope's words on it (iOS EnclaveGroupView.row (iOS v1.3.0)/711e006b): the guest OS's value
+ * gains " · reported in the quote" when the boot log puts it there; the compose manager's row gains its running line, and
  * when another manager runs, the declared image stays shown but unlinked.
  */
 @Composable
-fun ScopedImageRow(image: ImageEntry, rung: TrustRung, audit: AuditIndex, onCopy: (String) -> Unit, scope: NearTrustScope?) {
+fun ScopedImageRow(image: ImageEntry, rung: TrustRung, audit: AuditIndex, onCopy: (String) -> Unit, scope: NearTrustScope?, proof: CardProof = CardProof()) {
     val isManager = image.name.endsWith("compose-manager")
     // a different running manager wears its own review, when the audits have one for its digest (iOS)
     ImageRowView(if (isManager) TrustScopeText.managerRow(image, scope?.composeManager) { audit.imageAuditURL("nearaidev/compose-manager", "sha256:$it") } else image, rung, audit, onCopy,
-        valueSuffix = if (image.kind == ImageEntry.Kind.GUEST_OS) TrustScopeText.osImageSuffix(scope?.bootLogReplay) else "",
-        scopeLine = if (isManager) TrustScopeText.composeManagerLine(scope?.composeManager) else null,
+        valueSuffix = if (image.kind == ImageEntry.Kind.GUEST_OS) TrustScopeText.osImageSuffix(scope?.bootLogReplay) else "", proof = proof,
+        scopeLine = if (isManager) TrustScopeText.composeManagerLine(scope?.composeManager, proof) else null,
         reviewLine = if (isManager) TrustScopeText.unreviewedManagerLine(scope?.composeManager) { audit.imageAuditURL("nearaidev/compose-manager", "sha256:$it") } else null)
 }
 

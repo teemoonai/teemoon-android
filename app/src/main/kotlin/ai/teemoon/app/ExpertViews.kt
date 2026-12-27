@@ -81,9 +81,9 @@ internal fun LinkLine(text: String, url: String?, color: Color = TeemoonColors.l
 // ── the expert rung's incidents (1.1.2 restore) ─────────────────────────────────────────────────────────────────────
 
 /**
- * The incidents on this chat, in the expert rung that 1.1.1 shipped (restored 2026-11-28, private notes).
- * Kept from 1.1.2 by decision (a): the maintainer "Yes to all three" 2026-11-25 (private notes, a closed incident is
- * expert-only after window.to + 30 days) and "trust card + expert row stay" 2026-11-27 (private notes).
+ * The incidents on this chat, in the expert rung that 1.1.1 shipped (restored 2026-11-28, the planning notes).
+ * Kept from 1.1.2 by decision (a): the maintainer "Yes to all three" 2026-11-25 (the planning notes, a closed incident is
+ * expert-only after window.to + 30 days) and "trust card + expert row stay" 2026-11-27 (the planning notes).
  * Drawn in 1.1.1's evidence style: the card surface and title of [EvidenceCard], one row per incident in [EvidenceRowView]'s
  * layout — the orange triangle while it warns on the everyday screen (the 3A card's glyph), the chain's grey "i" after.
  * Every word is approved copy: the title and section name (IncidentNoticeCopy), the summary verbatim, "what happened",
@@ -120,7 +120,7 @@ internal fun ExpertIncidentsCard(incidents: List<IncidentNotice.Notice>, onShowE
 /**
  * The orange card above the proof (3A): the title, the index's summary verbatim, "what happened".
  *
- * [onDismiss] non-null draws the X (backlog #60, iOS TrustUi112Views.swift (iOS v1.2.1)): top right, a [TrustUi112Layout.DISMISS_TARGET]
+ * [onDismiss] non-null draws the X (backlog #60, iOS TrustUi112Views.swift (iOS v1.3.0)): top right, a [TrustUi112Layout.DISMISS_TARGET]
  * target whose box sits in the card's corner, so the glyph centres 22 in from both edges; `xmark` in the secondary colour, labelled
  * "dismiss" ([IncidentNoticeCopy.DISMISS]). The text column keeps 44 − cardPad clear at its end so a wrapped title (largest text)
  * never runs under it. What a tap stores, and which card shows after, is the root's (the dismissal store); this view only calls back.

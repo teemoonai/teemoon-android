@@ -1,4 +1,4 @@
-// Predictive back, wired (card motion-pass item 1; private notes: "the code reads the back-swipe progress
+// Predictive back, wired (card motion-pass item 1; the planning notes: "the code reads the back-swipe progress
 // and then never uses it, so on Android 14+ nothing follows the finger"). While the gesture is in flight the screen it
 // leaves follows it: a pushed page slides toward its edge with its parent coming in (the same transition as the pop,
 // seeked), a sheet sinks and narrows (Material 3's bottom-sheet preview), the chat recedes. Release completes the move
@@ -32,7 +32,7 @@ internal enum class BackPreview { NONE, CHAT, SHEET, PAGE, CHILD }
 
 /**
  * What the back gesture on [route] leaves: a page pushed inside its sheet (it pops to a page of the same stack), the
- * child sheet over a sheet (the add form over where), a sheet (back to the chat), or the chat itself (it opens the list).
+ * child sheet over a sheet (the model browser over where), a sheet (back to the chat), or the chat itself (it opens the list).
  */
 internal fun backPreview(route: Route?, sheetA: Route?, sheetB: Route?, parentOf: (Route) -> Route?): BackPreview = when {
     route == null -> BackPreview.NONE

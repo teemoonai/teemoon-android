@@ -1,0 +1,8 @@
+Lai/teemoon/nearai/verifier/*;
+HSPLai/teemoon/nearai/verifier/*;->**(**)**
+Lai/teemoon/nearai/verifier/android/*;
+HSPLai/teemoon/nearai/verifier/android/*;->**(**)**
+Lai/teemoon/confidential/NearSdk*;
+HSPLai/teemoon/confidential/NearSdk*;->**(**)**
+Lkotlinx/serialization/json/**;
+HSPLkotlinx/serialization/json/**;->**(**)**

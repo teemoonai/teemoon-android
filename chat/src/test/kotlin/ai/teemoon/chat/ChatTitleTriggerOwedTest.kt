@@ -1,5 +1,4 @@
-// The owed title (backlog #46, milestone 1.2.1): not in kit chattitles 0.1.0, whose 12 cases ChatTitleKitTest keeps green
-// (every kit case reads owed = false). ChatTitleOwedTest drives the same rule through the chat view model.
+// The owed title (milestone 1.2.1): the kit's cases since 0.2.0 run in ChatTitleKitTest; these spell out each guard. ChatTitleOwedTest drives the same rule through the chat view model.
 package ai.teemoon.chat
 
 import org.junit.Assert.assertFalse

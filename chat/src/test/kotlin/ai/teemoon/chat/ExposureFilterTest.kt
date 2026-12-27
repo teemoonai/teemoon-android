@@ -1,4 +1,4 @@
-// ports: teemoonTests/ExposureFilterTests.swift (iOS v1.2.1; the show rule, the link, isNearAIUser, the store's answer; iOS merge 4631e8f7)
+// ports: teemoonTests/ExposureFilterTests.swift (iOS v1.3.0; the show rule, the link, isNearAIUser, the store's answer; iOS merge 4631e8f7)
 // android leads (1.1.2 exposure filter UI, 4A / D1 / Q1): iOS ports these tests with ExposureFilter.kt.
 package ai.teemoon.chat
 
@@ -101,7 +101,7 @@ class ExposureFilterTest {
         } finally { IncidentFirstSeen.store = before }
     }
 
-    // ── the show rule (iOS; the maintainer, pm 2026-12-06 12:30): a published near.ai incident AND a near.ai user ──
+    // ── the show rule (iOS; the maintainer, 2026-12-06 12:30): a published near.ai incident AND a near.ai user ──
 
     private val now0 = ms("2026-11-26T12:00:00Z")
 

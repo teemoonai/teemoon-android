@@ -1,10 +1,10 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.2.1; the scenarios: one request after the first complete reply, its prompt, the stored
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.0; the scenarios: one request after the first complete reply, its prompt, the stored
 //        title and its source, everything that must not produce one, the rename race, the title's own card; first ported) and the
-//        on-device chat that gets no title in 1.2.0 (the maintainer 2026-12-10, both apps; the (iOS v1.2.1) hold removed), + teemoonTests/TitleRequestRowTests.swift (iOS v1.2.1; the title row on the
+//        on-device chat that gets no title in 1.2.0 (the maintainer 2026-12-10, both apps; the (iOS v1.3.0) hold removed), + teemoonTests/TitleRequestRowTests.swift (iOS v1.3.0; the title row on the
 //        card of the turn that fired it; ANDROID LEADS: 2efb0c86's three cases, iOS ported them).
 //        Written red first: with ChatViewModel.requestTitleIfDue disabled every test below that expects a request fails.
 //
-// Generated chat titles through ChatViewModel (iOS design notes (not published), chat titles). The rules themselves are pinned by ChatTitleKitTest (:chat).
+// Generated chat titles through ChatViewModel (docs/CHAT_TITLES.md). The rules themselves are pinned by ChatTitleKitTest (:chat).
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatRepository
@@ -17,7 +17,7 @@ import ai.teemoon.providers.Provider
 import ai.teemoon.confidential.TeeContext
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -32,7 +32,7 @@ import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ChatTitleRequestTest {
-    private val dispatcher = StandardTestDispatcher()
+    private val dispatcher = UnconfinedTestDispatcher()
     @Before fun up() { kotlinx.coroutines.Dispatchers.setMain(dispatcher); ChatTitlesThisLaunch.reset() }
     @After fun down() { kotlinx.coroutines.Dispatchers.resetMain() }
 
@@ -180,7 +180,7 @@ class ChatTitleRequestTest {
     private val onDevice = Provider.fireworks.copy(localModelID = "gemma-4-e2b")
 
     /**
-     * 1.2.0 generates no title for an on-device chat; it keeps its first-words title (the maintainer, in pm and ios, 2026-12-10: "No
+     * 1.2.0 generates no title for an on-device chat; it keeps its first-words title (the maintainer, in review and ios, 2026-12-10: "No
      * on-device titles in 1.2.0 … Both apps, for parity"). On the shared engine a title run cost the chat's next turn (+26% turn
      * end on a return, Pixel 10 Pro), and the aside conversation that avoided it leaked on the iPhone (+~90 MB a title).
      * Nothing is asked of the model, not even held for later; cloud titles are unchanged.

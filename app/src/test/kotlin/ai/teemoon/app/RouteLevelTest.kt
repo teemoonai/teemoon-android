@@ -3,7 +3,7 @@ package ai.teemoon.app
 // android-only: the settings sheet's push direction. "add cloud key" opened from cloud keys slid in from the LEFT on the
 // Pixel (2026-10-04) — the picker sat at a shallower level than the list that pushes it, so the move animated as a pop.
 
-import ai.teemoon.providers.WhereLocality
+import ai.teemoon.providers.AddEditProviderModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,27 +16,19 @@ class RouteLevelTest {
         Route.Settings to Route.ChatsSettings,
         Route.Settings to Route.Search,
         Route.Settings to Route.Credits,
-        Route.PlacesHub to Route.PlacesManage(WhereLocality.HOME),
-        Route.PlacesHub to Route.PlacesManage(WhereLocality.CLOUD),
-        Route.PlacesManage(WhereLocality.CLOUD) to Route.CloudKeyPicker,
+        Route.PlacesHub to Route.CloudKeyPicker, Route.PlacesHub to Route.AddKeys,
         Route.Where to Route.CloudKeyPicker,   // the first-run push
+        // the forms, from every page that opens one (one sheet at a time)
+        Route.Where to Route.AddPlace(null, AddEditProviderModel.CustomStart.COMPUTER), Route.Where to Route.EditPlace("p"), Route.Trust to Route.AddPlace("near.ai", null),
+        Route.PlacesHub to Route.EditPlace("p"), Route.CloudKeyPicker to Route.AddPlace("Grok", null), Route.CloudKeyPicker to Route.AddKeys,
     )
 
     @Test fun everyPushGoesDeeperSoItSlidesInFromTheRight() {
         pushes.forEach { (from, to) -> assertTrue("$from → $to animates as a pop", routeLevel(to) > routeLevel(from)) }
     }
 
-    /** MainActivity's parentOf for these routes (no first-run push, the form opened from where). */
-    private val parentOf: (Route) -> Route? = { r ->
-        when (r) {
-            Route.CloudKeyPicker -> Route.PlacesManage(WhereLocality.CLOUD)
-            Route.Appearance, Route.ChatsSettings, Route.Search, Route.Credits, Route.PlacesHub -> Route.Settings
-            Route.SystemPrompt, Route.NearImport -> Route.ChatsSettings
-            is Route.PlacesManage -> Route.PlacesHub
-            is Route.Browse -> if (r.encryptedOnly) Route.Trust else Route.Where
-            else -> null
-        }
-    }
+    /** For these routes: no first-run push, the form opened from where. */
+    private val parentOf: (Route) -> Route? = { routeParent(it, firstRunPush = false, formParent = { Route.Where }, chat = { null }) }
 
     /**
      * "show chats" after an import swaps the sheet from settings › chats to the chat list — another stack, not its parent.
@@ -49,8 +41,16 @@ class RouteLevelTest {
         assertEquals(PageSwap.SWAP, pageSwap(Route.Settings, Route.Threads, parentOf))
         assertEquals(PageSwap.SWAP, pageSwap(Route.Threads, Route.Where, parentOf))
         // the first-run push (where → the provider picker) is where's own: MainActivity's parentOf says so while it runs
-        val firstRun: (Route) -> Route? = { r -> if (r == Route.CloudKeyPicker) Route.Where else parentOf(r) }
-        pushes.forEach { (from, to) -> val p = if (from == Route.Where) firstRun else parentOf
+        val firstRun: (Route) -> Route? = { routeParent(it, firstRunPush = true, formParent = { Route.Where }, chat = { null }) }
+        pushes.forEach { (from, to) -> val stack = if (from == Route.Where || from == Route.CloudKeyPicker && to == Route.AddKeys) firstRun else parentOf
+            // a form's parent is the page that opened it
+            val p: (Route) -> Route? = { r -> if (FormOpener.isForm(r)) FormOpener.parent(from) else stack(r) }
             assertEquals("$from → $to", PageSwap.PUSH, pageSwap(from, to, p)); assertEquals("$to → $from", PageSwap.POP, pageSwap(to, from, p)) }
+    }
+
+    /** protects: deleting the chat that is open leaves the chats list up, as deleting any other does (the maintainer, 2026-12-26). */
+    @Test fun deletingTheOpenChatStaysOnTheList() {
+        assertEquals(Route.Threads, Route.Threads.afterOpenChatDeleted("new"))
+        assertEquals(Route.Chat("new"), Route.Chat("old").afterOpenChatDeleted("new"))   // the sidebar beside a chat
     }
 }

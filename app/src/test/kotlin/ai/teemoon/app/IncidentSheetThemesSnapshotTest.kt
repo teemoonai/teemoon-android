@@ -1,7 +1,7 @@
-// backlog #9 "Incident sheet colours" (the maintainer 2026-12-10 on the 1.2.0 near.ai incident sheet, light: "Why is the color that awful";
-// pm's design call for 1.2.1): the one-time sheet at rest in three themes, dark and light — teemoon, mochi and nap cat — so the
+//  "Incident sheet colours" (the maintainer 2026-12-10 on the 1.2.0 near.ai incident sheet, light: "Why is the color that awful";
+// the review's design call for 1.2.1): the one-time sheet at rest in three themes, dark and light — teemoon, mochi and nap cat — so the
 // warning orange (Palette.warningMark), the link (the theme's accent, underlined) and the buttons are pinned per theme.
-// The proof crops for #9 (proof/9/) are these goldens before and after.
+// The proof crops for (proof/9/) are these goldens before and after.
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord

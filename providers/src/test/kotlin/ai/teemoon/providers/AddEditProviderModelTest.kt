@@ -1,4 +1,4 @@
-// ports: teemoonTests/AddEditProviderModelTests.swift (iOS v1.2.1; both), teemoonTests/HTTPSeamTests.swift (iOS v1.2.1)
+// ports: teemoonTests/AddEditProviderModelTests.swift (iOS v1.3.0; both), teemoonTests/HTTPSeamTests.swift (iOS v1.3.0)
 //        ("Provider key validation is offline-testable", 3) + android-only: endpoint normalisation, key policy, preset switching, save folding.
 package ai.teemoon.providers
 
@@ -15,6 +15,7 @@ import org.junit.Test
 class AddEditProviderModelTest {
     /** Offline probe: every surface answers without the network, so the re-probe after a delete runs for real and costs nothing. */
     private fun offlineCatalog() = EndpointProbe.Catalog(
+        checkWireKey = { _, _ -> 400 to ByteArray(0) },
         detectKind = { LocalServerKind.UNKNOWN },
         listOllama = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.NOTHING_LISTENING) },
         listLMStudio = { EndpointModelCatalog.ProbeResult.Failed(EndpointModelCatalog.FailureKind.NOTHING_LISTENING) },
@@ -46,9 +47,9 @@ class AddEditProviderModelTest {
 
     // MARK: - Provider key validation is offline-testable
 
-    @Test fun http200IsSuccess() = runBlocking { assertEquals(ProviderKeyValidator.ValidationResult.SUCCESS, ProviderKeyValidator.validate("sk-ok", ProviderKeyValidator.Endpoint.NEAR_AI) { _, _ -> 200 }) }
+    @Test fun http200IsSuccess() = runBlocking { assertEquals(ProviderKeyValidator.ValidationResult.SUCCESS, ProviderKeyValidator.validate("sk-ok", ProviderKeyValidator.Endpoint.OPEN_ROUTER) { _, _ -> 200 }) }
     @Test fun http401IsUnauthorized() = runBlocking { assertEquals(ProviderKeyValidator.ValidationResult.UNAUTHORIZED, ProviderKeyValidator.validate("sk-bad", ProviderKeyValidator.Endpoint.BRAVE_SEARCH) { _, _ -> 401 }) }
-    @Test fun transportErrorIsOtherFailure() = runBlocking { assertEquals(ProviderKeyValidator.ValidationResult.OTHER_FAILURE, ProviderKeyValidator.validate("sk", ProviderKeyValidator.Endpoint.NEAR_AI) { _, _ -> throw IOException("boom") }) }
+    @Test fun transportErrorIsOtherFailure() = runBlocking { assertEquals(ProviderKeyValidator.ValidationResult.OTHER_FAILURE, ProviderKeyValidator.validate("sk", ProviderKeyValidator.Endpoint.OPEN_ROUTER) { _, _ -> throw IOException("boom") }) }
 
     // MARK: - Android-only
 
@@ -66,7 +67,7 @@ class AddEditProviderModelTest {
         f.endpointEdited("http://192.168.1.20:11434/v1"); assertTrue(f.isSelfHosted); assertFalse(f.showKeyField); assertFalse(f.requiresAPIKey)
         f.authRequirement = AddEditProviderModel.AuthRequirement.NEEDED; assertTrue(f.showKeyField); assertTrue(f.requiresAPIKey); assertEquals("api key — required", f.apiKeyPlaceholder)
         f.endpointEdited("https://api.x.ai/v1"); assertFalse(f.isSelfHosted); assertTrue(f.showKeyField); assertTrue(f.requiresAPIKey); assertTrue(f.probeBlockedOnMissingKey)
-        f.apiKey = "xai-…"; assertFalse(f.probeBlockedOnMissingKey); assertEquals(" — and sent only to api.x.ai", f.keyDestinationClause)
+        f.apiKey = "xai-…"; assertFalse(f.probeBlockedOnMissingKey); assertEquals("encrypted by the Android keystore. sent only to api.x.ai.", f.fullFormKeyFooter)
     }
 
     private class FakeStore(override var providers: List<Provider> = emptyList()) : AddEditProviderModel.Store {
@@ -115,10 +116,10 @@ class AddEditProviderModelTest {
         store.keystoreFails = true
         val h = AddEditProviderModel(AddEditProviderModel.Mode.Edit(store.providers.single())).apply { this.store = store }
         h.loadInitialValues(); assertEquals("k2", h.apiKey); h.apiKey = ""
-        assertFalse(h.save()); assertTrue(h.keySaveError!!.contains("keystore"))
+        assertFalse(h.save()); assertTrue(h.keySaveError)
     }
 
-    // MARK: - AddEditProviderModelRequiredKeyTests (AddEditProviderModelTests (iOS v1.2.1) — iOS + a9ba0ef)
+    // MARK: - AddEditProviderModelRequiredKeyTests (AddEditProviderModelTests (iOS v1.3.0) — iOS + a9ba0ef)
 
     @Test fun cloudPresetCannotBeAddedWithoutAKey() {
         val store = FakeStore(); val form = AddEditProviderModel(AddEditProviderModel.Mode.Add).apply { this.store = store }
@@ -177,7 +178,7 @@ class AddEditProviderModelTest {
         assertTrue(form.save())
     }
 
-    /** aProbeDoesNotTouchTheSavedCatalogueUntilSave (AddEditProviderModelTests (iOS v1.2.1), iOS). */
+    /** aProbeDoesNotTouchTheSavedCatalogueUntilSave (AddEditProviderModelTests (iOS v1.3.0), iOS). */
     @Test fun aProbeDoesNotTouchTheSavedCatalogueUntilSave() = runBlocking {
         val store = LiveCatalogStore(Files.createTempDirectory("editor-catalog").toFile())
         store.record(listOf(KnownModel(id = "accounts/a/models/saved", displayName = "saved", vendor = "a", price = "")), Provider.fireworks, "key-one")
@@ -194,7 +195,7 @@ class AddEditProviderModelTest {
         assertEquals("not written", null, store.count(Provider.fireworks, "key-two"))
     }
 
-    // MARK: - A stale probe (tier 3, pm's state-machine sweep 2026-11-06: "stale probe applied after endpoint edit → saves
+    // MARK: - A stale probe (tier 3, the review's state-machine sweep 2026-11-06: "stale probe applied after endpoint edit → saves
     // new endpoint with old model"). The answer for the endpoint and key the probe ASKED with is applied only while the
     // form still holds them, and only for the newest probe.
 

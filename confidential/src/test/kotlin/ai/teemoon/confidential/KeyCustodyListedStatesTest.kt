@@ -1,7 +1,7 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; backlog #11: no read report at all is unfinished, never checked or failed)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; design review: theSealedMarkFollowsTheListedEnclaves)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.2.1; 1.1.1 audit A4: the scopes argument); (iOS v1.2.1; 1.1.1 audit A7, read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; : no read report at all is unfinished, never checked or failed)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; design review: theSealedMarkFollowsTheListedEnclaves)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; 1.1.1 audit A4: the scopes argument); (iOS v1.3.0; 1.1.1 audit A7, read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
 //
 // Audit 1.1.1 A7: "teemoon checked every enclave near.ai listed" only when the list was read and every entry passed,
 // DCAP included. Card key-custody-listed-states v2 (approved 2026-11-19): five states, everyday = expert, no "chips".
@@ -38,7 +38,7 @@ class KeyCustodyListedStatesTest {
     /**
      * 1.1.2 (iOS, aReadEnclaveNearAIDoesntListNeverReadsChecked; audit trust1d): every entry passing never reads "checked every enclave" when the
      * read enclave isn't one of them, or its report names none: that blocks the send (3fddf63a), so the key-custody line says a check failed. No report
-     * at all is an outage (backlog #11, iOS): unfinished, never checked and never failed.
+     * at all is an outage (iOS): unfinished, never checked and never failed.
      */
     @Test fun aReadEnclaveNearAIDoesntListNeverReadsChecked() {
         val d = dcap(listOf(upToDate, upToDate))
@@ -66,18 +66,18 @@ class KeyCustodyListedStatesTest {
     @Test fun aListThatDidNotLoadNeverReadsChecked() {
         val input = TrustVerdict.Input(attestationState = AttestationState.OK, e2eeKeyBound = true, listedEnclaves = KeyCustodyCopy.Listed.LIST_FAILED)
         val sealed = TrustVerdict.make(input).everydayClaims.first { it.id == "sealed" }
-        assertTrue(sealed.detail, sealed.detail.endsWith("teemoon couldn't load near.ai's list of enclaves, so it couldn't check them."))
-        assertFalse(sealed.detail, sealed.detail.contains("checked the hardware and key"))
+        assertTrue(sealed.part!!.detail, sealed.part.detail.endsWith("teemoon couldn't load near.ai's list of enclaves, so it couldn't check them."))
+        assertFalse(sealed.part.detail, sealed.part.detail.contains("checked the hardware and key"))
         assertTrue(KeyCustodyCopy.keyHeldEveryday(KeyCustodyCopy.Listed.LIST_FAILED).endsWith("teemoon couldn't load near.ai's list, so it couldn't check them."))
-        assertFalse(KeyCustodyCopy.keyInQuoteExpert("m", KeyCustodyCopy.Listed.LIST_FAILED).contains("checked the hardware and key"))
+        assertFalse(KeyCustodyCopy.whoGetsTheKeyExpert(KeyCustodyCopy.Listed.LIST_FAILED).detail.contains("checked the hardware and key"))
     }
 
     @Test fun theApprovedSentences() {
-        // Approved by the maintainer 2026-11-26 ("All ok", android session)
-        assertEquals("teemoon checked the hardware and key of every enclave near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKED))
+        // Approved by the maintainer 2026-12-26 ("Use this text"): the first four
+        assertEquals("teemoon checked the hardware and key of each enclave near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKED))
         assertEquals("teemoon is checking the enclaves near.ai listed…", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKING))
         assertEquals("teemoon couldn't finish checking the enclaves near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.UNFINISHED))
-        assertEquals("one of the enclaves near.ai listed failed teemoon's check.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.FAILED))
+        assertEquals("an enclave near.ai listed failed teemoon's check.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.FAILED))
         assertEquals("teemoon checked the hardware and key of each one near.ai listed.", KeyCustodyCopy.listedTail(KeyCustodyCopy.Listed.CHECKED))
         assertEquals("teemoon couldn't finish checking the ones near.ai listed.", KeyCustodyCopy.listedTail(KeyCustodyCopy.Listed.UNFINISHED))
         assertEquals("near.ai's secure enclaves hold the key", KeyCustodyCopy.keyHeldEverydayTitle)
@@ -85,18 +85,18 @@ class KeyCustodyListedStatesTest {
 
     @Test fun noKeyCustodyLineSaysChips() {
         for (s in KeyCustodyCopy.Listed.entries) {
-            for (line in listOf(KeyCustodyCopy.sealedDetail("d", "m", s), KeyCustodyCopy.keyInQuoteExpert("m", s),
+            for (line in listOf(KeyCustodyCopy.sealedDetail("d", "m"), KeyCustodyCopy.whoGetsTheKey(s).detail, KeyCustodyCopy.whoGetsTheKeyExpert(s).detail,
                 KeyCustodyCopy.keyHeldEveryday(s), KeyCustodyCopy.keyHeldEverydayTitle)) {
                 assertFalse(line, line.contains("chip"))
             }
         }
     }
 
-    /** 1.1.1 audit A9-6 (iOS): the expert tail is "doesn't hold the key", not "can't decrypt". */
+    /** 1.1.1 audit A9-6 (iOS): the expert tail is "doesn't have the private key" (2026-12-26), not "can't decrypt". */
     @Test fun expertTailSaysTheGatewayDoesntHoldTheKey() {
         for (s in KeyCustodyCopy.Listed.entries) {
-            val line = KeyCustodyCopy.keyInQuoteExpert("m", s)
-            assertTrue(line, line.endsWith(" the gateway doesn't hold the key."))
+            val line = KeyCustodyCopy.whoGetsTheKeyExpert(s).detail
+            assertTrue(line, line.endsWith(" near.ai's gateway doesn't have the private key."))
             assertFalse(line, line.contains("can't decrypt"))
         }
     }
@@ -148,7 +148,7 @@ class KeyCustodyListedStatesTest {
         assertEquals(KeyCustodyCopy.Listed.UNFINISHED, summary(true).listedEnclaves)
         val row = sealed(summary(true))
         assertEquals(TrustClaim.Status.ALERT, row.status)
-        assertTrue(row.detail, row.detail.endsWith("teemoon couldn't finish checking the enclaves near.ai listed."))
-        assertFalse(row.detail, row.detail.contains("is checking"))
+        assertTrue(row.part!!.detail, row.part.detail.endsWith("teemoon couldn't finish checking the enclaves near.ai listed."))
+        assertFalse(row.part.detail, row.part.detail.contains("is checking"))
     }
 }

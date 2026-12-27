@@ -1,5 +1,5 @@
-// android-only (issue #70; the data-model audit, docs/data-model/android-audit.md):
-// a retry deletes the question and saves it again (ChatRepository.deleteMessagesSince, then addMessage), and the question's
+// android-only (issue #70; the data-model audit, docs/data-model/android-audit.md on docs/data-model-audit (iOS, not in its public tree)):
+// a retry deletes the question and saves it again (ChatRepository.replaceQuestion: the old rows by id, then the question), and the question's
 // attachment rows cascade with it and their files are swept. retry() re-sent `from.text` alone, so a question asked with
 // photos came back as text only — the photos gone from the transcript, the store and the disk, and not sent either.
 //
@@ -38,11 +38,13 @@ class RetryKeepsImagesTest {
     @After fun down() { Dispatchers.resetMain() }
 
     /** Every request's messages; the first turn can be made to fail so the error card's retry is what a person would tap. */
-    private class Wire(var failFirst: Boolean = false) : GenerationTransport {
+    private class Wire(var failFirst: Boolean = false, val offerFirst: Boolean = false) : GenerationTransport {
         val requests = ArrayList<List<Map<String, Any>>>()
         override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
             requests += messages
             if (failFirst && requests.size == 1) throw java.io.IOException("connection reset")
+            // keyless, the first turn asks for the web: the offer card the key is entered on (audit L2: no card, no re-ask)
+            if (offerFirst && requests.size == 1) tools.first().execute("""{"query":"what is in these photos"}""")
             onPartial("answer ${requests.size}"); return TurnResult(content = "answer ${requests.size}")
         }
     }
@@ -65,9 +67,7 @@ class RetryKeepsImagesTest {
         return ChatViewModel(repo = repo, threadId = thread, provider = { Provider.fireworks }, credential = { "sk-test" }, now = { clock },
             groundingKey = { braveKey }, canSeeImages = { sees() }, generatedTitlesEnabled = { false },
             makeTransport = { _, _, _, _, _, _, _ -> wire },
-            imageBytes = { repo.attachmentBytes(it.path) },
-            saveImages = { id, images -> repo.addAttachments(id, images.map { ChatRepository.NewAttachment(it.mime, it.width, it.height, it.image, it.thumbnail) })
-                .map { ChatImage(it.id, it.mime, it.width, it.height, it.path, it.thumbnail) } })
+            imageBytes = { repo.attachmentBytes(it.path) })
     }
 
     /** The data: URLs of the request's question (its last message), in order. */
@@ -134,8 +134,9 @@ class RetryKeepsImagesTest {
     }
 
     @Test fun aBraveKeyThroughTheOfferCardResendsThePhotos() = runTest(dispatcher) {
-        val wire = Wire(); val vm = vm(wire)
+        val wire = Wire(offerFirst = true); val vm = vm(wire)
         vm.send("look at these", images = listOf(first, second)); advanceUntilIdle()
+        assertEquals("the keyless turn raised no offer", 1, vm.state.value.offers.size)
         clock += 60_000; braveKey = "brave-key"; vm.acceptSearchKey("brave-key"); advanceUntilIdle()
         assertEquals(2, wire.requests.size)
         assertTheQuestionKeepsItsPhotos(vm, wire, "brave key")

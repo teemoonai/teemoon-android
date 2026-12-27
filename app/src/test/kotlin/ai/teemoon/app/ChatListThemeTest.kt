@@ -1,4 +1,4 @@
-// The chats list is themed as settings is (the maintainer via pm 2026-12-06: "the chat list looks half themed"; iOS,
+// The chats list is themed as settings is (the maintainer 2026-12-06: "the chat list looks half themed"; iOS,
 // ChatListThemeTests). A row's title is in the theme's body font at a settings row label's weight, size and ink; its
 // preview and date in the body font and the theme's secondary ink (ink2), as a settings row's value; a date bucket's
 // header in settings' own header style (SectionLabel, lowercase), never a small uppercase label of its own; the row's

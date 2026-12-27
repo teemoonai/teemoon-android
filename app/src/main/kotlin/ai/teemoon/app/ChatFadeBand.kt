@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.1; ChatFadeBand (iOS v1.2.1); ChatGlassFade and ChatChrome.topOverlayHeight (iOS v1.2.1),
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.3.0; ChatFadeBand (iOS v1.3.0); ChatGlassFade and ChatChrome.topOverlayHeight (iOS v1.3.0),
 //        composer edge v3, the maintainer 2026-12-04: sharp to the panel's top, a plain 2 pt blur under it) — the arithmetic of the transcript's edges, as pure values the Compose transcript
 //        lays its overlays out from (ComposerEdgeBlur.kt)
 package ai.teemoon.app
@@ -81,7 +81,7 @@ data class ChatFadeBand(val chipTop: Double, val chipBottom: Double, val insetHe
 }
 
 /**
- * The transcript's edges (the maintainer 2026-12-04, private notes): the transcript runs to the
+ * The transcript's edges (the maintainer 2026-12-04, the planning notes): the transcript runs to the
  * screen's bottom, fully sharp to the panel's top, and runs on in the margin under the panel faint and heavily blurred (2026-12-05,
  * "Match": a 7 dp blur under the ground's wash, no tint); at the top the blur stays
  * behind the title bar. Reduce Transparency: the solid ground, no blur (Android: [EdgeMode.SOLID], ComposerEdgeBlur.kt). Each stop is
@@ -96,15 +96,15 @@ object ChatGlassFade {
     /** The bottom blur's ramp, starting at the panel's middle so its edge is under the panel, never beside its top. */
     const val BOTTOM_BLUR_RAMP = 12.0
     /**
-     * The margin's blur radius (dp, a BlurEffect radius: HWUI's gaussian sigma is 0.57735 x radius + 0.5 px, ~4.2 dp here). The maintainer via pm
-     * 2026-12-05 20:35 (private notes, "Match" Claude iOS's strip, about 6-8 pt): the strip under the composer is
-     * heavily blurred, Claude iOS's ~3-4 pt sigma (read off private notes). Was 2 (12-04: the
+     * The margin's blur radius (dp, a BlurEffect radius: HWUI's gaussian sigma is 0.57735 x radius + 0.5 px, ~4.2 dp here). the maintainer
+     * 2026-12-05 20:35 (the planning notes line 263, "Match" Claude iOS's strip, about 6-8 pt): the strip under the composer is
+     * heavily blurred, Claude iOS's ~3-4 pt sigma (read off the planning notes). Was 2 (12-04: the
      * words readable, at least 0.45 of the contrast). The same one offscreen pass: a larger radius is not a dearer one (Skia downsamples
      * a wide blur). [ComposerEdgeMarginTest] reads the radius back off a rendered line.
      */
     const val MARGIN_BLUR_RADIUS = 7.0
     /**
-     * The ground's wash over the margin's blur (the maintainer via pm 2026-12-05, "Match"): what the blur leaves of the text (0.26-0.38 of its
+     * The ground's wash over the margin's blur (the maintainer 2026-12-05, "Match"): what the blur leaves of the text (0.26-0.38 of its
      * contrast at 14-20 sp, the link's underline the most) times (1 - wash) is at most 0.12 — Claude iOS reads ~0.08 (its darkest text pixel
      * ~220 on a ~242 ground). The ground only, no tint; drawn as a plain gradient over the blur, no offscreen pass. [ComposerEdgeMarginTest]
      * holds the 0.12, light and dark, links included. 0.82, not the model's 0.75: the AVD read 0.75 at 0.119 (light) and 0.129 (dark) of the
@@ -127,7 +127,7 @@ object ChatGlassFade {
      */
     const val PANEL_RAMP = 44.0
     /**
-     * Android only: SOLID mode's ground over the margin under the panel (API 29-30, no blur), so the text shows faint instead of hidden. Was
+     * Android only: SOLID mode's ground over the margin under the panel (layoutlib, no blur), so the text shows faint instead of hidden. Was
      * 0.5 (pm 2026-12-04, text at half); 0.9 since the maintainer's "Match" (2026-12-05): the text at 0.10 of its contrast, the blurred strip's faint read.
      */
     const val SOLID_MARGIN_DIM = 0.9
@@ -159,7 +159,7 @@ object ChatGlassFade {
     /** The composer panel's tint over its glass (the maintainer 2026-11-14: "85 is fine"). */
     const val PANEL_FILL = 0.85
 
-    /** The composer panel's corner radius (iOS design notes (not published), composer panel spacing table). */
+    /** The composer panel's corner radius (docs/COMPOSER_PANEL.md spacing table). */
     const val PANEL_CORNER_RADIUS = 30.0
 
     /**
@@ -181,7 +181,7 @@ object ChatGlassFade {
     }
 
     /**
-     * Android's SOLID mode without Reduce Transparency's stand-in (API 29-30, no RenderEffect; pm 2026-12-04): no blur, the ground whole
+     * Android's SOLID mode without Reduce Transparency's stand-in (layoutlib, no RenderEffect; pm 2026-12-04): no blur, the ground whole
      * from the panel's top across the panel's rows ([height]: the panel's top to the host's bottom; [margin]: the gap under the panel), then
      * [BOTTOM_BLUR_RAMP] of easing, hidden under the panel's body, to [dim] in the margin, so the margin's text shows at half. iOS has no
      * such state (its Reduce Transparency is [bottomStops] with `reduceTransparency`: solid, margin hidden), see docs/ANDROID_NATIVE.md.

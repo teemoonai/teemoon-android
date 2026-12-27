@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.2.1; the "ProvenanceService parsing" and "ProvenanceService
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.3.0; the "ProvenanceService parsing" and "ProvenanceService
 //        manifest parsing" suites; the Sigstore verifier, cache-upgrade and 404-classification suites are the
 //        ProvenanceVerifier / ProvenanceService rows)
 package ai.teemoon.confidential
@@ -134,7 +134,7 @@ services:
     @Test fun aManifestIsParsedOnce() {
         val yaml = "services:\n  a:\n    image: nearaidev/a@sha256:${"a".repeat(64)}\n  b:\n    image: ghcr.io/x/b:1.2\n"
         assertSame(ProvenanceParsing.imageRefs(yaml), ProvenanceParsing.imageRefs(String(yaml.toCharArray())))
-        assertSame(ProvenanceParsing.tagPinnedImageRefs(yaml), ProvenanceParsing.tagPinnedImageRefs(String(yaml.toCharArray())))
+        assertSame(ComposeFile.of(yaml), ComposeFile.of(String(yaml.toCharArray())))
         val other = yaml.replace("a".repeat(64), "b".repeat(64))
         assertEquals("b".repeat(64), ProvenanceParsing.imageRefs(other).single().digest)
     }

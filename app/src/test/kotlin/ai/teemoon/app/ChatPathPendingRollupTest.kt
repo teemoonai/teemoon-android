@@ -1,6 +1,6 @@
-// ports: teemoonTests/ChatPathPendingTests.swift (iOS v1.2.1; suite "ChatPath pending is not ambiguous": the four cases take a PathTrace, unchanged in meaning;
+// ports: teemoonTests/ChatPathPendingTests.swift (iOS v1.3.0; suite "ChatPath pending is not ambiguous": the four cases take a PathTrace, unchanged in meaning;
 //        a record that can never be traced is .untraceable: ChatPathUntraceableRollupTest)
-//        before: suite "ChatPath pending (nil) is not ambiguous" (iOS v1.2.1; iOS fix/121-chatpath-pending: red 9e32e46, fix 0336c7a), all four cases
+//        before: suite "ChatPath pending (nil) is not ambiguous" (iOS v1.3.0; iOS fix/121-chatpath-pending: red 9e32e46, fix 0336c7a), all four cases
 //
 // While near.ai's checks are still running the chat path isn't traced yet (PathTrace.Pending). iOS's ModelNodeAudit.rollup used to treat
 // that like an ambiguous path, so the pack-small-models recipe LEAKS page, which names only model-sg-flux2-klein-4b-tp1 (another service

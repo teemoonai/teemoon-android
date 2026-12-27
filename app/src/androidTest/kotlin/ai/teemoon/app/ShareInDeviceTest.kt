@@ -4,7 +4,7 @@ package ai.teemoon.app
 // share sheet starts teemoon, which opens a NEW chat with the photos in the composer's strip, the text or link in the
 // field with the caret after it, and the keyboard up — and never sends. MainActivity is a standard activity, so a
 // share always creates one (onCreate): with the process cold, and with teemoon already open behind it.
-// The photos come from the app's own FileProvider with a read grant, as a gallery's would.
+// The photos come from the media store with a read grant, as a gallery's do.
 
 import android.content.ClipData
 import android.content.Intent
@@ -17,11 +17,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.text.TextRange
-import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -45,12 +43,24 @@ class ShareInDeviceTest {
         }).use { compose.waitUntil(20_000) { shown("chat.composer").isNotEmpty() } }
     }
 
-    /** A real PNG where the app's FileProvider serves it (file_paths.xml: cache/camera/), and its content URI. */
+    private val inserted = ArrayList<android.net.Uri>()
+    @org.junit.After fun removePhotos() { inserted.forEach { runCatching { inst.context.contentResolver.delete(it, null, null) } }; inserted.clear() }
+
+    /**
+     * A real PNG in the media store, put there by the test app: another app's `content://media/…` URI, as a gallery shares it.
+     * It used to come from teemoon's own FileProvider, which a share may not read since the 1.1.1 audit (B9,
+     * PickedImages.sharedStream): the strip stayed empty and 3 of 4 tests failed, while a share from Photos or Files worked.
+     */
     private fun photo(name: String, color: Int): android.net.Uri {
-        val f = File(ctx.cacheDir, "camera/$name.png").apply { parentFile!!.mkdirs() }
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name-${System.nanoTime()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+        }
+        val resolver = inst.context.contentResolver
+        val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!.also { inserted += it }
         val bmp = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(color) }
-        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        resolver.openOutputStream(uri)!!.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return uri
     }
 
     private fun share(text: String?, vararg uris: android.net.Uri): Intent = Intent(ctx, MainActivity::class.java).apply {

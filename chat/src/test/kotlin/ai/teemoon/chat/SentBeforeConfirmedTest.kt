@@ -1,4 +1,4 @@
-// ports: teemoonTests/SentBeforeConfirmedTests.swift (iOS v1.2.1)
+// ports: teemoonTests/SentBeforeConfirmedTests.swift (iOS v1.3.0)
 //
 // reply-machine.json sentBeforeConfirmedResolution: a sealed send that left before its record was confirmed keeps
 // "pending|<recordKey>" until that record's verdict settles; pass clears it, a hard fail turns it into "failed|".
@@ -25,7 +25,7 @@ class SentBeforeConfirmedTest {
 
     @Test fun everyVectorResolves() {
         val vectors = resolution.getValue("vectors").jsonArray.map { it.jsonObject }
-        assertTrue(vectors.size >= 3)
+        assertEquals(7, vectors.size)
         for (v in vectors) {
             val name = v.getValue("name").jsonPrimitive.content
             val settle = v.getValue("settle").jsonObject
@@ -46,13 +46,39 @@ class SentBeforeConfirmedTest {
         assertEquals(marks, SentBeforeConfirmed.Mark.entries.map { it.rawValue }.toSet())
     }
 
+    /** kit 0.6.7 `lines`: the mark a stored value shows and whether the message counts, an unknown word's too (its words and colour: ReplyLifecycleWiringTest). */
+    @Test fun everyStoredValueHasItsMarkAndCounts() {
+        val rows = resolution.getValue("lines").jsonObject.getValue("vectors").jsonArray.map { it.jsonObject }
+        assertEquals(5, rows.size)
+        for (row in rows) {
+            val value = row.getValue("value").jsonPrimitive.contentOrNull
+            assertEquals("$value", row.getValue("mark").jsonPrimitive.contentOrNull to row.getValue("countsAsE2EE").jsonPrimitive.boolean,
+                SentBeforeConfirmed.mark(value)?.rawValue to SentBeforeConfirmed.countsAsE2EE(value))
+        }
+    }
+
     @Test fun onlyANullRowCountsAsEndToEnd() {
         assertTrue(SentBeforeConfirmed.countsAsE2EE(null))
         assertFalse(SentBeforeConfirmed.countsAsE2EE("pending|1|n"))
         assertFalse(SentBeforeConfirmed.countsAsE2EE("failed|1|n"))
+        assertFalse(SentBeforeConfirmed.countsAsE2EE("unconfirmed|1|n"))
     }
 
     @Test fun recordKeyIsMillisecondsAndNonce() = assertEquals("1730851200000|n0", SentBeforeConfirmed.recordKey(1_730_851_200_000, "n0"))
+
+    /** protects: a reply sent over a check that didn't finish keeps its own mark until that record says more; a real failure and a pass reach it as they reach one sent while checking. */
+    @Test fun aReplySentUnconfirmedFollowsItsRecordInTheStore() = runBlocking {
+        val key = "1730851200000|n0"; val outcome = SentBeforeConfirmed.Outcome.entries.associateWith { o ->
+            val dao = ListChatDao(); val repo = ChatRepository(dao)
+            listOf("unconfirmed|$key", "pending|$key", "unconfirmed|other", "failed|$key", null).forEachIndexed { i, value ->
+                dao.messages += MessageEntity("$i", "t", "assistant", "x", i.toLong(), sentBeforeConfirmed = value) }
+            repo.settleSentBeforeConfirmed(key, o) to dao.messages.sortedBy { it.timestamp }.map { it.sentBeforeConfirmed }
+        }
+        assertEquals(2 to listOf("failed|$key", "failed|$key", "unconfirmed|other", "failed|$key", null), outcome[SentBeforeConfirmed.Outcome.HARD_FAIL])
+        assertEquals(2 to listOf(null, null, "unconfirmed|other", "failed|$key", null), outcome[SentBeforeConfirmed.Outcome.PASS])
+        assertEquals(0 to listOf("unconfirmed|$key", "pending|$key", "unconfirmed|other", "failed|$key", null), outcome[SentBeforeConfirmed.Outcome.UNSETTLED])
+        assertEquals("mark.sentUnconfirmed", SentBeforeConfirmed.mark("unconfirmed|$key")?.rawValue)
+    }
 
     /** The store pass: every row of the settled record, and only those, is rewritten. */
     @Test fun settlingRewritesEveryRowOfThatRecordInTheStore() = runBlocking {

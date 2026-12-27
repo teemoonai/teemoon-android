@@ -216,7 +216,7 @@ class JumpCharacterJankTest : RealClockDriver() {
     }
 
     /**
-     * The same jump [POOLED_JUMPS] times in one run, pooled (pm 2026-12-04): one jump is ~30 frames, so one slow frame moves its p90 and
+     * The same jump [POOLED_JUMPS] times in one run, pooled (2026-12-04): one jump is ~30 frames, so one slow frame moves its p90 and
      * its janky % by whole steps and two runs of one build read 9.4% and 16.7%. Pooled, the slow draw frames are summed over ~150
      * frames and the p90 is read from the summed frame-time histogram (gfxinfo's HISTOGRAM line), so a cost that lands on every jump
      * shows as a count, not a coin toss. The gate is the draw side: at most [MAX_POOLED_SLOW_DRAW] slow draw frames over all the jumps
@@ -330,7 +330,7 @@ class JumpCharacterJankTest : RealClockDriver() {
         const val MAX_POOLED_SLOW_DRAW = 2
         const val MAX_POOLED_P90_MS = 70
         const val SLOW_RT_MS = 6.25
-        /** pm 2026-12-04 (fix/120-jump-snap-frame): no frame of the jump over 33 ms on the UI thread. Logged, not yet held. */
+        /** 2026-12-04 (fix/120-jump-snap-frame): no frame of the jump over 33 ms on the UI thread. Logged, not yet held. */
         const val MAX_UI_MS = 33
     }
 }

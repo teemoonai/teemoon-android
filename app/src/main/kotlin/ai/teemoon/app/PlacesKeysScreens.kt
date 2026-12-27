@@ -1,14 +1,15 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.1) — REBUILD in Compose (PlacesKeysHubView, PlaceManageRow's title/subtitle rule,
-//        MachinesPlaceManageView, CloudKeysManageView)
-//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.2.1; CloudKeyProviderPickerScreen)
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.3.0) — REBUILD in Compose (PlaceManageRow's title/subtitle rule). One page since
+//        2026-12-26 (PlacesKeysScreen): the hub and its two lists are gone
+//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.3.0; CloudKeyProviderPickerScreen)
 package ai.teemoon.app
 
+import ai.teemoon.providers.KeyPaste
 import ai.teemoon.providers.LocalServerKind
 import ai.teemoon.providers.Provider
+import ai.teemoon.providers.FirstRunScreensCopy
 import ai.teemoon.providers.WhereLocality
 import ai.teemoon.providers.WhereProviderPresentation
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,24 +19,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ColumnScope
-import ai.teemoon.providers.ProviderCapability
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import java.net.URI
 
 // MARK: - Pure (PlaceManageRow)
 
 fun placeManageTitle(provider: Provider): String = WhereProviderPresentation.canonicalName(provider)
+
+/**
+ * The rows' titles on one page: [placeManageTitle], with the port added to every row that would otherwise read the same as
+ * another (#211: two servers on one address showed two "10.0.2.2" rows). A title nobody else has is left alone.
+ */
+fun placeManageTitles(providers: List<Provider>): Map<String, String> {
+    val titles = providers.associate { it.id to placeManageTitle(it) }
+    val repeated = titles.values.groupingBy { it.lowercase() }.eachCount().filterValues { it > 1 }.keys
+    return providers.associate { p ->
+        val t = titles.getValue(p.id)
+        p.id to if (t.lowercase() !in repeated) t else placePort(p)?.let { "$t:$it" } ?: t
+    }
+}
+
+private fun placePort(provider: Provider): Int? = runCatching { URI(provider.endpoint.trim()) }.getOrNull()?.let { u ->
+    if (u.port != -1) u.port else when (u.scheme?.lowercase()) { "https" -> 443; "http" -> 80; else -> null }
+}
 
 /** "ollama · 2 models · key set" — kind (home) or host (cloud), the equipped count, the key state when a key is required. */
 fun placeManageSubtitle(provider: Provider, storedKind: LocalServerKind?, hasKey: Boolean): String? {
@@ -53,8 +66,6 @@ fun placeManageSubtitle(provider: Provider, storedKind: LocalServerKind?, hasKey
         }
     }
 }
-
-fun placeCountBadge(n: Int): String = if (n == 0) "none" else "$n"
 
 fun deleteMessage(provider: Provider): String =
     if (provider.requiresAPIKey) "this removes the setup and its api key. you'll have to paste the key again to use it." else "this removes the setup. you can add it again later."
@@ -80,71 +91,68 @@ object CloudKeyPicker {
 
     /** Shown in place of the list when every preset is already set up — it names where to go instead, because "nothing here" on its own reads as a failure. */
     const val NOTHING_LEFT = "every provider here already has a key — change one from its own row in places & keys."
-    const val FOOTER = "the next screen asks for that provider's key."
-    const val CUSTOM_CAPTION = "any endpoint serving /v1/chat/completions"
-
-    /**
-     * Whether picking a provider should take the picker off the stack too.
-     *
-     * The key form returns here on save AND on cancel, and the two have to end
-     * differently: a saved setup is the end of this screen's job, so the user
-     * lands back on the cloud-keys list with the new row on it, while a cancel
-     * leaves the picker up to choose again. The form cannot say which happened
-     * — it pops the same way both times — so the picker compares the provider
-     * ids it saw before against the ones there now. Empty [before] is the first
-     * appearance, when nothing has been added yet.
-     */
-    fun dismissAfterReturn(before: Set<String>, now: Set<String>): Boolean =
-        before.isNotEmpty() && now.any { it !in before }
 }
 
 // MARK: - Screens
 
 @Composable private fun Page(title: String, onBack: () -> Unit, topInset: Dp = 35.dp, content: @Composable ColumnScope.() -> Unit) =
-    GroupedPage(header = { NavBar(title, leading = { BackButton(onBack) }) }, topInset = topInset) { content() }
-@Composable private fun Footer(text: String) = GroupFooter(text)
+    // #35 V2: the places hub opened from the two-column settings list draws no "‹" (LocalSettingsColumnRoot)
+    GroupedPage(header = { NavBar(title, leading = { if (!LocalSettingsColumnRoot.current) BackButton(onBack) }) }, topInset = topInset) { content() }
 
+/**
+ * Everything a chat can run on, on one page (the maintainer, 2026-12-26): the paste card, the way to one provider's form, the cloud setups,
+ * the computers. It was a hub with a page behind each of its two rows, and a key was four taps in. [cloud] and [home] are the saved setups; with
+ * no cloud one its section is not there.
+ */
 @Composable
-fun PlacesKeysHubScreen(machineCount: Int, cloudBadge: String, onOpenMachines: () -> Unit, onOpenCloud: () -> Unit, onBack: () -> Unit) = Page("places & keys", onBack) {
-    InsetGroup(Modifier.padding(top = 8.dp), dividerInset = 52.dp) {
-        InsetRow("home machines", onClick = onOpenMachines, chevron = true, leading = { LocalityGlyph(WhereLocality.HOME, tint = rowIconTint()) }, trailing = { Text(placeCountBadge(machineCount), style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel) })
-        InsetRow("cloud keys", onClick = onOpenCloud, chevron = true, valueFills = true, leading = { KeyGlyph() }, trailing = { Text(cloudBadge, style = MaterialTheme.typography.bodyLarge, color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f)) })
-        // The value gives way, never the title (LabeledContent), and it ends at the chevron. As a second weighted child
-        // beside the title's column it got half the row and stopped mid-row (seen on the Pixel, 2026-10-04).
-    }
-    Footer(SettingsCopy.PLACES_PAGE_FOOTER)
-}
-
-@Composable
-fun PlacesManageScreen(locality: WhereLocality, providers: List<Provider>, subtitle: (Provider) -> String?, onAdd: () -> Unit, onEdit: (String) -> Unit, onDelete: (String) -> Unit, onBack: () -> Unit) {
+fun PlacesKeysScreen(
+    cloud: List<Provider>, home: List<Provider>, subtitle: (Provider) -> String?,
+    onFound: (KeyPaste.Layout) -> Unit, onPickProvider: () -> Unit, onConnectComputer: () -> Unit,
+    onEdit: (String) -> Unit, onDelete: (String) -> Unit, onBack: () -> Unit,
+    /** Whether the host still shows this page ([KeyPasteCard]). */
+    isShown: () -> Boolean = { true },
+    /** Whether a back gesture has the page under its finger ([KeyPasteCard]): nothing opens until it is let go. */
+    held: () -> Boolean = { false },
+) {
     var pendingDelete by remember { mutableStateOf<Provider?>(null) }
-    val home = locality == WhereLocality.HOME
-    Page(if (home) "home machines" else "cloud keys", onBack, topInset = LABEL_FIRST_INSET) {
-        SectionLabel(if (home) "computers" else "saved")
-        InsetGroup(dividerInset = 52.dp) {
-            if (providers.isEmpty()) InsetRow(if (home) "no computers connected." else "no cloud keys yet.", titleColor = TeemoonColors.secondaryLabel)
-            // PlacesKeysViews: the row reads "edit" in secondary; delete is the trailing swipe, as on iOS, and the row's
-            // long-press menu as well. CONFIRMED either way — the Swift's note: this destroyed a setup and its Keychain
-            // entry on one careless thumb, while the same action in Where sat behind a long press AND an alert.
-            providers.forEach { p ->
-                var open by remember(p.id) { mutableStateOf(false) }
-                TrailingSwipe("delete", { pendingDelete = p }) { Box {
-                    InsetRow(placeManageTitle(p).lowercase(), subtitle = subtitle(p)?.lowercase(), onClick = { onEdit(p.id) }, onLongClick = { open = true }, leading = { LocalityGlyph(locality) },
-                        trailing = { Text("edit", style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel) })
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        DropdownMenuItem(text = { Text("delete", color = DestructiveInk.menu(TeemoonColors.palette)) }, onClick = { open = false; pendingDelete = p })
-                    }
-                } }
-            }
+    val titles = placeManageTitles(cloud) + placeManageTitles(home)
+    val pasting = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // drawn while it slides away under the page a paste opened: a tap then opens no second one
+    fun open(page: () -> Unit) { if (isShown() && !held()) page() }
+    Page("places & keys", onBack, topInset = LABEL_FIRST_INSET) {
+        KeyPasteCard(onFound, isShown = { isShown() && pendingDelete == null }, held = held, reading = pasting)   // nothing lands under the question
+        InsetGroup(Modifier.padding(top = 16.dp)) {
+            InsetRow(FirstRunScreensCopy.PICK_INSTEAD, subtitle = FirstRunScreensCopy.PICK_INSTEAD_CAPTION, onClick = { open(onPickProvider) }, chevron = true, titleMaxLines = 2, modifier = Modifier.testTag("places.pickProvider"))
         }
-        Footer(if (home) "edit host and models here. pick which one runs from the where chip in chat." else "add or rotate keys; to revoke one, delete its setup. current model per setup is chosen in chat → where.")
-        InsetGroup(Modifier.padding(top = 8.dp)) {
-            InsetRow(if (home) "connect a computer" else "add cloud key", onClick = onAdd, titleColor = TeemoonColors.tint, leading = { Icon(Icons.Filled.Add, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
+        if (cloud.isNotEmpty()) {
+            SectionLabel("cloud keys", modifier = Modifier.semantics { heading() })
+            InsetGroup { cloud.forEach { p -> PlaceRow(titles.getValue(p.id), subtitle(p), onEdit = { open { onEdit(p.id) } }, onDelete = { open { pendingDelete = p } }, allowsMenu = { pasting.value == null && isShown() && !held() }) } }
+        }
+        SectionLabel("home machines", modifier = Modifier.semantics { heading() })
+        InsetGroup {
+            home.forEach { p -> PlaceRow(titles.getValue(p.id), subtitle(p), onEdit = { open { onEdit(p.id) } }, onDelete = { open { pendingDelete = p } }, allowsMenu = { pasting.value == null && isShown() && !held() }) }
+            InsetRow("connect a computer", onClick = { open(onConnectComputer) }, chevron = true, titleMaxLines = 2)
         }
     }
     pendingDelete?.let { p ->
-        AlertFor(placeDeleteAlert(placeManageTitle(p), deleteMessage(p), onDelete = { onDelete(p.id); pendingDelete = null }, onKeep = { pendingDelete = null }))
+        AlertFor(placeDeleteAlert(titles.getValue(p.id), deleteMessage(p), onDelete = { onDelete(p.id); pendingDelete = null }, onKeep = { pendingDelete = null }))
     }
+}
+
+/**
+ * A saved setup: a tap opens its form; delete is the trailing swipe, as on iOS, and the row's long-press menu as well. CONFIRMED either
+ * way — the Swift's note: this destroyed a setup and its Keychain entry on one careless thumb, while the same action in Where sat behind a
+ * long press AND an alert. While a paste is being read a long press opens no menu ([allowsMenu]): the found page would come up under it.
+ */
+@Composable
+private fun PlaceRow(title: String, subtitle: String?, onEdit: () -> Unit, onDelete: () -> Unit, allowsMenu: () -> Boolean) {
+    var open by remember { mutableStateOf(false) }
+    TrailingSwipe("delete", onDelete) { Box {
+        InsetRow(title.lowercase(), subtitle = subtitle?.lowercase(), onClick = onEdit, onLongClick = { if (allowsMenu()) open = true }, chevron = true)
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("delete", color = DestructiveInk.menu(TeemoonColors.palette)) }, onClick = { open = false; onDelete() })
+        }
+    } }
 }
 
 /**
@@ -164,25 +172,32 @@ fun CloudKeyProviderPickerScreen(
     onPickPreset: (String) -> Unit,
     onPickCustom: () -> Unit,
     onBack: () -> Unit,
-) = Page("add cloud key", onBack) {
+    /** The paste card on top, as on places & keys; null when that page, which has it, pushed this one. */
+    onFound: ((KeyPaste.Layout) -> Unit)?,
+    /** Whether the host still shows this page ([KeyPasteCard]). */
+    isShown: () -> Boolean = { true },
+    /** Whether a back gesture has the page under its finger ([KeyPasteCard]). */
+    held: () -> Boolean = { false },
+) = Page("add cloud key", onBack, topInset = if (onFound != null) LABEL_FIRST_INSET else 12.dp) {
+    if (onFound != null) {
+        KeyPasteCard(onFound, isShown, held)
+        SectionLabel(FirstRunScreensCopy.OR_PICK, modifier = Modifier.semantics { heading() })
+    }
     val rows = CloudKeyPicker.rows(presetsWithoutKey)
-    InsetGroup(Modifier.padding(top = 8.dp), dividerInset = 52.dp) {
-        if (rows.isEmpty()) InsetRow(CloudKeyPicker.NOTHING_LEFT, titleColor = TeemoonColors.secondaryLabel, titleMaxLines = 3)
+    InsetGroup(dividerInset = 52.dp) {
+        if (rows.isEmpty()) InsetRow(CloudKeyPicker.NOTHING_LEFT, titleColor = TeemoonColors.secondaryLabel, titleMaxLines = Int.MAX_VALUE)
         rows.forEach { row ->
             InsetRow(
-                title = row.title, subtitle = row.caption, titleWeight = FontWeight.SemiBold, titleMaxLines = 2,
-                onClick = { onPickPreset(row.presetName) },
+                title = row.title, subtitle = row.caption, subtitleMaxLines = 4, titleWeight = FontWeight.SemiBold, titleMaxLines = 2,
+                onClick = { if (isShown() && !held()) onPickPreset(row.presetName) },
                 leading = { LocalityGlyph(WhereLocality.CLOUD, tint = rowIconTint()) },
                 titleTags = if (row.showsE2EE) ({ E2EETag() }) else null,
                 modifier = Modifier.testTag("cloudKey.preset.${row.presetName.lowercase()}"),
             )
         }
-    }
-    Footer(CloudKeyPicker.FOOTER)
-    InsetGroup(Modifier.padding(top = 8.dp), dividerInset = 52.dp) {
         InsetRow(
-            title = "custom", subtitle = CloudKeyPicker.CUSTOM_CAPTION, titleWeight = FontWeight.SemiBold,
-            onClick = onPickCustom, leading = { LocalityGlyph(WhereLocality.HOME, tint = rowIconTint()) },
+            title = FirstRunScreensCopy.CUSTOM_SERVER, subtitle = FirstRunScreensCopy.CUSTOM_CAPTION, subtitleMaxLines = 4, titleWeight = FontWeight.SemiBold, titleMaxLines = 2,
+            onClick = { if (isShown() && !held()) onPickCustom() }, leading = { CodeGlyph(rowIconTint(), 20.dp) },   // not the computer: it is any server, anywhere
             modifier = Modifier.testTag("cloudKey.custom"),
         )
     }

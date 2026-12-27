@@ -1,4 +1,4 @@
-// Backlog #63, test-only (sharedTest: the JVM stills and counts, and the device's frame-time run read the same shapes).
+// , test-only (sharedTest: the JVM stills and counts, and the device's frame-time run read the same shapes).
 // Nothing shipped reads this file. The variants:
 //   A  today: a circular corner (RoundedCornerShape → Outline.Rounded, HWUI's round-rect fast path), at the sheet's
 //      display radius less its 8 dp float inset; the X 16 dp under the top, 8 dp in from the start.
@@ -7,7 +7,7 @@
 //   C  B's radius with iOS's continuous corner. Two ways to draw it, both measured on the device:
 //      C_CLIP    what 2c9a984 / e041511 shipped and dbf6102 / f554eac reverted: a Generic outline as the clip AND the ground.
 //                HWUI has no fast path for a path clip: on the Pixel it cost ~4-5 ms of COMMAND_ISSUE a frame while a
-//                sheet scrolled (private notes). Kept as the control.
+//                sheet scrolled (the planning notes). Kept as the control.
 //      C_GROUND  the continuous ground DRAWN from a cached outline (a convex path fill, never a clip); the content clipped
 //                by Android's native round rect of radius (1 + s)·r. That circle leaves each side where the continuous
 //                corner does and stays inside it everywhere (CornerVariantShapesTest), so the content never pokes past the
@@ -97,7 +97,7 @@ internal fun innerCircleRadius(radius: Dp, smoothing: Float = IOS_CORNER_SMOOTHI
 
 /** The shapes, built once (out of recomposition). */
 internal object CornerVariantShapes {
-    /** Today's sheet corner at rest where the display reports no radius (Paparazzi, Android 10-11): 52 less the 8 dp inset. */
+    /** Today's sheet corner at rest where the display reports no radius (Paparazzi): 52 less the 8 dp inset. */
     val TODAY_SHEET = 52.dp - SHEET_SIDE_INSET
     val todaySheet = RoundedCornerShape(TODAY_SHEET)
     val concentricSheet = RoundedCornerShape(ConcentricCorners.SHEET)

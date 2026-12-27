@@ -1,4 +1,4 @@
-// Every rounded rectangle draws iOS's continuous corner, not only the sheets (the maintainer 2026-12-09, answered in pm:
+// Every rounded rectangle draws iOS's continuous corner, not only the sheets (the maintainer 2026-12-09, answered in review:
 // "Everywhere, in 1.2.0 (Recommended)"). SwiftUI's RoundedRectangle and .rect(cornerRadius:) are continuous by default,
 // so iOS's cards, composer and bubbles all ease into their sides; Android drew them with RoundedCornerShape's circle.
 //
@@ -7,7 +7,7 @@
 // (UserBubble), each on black in the dark palette.
 //
 // THE iOS EDGES, read off native 3x simulator stills (1206 px wide, black ground) by
-// `python3 -I tools/ios_corner_profile.py --elements` (private notes):
+// `python3 -I tools/ios_corner_profile.py --elements` (the planning notes):
 //   card      chat-filter-b/3ddbf8cd/hosted-renders/dark_chatsList_button.png  (the chats list's card)  r45 26.00 pt
 //   composer  chatlist-theme/61746cb7/stills/after/photo-gap-teemoon-dark.png   (the panel's top-left)   r45 29.85 pt
 //   bubble    title-pill/6ebfd52f/stills/blurline-teemoon-dark-0.png           (a three-line bubble's top-right, mirrored) r45 24.01 pt
@@ -25,7 +25,7 @@
 // DELIBERATE EXCEPTION (the maintainer 2026-12-09, typed in the perf session: "Lets just use Androids native primatives for the
 // corners that are causibf slowdown"): cards, grouped rows, menus and alerts (themeCorners, InsetGroup) draw Android's
 // circular round rect at iOS's radius, since HWUI has no fast path for a path clip and the continuous corner cost frames in
-// every scrolling list (private notes; docs/ANDROID_NATIVE.md). The
+// every scrolling list (the planning notes; docs/ANDROID_NATIVE.md). The
 // card case holds the circle (within the same 0.010 r of the ideal arc). The composer and bubble keep iOS's curve.
 package ai.teemoon.app
 
@@ -135,7 +135,7 @@ class ElementCornerProfileTest {
             "worst ${"%.2f".format(worst)} px = ${"%.4f".format(worst / c.r45)} r; per depth ${dev.joinToString { "%.2f".format(it) }}", worst <= bar * c.r45)
     }
 
-    /** The element and 30 px round it, for the crop sheet (private notes): build/corner-shots. */
+    /** The element and 30 px round it, for the crop sheet (the planning notes): build/corner-shots. */
     private fun save(name: String, bmp: android.graphics.Bitmap, b: Rect) {
         val x = (b.left - 30).roundToInt().coerceAtLeast(0); val y = (b.top - 30).roundToInt().coerceAtLeast(0)
         val w = (bmp.width - x).coerceAtMost((b.width + 60).roundToInt()); val h = (bmp.height - y).coerceAtMost((b.height + 60).roundToInt())

@@ -1,4 +1,5 @@
-// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.2.1; ReasoningEffort, ReasoningControl)
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.3.0; ReasoningEffort, ReasoningControl)
+//        + iOS port pending (1.2.2), backlog #23: ReasoningControl.resolve offers nothing on the Messages wire
 //
 // How long the SAME model on the SAME provider thinks. Never a model or
 // provider switch. Chat sends [FAST] (the maintainer, 2026-10-19, after pm's eval:
@@ -20,18 +21,18 @@ enum class ReasoningEffort {
 
     /**
      * Request-body fields for this effort, or null where the provider takes no such parameter. Which field, if any, is
-     * [ReasoningControl]'s call (iOS). Never "none": GLM 5.3 on Fireworks and grok-4.7 reject it, so fast is
-     * "low" everywhere a level is sent.
+     * [ReasoningControl]'s call (iOS). Fast is "low" wherever a level is sent: GLM 5.3 on Fireworks and grok-4.7 reject
+     * "none". The one exception is [ReasoningControl.Effort.plain].
      */
     fun bodyFields(provider: Provider): Map<String, JsonElement>? = bodyFields(provider, ReasoningLevel.chosen(provider))
 
-    /** [chosen] is developer mode's level for this model (ReasoningLevel); null sends today's low. */
+    /** [chosen] is developer mode's level for this model (ReasoningLevel); null sends the control's own plain level. */
     fun bodyFields(provider: Provider, chosen: String?): Map<String, JsonElement>? {
         if (refusalKey(provider) in refused) return null
         val high = this == THINK_HARDER
         val control = ReasoningControl.current(provider)
         val usable = ReasoningLevel.usable(chosen, control)
-        val level = ReasoningLevel.sent(this, usable)
+        val level = ReasoningLevel.sent(this, usable, ReasoningLevel.defaultLevel(control))
         return when (control) {
             is ReasoningControl.Effort -> mapOf("reasoning_effort" to JsonPrimitive(level)) +
                 (if (high && control.cap != null) mapOf("max_tokens" to JsonPrimitive(control.cap)) else emptyMap())
@@ -92,7 +93,18 @@ enum class ReasoningEffort {
             // so the match is on the text with separators removed (iOS). Missed in 58 and 3917.8: every send to
             // such a model failed closed instead of retrying without the field; 1.0.5 never sent it.
             val text = body.orEmpty().lowercase().replace("_", "").replace(".", "").replace(" ", "")
-            return text.contains("reasoningeffort") || text.contains("chattemplatekwargs") || text.contains("enablethinking")
+            return text.contains("reasoningeffort") || text.contains("chattemplatekwargs") || text.contains("enablethinking") || saysModelCannotThink(body)
+        }
+
+        /**
+         * Ollama names the ability, not the field: `"qwen2.5:0.5b" does not support thinking` (2026-12-22, /v1/chat/completions;
+         * every message to a model without thinking failed). Read only from the error's own message, and only as its whole
+         * ending, so an answer, a longer error or another field that mentions thinking is not a refusal.
+         */
+        private fun saysModelCannotThink(body: String?): Boolean {
+            val error = runCatching { (kotlinx.serialization.json.Json.parseToJsonElement(body.orEmpty()) as? JsonObject)?.get("error") }.getOrNull()
+            val message = ((error as? JsonObject)?.get("message") ?: error) as? JsonPrimitive ?: return false
+            return message.isString && message.content.trim().trimEnd('.').endsWith("does not support thinking", ignoreCase = true)
         }
 
         fun noteRefused(provider: Provider) { refused += refusalKey(provider) }
@@ -109,8 +121,11 @@ enum class ReasoningEffort {
  * the field gets nothing, so Think Harder is never a plain re-ask dressed up as more thinking.
  */
 sealed interface ReasoningControl {
-    /** `reasoning_effort` low/high; [cap] is Think Harder's max_tokens, null for none. */
-    data class Effort(val cap: Int?) : ReasoningControl
+    /**
+     * `reasoning_effort` low/high; [cap] is Think Harder's max_tokens, null for none. [plain] is what an ordinary message sends: "none"
+     * for a model that thinks as long at low as with nothing sent (the maintainer, 2026-12-26).
+     */
+    data class Effort(val cap: Int?, val plain: String = "low") : ReasoningControl
     /** OpenRouter's `reasoning.effort`. */
     data object OpenRouter : ReasoningControl
     /** `chat_template_kwargs.enable_thinking` off/on (NVIDIA: measured, effort is ignored). */
@@ -120,11 +135,20 @@ sealed interface ReasoningControl {
     data object None : ReasoningControl
 
     companion object {
+        /**
+         * near.ai's DeepSeek: at low it thought 2 to 10 s before an answer GLM started at once, as with no field; "none" ended that
+         * (measured 2026-12-26). By family, so its next version needs no change.
+         */
+        internal fun ignoresLow(model: String): Boolean = model.substringAfterLast('/').lowercase().startsWith("deepseek")
+
         fun resolve(provider: Provider, serverKind: LocalServerKind?, modelParameters: List<String>?): ReasoningControl {
             if (provider.isLocal) return OnDevice
             if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities) return None
+            // The Messages body carries no effort (teemoon-ios docs/ANTHROPIC_MESSAGES.md §11 Q2): nothing to offer, near.ai's included
+            // (iOS port pending (1.2.2), backlog #23).
+            if (provider.wireFormat != Provider.WireFormat.OPENAI_CHAT) return None
             val host = Provider.parsedHost(provider.openAIBaseUrl) ?: return None
-            if (Provider.isNearAIHost(host)) return Effort(ReasoningEffort.THINK_HARDER_OUTPUT_TOKENS)
+            if (Provider.isNearAIHost(host)) return Effort(ReasoningEffort.THINK_HARDER_OUTPUT_TOKENS, if (ignoresLow(provider.model)) "none" else "low")
             if (host == "api.fireworks.ai" || host == "api.x.ai") return Effort(null)
             if (host == "openrouter.ai") return if (modelParameters?.contains("reasoning") == true) OpenRouter else None
             if (host == "integrate.api.nvidia.com") return ThinkingSwitch

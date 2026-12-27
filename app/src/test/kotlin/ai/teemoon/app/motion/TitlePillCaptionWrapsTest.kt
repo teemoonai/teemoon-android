@@ -1,4 +1,4 @@
-// The trust caption wraps inside the title pill, never cut (pm 2026-12-05, from the cut C report): the pill's 16 dp sides
+// The trust caption wraps inside the title pill, never cut (2026-12-05, from the cut C report): the pill's 16 dp sides
 // (3d234b5a) cut NVIDIA's outage caption on a 320 dp screen to "encrypted · hardware not co…"
 // (SendGateAlertSnapshotTest sendGate_nvidiaOutage_chatCaption). A trust caption cut mid-word says less than the verdict
 // does, so the caption takes a second line and the pill grows; the padding and the wording stay. The caption is the trust
@@ -108,7 +108,7 @@ class TitlePillCaptionWrapsTest {
     }
 
     /**
-     * "end-to-end" never breaks across the pill's lines (pm 2026-12-05; iOS CaptionNoBreakTests 80bd7590, green at 990416cb): the caption is
+     * "end-to-end" never breaks across the pill's lines (2026-12-05; iOS CaptionNoBreakTests 80bd7590, green at 990416cb): the caption is
      * drawn with U+2011 hyphens (TrustVerdict.drawn), so a narrow pill at the largest text wraps it before "end-to-end" or
      * after it, never after "end-to-". Its semantics stay the plain caption (TalkBack, and every test that finds it).
      */

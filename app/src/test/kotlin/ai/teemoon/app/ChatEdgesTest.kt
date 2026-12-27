@@ -112,7 +112,7 @@ abstract class ChatEdgesCase(widthDp: Int, private val fontScale: Float = 1f, pr
         assertTrue("reply text just under the title", changed(title until title + 3 * line) > 0)
         assertTrue("reply text just above the panel", changed(panel - above - 3 * line until panel - above) > 0)
         // the panel's rows are covered whole beside and under it; from BOTTOM_BLUR_RAMP above the panel's bottom the ground eases to half
-        // over the margin (8 dp) so the text shows there (pm 2026-12-04), so the read stops where the ease starts. The host ends above the keyboard.
+        // over the margin (8 dp) so the text shows there (2026-12-04), so the read stops where the ease starts. The host ends above the keyboard.
         val hostBottom = a.height - if (keyboard) (KEYBOARD_DP * 2 * k).toInt() else 0
         val easeAndMargin = Math.ceil((ComposerEdge.PANEL_BOTTOM_GAP.value + ChatGlassFade.BOTTOM_BLUR_RAMP + 2) * 2 * k).toInt()
         assertEquals("transcript pixels inside the title band / beside or under the panel", "0 / 0", "${changed(0 until title)} / ${changed(panel until hostBottom - easeAndMargin)}")

@@ -37,6 +37,10 @@ internal object LaunchSeeding {
     /** The seeding that runs before the chat repository exists: places, keys, network pins, a planted config. */
     fun beforeRepo(activity: MainActivity, app: AppState, intent: Intent?) {
         val extras = intent?.extras?.let { b -> b.keySet().associateWith { k -> @Suppress("DEPRECATION") b.get(k) } }.orEmpty()
+        // near.ai's verifiers timed in this process (#137): on a thread of its own, whatever else the launch seeds
+        (extras[UiTestSeeding.EXTRA_VERIFIER_TIMING] as? Int)?.let { VerifierTiming.start(activity, it) }
+        // near.ai's /v1/models is a fixed body under ui-testing, never near.ai's real one (#100); the live suite keeps the real list
+        UiTestModelsFixture.install(app.catalogStore, on = extras[UiTestSeeding.EXTRA_FLAG] == true && !UiTestSeeding.liveRun)
         UiTestSeeding.plan(extras)?.let { plan ->
             // Off the main thread, as iOS's `.task` is: five Keystore writes and the attestation refreshes they
             // trigger took the emulator past the input-dispatch deadline when run inline (ANR at launch, 2026-09-04).
@@ -73,6 +77,17 @@ internal object LaunchSeeding {
         }
     }
 
+    /**
+     * The empty store of a seeded launch, wiped as settings' "delete all chats" does it: the chats still open are told first, and
+     * the held-send state goes with the chats. The process's one AppState outlives a journey, and a wipe under the last one's
+     * open chat left every later journey reading "held questions can't be read on this phone", with web search off (1.2.2).
+     */
+    internal fun freshStore(app: AppState, repo: ChatRepository) {
+        app.openChats.values.forEach { it.threadDeleted() }
+        runBlocking { repo.deleteAll() }
+        app.heldSends.afterDeleteAll(wiping = app.heldSends.markedRows().keys, survivors = emptySet())
+    }
+
     /** The seeding that needs the repository: store wipes, fixtures, pinned settings. Returns the `seed_route` to open on. */
     fun afterRepo(activity: MainActivity, app: AppState, repo: ChatRepository, intent: Intent?): Route? {
         var route: Route? = null
@@ -89,7 +104,7 @@ internal object LaunchSeeding {
         // drew the debug card under every reply, and seven of its twelve step goldens drifted (Pixel, 2026-09-24).
         if (extras[UiTestSeeding.EXTRA_FLAG] == true) app.setDeveloperMode(extras[UiTestSeeding.EXTRA_DEVELOPER] == true)
         if (extras[UiTestSeeding.EXTRA_FLAG] == true && extras[UiTestSeeding.EXTRA_FRESH_STORE] == true) {
-            runBlocking { repo.deleteAll() }
+            freshStore(app, repo)
             // a fresh store is a fresh install: on iOS every --uitesting launch is a new process, so the session's
             // remembered list search (ChatListSearchMemory) is empty; here the journeys share one, and a search
             // journey's "lighthouse" stood in the chats sheet of every later one ("no results", 2026-10-06)
@@ -100,7 +115,8 @@ internal object LaunchSeeding {
         if (extras[UiTestSeeding.EXTRA_FLAG] == true) {
             app.uiTestAvailableMB = (extras[UiTestSeeding.EXTRA_AVAILABLE_MB] as? Int)
             app.uiTestTotalBytes = (extras[UiTestSeeding.EXTRA_RAM_GB] as? Int)?.let { it * 1_073_741_824L }
-            app.uiTestNearKeyCheck = extras[UiTestSeeding.EXTRA_NEAR_KEY_CHECK] as? Int
+            // set either way, so one journey's answer never carries into the next: no key check of this launch reaches a provider (UiTestKeyWire)
+            app.uiTestProbeCatalog = UiTestKeyWire.catalog(ai.teemoon.providers.AddEditProviderModel.liveCatalog(), extras[UiTestSeeding.EXTRA_NEAR_KEY_CHECK] as? Int, liveRun = UiTestSeeding.liveRun)
         }
         // set either way, as above: one seeded launch's scripted reply must not answer the next launch's turns
         if (extras[UiTestSeeding.EXTRA_FLAG] == true) app.uiTestScriptedReply = StreamingReplyFixture.MARKDOWN.takeIf { extras[UiTestSeeding.EXTRA_STREAM_REPLY] == true }

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; the near.ai preset default only — unchanged since 5567da4;
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the near.ai preset default only — unchanged since 5567da4;
 //        the other presets' defaults and ModelDefaultRule.strongestOpenWeight are ProviderPresets.kt / ModelDefaultRule.kt)
 package ai.teemoon.providers
 
@@ -33,9 +33,9 @@ class NearAIPresetDefaultTest {
         assertEquals(TEE_OWN, NearAIModelCatalog.classify(Provider.nearAI.model))
     }
 
-    /** Pinned, so a future edit is a decision: this is what near.ai serves as of 2026-09-22. */
-    @Test fun theDefaultIsGlm53Flash() {
-        assertEquals("z-ai/glm-5.3-flash", Provider.nearAI.model)
+    /** Pinned, so a future edit is a decision: the maintainer's pick, 2026-12-27; near.ai refused the one before it (GLM 5.3 flash). */
+    @Test fun theDefaultIsDeepSeekV41Flash1214() {
+        assertEquals("deepseek-ai/DeepSeek-V4.1-Flash-1214", Provider.nearAI.model)
         assertTrue(Provider.nearAI.supportsModelBrowsing)
     }
 

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.1; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
 //        REBUILD over the app-private files dir and OkHttp; the catalog itself is LocalModelCatalog.kt)
 package ai.teemoon.providers
 
@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -41,8 +42,38 @@ fun byteSizeLabel(bytes: Long): String {
  * app-wide (allowBackup=false); the tree is namespaced by repo id so two
  * models sharing a file name cannot collide.
  */
-class LocalModelStorage(private val baseDirectory: File, private val catalog: List<LocalModel> = LocalModelCatalog.all) {
+class LocalModelStorage(private val baseDirectory: File, private val catalog: List<LocalModel> = LocalModelCatalog.all,
+    /**
+     * Where this storage looks at its files (1.2.2, DiskLane). "Is this model downloaded?" is asked from composition (the
+     * where sheet's rows, the chip) and from taps; each ask was a file probe on the main thread. On the app's lane the
+     * tree is listed once at construction and kept in memory: a caller that asks before the listing lands waits for it,
+     * and after that no ask touches the disk. Everything that changes the tree through this class or its downloader moves
+     * the listing as it does so ([landed], [delete], [markNpuUnusable]); files planted from outside need [changed].
+     * The default probes the file on the caller's thread each time, as before.
+     */
+    private val disk: DiskLane = DiskLane.Inline,
+) {
     companion object { const val NPU_UNUSABLE = ".npu-unusable" }
+
+    private class Known(val paths: Set<String>) : DiskLane.Loaded<Set<String>> { override fun get() = paths }
+    private fun list(): Set<String> = File(baseDirectory, "litert").walkTopDown().filter { it.isFile }.map { it.path }.toSet()
+    @Volatile private var listing: DiskLane.Loaded<Set<String>>? = if (disk.background) disk.start(::list) else null
+    /** Whether [f] is a file in this storage's tree: from the listing on a lane, from the disk without one. */
+    private fun isThere(f: File): Boolean = listing?.get()?.contains(f.path) ?: f.isFile
+    @Synchronized private fun move(change: (Set<String>) -> Set<String>) { listing?.let { listing = Known(change(it.get())) } }
+    /** A file the downloader has just moved into place. */
+    fun landed(f: File) = move { it + f.path }
+    /** The tree was changed by something other than this class (a test planting a bundle): listed again, behind any queued work. */
+    fun changed() { if (disk.background) listing = disk.start(::list) }
+    /**
+     * Everything queued so far has run: the downloader waits here (off the main thread) before it writes into the tree, so a
+     * delete asked for just before a new download can never remove the download's own partial file.
+     */
+    fun settle() = disk.flush()
+    /** File work a caller needs the answer of: on the lane while the caller waits, never on the caller's own thread. */
+    private fun <T> offCaller(work: () -> T): T = if (disk.background) disk.start(work).get() else work()
+    /** [work] on the lane while the caller waits, in order with the queued work (the downloader's room check: after a queued delete, the room it frees counts). */
+    fun <T> measure(work: () -> T): T = offCaller(work)
     fun directory(repoID: String): File = File(File(baseDirectory, "litert"), repoID)
 
     /**
@@ -52,16 +83,17 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
      * and the row came back as "download" with no word of why.
      */
     fun failureFile(repoID: String): File = File(directory(repoID), "download.failed")
-    fun failure(repoID: String): String? = runCatching { failureFile(repoID).readText() }.getOrNull()?.takeIf { it.isNotEmpty() }
-    fun saveFailure(message: String, repoID: String) { runCatching { directory(repoID).mkdirs(); failureFile(repoID).writeText(message) } }
-    fun clearFailure(repoID: String) { failureFile(repoID).delete() }
+    fun failure(repoID: String): String? = offCaller { runCatching { failureFile(repoID).readText() }.getOrNull() }?.takeIf { it.isNotEmpty() }
+    fun saveFailure(message: String, repoID: String) { val f = failureFile(repoID); move { it + f.path }; disk.run { runCatching { directory(repoID).mkdirs(); f.writeText(message) } } }
+    fun clearFailure(repoID: String) { val f = failureFile(repoID); move { it - f.path }; disk.run { f.delete() } }
     /** Every catalog model's saved failure — what a new downloader starts from. */
     fun savedFailures(): Map<String, String> = catalog.mapNotNull { m -> failure(m.id)?.let { m.id to it } }.toMap()
     /** The catalog entry this storage runs for [repoID] — the device's resolution of it, when the catalog is a device catalog. */
     fun catalogEntry(repoID: String): LocalModel? = catalog.firstOrNull { it.id == repoID }
     fun file(model: LocalModel): File = File(directory(model.id), model.fileName)
-    fun isInstalled(model: LocalModel): Boolean = file(model).isFile
-    fun delete(model: LocalModel) { directory(model.id).deleteRecursively() }
+    fun isInstalled(model: LocalModel): Boolean = isThere(file(model))
+    /** Gone from every answer at once; the files (gigabytes) are removed on the lane, in order with whatever was queued before. */
+    fun delete(model: LocalModel) { val dir = directory(model.id); move { all -> all.filterNot { it.startsWith(dir.path + File.separator) }.toSet() }; disk.run { dir.deleteRecursively() } }
 
     /**
      * What deleting this model would actually free: every byte in its directory, measured.
@@ -76,7 +108,7 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
      * Zero when nothing is installed, which is also the honest answer.
      */
     fun installedBytes(repoID: String): Long =
-        directory(repoID).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        offCaller { directory(repoID).walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
     /**
      * The NPU bundle for [repoID] failed to start on this phone (LiteRtLmEngineFactory.onNpuUnusable): a marker in the
@@ -84,12 +116,12 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
      * the general file (or nothing — never the NPU file on the general ladder, which is the disguised fallback), and
      * the device catalog resolves the model to its general form so the get row offers that download.
      */
-    fun markNpuUnusable(repoID: String, reason: String) { directory(repoID).mkdirs(); File(directory(repoID), NPU_UNUSABLE).writeText(reason) }
-    fun npuUnusable(repoID: String): Boolean = File(directory(repoID), NPU_UNUSABLE).isFile
+    fun markNpuUnusable(repoID: String, reason: String) { val f = File(directory(repoID), NPU_UNUSABLE); move { it + f.path }; disk.run { directory(repoID).mkdirs(); f.writeText(reason) } }
+    fun npuUnusable(repoID: String): Boolean = isThere(File(directory(repoID), NPU_UNUSABLE))
 
     /** An NPU bundle sits beside the general one in the same repo directory; the file names differ, so they cannot collide. */
     fun npuFile(model: LocalModel, bundle: NpuBundle): File = File(directory(model.id), bundle.fileName)
-    fun isInstalled(model: LocalModel, bundle: NpuBundle): Boolean = npuFile(model, bundle).isFile
+    fun isInstalled(model: LocalModel, bundle: NpuBundle): Boolean = isThere(npuFile(model, bundle))
 
     /**
      * Everything needed to run this model, or null if it isn't installed.
@@ -101,7 +133,7 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
     fun ref(repoID: String, socModel: String = ""): LocalRef? {
         val model = catalog.firstOrNull { it.id == repoID } ?: return null
         val generalRef = { val general = File(directory(repoID), model.generalFileName)
-            if (general.isFile) LocalRef(repoID, directory(repoID).path, LocalModelCatalog.all.firstOrNull { it.id == repoID }?.sizeMB ?: model.sizeMB, general.path) else null }
+            if (isThere(general)) LocalRef(repoID, directory(repoID).path, LocalModelCatalog.all.firstOrNull { it.id == repoID }?.sizeMB ?: model.sizeMB, general.path) else null }
         // The NPU file refused once on this phone: the general file or nothing. Never the NPU file on the general ladder.
         if (npuUnusable(repoID)) return generalRef()
         LocalModelCatalog.npuBundle(model, socModel)?.takeIf { isInstalled(model, it) }?.let { bundle ->
@@ -175,6 +207,12 @@ class LocalModelDownloader(
     private val freeBytes: (File) -> Long = ::usableBytes,
     /** Bytes a stopped download already left in its `.part` (they resume, so they need no new room). Test seam. */
     private val partialBytes: (File) -> Long = { if (it.isFile) it.length() else 0L },
+    /**
+     * Where a bundle's file work runs (1.2.2): the job is launched on the app's main scope, and its folder, checksum
+     * (gigabytes read), delete and rename ran there. The app hands it Dispatchers.IO; the default stays on the scope's own
+     * dispatcher, as before, so a test's virtual clock still drives the job. The transfer itself is [fetch]'s own.
+     */
+    private val io: CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
 ) {
     /**
      * Why [model] can't be downloaded now for want of room, or null when it fits (#68, onboarding map 2026-12-14). A 2.4–3.1 GB
@@ -185,9 +223,12 @@ class LocalModelDownloader(
     fun spaceShortfall(model: LocalModel, npu: NpuBundle? = null): String? {
         val destination = if (npu != null) storage.npuFile(model, npu) else storage.file(model)
         val sizeBytes = (npu?.sizeMB ?: model.sizeMB).toLong() shl 20
-        val partial = partialBytes(File(destination.parentFile, "${npu?.fileName ?: model.fileName}.part")).coerceIn(0L, sizeBytes)
+        // asked from a tap on the main thread (start, AppState.startAndSelect): the two measurements run on the storage's lane (1.2.2)
+        val (partialRaw, free) = storage.measure {
+            partialBytes(File(destination.parentFile, "${npu?.fileName ?: model.fileName}.part")) to freeBytes(destination.parentFile ?: destination)
+        }
+        val partial = partialRaw.coerceIn(0L, sizeBytes)
         val needed = sizeBytes - partial + SPACE_HEADROOM_BYTES
-        val free = freeBytes(destination.parentFile ?: destination)
         return if (free >= needed) null else LocalDownloadCopy.notEnoughSpace(needed, free)
     }
     /** [parked]: a WIFI_ONLY job waiting out mobile data — CellularDownloadGate.waitingLabel says so on its row. */
@@ -264,13 +305,14 @@ class LocalModelDownloader(
         return true
     }
 
-    private suspend fun downloadBundle(model: LocalModel, npu: NpuBundle?, onProgress: (Double) -> Unit) {
+    private suspend fun downloadBundle(model: LocalModel, npu: NpuBundle?, onProgress: (Double) -> Unit) = withContext(io) {
         val destination = if (npu != null) storage.npuFile(model, npu) else storage.file(model)
         val fileName = npu?.fileName ?: model.fileName
         val revision = npu?.revision ?: model.revision
         // An NPU bundle we have not yet pinned a checksum for is downloaded UNVERIFIED, and says so. Integrity is
         // not optional here so much as not yet available: Google's own index publishes no digest for these files.
         val expectedSha = shaOverride[model.id] ?: npu?.sha256 ?: model.sha256
+        storage.settle()
         destination.parentFile?.mkdirs()
         val url = "${hostOverride ?: "https://huggingface.co"}/${model.id}/resolve/$revision/$fileName"
         val temp = File(destination.parentFile, "$fileName.part")
@@ -290,6 +332,7 @@ class LocalModelDownloader(
             destination.delete()
             if (!temp.renameTo(destination)) { temp.copyTo(destination, overwrite = true) }
             temp.delete()
+            storage.landed(destination)
             onProgress(1.0)
         } catch (e: Throwable) {
             // THE PARTIAL SURVIVES. A `finally { temp.delete() }` here is what made

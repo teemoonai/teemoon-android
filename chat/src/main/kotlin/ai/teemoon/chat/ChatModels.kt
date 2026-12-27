@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatModels.swift (iOS v1.2.1), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
+// ports: teemoon/Chat/ChatModels.swift (iOS v1.3.0), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
 package ai.teemoon.chat
 
 import androidx.room.ColumnInfo
@@ -47,8 +47,9 @@ data class MessageEntity(
     val status: String? = null,
     /**
      * The sent-before-confirmed mark (the maintainer approved 2026-11-06; iOS's field shape): null — no mark; "pending|<recordKey>"
-     * — sent sealed while DCAP/NRAS/TLS were pending for that record; "failed|<recordKey>" — those checks then failed
-     * hard (terminal). recordKey = "<fetchedAt epoch ms>|<gatewayNonce ?: gpuNonce, lowercase hex>". A pass clears it
+     * — sent sealed while DCAP/NRAS/TLS were pending for that record; "unconfirmed|<recordKey>" — sent anyway over a check
+     * that ended without an answer; "failed|<recordKey>" — those checks then failed hard (terminal). On the question and its
+     * reply, stored as the message leaves (ChatDao.gateSave). recordKey = "<fetchedAt epoch ms>|<gatewayNonce ?: gpuNonce, lowercase hex>". A pass clears it
      * to null; only the record named resolves it. The trust report counts a reply as E2EE only when this is null.
      */
     val sentBeforeConfirmed: String? = null,

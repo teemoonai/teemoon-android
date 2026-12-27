@@ -1,8 +1,8 @@
 // The chat title's pill (TitlePill.kt; iOS, the maintainer 2026-12-05 "Good"), in every theme Android ships, light and dark: the title in the theme's display
 // font and ink, the lock and the chevron kept, the caption under it, all in one 44 dp pill between the round buttons, over a line of reply text that
 // stands for the transcript behind it (Paparazzi draws no blur: the glass is the pill's fill, the blurred band is the device's). Plus the SOLID mode's
-// pill (the plain ground: API 29-30 and the high-contrast stand-in), a long title, which ends inside the pill, and a Fireworks chat's
-// pill, which has no caption and is the one-line pill with the title centred (backlog #61).
+// pill (the plain ground: layoutlib and the high-contrast stand-in), a long title, which ends inside the pill, and a Fireworks chat's
+// pill, which has no caption and is the one-line pill with the title centred.
 package ai.teemoon.app
 
 import androidx.compose.foundation.background
@@ -41,7 +41,7 @@ abstract class TitlePillLooks(private val light: Boolean) {
 
     @Test fun everyTheme() { for (t in Themes.all) shot(t, EdgeMode.BLUR, "pill_${t.id.stored}") }
     @Test fun solidMode() = shot(Themes.TEEMOON, EdgeMode.SOLID, "pill_solid_teemoon")
-    /** A provider with no second line (Fireworks: AttestationState.NONE's caption is ""): the one-line pill, the title centred, no lock (backlog #61). */
+    /** A provider with no second line (Fireworks: AttestationState.NONE's caption is ""): the one-line pill, the title centred, no lock. */
     @Test fun noCaption() = shot(Themes.TEEMOON, EdgeMode.BLUR, "pill_noCaption_teemoon", caption = ai.teemoon.confidential.AttestationState.NONE.caption)
     @Test fun longTitle() = shot(Themes.NAP_CAT, EdgeMode.BLUR, "pill_long_napCat", title = "the slow way from alfama down to the river, the tram, and where to eat after dark")
 }

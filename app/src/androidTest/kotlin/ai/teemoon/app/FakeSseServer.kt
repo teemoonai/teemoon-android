@@ -101,7 +101,7 @@ class FakeSseServer(private val lines: Int = 6, private val delayMs: Long = 4,
     /** Every completion request's body, in order — the journeys that assert what reached the wire read it. */
     val bodies = CopyOnWriteArrayList<String>()
     /**
-     * [bodies] without the chat's TITLE requests: the turns alone. Generated titles (4689062c, the maintainer via pm 2026-11-30, a
+     * [bodies] without the chat's TITLE requests: the turns alone. Generated titles (4689062c, the maintainer 2026-11-30, a
      * setting that defaults on) send one request after the first completed reply, on the same endpoint; without
      * [titleReply] this server answers and records it like a turn, so a journey that counts turns or reads the last
      * body counted or read the title (UserJourneysTest, 1.2.0 cut: "re-sent the turn 2", "the system prompt did not

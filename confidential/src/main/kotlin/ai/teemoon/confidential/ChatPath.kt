@@ -1,13 +1,15 @@
-// ports: teemoon/Confidential/ChatPath.swift (iOS v1.2.1; 1.2.1 audit FIX 2: PathTrace pending / untraceable / traced)
-//        before: (iOS v1.2.1; backlog #7, kit exposurescope 0.3.0: a pd router's engines are hops, named on its command
+// ports: teemoon/Confidential/ChatPath.swift (iOS v1.3.0; 1.2.1 audit FIX 2: PathTrace pending / untraceable / traced)
+//        before: (iOS v1.3.0; backlog #7, kit exposurescope 0.3.0: a pd router's engines are hops, named on its command
 //        line and matched against its own file's services too; nginx's server_name as nginx reads it — quoted regex, wildcards, precedence,
 //        comments and quoted text not syntax; the unattributed-ingress reason; and what 1913a690 already had that Android lacked: Hop.named /
 //        namedImages, Nginx.locations / otherLocationProxies and resolve's other-location check. Ported from the full file, pm's input/121-ios7 full/)
-//        before: (iOS v1.2.1; routers followed breadth-first to the engine, depth 4)
+//        before: (iOS v1.3.0; routers followed breadth-first to the engine, depth 4)
+//        android leads (security review, 2026-12-23); iOS port pending (1.2.2): nginx's configuration is read by NginxText, and which config a service
+//        mounts by [ingress]; the Nginx object ported from iOS is gone.
 package ai.teemoon.confidential
 
 /**
- * Where a record's chat-path trace stands (iOS PathTrace, ChatPath.swift (iOS v1.2.1); 1.2.1 audit FIX 2). [Pending] only while this attempt
+ * Where a record's chat-path trace stands (iOS PathTrace, ChatPath.swift (iOS v1.3.0); 1.2.1 audit FIX 2). [Pending] only while this attempt
  * will still walk it; a record it can't be walked from is [Untraceable], never pending, and a path-scoped finding then applies (pm 2026-12-16).
  */
 sealed interface PathTrace {
@@ -52,15 +54,14 @@ object ChatPath {
         // (1) Ingress: a running service with published ports whose mounted nginx config serves HOST.
         val matches = ArrayList<Pair<String, String>>()   // ingress → target
         for (source in bySource.values.toSet()) {
-            val text = body(source) ?: return Result.Ambiguous("a running revision's file is unread")
-            val compose = Compose(text)
-            for ((name, block) in compose.services) {
-                if (bySource[name] != source || !block.hasPorts) continue
-                for (config in block.configSources) {
-                    val conf = compose.configs[config] ?: continue
-                    // Chat may hit a more specific location than `/`: one that proxies anywhere makes `/` unproven.
-                    if (Nginx.otherLocationProxies(conf, h)) return Result.Ambiguous("another location in the server block for $h proxies")
-                    Nginx.proxyTarget(conf, h)?.let { matches += name to it }
+            val compose = body(source)?.let(ComposeFile::of) ?: return Result.Ambiguous("a running revision's file is unread")
+            for (service in compose.services) {
+                val name = service.name
+                if (bySource[name] != source || !isReached(service)) continue
+                when (val read = ingress(compose, service, h)) {
+                    NginxText.Read.NotServed -> Unit
+                    is NginxText.Read.To -> matches += name to read.target
+                    is NginxText.Read.Unread -> return Result.Ambiguous(read.why)
                 }
             }
         }
@@ -68,32 +69,39 @@ object ChatPath {
             unattributedIngress(h, bySource.values.toSet(), bySource, body)?.let { "$it serves $h but the log attributes no revision to it" }
                 ?: "no server_name matches $h")
         if (!matches.all { it == first }) return Result.Ambiguous("several server blocks match $h")
-        val proxy = serviceName(first.second) ?: return Result.Ambiguous("unresolvable proxy_pass")
+        val proxy = serviceName(first.second)?.let { called(it, bySource.keys) } ?: return Result.Ambiguous("unresolvable proxy_pass")
 
         // (2) Engines: each hop's backend list (a literal or a ${VAR:-literal} default), followed through routers (3) to
         // an engine, breadth-first; every hop wears its OWN attributing revision and the image it runs (iOS).
-        val (ingress, _, _) = hop(first.first, bySource, body) ?: return Result.Ambiguous("${first.first} has no attributed revision")
+        val (ingress, _) = hop(first.first, bySource, body) ?: return Result.Ambiguous("${first.first} has no attributed revision")
         val hops = arrayListOf(ingress)
+        val names = Names(bySource, body)
+        names.trouble(first.first, listOf(proxy))?.let { return Result.Ambiguous(it) }
         val seen = hashSetOf(first.first, proxy)
         var frontier = listOf(proxy)
         var depth = 1
         while (frontier.isNotEmpty()) {
             val next = ArrayList<String>()
             for (name in frontier) {
-                val (h, backends, block) = hop(name, bySource, body) ?: return Result.Ambiguous("$name has no attributed revision")
+                val (h, service) = hop(name, bySource, body) ?: return Result.Ambiguous("$name has no attributed revision")
                 hops += h
-                when (backends) {
-                    Compose.Backends.None -> {
+                // what it is told there could be another program, or another file with one
+                if (!service.start.isRead) return Result.Ambiguous("$name's command has a value that isn't known")
+                when (val backends = backends(service)) {
+                    Backends.None -> {
                         if (name == proxy) return Result.Ambiguous("the proxy has no backend list")
                         // A router: the services its command line names are hops. Match its own file's services too, never only attributed
                         // ones: an engine the log doesn't attribute must make the path ambiguous.
-                        val declared = body(h.source)?.let { Compose(it).services.keys }.orEmpty()
-                        next += commandNamed(block, bySource.keys + declared).filter { seen.add(it) }
+                        val declared = body(h.source)?.let(ComposeFile::of)?.services.orEmpty().map { it.name }
+                        val named = commandNamed(service, bySource.keys + declared)
+                        names.trouble(name, named)?.let { return Result.Ambiguous(it) }
+                        next += named.filter { seen.add(it) }
                     }
-                    Compose.Backends.Unreadable -> return Result.Ambiguous("$name's backend list isn't a literal")
-                    is Compose.Backends.Urls -> {
-                        val upstream = backends.urls.mapNotNull(::serviceName)
+                    Backends.Unreadable -> return Result.Ambiguous("$name's backend list isn't a literal")
+                    is Backends.Urls -> {
+                        val upstream = backends.urls.mapNotNull { url -> serviceName(url)?.let { called(it, bySource.keys) } }
                         if (upstream.isEmpty() || upstream.size != backends.urls.size) return Result.Ambiguous("unreadable backend URL")
+                        names.trouble(name, upstream)?.let { return Result.Ambiguous(it) }
                         next += upstream.filter { seen.add(it) }
                     }
                 }
@@ -107,17 +115,110 @@ object ChatPath {
         return Result.Path(hops.map { it.copy(named = namedImages(it.service, onPath, bySource, body)) })
     }
 
+    /** The files the official nginx image reads: its main file, and what that one includes. */
+    private val nginxFile = Regex("/etc/nginx/(?:nginx|conf\\.d/[A-Za-z0-9_-]+)\\.conf")
+
+    /**
+     * Where [service]'s nginx passes a chat for [host] ([NginxText]). Its configuration is the one config mounted where nginx reads it: a second
+     * one beside it, or one the service doesn't show in full, could be the one that decides, so then the path isn't read.
+     */
+    private fun ingress(file: ComposeFile, service: ComposeFile.Service, host: String): NginxText.Read {
+        if (service.configs.any { it.target.text == null || it.source?.text == null }) return NginxText.Read.Unread("a service's configs in a form that isn't read")
+        fun content(mount: ComposeFile.Mount) = file.configs[mount.source!!.text!!]?.raw
+        val (read, others) = service.configs.partition { nginxFile.matches(it.target.text!!) }
+        if (others.any { "nginx" in it.target.text!! || content(it)?.contains("server_name") == true }) return NginxText.Read.Unread("an nginx configuration in a place that isn't read")
+        if (read.isEmpty()) {
+            val mayBeNginx = PlaintextExposure.shortImage(service) == "nginx" || service.texts.any { "/etc/nginx" in it }
+            return if (mayBeNginx) NginxText.Read.Unread("an nginx whose configuration isn't in the file") else NginxText.Read.NotServed
+        }
+        if (read.size > 1) return NginxText.Read.Unread("several nginx configurations in one service")
+        val conf = content(read[0]) ?: return NginxText.Read.Unread("an nginx configuration whose text isn't in the file")
+        otherFiles(service, others)?.let { return NginxText.Read.Unread(it) }
+        return NginxText.read(filledIn(conf), host)
+    }
+
+    /**
+     * Whether anything in [s] can make nginx read another file than its one config: null when nothing can. Its keys are the ones known to leave
+     * that alone; its command is one near.ai's recorded files have, whole; every place something is mounted is written out and away from nginx.
+     */
+    private fun otherFiles(s: ComposeFile.Service, configs: List<ComposeFile.Mount>): String? {
+        val changes = "a service that changes its nginx files"
+        val started = "an nginx started in a way that isn't read"
+        if (s.keys.keys.any { it !in NGINX_KEYS }) return changes
+        if (s.command != null && s.command.map { it.text } !in COMMANDS) return started
+        // near.ai's relay has the same words as its entrypoint; any other is refused
+        if (s.entrypoint != null && s.entrypoint.map { it.text } != NGINX_ALONE) return started
+        // a volume without a source is an empty one Docker makes over what is there
+        if (s.volumes.any { it.source == null }) return changes
+        val places = (configs + s.volumes).map { it.target.text } + s.tmpfs.map { it.text?.substringBefore(':') }
+        if (!places.all { it != null && awayFromNginx(it) } || !s.secrets.all { it.target.text?.let(secret::matches) == true }) return changes
+        return if (s.environment.keys.any { !variableName.matches(it) || it in setOf("PATH", "ENV") || it.startsWith("NGINX") || it.startsWith("LD_") }) changes else null
+    }
+
+    private val secret = Regex("/run/secrets/[A-Za-z0-9_-]+")
+    private val variableName = Regex("[A-Z][A-Z0-9_]*")
+    private val place = Regex("(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)+/?")
+    private fun awayFromNginx(target: String): Boolean = place.matches(target) &&
+        (listOf("/etc/letsencrypt/", "/etc/ssl/").any { "$target/".startsWith(it) } ||
+            target.split('/')[1].let { it !in setOf("etc", "usr", "bin", "sbin", "lib", "lib32", "lib64", "libx32", "proc", "sys", "dev") && !it.startsWith("docker-entrypoint") })
+
+    /** Keys of an nginx service that change neither what it runs nor what it reads, and those [otherFiles] reads. One that isn't here is refused, so a new one is not missed. */
+    private val NGINX_KEYS = setOf("image", "ports", "expose", "container_name", "restart", "labels", "logging", "depends_on", "profiles", "runtime", "platform", "pull_policy", "init",
+        "cap_add", "cap_drop", "security_opt", "read_only", "ulimits", "cpus", "cpuset", "mem_limit", "memswap_limit", "pids_limit", "shm_size", "deploy", "stop_grace_period", "stop_signal",
+        "configs", "command", "entrypoint", "volumes", "tmpfs", "secrets", "networks", "environment")
+    private val NGINX_ALONE = listOf("nginx", "-g", "daemon off;")
+    private const val RELOADS = "while :; do sleep 6h; nginx -s reload; done & nginx -g \"daemon off;\""
+    private const val WATCHES = "while :; do sleep 60; cur="
+    private const val CHANGED = "if [ -n \"\$cur\" ] && [ \"\$cur\" != \"\$last\" ]; then last=\$cur; echo \""
+    private const val CERT = "/etc/letsencrypt/live/completions.near.ai/fullchain.pem"
+    /** The commands of near.ai's recorded files: nginx on its own files, told to read them again when the certificate changes. */
+    private val COMMANDS = setOf(NGINX_ALONE) + listOf(
+        RELOADS,
+        "cert=$CERT; last=\$(stat -L -c %Y \"\$cert\" 2>/dev/null); $WATCHES\$(stat -L -c %Y \"\$cert\" 2>/dev/null); $CHANGED\$cert changed, reloading nginx\"; nginx -s reload; fi; done & $RELOADS",
+        "certs=\"$CERT\"; last=\$(stat -L -c %Y \$certs 2>/dev/null); $WATCHES\$(stat -L -c %Y \$certs 2>/dev/null); ${CHANGED}certs changed, reloading nginx\"; nginx -s reload; fi; done & $RELOADS",
+    ).map { listOf("/bin/sh", "-c", it) }
+
+    /**
+     * Whether a program's name leads to that program from another service. Docker answers a name with the service of that name, and with any
+     * container that has it as its own name or as an alias; a service may also be told another address for it, or not ask Docker at all.
+     */
+    private class Names(private val bySource: Map<String, DeployLog.Source>, body: (DeployLog.Source) -> String?) {
+        private val files = bySource.values.toSet().associateWith { body(it)?.let(ComposeFile::of) }
+        private fun service(name: String) = bySource[name]?.let { files[it]?.service(name) }
+
+        /** Why one of [names] may be another program to the service [from]; null when none is. A name that can't be read may be any. */
+        fun trouble(from: String, names: List<String>): String? {
+            val asker = service(from) ?: return null   // the walk says so itself
+            if (names.isEmpty()) return null
+            val why = "$from may know another program by a name on this path"
+            if (asker.links.isNotEmpty() || otherNetwork(asker) != null) return why
+            for (name in names) {
+                fun isAsked(said: Said) = said.text?.equals(name, ignoreCase = true) ?: true
+                val mode = service(name)?.let(::otherNetwork)
+                // near.ai's engines on the machine's own network are reached this way, and Docker has no name for them
+                if (asker.hosts.any { it.name.equals(name, ignoreCase = true) && !(it.address.text == "host-gateway" && mode == "host") }) return why
+                for (other in files.values.flatMap { it?.services.orEmpty() }) {
+                    if (other.name == name) continue
+                    if (isAsked(Said(other.name, other.name))) return why
+                    if (other.containerName?.let(::isAsked) == true || other.hostname?.let(::isAsked) == true) return why
+                    // a service inside another's network has no name of its own: the alias on that one is how it is reached
+                    if (mode != "service:${other.name}" && other.networks.values.flatten().any(::isAsked)) return why
+                }
+            }
+            return null
+        }
+    }
+
     /**
      * A service with ports in a running revision's file whose nginx config serves [host], though the log attributes it to no revision (or another):
      * the walk can't start there, and the reason must say so, not "no server_name matches".
      */
     fun unattributedIngress(host: String, files: Set<DeployLog.Source>, bySource: Map<String, DeployLog.Source>, body: (DeployLog.Source) -> String?): String? {
         for (source in files.sortedBy { it.fileSha256 }) {
-            val text = body(source) ?: continue
-            val compose = Compose(text)
-            for ((name, block) in compose.services.entries.sortedBy { it.key }) {
-                if (bySource[name] == source || !block.hasPorts) continue
-                if (block.configSources.any { c -> compose.configs[c]?.let { Nginx.proxyTarget(it, host) } != null }) return name
+            val compose = body(source)?.let(ComposeFile::of) ?: continue
+            for (service in compose.services.sortedBy { it.name }) {
+                if (bySource[service.name] == source || !isReached(service)) continue
+                if (ingress(compose, service, host) is NginxText.Read.To) return service.name
             }
         }
         return null
@@ -133,14 +234,15 @@ object ChatPath {
         val work = arrayListOf(start)
         while (work.isNotEmpty()) {
             val name = work.removeAt(work.lastIndex)
-            val block = bySource[name]?.let(body)?.let { Compose(it).services[name] }
+            val block = bySource[name]?.let(body)?.let(ComposeFile::of)?.service(name)
             if (block == null) {
                 if (name != start) images += null
                 continue
             }
-            if (name != start) images += block.image
+            if (name != start) images += image(block)
+            val said = block.texts.joinToString("\n")
             for (other in bySource.keys.sorted()) {
-                if (other in onPath || other in visited || !names(other, block.text)) continue
+                if (other in onPath || other in visited || !names(other, said)) continue
                 visited += other
                 work += other
             }
@@ -154,19 +256,22 @@ object ChatPath {
     fun firstMention(name: String, text: String): Int? =
         Regex("(?<![A-Za-z0-9_.-])${Regex.escape(name)}(?![A-Za-z0-9_-])").find(text)?.range?.first
 
-    /** The services among [names] that a block's command line names, in the order it names them. */
-    fun commandNamed(block: Compose.Service, names: Set<String>): List<String> {
-        val line = block.commandLine
-        return names.mapNotNull { n -> firstMention(n, line)?.let { n to it } }.sortedBy { it.second }.map { it.first }
-    }
+    /** The services among [names] that a service's command line names, in the order it names them. */
+    private fun commandNamed(s: ComposeFile.Service, names: Set<String>): List<String> =
+        names.mapNotNull { n -> firstMention(n, s.commandLine)?.let { n to it } }.sortedBy { it.second }.map { it.first }
+    /**
+     * The white space nginx and YAML know, for a character class: ASCII's. A pattern's `\s` is that on the JVM and every script's space on a
+     * phone (its engine is ICU), so a recipe with U+00A0 in it would be read one way in the tests and another in the app.
+     */
+    private const val SPACES = " \\t\\r\\n"
 
     /** Edges from the ingress to the deepest engine; a longer chain is ambiguous. */
     const val MAX_DEPTH = 4
 
-    private fun hop(name: String, bySource: Map<String, DeployLog.Source>, body: (DeployLog.Source) -> String?): Triple<Hop, Compose.Backends, Compose.Service>? {
+    private fun hop(name: String, bySource: Map<String, DeployLog.Source>, body: (DeployLog.Source) -> String?): Pair<Hop, ComposeFile.Service>? {
         val source = bySource[name] ?: return null
-        val block = body(source)?.let { Compose(it).services[name] } ?: return null
-        return Triple(Hop(name, source, block.image), block.backends, block)
+        val service = body(source)?.let(ComposeFile::of)?.service(name) ?: return null
+        return Hop(name, source, image(service)) to service
     }
 
     /** A running row's (commit, file, sha), when the walk attributed it. */
@@ -177,328 +282,66 @@ object ChatPath {
 
     /**
      * A backend URL's host: the compose service it names ("http(s)://<service>:<port>/…" → "<service>"); nothing here
-     * is contacted, the URL is read from the signed recipe. Read by pattern, not java.net.URI: URI gives no host for a
-     * name with an underscore, which compose service names may carry and iOS's URLComponents accepts.
+     * is contacted, the URL is read from the signed recipe. The host is the one a client connects to: in `engine:pw@other` it is `other`, where a person
+     * reads `engine`. Null without a host, for another scheme, for an address RFC 3986 doesn't have (nothing is repaired), and for a host with a `%`:
+     * clients don't agree what it names. Read by pattern, not java.net.URI, which gives no host for a name with an underscore, as service names may carry;
+     * iOS's URLComponents finds the same (the shared rows: compose/cases.json). In lower case and without the dot a full name may end in, as a client asks
+     * for it and Docker answers. Null for a number or an IPv6 address too: whose it is the file doesn't say.
      */
-    fun serviceName(url: String): String? =
-        Regex("^(?:http|https)://([^/:?#\\s]+)").find(url.trim())?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
+    fun serviceName(url: String): String? = host(url)?.takeUnless { host -> host.startsWith("[") || host.substringAfterLast('.').let { last -> last.all { it in '0'..'9' } || last.startsWith("0x") } }
 
-    // MARK: Compose, as far as the path needs it
+    /** The host of [url] as [serviceName] reads it, a number or an IPv6 address in its brackets among them. */
+    fun host(url: String): String? = address.matchEntire(url.trim())?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }?.lowercase()?.removeSuffix(".")?.takeUnless { it.isEmpty() || it.endsWith(".") }
 
-    class Compose(input: String) {
-        /** A hop's upstreams: none (an engine), an override the log doesn't record, or literal URLs. */
-        sealed interface Backends {
-            data object None : Backends
-            data object Unreadable : Backends
-            data class Urls(val urls: List<String>) : Backends
-        }
+    /** Whether [host] is the machine or container that asks. */
+    fun isLoopback(host: String): Boolean = host.trim('[', ']').let { it in setOf("localhost", "::1", "::", "0.0.0.0") || loopback.matches(it) }
+    private val loopback = Regex("127(?:\\.[0-9]{1,3}){3}")
 
-        class Service(val text: String) {
-            val hasPorts: Boolean get() = Regex("(?m)^\\s+ports:").containsMatchIn(text)
-            val configSources: List<String> get() = captures("(?m)^\\s*-\\s*source:\\s*([A-Za-z0-9_.-]+)", text)
-            /** VLLM_BACKEND_URLS, else VLLM_BASE_URL; [Backends.Unreadable] when only an unrecorded override. */
-            val backends: Backends get() {
-                for (key in listOf("VLLM_BACKEND_URLS", "VLLM_BASE_URL")) {
-                    val raw = envValue(key) ?: continue
-                    val value = literal(raw) ?: return Backends.Unreadable
-                    return Backends.Urls(value.split(",").map { it.trimSpaces() })
-                }
-                return Backends.None
-            }
-            /** `command:` and `entrypoint:`, each with its deeper-indented continuation lines. */
-            val commandLine: String get() {
-                val out = ArrayList<String>()
-                var keyIndent: Int? = null
-                for (line in text.split("\n")) {
-                    val indent = line.takeWhile { it == ' ' }.length
-                    val trimmed = line.trimSpaces()
-                    val k = keyIndent
-                    if (k != null && (trimmed.isEmpty() || indent > k || (indent == k && trimmed.startsWith("- ")))) { out += line; continue }
-                    keyIndent = null
-                    if (trimmed.startsWith("command:") || trimmed.startsWith("entrypoint:")) { keyIndent = indent; out += line }
-                }
-                return out.joinToString("\n")
-            }
-            val backendURLs: List<String>? get() = (backends as? Backends.Urls)?.urls
-            val image: ImageRef? get() {
-                val lines = text.split("\n")
-                lines.firstOrNull { it.trimSpaces().startsWith("image:") }?.let { line ->
-                    ProvenanceParsing.imageRefs(line).firstOrNull()?.let { return it }
-                }
-                val froms = lines.filter { it.trimSpaces().uppercase().startsWith("FROM ") }
-                return froms.lastOrNull()?.let { ProvenanceParsing.imageRefs(it).firstOrNull() }
-            }
-            /** The MODEL_NAME a proxy declares, when it's a literal. */
-            val modelName: String? get() = envValue("MODEL_NAME")?.let(::literal)
-            private fun envValue(key: String): String? =
-                captures("(?m)^\\s*(?:-\\s*)?$key\\s*[=:]\\s*(.+?)\\s*$", text).firstOrNull()?.trim { it == '"' || it == '\'' }
-            /** "x" → x; "${VAR:-x}" → x; "${VAR}" → null (an override the log doesn't record). */
-            private fun literal(value: String): String? {
-                if ("\${" !in value) return value
-                if (!Regex("^\\$\\{[A-Za-z0-9_]+:-(.*)\\}$").matches(value)) return null
-                val v = value.substring(value.indexOf(":-") + 2).dropLast(1)
-                return if ("\${" in v) null else v
-            }
-        }
+    /** The service [host] is the name of, as its file writes it: Docker answers in any case. */
+    private fun called(host: String, services: Set<String>): String = if (host in services) host else services.firstOrNull { it.equals(host, ignoreCase = true) } ?: host
 
-        val services: Map<String, Service>
-        val configs: Map<String, String>
+    private const val PCT = "%[0-9A-Fa-f]{2}"
+    private const val PLAIN = "A-Za-z0-9._~!$&'()*+,;=\\-"
+    /** The scheme, a user, then an IPv6 address in its brackets or a name, a port, and what may follow. */
+    private val address = Regex("[Hh][Tt][Tt][Pp][Ss]?://(?:(?:[$PLAIN:]|$PCT)*@)?(?:(\\[[0-9A-Fa-f:.]+\\])|([$PLAIN]+))(?::[0-9]*)?(?:/(?:[$PLAIN:@/]|$PCT)*)?(?:[?](?:[$PLAIN:@/?]|$PCT)*)?(?:#(?:[$PLAIN:@/?]|$PCT)*)?")
 
-        init {
-            val yaml = PlaintextExposure.dockerComposeYaml(input)
-            val anchors = PlaintextExposure.anchorBlocks(yaml)
-            val out = HashMap<String, Service>()
-            for (block in PlaintextExposure.serviceBlocks(yaml)) {
-                val header = block.substringBefore("\n").trimSpaces()
-                if (!header.endsWith(":")) continue
-                out[header.dropLast(1)] = Service(expandFully(block, anchors))
-            }
-            services = out
-            configs = configContents(yaml)
-        }
+    // MARK: What a service says, as far as the path needs it
 
-        companion object {
-            /** Anchors can merge anchors: expand until nothing new appears. */
-            fun expandFully(block: String, anchors: Map<String, String>): String {
-                var text = block
-                repeat(8) {
-                    val next = PlaintextExposure.expand(text, anchors)
-                    if (next == text) return text
-                    text = next
-                }
-                return text
-            }
-
-            /** Top-level `configs:` → name → its `content: |` text, compose's `$$` unescaped. */
-            fun configContents(yaml: String): Map<String, String> {
-                val lines = yaml.split("\n")
-                val start = lines.indexOfFirst { it.startsWith("configs:") }
-                if (start < 0) return emptyMap()
-                val out = HashMap<String, String>()
-                var name: String? = null
-                val body = ArrayList<String>()
-                var contentIndent: Int? = null
-                fun flush() {
-                    val n = name
-                    if (n != null && body.isNotEmpty()) out[n] = body.joinToString("\n").replace("$$", "$")
-                    body.clear(); contentIndent = null
-                }
-                for (line in lines.drop(start + 1)) {
-                    val indent = line.takeWhile { it == ' ' }.length
-                    val trimmed = line.trimSpaces()
-                    if (trimmed.isNotEmpty() && indent == 0) break
-                    if (indent == 2 && trimmed.endsWith(":") && !trimmed.startsWith("#")) {
-                        flush(); name = trimmed.dropLast(1); continue
-                    }
-                    val ci = contentIndent
-                    if (ci == null) {
-                        if (trimmed.startsWith("content:")) contentIndent = indent + 2
-                        continue
-                    }
-                    if (trimmed.isEmpty() || indent >= ci) body += line.drop(minOf(ci, indent))
-                }
-                flush()
-                return out
-            }
-        }
+    /** A hop's upstreams: none (an engine), an override the log doesn't record, or literal URLs. */
+    internal sealed interface Backends {
+        data object None : Backends
+        data object Unreadable : Backends
+        data class Urls(val urls: List<String>) : Backends
     }
 
-    // MARK: nginx, as far as the path needs it
-
-    object Nginx {
-        /** The `location /` target of the server block nginx picks for [host], if any. */
-        fun proxyTarget(conf: String, host: String): String? {
-            val server = server(host, conf) ?: return null
-            for (location in blocks("location /", server)) {
-                val pass = directive("proxy_pass", location) ?: continue
-                if (pass.startsWith("$")) {
-                    val set = captures("set\\s+${Regex.escape(pass)}\\s+([^;\\s]+)\\s*;", location + "\n" + server)
-                    return set.firstOrNull()
-                }
-                return pass
-            }
-            return null
-        }
-
-        /**
-         * A location other than the bare `/` in HOST's server block that passes requests on (any `*_pass` directive). A `return` or static answer
-         * doesn't count (audit 2026-12-09: live recipes have only those).
-         */
-        fun otherLocationProxies(conf: String, host: String): Boolean {
-            val server = server(host, conf) ?: return false
-            for ((argument, body) in locations(server)) {
-                if (argument == "/") continue
-                if (Regex("(?m)(^|[;{\\s])[a-z]+_pass\\s").containsMatchIn(body)) return true
-            }
-            return false
-        }
-
-        /**
-         * The server block nginx picks for [host]: an exact name, then the longest leading wildcard, then the longest trailing wildcard, then the
-         * first regex in file order. null when none matches: never assume a default_server.
-         */
-        fun server(host: String, conf: String): String? {
-            val h = host.lowercase()
-            var best: Triple<Int, Int, String>? = null   // rank, name length, server
-            for (server in blocks("server", decommented(conf))) {
-                for (name in serverNames(server)) {
-                    val rank = rank(name, h) ?: continue
-                    val b = best
-                    if (b == null) { best = Triple(rank, name.length, server); continue }
-                    val longer = (rank == 1 || rank == 2) && rank == b.first && name.length > b.second
-                    if (rank < b.first || longer) best = Triple(rank, name.length, server)
-                }
-            }
-            return best?.third
-        }
-
-        /** 0 exact, 1 leading wildcard (`*.x`, `.x`), 2 trailing wildcard (`x.*`), 3 regex; null when [name] doesn't match. */
-        fun rank(name: String, host: String): Int? {
-            val h = host.lowercase()
-            if (name.startsWith("~")) {
-                val re = runCatching { Regex(name.drop(1).trimSpaces(), RegexOption.IGNORE_CASE) }.getOrNull() ?: return null
-                return if (re.containsMatchIn(h)) 3 else null
-            }
-            val n = name.lowercase()
-            if (n.startsWith("*.")) return if (h.endsWith(n.drop(1))) 1 else null
-            if (n.startsWith(".")) return if (h == n.drop(1) || h.endsWith(n)) 1 else null
-            if (n.endsWith(".*")) {
-                val prefix = n.dropLast(1)
-                return if (h.startsWith(prefix) && h.length > prefix.length) 2 else null
-            }
-            return if (n == h) 0 else null
-        }
-
-        fun matches(name: String, host: String): Boolean = rank(name, host) != null
-
-        /** Every `location <argument> {…}` in a block: its argument, whitespace-collapsed, and its body. */
-        fun locations(text: String): List<Pair<String, String>> {
-            val re = Regex("(?m)(^|[;{\\s])location\\s+([^{;]+?)\\s*\\{")
-            val out = ArrayList<Pair<String, String>>()
-            for (m in re.findAll(text)) {
-                val open = m.range.last
-                val close = closingBrace(text, open) ?: continue
-                val argument = m.groupValues[2].split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
-                out += argument to text.substring(open + 1, close)
-            }
-            return out
-        }
-
-        /**
-         * The `{…}` bodies of every `name {` at any depth, braces balanced. "location /" matches only the bare prefix
-         * location, never `location ^~ /x` or `location = /x`.
-         */
-        fun blocks(name: String, text: String): List<String> {
-            val re = Regex("(?m)(^|[;{\\s])" + name.split(" ").joinToString("\\s+") { Regex.escape(it) } + "\\s*\\{")
-            val out = ArrayList<String>()
-            for (m in re.findAll(text)) {
-                val open = m.range.last
-                val close = closingBrace(text, open) ?: continue
-                out += text.substring(open + 1, close)
-            }
-            return out
-        }
-
-        /** The `}` closing the `{` at [open]. Braces inside quotes or comments are text, as nginx reads them. */
-        fun closingBrace(text: String, open: Int): Int? {
-            var depth = 0
-            val lexer = Lexer()
-            for (i in open until text.length) {
-                val c = text[i]
-                if (!lexer.isSyntax(c)) continue
-                if (c == '{') depth++ else if (c == '}') { depth--; if (depth == 0) return i }
-            }
-            return null
-        }
-
-        /** nginx's lexer, as far as braces and comments need it: a quote or `#` counts only at the start of a token. */
-        class Lexer {
-            private var quote: Char? = null
-            private var escaped = false
-            private var comment = false
-            private var tokenStart = true
-            val inComment: Boolean get() = comment
-
-            /** Feeds one UTF-16 unit; true when it is syntax (not inside a quote or a comment, and not a quote mark). */
-            fun isSyntax(c: Char): Boolean {
-                if (comment) { if (c == '\n') { comment = false; tokenStart = true }; return false }
-                val q = quote
-                if (q != null) {
-                    if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == q) { quote = null; tokenStart = false }
-                    return false
-                }
-                val starts = tokenStart
-                tokenStart = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ';' || c == '{' || c == '}'
-                if (starts && c == '#') { comment = true; return false }
-                if (starts && (c == '"' || c == '\'')) { quote = c; return false }
-                return true
-            }
-        }
-
-        /** [text] with nginx comments removed; quoted `#` stays. */
-        fun decommented(text: String): String {
-            val lexer = Lexer()
-            val out = StringBuilder(text.length)
-            for (c in text) {
-                lexer.isSyntax(c)
-                if (!lexer.inComment) out.append(c)
-            }
-            return out.toString()
-        }
-
-        fun serverNames(server: String): List<String> = directive("server_name", server, topLevelOnly = true)?.let(::tokens).orEmpty()
-
-        /** Whitespace-separated words, a quoted one unquoted (`"~^a{12}$"` → `~^a{12}$`). */
-        fun tokens(value: String): List<String> {
-            val out = ArrayList<String>()
-            val word = StringBuilder()
-            var quote: Char? = null
-            var escaped = false
-            for (c in value) {
-                val q = quote
-                if (q != null) {
-                    if (escaped) {
-                        if (c == q || c == '\\') word.setLength(word.length - 1)   // nginx unescapes \" \' \\ and keeps \d, \.
-                        word.append(c); escaped = false
-                    } else if (c == '\\') { word.append(c); escaped = true }
-                    else if (c == q) quote = null else word.append(c)
-                } else if (c.isWhitespace()) {
-                    if (word.isNotEmpty()) { out += word.toString(); word.setLength(0) }
-                } else if ((c == '"' || c == '\'') && word.isEmpty()) {
-                    quote = c
-                } else {
-                    word.append(c)
-                }
-            }
-            if (word.isNotEmpty()) out += word.toString()
-            return out
-        }
-
-        /** A directive's value up to its `;`, comments dropped, across lines; quotes kept. */
-        fun directive(name: String, block: String, topLevelOnly: Boolean = false): String? {
-            var text = decommented(block)
-            if (topLevelOnly) text = stripNestedBlocks(text)
-            return captures("(?:^|[;{\\s])$name\\s+([^;]+);", text).firstOrNull()?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }?.joinToString(" ")
-        }
-
-        private fun stripNestedBlocks(text: String): String {
-            val out = StringBuilder(); var depth = 0
-            val lexer = Lexer()
-            for (c in text) {
-                val syntax = lexer.isSyntax(c)
-                if (syntax && c == '{') { depth++; continue }
-                if (syntax && c == '}') { depth--; continue }
-                if (depth == 0) out.append(c)
-            }
-            return out.toString()
-        }
+    /** VLLM_BACKEND_URLS, else VLLM_BASE_URL; [Backends.Unreadable] when only an unrecorded override. */
+    internal fun backends(s: ComposeFile.Service): Backends {
+        if (s.hasEnvFile) return Backends.Unreadable
+        val name = listOf("VLLM_BACKEND_URLS", "VLLM_BASE_URL").firstOrNull { it in s.environment } ?: return Backends.None
+        return Backends.Urls((s.environment[name]?.text ?: return Backends.Unreadable).split(",").map { it.trim(' ', '\t') })
     }
 
-    /** Group 1 of every match of [pattern] in [text]. */
-    fun captures(pattern: String, text: String): List<String> {
-        val re = runCatching { Regex(pattern) }.getOrNull() ?: return emptyList()
-        return re.findAll(text).mapNotNull { it.groups[1]?.value }.toList()
+    /** `network_mode:`, as far as it is another network's; what can't be read counts as one. */
+    private fun otherNetwork(s: ComposeFile.Service): String? = s.networkMode?.let { it.text ?: "?" }?.takeIf { it != "bridge" && it != "none" }
+
+    /** Published ports, or another network than its own: the machine's, on which every port is open, or another container's. */
+    private fun isReached(s: ComposeFile.Service): Boolean = s.hasPorts || otherNetwork(s) != null
+
+    /** The image a service runs: its own by digest, or what its build ends on. A digest beside a build is of nothing that runs. */
+    internal fun image(s: ComposeFile.Service): ImageRef? {
+        val own = s.image?.text?.let(ProvenanceParsing::imageRef)
+        return if (own == null) ProvenanceParsing.baseImage(s) else own.takeUnless { s.isBuilt }
     }
 
-    private fun String.trimSpaces() = trim { it == ' ' || it == '\t' }
+    /** Compose's `$$` is a `$`; any other `$` it replaces with a variable's value, which stays marked ([NginxText.FILLED_IN]). */
+    internal fun filledIn(text: String): String {
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i++]
+            if (c == '$') { if (text.getOrNull(i) == '$') i++ else out.append(NginxText.FILLED_IN) }
+            out.append(c)
+        }
+        return out.toString()
+    }
 }

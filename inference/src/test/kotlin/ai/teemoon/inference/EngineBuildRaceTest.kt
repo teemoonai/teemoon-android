@@ -1,4 +1,4 @@
-// A5 (pm sweep 2026-11-06): the engine cache keeps ONE engine resident, but only against engines already built. Two
+// A5 (review sweep 2026-11-06): the engine cache keeps ONE engine resident, but only against engines already built. Two
 // builds at once (a warm-up of one bundle, a turn on another) each evicted what was resident before they started, and
 // both kept their engine: two multi-gigabyte engines. And an evictAll during a build found nothing to evict, so the
 // engine that finished after it stayed resident against the eviction.

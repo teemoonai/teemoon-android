@@ -47,9 +47,9 @@ private fun Rows(light: Boolean = false) = TeemoonTheme(dark = !light) { Surface
     ImageRowView(launcher, TrustRung.EXPERT)
     ImageRowView(proxy, TrustRung.EXPERT)
     sglangs.forEach { ImageRowView(it, TrustRung.EXPERT) }
-    FableAuditBlock("https://audits.example/a", "fable miniaudit · deployment config", "allowed_envs, egress & telemetry reviewed · this measurement", VERDICT, AuditVerdictClass.QUALIFIED_PASS)
-    FableAuditBlock("https://audits.example/b", "fable miniaudit · guest OS", "image + disk-encryption posture reviewed · this measurement", VERDICT, AuditVerdictClass.COMPROMISABLE)
-    FableAuditBlock("https://audits.example/c", "fable miniaudit · recipe", "launch flags, logging & egress reviewed · this exact file", null, AuditVerdictClass.INCONCLUSIVE)
+    FableAuditBlock("https://audits.example/a", "fable miniaudit · deployment config", "allowed_envs, egress & telemetry audited · this measurement", VERDICT, AuditVerdictClass.QUALIFIED_PASS)
+    FableAuditBlock("https://audits.example/b", "fable miniaudit · guest OS", "image + disk-encryption posture audited · this measurement", VERDICT, AuditVerdictClass.COMPROMISABLE)
+    FableAuditBlock("https://audits.example/c", "fable miniaudit · recipe", "launch flags, logging & egress audited · this exact file", null, AuditVerdictClass.INCONCLUSIVE)
 } } }
 
 abstract class ExpertColumnsLooks(private val light: Boolean, private val lightScale: Float?) {

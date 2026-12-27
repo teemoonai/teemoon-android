@@ -1,4 +1,4 @@
-// The near.ai incident sheet's colours: the maintainer's pick "1 · neutral" (pm, 2026-11-28; "Colors are bad for near ai notice").
+// The near.ai incident sheet's colours: the maintainer's pick "1 · neutral" (2026-11-28; "Colors are bad for near ai notice").
 package ai.teemoon.app
 
 import androidx.compose.ui.graphics.Color
@@ -38,7 +38,7 @@ class IncidentSheetColoursTest {
         for (p in listOf(light, dark)) {
             val r = IncidentSheetColours.of(p)
             for (c in listOf(r.gotFill, r.gotText, r.showOutline, r.showText, r.link)) assertNotEquals(p.orange, c)
-            // the buttons are neutral; the link alone takes the accent (pm 2026-11-29)
+            // the buttons are neutral; the link alone takes the accent (2026-11-29)
             for (c in listOf(r.gotFill, r.gotText, r.showOutline, r.showText)) assertNotEquals(p.tint, c)
         }
     }

@@ -1,12 +1,12 @@
-// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.2.1; 1.1.1 audit A5), all nine tests, anAmbiguousPathShowsTheHonestCopyNotTheFinding (backlog #7), over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.3.0; 1.1.1 audit A5), all nine tests, anAmbiguousPathShowsTheHonestCopyNotTheFinding, over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
 //        fixtures, no network. Android's trust scope is NearTrustScope (its runningServices are iOS's running rows) and its audits index is built
 //        through AuditIndex(fixedIndex:) refreshed once so it is fresh for the everyday claim (iOS passes loadedAt).
 //
 // Audit 1.1.1 A5: every enclave near.ai lists for a model holds the key a sealed request goes to, but the trust sheet's "reviewed" row described
 // only the READ enclave's compose and what its host runs. Each listed enclave is scoped by everything its host runs, with an off-path LEAKS page
-// not LEAKS for this chat (expected.json chat_path), and anything unreviewable reads "not everything here has been reviewed yet". The row is the
+// not LEAKS for this chat (expected.json chat_path), and anything unreviewable reads "fable miniaudit incomplete". The row is the
 // worst across them all: leaks > incomplete > reviewedWithCaveat > reviewed. Display only: the send gate never reads the audits index.
-// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.2.1; 1.2.1 audit FIX 2: row() passes trace .pending and host nil; no case changed)
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.3.0; 1.2.1 audit FIX 2: row() passes trace .pending and host nil; no case changed)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex
@@ -91,6 +91,13 @@ class ListedReviewedRowTest {
 
     @Test fun theReadEnclaveAloneIsReviewed() = assertEquals("precondition: no list, the read enclave's row as before", EverydayAuditState.REVIEWED, row(null, null).state)
 
+    /** protects: reviews of the tagged services say nothing of one that may be missing from the tags (a proxy's address that isn't read). */
+    @Test fun aServiceThatMayBeMissingFromTheTagsIsNotReviewed() {
+        val audit = audit()
+        assertEquals(EverydayAuditState.INCOMPLETE, modelNodeAuditOver(readGroup(audit).copy(seesAll = false), hasAttestation = true, trace = PathTrace.Pending, runningSources = emptyList(),
+            composeManager = null, host = null, walking = false, audit = audit).state)
+    }
+
     @Test fun everyListedEnclaveReviewedIsReviewed() {
         val r = row(listOf(enclave(composeA), enclave(composeB)), listOf(scope(), scope()))
         assertEquals(EverydayAuditState.REVIEWED, r.state)
@@ -121,7 +128,7 @@ class ListedReviewedRowTest {
     }
 
     /**
-     * Backlog #7 (iOS, ListedReviewedRowTests.anAmbiguousPathShowsTheHonestCopyNotTheFinding): off a resolved path the recipe page's
+     * (iOS, ListedReviewedRowTests.anAmbiguousPathShowsTheHonestCopyNotTheFinding): off a resolved path the recipe page's
      * finding still counts (red), but its sentence may be about a sibling service: the row shows AmbiguousPathCopy instead. On the path it is quoted.
      */
     @Test fun anAmbiguousPathShowsTheHonestCopyNotTheFinding() {

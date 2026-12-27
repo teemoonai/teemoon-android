@@ -79,7 +79,7 @@ class RotationJourneysTest {
     }
 
     /**
-     * The smoke tour's rotation check (pm 2026-12-06): in a chat with a reply and the keyboard up, rotate to landscape and back.
+     * The smoke tour's rotation check (2026-12-06): in a chat with a reply and the keyboard up, rotate to landscape and back.
      * The keyboard is still up, the last message the reader saw is where it was, and the run logged no "performMeasureAndLayout
      * called during measure layout".
      *
@@ -101,13 +101,16 @@ class RotationJourneysTest {
         waitFor("the reply", 60_000) { exists("Paragraph 11:") && !tagExists("chat.stop") }
         Thread.sleep(1_000)
         keyboardUp()
+        // a draft with the cursor inside it: both survive the turn too (the two-pane landscape draws the composer anew)
+        action("chat.composer") { it.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString("and turned")) }
+        action("chat.composer") { it.config.getOrNull(SemanticsActions.SetSelection)?.action?.invoke(3, 3, false) }
         settle()
         val before = lastLine() ?: error("no transcript line above the composer with the keyboard up: ${onScreen()}")
         log("before: \"${before.first.take(24)}\" bottom ${before.second.bottom} px, composer panel top ${panelTop()} px, keyboard up"); shot("1-before")
         var landscapeKeyboard = false
         keepingRotation {
             rotate(UiAutomation.ROTATION_FREEZE_90, Surface.ROTATION_90); settle()
-            landscapeKeyboard = imeVisible(); shot("2-landscape")
+            landscapeKeyboard = imeVisible(); shot("2-landscape"); assertComposerInUse("landscape")
             log("landscape: keyboard ${if (landscapeKeyboard) "up" else "DOWN"}")
             rotate(UiAutomation.ROTATION_FREEZE_0, Surface.ROTATION_0); settle()
         }
@@ -119,10 +122,39 @@ class RotationJourneysTest {
         assertTrue("the rotation logged \"performMeasureAndLayout called during measure layout\": ${errors.take(3)}", errors.isEmpty())
         assertTrue("the keyboard went down in landscape", landscapeKeyboard)
         assertTrue("the keyboard did not survive the rotation back", heldUp)
+        assertComposerInUse("back in portrait")
         assertTrue("\"${before.first.take(24)}\" is no longer on screen after the rotation: ${onScreen()}", after != null && after.height > 0f)
         val tolPx = HOLD_TOLERANCE_DP * ctx.resources.displayMetrics.density
         assertTrue("the last line moved ${after!!.bottom - before.second.bottom} px (tolerance ${tolPx} px): from ${before.second} to $after",
             abs(after.bottom - before.second.bottom) <= tolPx)
+    }
+
+    /**
+     * protects: at the two-pane width the chat lies beside the chats list on every turn, not only the first. On the emulator
+     * (2026-12-22) a second turn to landscape drew the chat from the window's left edge, its title and composer under the list and
+     * the right of the window empty: the place the split leaves for the chat was read before the new pane had been placed.
+     */
+    @Test fun aSecondTurnKeepsTheChatBesideTheList() {
+        val s = FakeSseServer(lines = 3).also { server = it }
+        launch(s)
+        send("turn twice")
+        waitFor("the reply", 60_000) { exists("Paragraph 2:") && !tagExists("chat.stop") }
+        keepingRotation {
+            rotate(UiAutomation.ROTATION_FREEZE_90, Surface.ROTATION_90); settle(); assertChatBesideList("first turn")
+            rotate(UiAutomation.ROTATION_FREEZE_0, Surface.ROTATION_0); settle()
+            rotate(UiAutomation.ROTATION_FREEZE_90, Surface.ROTATION_90); settle(); shot("second-landscape"); assertChatBesideList("second turn")
+            rotate(UiAutomation.ROTATION_FREEZE_0, Surface.ROTATION_0); settle()
+        }
+    }
+
+    /** A window under 600 dp on its short side (any ordinary phone) keeps the phone layout on its side: no list beside the chat. */
+    private fun assertChatBesideList(where: String) = onMain { a ->
+        val window = a.window.decorView.let { v -> DuoLayout.expanded(v.width / v.resources.displayMetrics.density, v.height / v.resources.displayMetrics.density) }
+        if (!window) { assertTrue("$where: two panes on a phone", semantics(a).none { tagOf(it) == "sidebar" }); return@onMain }
+        val list = semantics(a).first { tagOf(it) == "sidebar" }.boundsInWindow
+        val field = semantics(a).first { tagOf(it) == "chat.composer" }.boundsInWindow
+        assertTrue("$where: no chats list beside the chat", list.width > 0f)
+        assertTrue("$where: the composer's field (left ${field.left}) is under the chats list (right ${list.right})", field.left >= list.right - 1f)
     }
 
     /**
@@ -178,6 +210,13 @@ class RotationJourneysTest {
         return active == pkg && resumed.contains(" $pkg/")
     }
 
+    private fun assertComposerInUse(where: String) = onMain { a ->
+        val c = semantics(a).first { tagOf(it) == "chat.composer" }.config
+        assertEquals("$where: the field lost its focus", true, c.getOrNull(SemanticsProperties.Focused))
+        assertEquals("$where: the draft", "and turned", c.getOrNull(SemanticsProperties.EditableText)?.text)
+        assertEquals("$where: the cursor", androidx.compose.ui.text.TextRange(3), c.getOrNull(SemanticsProperties.TextSelectionRange))
+    }
+
     // MARK: the rotation, put back as found
 
     /** Runs [block] and writes back accelerometer_rotation and user_rotation as they were, pass or fail; checks they read so after. */
@@ -231,9 +270,20 @@ class RotationJourneysTest {
     }
 
     private class Shown(val tag: String?, val text: String, val bounds: Rect, val ancestors: List<String>)
+    /**
+     * On the main thread with the resumed activity, WITHOUT waiting for the main thread to go idle first. ActivityScenario.onActivity
+     * waits for idle, and a streaming reply draws every frame until it ends (about 20 s for this file's 40 paragraphs, as wanted:
+     * the text is arriving), so every read waited the turn out and "the turn to start" was never seen. Between activities
+     * (a turn of the phone) it falls back to the scenario's own wait.
+     */
     private fun <T> onMain(block: (Activity) -> T): T {
         var r: Result<T>? = null
-        scenario!!.onActivity { a -> r = runCatching { block(a) } }
+        ins.runOnMainSync {
+            val a = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull { it is MainActivity }
+            if (a != null) r = runCatching { block(a) }
+        }
+        if (r == null) scenario!!.onActivity { a -> r = runCatching { block(a) } }
         return r!!.getOrThrow()
     }
     private fun roots(a: Activity): List<ViewRootForTest> = ArrayList<ViewRootForTest>().also { out ->

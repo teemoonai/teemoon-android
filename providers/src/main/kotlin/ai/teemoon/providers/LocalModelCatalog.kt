@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.1)
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.1; imagesOnDevice)
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.2.1; minRAMGB, peakFootprintMB)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0; imagesOnDevice)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0; minRAMGB, peakFootprintMB)
 package ai.teemoon.providers
 
 import java.util.Locale
@@ -84,7 +84,7 @@ data class LocalModel(
      * NPU's 17, and prefill 8x slower), and the app never offered the other one — the only Pixel that had the Tensor
      * bundle had it pushed by hand (2026-09-17). Same id, same row, same button: the file, size, checksum and the
      * name change, so "gemma 4 e2b · tensor" is what the get row, the download and the equipped place all say.
-     * Every other chip gets the model unchanged. `Build.SOC_MODEL`, "Tensor G5"; empty below API 31.
+     * Every other chip gets the model unchanged. `Build.SOC_MODEL`, "Tensor G5"; empty where the device will not say.
      */
     fun forDevice(socModel: String, npuUnusable: (id: String) -> Boolean = { false }): LocalModel {
         val bundle = LocalModelCatalog.npuBundle(this, socModel) ?: return this

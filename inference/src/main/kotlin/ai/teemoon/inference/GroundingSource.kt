@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.2.1; GroundingSource, readableSnippet,
+// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.0; GroundingSource, readableSnippet,
 //        displaySnippet, isStructuredData, citedOrAll, encodedJSON)
 package ai.teemoon.inference
 
@@ -44,7 +44,7 @@ data class GroundingSource(
         private val skipKeys = setOf("@context", "@type", "@graph", "headers", "caption")
 
         private val salvagePattern =
-            Regex("\"(?:headline|articleBody|description|name|title)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+            Regex("\"(?:headline|articleBody|description|name|title)\"[ \\t\\r\\n]*:[ \\t\\r\\n]*\"((?:[^\"\\\\]|\\\\.)*)\"")
 
         fun isStructuredData(text: String): Boolean {
             val t = text.trim()

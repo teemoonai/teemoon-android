@@ -1,5 +1,5 @@
 // Ported from teemoon-ios teemoonTests/JumpCharacterRestTests.swift at de1e7d34 (the nine of bb4d71ad and the two typing
-// tests of de1e7d34). The character rests when nobody is using the chat (the maintainer 2026-12-07 via pm, "Rest when idle"): its
+// tests of de1e7d34). The character rests when nobody is using the chat (the maintainer 2026-12-07 via review, "Rest when idle"): its
 // idle bob and its beckon stopped only under Reduce Motion, so a chat on screen redrew the character every frame forever
 // (battery, and the smoke tour's idle waits). Now both finish the cycle they are in once REST_AFTER_MS has passed with no
 // touch, scroll, reply or typing, landing on their seat (the curves' zero-velocity point, so no snap), and a wake starts
@@ -107,7 +107,7 @@ class JumpCharacterRestTest {
         assertEquals("the scroll signal wrote observed state", 0, signalWrites)
     }
 
-    /** pm 2026-12-08: typing in the composer is someone using the screen. */
+    /** 2026-12-08: typing in the composer is someone using the screen. */
     @Test fun typingKeepsTheCharacterMoving() {
         val m = fresh()
         for (k in 0 until 50) m.typed(at(k * 0.2))

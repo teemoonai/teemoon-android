@@ -53,17 +53,28 @@ class EverydayLadder112Test {
         assertEquals("audit", TrustVerdict.make(input { copy(auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT) }).everydayFoot!!.id)
     }
 
+    /** protects: the signed step passes only once the chat's replies were verified; before that it is grey, with no claim, and the lock and the gate don't read it (2026-12-27). */
+    @Test fun theSignedStepIsNoPassBeforeAReplyWasVerified() {
+        fun signed(state: StepState?) = TrustVerdict.make(input { copy(responseSigState = state) }).let { v -> v.everydayClaims.single { it.id == "signed" } to v }
+        val done = signed(StepState.DONE); assertEquals(TrustClaim.Status.OK, done.first.status); assertEquals("replies are signed by GLM-5.1", done.first.title)
+        for ((state, said) in listOf(null to "no signed responses yet", StepState.PENDING to "waiting for a signed response…")) { val (claim, v) = signed(state)
+            assertEquals(listOf(TrustClaim.Status.NOT_CHECKED, "signed replies", said), listOf(claim.status, claim.title, claim.detail))
+            assertEquals(done.second.sendPolicy, v.sendPolicy); assertEquals(done.second.chipMode, v.chipMode); assertEquals(done.second.heroTitle, v.heroTitle)
+            assertEquals("what is remembered as passing", LastPassingRule.isOk(done.second, false, true), LastPassingRule.isOk(v, false, true)) }
+        assertEquals(TrustClaim.Status.FAIL, signed(StepState.STUCK).first.status)
+    }
+
     @Test fun nothingToAttestNoSlot() {
         assertNull(TrustVerdict.make(input { copy(attestationState = AttestationState.NONE) }).everydayFoot)
         assertNull(TrustVerdict.make(input { copy(attestationState = AttestationState.NONE, isLocal = true) }).everydayFoot)
     }
 
-    /** iOS (wording go: the maintainer 2026-12-06 in pm, private notes): the step names the version sent, no "latest". */
+    /** iOS (wording go: the maintainer 2026-12-06 in review, private notes): the step names the version sent, no "latest". */
     @Test fun theSealedStepNamesTheVersionSent() {
-        val base = "before anything leaves your phone it's locked to GLM-5.1's enclave key."
+        val base = "your phone locks each message to GLM-5.1's key before sending it."
         for (version in listOf("3", "4", "2")) {
             val step = TrustVerdict.make(input { copy(sealedE2EEVersion = version) }).everydayLadder.first { it.id == "sealed" }
-            assertEquals("$version: ${step.detail}", true, step.detail.startsWith("before anything leaves your phone it's locked to GLM-5.1's enclave key using near.ai's encryption (v$version). near.ai's key service decides"))
+            assertEquals("$version: ${step.detail}", true, step.detail.startsWith("your phone locks each message to GLM-5.1's key using near.ai's encryption (v$version) before sending it."))
             assertEquals(false, step.detail.contains("latest"))
         }
         for (version in listOf(null, "", "x")) {

@@ -1,0 +1,5 @@
+# What draws the Paparazzi goldens (app/build.gradle.kts: WHAT DRAWS THE GOLDENS, PINNED). Recorded in the cloud.
+jdk Ubuntu 25.0.5.1+2-1-24.04.1-Ubuntu
+host Linux amd64
+com.android.tools.layoutlib:layoutlib-resources:16.2.1 layoutlib-resources-16.2.1.jar 206ce7efeeb7c7e0ddd7ed015795ea45a947ee2489ce6f7e03a5283de4fc7e5f
+com.android.tools.layoutlib:layoutlib-runtime:16.2.1 layoutlib-runtime-16.2.1-linux.jar 18117239781282832e53d996ab8a465c8b86e67e97bf8226743b11e677daafbe

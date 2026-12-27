@@ -1,4 +1,4 @@
-// Verification always ends in a verdict, never "verifying" forever (pm for the maintainer, 2026-11-14; iOS found the same root cause,
+// Verification always ends in a verdict, never "verifying" forever (review for the maintainer, 2026-11-14; iOS found the same root cause,
 // a 1.1.0 regression: near.ai's tier list never loaded and the verdict waited on it). The near.ai tier was the one
 // pending input with no deadline: a z-ai/ id reads UNKNOWN until /v1/models has answered once, nothing asked again for
 // 24 h after a failure, and a late answer did not reach the screen. Now:
@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,7 +28,7 @@ import java.time.Instant
 class TierDeadlineTest {
     @Before fun offline() {
         NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null }); NearAIModelCatalog.tierListSeenOverride = false
-        ProvenanceService.default = ProvenanceService(http = { _, _ -> throw java.io.IOException("offline") }, sleepMs = {})
+        ProvenanceService.default = ProvenanceService(http = { _, _ -> throw java.io.IOException("offline") })
     }
     @After fun clean() { NearAIModelCatalog.resetTierCache(); NearAIModelCatalog.tierListSeenOverride = null }
 
@@ -59,7 +60,7 @@ class TierDeadlineTest {
         assertEquals("past the deadline: a verdict", AttestationState.DEGRADED, s.attestationState)
         assertFalse("the soft one: the send asks, it is not blocked", s.degradeIsHardFailure)
         assertFalse("the tier no longer holds the send as a verdict still running", s.verdictsPending)
-        // iOS VerdictDeadlineTests (iOS v1.2.1): out of the pending ask, and the send asks through the soft degrade
+        // iOS VerdictDeadlineTests (iOS v1.3.0): out of the pending ask, and the send asks through the soft degrade
         assertEquals(null, s.pendingKind)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         assertEquals(ConfidentialSession.TIER_REASON, s.e2eeDegradedReason)
@@ -83,7 +84,7 @@ class TierDeadlineTest {
         s.clearDerivedState(resetCounts = true)
     }
 
-    /** A list arriving after the give-up goes degraded → verified in one step, never back through "verifying…" (pm 2026-11-14). */
+    /** A list arriving after the give-up goes degraded → verified in one step, never back through "verifying…" (2026-11-14). */
     @Test fun aListAfterTheGiveUpGoesStraightToVerified() = runTest {
         val s = session()
         testScheduler.advanceTimeBy(ConfidentialSession.TIER_DEADLINE_MS + 100); testScheduler.runCurrent()
@@ -97,7 +98,7 @@ class TierDeadlineTest {
         watch.cancel(); s.clearDerivedState(resetCounts = true)
     }
 
-    /** The tier reason ranks LAST in the sheet's hero: a missing key (or a GPU/TLS hard failure) names itself first (pm). */
+    /** The tier reason ranks LAST in the sheet's hero: a missing key (or a GPU/TLS hard failure) names itself first (review). */
     @Test fun theTierReasonRanksLast() = runTest {
         val s = session()
         testScheduler.advanceTimeBy(ConfidentialSession.TIER_DEADLINE_MS + 100); testScheduler.runCurrent()
@@ -140,12 +141,13 @@ class TierDeadlineTest {
         NearAIModelCatalog.recordTiers(mapOf(model to NearAIModelCatalog.Confidentiality.TEE_OWN))
         val s = session()
         val key = record.modelEd25519PubKey!!
-        assertEquals(runCatching { E2EEPeer(key) }.isSuccess, s.canSeal)
+        assertEquals(E2EEPeer.of(record) != null, s.canSeal)
         assertTrue("the preview record's key is usable", s.canSeal)
         assertEquals(s.canSeal, s.currentTeeContext()?.e2eePeer != null)
-        val bad = ByteArray(32) { 0xFF.toByte() }
+        val bad = ByteArray(32)   // low order
         s.attestation = record.copy(modelEd25519PubKey = bad)
-        assertEquals("the same answer as the constructor's conversion", runCatching { E2EEPeer(bad) }.isSuccess, s.canSeal)
+        assertFalse("no request can be sealed to it", s.canSeal)
+        assertNull(E2EEPeer.of(s.attestation!!))
         s.clearDerivedState(resetCounts = true)
     }
 

@@ -121,7 +121,7 @@ class ThemeRowGeometryTest {
     }
 
     /**
-     * pm 2026-12-06 (the maintainer: "if i long press i have to also shift up to see the selections bounce"): the held finger picks by
+     * 2026-12-06 (the maintainer: "if i long press i have to also shift up to see the selections bounce"): the held finger picks by
      * x alone at any height from the row's top down to the screen's bottom; only more than 60dp above the row's top, or off
      * the window's side, cancels.
      */
@@ -190,7 +190,7 @@ class ThemeRowGeometryTest {
         fractions: List<Float> = List(n) { 0.78f }) =
         ThemeRowFrame(panel, radius, home, ThemeRowGeometry.size(home.width, panel.width, n), 412 * d, n, fractions, d)
 
-    /** #13: a tap on the sticky row picks the slot under it on the band above the panel's top; anywhere else is outside. */
+    /** : a tap on the sticky row picks the slot under it on the band above the panel's top; anywhere else is outside. */
     @Test fun aTapsSlotIsOnTheBandAboveThePanel() {
         val panel = Rect(16f, 800f, 396f, 900f); val size = 50f; val hop = 16f
         assertEquals(0, ThemeRowGeometry.tapSlot(Offset(20f, 790f), panel, size, hop, 7))

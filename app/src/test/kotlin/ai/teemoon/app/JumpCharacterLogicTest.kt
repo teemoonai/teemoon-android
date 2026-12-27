@@ -20,7 +20,7 @@ class JumpCharacterLogicTest {
      * or ThemeId.entries (the lists that include the hidden ones). Not red on Android: a guard, kept with iOS's.
      */
     @Test fun everyThemeListOffersOnlyTheShownThemes() {
-        // cloud sheep kept for later (the maintainer 2026-12-03, pm: "with the body its the odd man out"): seven shown
+        // cloud sheep kept for later (the maintainer 2026-12-03, review: "with the body its the odd man out"): seven shown
         val shown = listOf("teemoon", "mochi", "napCat", "pond", "slowSloth", "axolotl", "shiba")
         assertEquals(shown, Themes.all.map { it.id.stored })
         for (by in listOf(1, -1)) {
@@ -115,13 +115,13 @@ class JumpCharacterLogicTest {
     }
 
     /**
-     * The maintainer's pick (2026-12-01, via pm): "animals PEEK, objects stand WHOLE". The seat is theme data: exactly the eight
+     * The maintainer's pick (2026-12-01, via review): "animals PEEK, objects stand WHOLE". The seat is theme data: exactly the eight
      * creatures peek (mochi's bunny, nap cat, cloud sheep, pond's frog, slow sloth, axolotl, shiba, little bao); the objects
      * stand (teemoon's moon; of the themes kept for later, blue's boat, mono's ink drop, the coconut can's coconut, momo's
      * peach, onigiri and boba: LaterThemesTest). 1.2.0 ships six animals, which all peek (cloud sheep kept for later 2026-12-03).
-     * Then (the maintainer 2026-12-03 via pm, "ok lets do b3"): teemoon's full moon peeks too, a moonrise at its own depth; every
+     * Then (the maintainer 2026-12-03 via review, "ok lets do b3"): teemoon's full moon peeks too, a moonrise at its own depth; every
      * animal keeps the kit's 0.78, except where the kit's seat rule on Android's own drawing says otherwise: mochi 0.767,
-     * nap cat 0.771 and shiba 0.793 hide 22% of what Android draws (kit 0.2.4, pm 2026-12-03 (a); CharacterSeatKitTest).
+     * nap cat 0.771 and shiba 0.793 hide 22% of what Android draws (kit 0.2.4, 2026-12-03 (a); CharacterSeatKitTest).
      */
     @Test fun exactlyTheCreaturesAndTheMoonPeek() {
         assertEquals(setOf(ThemeId.MOCHI, ThemeId.NAP_CAT, ThemeId.POND, ThemeId.SLOW_SLOTH, ThemeId.AXOLOTL, ThemeId.SHIBA, ThemeId.TEEMOON),
@@ -137,8 +137,8 @@ class JumpCharacterLogicTest {
      * only): teemoon alone carries one, on its disc; the blurred edge's profile is the normal CDF (half at the disc's rim).
      */
     /**
-     * B3 at the mock's chat size (pm 2026-12-03, "B3 means the mock's size"): the moon's box 76dp (its disc ≈ 52dp), and
-     * since pm 2026-12-05 (the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing") the
+     * B3 at the mock's chat size (2026-12-03, "B3 means the mock's size"): the moon's box 76dp (its disc ≈ 52dp), and
+     * since 2026-12-05 (the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing") the
      * same 76dp on the empty chat: one size everywhere, the empty chat's 118dp gone.
      */
     @Test fun theMoonIsTheMocksSize() {
@@ -197,7 +197,7 @@ class JumpCharacterLogicTest {
     }
 
     /**
-     * The maintainer 2026-12-02 via pm: "Original idle everywhere" + "Keep the original face". The idle runs unless Reduce Motion;
+     * The maintainer 2026-12-02 via review: "Original idle everywhere" + "Keep the original face". The idle runs unless Reduce Motion;
      * the beckon (scrolled up) adds motion only: every frame of its cycle is the rest pose moved up (never below the edge),
      * nothing scaled, turned, shown or hidden; it starts and ends at rest and reaches [JumpReactions.BECKON_HOP].
      */
@@ -298,9 +298,9 @@ class JumpCharacterLogicTest {
     }
 
     /**
-     * One size in every state (pm 2026-12-05, after the maintainer: "the moon icon (and perhaps others) is still oversized when the
+     * One size in every state (2026-12-05, after the maintainer: "the moon icon (and perhaps others) is still oversized when the
      * keyboard is showing"): the character rests at its chat size on an empty chat and in a chat, so neither the keyboard
-     * (pm 2026-12-03: "Character shrinks when keyboard showing") nor the first send changes it. The moon 76dp, the animals 62dp.
+     * (2026-12-03: "Character shrinks when keyboard showing") nor the first send changes it. The moon 76dp, the animals 62dp.
      */
     @Test fun theRestSizeIsTheChatsInEveryState() {
         for (t in Themes.all) {
@@ -333,7 +333,7 @@ class JumpCharacterLogicTest {
         assertEquals(Themes.all.last().id, s.step(-1)); assertEquals(Themes.all.last().id, settings.appTheme)
     }
 
-    /** Approved: the maintainer via pm 2026-11-30, AskUserQuestion "Yes, as written". A change here is a new go. */
+    /** Approved: the maintainer 2026-11-30, AskUserQuestion "Yes, as written". A change here is a new go. */
     @Test fun theApprovedActionLabels() {
         assertEquals("next theme", ThemeSwitchCopy.NEXT)
         assertEquals("previous theme", ThemeSwitchCopy.PREVIOUS)

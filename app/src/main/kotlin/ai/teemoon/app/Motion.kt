@@ -1,7 +1,7 @@
-// The app's motion, by job (card motion-pass item 9; private notes §3, the maintainer 2026-11-14 "do all for
+// The app's motion, by job (card motion-pass item 9; the planning notes §3, the maintainer 2026-11-14 "do all for
 // 1.1.0"). Every animation in app/ takes one of these; none is tuned at its call site (MotionTokensTest holds that).
 //
-// The numbers are THEME DATA: a [ThemeMotion] on each ThemeSpec (feat/120-motion-tokens; the maintainer in pm 2026-11-30: "Yes
+// The numbers are THEME DATA: a [ThemeMotion] on each ThemeSpec (feat/120-motion-tokens; the maintainer 2026-11-30: "Yes
 // include motion settings"). For 1.2.0 every theme ships teemoon's set — Material 3's own tokens, exactly as before — and
 // per-theme personality waits for signature moments (pm's call after the feel clips: "I honestly cant tell much
 // difference with the sheet animations"); the feel table that was tried is kept in pm's evidence, motion/TOKENS.md. A call
@@ -9,7 +9,7 @@
 // movement at all — fades only) or [TrustMotion] (teemoon's, always: the chat title's E2EE lock and its caption).
 //
 // iOS keeps the same jobs in Views/Motion.swift with the platform's own values; a job, not a number, is what the two apps
-// share (private notes).
+// share (the planning notes).
 package ai.teemoon.app
 
 import androidx.compose.animation.EnterTransition
@@ -21,6 +21,8 @@ import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -67,7 +69,8 @@ data class ThemeMotion(
         private val m3Enter = Curve(0.05f, 0.7f, 0.1f, 1f)      // M3 emphasized decelerate
         private val m3Exit = Curve(0.3f, 0f, 0.8f, 0.15f)       // M3 emphasized accelerate
         private val m3Standard = Curve(0.2f, 0f, 0f, 1f)        // M3 standard
-        private val easeInOut = Curve(0.42f, 0f, 0.58f, 1f)
+        /** A disclosure's curve (iOS easeInOut). */
+        internal val easeInOut = Curve(0.42f, 0f, 0.58f, 1f)
 
         /** teemoon: Material 3's tokens, exactly today's (Short3 150, Short4 200, Medium2 300; the springs as they were). */
         val STANDARD = ThemeMotion(150, 200, 300, m3Enter, m3Exit, m3Standard,
@@ -110,6 +113,9 @@ class MotionSpecs private constructor(val t: ThemeMotion) {
     /** A value that changes in place without coming or going (the superseded reply's dim). */
     fun <T> change(): FiniteAnimationSpec<T> = tween(t.mediumMs, easing = standardE)
 
+    /** A card's section opening or closing (iOS `disclosure`: easeInOut 0.15 s): its height, its fade and its chevron; it resizes, so instant when still. */
+    fun <T> disclosure(): FiniteAnimationSpec<T> = if (t.still) snap() else tween(t.shortMs, easing = ThemeMotion.easeInOut.easing)
+
     /** True under Reduce Motion: every spatial job below is instant. */
     val still: Boolean get() = t.still
 
@@ -140,8 +146,9 @@ class MotionSpecs private constructor(val t: ThemeMotion) {
     fun <T> spin(): InfiniteRepeatableSpec<T> = infiniteRepeatable(tween(SPIN_MS, easing = LinearEasing))
     /** One half of a breath (in or out), for a breath that loops while a state lasts and ends with it (VerifyingLock). */
     fun <T> breathHalf(): FiniteAnimationSpec<T> = tween(BREATH_MS, easing = standardE)
-    /** A slow breath on something waiting (the activity chip, a warm model's dot): ease both ways, forever. */
-    fun <T> breath(periodMs: Int = BREATH_MS): InfiniteRepeatableSpec<T> = infiniteRepeatable(tween(periodMs, easing = standardE), RepeatMode.Reverse)
+    /** A slow breath on something waiting (the activity chip, a warm model's dot): ease both ways, forever; [goneMs] into it already. */
+    fun <T> breath(periodMs: Int = BREATH_MS, goneMs: Int = 0): InfiniteRepeatableSpec<T> = infiniteRepeatable(tween(periodMs, easing = standardE), RepeatMode.Reverse,
+        StartOffset(goneMs % (2 * periodMs), StartOffsetType.FastForward))
     /** The character's idle (JumpCharacter.kt; MascotMotion's bob, the first version's): up and down over 2.4 s, eased both ways, at all times; none under Reduce Motion. */
     fun <T> bob(): InfiniteRepeatableSpec<T> = breath(MascotMotion.PERIOD_MS / 2)
     /**
@@ -201,4 +208,36 @@ fun systemReducesMotion(): Boolean {
     return androidx.compose.runtime.remember(context) {
         runCatching { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
+}
+
+/**
+ * #65 onboarding's specs (OnboardingMotion reads these; docs/flows/65-onboarding-android/MOTION.md). iOS's `.snappy` /
+ * `.smooth` as no-bounce springs; Reduce Motion's crossfade a short ease that moves nothing; a row's entrance a fade with its
+ * stagger delay and a rise; the detection sweep its 0.5 s.
+ */
+object OnboardingSpecs {
+    fun <T> snappy(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    fun <T> smooth(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
+    fun <T> crossfade(): FiniteAnimationSpec<T> = tween(CROSSFADE_MS)
+    /** A staggered row's fade in, [delayMs] after the moment starts. */
+    fun <T> entrance(delayMs: Int): FiniteAnimationSpec<T> = tween(CROSSFADE_MS, delayMillis = delayMs)
+    /** A staggered row's rise, with its fade. */
+    fun <T> rise(delayMs: Int): FiniteAnimationSpec<T> = tween((FirstRunMotion.SPRING * 1000).toInt(), delayMillis = delayMs)
+    /** The key-detection sweep, top to bottom. */
+    fun <T> sweep(): FiniteAnimationSpec<T> = tween((KeyDetectionTimeline.SWEEP_DURATION * 1000).toInt())
+    /** The drawn paste leaving, before the found rows. */
+    fun <T> leave(): FiniteAnimationSpec<T> = tween((KeyDetectionTimeline.LEAVE_DURATION * 1000).toInt())
+    private const val CROSSFADE_MS = 220
+}
+
+/**
+ * #35 unfolded variants (a design study, debug only; UnfoldedVariants.kt): the inspector slides in from the trailing edge,
+ * ~400 ms in all, decelerating with no overshoot; the curve puts most of the move in the first ~170 ms (Apple's at regular
+ * width, measured for the study).
+ */
+internal object UnfoldedMotion {
+    const val TOTAL_MS = 400
+    const val MAIN_MS = 170
+    val easing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    fun <T> inspector(): FiniteAnimationSpec<T> = tween(TOTAL_MS, easing = easing)
 }

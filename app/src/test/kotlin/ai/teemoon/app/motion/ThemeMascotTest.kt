@@ -1,7 +1,7 @@
 // android leads (1.2.0 themes, ThemeDecor.kt). The mascot as a user meets it: on mochi's chat, larger on the empty chat;
 // never on, or round, a trust screen (themes-1.1.md guardrail 8: the trust ladder and expert, the incident sheet, the
 // send gate and the E2EE asks take the theme's colours but never its mascot or pattern); its first version's idle (the bob) at
-// the bottom too (the maintainer via pm 2026-12-02, "Original idle everywhere"); still under "remove animations";
+// the bottom too (the maintainer 2026-12-02, "Original idle everywhere"); still under "remove animations";
 // decorative for TalkBack. Robolectric (the motion package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 
@@ -69,7 +69,7 @@ class ThemeMascotTest {
         assertEquals(1, mascots())
         assertEquals(true, patterns() > 0)
         val size = rule.onNodeWithTag("theme.mascot", useUnmergedTree = true).fetchSemanticsNode().size
-        // the chat's size (62dp) at xxhdpi: one character size everywhere since 55401bbc (pm 2026-12-05, option c), the
+        // the chat's size (62dp) at xxhdpi: one character size everywhere since 55401bbc (2026-12-05, option c), the
         // empty chat no longer draws the larger 96dp slot
         assertEquals(62f * 3f, size.height.toFloat(), 2f)
     }
@@ -139,7 +139,7 @@ class ThemeMascotTest {
     }
 
     /**
-     * The maintainer via pm 2026-12-02: "Original idle everywhere" (superseding 2026-12-01's "no animation at the bottom"). With
+     * the maintainer 2026-12-02: "Original idle everywhere" (superseding 2026-12-01's "no animation at the bottom"). With
      * animations on, the empty chat is at the bottom (no jump to take) and the bunny keeps its first version's idle: the bob
      * runs, its drawing never swapped. The clock is stepped by hand (an auto-advancing test clock cancels infinite animations).
      */

@@ -4,6 +4,7 @@ launch answers near.ai's attestation key check on key-add, so the seeding hooks 
 
     python3 -I tools/check_release_seeds.py app/build/outputs/apk/release/app-release.apk
     python3 -I tools/check_release_seeds.py app/build/outputs/bundle/release/app-release.aab
+    python3 -I tools/check_release_seeds.py --dev-app <the ai.teemoon.dev release build>   # skips (f) only
 
 Every UI-test seed (the `uitesting` launch extras: preset places, keys from host files, a fake Brave host, a wiped store, a
 pinned attestation outcome, near.ai's key check answered locally, ...) enters through UiTestSeeding.consumeArm, which
@@ -21,7 +22,8 @@ It FAILS when any of these holds:
       so a new extra is covered the day it lands), its marker file and key directory names, and MainActivity's own
       "seed_route" and "scroll_trace";
   (c) the seeding code itself is in the dex: the UiTestSeeding classes, the scripted-reply fixture (ScriptedReplyTransport,
-      StreamingReplyFixture), or a seeding entry point by name (consumeArm, seedLongThread, ...);
+      StreamingReplyFixture), the stand-in for every key check and its model lists (UiTestKeyWire, UiTestModelsFixture), or a
+      seeding entry point by name (consumeArm, seedLongThread, ...);
   (d) the class still ships but consumeArm no longer reads ApplicationInfo.flags and masks FLAG_DEBUGGABLE (0x2): the one
       line that keeps a store launch from being seeded. Read from dexdump's disassembly (Android SDK build-tools;
       $ANDROID_HOME). Checked only while the class ships; once (c) passes there is nothing left to gate;
@@ -34,6 +36,13 @@ It FAILS when any of these holds:
       internal var, whose setter compiles to setNearScopeOverride$confidential and is reachable from :confidential only
       (its move into TrustSeedSource would rewrite seven suites' sessions; open for 1.2.1, NoTestDoubleInMainTest's tripwire
       keeps main code from assigning it). A public setter would let any release writer in app hand the gate a scope.
+  (f) the dev app's build time is in the dex (BuildConfig.DEV_BUILD_TIME, backlog #138, 2026-12-18): it exists only in the
+      dev app's variants (`-Pteemoon.devId=true`, ai.teemoon.dev). In the store build it would make two builds of one tag
+      differ, which release-verify.yml's byte-for-byte rebuild refuses, and the store's version line would carry a date.
+      `--dev-app` (the gradle check on a devId build) skips this one finding and nothing else.
+  (g) VerifierTiming's offline fixtures are packaged (assets/verifier-timing/: upstream's SNP report and CRL, TDX quote and
+      collateral, #137, 2026-12-19; security review of the split, 2026-12-19). app/build.gradle.kts adds them to the seeding
+      variants' assets only; the timing class itself is caught by (c). An APK's assets/ and every bundle module's assets/ are read.
 
 Strings are matched as whole dex string_data items (length byte, bytes, NUL), as check_release_themes.py (deleted with the hidden themes, 2026-12-09) matched its
 names, so "seed_presets" never matches inside a longer string. Exit 0 and "ok ..." on a clean build; exit 1 and every
@@ -56,7 +65,11 @@ OTHER_KEYS = ["seed_route", "scroll_trace"]   # MainActivity reads these two by 
 # the prefix catches UiTestSeeding$Plan and UiTestSeedingKt; the scripted reply (src/seeding since 2026-12-06, reached from
 # AppState only through LaunchSeeding.scriptedTransport) and its companion
 SEED_CLASSES = ["Lai/teemoon/app/UiTestSeeding", "Lai/teemoon/app/ScriptedReplyTransport",
-                "Lai/teemoon/app/StreamingReplyFixture", "Lai/teemoon/app/UiTestTrustSeeds", "Lai/teemoon/app/TrustReplaySeeding"]
+                "Lai/teemoon/app/StreamingReplyFixture", "Lai/teemoon/app/UiTestTrustSeeds", "Lai/teemoon/app/TrustReplaySeeding",
+                "Lai/teemoon/app/VerifierTiming",
+                # what answers a seeded launch's key checks in place of the provider, near.ai's included, and the lists it serves
+                # (2026-12-23: neither was named, and UiTestKeyWire needs nothing of UiTestSeeding's to compile)
+                "Lai/teemoon/app/UiTestKeyWire", "Lai/teemoon/app/UiTestModelsFixture"]
 ENTRY_POINTS = ["consumeArm", "seedLongThread", "seedFixtureThreads", "seedManyThreads", "seedIncidentThreads",
                 "seedIncidentIndex", "seedAuditsIndex", "plantConfig", "instrumentationArmed"]
 # (e) the session's removed trust-override doors (audit 2026-12-08): field names, Kotlin accessors, the seed class
@@ -67,6 +80,8 @@ REMOVED_OVERRIDES = [f"{pre}{n}" for n in ("UiTestSeed", "UiTestSeededDegraded",
                                                     # nearScopeOverride's setter made public (internal compiles to ...$confidential)
                                                     "setNearScopeOverride"]
 ARM_AT = ("Lai/teemoon/app/UiTestSeeding;", "consumeArm")
+# (f) the dev app's build-time field (app/build.gradle.kts, DEV_BUILD_TIME): never in a store build
+DEV_ONLY_FIELDS = ["DEV_BUILD_TIME"]
 DEBUGGABLE_ATTR = 0x0101000F
 
 
@@ -227,8 +242,11 @@ def arm_gate_ok(lines):
     return reads and masks
 
 
-def check_dex(name, data, keys, disasm=disassemble):
+def check_dex(name, data, keys, disasm=disassemble, dev_app=False):
     findings = []
+    for f in [] if dev_app else DEV_ONLY_FIELDS:
+        if dex_string(f) in data:
+            findings.append(f"(f) the dev app's build time {f} in {name}: a store build carries no build-time field")
     for k in keys:
         if dex_string(k) in data:
             findings.append(f'(b) seeding key "{k}" in {name}')
@@ -258,9 +276,11 @@ def check_dex(name, data, keys, disasm=disassemble):
 APK_DEX = re.compile(r"classes\d*\.dex")
 AAB_DEX = re.compile(r"[^/]+/dex/classes\d*\.dex")
 AAB_MANIFEST = re.compile(r"[^/]+/manifest/AndroidManifest\.xml")
+# (g) VerifierTiming's fixtures, at an APK's root assets/ or a bundle module's <module>/assets/
+TIMING_ASSETS = re.compile(r"(?:[^/]+/)?assets/verifier-timing/.*")
 
 
-def check(path, keys=None, disasm=disassemble):
+def check(path, keys=None, disasm=disassemble, dev_app=False):
     keys = keys or seed_keys()
     findings, manifests, dexes = [], 0, 0
     with zipfile.ZipFile(path) as z:
@@ -275,7 +295,9 @@ def check(path, keys=None, disasm=disassemble):
                     findings.append(f"(a) {name}: android:debuggable is true")
             elif APK_DEX.fullmatch(name) or AAB_DEX.fullmatch(name):
                 dexes += 1
-                findings += check_dex(name, z.read(name), keys, disasm)
+                findings += check_dex(name, z.read(name), keys, disasm, dev_app)
+            elif TIMING_ASSETS.fullmatch(name):
+                findings.append(f"(g) {name}: VerifierTiming's fixtures are in the store build")
     if not manifests:
         findings.append("(a) no AndroidManifest.xml found: cannot tell whether the build is debuggable")
     # Zero dex read is not a pass (1.2.0 audit, section C): an artifact with no dex where the app's code sits printed "ok"
@@ -286,18 +308,22 @@ def check(path, keys=None, disasm=disassemble):
 
 
 def main():
-    if len(sys.argv) != 2 or not sys.argv[1].endswith((".apk", ".aab")):
+    args = sys.argv[1:]
+    dev_app = "--dev-app" in args
+    args = [a for a in args if a != "--dev-app"]
+    if len(args) != 1 or not args[0].endswith((".apk", ".aab")):
         sys.exit(__doc__)
-    path = sys.argv[1]
+    path = args[0]
     keys = seed_keys()
-    findings = check(path, keys)
+    findings = check(path, keys, dev_app=dev_app)
     if findings:
         print(f"FAIL {path}: {len(findings)} findings")
         for f in findings:
             print("  " + f)
         sys.exit(1)
     print(f"ok {path}: not debuggable; none of the {len(keys)} seeding keys, no seeding class or entry point, "
-          f"none of the {len(REMOVED_OVERRIDES)} removed trust overrides")
+          f"none of the {len(REMOVED_OVERRIDES)} removed trust overrides"
+          + ("" if dev_app else ", no build-time field") + ", no verifier-timing fixtures")
 
 
 if __name__ == "__main__":

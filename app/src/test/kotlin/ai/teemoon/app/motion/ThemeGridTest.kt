@@ -135,7 +135,7 @@ class ThemeGridTest {
     }
 
     /**
-     * The shipped seven (1.2.0: teemoon and six animals, the maintainer 2026-12-02, private notes; cloud sheep kept
+     * The shipped seven (1.2.0: teemoon and six animals, the maintainer 2026-12-02, the planning notes:504; cloud sheep kept
      * for later 2026-12-03): three full rows of two and a last row of one at font 1.0, seven rows of one at 2.0, in
      * Themes.all's order.
      */

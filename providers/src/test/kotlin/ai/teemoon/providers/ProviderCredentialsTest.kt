@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCredentialTests.swift (iOS v1.2.1; "Provider credentials" 8 of 16 — the upsert, heal and
+// ports: teemoonTests/ProviderCredentialTests.swift (iOS v1.3.0; "Provider credentials" 8 of 16 — the upsert, heal and
 //        connect tests exercise ProviderStore, a human row; "Keys are per server" all 8; "Auto-label healing" is ProviderStore's)
 package ai.teemoon.providers
 
@@ -33,6 +33,45 @@ class ProviderCredentialsTest {
         s.credentials.setCredential("sk-secret-1", p.id); assertEquals("sk-secret-1", s.credentials.credential(p))
     }
 
+    /**
+     * Android-first (security review, 2026-12-22; iOS port pending (1.2.2)): a setup moved to another address leaves no key
+     * under the old one, unless another setup still answers there; a respelling of the same address moves nothing.
+     */
+    @Test fun aMovedSetupTakesItsKeyOffTheOldAddress() {
+        val s = store(); val a = endpoint("a"); val b = endpoint("b")
+        val p = provider(a); s.add(p); s.credentials.setCredential("sk-moved", p.id)
+        val moved = p.copy(endpoint = b); s.add(moved)
+        s.credentials.setupMoved(p, moved, s.providers); s.credentials.setCredential("sk-moved", p.id)
+        assertEquals("sk-moved", s.credentials.credential(moved))
+        val again = provider(a); s.add(again)
+        assertEquals("the old address kept a copy", "", s.credentials.credential(again))
+        // a twin on the old address keeps the key they share
+        val t = store(); val one = provider(a); val twin = provider(a); t.add(one); t.add(twin); t.credentials.setCredential("sk-shared", one.id)
+        val gone = one.copy(endpoint = b); t.add(gone); t.credentials.setupMoved(one, gone, t.providers)
+        assertEquals("sk-shared", t.credentials.credential(twin))
+        // the same address in another spelling
+        val u = store(); val q = provider(a); u.add(q); u.credentials.setCredential("sk-same", q.id)
+        val respelled = q.copy(endpoint = a.uppercase() + "/"); u.add(respelled); u.credentials.setupMoved(q, respelled, u.providers)
+        assertEquals("sk-same", u.credentials.credential(respelled))
+    }
+
+    /** protects: a send that waited is not sent with another key than its tap's (2026-12-22): every write and removal of the address's key moves the revision, a read never does. */
+    @Test fun aKeysRevisionMovesWithEveryWriteAndNoRead() {
+        val s = store(); val p = provider(endpoint("a")); val twin = provider(p.endpoint); val other = provider(endpoint("b"))
+        s.add(p); s.add(other); s.keystore.save("sk-legacy", p.id)
+        val before = s.credentials.keyRevision(p)
+        assertEquals("sk-legacy", s.credentials.credential(p)); assertTrue(s.credentials.hasCredential(p))
+        assertEquals("a key moved to its endpoint account by a read is the same key", before, s.credentials.keyRevision(p))
+        val seen = mutableListOf(before)
+        fun moved(what: String) { val now = s.credentials.keyRevision(p); assertFalse(what, now in seen); seen += now }
+        s.credentials.setCredential("sk-new", p.id); moved("written")
+        assertEquals("one key per address", s.credentials.keyRevision(p), s.credentials.keyRevision(twin))
+        s.credentials.setCredential("", p.id); moved("cleared")
+        s.credentials.setupMoved(p, p.copy(endpoint = endpoint("c")), listOf(other)); moved("moved away")
+        s.remove(p); moved("removed")
+        assertEquals("another address's key is untouched", 0, s.credentials.keyRevision(other))
+    }
+
     /** The clear path: an emptied field must DELETE, not no-op. Whitespace is not a key either. */
     @Test fun emptyCredentialDeletesTheStoredKey() {
         val s = store(); val p = provider(); s.add(p)
@@ -40,7 +79,7 @@ class ProviderCredentialsTest {
         s.credentials.setCredential("sk-secret-2", p.id); s.credentials.setCredential("   ", p.id); assertEquals("", s.credentials.credential(p))
     }
 
-    /** hasCredentialFollowsTheStoredKeyAndTheRequiresFlag (ProviderCredentialTests (iOS v1.2.1)). */
+    /** hasCredentialFollowsTheStoredKeyAndTheRequiresFlag (ProviderCredentialTests (iOS v1.3.0)). */
     @Test fun hasCredentialFollowsTheStoredKeyAndTheRequiresFlag() {
         val s = store(); val p = provider(); s.add(p)
         assertFalse(s.credentials.hasCredential(p))

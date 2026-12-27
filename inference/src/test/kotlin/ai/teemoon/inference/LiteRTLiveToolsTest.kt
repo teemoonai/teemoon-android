@@ -1,4 +1,4 @@
-// G7 (reply-machine.json; pm sweep 2026-11-07): an on-device decode the user stopped must not run a tool. LiteRT runs
+// G7 (reply-machine.json; review sweep 2026-11-07): an on-device decode the user stopped must not run a tool. LiteRT runs
 // the tool loop itself and calls the shim from its own thread; a decode that has not yet stopped when its turn ends can
 // still call. Before this, the shim looked up "this turn's tool" at call time, so that call ran the stopped turn's search
 // — or, once the next turn had started, the NEXT turn's, with its chip and its sources.

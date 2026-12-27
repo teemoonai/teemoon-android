@@ -1,4 +1,4 @@
-// Backlog #14 (the maintainer 2026-12-11): "character line slow with the keyboard down". With the keyboard up the chat is in use
+//  (the maintainer 2026-12-11): "character line slow with the keyboard down". With the keyboard up the chat is in use
 // (typing, the keyboard's own rise scrolling the transcript), so the character is awake when the finger lands; with it down
 // the chat idles, and after JumpCharacterRest.REST_AFTER_MS the character rests: its frame loop has stopped and the app
 // draws no frames. The press then woke nothing until the LIFT (a tap's `state.wake()`), and a long press — the row — never

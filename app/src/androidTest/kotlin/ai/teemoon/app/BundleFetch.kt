@@ -19,6 +19,12 @@ object BundleFetch {
         val url = "https://huggingface.co/$id/resolve/$revision/$fileName"
         val t0 = System.currentTimeMillis(); val part = File(file.path + ".part")
         if (staged(fileName, part, log)) return verified(fileName, sha256, part, file, t0, 0, log)
+        // No live host in an offline run (NetworkGuard): the probe runs only with weights it can get without the network,
+        // unless the run asks for the download (`-e fetchBundles true`, or the live suite's `-e teemoon_live true`). This fetch
+        // is the test process's own, outside TeemoonHttp, so the app's guard never saw it.
+        val args = InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue("no staged $fileName (adb push it to /data/local/tmp) and the run does not fetch bundles (-e fetchBundles true)",
+            args.getString("fetchBundles") == "true" || NetworkGuard.refusal("huggingface.co", live = args.getString("teemoon_live") == "true") == null)
         // Resumable: a 3 GB fetch over a farm's network drops ("unexpected end of stream", Pixel 10 Pro, 2026-10-14).
         var attempt = 0; var stalls = 0
         while (true) {

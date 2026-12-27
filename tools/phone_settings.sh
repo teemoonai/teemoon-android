@@ -16,7 +16,7 @@
 # ps_check skipped lines without a value and compared only the lines present), or (less likely) to hold null, restored
 # by `settings delete`, which may leave the window manager's live scale at 0. Which one is unproven: the file was
 # deleted. Every path trusted the file as it stood; none asked a real phone's scales to be non-zero.
-# The maintainer, in pm, 2026-12-09: "If u are installing builds on android then you can change the animation settings back".
+# The maintainer, in 2026-12-09: "If u are installing builds on android then you can change the animation settings back".
 #
 # The rules here:
 #   - The originals go to $TEEMOON_DEVICE_SETTINGS_DIR/<serial>.saved (default ~/.teemoon-device-settings), written
@@ -96,7 +96,7 @@ ps_validate() {  # $1 = the file
   echo "$why"; return 1
 }
 
-# The maintainer 2026-12-09, in pm: "If u are installing builds on android then you can change the animation settings back".
+# The maintainer 2026-12-09, in review: "If u are installing builds on android then you can change the animation settings back".
 # A real phone's three scales go to 1 wherever they are not 1, each logged before/after and read back. Returns 1 (loud)
 # when a read-back is not 1. Emulators: nothing (their scales are saved and restored as found).
 ps_heal_scales() {

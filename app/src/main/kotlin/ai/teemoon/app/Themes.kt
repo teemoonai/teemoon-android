@@ -4,7 +4,7 @@
 //         2026-12-01, "Add to 1.2.0"). Scope decision 2026-12-02 (themes-1.1.md:504, the maintainer: "i want to keep them around just
 //         not in this build. I want some consistency for 1.2 and having only cute animals helps"): blue, mono, coconut can,
 //         little bao, momo, onigiri and boba were kept for later, outside the store build; cloud sheep joined them
-//         2026-12-03 (the maintainer in pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man
+//         2026-12-03 (the maintainer: "i think we can get rid of the sheep if its not cute ... with the body its the odd man
 //         out"). All eight were deleted 2026-12-09 (the maintainer: "Delete them"; the tag archive/hidden-themes holds them): a saved
 //         one reads as ThemeMigration.hidden says. Butter tin was removed 2026-12-01
 //         (themes-1.1.md:492). Values are pm's artifacts as read into
@@ -259,7 +259,7 @@ object Themes {
     )
 
     /**
-     * The themes 1.2.0 ships and the app offers, in card order (the maintainer 2026-12-02, private notes: "I want some
+     * The themes 1.2.0 ships and the app offers, in card order (the maintainer 2026-12-02, the planning notes:504: "I want some
      * consistency for 1.2 and having only cute animals helps"): teemoon and the six animals, in the kit's order. The
      * appearance grid, the theme row and TalkBack's next / previous read this. Cloud sheep left them 2026-12-03 (the maintainer in
      * pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man out"); it and the other
@@ -281,7 +281,7 @@ object ThemeMigration {
 
     /**
      * A hidden or removed theme's stored id → the shown theme it reads as (ThemeId.from; the counterpart of iOS
-     * ThemeMigration.hidden). Hidden 2026-12-02 (the maintainer, private notes, "i want to keep them around just not
+     * ThemeMigration.hidden). Hidden 2026-12-02 (the maintainer, the planning notes:504, "i want to keep them around just not
      * in this build") and deleted 2026-12-09 (the maintainer: "Delete them"): blue, mono, the coconut can, little bao, onigiri and
      * boba read as teemoon; momo, the other peach-pink animal, as mochi. Butter tin, removed 2026-12-01 (themes-1.1.md:492)
      * and read as blue until blue was hidden, now reads as teemoon directly. Cloud sheep, kept for later 2026-12-03 (the maintainer in

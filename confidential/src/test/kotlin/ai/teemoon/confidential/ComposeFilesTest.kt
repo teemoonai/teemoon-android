@@ -71,7 +71,7 @@ class ComposeFilesTest {
         assertEquals(NearTrustScope.Severity.NONE, scopeWith(failed).severity)
     }
 
-    /** Mutation #5: a newer whole-file up of a file whose revision no longer names a service retires that service's pair. */
+    /** Mutation : a newer whole-file up of a file whose revision no longer names a service retires that service's pair. */
     @Test fun aWholeFileUpThatDropsAServiceRetiresItsPair() {
         val actions = report.getValue("compose_manager_attestation").jsonObject.getValue("actions").jsonArray
         val canary = wantPairs.first { it.s("file").endsWith("Q8Canary.yaml") }
@@ -143,10 +143,10 @@ class ComposeFilesTest {
     /** The chat path's bodies (iOS): the same URL, hash-checked against the pin, kept in memory, asked once. */
     @Test fun aBodyIsHashCheckedAndAskedOnce() = runTest {
         var calls = 0
-        val svc = ProvenanceService(http = { _, _ -> calls++; ProvenanceResponse(200, emptyMap(), "services:\n  a:\n".toByteArray()) })
+        val svc = ProvenanceService(http = { _, _ -> calls++; ProvenanceResponse(200, emptyMap(), "services:\n  a:\n    image: x\n".toByteArray()) })
         val c = "f".repeat(39) + "2"
-        val pin = java.security.MessageDigest.getInstance("SHA-256").digest("services:\n  a:\n".toByteArray()).joinToString("") { "%02x".format(it) }
-        assertEquals("services:\n  a:\n", svc.fetchComposeBody(DeployLog.Source(c, "prod/a.yaml", pin)))
+        val pin = java.security.MessageDigest.getInstance("SHA-256").digest("services:\n  a:\n    image: x\n".toByteArray()).joinToString("") { "%02x".format(it) }
+        assertEquals("services:\n  a:\n    image: x\n", svc.fetchComposeBody(DeployLog.Source(c, "prod/a.yaml", pin)))
         svc.fetchComposeBody(DeployLog.Source(c, "prod/a.yaml", pin))
         assertEquals("kept for the launch", 1, calls)
         assertEquals("not the pinned file: no body", null, svc.fetchComposeBody(DeployLog.Source(c, "prod/b.yaml", "0".repeat(64))))

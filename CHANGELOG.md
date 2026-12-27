@@ -2,6 +2,71 @@
 
 Every public release of teemoon for Android, newest first. Each GitHub release is the source of the Google Play build with the same number, rebuilt from its tag on a clean GitHub Actions runner; the reproducibility line says whether that rebuild matched the published APK. Full detail for 1.1.1 is in [docs/releases/1.1.1.md](docs/releases/1.1.1.md), and for 1.1.0 in [docs/releases/1.1.0.md](docs/releases/1.1.0.md).
 
+## 1.3.0 (3922) — 2026-12-28
+
+teemoon 1.3.0 adds Claude and AMD enclave checks.
+
+- verify and use near.ai models on AMD hardware, e.g. DeepSeek V4.1 Flash 1214 and Kimi K3.1 Pro
+- supports Anthropic Messages API
+- autodetect API keys and providers from pasted text for easier key import
+- alpha: a layout for foldables. it works, but expect rough edges.
+
+before you update
+
+- needs Android 14. older phones stay on 1.2.1.
+
+fixed
+
+- in 1.2.1, several keys pasted on one line into one provider's form were saved as one key and sent to that provider. if you did that, replace those keys.
+- a finished reply could stay on "thinking…".
+
+known limits
+
+- a reply with a wrong signature turns the lock red but doesn't block the next message yet.
+- on Android tablets and unfolded phones, TalkBack can't read the chat yet. phones are fine.
+
+### Added
+
+- near.ai models on AMD hardware. DeepSeek V4.1 Flash 1214, Kimi K3.1 Pro and their abliterated variants run in AMD SEV-SNP enclaves, which earlier versions could not check, so sending was blocked. teemoon now checks each of these enclaves: its hardware report against AMD's certificate chain and revocation list, a minimum firmware level, the key your chat is sealed to, the request's nonce, and the launch record for the code it runs. When every check passes, the chat reads verified. Intel TDX models are checked as before.
+- One limit, stated in the trust screen's expert view on a "key service" row: "near.ai's amd hardware report doesn't name the key service, so teemoon can't confirm which one gave this enclave its key." If near.ai's enclaves for one model name different key services, or only some name one, sending is blocked.
+- If AMD's key server can't be reached and no valid certificate for the chip is kept on the phone, sending is blocked and the trust screen says so; there is no "send anyway". Certificates are kept on the phone after a report verifies with them, and AMD's revocation list until its own end date, so an outage does not block a chip already checked.
+- Privacy: to check a model running on AMD hardware, teemoon asks AMD's key server (kdsintf.amd.com) for that chip's certificate. the request names the chip, not you or your chat. A model on Intel hardware causes no request to AMD.
+- Anthropic's Messages API as a place. Add a custom server at api.anthropic.com, or any address ending /messages (near.ai's Claude, OpenRouter), and teemoon talks to it in Anthropic's own format: your key goes as x-api-key, the model list is the provider's live list, and web search works as it does on every place. It is plain TLS: the place is never labelled end-to-end encrypted, attested or verified, near.ai's /v1/messages included (near.ai serves it outside its enclaves). A key the provider rejects is not saved.
+- A custom server needs only an address and a key: teemoon finds out whether it speaks chat completions or Messages, and in which header it takes the key. "advanced" shows what was found and lets you choose. Paste an Anthropic key and its address is filled in. Like every Messages place it is encrypted in transit only, never end-to-end. On a near.ai setup that uses /v1/messages, teemoon never offers end-to-end encrypted models or near.ai's "end-to-end encrypted" badges, checks a key the way that address reads it (x-api-key), and never follows a redirect to another server with the key. If you once sent to a model end-to-end encrypted, teemoon asks before it sends to that model without end-to-end encryption on any near.ai setup, including one that uses /v1/messages, and deleting one near.ai setup no longer forgets what another one sealed.
+- Alpha: a layout for foldables. On an unfolded phone with a wide enough screen, the chats list sits beside the open chat. It works, but expect rough edges.
+
+### Changed
+
+- 1.3.0 needs Android 14. Phones on Android 10 to 13 stay on 1.2.1.
+- When near.ai is busy, teemoon waits and tries your message again: up to four times, waiting no more than 20 seconds in all, checking everything again and encrypting it afresh each time. If near.ai is still busy, one card says so, with one retry button and the technical detail folded away. Other providers get the same card, without the automatic tries.
+- Adding or editing a place, a key or a server opens inside the sheet that is already up, as a page with a back button, not as a second sheet over it.
+- When a check can't be done because AMD's or Intel's service is busy or out of reach, teemoon says that, not that verification failed. Sending stays blocked, and the check runs again by itself when the service's wait is over or the network is back.
+- A reply you stopped before its first word has a retry.
+- "Nothing was sent" is said only when nothing left the phone.
+- A reply you sent with "send anyway" while a check hadn't finished says so under it. "Failed its check" is said only when a check really failed; if one fails later, the line changes to that. The line is kept when the app is closed while the reply is still being written.
+- When a check ends without an answer while your message waits for it, teemoon asks at once with the message held, instead of ending in an error card.
+- The published proof of an image that verified is kept on the phone and verified again at each launch, so GitHub is asked far less.
+- Privacy: to check who built near.ai's images, teemoon asks sigstore's server (tuf-repo-cdn.sigstore.dev) for the keys it uses now. it can see your IP address, the time and which version of the keys your phone has, not you, your chat or the image. It is asked about once a week, only when a near.ai image's signature is about to be checked, and no message waits for it. When it can't be reached for a week, the expert view says so on the image's row.
+- Re-verify you can see. On a near.ai chat's trust screen, "re-run verification" now shows "checking again…" while its check runs, and the button is off until it ends. When a check still fails, the line reads "tried again <time> · same result", or names the new reason when a different check failed.
+- One reason, said once. When a check fails, the trust screen's header and the step under "your message" name the same check in the same plain sentence; before, the two could name different causes. Eight failures have their own sentence (for example "this model's enclave failed its hardware quote."); the rest show the send alert's own line. The expert view adds a card, "the check that failed", with the verifier's own words.
+- A re-verify waits for its own fresh check before it shows a verdict, however long that takes, and each check uses a new connection and reloads near.ai's list of endpoints. The open lock on a chat's title stays open while a re-verify runs.
+- The chats list sorts by last activity: a chat moves to the top when a reply in it completes or is cut off. A reply you stopped, one that failed or one that couldn't be decrypted doesn't move it, and neither does sending a question, opening, reading or renaming a chat. On the first launch after the update, each existing chat takes its newest message's time, once; no message is changed.
+- near.ai's gateway gets your API key only once its attestation has verified. Its own report, and the list of enclaves, are asked for without the key; if near.ai wants the key for the list, it goes on a connection pinned to the gateway that verified.
+- Five requests carry the near.ai API key to near.ai over ordinary TLS, outside the gateway pin: the chat request after "send anyway" on the ask for a gateway with no attestation, and its reply-signature fetch; a chat to a near.ai model outside its enclaves; a chat on near.ai's /v1/messages; and those two chats' title requests. The last three were in 1.2.0 too, and its list of nine left them out.
+- The script you can copy from the trust screen, to check near.ai on your own computer, asks for near.ai's attestation reports without your API key; only `--full`'s chat checks use it, and not after a check has failed. It names a start script near.ai runs beside its containers and says that it doesn't check it, says when it can't read a Compose file safely, and its last line claims only the checks that ran. It finds the build attestation of near.ai's launcher through the published index that lists it, as the app does.
+- The small status chip in a chat grows to fit its words: a label that wraps to two or three lines keeps its corners instead of cutting the corner words (seen at 320 dp with the largest text). A one-line chip is unchanged.
+
+### Fixed
+
+- Which services handle a near.ai chat is read from near.ai's attested nginx configuration by nginx's own rules. Before, text made to look like configuration, or a second rule teemoon passed over, could make the trust screen judge the chat by the wrong service and leave out a review that applies. No recorded near.ai configuration does this. When teemoon isn't sure of the configuration, it says that it couldn't trace the path.
+
+### Faster
+
+- Deleting a chat: the row leaves the list at the tap and the delete finishes in the background. Measured in the JVM test on the shipped store with the store's delete held for 1 s: tap to row gone was 1,055 ms before and 2.7 ms after. If a delete fails, the row comes back and the list says "couldn't delete this chat".
+- "Delete all chats", "new chat" and opening a search result no longer wait on the database. Measured in the JVM test on the shipped store with the store held for 1 s: each call took 1,005–1,027 ms before and 1.2–4.4 ms after. If "delete all" fails, the chats still on the device come back and an alert says how many are left.
+
+[`v1.3.0-3922`](https://github.com/teemoonai/teemoon-android/tree/v1.3.0-3922) · [GitHub release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.3.0-3922) · [audit](https://github.com/teemoonai/audits/tree/main/client/teemoon-android) · reproducible: the verdict is on the [GitHub release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.3.0-3922).
+
 ## 1.2.1 (3921) — 2026-12-17
 
 ### Added

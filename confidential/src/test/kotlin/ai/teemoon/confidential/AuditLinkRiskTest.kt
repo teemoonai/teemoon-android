@@ -1,5 +1,5 @@
-// pm's audit-index sweep, 2026-11-06 (#4): each risk as a test that fails while the risk is real. The fixes change
-// what the ladder shows, so they wait for pm's review page; until then the failing cases are @Ignore'd with the reason.
+// the review's audit-index sweep, 2026-11-06: each risk as a test that fails while the risk is real. The fixes change
+// what the ladder shows, so they wait for the review's review page; until then the failing cases are @Ignore'd with the reason.
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

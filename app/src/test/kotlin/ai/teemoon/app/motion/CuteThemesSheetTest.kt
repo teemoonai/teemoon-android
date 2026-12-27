@@ -1,7 +1,7 @@
-// The cute themes' contact sheet (1.2.0, round 2; the maintainer 2026-12-01 in pm, "Add to 1.2.0"): every theme in Themes.all, dark
+// The cute themes' contact sheet (1.2.0, round 2; the maintainer 2026-12-01 in review, "Add to 1.2.0"): every theme in Themes.all, dark
 // and light, the chat under a Pixel's bars (a user turn, a reply with a link and the jump character on the composer) and the
 // character alone at 160 dp on the theme's ground. Evidence only: it runs with TEEMOON_CUTE_OUT set (the folder the images go
-// to; private notes lays them out). Robolectric with native graphics, the motion package's JVM.
+// to; the planning notes lays them out). Robolectric with native graphics, the motion package's JVM.
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.AppSettings

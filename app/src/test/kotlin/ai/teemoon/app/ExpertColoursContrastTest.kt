@@ -1,4 +1,4 @@
-// The expert screen's token pairs (q14, the maintainer's pick "B", pm 2026-11-29): every text the audit block and the exposure caption
+// The expert screen's token pairs (q14, the maintainer's pick "B", 2026-11-29): every text the audit block and the exposure caption
 // draw at 4.5:1 and every glyph at 3:1, on the evidence card, light and dark (the sheet's elevated palette).
 package ai.teemoon.app
 

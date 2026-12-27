@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatFadeBandTests.swift (iOS v1.2.1; composer edge v2, the maintainer's pick B 2026-12-03; tests 2868c112) — the 15 tests of
+// ports: teemoonTests/ChatFadeBandTests.swift (iOS v1.3.0; composer edge v2, the maintainer's pick B 2026-12-03; tests 2868c112) — the 15 tests of
 //        81107be that stand, plus the iOS edge-v2 set (the retired "band must land on the chrome" is a comment there and here:
 //        the requirement was aimed at the wrong object; the inset's own background covers the chrome)
 package ai.teemoon.app
@@ -128,9 +128,9 @@ class ChatFadeBandTest {
     }
 
     /**
-     * The maintainer 2026-12-04 (via pm, "show chat text between the composer bottom margin and the screen bottom"): the band starts at the
+     * The maintainer 2026-12-04 (via review, "show chat text between the composer bottom margin and the screen bottom"): the band starts at the
      * panel's top, with no blur and no ground until the panel covers it; from the panel's bottom down the text is blurred, never
-     * dimmed or filled. The blur starts at the panel's middle, its ramp hidden under the panel. Since 2026-12-05 (the maintainer via pm, "Match"
+     * dimmed or filled. The blur starts at the panel's middle, its ramp hidden under the panel. Since 2026-12-05 (the maintainer, "Match"
      * Claude iOS's faint strip) the margin's blur is 6-8 dp and the ground washes it, rising with the blur weight (no tint but the ground).
      */
     @Test fun nothingAboveThePanel_blurOnlyBelowIt() {
@@ -150,9 +150,9 @@ class ChatFadeBandTest {
     }
 
     /**
-     * Android's own SOLID mode (API 29-30; pm 2026-12-04): sharp to the panel's top, the ground whole across the panel's rows,
-     * and in the margin under the panel it eases to the strip's faint read (the maintainer via pm 2026-12-05, "Match": at most 0.12 of the text's
-     * contrast, as the blurred strip), so the text shows faint, not hidden. Was half (pm 2026-12-04).
+     * Android's own SOLID mode (layoutlib; 2026-12-04): sharp to the panel's top, the ground whole across the panel's rows,
+     * and in the margin under the panel it eases to the strip's faint read (the maintainer 2026-12-05, "Match": at most 0.12 of the text's
+     * contrast, as the blurred strip), so the text shows faint, not hidden. Was half (2026-12-04).
      */
     @Test fun solidMarginShowsTheTextFaint() {
         val h = 100.0; val margin = 8.0
@@ -180,7 +180,7 @@ class ChatFadeBandTest {
     /** The panel is a tinted surface over its glass (the maintainer 2026-11-14: "85 is fine"), between Claude iOS's opaque composer and Grok's clear glass. */
     @Test fun thePanelFillIs85Percent() { assertEquals(0.85, ChatGlassFade.PANEL_FILL) }
 
-    /** The composer panel's corner radius (iOS design notes (not published), composer panel spacing table). */
+    /** The composer panel's corner radius (docs/COMPOSER_PANEL.md spacing table). */
     @Test fun thePanelCornerRadiusIs30() { assertEquals(30.0, ChatGlassFade.PANEL_CORNER_RADIUS) }
 
     /** The fade reserves the home indicator only where it lies inside the view: with the keyboard up the view ends at the keyboard. */

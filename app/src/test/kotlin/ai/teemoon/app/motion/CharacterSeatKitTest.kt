@@ -1,11 +1,11 @@
-// Kit 0.2.4's character seat (conformance/vendor/design/tokens.json, iOS release/1.1.2 92fc956a; the maintainer 2026-12-03 via pm:
+// Kit 0.2.4's character seat (conformance/vendor/design/tokens.json, iOS release/1.1.2 92fc956a; the maintainer 2026-12-03 via review:
 // animals hide 22% of their DRAWING, not of their box; teemoon's B3 moon rises 45% behind the composer at 76/118 with a
 // dark-only glow), held per character against what Android draws:
 // - character.ink, where the drawing's ink starts and ends down its square box: the kit's ink is the drawing's DARK OUTLINE
 //   (OutlineInk below, iOS's measure: rows with a pixel of luminance under 150 composited over white; alpha > 0 only when
 //   nothing is dark, the moon's pale disc), against the character's drawable as Android rasterises it (Fit in a square,
 //   centred). The drawing alone, its part not (iOS measures `c.asset`: the coconut's splash, the bao's steam, the straw and
-//   the ears are not the kit's ink). Not ArtBounds' opaque rows: those take in the sticker's 16% shadow halo (pm 2026-12-05);
+//   the ears are not the kit's ink). Not ArtBounds' opaque rows: those take in the sticker's 16% shadow halo (2026-12-05);
 // - rules.characterSeat: a peeker's box sinks (1 − ink[1] + hides × (ink[1] − ink[0])) × size below the panel's top edge
 //   (hides null: 1 − engine.mascot.peekFraction), a stander's none; against Android's 1 − JumpCharacterGeometry.fraction;
 //   and the share of Android's own drawing below the edge against the kit's hides;
@@ -116,13 +116,13 @@ class CharacterSeatKitTest {
 
     /**
      * Rows where Android differs from kit 0.2.4 on purpose, each with its numbers. The tests skip exactly these rows and
-     * fail once one agrees. pm 2026-12-03, option (a): Android keeps its own drawings where they sit in their boxes (not
+     * fail once one agrees. 2026-12-03, option (a): Android keeps its own drawings where they sit in their boxes (not
      * re-placed to iOS's ink) and seats each by the kit's rule applied to ITS ink, so every animal hides the kit's 22% of
      * what Android draws (mochi, nap cat and shiba moved under 1 dp to get there).
      */
     private val ACCEPTED = "Android's own drawing, seated by the kit's rule on its ink (pm 2026-12-03, (a)); kit 0.2.4 measured iOS's"
     private val pending = mapOf(
-        // where the drawing sits in its box, measured the kit's way (OutlineInk, pm 2026-12-05): mochi, nap cat, slow sloth and
+        // where the drawing sits in its box, measured the kit's way (OutlineInk, 2026-12-05): mochi, nap cat, slow sloth and
         // shiba agree with the kit now (their opaque rows took in the shadow halo, the ears or both); pond's and axolotl's
         // vectors are not iOS's assets (some lifted by a translateY), and their outlines sit higher in the box; the moon matches
         "pond.character.ink" to "kit 0.27..0.95, android 0.232..0.916 ($ACCEPTED)",
@@ -154,7 +154,7 @@ class CharacterSeatKitTest {
      * rasterised ink, and the kit's hides), against the sink Android draws (1 − JumpCharacterGeometry.fraction: a peeker's
      * ThemeCharacter.peek, a stander's none); and the share of Android's own drawing below the edge against the kit's
      * hides. A stander sinks 0. The rule takes Android's ink, not the kit's: the kit's ink is iOS's drawing, and Android's
-     * sit elsewhere in their boxes (the ink rows above; pm 2026-12-03, (a)).
+     * sit elsewhere in their boxes (the ink rows above; 2026-12-03, (a)).
      */
     @Test fun everyCharacterSinksByTheKitsSeatRule() {
         val diffs = mutableListOf<String>(); val table = mutableListOf<String>()

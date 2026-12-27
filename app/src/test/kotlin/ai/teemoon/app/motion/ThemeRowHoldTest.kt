@@ -1,6 +1,6 @@
 // The row's hold is 0.2 s (port of iOS, variant/row-hold-0.2 → feat/character-haptic): the maintainer 2026-12-07 felt the
 // 0.26 s long press as long. A tap stays a tap (released at 0.18 s), and a scroll that starts on the character (12 dp in its
-// first 0.1 s, past the touch slop) never opens the row. pm holds the value until the maintainer has felt it on iOS: this branch is
+// first 0.1 s, past the touch slop) never opens the row. review holds the value until the maintainer has felt it on iOS: this branch is
 // not merged. Robolectric, the motion JVM.
 package ai.teemoon.app.motion
 
@@ -43,16 +43,19 @@ class ThemeRowHoldTest {
     }
 
     /**
-     * Released at 176 ms (11 frames): a tap, never the long press. Since #13 a tap at the end opens the row too, but as the
-     * tap's sticky row: it is still up after the lift (a long press lifted on its start closes).
+     * Released at 176 ms (11 frames): a tap, never the long press. A tap jumps to the latest and opens no row (the
+     * maintainer's call, 2026-12-20, which undid 's tap-opens-the-row at the end).
      */
-    @Test fun aTapReleasedAt176msStaysATap() {
+    @Test fun aTapReleasedAt176msJumpsAndOpensNoRow() {
         c.open(Themes.TEEMOON)
+        ai.teemoon.app.JumpTimeline.events.clear()
         c.target().performTouchInput { down(center) }
         c.step(176)
         c.target().performTouchInput { up() }
         c.step(2_000)
-        assertEquals("the tap's row is up after the lift (a long press's would have closed)", ai.teemoon.app.ThemeRowSession.Phase.OPEN, c.switcher.row?.phase)
+        assertEquals("the tap opened the row", null, c.switcher.row)
+        assertEquals(0, c.count("themeRow"))
+        assertEquals("the tap took the jump", true, ai.teemoon.app.JumpTimeline.events.any { it.second == "tap" })
         assertEquals(Themes.TEEMOON.id, c.settings.appTheme)
     }
 

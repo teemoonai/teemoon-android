@@ -61,7 +61,14 @@ license in its published artifact.
 | secp256k1-kmp (fr.acinq.secp256k1) | Apache-2.0 |
 | multiplatform-markdown-renderer (com.mikepenz) | Apache-2.0 |
 | Bouncy Castle (org.bouncycastle:bcprov-jdk18on) | MIT (notice below) |
-| dcap-qvl-android (com.phala) | MIT (notice below) |
+| snakeyaml-engine (org.snakeyaml:snakeyaml-engine) — reads the enclaves' Compose files, for near.ai's shared SDK and for teemoon | Apache-2.0 (vendor/nearai-inference-sdk-mobile/licenses/snakeyaml-engine.LICENSE) |
+| Nimbus JOSE+JWT (com.nimbusds:nimbus-jose-jwt; Connect2id Ltd.) — checks NVIDIA's signed answer, inside near.ai's shared SDK. Its jar contains Gson (Google) and jcip-annotations (Stephen Connolly) | Apache-2.0, all three |
+| Sigstore's trusted root and signing metadata (github.com/sigstore/root-signing), Copyright 2021 The Sigstore Authors | Apache-2.0 (vendor/nearai-inference-sdk-mobile/kotlin/sigstore/licenses/sigstore-root-signing.LICENSE) |
+| @freedomofpress/sigstore-browser, Copyright 2025 Giulio B and Sacha Servan-Schreiber, based on sigstore-js, Copyright 2023 The Sigstore Authors — the reading of signed timestamps in `kotlin/sigstore` follows its structure; no code is copied | Apache-2.0 (vendor/nearai-inference-sdk-mobile/kotlin/sigstore/licenses/sigstore-browser.LICENSE) |
+| NEAR AI inference-sdk: its verifier modules (`dcap.wasm`, `snp-tdx-verifier.wasm`) and the Kotlin SDK ported from it (vendor/nearai-inference-sdk-mobile: `kotlin/verifier`, `kotlin/sdk`, `kotlin/okhttp`, `kotlin/sigstore`; their NOTICEs and `licenses/`) | MIT (notice below); the Rust crates inside `snp-tdx-verifier.wasm`: vendor/nearai-inference-sdk-mobile/licenses/snp-tdx-verifier-wasm.THIRD_PARTY_NOTICES |
+| dcap-qvl (Phala Network), inside `dcap.wasm` | MIT (notice below) |
+| Jetpack JavaScriptEngine (androidx.javascriptengine:javascriptengine) — runs near.ai's verifier modules in WebView's sandbox | Apache-2.0 |
+| Guava (com.google.guava:guava, android flavour, with failureaccess) — pulled by Jetpack JavaScriptEngine | Apache-2.0 |
 | JUnit 4 — tests only | Eclipse Public License 1.0 |
 | sqlite-jdbc (org.xerial) — JVM tests only | Apache-2.0 |
 | Paparazzi (app.cash.paparazzi) — snapshot tests only | Apache-2.0 |
@@ -86,6 +93,32 @@ PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS 
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+```
+
+### NEAR AI inference-sdk
+
+```
+MIT License
+
+Copyright (c) 2026 NEAR AI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ### dcap-qvl (Phala Network)
@@ -131,6 +164,67 @@ README.
 `conformance/vendor/*.json` are golden vectors generated in teemoon-ios from recorded
 near.ai, NVIDIA, Intel PCS, Sigstore and provider-catalogue responses. They are test data
 owned by ringzero ventures llc and distributed under this repository's license.
+
+---
+
+## Key patterns and provider addresses
+
+"autodetect keys" knows a provider by a key's name or first letters. Some of the key patterns are from **gitleaks**' public rules
+(https://github.com/gitleaks/gitleaks); most of the providers' names and addresses are from **models.dev**
+(https://github.com/sst/models.dev), and so are some of the shipped list prices (`ListPriceSnapshot.kt`). Which entry is from which is in [`conformance/vendor/keyproviders.json`](conformance/vendor/keyproviders.json).
+Neither project's code is in the app.
+
+gitleaks:
+
+```
+MIT License
+
+Copyright (c) 2019 Zachary Rice
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+models.dev:
+
+```
+MIT License
+
+Copyright (c) 2025 models.dev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ---
 

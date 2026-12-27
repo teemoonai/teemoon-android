@@ -1,4 +1,4 @@
-// Paparazzi baselines: the settings root (and its version line, backlog #64), the web-search setup with no key yet, the chats page with its import row,
+// Paparazzi baselines: the settings root (and its version line), the web-search setup with no key yet, the chats page with its import row,
 // and the import page at each step.
 package ai.teemoon.app
 
@@ -19,10 +19,11 @@ abstract class SettingsScreensLooks(private val light: Boolean, private val ligh
     @Test fun settingsRoot() {
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {}) } } }
     }
-    /** Backlog #64: the version line at the foot of settings, as a store build draws it. A fixed line, never BuildConfig's, so no commit moves it. */
-    @Test fun settingsRoot_versionLine() = versionLine(VersionLine.format("1.2.1", 47, devSha = null))
-    /** The same foot in a debug or dev build: the short sha after the code. */
-    @Test fun settingsRoot_versionLineDev() = versionLine(VersionLine.format("1.2.1", 47, devSha = "a1b2c3d"))
+    /** : the version line at the foot of settings, as a store build draws it. A fixed line, never BuildConfig's, so no commit moves it. */
+    @Test fun settingsRoot_versionLine() = versionLine(VersionLine.format("1.2.2", 3921, devSha = null))
+    /** The same foot in the dev app: "beta", when it was built (a fixed instant, zone and locale), then the sha. */
+    @Test fun settingsRoot_versionLineDev() = versionLine(VersionLine.format("1.2.2", 3921, devSha = "ba6e646",
+        builtAt = 1797581400000L, zone = java.time.ZoneId.of("UTC"), locale = java.util.Locale.US, is24Hour = true))
     private fun versionLine(line: String) = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         SettingsRootScreen(managedCount = 2, developerMode = true, onSetDeveloperMode = {}, onOpenAppearance = {}, onOpenChats = {}, onOpenSearch = {}, onOpenPlaces = {}, onOpenCredits = {}, onBack = {},
             versionLine = line) } } }
@@ -33,7 +34,7 @@ abstract class SettingsScreensLooks(private val light: Boolean, private val ligh
     /** The import page (iOS NearImportView, cdea210c) at each step, with its placeholder words. */
     private fun importPage(state: ChatImportUi) = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         NearImportScreen(state, onChooseFile = {}, onConfirm = {}, onDone = {}, onDismissFailure = {}, onBack = {}) } } }
-    // The Safari-style import page's six states (pm canvas, 2026-11-01), plus the dry run reading the file.
+    // The Safari-style import page's six states (review canvas, 2026-11-01), plus the dry run reading the file.
     private val file = ImportFile("private-chat-export-2026-10-15.json", 24_300, null)
     private val summary = ai.teemoon.chat.imports.ImportSummary(6, 25, 1, 4, imagesImported = 1)
     @Test fun nearImport_start() = importPage(ChatImportUi.Idle)
@@ -44,7 +45,7 @@ abstract class SettingsScreensLooks(private val light: Boolean, private val ligh
     @Test fun nearImport_importing() = importPage(ChatImportUi.Importing(read = 4, total = 6))
     @Test fun nearImport_done() = importPage(ChatImportUi.Finished(summary))
     @Test fun nearImport_notAnExport() = importPage(ChatImportUi.Failed(ChatImportUi.Failed.Reason.WRONG_FILE))
-    // the offer to delete the export over the done step, and its failure (pm 2026-11-01, iOS)
+    // the offer to delete the export over the done step, and its failure (2026-11-01, iOS)
     // the offer to delete the export, asked once the page has closed to the chats settings (v9, D4), and its failure
     @Test fun nearImport_deleteOffer() = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {})
@@ -52,7 +53,7 @@ abstract class SettingsScreensLooks(private val light: Boolean, private val ligh
     @Test fun nearImport_deleteFailed() = paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
         ChatsSettingsScreen(AppSettings(InMemoryPrefs()), onDeleteAllChats = {}, onBack = {})
         ExportDeleteAlert(ExportDelete.Failed, onDelete = {}, onNotNow = {}, onDismissFailure = {}) } } }
-    /** UI audit #10: the system prompt's own screen, edited (so "reset to default" is live). */
+    /** UI audit : the system prompt's own screen, edited (so "reset to default" is live). */
     @Test fun systemPrompt_edited() {
         val settings = AppSettings(InMemoryPrefs()).apply { systemPrompt = "You are terse. Today's date is {{date}}." }
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { SystemPromptScreen(settings, onBack = {}) } } }

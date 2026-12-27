@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MessageImages.swift (iOS v1.2.1; ZoomableImage: the double tap and the zoom bounds)
+// ports: teemoon/Views/Chat/MessageImages.swift (iOS v1.3.0; ZoomableImage: the double tap and the zoom bounds)
 // android-only: the viewer's "save" (review item android-viewer-save-zoom, the maintainer 2026-11-07)
 package ai.teemoon.app.imaging
 
@@ -11,8 +11,8 @@ object ViewerZoom {
 }
 
 /**
- * Where the viewer's "save" puts an image: Pictures/teemoon through MediaStore, which needs no storage permission at
- * minSdk 29. An imported image's id ("near:c:u#0") is not a file name, so only letters, digits, _ and - are kept.
+ * Where the viewer's "save" puts an image: Pictures/teemoon through MediaStore, which needs no storage permission
+ * (API 29+). An imported image's id ("near:c:u#0") is not a file name, so only letters, digits, _ and - are kept.
  * The bytes are the stored image — a JPEG or PNG our isolated decoder wrote — under its own type.
  */
 data class ImageSave(val displayName: String, val mimeType: String, val relativePath: String) {

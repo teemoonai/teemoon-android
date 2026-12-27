@@ -1,12 +1,17 @@
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.2.1 audit FIX 2: pathTrace(host:); android-only `walking`, audit F2: a failed body fetch is untraceable, not pending;
+// backlog #108 round 3 (kit sendgate 0.9.10; the iOS repo, an earlier commit, as handoff/108/108-android.md describes it, the Swift not read here): hardBreakReason(countUnconfirmedRunning),
+//        listedHardBreakReason(countUnconfirmedRunning): the line of the evidence BESIDE an unbound log's mismatch, which the unconfirmed line never stands in for.
+// backlog #108 (1.2.2, kit sendgate 0.9.9): follows teemoon/Confidential/TrustScope.swift at the iOS repo, an earlier commit (fix/122-unbound-running) AS handoff/108-android.md DESCRIBES IT; the Swift
+//        was not read here. running(actions:bound:…) calls pairs.check whatever `bound` is, so an unbound log's running files are fetched and hash-checked with the bound log's pairs, cap
+//        and budget; a mismatch is a hard break whose line is the unconfirmed one; only the chat-path bodies and the walk need the bind. No port sha is claimed: ports.json carries this as a note until the Swift at 901bed6 is read and the pair is bumped.
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.0; 1.2.1 audit FIX 2: pathTrace(host:); android-only `walking`, audit F2: a failed body fetch is untraceable, not pending;
 //        round 3, audit of record M1: running(actions:bound:model:host:pairs:) still names what an unbound log runs: unboundRunning, the audit rollup's alone)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.2.1; fix/121-chatpath-pending: the scope is published before chatPath, so a path not traced yet is nil; runningSection says null while no running body has landed, android-only)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS v1.2.1; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.1.1 audit integ read item 2: run(): info.tcb_info as an object or a string holding the JSON)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; 1.1.1 audit A10 (listedHardBreakReason): a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
-// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.2.1; 1.1.1 audit cut review item 3: FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.2.1; activeRunning: the sheet's running list is active infrastructure only;
+// ports: teemoon/Confidential/Verifiers.swift (iOS, not in its public tree; fix/121-chatpath-pending: the scope is published before chatPath, so a path not traced yet is nil; runningSection says null while no running body has landed, android-only)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS v1.3.0; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.0; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.0; 1.1.1 audit integ read item 2: run(): info.tcb_info as an object or a string holding the JSON)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.0; 1.1.1 audit A10 (listedHardBreakReason): a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.3.0; 1.1.1 audit cut review item 3: FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
+// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.0; activeRunning: the sheet's running list is active infrastructure only;
 //        runningSection)
 package ai.teemoon.confidential
 
@@ -31,6 +36,14 @@ sealed interface DeployLogBinding {
      * ActionLogBinding.unchecked). Not bound, so nothing from the log is shown as pinned.
      */
     data object Unchecked : DeployLogBinding
+    /**
+     * The compose manager's quote couldn't be checked on this phone ([kind]: near.ai's verifier failing here, or Intel's revocation
+     * list outside its window), and every local check (actions hash, nonce, same TD) passed. Unlike [Unchecked] (Intel not answering,
+     * which asks) it is a hard block with no send-anyway, as the same failure on any other quote is; and unlike [Mismatch] it says
+     * nothing against the log (security review of #137, 2026-12-19: it read "the action log doesn't match", and on iOS it fell to a
+     * soft send-anyway). Not bound, so nothing from the log is shown as pinned.
+     */
+    data class CouldntCheck(val kind: DcapVerification.CouldntCheck) : DeployLogBinding
 
     enum class Reason { NO_LOG, CHECKING, NO_NODE_QUOTE }
     /** quote: unparseable or failed DCAP; tcbDiffers: its TCB verdict is not the node quote's (one platform, one verdict). */
@@ -43,7 +56,11 @@ sealed interface BootLogReplay {
     data object Absent : BootLogReplay
     data class Mismatch(val what: What) : BootLogReplay
 
-    enum class What { RTMR3, EVENT_DIGEST, COMPOSE_HASH, OS_IMAGE_HASH }
+    enum class What {
+        RTMR3, EVENT_DIGEST, COMPOSE_HASH, OS_IMAGE_HASH,
+        /** near.ai's SDK verified the report, and the app's own list says something else, or can't be read. */
+        OTHER_READING,
+    }
 }
 
 /** (2) The compose-manager seat: what the measured launch config declares, and what the action log says started. */
@@ -78,7 +95,11 @@ data class NearTrustScope(
     val composeManager: ComposeManagerSeat?,
     val runningServices: List<RunningService>,
     val launcherIndex: LauncherIndex,
-    /** (c) The running table's distinct (commit, file) pairs and what fetching each found; empty until (a) binds. */
+    /**
+     * (c) The distinct (commit, file) pairs of what the log names as up ([comparedRunning]) and what fetching each found. Whatever (a) said
+     * (backlog #108, kit sendgate 0.9.9 unboundRunningRule; iOS TrustScope.running (iOS v1.3.0)): a log no hardware confirms is compared too,
+     * with the same pairs, cap and budget. Until 1.2.2 this was empty until (a) bound the log.
+     */
     val composeFiles: List<ComposeFilePair> = emptyList(),
     /**
      * (c) What the walk reads service names from, fetched before the pairs (the cap is the pairs'): the newest whole file
@@ -91,16 +112,33 @@ data class NearTrustScope(
     val runningImages: List<ImageRef>? = null,
     /**
      * What a log that is NOT bound names as up: the same walk as [runningServices], read off the report as served, for the audit rollup alone
-     * ([runningSources]). Empty on a bound log, whose rows are [runningServices]. iOS `TrustScope.running(actions:bound:…)` (iOS v1.2.1) walks
+     * ([runningSources]). Empty on a bound log, whose rows are [runningServices]. iOS `TrustScope.running(actions:bound:…)` (iOS v1.3.0) walks
      * the log whatever (a) said (only the bodies and the path need the bind), so on a path this record can't be traced from
      * (`ModelNodeAudit.onPath`'s `.untraceable`) every running revision's page still reaches the rollup. Android kept every row behind the
      * bind, so an unbound log named nothing as running: a LEAKS or COMPROMISABLE page on a running revision that no own card names never
      * reached the rollup, and the lock and hero stayed green where iOS and 1.2.0 showed orange (audit of record M1, 2026-12-16; formal
-     * UntraceableCountsRunningPages). Nothing is proven by these rows and nothing else may read them: not the sheet's running list
-     * ([activeRunning]), not the hash checks ([composeFiles]), not [severity] or anything the send gate reads, and no fetch is made for them
-     * (the session's compose pass runs for bound scopes only), so a whole file reads as one row with service "": the revision still counts.
+     * UntraceableCountsRunningPages). Nothing is proven by these rows: the sheet's running list ([activeRunning]) never reads them, no chat
+     * path is walked from them and no body is read for one.
+     *
+     * Since 1.2.2 (backlog #108, pm 2026-12-16: one rule on both platforms) their files ARE fetched and hash-checked ([composeFiles]), as iOS
+     * does: 1.2.1 fetched nothing for a log that wasn't bound, so it could not find a running file that doesn't hash to what the log says ran,
+     * and the send went out. A forged unbound log can at worst cause a refusal (availability), never a send to an enclave nobody confirmed. A
+     * whole file whose bytes don't hash to the log's pin still reads as one row with service "": the revision still counts for the rollup.
      */
     val unboundRunning: List<RunningService> = emptyList(),
+    /**
+     * This enclave served no action log, or one that can't be read (no compose-manager attestation, or no `actions` array in it): nothing
+     * says which files it runs. Kit sendgate 0.9.13 unboundCasesRule, `beside: logAbsent` (round 5, H1): that is not every log seen, exactly
+     * like a list that failed, so a file no longer being named ends no known mismatch ([KnownMismatches.stillKnown]). Read by nothing else.
+     */
+    val logAbsent: Boolean = false,
+    /**
+     * Services the newest running revision of a file names that no retained log entry attributes ([DeployLog.unattributedServices]; android
+     * leads, the audit round of 2026-12-22; iOS port pending (1.2.2)). The log was pruned past the entries that created them, so nothing
+     * ties what runs there to a revision. The audit rollup's alone, and only ever as a gap ("not everything here has been reviewed
+     * yet"): no gate, severity, reason line or sheet row reads it. From a log that isn't bound too, as [unboundRunning] is.
+     */
+    val unattributedServices: List<String> = emptyList(),
 ) {
     /**
      * The sheet's "running now" list: active infrastructure only (the maintainer 2026-11-08, iOS) — the rows the log
@@ -118,11 +156,20 @@ data class NearTrustScope(
      */
     val rollupRunning: List<RunningService> get() = runningServices.ifEmpty { unboundRunning }
 
+    /**
+     * (c) The rows whose files are fetched and hash-checked: a bound log's, else what a log no hardware confirms names (backlog #108). The
+     * same rows as the rollup's; the session's compose pass asks for their pairs ([ComposeFiles.toFetch]) and [composeFiles] carries the checks.
+     */
+    val comparedRunning: List<RunningService> get() = rollupRunning
+
+    /** (c) A fetched file at the log's pinned commit doesn't hash to its pin. Evidence whatever (a) said; what it is called depends on (a). */
+    val runningMismatch: Boolean get() = composeFiles.any { it.check is ComposeFileCheck.Mismatch }
+
     /** Their revisions (iOS `scope.running.map(\.service.source)`): what `ModelNodeAuditPath.onPath` adds pages for on an ambiguous or untraceable path. */
     val runningSources: List<DeployLog.Source> get() = rollupRunning.mapNotNull(ChatPath::sourceOf)
 
     /**
-     * (c) walks only a bound log from a host: anything else can never be traced, so never read it as pending (iOS TrustScope.pathTrace (iOS v1.2.1),
+     * (c) walks only a bound log from a host: anything else can never be traced, so never read it as pending (iOS TrustScope.pathTrace (iOS v1.3.0),
      * 1.2.1 audit FIX 2). Every permanent-null cause is untraceable: an unbound or unchecked log, no actions in the report, no GPU-node host,
      * a listed enclave with no report.
      *
@@ -147,39 +194,89 @@ data class NearTrustScope(
     enum class Severity { NONE, SOFT, HARD }
 
     /** The session's degrade line when this scope is a hard break: (a) first, as iOS orders them. */
-    val hardBreakReason: String? get() = when {
-        deployLogBinding is DeployLogBinding.Mismatch -> ACTION_LOG_BROKEN
-        bootLogReplay is BootLogReplay.Mismatch -> BOOT_LOG_BROKEN
+    val hardBreakReason: String? get() = hardBreakReason(countUnconfirmedRunning = true)
+
+    /**
+     * [hardBreakReason] with an unbound log's running mismatch counted or left out, as [severity] counts it (backlog #108 round 3, kit
+     * sendgate 0.9.10: failed outranks unconfirmed and its reason names the other evidence; an unconfirmed block carries only its own line,
+     * which the session says itself, [ConfidentialSession.blockFraming]). Left out, this is the line of whatever ELSE breaks the scope.
+     */
+    fun hardBreakReason(countUnconfirmedRunning: Boolean): String? = hardBreak(countUnconfirmedRunning)?.line
+
+    /** [hardBreakReason] with its failed check's kind, typed where the line is chosen (security review of #137, 2026-12-19). */
+    fun hardBreak(countUnconfirmedRunning: Boolean): CheckFailure? = when {
+        deployLogBinding is DeployLogBinding.Mismatch -> CheckFailure(FailedCheck.CODE_MISMATCH, ACTION_LOG_BROKEN)
+        bootLogReplay is BootLogReplay.Mismatch -> CheckFailure(FailedCheck.CODE_MISMATCH, BOOT_LOG_BROKEN)
         // no boot log blocks the read enclave too (1.1.2, the SDK's rule). A missing record is not a mismatch: its own line, never
         // BOOT_LOG_BROKEN (iOS bootRecordMissingBanner; until then it borrowed the mismatch line)
-        bootLogReplay is BootLogReplay.Absent -> TrustScopeText.BOOT_RECORD_MISSING_BANNER
-        composeFiles.any { it.check is ComposeFileCheck.Mismatch } -> RECIPE_UNVERIFIED
+        bootLogReplay is BootLogReplay.Absent -> CheckFailure(FailedCheck.CHECK_UNFINISHED, TrustScopeText.BOOT_RECORD_MISSING_BANNER)
+        // the signed-log line only against a log (a) bound; under a log no hardware confirms the evidence is unconfirmed, and says so (backlog #108)
+        runningMismatch && deployLogBinding == DeployLogBinding.Bound -> CheckFailure(FailedCheck.CODE_MISMATCH, RECIPE_UNVERIFIED)
+        runningMismatch && countUnconfirmedRunning -> CheckFailure(FailedCheck.CHECK_UNFINISHED, TrustScopeText.UnboundRunning.REASON)
+        // the manager quote couldn't be checked: after the evidence above, which keeps its own line
+        deployLogBinding is DeployLogBinding.CouldntCheck -> couldntCheckFailure(deployLogBinding.kind)
         else -> null
     }
 
     /** The same break read as a LISTED enclave's: never the read enclave's action-log, boot-log or recipe line (1.1.1 audit A10). */
-    val listedHardBreakReason: String? get() = when {
-        deployLogBinding is DeployLogBinding.Mismatch -> ListedEnclaveReason.ENCLAVE_FAILED
-        bootLogReplay is BootLogReplay.Mismatch -> ListedEnclaveReason.BOOT_LOG
+    val listedHardBreakReason: String? get() = listedHardBreakReason(countUnconfirmedRunning = true)
+
+    /** [listedHardBreakReason] with an unbound log's running mismatch counted or left out: another listed enclave's is unconfirmed too (round 3, Android audit L4). */
+    fun listedHardBreakReason(countUnconfirmedRunning: Boolean): String? = listedHardBreak(countUnconfirmedRunning)?.line
+
+    /** [listedHardBreakReason] with its kind: another enclave's break is the list's; a check that couldn't be done is unfinished. */
+    fun listedHardBreak(countUnconfirmedRunning: Boolean): CheckFailure? = when {
+        deployLogBinding is DeployLogBinding.Mismatch -> CheckFailure(FailedCheck.LISTED_ENCLAVE, ListedEnclaveReason.ENCLAVE_FAILED)
+        bootLogReplay is BootLogReplay.Mismatch -> CheckFailure(FailedCheck.LISTED_ENCLAVE, ListedEnclaveReason.BOOT_LOG)
         // no boot log blocks a listed enclave too (the SDK's rule, 1.1.2); the read enclave's own line is not this one
-        bootLogReplay is BootLogReplay.Absent -> ListedEnclaveReason.ENCLAVE_FAILED
-        composeFiles.any { it.check is ComposeFileCheck.Mismatch } -> ListedEnclaveReason.ENCLAVE_FAILED
+        bootLogReplay is BootLogReplay.Absent -> CheckFailure(FailedCheck.LISTED_ENCLAVE, ListedEnclaveReason.ENCLAVE_FAILED)
+        runningMismatch && (countUnconfirmedRunning || deployLogBinding == DeployLogBinding.Bound) -> CheckFailure(FailedCheck.LISTED_ENCLAVE, ListedEnclaveReason.ENCLAVE_FAILED)
+        // never "an enclave failed": the couldn't-check line, as for the read enclave's (security review of #137, 2026-12-19)
+        deployLogBinding is DeployLogBinding.CouldntCheck -> couldntCheckFailure(deployLogBinding.kind)
         else -> null
     }
+
+    /** Evidence against the scope (a log or boot record that doesn't match, or none): HARD for a reason other than a check that couldn't be done. */
+    val hardEvidence: Boolean
+        get() = deployLogBinding is DeployLogBinding.Mismatch || bootLogReplay is BootLogReplay.Mismatch || bootLogReplay is BootLogReplay.Absent ||
+            (runningMismatch && deployLogBinding == DeployLogBinding.Bound)
 
     /**
      * (a) or (b) mismatch, or no boot log (1.1.2), is a hard break (red, blocks); not bound is soft (orange, doesn't block). (d)'s
      * notFound is the existing non-blocking provenance failure and is reported there, not here.
      */
-    val severity: Severity get() = when {
+    val severity: Severity get() = severity(countUnconfirmedRunning = true)
+
+    /**
+     * [severity], with an unbound log's running mismatch counted or left out (backlog #108, kit sendgate 0.9.9; formal
+     * UnboundRunMismatchBlocksUnconfirmed). Counted, it is HARD: the gate blocks, as for a bound log. Left out, this says whether anything ELSE
+     * breaks the scope, which is how the session knows the block's only evidence is the unconfirmed one
+     * ([ConfidentialSession.blockFraming], iOS blockFraming). A bound log's mismatch is always counted.
+     * [countCouldntCheck] false leaves out a manager quote that couldn't be checked: what is left is evidence. For the block's words alone.
+     */
+    fun severity(countUnconfirmedRunning: Boolean, countCouldntCheck: Boolean = true): Severity = when {
         deployLogBinding is DeployLogBinding.Mismatch || bootLogReplay is BootLogReplay.Mismatch || bootLogReplay is BootLogReplay.Absent -> Severity.HARD
-        composeFiles.any { it.check is ComposeFileCheck.Mismatch } -> Severity.HARD
+        runningMismatch && (countUnconfirmedRunning || deployLogBinding == DeployLogBinding.Bound) -> Severity.HARD
+        // a manager quote that couldn't be checked blocks, with no send-anyway (security review of #137, 2026-12-19)
+        deployLogBinding is DeployLogBinding.CouldntCheck -> if (countCouldntCheck) Severity.HARD else Severity.SOFT
         deployLogBinding is DeployLogBinding.NotBound || deployLogBinding == DeployLogBinding.Unchecked -> Severity.SOFT
         composeFiles.any { it.check == ComposeFileCheck.Unpublished } -> Severity.SOFT
         else -> Severity.NONE
     }
 
     companion object {
+        /** The couldn't-check line and kind for a manager quote's [kind]: the same lines the record's own quotes read. */
+        fun couldntCheckFailure(kind: DcapVerification.CouldntCheck): CheckFailure = CheckFailure(FailedCheck.CHECK_UNFINISHED, when (kind) {
+            DcapVerification.CouldntCheck.INTEL_REVOCATION -> ConfidentialSession.INTEL_CRL_STALE
+            DcapVerification.CouldntCheck.AMD_REVOCATION -> ListedEnclaveReason.AMD_CRL_STALE
+            DcapVerification.CouldntCheck.AMD_COLLATERAL -> ListedEnclaveReason.AMD_COLLATERAL_UNUSABLE
+            DcapVerification.CouldntCheck.AMD_BUSY -> ListedEnclaveReason.AMD_BUSY
+            DcapVerification.CouldntCheck.AMD_LOCAL_FAULT -> ListedEnclaveReason.AMD_LOCAL_FAULT
+            DcapVerification.CouldntCheck.INTEL_LOCAL_FAULT -> ConfidentialSession.DCAP_LOCAL_FAULT
+            DcapVerification.CouldntCheck.ENGINE_UNAVAILABLE -> ListedEnclaveReason.ENGINE_UNAVAILABLE
+            DcapVerification.CouldntCheck.INTEL_UNREACHABLE -> ConfidentialSession.INTEL_UNREACHABLE
+        })
+
         /**
          * The degrade lines for a hard break, one per check — two banner lines, not one combined (near-trust-scope,
          * approved by the maintainer 2026-11-06T10:34Z).
@@ -187,14 +284,15 @@ data class NearTrustScope(
         const val ACTION_LOG_BROKEN = "the action log doesn't match the compose manager's hardware quote."
         const val BOOT_LOG_BROKEN = "the boot event log doesn't match the model's hardware quote."
         /**
-         * (c)'s banner: the recipe line the session already uses for the model layer's file (reused as-is), and its form
-         * before (a) binds the log, which may not call it signed (near-trust-scope, approved 2026-11-06).
+         * (c)'s banner against a BOUND log: the recipe line the session already uses for the model layer's file (reused as-is;
+         * near-trust-scope, approved 2026-11-06). Its form before (a) binds the log, which may not call it signed, was RECIPE_UNVERIFIED_UNBOUND
+         * ("the running recipe doesn't match the action log, so the launched configuration is unverified."); since 1.2.2 that is
+         * [TrustScopeText.UnboundRunning.REASON], as iOS replaced runningMismatchUnsignedBanner (backlog #108).
          */
         const val RECIPE_UNVERIFIED = "the running recipe doesn't match the signed action log, so the launched configuration is unverified."
         /** (a)'s approved lines when Intel couldn't check the compose manager's quote (near-send-gate-words, 2026-11-06). */
-        const val ACTION_LOG_NOT_CHECKED = "action log not checked: intel's check couldn't be completed, so the log below is what near.ai reports, not proven."
+        const val ACTION_LOG_NOT_CHECKED = "action log not checked: Intel's check couldn't be completed, so the log below is what near.ai reports, not proven."
         const val ACTION_LOG_NOT_CHECKED_SHORT = "action log not checked"
-        const val RECIPE_UNVERIFIED_UNBOUND = "the running recipe doesn't match the action log, so the launched configuration is unverified."
 
         /**
          * [from] over a node quote's and a compose-manager quote's DCAP verdicts: either side of the TCB comparison unchecked is
@@ -207,9 +305,12 @@ data class NearTrustScope(
             val nodeTcb = (node as? DcapVerification.Verified)?.tcbStatus
             val osImageHash = ((report["info"] as? JsonObject)?.get("os_image_hash") as? JsonPrimitive)?.content
             val unchecked = manager is DcapVerification.Unchecked || (manager != null && node is DcapVerification.Unchecked)
-            return from(report, sentNonceHex, nodeQuoteHex, osImageHash, managerDcap = manager?.takeUnless { it.isUnchecked }?.let { !it.isHardFailure },
+            // the manager quote couldn't be checked here: not a failed quote (the local checks run as if it passed), a hard block of its own
+            val couldntCheck = (manager as? DcapVerification.Failed)?.couldntCheck
+            return from(report, sentNonceHex, nodeQuoteHex, osImageHash,
+                managerDcap = if (couldntCheck != null) true else manager?.takeUnless { it.isUnchecked }?.let { !it.isHardFailure },
                 tcbDiffers = managerTcb != null && nodeTcb != null && managerTcb != nodeTcb, launcherIndex = LauncherIndex.NotChecked,
-                fetched = fetched, hardwareUnchecked = unchecked, bodies = bodies, host = host)
+                fetched = fetched, hardwareUnchecked = unchecked, bodies = bodies, host = host, managerCouldntCheck = couldntCheck)
         }
 
         /**
@@ -222,15 +323,17 @@ data class NearTrustScope(
         fun from(report: JsonObject, sentNonceHex: String, nodeQuoteHex: String?, osImageHash: String?,
                  managerDcap: Boolean?, tcbDiffers: Boolean, launcherIndex: LauncherIndex,
                  fetched: Map<Pair<String, String>, ComposeFileFetch> = emptyMap(), hardwareUnchecked: Boolean = false,
-                 bodies: Map<DeployLog.Source, String> = emptyMap(), host: String? = null): NearTrustScope {
+                 bodies: Map<DeployLog.Source, String> = emptyMap(), host: String? = null,
+                 managerCouldntCheck: DcapVerification.CouldntCheck? = null): NearTrustScope {
             val cm = report["compose_manager_attestation"] as? JsonObject
-            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.2.1) run()): tcb_info is an object, or a string
+            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.3.0) run()): tcb_info is an object, or a string
             // holding that object's JSON (a node that serialises it twice); read the string as the object, never as absent.
             val tcbElement = (report["info"] as? JsonObject)?.get("tcb_info")
             val tcbInfo = tcbElement as? JsonObject
                 ?: (tcbElement as? JsonPrimitive)?.takeIf { it.isString }?.content
                     ?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             val binding = deployLogBinding(cm, sentNonceHex, nodeQuoteHex, managerDcap, tcbDiffers, hardwareUnchecked)
+                .let { b -> if (managerCouldntCheck != null && (b == DeployLogBinding.Bound || b == DeployLogBinding.Unchecked)) DeployLogBinding.CouldntCheck(managerCouldntCheck) else b }
             val actions = cm?.get("actions") as? JsonArray
             val bound = binding == DeployLogBinding.Bound && actions != null
             val declared = (tcbInfo?.get("app_compose") as? JsonPrimitive)?.content?.let(DeployLog::declaredManager)
@@ -246,18 +349,24 @@ data class NearTrustScope(
             }
             val model = (report["model_name"] as? JsonPrimitive)?.contentOrNull
             val (services, path) = if (bound) runningSection(actions, servicesIn, bodies, model, host) else emptyList<RunningService>() to null
-            // Not bound: the log still names what runs, for the audit rollup alone (iOS TrustScope.running(actions:bound:…) (iOS v1.2.1), audit of
-            // record M1). No body is read, no path is walked, no pair is hash-checked: [unboundRunning] says who may read it.
+            // Not bound: the log still names what runs (iOS TrustScope.running(actions:bound:…) (iOS v1.3.0), audit of record M1). No body is
+            // read and no path is walked: [unboundRunning] says who may read it.
             val unbound = if (!bound && actions != null) DeployLog.runningServices(actions, servicesIn) else emptyList()
+            // Backlog #108 (iOS: running(actions:bound:…) calls pairs.check whatever `bound` is; kit sendgate 0.9.9): the files the log
+            // names are compared whatever (a) said — the same whole-file sources, pairs and cap. Android 1.2.1 kept both lists behind the bind,
+            // so the session asked GitHub for nothing under an unbound log and a file that doesn't hash to what the log says ran could not be
+            // found: the send went out (SOFT, not bound). Only the bodies, the path and the images below still need the bind.
             return NearTrustScope(binding, bootLogReplay(tcbInfo, nodeQuoteHex, osImageHash), seat, services, launcherIndex,
-                if (bound) ComposeFiles.pairs(services, fetched) else emptyList(),
-                if (bound) (DeployLog.wholeFileSources(actions) + DeployLog.upRevisionSources(actions)).distinct() else emptyList(),
-                path, if (bound) runningImages(services, bodies) else null, unbound)
+                if (actions != null) ComposeFiles.pairs(if (bound) services else unbound, fetched) else emptyList(),
+                if (actions != null) (DeployLog.wholeFileSources(actions) + DeployLog.upRevisionSources(actions)).distinct() else emptyList(),
+                path, if (bound) runningImages(services, bodies) else null, unbound, logAbsent = actions == null,
+                // over the rows as the scope shows them, undecidable flags included
+                unattributedServices = if (actions != null) DeployLog.unattributedServices(actions, servicesIn, if (bound) services else unbound) else emptyList())
         }
 
         /**
          * (c) from a bound log: every running row with its liveness, and this chat's path (iOS TrustScope.runningSection
-         * (iOS v1.2.1)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
+         * (iOS v1.3.0)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
          */
         fun runningSection(actions: JsonArray, servicesIn: (DeployLog.Source) -> List<String>?, bodies: Map<DeployLog.Source, String>,
                            model: String?, host: String?): Pair<List<RunningService>, ChatPath.Result?> {
@@ -265,7 +374,7 @@ data class NearTrustScope(
             // The proxy that answered this report is alive: its MODEL_NAME is the report's model, matched EXACTLY — a prefix
             // also catches the -abliterated proxy (iOS).
             val alive = if (model == null) emptyList() else walked.filter { s ->
-                ChatPath.sourceOf(s)?.let(bodies::get)?.let { ChatPath.Compose(it).services[s.service]?.modelName == model } == true
+                ChatPath.sourceOf(s)?.let(bodies::get)?.let { ComposeFile.of(it)?.service(s.service)?.environment?.get("MODEL_NAME")?.text == model } == true
             }
             val undecidable = DeployLog.undecidableServices(actions, walked, servicesIn, alive)
             val services = walked.map { it.copy(undecidable = it.service.isNotEmpty() && it.service in undecidable) }
@@ -278,10 +387,10 @@ data class NearTrustScope(
             return services to host?.let { h -> ChatPath.resolve(h, services) { bodies[it] } }
         }
 
-        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS v1.2.1)). */
+        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS v1.3.0)). */
         fun runningImages(services: List<RunningService>, bodies: Map<DeployLog.Source, String>): List<ImageRef>? {
             if (services.isEmpty()) return null
-            return services.map { s -> ChatPath.sourceOf(s)?.let(bodies::get)?.let { ChatPath.Compose(it).services[s.service]?.image } ?: return null }
+            return services.map { s -> ChatPath.sourceOf(s)?.let(bodies::get)?.let { ComposeFile.of(it)?.service(s.service)?.let(ChatPath::image) } ?: return null }
         }
 
         /** [ComposeManagerBinding.check]'s outcome as (a)'s field. */
@@ -306,6 +415,13 @@ data class NearTrustScope(
         }
 
         /** [Rtmr3Replay.check]'s outcome as (b)'s field. */
+        /** [sdk]: near.ai's SDK's check of the same report. Where it verified it, its reading counts and the report's own list must say the same ([Rtmr3Replay.result]). */
+        internal fun bootLogReplay(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?, sdk: ReportCheck?): BootLogReplay {
+            val list = tcbInfo?.get("event_log")
+            val theirs = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it).body.rtmr3 }.getOrNull() }?.let { Rtmr3Replay.result(sdk, list, it, osImageHash) }
+            return if (theirs != null && (theirs != BootLogReplay.Matches || Rtmr3Replay.isAbsent(list))) theirs else bootLogReplay(tcbInfo, nodeQuoteHex, osImageHash)
+        }
+
         fun bootLogReplay(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?): BootLogReplay =
             when (val r = Rtmr3Replay.check(tcbInfo, nodeQuoteHex, osImageHash)) {
                 is BindingCheck.Verified -> BootLogReplay.Matches
@@ -376,7 +492,7 @@ object ComposeFiles {
     fun url(commit: String, file: String) = "https://raw.githubusercontent.com/$MODEL_COMPOSE_REPO/$commit/$file"
 
     /*
-     * 1.1.1 audit B15 (iOS ActionLogReading.rawGitHubURL (iOS v1.2.1)): an action log's `commit` and `file` were spliced
+     * 1.1.1 audit B15 (iOS ActionLogReading.rawGitHubURL (iOS v1.3.0)): an action log's `commit` and `file` were spliced
      * into a GitHub URL as they came. Every URL built from them now takes only a commit of exactly 40 lowercase hex and
      * a file that is a relative path of [A-Za-z0-9._-+@~/] with no empty, `.` or `..` segment — so no leading `/`, no
      * scheme, query, fragment, `%` escape or backslash. Anything else is never put in a URL: a fetch ends as a failed
@@ -387,7 +503,7 @@ object ComposeFiles {
     fun isPath(s: String): Boolean = s.isNotEmpty() && s.all { it in PATH_CHARS } && s.split('/').none { it.isEmpty() || it == "." || it == ".." }
     fun fetchable(commit: String, file: String): Boolean = isCommit(commit) && isPath(file)
     /*
-     * 1.1.1 audit B15 follow-up (iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS v1.2.1)): the
+     * 1.1.1 audit B15 follow-up (iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS v1.3.0)): the
      * log's `tag` was spliced into the release link as it came. A plain tag name such as v0.0.296 — non-empty,
      * [A-Za-z0-9._-] only, not "." or ".." — becomes a link; anything else (a '/', a scheme, query, fragment, escape,
      * whitespace) is shown in the step's text but never put in a URL. The one ref in the vendored logs with a '/' is a

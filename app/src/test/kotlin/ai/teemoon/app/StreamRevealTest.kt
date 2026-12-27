@@ -1,4 +1,4 @@
-// "Whole if quick" against arrival timelines (the maintainer 2026-10-25, via pm; the rules as pm settled them for reveal.json).
+// "Whole if quick" against arrival timelines (the maintainer 2026-10-25, via review; the rules as review settled them for reveal.json).
 // Replaced by — or run beside — ios's conformance vector when it lands.
 package ai.teemoon.app
 
@@ -150,7 +150,7 @@ class StreamRevealTest {
     }
 
     /**
-     * iOS StreamRevealFeedTests (iOS v1.2.1): the turn's origin can be set after the row starts drawing, so the feed reads
+     * iOS StreamRevealFeedTests (iOS v1.3.0): the turn's origin can be set after the row starts drawing, so the feed reads
      * it at the answer's first character, not before.
      */
     @Test fun anOnDeviceAnswerIsNotHeldAndItsOriginIsReadAtTheFirstCharacter() {

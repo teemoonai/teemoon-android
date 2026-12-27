@@ -25,14 +25,23 @@ class MessageIdsAreNotImportKeysTest {
         for (startMs in listOf(0L, 1L, 1_793_923_200_000L, Long.MAX_VALUE)) {
             assertFalse(MessageIds.question(startMs), IncidentExposure.wasImported(MessageIds.question(startMs)))
             assertFalse(MessageIds.reply(startMs), IncidentExposure.wasImported(MessageIds.reply(startMs)))
+            // a Think Harder reply names its question (lows4) — an import key's colon included — and holds no colon itself
+            for (q in listOf(MessageIds.question(startMs), "near:chat-1:msg-9", "uitest-fixture-3-4")) {
+                val id = MessageIds.reaskReply(startMs, q)
+                assertFalse(id, IncidentExposure.wasImported(id))
+                assertEquals(q, MessageIds.questionOfReply(id))
+                assertEquals(startMs, MessageIds.stampOfReply(id))
+            }
         }
     }
 
     /** ChatViewModel takes both ids from MessageIds (a source check, so the test can't pass over ids the app no longer builds that way). */
     @Test fun chatViewModelBuildsItsIdsThroughMessageIds() {
         val source = java.io.File("src/main/kotlin/ai/teemoon/app/ChatViewModel.kt").readText()
-        assertTrue(source.contains("MessageIds.question(startMs)"))
-        assertTrue(source.contains("MessageIds.reply(startMs)"))
+        assertTrue(source.contains("MessageIds.stamp(startMs)"))
+        assertTrue(source.contains("MessageIds.question(idStamp)"))
+        assertTrue(source.contains("MessageIds.reply(idStamp)"))
+        assertTrue(source.contains("MessageIds.reaskReply(idStamp, it.id)"))
         assertFalse("an inline id again", Regex("""\"[ma]-\$""").containsMatchIn(source))
     }
 

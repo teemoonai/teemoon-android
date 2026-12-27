@@ -1,5 +1,5 @@
-// Jump to the latest message (1.1.2; private notes). The maintainer 2026-11-26 picked variant B from the rendered
-// variants (throwaway/jump-variants (iOS v1.2.1), never merged): a round chevron button centred 8dp above the composer,
+// Jump to the latest message (1.1.2; the planning notes). The maintainer 2026-11-26 picked variant B from the rendered
+// variants (throwaway/jump-variants (iOS v1.3.0), never merged): a round chevron button centred 8dp above the composer,
 // 44dp growing to 56dp at font 2.0, the transcript fading into the ground under it while it shows, no dot. Android
 // leads this visible change (the 2026-11-20 trial); iOS ports it from this commit and settles its own motion.
 package ai.teemoon.app
@@ -38,7 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// approved: the maintainer 2026-11-27, in pm ("jump to latest", final both apps; private notes DECISION, one-go rule)
+// approved: the maintainer 2026-11-27, in pm ("jump to latest", final both apps; the planning notes DECISION, one-go rule)
 const val JUMP_TO_LATEST_LABEL = "jump to latest"
 
 /**

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ConfigStore.swift (iOS v1.2.1)
+// ports: teemoon/Providers/ConfigStore.swift (iOS v1.3.0)
 //
 // Where connection config lives: the servers that answer, the models equipped
 // on each, and which one is running. A versioned JSON file, replaced
@@ -98,6 +98,8 @@ data class Server(
      * §2.3, the silent revert of a removed home model.
      */
     val servedModels: List<String>? = null,
+    /** [Provider.apiChoice]. Null in every config written before 1.2.2: automatic. */
+    val apiChoice: String? = null,
 )
 
 /** One model you can pick, on one server. */
@@ -277,8 +279,13 @@ class ConfigStore(
     private val legacy: LegacyConfigSource = file?.let { FlatFileLegacyConfig(it) } ?: EmptyLegacyConfig,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val warn: (String) -> Unit = {},
+    /** Where [write] does its file work (1.2.2): the app's lane keeps it off the main thread; the default writes on the caller's, as before. */
+    private val disk: DiskLane = DiskLane.Inline,
 ) {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+
+    /** Every write asked for so far is in the file when this returns: before the file is read again, and when the app leaves the foreground. */
+    fun flush() = disk.flush()
 
     /**
      * The last snapshot read or written. Kept so a save can preserve the facts
@@ -311,6 +318,7 @@ class ConfigStore(
      * still account for, plus a [loadFailure] for the ones that lost some.
      */
     fun load(): ConfigLoad {
+        disk.flush()   // a write still queued is this store's own newer state: it lands before the file is read back
         loadFailure = null
         didMigrate = false
         val f = file ?: run {
@@ -402,12 +410,18 @@ class ConfigStore(
         val validated = newSnapshot.validated(warn)
         snapshot = validated
         val f = file ?: return   // in-memory
-        runCatching {
-            f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(json.encodeToString(ConfigSnapshot.serializer(), validated))
-            if (!tmp.renameTo(f)) throw IllegalStateException("rename failed")
-        }.onFailure { warn("[config] failed to write config: $it") }
+        // Memory is already the new snapshot, so every reader in this process sees it now. The file follows on the store's
+        // lane, in the order the writes were made: each queued write carries the snapshot it was asked to save, and the
+        // last one queued is the last one on disk. Off the main thread (1.2.2): a tap that saved a place wrote this file
+        // in its own frame.
+        disk.run {
+            runCatching {
+                f.parentFile?.mkdirs()
+                val tmp = File(f.parentFile, f.name + ".tmp")
+                tmp.writeText(json.encodeToString(ConfigSnapshot.serializer(), validated))
+                if (!tmp.renameTo(f)) throw IllegalStateException("rename failed")
+            }.onFailure { warn("[config] failed to write config: $it") }
+        }
     }
 
     /** The app layer's name for [write]. */

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; requestTitleIfDue, titleSendClear) — backlog #46, milestone 1.2.1
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; requestTitleIfDue, titleSendClear) —, milestone 1.2.1
 //
 // "The chat's title never comes when the first send is made while attestation is pending." ChatTitleTrigger asked for exactly
 // one completed reply AND a clear send. A first reply that completed while the send was not clear passed the count without a
@@ -26,7 +26,7 @@ import ai.teemoon.providers.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -42,7 +42,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatTitleOwedTest {
-    private val dispatcher = StandardTestDispatcher()
+    private val dispatcher = UnconfinedTestDispatcher()
     @Before fun up() { Dispatchers.setMain(dispatcher); ChatTitlesThisLaunch.reset(); ChatTitlesOwed.reset() }
     @After fun down() { Dispatchers.resetMain(); NearAIModelCatalog.resetTierCache(); ChatTitlesOwed.reset() }
 

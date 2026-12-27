@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.2.1; CloudKeysManageView's `.swipeActions(edge: .trailing)` and the
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.3.0; CloudKeysManageView's `.swipeActions(edge: .trailing)` and the
 //        confirm it insists on) — the interaction contract of a place row: the trailing swipe asks before it deletes.
 package ai.teemoon.app
 
@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.swipeLeft
@@ -62,8 +63,8 @@ class PlacesKeysContractTest {
         org.junit.Assert.assertFalse("an incident sheet rose over a clean audits index", tagExists("incidentSheet.gotIt"))
     }
 
-    /** near.ai keyed, then settings → places & keys → cloud keys. */
-    private fun openCloudKeys() {
+    /** near.ai keyed, then settings → places & keys, scrolled to the cloud keys. */
+    private fun openPlaces() {
         File(ctx.filesDir, UiTestSeeding.KEY_DIR).apply { mkdirs() }.let { File(it, ".NEAR_AI_API_KEY").apply { delete() }.writeText("uitest-near-key") }
         val intent = Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); putExtra(UiTestSeeding.EXTRA_FLAG, true); putExtra(UiTestSeeding.EXTRA_FRESH_STORE, true)
@@ -73,15 +74,15 @@ class PlacesKeysContractTest {
         scenario = ActivityScenario.launch(intent)
         compose.waitUntil(20_000) { tagExists("chat.composer") }; Thread.sleep(2_500)
         assertNoIncidentSheet()
-        tap("settings"); tapRow("places & keys"); tapRow("cloud keys")
-        compose.waitUntil(10_000) { exists("saved") && exists("near.ai") }
+        tap("settings"); tapRow("places & keys")
+        compose.waitUntil(10_000) { exists("cloud keys") && exists("near.ai") }
     }
 
     /** The trailing swipe asks ("delete near.ai?"); "keep" leaves the row where it was. */
     @Test fun aTrailingSwipeOnAPlaceRowAsksBeforeDeleting() {
-        openCloudKeys()
+        openPlaces()
         // exact: the chat's chip under the sheet reads "· near.ai" and would take the swipe
-        compose.onAllNodes(hasText("near.ai"))[0].performTouchInput { swipeLeft() }; compose.waitForIdle()
+        compose.onAllNodes(hasText("near.ai"))[0].performScrollTo().performTouchInput { swipeLeft() }; compose.waitForIdle()
         compose.waitUntil(10_000) { exists("delete near.ai?") }
         tap("keep"); Thread.sleep(500)
         assertTrue("keep removed the row", exists("near.ai") && !exists("delete near.ai?"))

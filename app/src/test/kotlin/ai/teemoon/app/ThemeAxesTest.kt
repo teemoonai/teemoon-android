@@ -1,5 +1,5 @@
 // The theme axes (ThemeEngine.kt): every theme is values on the same independent axes, and the engine reads only those
-// values (pm 2026-11-30, after the maintainer: "The design of coconut doesnt seem orthogonal to the cat etc"). Held here as data
+// values (2026-11-30, after the maintainer: "The design of coconut doesnt seem orthogonal to the cat etc"). Held here as data
 // and source: the engine names no theme; the test-only themes differ from their bases on exactly the axes they name. The
 // renders are motion/ThemeAxesRenderTest's. The layout, reply, hero and block-ink axes left with the coconut can, the only
 // theme that set them (deleted 2026-12-09, the maintainer: "Delete them").
@@ -22,8 +22,8 @@ class ThemeAxesTest {
     private fun changed(a: ThemeSpec, base: ThemeSpec): Set<String> { val b = axes(base); return axes(a).filter { (k, v) -> b[k] != v }.keys }
 
     /**
-     * The picker's set is exactly the seven 1.2.0 ships (the maintainer 2026-12-02, private notes: "I want some
-     * consistency for 1.2 and having only cute animals helps"; cloud sheep kept for later 2026-12-03, the maintainer in pm: "with the body its the odd man out"):
+     * The picker's set is exactly the seven 1.2.0 ships (the maintainer 2026-12-02, the planning notes:504: "I want some
+     * consistency for 1.2 and having only cute animals helps"; cloud sheep kept for later 2026-12-03, the maintainer: "with the body its the odd man out"):
      * teemoon, then the six animals in the roster order (WORDING GO 2026-11-29 and 2026-12-01, themes-1.1.md line 476).
      * The kit's eight hidden themes were deleted 2026-12-09 (the maintainer: "Delete them"); the axis mixes are test fixtures only.
      */
@@ -33,7 +33,7 @@ class ThemeAxesTest {
     }
 
     /**
-     * No stock or placeholder art, ever (pm 2026-11-30: a test theme's empty chat drew a grey person silhouette): no drawable
+     * No stock or placeholder art, ever (2026-11-30: a test theme's empty chat drew a grey person silhouette): no drawable
      * in the app is a placeholder, and every character drawable is named for what it is (never "placeholder", "fallback",
      * "stock" or "default": the sweep's ThemeArtRes check reads the same names).
      */
@@ -57,7 +57,7 @@ class ThemeAxesTest {
     }
 
     /**
-     * The axes' values as the shipped themes set them (the table in pm evidence/design-system/themes-120/axes.md, less the
+     * The axes' values as the shipped themes set them (the table in review private notes, less the
      * deleted hidden themes): every animal a sticker title; a character on every theme.
      */
     @Test fun theShippedThemesValues() {

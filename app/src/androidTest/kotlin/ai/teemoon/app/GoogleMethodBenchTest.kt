@@ -85,7 +85,7 @@ class GoogleMethodBenchTest {
         val pm = ctx.getSystemService(PowerManager::class.java)
         val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val tenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
-        val headroom = if (Build.VERSION.SDK_INT >= 30) "%.2f".format(pm.getThermalHeadroom(10)) else "n/a"
+        val headroom = "%.2f".format(pm.getThermalHeadroom(10))
         return "thermal=${pm.currentThermalStatus} headroom=$headroom battery=${tenths / 10.0}C"
     }
 

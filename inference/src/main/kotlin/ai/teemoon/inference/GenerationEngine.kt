@@ -1,5 +1,7 @@
-// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.2.1)
+// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.3.0)
 //        + the provider wait of 9e090f8 (onAwaitingResponse, the headers-aware runTurn)
+// ports: teemoon/Inference/GenerationEngine.swift + GenerationTransport.swift @ iOS port pending (1.2.2) (backlog #23: TurnOutput.assistantBlocks,
+//        appendFollowUpMessages copies them onto the assistant message for the Messages wire's echo)
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.ResponseVerification
@@ -18,6 +20,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** A tool the model may call. */
 interface Tool {
@@ -53,6 +57,11 @@ data class TurnResult(
     val completionTokens: Int? = null,
     /** Transport-specific reporting and verification for this turn. */
     val report: TurnReport = TurnReport(),
+    /**
+     * The Messages wire's response content (thinking with signatures, redacted_thinking, tool_use), as JSON. The engine puts it on
+     * the assistant message so the next request of the turn echoes it unchanged. null on every other transport.
+     */
+    val assistantBlocks: JsonArray? = null,
 )
 
 /** One request/response turn. Implementations own the wire; the engine owns the loop. */
@@ -81,13 +90,29 @@ interface GenerationTransport {
 }
 
 /**
+ * Bound around [GenerationTransport.runTurn] by whoever owns the turn (1.2.2, android leads; iOS port pending (1.2.2)). A provider that refuses
+ * the effort field answers 400 and the same turn is sent once more without it: up to a second in which the place can be deleted, edited or given
+ * another key, and near.ai's checks can change. [next] reads all of that again, on the owner's own thread, and says what the request goes out on;
+ * it throws when it may not go.
+ */
+class Resend(val next: suspend () -> GenerationTransport) : AbstractCoroutineContextElement(Resend) {
+    companion object Key : CoroutineContext.Key<Resend>
+}
+
+/**
  * What the UI is told while a turn runs. Errors are NOT a callback — the
  * engine throws, and the stream's owner publishes; one channel, no dedup.
  */
 interface StreamCallbacks {
     fun onText(text: String)
+    /** The words after the last [onText]'s that are kept back while they may still become provider markup: the reply's own if it stops here. */
+    fun onTextHeld(held: String) {}
     /** "Working, nothing to show yet" — true from request to this turn's first visible char. */
     fun onAwaitingModel(turn: Int, awaiting: Boolean) {}
+    /** The model's first text of the request in flight, reasoning or answer: it has started; and each time it goes back to reasoning after words. The headers, a tool call or the request's end don't say so. */
+    fun onModelStarted() {}
+    /** The model finished its answer and asks for nothing more: what is still due (the sealed end, `[DONE]`) is the app's to wait for, not the person's. */
+    fun onReplyFinished() {}
     /** A request went out at [sentAt] and has no response headers yet; null when they arrive or the turn ends. Same turn-index rule as above. */
     fun onAwaitingResponse(turn: Int, sentAt: Instant?) {}
     /** Android-only: one executed call for the transcript's tool-round list. */
@@ -180,12 +205,6 @@ class GenerationEngine(
     /** Every step of this run, for the developer card. One engine runs one send. */
     private val phases = ArrayList<TurnPhase>()
 
-    /**
-     * Answer text as the user should see it: provider markup removed. Identity
-     * for every other provider, so no shared path changes shape.
-     */
-    private fun displayText(raw: String): String =
-        if (groundsItsOwnAnswers) BraveAnswersFormat.split(raw).visible else raw
 
     // MARK: - The loop
 
@@ -244,8 +263,11 @@ class GenerationEngine(
                     if (partial.isNotEmpty() && !producedText) {
                         producedText = true
                         events.onAwaitingModel(thisTurn, false)
+                        events.onModelStarted()
                     }
-                    events.onText(prefix + displayText(partial))
+                    // Answer text as the user should see it: provider markup removed. Untouched for every other provider.
+                    if (groundsItsOwnAnswers) BraveAnswersFormat.split(partial).let { events.onText(prefix + it.visible); events.onTextHeld(it.held) }
+                    else events.onText(prefix + partial)
                 }
             } finally {
                 events.onAwaitingModel(thisTurn, false)
@@ -282,7 +304,7 @@ class GenerationEngine(
                 phases += TurnPhase(TurnPhase.Kind.TOOL, toolEnd, request = thisTurn, ms = Duration.between(toolStart, toolEnd).toMillis(),
                     bytes = toolBytes, tokens = TurnPhase.tokenEstimate(toolBytes))
                 appendFollowUpMessages(
-                    messages, turn.content, turn.toolCalls, round.results, turn.isTextBasedToolCall)
+                    messages, turn.content, turn.toolCalls, round.results, turn.isTextBasedToolCall, turn.assistantBlocks)
                 textSoFar += turn.content
                 if (textSoFar.isNotEmpty()) events.onText(textSoFar)
                 if (turn.isTextBasedToolCall) textToolCallRoundHappened = true
@@ -301,7 +323,7 @@ class GenerationEngine(
             // inline; split them out so the saved text is prose and the citations
             // reach the same sources rail the web-search tool feeds.
             if (groundsItsOwnAnswers) {
-                val split = BraveAnswersFormat.split(turn.content)
+                val split = BraveAnswersFormat.split(turn.content, ended = true)
                 textSoFar += split.visible
                 if (split.sources.isNotEmpty()) events.onSourcesFound(split.sources)
             } else {
@@ -532,6 +554,7 @@ class GenerationEngine(
         toolCalls: Map<Int, ToolCallState>,
         toolResults: List<Pair<String, String>>,
         isTextBased: Boolean,
+        assistantBlocks: JsonArray? = null,
     ) {
         if (isTextBased) {
             if (assistantContent.isNotEmpty()) {
@@ -548,8 +571,11 @@ class GenerationEngine(
                     "id" to tc.id, "type" to "function",
                     "function" to mapOf("name" to tc.name, "arguments" to tc.arguments))
             }
-            messages.add(mapOf(
-                "role" to "assistant", "content" to assistantContent, "tool_calls" to openAiCalls))
+            val assistant = linkedMapOf<String, Any>("role" to "assistant", "content" to assistantContent, "tool_calls" to openAiCalls)
+            // The Messages wire echoes its own blocks (thinking signatures included) unchanged within the turn: a changed or dropped
+            // block fails Anthropic's prefix check. Only that transport sets them, and OpenAiTransport.makeBody drops the key.
+            assistantBlocks?.let { assistant[AnthropicMessagesRequest.PRIVATE_BLOCKS_KEY] = it }
+            messages.add(assistant)
             toolResults.forEach { (id, content) ->
                 messages.add(mapOf("role" to "tool", "tool_call_id" to id, "content" to content))
             }
@@ -580,7 +606,7 @@ class GenerationEngine(
          * `d`/`f` suffixes and hex floats, which Swift does not, so this is the
          * gate that keeps "15d" a string on both platforms.
          */
-        private val decimal = Regex("""[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?""")
+        private val decimal = Regex("""[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?""")
         private fun parseDouble(s: String): Double? =
             if (decimal.matches(s)) s.toDoubleOrNull() else null
 

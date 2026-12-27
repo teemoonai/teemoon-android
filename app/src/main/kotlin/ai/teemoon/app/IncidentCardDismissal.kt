@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/IncidentCardDismissal.swift (backlog #60)
+// ports: teemoon/Views/Chat/IncidentCardDismissal.swift (iOS, not in its public tree; the iOS repo, backlog #60)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex

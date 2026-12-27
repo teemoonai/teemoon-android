@@ -1,7 +1,7 @@
-// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.2.1; iOS fix/121-search-retry-place: this class, its place rule and
+// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.0; iOS fix/121-search-retry-place: this class, its place rule and
 //        the endpoint pin — PendingSearchRetry.endpoint is ProviderStore.endpointKey, the whole address, pm 2026-12-16)
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; runPendingSearchRetryIfReady: the rule it applies, moved app-wide)
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.2.1; PendingSearchRetry, "consumed even keyless")
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; runPendingSearchRetryIfReady: the rule it applies, moved app-wide)
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.0; PendingSearchRetry, "consumed even keyless")
 //        ANDROID LEADS (issue #67, 1.2.1): iOS sets pendingSearchRetry only from the offer card's set-it-up, so a key added in
 //        Settings › search never re-asks. iOS is to mirror this class; the receipt is the ports-map sha bump when it lands.
 package ai.teemoon.app

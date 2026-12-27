@@ -47,6 +47,15 @@ abstract class WhereSheetLooks(private val light: Boolean, private val lightScal
         } } }
     }
 
+    /** protects: a saved setup with no model is in the list, "choose a model", under the ones that have one (2026-12-26). */
+    @Test fun whereSheet_aSetupWithNoModel() {
+        val ps = listOf(near, Provider("bare", "openai", "https://api.openai.com/v1/chat/completions", ""))
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface {
+            WhereSheet(providers = ps, selectedId = "bare", problem = null, onSelect = {}, onBack = {}, hasKey = { true },
+                policyFor = { f -> WhereGetPolicy(f, ps, true, emptyMap(), { "k" }, { "" }) }, onRefreshHome = {})
+        } } }
+    }
+
     /**
      * IMAGES.md §4e (S44): "reads images" on, as the can't-see routes open the sheet — the count reads "1 of 3", the
      * control is tinted, the mac's text-only model and the recent that can't see are gone, near.ai's row reads "18 of 42"

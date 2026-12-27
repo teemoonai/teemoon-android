@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.2.1; the ResponseVerification value type only —
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.3.0; the ResponseVerification value type only —
 //        the verifier is TeeSignature.kt)
 package ai.teemoon.confidential
 
@@ -38,7 +38,7 @@ sealed interface ResponseVerification {
          * The signed request/response hashes do not match the content teemoon
          * actually sent/received — possible tampering in transit.
          */
-        data class ContentMismatch(val detail: String) : UnverifiedReason
+        data class ContentMismatch(val detail: String, /** The signature names this very request, and only the reply's hash differs. */ val onlyResponse: Boolean = false) : UnverifiedReason
 
         /** Signature not yet available (TEE stores signatures asynchronously). */
         object SignatureUnavailable : UnverifiedReason

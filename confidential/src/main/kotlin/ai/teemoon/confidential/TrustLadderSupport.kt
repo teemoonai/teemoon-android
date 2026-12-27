@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustLadderSupport.swift (iOS v1.2.1; the value types and pure rules only —
+// ports: teemoon/Views/Chat/TrustLadderSupport.swift (iOS v1.3.0; the value types and pure rules only —
 //        EnclaveGroup, ImageEntry, ProjectLink, NodeFinding, severityRank, splitNodeFindings, isRecipeImage,
 //        partitionRecipeRows. The SwiftUI rows and cards are Compose's to rebuild; URLs are Strings.)
 package ai.teemoon.confidential
@@ -16,6 +16,8 @@ data class EnclaveGroup(
     val images: List<ImageEntry>,
     /** The one caption stating the counterpart of the plaintext-role tags. Only the model-enclave group carries it. */
     val plaintextCaption: String? = null,
+    /** False when a service that sees messages may be missing from the tags ([PlaintextExposure.isWhole]): the reviews of the tagged ones then don't cover the enclave. */
+    val seesAll: Boolean = true,
     /** The allowed_envs invariant from the OUTER measured compose. null = not derivable. */
     val measurementCaption: String? = null,
     /** Digest-gated audit of this enclave's measured app_compose. null when no published assessment covers it. */
@@ -26,6 +28,8 @@ data class EnclaveGroup(
     val egressFindings: List<NodeFinding> = emptyList(),
     /** The quote checked here, but Intel's DCAP verdict on it is still out: the seal waits, never green (trust-pending-state). */
     val quotePending: Boolean = false,
+    /** The machine's manifest runs a script before Compose ([StartScript]): the plain row under the images it names. null = it has none. */
+    val startScript: String? = null,
 ) {
     /** Header evidence for the recipe card — the exact inner compose the signed action log pinned, and whether it checked out. */
     data class RecipeCard(
@@ -33,7 +37,20 @@ data class EnclaveGroup(
         val yamlLink: RunLink?,
         val verification: ModelLayerVerification?,
         val auditURL: String? = null,
+        /** How the card's mismatch row is worded (backlog #108 round 4). */
+        val row: RecipeRow = RecipeRow(),
     )
+}
+
+/**
+ * How the recipe card words a mismatch (backlog #108 round 4, kit sendgate 0.9.11: "The trust sheet's recipe row is worded by the same
+ * framing, a known mismatch is its own row"). [framing]: ConfidentialSession.blockFraming, the one value the ask, the chip, the hero and
+ * the refusal read. [knownMismatch]: ConfidentialSession.recipeMismatchCarried — the mismatch stands from before a refresh or a restart
+ * and this record's own comparison has not found it again.
+ */
+data class RecipeRow(val framing: BlockFraming? = null, val knownMismatch: Boolean = false) {
+    /** The row for a recipe whose verdict is HASH_MISMATCH. */
+    val mismatchText: String get() = if (knownMismatch) TrustScopeText.UnboundRunning.RECIPE_KNOWN_MISMATCH else TrustScopeText.UnboundRunning.fileMismatch(framing)
 }
 
 /**
@@ -58,7 +75,7 @@ fun isRecipeImage(digestFull: String?, tagRef: String? = null, isLocalEngine: Bo
     val yaml = innerComposeYaml ?: return false
     if (!digestFull.isNullOrEmpty()) {
         val bare = digestFull.removePrefix("sha256:")
-        return ProvenanceParsing.imageRefs(yaml).any { it.digest.equals(bare, ignoreCase = true) }
+        return ProvenanceParsing.imageRefs(yaml).any { !it.isScriptOnly && it.digest.equals(bare, ignoreCase = true) }
     }
     if (!tagRef.isNullOrEmpty()) return tagRef in ProvenanceParsing.tagPinnedImageRefs(yaml)
     return false
@@ -146,12 +163,18 @@ data class ImageEntry(
     var configLines: List<MeasuredConfig.Line> = emptyList(),
     /** Whether this image is part of the action-log-pinned *recipe* vs the hardware-measured harness / guest OS. */
     var isRecipe: Boolean = false,
+    /** Guest-OS rows: false when the hash is only what an AMD report says about itself ([AttestationRecord.osImageIsMeasured]), so the row names no release. */
+    val osMeasured: Boolean = true,
+    /** Its build proof was checked with Sigstore keys that are known to be behind: one quiet line in the expert view ([SigstoreKeysDraftCopy]), and no colour. */
+    val usedOlderKeys: Boolean = false,
 ) {
     enum class Kind(val label: String) {
         REGISTRY("registry image"),
         LOCAL("built in-enclave"),
         THIRD_PARTY("third-party · digest-pinned"),
         UNVERIFIED("unverified"),
+        /** ORANGE (cannot-check), never red: a Compose file teemoon doesn't read, in place of the images it may name. */
+        UNREAD_FILE("couldn't check"),
         GUEST_OS("guest OS"),
         /** ORANGE (cannot-check), never red: a tag names a build but pins no bytes — structurally uncheckable from here. */
         TAG_PINNED("pinned by tag · can drift"),

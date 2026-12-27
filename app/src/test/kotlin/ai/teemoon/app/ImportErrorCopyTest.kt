@@ -1,4 +1,4 @@
-// The import error dialog's wording, as the maintainer approved it on pm's review page (2026-10-25 22:13Z): a title that says
+// The import error dialog's wording, as the maintainer approved it on the review's review page (2026-10-25 22:13Z): a title that says
 // what happened ("import chats" was a bare label, the HIG review's point), the reason, and "ok" to acknowledge.
 package ai.teemoon.app
 
@@ -14,7 +14,7 @@ class ImportErrorCopyTest {
 
     @Test fun theSummaryKeepsDone() = assertEquals("done", ImportCopy.DONE)
 
-    // pm 2026-10-25 (pending the maintainer): every failure's title says what happened.
+    // 2026-10-25 (pending the maintainer): every failure's title says what happened.
     @Test fun theOtherFailuresSayWhatHappened() {
         assertEquals("couldn't open this file", ImportCopy.failureTitle(ChatImportUi.Failed.Reason.CANT_OPEN))
         assertEquals(null, ImportCopy.failureMessage(ChatImportUi.Failed.Reason.CANT_OPEN))

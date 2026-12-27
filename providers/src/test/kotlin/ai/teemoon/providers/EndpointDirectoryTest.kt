@@ -1,7 +1,8 @@
-// ports: teemoonTests/EndpointDirectoryTests.swift (iOS v1.2.1; incl. the host-rule and
+// ports: teemoonTests/EndpointDirectoryTests.swift (iOS v1.3.0; incl. the host-rule and
 //        failure-remembered suites; the URLProtocol stub is a fetch lambda here)
 package ai.teemoon.providers
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -141,6 +142,44 @@ class EndpointDirectoryTest {
         assertEquals(1, requests)
     }
 
+    /** protects: a cold start asks near.ai for its directory once, however many parts of it want a host while the answer is on its way (2026-12-24). */
+    @Test fun aColdStartsQuestionsShareOneFetch() = runTest {
+        var requests = 0
+        val answer = kotlinx.coroutines.CompletableDeferred<Pair<Int, ByteArray>?>(); val asked = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dir = EndpointDirectory(fetch = { requests += 1; asked.complete(Unit); answer.await() }, store = MemoryStore(null))
+        val hosts = List(3) { async { dir.directBase("zai-org/glm-5.1-fp8") } }
+        asked.await(); testScheduler.runCurrent(); answer.complete(200 to SNAPSHOT.toByteArray())
+        assertEquals(List(3) { "https://glm-5-1.completions.near.ai/v1" }, hosts.map { it.await() })
+        assertEquals(1, requests)
+        EndpointDirectory.resetPersisted()
+    }
+
+    /** protects: a re-verify's reload is never answered by a request that was out before it. */
+    @Test fun aReloadDuringARequestAsksAgain() = runTest {
+        var requests = 0
+        val answer = kotlinx.coroutines.CompletableDeferred<Unit>(); val asked = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dir = EndpointDirectory(fetch = { val n = ++requests; if (n == 1) { asked.complete(Unit); answer.await() }
+            200 to """{"endpoints":[{"domain":"host-$n.completions.near.ai","models":["own/one"]}]}""".toByteArray() }, store = MemoryStore(null))
+        val before = async { dir.directBase("own/one") }
+        asked.await(); val reload = async { dir.reload(); dir.directBase("own/one") }
+        testScheduler.runCurrent(); answer.complete(Unit); before.await()
+        assertEquals("https://host-2.completions.near.ai/v1", reload.await())
+        assertEquals("https://host-2.completions.near.ai/v1", dir.directBase("own/one")); assertEquals(2, requests)
+        EndpointDirectory.resetPersisted()
+    }
+
+    /** protects: one caller giving up leaves the other its answer. */
+    @Test fun oneCallerGivingUpLeavesTheOtherItsAnswer() = runTest {
+        var requests = 0
+        val asked = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dir = EndpointDirectory(fetch = { if (++requests == 1) { asked.complete(Unit); kotlinx.coroutines.awaitCancellation() } else 200 to SNAPSHOT.toByteArray() }, store = MemoryStore(null))
+        val first = launch { dir.directBase("zai-org/glm-5.1-fp8") }
+        asked.await(); val second = async { dir.directBase("zai-org/glm-5.1-fp8") }
+        testScheduler.runCurrent(); first.cancel()
+        assertEquals("https://glm-5-1.completions.near.ai/v1", second.await())
+        EndpointDirectory.resetPersisted()
+    }
+
     /** The minute passes and the directory is asked again. */
     @Test fun theFailureIsForgottenAfterItsTtl() = runTest {
         var requests = 0
@@ -157,16 +196,18 @@ class EndpointDirectoryTest {
     }
 
     /**
-     * A cancel is not a failure (pm ios-state-machines, Tier 3: iOS's cancelled fetch starts the minute's backoff). A
+     * A cancel is not a failure (review ios-state-machines, Tier 3: iOS's cancelled fetch starts the minute's backoff). A
      * fetch whose caller went away is asked again by the next caller, not refused for sixty seconds.
      */
     @Test fun aCancelledFetchIsNotRememberedAsAFailure() = runTest {
         var requests = 0
         val hang = kotlinx.coroutines.CompletableDeferred<Pair<Int, ByteArray>?>()
-        val dir = EndpointDirectory(fetch = { requests += 1; if (requests == 1) hang.await() else 200 to SNAPSHOT.toByteArray() },
+        val asked = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dir = EndpointDirectory(fetch = { requests += 1; if (requests == 1) { asked.complete(Unit); hang.await() } else 200 to SNAPSHOT.toByteArray() },
             store = MemoryStore(null), clockMs = { 0L })
         val first = launch { dir.directBase("zai-org/glm-5.1-fp8") }
-        kotlinx.coroutines.yield()
+        // cancelled while its request is out (the saved copy's read before it is on IO since round 2, so one yield no longer reaches it)
+        asked.await()
         first.cancel(); first.join()
         assertEquals("https://glm-5-1.completions.near.ai/v1", dir.directBase("zai-org/glm-5.1-fp8"))
         assertEquals(2, requests)

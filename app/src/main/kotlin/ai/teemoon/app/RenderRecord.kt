@@ -136,7 +136,7 @@ class RenderRecorder(val screen: String) {
 
     companion object {
         /** The same normalisation copy_audit.py applies, so the join agrees with it. */
-        fun normalise(s: String) = s.replace(Regex("\\s+"), " ").trim().lowercase()
+        fun normalise(s: String) = s.replace(Regex("[\\s\\p{Z}\\x85]+"), " ").trim().lowercase()
 
         private fun Double.round1() = Math.round(this * 10) / 10.0
         private fun num(v: Double) = if (v == Math.rint(v)) "${v.toInt()}" else "$v"

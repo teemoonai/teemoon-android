@@ -1,4 +1,4 @@
-// ports: teemoonTests/GenerationTransportTests.swift (iOS v1.2.1; the "Generation loop" suite;
+// ports: teemoonTests/GenerationTransportTests.swift (iOS v1.3.0; the "Generation loop" suite;
 //        LiteRTContextBudgetTests belongs to the on-device transport)
 package ai.teemoon.inference
 
@@ -246,7 +246,7 @@ class GenerationEngineTest {
     /**
      * The containment warning carries COUNTS ONLY, as iOS's log line does (GenerationEngine.swift: fragments and
      * chars): the removed fragments are the model's text, which can echo the user's question, and a warning is
-     * logged. Audit gardener #1, 2026-10-25.
+     * logged. Audit gardener, 2026-10-25.
      */
     @Test fun theContainmentWarningCarriesCountsNotTheRemovedText() = runTest {
         val events = RecordingEvents()
@@ -560,7 +560,7 @@ class GenerationEngineTest {
     /** A self-grounding provider's citations are split out of the answer, live and at the end. */
     @Test fun groundedProviderSplitsCitationsOutOfTheAnswer() = runTest {
         val events = RecordingEvents()
-        val raw = """Paris.<citation>{"url": "https://a.example/x", "snippet": "s"}</citation><usage>{"c": 1}</usage>"""
+        val raw = """Paris.<citation>{"start_index": 6, "url": "https://a.example/x", "snippet": "s"}</citation><usage>{"X-Request-Total-Cost": 1}</usage>"""
         val out = engine(ScriptedTransport(listOf(TurnResult(content = raw))), events = events,
             groundsItsOwnAnswers = true).run(emptyList(), "hi")
         assertEquals("Paris.", out)

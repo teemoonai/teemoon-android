@@ -1,4 +1,4 @@
-// "Bug debug shows twice" (the maintainer's iPhone, 2026-11-30; pm's call for both platforms): the developer-mode title request drew a
+// "Bug debug shows twice" (a test phone, 2026-11-30; the review's call for both platforms): the developer-mode title request drew a
 // second full card under the turn's. It is ONE collapsed row inside the turn's card — "title request · 0.5s · 11tok" — that
 // opens to the title request's own headers, body and response, and never changes the turn's figures.
 package ai.teemoon.app

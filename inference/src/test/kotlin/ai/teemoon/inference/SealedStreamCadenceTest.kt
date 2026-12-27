@@ -1,4 +1,4 @@
-// Android-only (no Swift source): backlog #51, "when using near on teemoon, the scrolling isn't smooth ... it doesn't seem to happen with
+// Android-only (no Swift source):, "when using near on teemoon, the scrolling isn't smooth ... it doesn't seem to happen with
 // other providers" (the maintainer). iOS draws on the main actor from the stream's own task and has no StateFlow to conflate, so the
 // question this pins does not exist there.
 //
@@ -18,7 +18,6 @@ import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.E2EESuite
 import ai.teemoon.confidential.E2EEV4
 import ai.teemoon.confidential.E2EEV4Session
-import ai.teemoon.confidential.E2EEVersionMemory
 import ai.teemoon.confidential.Ed25519ToX25519
 import ai.teemoon.confidential.TeeContext
 import ai.teemoon.confidential.XChaChaPoly
@@ -69,7 +68,7 @@ class SealedStreamCadenceTest {
     /** near.ai's chunking: 24 characters per delta (StreamReveal.kt's header, measured on the Pixel). */
     private val deltas: List<String> = answer.chunked(24)
 
-    private fun chunk(delta: Map<String, Any?>, finish: String? = null): JsonObject = OpenAiTransportE2EEV3Test.chunk(delta, finish)
+    private fun chunk(delta: Map<String, Any?>, finish: String? = null): JsonObject = ai.teemoon.confidential.ModelEnclave.chunk(delta, finish)
     private val chunks: List<JsonObject> = deltas.mapIndexed { i, d -> chunk(mapOf("content" to d), if (i == deltas.lastIndex) "stop" else null) }
 
     // MARK: - The wire: SSE events handed over in fixed network reads
@@ -155,8 +154,8 @@ class SealedStreamCadenceTest {
         val base = "https://cloud-api.near.ai/v1"
         val ctx = TeeContext(base, model, "k", record, null, peer)
         return drive(
-            { stub -> OpenAiTransport("$base/chat/completions", model, "k", client = OkHttpClient.Builder().addInterceptor(stub).build(), teeContext = ctx,
-                e2eeVersions = E2EEVersionMemory()) },
+            { stub -> OpenAiTransport("$base/chat/completions", model, "k", client = OkHttpClient.Builder().addInterceptor(stub).build(), teeContext = ctx
+                ) },
             { req, body -> ReadsBody(sealedEvents(openSession(key, req, body)), perRead, chunks.size) })
     }
 

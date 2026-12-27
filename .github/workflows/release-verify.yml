@@ -28,16 +28,20 @@ jobs:
       R2_ACCOUNT_ID: eb687f63827846141f75d375d6f9784a
       R2_BUCKET: teemoon-android-releases
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.tag || github.event.release.tag_name }}
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '25'
+      # node 22: bundleRelease depends on :nearai-verifier:test, which runs near.ai's pinned modules under node (NodeEngine)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
       - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
       # bundleRelease runs tools/check_release_seeds.py on the AAB it packs (checkReleaseSeedsReleaseBundle) and fails on a
       # finding. It needs python3 (the image has it) and dexdump from the build-tools the build resolves, which AGP installs
       # for aidl anyway; nothing to add here.

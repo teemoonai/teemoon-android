@@ -1,4 +1,4 @@
-// ports: iOS port pending (1.2.2) (backlog #10 part 2: a typed outcome per catalogue row, driven by the fixtures the
+// ports: teemoonTests/VerifyOutcomeTests.swift (iOS, not in its public tree; part 2: a typed outcome per catalogue row, driven by the fixtures the
 //        verifier tests already use; the reason strings frozen by hand from the Android verifiers as they stood on 41a3fc30)
 //
 // The DCAP, NRAS and TLS-probe verifiers answer with a typed outcome per catalogue row (docs/VERIFY_FAILURES.md 31-39, 47-69)
@@ -17,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -58,7 +59,7 @@ object FrozenReasons {
         NrasOutcome.Token(NrasOutcome.TokenProblem.ISSUER) to NrasVerification.Failed("NRAS token issuer is not NVIDIA"),
         NrasOutcome.Token(NrasOutcome.TokenProblem.NONCE) to NrasVerification.Failed("NRAS token nonce mismatch (possible replay)"),
         NrasOutcome.Token(NrasOutcome.TokenProblem.NO_WINDOW) to NrasVerification.Failed("NRAS token has no validity window"),
-        NrasOutcome.Token(NrasOutcome.TokenProblem.OUTSIDE_WINDOW) to NrasVerification.Failed("NRAS token expired or not yet valid"),
+        NrasOutcome.Token(NrasOutcome.TokenProblem.OUTSIDE_WINDOW) to NrasVerification.Failed(NrasVerification.CLOCK, couldntCheck = true),
         NrasOutcome.JwksUnreachable(TransportStatus.Transport("offline")) to NrasVerification.Inconclusive("NVIDIA signing keys unreachable"),
         NrasOutcome.JwksKeyMissing("k1") to NrasVerification.Inconclusive("NRAS signing key k1 not in NVIDIA's key set"),
         NrasOutcome.Signature to NrasVerification.Failed("NRAS token signature invalid"),
@@ -139,13 +140,10 @@ class TypedOutcomeStringTest {
 
 // MARK: - DCAP, rows 31-39
 
-/** DCAP rows 31-39 through the real verifier (the engine is the kit's recorded dcap-qvl answer on the JVM, as DcapServiceTest). */
+/** DCAP rows 31-39 through the real verifier and the real engine (near.ai's dcap.wasm through the SDK, #137; as DcapServiceTest). */
 class DcapRowTest {
-    /** What dcap-qvl answered for the real quote at now_secs (from the kit); anything else is outside the collateral window. */
-    private val kitEngine = DcapQvlEngine { _, _, now ->
-        if (now != KitFixtures.nowSecs) throw IllegalStateException("collateral expired at $now")
-        DcapVerifiedQuote(KitFixtures.realQuote.s("tcbStatus")!!, KitFixtures.realQuote.s("dcapMrConfigIdHex")!!, KitFixtures.realQuote.s("dcapReportDataHex")!!)
-    }
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
 
     private fun record(quoteHex: String = KitFixtures.quoteHex, parse: TdxVerificationResult? = null, advertised: String? = null) = AttestationRecord(
         composeHash = "", mrtd = "", osImageHash = "", intelQuote = quoteHex, composeManifest = null, gpuArch = null, gpuNodeComposeHash = null,
@@ -153,7 +151,7 @@ class DcapRowTest {
         quoteVerification = parse, gpuQuoteVerification = null, modelQuoteVerification = null,
         fetchedAt = Instant.ofEpochSecond(KitFixtures.nowSecs), providerID = "p", gatewayAdvertisedReportData = advertised)
 
-    private fun service() = DcapService(IntelPcsCollateralProvider(KitFixtures.StubHttp()), kitEngine)
+    private fun service() = DcapService(kitQuotes())
 
     /** The kit's endpoints, as the URLs the snapshot answers name them (SendGateRuleTest.endpointOf). */
     private fun endpointOf(url: String) = when {
@@ -170,7 +168,7 @@ class DcapRowTest {
             }
             snapshot.get(url)
         }
-        return DcapVerifier(IntelPcsCollateralProvider(http = http), engine = { _, _, _ -> error("the collateral is incomplete; dcap-qvl is never reached") })
+        return DcapVerifier(kitQuotes(http))
     }
 
     @Test fun row31_aDebugTdIsTyped() = runBlocking {
@@ -191,7 +189,7 @@ class DcapRowTest {
     }
 
     @Test fun row33_undecodableHexIsTyped() = runBlocking {
-        val outcome = DcapVerifier({ _ -> throw IOException("unreachable") }, kitEngine).check("zz", 0)
+        val outcome = DcapVerifier(intelDown()).check("zz")
         assertEquals(DcapOutcome.QuoteHex, outcome)
         assertEquals("dcap.quoteHex", outcome.row)
     }
@@ -203,13 +201,14 @@ class DcapRowTest {
         assertTrue(rows.isNotEmpty())
         for (row in rows) {
             val endpoint = row.getValue("endpoint").jsonPrimitive.content; val status = row.getValue("status").jsonPrimitive.content.toInt()
-            val outcome = oneFails(endpoint, status).check(KitFixtures.quoteHex, KitFixtures.nowSecs)
+            val outcome = oneFails(endpoint, status).check(KitFixtures.quoteHex)
             val pcs = outcome.pcsStatus
             assertNotNull("$endpoint $status: $outcome", pcs)
             val unchecked = row.getValue("class").jsonPrimitive.content == "unchecked"
             assertEquals("$endpoint $status", if (unchecked) "dcap.collateral.outage" else "dcap.collateral.evidence", outcome.row)
             assertEquals("$endpoint $status", "b0c06f000000", pcs!!.fmspc?.lowercase())
-            if (status < 0) assertEquals(TransportStatus.Transport("timedOut"), pcs.status)
+            // the SDK says no more than that nothing came back; the app's own client said the same for every failure of the network
+            if (status < 0) assertEquals(TransportStatus.Transport("noResponse"), pcs.status)
             else {
                 assertEquals("$endpoint $status", TransportStatus.Http(status), pcs.status)
                 assertEquals("$endpoint $status", endpoint, pcs.endpoint)
@@ -218,21 +217,36 @@ class DcapRowTest {
     }
 
     @Test fun row34_theReasonIsTheOneThatShippedForA404() = runBlocking {
-        val outcome = oneFails("tcb", 404).check(KitFixtures.quoteHex, KitFixtures.nowSecs)
+        val outcome = oneFails("tcb", 404).check(KitFixtures.quoteHex)
         assertEquals(DcapVerification.Failed("collateral: HTTP 404 from api.trustedservices.intel.com (tcb)"), outcome.verification)
         assertEquals("tcb", outcome.pcsStatus?.endpoint)
     }
 
-    /** quotes.json's negative: the real quote two years after its collateral. */
+    /** quotes.json's second negative: one byte of MRTD flipped inside the signed TD report, judged at its own time. */
     @Test fun row36_aDcapQvlRejectionIsTyped() = runBlocking {
-        val outcome = DcapVerifier(IntelPcsCollateralProvider(KitFixtures.StubHttp()), kitEngine).check(KitFixtures.quoteHex, 1_846_886_400)
+        val tampered = KitFixtures.quoteNegatives[1]
+        val outcome = DcapVerifier(kitQuotes(at = tampered["nowSecs"]!!.jsonPrimitive.long)).check(tampered["quoteHex"]!!.jsonPrimitive.content)
         assertTrue("got $outcome", outcome is DcapOutcome.VerifyFailed)
         assertEquals("dcap.verifyFailed", outcome.row)
         assertEquals(DcapVerification.Failed((outcome as DcapOutcome.VerifyFailed).dcapError), outcome.verification)
     }
 
+    /**
+     * quotes.json's first negative: the real quote two years after its collateral. dcap.wasm refuses it for the PCK CRL's window
+     * (CrlExpired): revocation couldn't be checked, its own row (security review of, 2026-12-19), still a failed DCAP outcome,
+     * which is what the kit pins ("dcapOutcome": "failed").
+     */
+    @Test fun row36_anExpiredIntelListIsRevocationUnchecked() = runBlocking {
+        val outcome = DcapVerifier(kitQuotes(at = 1_846_886_400)).check(KitFixtures.quoteHex)
+        assertTrue("got $outcome", outcome is DcapOutcome.RevocationUnchecked)
+        assertEquals("dcap.crl.stale", outcome.row)
+        val v = outcome.verification as DcapVerification.Failed
+        assertTrue(v.isHardFailure)
+        assertEquals(DcapVerification.CouldntCheck.INTEL_REVOCATION, v.couldntCheck)
+    }
+
     @Test fun row37_aTcbOutsideTheAllowListIsTyped() = runBlocking {
-        val outcome = DcapVerifier(IntelPcsCollateralProvider(KitFixtures.StubHttp()), kitEngine).check(KitFixtures.quoteHex, KitFixtures.nowSecs)
+        val outcome = DcapVerifier(kitQuotes()).check(KitFixtures.quoteHex)
         val tcb = outcome.tcbStatus
         assertNotNull(tcb)
         assertEquals(if (tcb!!.isAccepted) null else "dcap.tcbNotAccepted", outcome.row)
@@ -256,8 +270,8 @@ class DcapRowTest {
     @Test fun theLegacyPathAnswersTheSameVerdict() = runBlocking {
         val r = record(parse = TdxQuoteVerifier.verify(KitFixtures.quoteHex))
         assertEquals(service().verify(r), service().check(r).verification)
-        val verifier = DcapVerifier(IntelPcsCollateralProvider(KitFixtures.StubHttp()), kitEngine)
-        assertEquals(verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs), verifier.check(KitFixtures.quoteHex, KitFixtures.nowSecs).verification)
+        val verifier = DcapVerifier(kitQuotes())
+        assertEquals(verifier.verify(KitFixtures.quoteHex), verifier.check(KitFixtures.quoteHex).verification)
     }
 }
 
@@ -276,6 +290,9 @@ class NrasRowTest {
     @Test fun rows48to50_payloadAndNonce() = runBlocking {
         val s = service(NrasKit.nrasResponse)
         assertEquals(NrasOutcome.PayloadUnparseable, s.check("not json", NrasKit.requestNonce))
+        // protects: the nonce teemoon checks is the one near.ai's SDK holds NVIDIA's answer to, which takes the last name whatever its capitals
+        for ((a, b) in listOf("nonce" to "NONCE", "Nonce" to "nonce", "nonce" to "nonce", "nonce" to "n\\u006fnce"))
+            assertEquals("$a $b", NrasOutcome.PayloadUnparseable, s.check("""{"$a":"${NrasKit.requestNonce}","$b":"${NrasKit.requestNonce}","evidence_list":[]}""", NrasKit.requestNonce))
         assertEquals(NrasOutcome.NonceNotRecorded, s.check(NrasKit.nvidiaPayload, null))
         assertEquals(NrasOutcome.PayloadNonce, s.check(NrasKit.nvidiaPayload, "00".repeat(32)))
     }
@@ -291,9 +308,13 @@ class NrasRowTest {
 
     @Test fun rows52and53_responseAndToken() = runBlocking {
         assertEquals(NrasOutcome.Response, service("{}").check(NrasKit.nvidiaPayload, NrasKit.requestNonce))
-        assertEquals(NrasOutcome.Token(NrasOutcome.TokenProblem.UNRECOGNIZED), service("""[["JWT","not-a-token"],{}]""").check(NrasKit.nvidiaPayload, NrasKit.requestNonce))
+        // since the SDK of 2026-12-24 a token that can't be read is "invalid_signature", in near.ai's JavaScript spelling: row 55's words; it blocks as before
+        assertEquals(NrasOutcome.Signature, service("""[["JWT","not-a-token"],{}]""").check(NrasKit.nvidiaPayload, NrasKit.requestNonce))
+        for (reason in listOf("invalid_claims", "nonce_mismatch", "unsupported_algorithm")) assertEquals(NrasOutcome.Token(NrasOutcome.TokenProblem.UNRECOGNIZED),
+            NearSdkNvidia.refused(ai.teemoon.nearai.NearAIException.detail(ai.teemoon.nearai.ErrorCode.GPU_JWT_VERIFICATION_FAILED, "reason", reason)))
         // The captured token checked 10 minutes after its window closed.
-        val exp = NrasService.decodeJwtClaims(NrasService.overallJwt(NrasKit.nrasResponse.toByteArray())!!)!!["exp"]!!.jsonPrimitive.content.toDouble()
+        val token = Json.parseToJsonElement(NrasKit.nrasResponse).jsonArray[0].jsonArray[1].jsonPrimitive.content
+        val exp = Json.parseToJsonElement(String(java.util.Base64.getUrlDecoder().decode(token.split('.')[1]))).jsonObject["exp"]!!.jsonPrimitive.content.toDouble()
         assertEquals(NrasOutcome.Token(NrasOutcome.TokenProblem.OUTSIDE_WINDOW),
             service(NrasKit.nrasResponse, at = exp + 600).check(NrasKit.nvidiaPayload, NrasKit.requestNonce))
     }

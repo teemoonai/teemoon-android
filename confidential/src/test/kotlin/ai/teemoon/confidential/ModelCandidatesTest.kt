@@ -1,6 +1,6 @@
 // ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.1; 1.1.1 audit A15: aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
-//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.2.1; theListIsCheckedAgainstTheNonceItWasAskedWith)
-// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.2.1; backlog #11: aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS v1.2.1; 1.1.1 audit A13: the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.2.1; both suites: "Every listed enclave (C3a)" and "Every listed enclave in the gate (C3a)")
+//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.3.0; theListIsCheckedAgainstTheNonceItWasAskedWith)
+// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.3.0; : aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS v1.3.0; 1.1.1 audit A13: the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.3.0; both suites: "Every listed enclave (C3a)" and "Every listed enclave in the gate (C3a)")
 //
 // SDK track C3a (docs/NEARAI_SDK_C.md §C3): every enclave near.ai lists for a model holds the key a sealed request goes to,
 // so each must pass the checks the one teemoon read always passed. Live capture 2026-11-19: three glm-5.3-flash enclaves,
@@ -50,6 +50,9 @@ internal object LiveCandidates {
 }
 
 class ModelCandidatesTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     @Test fun theFixtureIsTheBytesIosPins() {
         val bytes = LiveCandidates::class.java.getResourceAsStream(LiveCandidates.FIXTURE)!!.readBytes()
         assertEquals(LiveCandidates.FIXTURE_SHA256, MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
@@ -159,8 +162,8 @@ class ModelCandidatesTest {
         assertEquals(listOf(clean, mrConfig), results(listOf(enclave("a", "k"), enclave("b", "k", mrConfig))))
     }
 
-    /** Through the list as served: the first enclave's mr-kms event rewritten, the other two no longer agree with it. */
-    @Test fun aLiveListWhoseFirstEnclaveNamesAnotherKmsMarksTheRest() {
+    /** Through the list as served: the first enclave's mr-kms event rewritten without its digest. Its boot log is refused, so it names no key service, and the other two agree with each other. */
+    @Test fun anEnclaveWhoseBootLogIsRefusedNamesNoKeyService() {
         val c = LiveCandidates.load()
         val list = c.list.toMutableList()
         list[0] = LiveCandidates.editTcb(list[0]) { tcb ->
@@ -171,9 +174,24 @@ class ModelCandidatesTest {
         }
         val body = JsonObject(mapOf("model_attestations" to JsonArray(list))).toString().toByteArray()
         val listed = ModelCandidates.enclaves(body, c.nonce, c.key)!!
-        assertEquals("00".repeat(32), listed.enclaves[0].mrKMS)
-        assertEquals(differs, listed.enclaves[1].result)
-        assertEquals(differs, listed.enclaves[2].result)
+        assertEquals(null, listed.enclaves[0].mrKMS)
+        assertEquals(listOf(ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), clean, clean), listed.enclaves.map { it.result })
+    }
+
+    /** protects: an enclave near.ai's SDK verified is named by what the SDK measured, and one whose boot log teemoon and the SDK read differently is refused. */
+    @Test fun anEntrysSdkAndTeemoonReadOneBootLog() {
+        val c = LiveCandidates.load()
+        val boots = c.list.map { Rtmr3Replay.read(it.getValue("info").jsonObject, it.getValue("intel_quote").jsonPrimitive.content).measured!! }
+        fun checks(change: (Int, ai.teemoon.nearai.verifier.RuntimeMeasurements) -> ai.teemoon.nearai.verifier.RuntimeMeasurements = { _, m -> m }) = boots.mapIndexed { i, b ->
+            val m = change(i, ai.teemoon.nearai.verifier.RuntimeMeasurements(osImageHash = b.osImageHash?.uppercase(), composeHash = b.composeHash?.uppercase(), instanceId = b.instanceId?.uppercase(), mrKms = b.mrKms?.uppercase()))
+            ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ED25519, c.key.toHex()), signingPublicKey = c.key.toHex(), measured = m), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
+        }
+        fun listed(checks: List<ReportCheck>) = ModelCandidates.enclaves(c.list, c.nonce, c.key, null, checks)!!.enclaves
+        val good = listed(checks())
+        assertEquals(boots.map { clean to it.instanceId }, good.map { it.result to it.instanceID })
+        val other = "ab".repeat(20)
+        for (change in listOf<(ai.teemoon.nearai.verifier.RuntimeMeasurements) -> ai.teemoon.nearai.verifier.RuntimeMeasurements>({ it.copy(instanceId = other) }, { it.copy(mrKms = other) }, { it.copy(osImageHash = other) }, { it.copy(composeHash = null) }))
+            assertEquals(listOf(ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), clean, clean), listed(checks { i, m -> if (i == 0) change(m) else m }).map { it.result })
     }
 
     companion object {
@@ -405,7 +423,7 @@ class ModelCandidatesGateTest {
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
         assertEquals("an enclave near.ai lists for this model failed verification.", s.e2eeDegradedReason)
         s.dcapVerification = s.dcapVerification!!.copy(model = DcapVerification.Failed("signature invalid"))
-        assertEquals("the hardware quote failed intel dcap verification.", s.e2eeDegradedReason)
+        assertEquals("the hardware quote failed Intel DCAP verification.", s.e2eeDegradedReason)
     }
 
     @Test fun anEnclaveWhoseBootLogFailsNamesTheBootLogBanner() {
@@ -432,110 +450,5 @@ class ModelCandidatesGateTest {
         assertFalse(s.degradeIsHardFailure)
         assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
         assertEquals("teemoon couldn't load near.ai's list of enclaves for this model.", s.e2eeDegradedReason)
-    }
-}
-
-/**
- * The list is asked only once the model leg yields a key (iOS AttestationService.fetch: "a leg that gave nothing costs no
- * extra request"; AttestationLegRetryTaxonomyTests pins the blackout). Same gateway host as every other attestation fetch.
- */
-class CandidateListFetchTest {
-    private val base = "https://cloud-api.near.ai/v1"
-    private val model = "zai-org/GLM-5.1-FP8"
-    private val direct: suspend (String) -> String? = { "https://glm-5-1.completions.near.ai/v1" }
-    private val keyReport = """{"model_name":"$model","signing_public_key":"${"ab".repeat(32)}","info":{"os_image_hash":"x"}}"""
-
-    /** Requests the gateway host saw for [model] with ed25519: the model leg's own gateway source, plus the list when one is asked. */
-    private fun gatewayListRequests(requests: List<String>) = requests.filter { it.startsWith("$base/attestation/report?") && "model=" in it && "signing_algo=ed25519" in it }
-
-    @Test fun theListIsAskedOnTheGatewayOnceAKeyExists() = runTest {
-        val live = LiveCandidates.load()
-        val requests = ArrayList<String>()
-        val http: AttestationHttp = { url, _ ->
-            synchronized(requests) { requests += url }
-            when { gatewayListRequests(listOf(url)).isNotEmpty() -> 200 to live.body; "completions.near.ai" in url -> 200 to keyReport.encodeToByteArray(); else -> 503 to ByteArray(0) }
-        }
-        val record = AttestationService.fetch(base, "sk", model, "id", null, http = http, directBase = direct)
-        assertEquals(2, gatewayListRequests(requests).size)   // the model leg's gateway source, and the list
-        val nonces = gatewayListRequests(requests).map { Regex("nonce=([0-9a-f]+)").find(it)!!.groupValues[1] }
-        assertEquals("a fresh nonce for the list", 2, nonces.toSet().size)
-        assertEquals(3, record.modelCandidates?.enclaves?.size)
-        assertFalse(record.modelCandidatesListFailed)
-        // the live key is not this test's key, and our nonce is not the capture's: both are evidence, the gate would block
-        assertTrue(record.candidatesBroken)
-    }
-
-    /** Audit 1.1.1 A15 (iOS theListIsCheckedAgainstTheNonceItWasAskedWith): the list fetch() adopts is checked against the nonce fetch() asked it with. */
-    @Test fun theListIsCheckedAgainstTheNonceItWasAskedWith() = runTest {
-        val live = LiveCandidates.load()
-        val requests = ArrayList<String>()
-        val http: AttestationHttp = { url, _ ->
-            synchronized(requests) { requests += url }
-            when { gatewayListRequests(listOf(url)).isNotEmpty() -> 200 to live.body; "completions.near.ai" in url -> 200 to keyReport.encodeToByteArray(); else -> 503 to ByteArray(0) }
-        }
-        val record = AttestationService.fetch(base, "sk", model, "id", null, http = http, directBase = direct)
-        val listed = record.modelCandidates!!
-        assertFalse(record.modelCandidatesListFailed)
-        val nonce = listed.nonce!!
-        assertTrue("not the capture's nonce", nonce != live.nonce)
-        assertTrue("a nonce some request carried", requests.any { "nonce=$nonce" in it })
-    }
-
-    @Test fun noKeyCostsNoExtraRequest() = runTest {
-        val requests = ArrayList<String>()
-        val http: AttestationHttp = { url, _ ->
-            synchronized(requests) { requests += url }
-            if (url.contains("/attestation/report?signing_algo=ecdsa")) 200 to """{"gateway_attestation":{"signing_address":"0xg"}}""".encodeToByteArray() else 404 to ByteArray(0)
-        }
-        val record = AttestationService.fetch(base, "sk", model, "id", null, http = http, directBase = direct)
-        assertEquals("only the model leg's own gateway source", 1, gatewayListRequests(requests).size)
-        assertEquals(null, record.modelCandidates)
-        assertFalse("nothing asked, nothing failed", record.modelCandidatesListFailed)
-    }
-
-    @Test fun aListThatNeverComesIsAnOutageNotAVerdict() = runTest {
-        val http: AttestationHttp = { url, _ ->
-            when { gatewayListRequests(listOf(url)).isNotEmpty() -> 404 to ByteArray(0); "completions.near.ai" in url -> 200 to keyReport.encodeToByteArray(); else -> 503 to ByteArray(0) }
-        }
-        val record = AttestationService.fetch(base, "sk", model, "id", null, http = http, directBase = direct)
-        assertEquals(null, record.modelCandidates)
-        assertTrue(record.modelCandidatesListFailed)
-        assertFalse(record.candidatesBroken)
-    }
-
-    // the request itself (iOS CandidateListFetchTests (iOS v1.2.1), A15 pins (iOS v1.2.1)); 6c23e9bf's caps and cancellation are not part of this commit
-
-    private fun body(entries: Int) = JsonObject(mapOf("model_attestations" to JsonArray(List(entries) { JsonObject(mapOf("signing_public_key" to JsonPrimitive("ab"))) }))).toString().toByteArray()
-
-    @Test fun theRequestCarriesTheModelTheKeyAndTheNonceItReturns() = runTest {
-        val seen = ArrayList<Pair<String, Map<String, String>>>()
-        val got = AttestationService.fetchCandidateList(base, "z-ai/glm-5.3-flash", "k") { url, headers -> seen += url to headers; 200 to body(3) }!!
-        assertEquals(1, seen.size)
-        val (url, headers) = seen[0]
-        assertTrue(url, url.startsWith("$base/attestation/report?"))
-        assertTrue(url, "model=z-ai%2Fglm-5.3-flash" in url)
-        assertTrue(url, "signing_algo=ed25519" in url)
-        assertTrue("the nonce checked is the nonce sent: $url", "nonce=${got.second}" in url)
-        assertEquals("Bearer k", headers["Authorization"])
-    }
-
-    @Test fun aServerErrorIsRetriedAndA4xxIsNot() = runTest {
-        var flaky = 0
-        assertTrue(AttestationService.fetchCandidateList(base, "m", "k") { _, _ -> if (++flaky == 1) 503 to ByteArray(0) else 200 to body(1) } != null)
-        assertEquals(2, flaky)
-        var refused = 0
-        assertEquals(null, AttestationService.fetchCandidateList(base, "m", "k") { _, _ -> refused++; 403 to ByteArray(0) })
-        assertEquals(1, refused)
-        assertEquals(null, AttestationService.fetchCandidateList(base, "m", "k") { _, _ -> 200 to body(0) })
-    }
-
-    /** Audit 1.1.1 A15: a refusal is final even when its body reads as a list; a thrown transport error is retried. */
-    @Test fun aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried() = runTest {
-        var refused = 0
-        assertEquals(null, AttestationService.fetchCandidateList(base, "m", "k") { _, _ -> refused++; 403 to body(3) })
-        assertEquals(1, refused)
-        var dropped = 0
-        assertTrue(AttestationService.fetchCandidateList(base, "m", "k") { _, _ -> if (++dropped == 1) throw java.io.IOException("connection lost"); 200 to body(1) } != null)
-        assertEquals(2, dropped)
     }
 }

@@ -108,7 +108,7 @@ class TitleEdgeShapeTest {
     /**
      * The maintainer's state (2026-12-06): shiba dark, a long reply moving through the top edge. Every still with text behind the pills: no hard top edge at the
      * host's top ([TOP_STEP] luma at most over the status bar's ground), no hard side edge behind the pills ([SIDE_STEP]), no row sliced at the pills'
-     * bottom ([SLICE]); every still with a line centred 2-18 dp under the pills: those lines' median sharpness within [LINE1_TOLERANCE] of iOS's [LINE1_IOS] (pm 2026-12-06, iOS is the reference), and the
+     * bottom ([SLICE]); every still with a line centred 2-18 dp under the pills: those lines' median sharpness within [LINE1_TOLERANCE] of iOS's [LINE1_IOS] (2026-12-06, iOS is the reference), and the
      * text sharp (0.85) from 45 dp below the pills at the latest.
      */
     @Test fun shibaDarkMidScrollEdgeIsSoft() {
@@ -133,7 +133,7 @@ class TitleEdgeShapeTest {
     }
 
     /**
-     * The band level with the pills unreadable in dark mode (fix/120-title-band-unreadable, the maintainer 2026-12-07 via pm: "in dark mode you can make out the
+     * The band level with the pills unreadable in dark mode (fix/120-title-band-unreadable, the maintainer 2026-12-07 via review: "in dark mode you can make out the
      * text still behind title"; 33659de1's teemoon-dark crop showed "intent" and "inds t" in the gaps): teemoon dark, the look he saw, through the same
      * sweep; every still with text behind the pills keeps its band edge ([TitleEdgeShape.Read.bandEdge]) at most [BAND_EDGE].
      */
@@ -203,7 +203,7 @@ class TitleEdgeShapeTest {
     @Test fun shibaLightPhotoUnderThePillsHasNoSeam() = assertPhotoUnderThePills("photo-shiba-light", ThemeId.SHIBA, AppAppearanceMode.LIGHT)
 
     /**
-     * The blur runs up through the status bar, as iOS 26's soft scroll-edge effect does (fix/120-title-band-top, the maintainer 2026-12-09 via pm: "Android the
+     * The blur runs up through the status bar, as iOS 26's soft scroll-edge effect does (fix/120-title-band-top, the maintainer 2026-12-09 via review: "Android the
      * blurred text doent reach above the top of the title bar whereas it does in ios"; iOS title-top-slowSloth-dark.png): every still with text
      * behind the pills shows it, blurred, in the strip above them too: the median still's strip ink at least [STRIP_SHARE] of the band's behind the
      * pills. On the AVD before the fix: sloth dark 0.05-0.24 (the strip reads its ground, 0.5 luma), nap cat light 0.17-0.38.
@@ -216,7 +216,7 @@ class TitleEdgeShapeTest {
         val median = ratios.getOrElse(ratios.size / 2) { Double.NaN }
         val summary = "$name: stills with text behind the pills ${reads.size}; the strip's ink over the band's: median %.2f, range %.2f-%.2f (limit %.2f)"
             .format(median, ratios.firstOrNull() ?: Double.NaN, ratios.lastOrNull() ?: Double.NaN, STRIP_SHARE)
-        // the screen's top rows, 0 .. TOP_ROWS_DP (fix/120-title-band-top, the maintainer 2026-12-09 via pm: "Android blurred text doesnt extend to top of
+        // the screen's top rows, 0 .. TOP_ROWS_DP (fix/120-title-band-top, the maintainer 2026-12-09 via review: "Android blurred text doesnt extend to top of
         // screen while ios does"): the median still's blurred-text energy at least TOP_SHARE of iOS's in the same rows
         val tops = reads.map { it.topEnergy }.sorted()
         val top = tops.getOrElse(tops.size / 2) { Double.NaN }
@@ -260,7 +260,7 @@ class TitleEdgeShapeTest {
         const val STRIP_SHARE = 0.4
         /**
          * iOS's blurred-text energy in the screen's top rows ([TitleEdgeShape.Read.topEnergy]'s method, ported to Python (python3 -I, PIL) and
-         * run on private notes: rows 0..6 pt, the middle 30% of the width, per pixel |luma - ground| (ground the
+         * run on the planning notes: rows 0..6 pt, the middle 30% of the width, per pixel |luma - ground| (ground the
          * commonest luma from the status bar's foot, 62 pt, to 220 pt below the pills, 106 pt), minus the mean of the body rows 60-220 pt below the
          * pills that read under 3 luma (the dots, 0.40-0.50)). title-top-slowSloth-dark 7.34, full-slowSloth-dark 7.46: 7.40. title-top-napCat-light
          * 5.32, full-napCat-light 5.39: 5.36. Android's median still is held to [TOP_SHARE] of it. The same read offline on the AVD's stills (all 24,

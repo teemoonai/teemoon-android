@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ReasoningLevel.swift (iOS v1.2.1)
+// ports: teemoon/Inference/ReasoningLevel.swift (iOS v1.3.0)
 //
 // Developer mode's reasoning level per model (docs/REASONING_LEVEL.md upstream, the maintainer 2026-11-13). Read per request
 // by the transport, so the app hands it a [chooser] (iOS reads UserDefaults here; this module has no settings). Never a
@@ -21,7 +21,7 @@ object ReasoningLevel {
     fun chosen(provider: Provider): String? = chooser(provider)
 
     fun menu(control: ReasoningControl, offered: List<String>): List<String> = when (control) {
-        is ReasoningControl.Effort -> listOf("low", "medium", "high")
+        is ReasoningControl.Effort -> listOf("low", "medium", "high").let { if (control.plain in it) it else listOf(control.plain) + it }
         // Low is what goes without a choice, so it stays on the menu even where the model's list omits it.
         ReasoningControl.OpenRouter -> if (offered.isEmpty()) listOf("low", "medium", "high") else if ("low" in offered) offered else offered + "low"
         ReasoningControl.ThinkingSwitch, ReasoningControl.OnDevice -> listOf("off", "on")
@@ -30,7 +30,8 @@ object ReasoningLevel {
 
     fun defaultLevel(control: ReasoningControl): String = when (control) {
         ReasoningControl.ThinkingSwitch, ReasoningControl.OnDevice -> "off"
-        is ReasoningControl.Effort, ReasoningControl.OpenRouter, ReasoningControl.None -> "low"
+        is ReasoningControl.Effort -> control.plain
+        ReasoningControl.OpenRouter, ReasoningControl.None -> "low"
     }
 
     /** API host, lowercased, `|` model id: the refusal key, and the key a choice is stored under. */
@@ -40,8 +41,8 @@ object ReasoningLevel {
     }
 
     /** Think Harder never thinks less than the plain send. */
-    fun sent(effort: ReasoningEffort, chosen: String?): String {
-        if (effort != ReasoningEffort.THINK_HARDER) return chosen ?: "low"
+    fun sent(effort: ReasoningEffort, chosen: String?, plain: String = "low"): String {
+        if (effort != ReasoningEffort.THINK_HARDER) return chosen ?: plain
         val rank = chosen?.let { order.indexOf(it) } ?: -1
         return if (rank > order.indexOf("high")) chosen!! else "high"
     }

@@ -1,5 +1,5 @@
-// Backlog #17 (pm, 1.2.1 plan): the browser PUSHED from another screen leads with the back control "‹", as iOS's pushed
-// navigation does; as the root of its own sheet it closed with "cancel" (the shared X since #62). iOS: ModelBrowserView.swift:20-21 (iOS v1.2.1)
+//  (review, 1.2.1 plan): the browser PUSHED from another screen leads with the back control "‹", as iOS's pushed
+// navigation does; as the root of its own sheet it closed with "cancel" (the shared X since ). iOS: ModelBrowserView.swift:20-21 (iOS v1.3.0)
 // ("False when pushed inside another stack (the where sheet, §4e): no stack of its own, the back arrow, no cancel"), the
 // cancel only `if embedsNavigationStack` (:116-119); the where sheet pushes it (`.navigationDestination(item: $browseTarget)`,
 // WhereSheetView.swift:350, `embedsNavigationStack: false` at WhereSheetView+Actions.swift:194), the trust ladder presents
@@ -63,7 +63,7 @@ class ModelBrowserPushedBackTest {
         rule.onAllNodesWithText("cancel").assertCountEquals(0)
     }
 
-    /** The root's close is the shared X since #62 (ModelBrowserRootCloseTest); it was "cancel" when #17 landed. */
+    /** The root's close is the shared X since (ModelBrowserRootCloseTest); it was "cancel" when landed. */
     @Test fun root_closesWithX_andNoBack() {
         show(pushed = false)
         rule.onAllNodesWithContentDescription("back").assertCountEquals(0)

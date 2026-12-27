@@ -1,5 +1,5 @@
-// Paparazzi baselines for backlog #17: the browser PUSHED from the where sheet leads with the back control "‹" (iOS's pushed
-// navigation, ModelBrowserView.swift:20-21/:116-119 (iOS v1.2.1)), light and dark. The root-of-a-sheet look, with "cancel",
+// Paparazzi baselines for : the browser PUSHED from the where sheet leads with the back control "‹" (iOS's pushed
+// navigation, ModelBrowserView.swift:20-21/:116-119 (iOS v1.3.0)), light and dark. The root-of-a-sheet look, with "cancel",
 // is ModelBrowserSnapshotTest's and is unchanged.
 package ai.teemoon.app
 
@@ -26,7 +26,7 @@ abstract class ModelBrowserPushedLooks(private val light: Boolean) {
 
     /** Pushed from the where sheet: "‹" at the leading edge, no "cancel". */
     @Test fun browser_pushed_leadsWithBack() {
-        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelBrowserScreen(ModelBrowserDoor(models = rows), onSelect = {}, onCancel = {}, onBack = {}, selectedModel = "x-ai/grok-4.5") } } }
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ModelBrowserScreen(ModelBrowserDoor(models = rows, title = "openrouter"), onSelect = {}, onCancel = {}, onBack = {}, selectedModel = "x-ai/grok-4.5") } } }
     }
 }
 

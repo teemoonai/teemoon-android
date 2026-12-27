@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelCapabilities.swift (iOS v1.2.1)
+// ports: teemoon/Providers/ModelCapabilities.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import kotlinx.serialization.KSerializer

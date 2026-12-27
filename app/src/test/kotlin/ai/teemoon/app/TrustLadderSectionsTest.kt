@@ -45,10 +45,9 @@ class TrustLadderSectionsTest {
     @Test fun expertSectionsAlwaysDiscloseTheThreeLimits() {
         val x = ExpertSections()
         assertTrue(x.limits.isEmpty())   // the empty value carries nothing; make() fills it from the session
-        assertTrue(ExpertSections.LIMITS_SUBTITLE.contains("named, not hidden"))
     }
 
-    /** An image name wraps at "/" and "@" only — never cut mid-word at 200% (A6 screen check, pm 2026-11-06). */
+    /** An image name wraps at "/" and "@" only — never cut mid-word at 200% (A6 screen check, 2026-11-06). */
     @org.junit.Test fun anImageNameBreaksOnlyAfterASlashOrBeforeAnAt() {
         val shown = ImageRowPresentation.breakable("nearaidev/compose-manager@sha256:abc")
         org.junit.Assert.assertEquals("nearaidev/\u200Bcompose-manager\u200B@sha256:abc", shown)

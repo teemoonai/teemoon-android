@@ -1,14 +1,14 @@
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; healAutoLabels, generatedLabelPlace,
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; healAutoLabels, generatedLabelPlace,
 //        isGeneratedLabel, looksLikeAModelRef, fuzzyModelKey, healSelfHostedKeyFlags, mergeDuplicateEndpoints,
-//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS v1.2.1; machineIdentity,
+//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS v1.3.0; machineIdentity,
 //        unequipping). Pure functions over the provider list; the app's store applies the results and owns the log.
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; isGeneratedLabel's catalogue words: the saved live list)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; nearAIProvider: the active near.ai setup first)
-// ports: teemoon/Providers/ProviderStore.swift (iOS v1.2.1; addProvider: the fold, the on-device exemption, the union)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.2.1; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; isGeneratedLabel's catalogue words: the saved live list)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; nearAIProvider: the active near.ai setup first)
+// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.0; addProvider: the fold, the on-device exemption, the union)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
 package ai.teemoon.providers
 
 import java.net.URI
@@ -44,10 +44,11 @@ object ProviderHealing {
     /**
      * ProviderStore.nearAIProvider: the near.ai setup the trust sheet's "add the key" / "switch model" act on — the
      * ACTIVE one when it is near.ai, else the first. With two near.ai setups, the first-in-list pick edited the one
-     * the user was not talking to.
+     * the user was not talking to. ONLY a setup on the chat wire: one posting to /v1/messages seals nothing, so "switch to an end-to-end
+     * encrypted model" must never land on it (1.2.2 security review, backlog #23); with none, the ladder offers to add near.ai.
      */
     fun nearAIProvider(providers: List<Provider>, activeId: String?): Provider? {
-        fun isNearAI(p: Provider) = ProviderPresets.matching(p.endpoint)?.id == Provider.nearAI.id
+        fun isNearAI(p: Provider) = ProviderPresets.matching(p.endpoint)?.id == Provider.nearAI.id && p.wireFormat == Provider.WireFormat.OPENAI_CHAT
         providers.firstOrNull { it.id == activeId }?.takeIf(::isNearAI)?.let { return it }
         return providers.firstOrNull(::isNearAI)
     }
@@ -68,7 +69,7 @@ object ProviderHealing {
 
     fun generatedLabelPlace(provider: Provider): String? {
         if (provider.isSelfHosted) Provider.parsedHost(provider.openAIBaseUrl)?.let { return HostLabel.friendly(it).lowercase() }
-        return Provider.presets.firstOrNull { ProviderAccounts.endpointKey(it.endpoint) == ProviderAccounts.endpointKey(provider.endpoint) }?.name?.lowercase()
+        return Provider.known.firstOrNull { ProviderAccounts.endpointKey(it.endpoint) == ProviderAccounts.endpointKey(provider.endpoint) }?.name?.lowercase()
     }
 
     /** "<place> <model>" where the suffix names a model this record has, had, or could have — teemoon's own label shape, not the user's. */
@@ -118,6 +119,17 @@ object ProviderHealing {
         return Healed(out, healed)
     }
 
+    /**
+     * [mine], the setup the user already has ([ProviderCredentials.setupAtPlace]), as a key found by "autodetect keys" leaves it, one of the
+     * app's own places or not. Only its key is new: the name, the header, the model, the address as it is spelled and every setting are the
+     * user's, unless [pickedModel]: the user chose [incoming]'s model with the key. [addProvider] lets the incoming fields win, which renamed
+     * "work" and dropped its header. What [mine] has none of, a model or the header its server took the key in, it gets.
+     */
+    fun rekeyed(mine: Provider, incoming: Provider, pickedModel: Boolean = false): Provider {
+        val rekeyed = mine.copy(requiresAPIKey = true, authHeaderName = mine.authHeaderName ?: incoming.authHeaderName)
+        return if ((pickedModel || mine.model.isBlank()) && incoming.model.isNotBlank()) rekeyed.equipping(incoming.model).let { if (pickedModel) it.copy(modelCapabilities = incoming.modelCapabilities) else it } else rekeyed
+    }
+
     /** What [addProvider] leaves: the list, the id the caller must key and select, and what moved current (a merge). */
     data class Added(val providers: List<Provider>, val id: String, val newCurrentProviderID: String? = null)
 
@@ -137,7 +149,9 @@ object ProviderHealing {
             val existing = providers.firstOrNull { !it.isLocal && ProviderAccounts.endpointKey(it.endpoint) == ProviderAccounts.endpointKey(provider.endpoint) }
             if (existing != null && existing.id != provider.id) {
                 val models = existing.equipped + provider.equipped.filter { it !in existing.equipped }
+                // a key saved with no model yet (autodetect's anthropic) replaces the key, never the model the setup was running
                 val merged = provider.copy(id = existing.id, equippedModels = models)
+                    .let { if (it.model.isBlank()) it.withModel(existing.model).copy(modelCapabilities = existing.modelCapabilities) else it }
                 return Added(providers.map { if (it.id == existing.id) merged else it }, existing.id)
             }
         }
@@ -171,7 +185,8 @@ object ProviderHealing {
             val loser = if (challengerWins) incumbent else p
             val models = survivor.equipped + loser.equipped.filter { it !in survivor.equipped }
             survivor = survivor.copy(equippedModels = models)
-            if (loser.id == currentProviderID) { survivor = survivor.withModel(loser.model); newCurrent = survivor.id }
+            if (loser.model.isNotBlank() && (loser.id == currentProviderID || survivor.model.isBlank())) survivor = survivor.withModel(loser.model)
+            if (loser.id == currentProviderID) newCurrent = survivor.id
             kept[index] = survivor; dropped.add(loser)
         }
         if (dropped.isEmpty()) return Merge(providers, emptyList(), null, null, emptyList())
@@ -189,7 +204,8 @@ object ProviderHealing {
             var survivor = kept[index]
             val extras = p.equipped.filter { it !in survivor.equipped }
             if (extras.isNotEmpty()) survivor = survivor.copy(equippedModels = survivor.equipped + extras)
-            if (p.id == currentProviderID) { survivor = survivor.withModel(p.model); newCurrent = survivor.id }
+            if (p.model.isNotBlank() && (p.id == currentProviderID || survivor.model.isBlank())) survivor = survivor.withModel(p.model)
+            if (p.id == currentProviderID) newCurrent = survivor.id
             kept[index] = survivor; removed.add(p)
         }
         if (removed.isEmpty()) return Merge(providers, emptyList(), null, null, emptyList())
@@ -230,7 +246,10 @@ object ProviderHealing {
         val moved = ArrayList<Provider>(); val notices = ArrayList<String>()
         val replaced = LinkedHashMap<String, String>()
         val healed = providers.map { p ->
-            if (WhereProviderPresentation.liveCatalogSource(p) != EndpointModelCatalog.Source.NEAR_AI || p.model.isEmpty()) return@map p
+            // Never a Messages setup (1.2.2 security review): its model comes from near.ai's Messages list, which [served] (the chat list) does not
+            // describe, so a heal would move it to a chat model it cannot run and tell the user so.
+            if (WhereProviderPresentation.liveCatalogSource(p) != EndpointModelCatalog.Source.NEAR_AI || p.model.isEmpty() ||
+                p.wireFormat == Provider.WireFormat.ANTHROPIC_MESSAGES) return@map p
             var model = p.model
             var notice: String? = null
             if (p.model.lowercase() !in servedSet) {

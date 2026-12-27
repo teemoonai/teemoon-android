@@ -1,6 +1,8 @@
-// ports: teemoon/Inference/SSEParser.swift (iOS v1.2.1; the event/delta half)
+// ports: teemoon/Inference/SSEParser.swift (iOS v1.3.0; the event/delta half)
+//        + iOS port pending (1.2.2), backlog #23: the Messages dialect (`wire:`; every data object to AnthropicStreamDecoder)
 package ai.teemoon.inference
 
+import ai.teemoon.providers.Provider
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -49,7 +51,16 @@ sealed interface SseEvent {
  * client is ours, so the parser emits typed events instead of bytes. The
  * *parsing* rules are the port; the forwarding machinery has no counterpart.
  */
-class SseStreamParser(private val now: () -> Instant = Instant::now) {
+class SseStreamParser(private val now: () -> Instant = Instant::now, wire: Provider.WireFormat = Provider.WireFormat.OPENAI_CHAT) {
+    /**
+     * Set for the Messages wire (teemoon-ios docs/ANTHROPIC_MESSAGES.md §4, §6): every `data:` object goes to it instead of the
+     * `choices` reader below. The framing, the line loop and the stall bound stay this parser's and the transport's: the `event:` line
+     * already falls through as a non-data field, `message_stop` sets [sawDone] as `[DONE]` does, and a `ping` is a line like any other.
+     */
+    val anthropic: AnthropicStreamDecoder? = if (wire == Provider.WireFormat.ANTHROPIC_MESSAGES) AnthropicStreamDecoder() else null
+
+    /** A Messages `error` event arrived: the turn has failed and nothing after it is read. */
+    val streamFailed: Boolean get() = anthropic?.error != null
 
     private val json = Json { ignoreUnknownKeys = true }
     private var buffer = StringBuilder()
@@ -84,7 +95,7 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
 
     /** Structured calls, assembled across fragments. Keyed by wire index. */
     private val assembling = LinkedHashMap<Int, ToolCallState>()
-    val toolCalls: Map<Int, ToolCallState> get() = assembling
+    val toolCalls: Map<Int, ToolCallState> get() = anthropic?.toolCalls ?: assembling
 
     /**
      * [decrypt] is the E2EE hook: applied to every delta field the model sealed
@@ -105,7 +116,7 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
             // signature binds over the raw SSE lines rejoined with "\n",
             // blank separators included — reconstructing them later from parsed
             // values does not reproduce the signed bytes.
-            // Line by line within the event, as iOS reads it (HTTPTransport.swift processLine (iOS v1.2.1) hands SSEParser one line per
+            // Line by line within the event, as iOS reads it (HTTPTransport.swift processLine (iOS v1.3.0) hands SSEParser one line per
             // event). A comment line (':', e.g. OpenRouter's ": OPENROUTER PROCESSING" keep-alive) is skipped, never the event: reading
             // only the event's first line let a comment directly above its `data:` line drop the data, and the turn ended
             // "sent an empty answer" (pm locked-phone fixture, 2026-12-09; SseCommentLinesTest). No line is capped or truncated here.
@@ -139,6 +150,7 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
         }
 
         val obj = runCatching { json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return null
+        anthropic?.let { return consumeAnthropic(obj, it) }
         obj.str("id")?.let { chatCompletionId = it }
         runCatching { obj["usage"]?.jsonObject }.getOrNull()?.let { usage ->
             runCatching { usage["completion_tokens"]?.jsonPrimitive?.content?.toInt() }.getOrNull()?.let { completionTokens = it }
@@ -186,6 +198,29 @@ class SseStreamParser(private val now: () -> Instant = Instant::now) {
         }.getOrNull()?.takeIf { it.isNotEmpty() && it != "null" }
             ?.let { out.add(SseEvent.Finish(it)) }
 
+        return out
+    }
+
+    private var anthropicFinish: String? = null
+
+    /**
+     * One Messages event into the same fields and events the `choices` reader produces. Its tool calls are structured blocks,
+     * never text, so they reach [toolCalls] whole at `content_block_stop` and no fragment event is emitted.
+     */
+    private fun consumeAnthropic(obj: JsonObject, decoder: AnthropicStreamDecoder): List<SseEvent> {
+        if (sawDone) return emptyList()
+        val step = decoder.consume(obj)
+        if (firstDeltaAt == null && (step.reasoning.isNotEmpty() || step.text.isNotEmpty())) firstDeltaAt = now()
+        if (firstVisibleAt == null && step.text.isNotEmpty()) firstVisibleAt = now()
+        val out = ArrayList<SseEvent>()
+        if (step.reasoning.isNotEmpty()) out += SseEvent.Reasoning("thinking", step.reasoning)
+        if (step.text.isNotEmpty()) out += SseEvent.Content(step.text)
+        decoder.messageID?.let { chatCompletionId = it }
+        decoder.promptTokens?.let { promptTokens = it }
+        decoder.cachedTokens?.let { cachedPromptTokens = it }
+        decoder.completionTokens?.let { completionTokens = it }
+        decoder.finishReason?.takeIf { it != anthropicFinish }?.let { anthropicFinish = it; out += SseEvent.Finish(it) }
+        if (decoder.terminated) { sawDone = true; out += SseEvent.Done }   // message_stop is this wire's [DONE]
         return out
     }
 

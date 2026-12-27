@@ -38,6 +38,8 @@ class ChatRepository(
         return createThread(newId(), now).id
     }
     fun messages(threadId: String): Flow<List<MessageEntity>> = dao.observeMessages(threadId)
+    /** One message's text, by id (a search hit's landing point; android-only, 1.2.2): one row, never the whole chat. */
+    suspend fun messageContent(id: String): String? = dao.messagesByIds(listOf(id)).firstOrNull()?.content
     fun previews(): Flow<List<ThreadPreview>> = dao.observePreviews()
     /** Each thread's first user text, for ThreadListTitle (the list row and the header). */
     fun firstUserTexts(): Flow<List<ThreadFirstUser>> = dao.observeFirstUserTexts()
@@ -69,6 +71,8 @@ class ChatRepository(
         sourcesJson = sourcesJson, isE2EE = isE2EE, generatingTimeMs = generatingTimeMs, status = status, sentBeforeConfirmed = sentBeforeConfirmed,
     ).also {
         dao.upsertMessage(it)
+        // A reply that ended moves its chat up the list (ThreadActivity); a question and the start placeholder don't.
+        if (ThreadActivity.isActivity(role, status)) dao.bumpThreadActivity(threadId, now)
         search?.didWrite(ChatMessageRecord(it.id, it.threadId, it.role, it.timestamp, it.content))
     }
 
@@ -77,11 +81,17 @@ class ChatRepository(
     /** A question's sealed flag as its turn sent it (ChatViewModel's settle at the turn's end); no row, no write. */
     suspend fun setSealed(id: String, sealed: Boolean) = dao.setSealed(id, sealed)
 
+    /** How a message says it was sent, put back when it never left; no row, no write. */
+    suspend fun setSentMark(id: String, mark: String?) = dao.setSentMark(id, mark)
+
+    /** A sealed send's gate save (ChatViewModel): the question marked (timed [at] if it was not sealed) and its reply row, one transaction. */
+    suspend fun gateSave(questionId: String, at: Long?, reply: MessageEntity) = dao.gateSave(questionId, at, reply)
+
     /**
      * SEEDING ONLY (UiTestSeeding: a seeded chat stands for one written before 1.2.0). The send path no longer calls this:
      * iOS stores no title at send (it derives "first user text, else image" at display, ThreadListTitle, 1ba8d236), and a
      * stored first-words title with no source reads as IMPORTED to the generated-title rules (ChatTitleWrite.effectiveSource),
-     * so a chat that carried one could never be titled. 1.2.0 (the maintainer via pm, 2026-11-30): new chats store nothing at send;
+     * so a chat that carried one could never be titled. 1.2.0 (the maintainer, 2026-11-30): new chats store nothing at send;
      * chats written before keep their stored title and source (no backfill, no migration).
      */
     suspend fun titleFromFirstMessage(threadId: String, text: String) {
@@ -109,13 +119,12 @@ class ChatRepository(
     suspend fun rename(threadId: String, name: String?) { dao.rename(threadId, name?.trim()?.ifEmpty { null }) }
 
     /**
-     * SentBeforeConfirmed.settle (iOS): when [recordKey]'s verdict settles, every row still pending on it is
+     * SentBeforeConfirmed.settle (iOS): when [recordKey]'s verdict settles, every row still open on it is
      * rewritten — pass clears the mark, a hard fail turns it into "failed|". Unsettled (or a soft outcome) changes nothing.
      */
     suspend fun settleSentBeforeConfirmed(recordKey: String, outcome: SentBeforeConfirmed.Outcome): Int {
         if (outcome == SentBeforeConfirmed.Outcome.UNSETTLED) return 0
-        return dao.rewriteSentBeforeConfirmed(SentBeforeConfirmed.pending(recordKey),
-            SentBeforeConfirmed.resolved(SentBeforeConfirmed.pending(recordKey), recordKey, outcome))
+        return SentBeforeConfirmed.open(recordKey).sumOf { dao.rewriteSentBeforeConfirmed(it, SentBeforeConfirmed.resolved(it, recordKey, outcome)) }
     }
 
     /** ReplyMachine's deleteRows: replies replaced or discarded, by id, with every delete's scrub. */
@@ -126,17 +135,22 @@ class ChatRepository(
         afterDelete(all = false)
     }
 
-    /** iOS ChatView.retry(from:): the messages from [sinceMs] on are dropped so the turn can be generated again. Returns the dropped ids. */
-    suspend fun deleteMessagesSince(threadId: String, sinceMs: Long): List<String> {
-        val dropped = dao.messages(threadId).filter { it.timestamp >= sinceMs }.map { it.id }
-        dao.deleteMessagesSince(threadId, sinceMs)
-        if (dropped.isNotEmpty()) {
-            search?.didDelete(dropped)
-            // A retry deletes text too: the same scrub as every other delete (audit gardener, Pass 4-D — this path alone
-            // skipped it), and the dropped messages' image files.
-            afterDelete(all = false)
-        }
-        return dropped
+    /** What [replaceQuestion] did: the ids it [dropped] (their phone-only marks may go now that the delete is durable), and the [photos]' rows. */
+    class StoredQuestion(val dropped: List<String>, val photos: List<AttachmentEntity>)
+
+    /**
+     * A question's store write (ChatViewModel.send, hold): for a retry the old turn's rows [ids] deleted — by exact id, never by
+     * time — and the question saved with its [images], in one transaction ([ChatDao.replaceQuestion]), with every delete's scrub
+     * after it. The photos were a second write until 1.2.2: a kill between the two left a question asked with photos and
+     * showing none, and its retry sent the text alone. A repository with no [files] keeps no image and returns no row.
+     */
+    suspend fun replaceQuestion(ids: List<String>, question: MessageEntity, images: List<NewAttachment> = emptyList()): StoredQuestion {
+        val dropped = ids.filter { it != question.id }.distinct()
+        val photos = storePhotos(question.id, images) { rows -> dao.replaceQuestion(ids, question, rows) }
+        if (dropped.isNotEmpty()) search?.didDelete(dropped)
+        search?.didWrite(ChatMessageRecord(question.id, question.threadId, question.role, question.timestamp, question.content))
+        if (dropped.isNotEmpty()) afterDelete(all = false)
+        return StoredQuestion(dropped, photos)
     }
 
     /** Every delete ends here: image files whose rows cascaded away go, then the store's own scrub. */
@@ -152,27 +166,46 @@ class ChatRepository(
     class NewAttachment(val mime: String, val width: Int, val height: Int, val bytes: ByteArray, val thumbnail: ByteArray)
 
     /**
-     * A sent message's images (IMAGES.md §4): each file written to pending/ first, the rows inserted, then the files moved
-     * into place. Ids are random for a new send; [messageId]'s row must exist. Returns the rows as stored.
+     * A question's images (IMAGES.md §4): each file written to pending/ first, the rows written by [write] with the question's
+     * own, then the files moved into place. Ids are random for a new send. Returns the rows as stored.
+     *
+     * ONE step, never cut off by the chat closing (review of 1.2.2): the file work could not be, but the insert between its
+     * two halves could, and a question whose row was already stored (a held one, its chat left as it was held) kept its row
+     * and lost its photos. And rows that could not be written (the chat deleted meanwhile, a store that refused) leave no
+     * file: the pending ones counted as still being written, so no sweep of this process removed them. A pending file has its
+     * row's name, so a kill between the rows and the move is finished by the launch sweep ([AttachmentFiles.sweep]).
      */
-    suspend fun addAttachments(messageId: String, images: List<NewAttachment>): List<AttachmentEntity> {
-        val store = files ?: return emptyList()
-        if (images.isEmpty()) return emptyList()
-        val rows = ArrayList<AttachmentEntity>(); val pending = ArrayList<Pair<java.io.File, String>>()
-        images.forEachIndexed { i, img ->
-            val ext = if (img.mime == "image/png") "png" else "jpg"
-            val id = java.util.UUID.randomUUID().toString()
-            val path = id.replace("-", "") + "." + ext
-            pending += store.newPending(ext).apply { writeBytes(img.bytes) } to path
-            rows += AttachmentEntity(id, messageId, i, img.mime, img.width, img.height, path, img.thumbnail)
+    private suspend fun storePhotos(messageId: String, images: List<NewAttachment>, write: suspend (List<AttachmentEntity>) -> Unit): List<AttachmentEntity> {
+        val store = files
+        if (store == null || images.isEmpty()) { write(emptyList()); return emptyList() }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            val rows = ArrayList<AttachmentEntity>(); val pending = ArrayList<Pair<java.io.File, String>>()
+            try {
+                store.work { images.forEachIndexed { i, img ->
+                    val ext = if (img.mime == "image/png") "png" else "jpg"
+                    val id = java.util.UUID.randomUUID().toString()
+                    val path = id.replace("-", "") + "." + ext
+                    // listed before it is written: a write that fails half-way is discarded with the rest
+                    val file = store.newPending(ext, name = path); pending += file to path
+                    file.writeBytes(img.bytes)
+                    rows += AttachmentEntity(id, messageId, i, img.mime, img.width, img.height, path, img.thumbnail)
+                } }
+                write(rows)
+            } catch (e: Throwable) {
+                runCatching { store.work { for ((f, _) in pending) store.discard(f) } }
+                throw e
+            }
+            store.work { for ((f, p) in pending) store.commit(f, p) }
+            rows
         }
-        dao.insertAttachments(rows)
-        for ((f, p) in pending) store.commit(f, p)
-        return rows
     }
 
+    /** Images for a message already stored ([messageId]'s row must exist), as [storePhotos] stores a question's. Returns the rows as stored. */
+    suspend fun addAttachments(messageId: String, images: List<NewAttachment>): List<AttachmentEntity> =
+        if (images.isEmpty()) emptyList() else storePhotos(messageId, images) { rows -> if (rows.isNotEmpty()) dao.insertAttachments(rows) }
+
     /** A stored image's bytes, or null when its file is gone. */
-    fun attachmentBytes(path: String): ByteArray? = files?.resolve(path)?.takeIf { it.isFile }?.readBytes()
+    fun attachmentBytes(path: String): ByteArray? = files?.read(path)
 
     /** At launch: files no row names, and anything an interrupted import or send left pending. */
     suspend fun sweepAttachmentFiles(): Int = files?.sweep(includePending = true) { dao.attachmentPaths() } ?: 0
@@ -184,6 +217,8 @@ class ChatRepository(
      */
     suspend fun supersede(oldIds: List<String>, question: MessageEntity, askedAt: Long, reply: MessageEntity) {
         dao.supersede(oldIds, question.id, askedAt, reply)
+        // Think Harder's reply landing is a reply that ended: its chat moves up when it ended complete or cut off (ThreadActivity).
+        if (ThreadActivity.isActivity(reply.role, reply.status)) dao.bumpThreadActivity(reply.threadId, reply.timestamp)
         search?.didDelete(oldIds)
         search?.didWrite(ChatMessageRecord(question.id, question.threadId, question.role, askedAt, question.content))
         search?.didWrite(ChatMessageRecord(reply.id, reply.threadId, reply.role, reply.timestamp, reply.content))

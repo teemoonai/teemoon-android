@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.2.1; adds presetsWithoutKey)
-//        teemoon/Providers/ProviderStore.swift (iOS v1.2.1; endpointKey, and the key halves of connectProvider/removeProvider)
+// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.3.0; adds presetsWithoutKey)
+//        teemoon/Providers/ProviderStore.swift (iOS v1.3.0; endpointKey, and the key halves of connectProvider/removeProvider)
 //
 // Where a provider key lives in the Keystore, and how it is read and written.
 // ProviderStore itself is a human row; this is its credential half over an
@@ -11,6 +11,12 @@ package ai.teemoon.providers
 object ProviderAccounts {
     /** The key one record per place is matched on. Trimmed, case-folded, and trailing slashes dropped, so `…/v1` and `…/V1/ ` are one endpoint. */
     fun endpointKey(endpoint: String): String = endpoint.trim().lowercase().trimEnd('/')
+
+    /**
+     * One place, however its address is spelled: what "autodetect keys" finds a saved setup by. [endpointKey], and for a
+     * Messages address the one its sends post to ([Provider.presetMatchKey]). Never an account: a key stays where it was written.
+     */
+    fun placeKey(endpoint: String): String = Provider.messagesPlace(endpoint) ?: endpointKey(endpoint)
 
     /**
      * The Keystore account a provider's key lives under: its ENDPOINT, normalized.
@@ -40,6 +46,8 @@ class ProviderCredentials(
     private val keystore: Keystore,
     private val providers: () -> List<Provider>,
     private val log: (String) -> Unit = {},
+    /** Where [facts] are refilled after a key or the provider list changes (1.2.2, DiskLane): the app's key lane, so the next draw finds them; the default refills at the next ask, on the asker's thread, as before. */
+    private val disk: DiskLane = DiskLane.Inline,
 ) {
     /**
      * Reads a key, moving it to the endpoint account if it is still under the
@@ -93,6 +101,19 @@ class ProviderCredentials(
     }
 
     /**
+     * The setup "autodetect keys" finds at [endpoint]'s place, however its address is spelled ([ProviderAccounts.placeKey]): the one whose key it
+     * asks about is the one whose key it replaces. Of several, one with a key, and first the one spelled the same.
+     */
+    fun setupAtPlace(endpoint: String): Provider? {
+        val here = providers().filter { !it.isLocal && ProviderAccounts.placeKey(it.endpoint) == ProviderAccounts.placeKey(endpoint) }
+            .sortedByDescending { ProviderAccounts.endpointKey(it.endpoint) == ProviderAccounts.endpointKey(endpoint) }
+        return here.singleOrNull() ?: here.firstOrNull { credential(it).isNotEmpty() } ?: here.firstOrNull()
+    }
+
+    /** [setupAtPlace]'s key, for its question only. Never for a request: a setup reads the key saved under its own address ([credential]). */
+    fun savedAtPlace(endpoint: String): String? = setupAtPlace(endpoint)?.let(::credential)?.ifEmpty { null }
+
+    /**
      * The presets the "add cloud key" picker offers: every preset with no key
      * saved against its endpoint.
      *
@@ -142,8 +163,25 @@ class ProviderCredentials(
      */
     fun warm(providers: List<Provider>) { for (p in providers) facts(p) }
 
+    /** How many times each account's key was written or removed in this process (under facts' lock). */
+    private val revisions = HashMap<String, Int>()
+
+    /**
+     * Moves whenever the key stored for [provider]'s address is written or removed, so a send that waited can tell that its key
+     * is no longer the one it was tapped with, without opening the Keystore. A key only read, or moved to its endpoint account, is the same key.
+     */
+    fun keyRevision(provider: Provider): Int = ProviderAccounts.keyAccount(provider)?.let { synchronized(facts) { revisions[it] } } ?: 0
+
+    private fun keyWritten(account: String?) { if (account != null) synchronized(facts) { revisions[account] = (revisions[account] ?: 0) + 1 } }
+
     /** Any key written or removed: what drawing knew is read again. */
-    private fun keysChanged() = synchronized(facts) { writes++; facts.clear() }
+    private fun keysChanged() { synchronized(facts) { writes++; facts.clear() }; refill() }
+
+    /**
+     * Reads every provider's [facts] again on the lane, ahead of the screen that will ask for them: after a key write, and
+     * when the app says its provider list changed. Without a lane this does nothing and the next ask reads, as before.
+     */
+    fun refill() { if (disk.background) disk.run { warm(providers()) } }
 
     fun browseCredential(provider: Provider): String {
         val byID = credential(provider).trim()
@@ -164,7 +202,7 @@ class ProviderCredentials(
     }
 
     /** The endpoint-keyed write. [legacyID] is cleared alongside, so a record that still had an id copy doesn't keep answering with a key the user just removed. */
-    fun setCredential(apiKey: String, endpoint: String?, legacyID: String?) = try { writeCredential(apiKey, endpoint, legacyID) } finally { keysChanged() }
+    fun setCredential(apiKey: String, endpoint: String?, legacyID: String?) = try { writeCredential(apiKey, endpoint, legacyID) } finally { keyWritten(endpoint?.let(ProviderAccounts::keyAccount)); keysChanged() }
 
     private fun writeCredential(apiKey: String, endpoint: String?, legacyID: String?) {
         val trimmed = apiKey.trim()
@@ -182,6 +220,20 @@ class ProviderCredentials(
     }
 
     /**
+     * A setup was moved from [old]'s address to another one (the edit form): the key stored under the old address goes, unless a
+     * setup in [remaining] still answers at it. A key is stored per address, and the form writes it under the new one after
+     * this, so the old copy was left where nothing listed it and nothing could remove it, and a setup added on that address
+     * later came with it (security review, 2026-12-22). The same address, however it is spelled, is no move.
+     */
+    fun setupMoved(old: Provider, moved: Provider, remaining: List<Provider>) {
+        val account = ProviderAccounts.keyAccount(old) ?: return
+        if (account == ProviderAccounts.keyAccount(moved) || remaining.any { ProviderAccounts.keyAccount(it) == account }) return
+        runCatching { keystore.delete(account) }.onFailure { log("[providers] could not remove a moved setup's old key: $it") }
+        keyWritten(account)
+        keysChanged()
+    }
+
+    /**
      * Removes a provider's stored key — both accounts: the endpoint one this
      * record uses, and any legacy id copy that never got migrated. Leaving
      * either behind is an unreachable, unremovable secret.
@@ -189,6 +241,6 @@ class ProviderCredentials(
     fun removeSecrets(provider: Provider) {
         ProviderAccounts.keyAccount(provider)?.let { runCatching { keystore.delete(it) } }
         runCatching { keystore.delete(provider.id) }
-        keysChanged()
+        keyWritten(ProviderAccounts.keyAccount(provider)); keysChanged()
     }
 }

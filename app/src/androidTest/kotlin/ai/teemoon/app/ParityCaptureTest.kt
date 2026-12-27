@@ -126,7 +126,7 @@ class ParityCaptureTest {
     /** iOS's `app.swipeUp()`: drag the sheet to its large detent. */
     private fun expand() { compose.onRoot().performTouchInput { swipe(Offset(width * 0.5f, height * 0.6f), Offset(width * 0.5f, height * 0.12f), 300) }; Thread.sleep(1_000) }
     /** Cancels the add/edit form and waits for its sheet to be gone — its keyboard leaves with it and the where sheet re-lays out. */
-    private fun cancelForm() { tap("cancel", settle = 300); compose.waitUntil(10_000) { compose.onAllNodes(hasText("save")).fetchSemanticsNodes().isEmpty() }; Thread.sleep(1_000) }
+    private fun leaveForm() { tap("back", settle = 300); compose.waitUntil(10_000) { compose.onAllNodes(hasText("save")).fetchSemanticsNodes().isEmpty() }; Thread.sleep(1_000) }
     private fun whereChip() { tapTag("chat.whereChip"); wait("where") }
     private fun send(prompt: String, waitReply: Boolean) {
         tapTag("chat.composer", 300); compose.onAllNodesWithTag("chat.composer")[0].performTextInput(prompt); Thread.sleep(300)
@@ -143,13 +143,12 @@ class ParityCaptureTest {
     @Test fun b_noKeys() {
         launch(UiTestSeeding.EXTRA_LOCAL_ENDPOINT to local, UiTestSeeding.EXTRA_LOCAL_MODEL to "fake-model").use {
             tap("chats"); shot("chats_list"); tap("close")
-            whereChip(); tap("cloud"); shot("where_cloud"); tap("all"); expand(); tapTag("where.preset.grok"); shot("add_key_grok", expect = "add grok key"); tap("cancel"); tap("close")
-            tap("settings"); tap("search"); shot("search_settings", expect = "web search"); back(); tap("places & keys", 1); shot("places_hub"); tap("cloud keys"); shot("places_cloud"); back(); back(); back()
+            whereChip(); tap("cloud"); shot("where_cloud"); tap("all"); expand(); tapTag("where.preset.grok"); shot("add_key_grok", expect = "add grok key"); tap("back"); tap("close")
+            tap("settings"); tap("search"); shot("search_settings", expect = "web search"); back(); tap("places & keys", 1); shot("places"); back(); back()
             // the home server with no keys, as iOS's test1 (these paired against a keyed Android state until 2026-09-10)
             tap("chats"); tap("new chat"); shot("chat_empty")   // the home server is the seeded place already; picking it again left the sheet open
-            whereChip(); shot("where_all"); tap("phone"); shot("where_phone"); tap("home"); shot("where_home"); tap("all"); expand(); tap("connect a computer"); shot("add_computer"); cancelForm(); tap("close")
+            whereChip(); shot("where_all"); tap("phone"); shot("where_phone"); tap("home"); shot("where_home"); tap("all"); expand(); tap("connect a computer"); shot("add_computer"); leaveForm(); tap("close")
             tap("settings"); shot("settings_root", expect = "appearance"); tap("appearance"); shot("appearance", expect = "font"); back(); tap("chats", 1); shot("chats_settings", expect = "chats"); back(); back()
-            tap("settings"); tap("places & keys", 1); tap("home machines"); shot("places_machines"); back(); back(); back()
             tap("on your own machine"); shot("trust_local"); back()
             send("what is the capital of france?", waitReply = false); shot("chat_failed_turn")   // the send drops the prompt focus itself now (ChatView.performGenerate)
         }
@@ -169,7 +168,7 @@ class ParityCaptureTest {
             if (compose.onAllNodesWithTag("chat.sourcesChip").fetchSemanticsNodes().isNotEmpty()) { tapTag("chat.sourcesChip"); Thread.sleep(900); shot("sources_sheet"); tap("close") }
             tap("chats"); shot("chats_list_populated"); tap("close")
             whereChip(); tap("cloud"); shot("where_cloud_keyed"); tap("all"); tap("close")
-            tap("settings"); tap("search"); shot("search_settings_keyed", expect = "web search"); back(); tap("places & keys", 1); shot("places_hub_keyed"); tap("cloud keys"); shot("places_cloud_keyed"); back(); back(); back()
+            tap("settings"); tap("search"); shot("search_settings_keyed", expect = "web search"); back(); tap("places & keys", 1); shot("places_keyed"); back(); back()
         }
     }
 

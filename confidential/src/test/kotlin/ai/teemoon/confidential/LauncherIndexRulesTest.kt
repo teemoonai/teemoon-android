@@ -1,6 +1,6 @@
-// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.1; the rules of conformance/nearai-trust/launcher-index-rules.json:
+// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.3.0; the rules of conformance/nearai-trust/launcher-index-rules.json:
 //        the signer, the child's linux/amd64 entry, the bytes' hash, a registry that does not answer; and the search order);
-//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.2.1), the rules file at its bytes there
+//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.3.0), the rules file at its bytes there
 //
 // Trust scope (d): the launcher's measured child has no attestation of its own; its multi-platform index does. The
 // same inputs give iOS's answer (the maintainer 2026-11-07: "1.1 must match").
@@ -39,7 +39,7 @@ class LauncherIndexRulesTest {
     /** Rule a: org-level trust is not enough — only the builder's workflow on master signs the index. */
     @Test fun ruleA_onlyTheBuilderSigns() {
         for (c in cases("rule_a_signer")) {
-            val got = ProvenanceService.signedByItsBuilder(ImageProvenance.Verified(c.s("repository"), c.s("workflow_identity"), c.s("source_ref"), "8e07c358", true))
+            val got = ProvenanceService.signedByItsBuilder(ImageProvenance.Verified(c.s("repository"), c.s("workflow_identity"), c.s("source_ref"), "8e07c358"))
             assertEquals(c.s("name"), c.s("expect"), if (got is ImageProvenance.Verified) "verified" else "refused")
             if (c.s("expect") == "refused") {
                 assertEquals("${c.s("name")}: $got", c.s("reason"), kind(got))
@@ -59,11 +59,11 @@ class LauncherIndexRulesTest {
         val outOfOrg = ImageProvenance.Unverified(ImageProvenance.Reason.IdentityNotTrusted("https://github.com/someone/x/.github/workflows/b.yml@main"))
         assertEquals(reason("identityNotTrusted"), outOfOrg.failureReason)
         val wrongBranch = ProvenanceService.signedByItsBuilder(ImageProvenance.Verified(ProvenanceService.BUILDER_REPOSITORY,
-            ProvenanceService.BUILDER_REPOSITORY + "/.github/workflows/build.yml@refs/heads/dev", "refs/heads/dev", null, true))
+            ProvenanceService.BUILDER_REPOSITORY + "/.github/workflows/build.yml@refs/heads/dev", "refs/heads/dev", null))
         assertEquals(reason("identityNotThisBuild"), wrongBranch.failureReason)
         // out of org through the same gate keeps the out-of-org words
         val elsewhere = ProvenanceService.signedByItsBuilder(ImageProvenance.Verified("https://github.com/someone/x",
-            "https://github.com/someone/x/.github/workflows/build.yml@refs/heads/master", "refs/heads/master", null, true))
+            "https://github.com/someone/x/.github/workflows/build.yml@refs/heads/master", "refs/heads/master", null))
         assertEquals(reason("identityNotTrusted"), elsewhere.failureReason)
         val manifest = ManifestProvenance.Incomplete(emptyList(), listOf(ProvenanceFailure(launcher, wrongBranch)), emptyList())
         assertFalse("a wrong-build signer is negative evidence", manifest.isInconclusive)
@@ -125,7 +125,7 @@ class LauncherIndexRulesTest {
             return ProvenanceResponse(200, mapOf("docker-content-digest" to "sha256:$d"), ByteArray(0))
         }
     }
-    private fun service(hub: Hub) = ProvenanceService(http = hub, cache = InMemoryProvenanceCacheStore(), upgradeAttempted = HashSet(), recentMisses = HashMap(), sleepMs = {})
+    private fun service(hub: Hub) = ProvenanceService(http = hub, cache = InMemoryProvenanceCacheStore())
     private val launcher get() = ImageRef(image = "nearaidev/compose-manager-launcher", digest = child)
 
     /** End to end: prod names the index, its bytes list the child, the builder signed the index — the child is verified, with its commit. */

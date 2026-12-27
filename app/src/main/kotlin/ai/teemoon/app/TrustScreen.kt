@@ -1,4 +1,5 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; 1.1.1 audit A9: the ladder intro)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS port pending (1.2.2); backlog #78 cause 3: the re-verify's small progress indicator, disabled while it runs)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; 1.1.1 audit A9: the ladder intro)
 // Renders a TrustSnapshot: the hero verdict, then the everyday chain and
 // pillars or the expert evidence — what you still trust, and the self-verify
 // script. (The documented verification run itself is VerificationRun.kt's
@@ -65,6 +66,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** near.ai's TEE green (`teeVerified`), amber for advisories, red for breaks; the rest defers to the theme. */
 @Composable
@@ -132,12 +136,14 @@ fun TrustScreen(
     Column(Modifier.fillMaxSize().background(TeemoonColors.groupedBackground).statusBarsPadding().navigationBarsPadding().imePadding()) {
         // the bar is pinned; the ladder scrolls UNDER it, into its band (SheetHeaderBand; a sheet's toolbar on iOS)
         val ladder = rememberScrollState()
+        val jumpScope = androidx.compose.runtime.rememberCoroutineScope()
+        val spots = remember(ladder) { SectionSpots(jumpScope, ladder) }
         val underBar by remember(ladder) { androidx.compose.runtime.derivedStateOf { ladder.value > 0 } }
         SheetHeaderScaffold(header = { NavBar("who can read this?", leading = { CircleButton(Icons.Filled.Close, "close", onBack) }) },
             scrolled = { underBar }, modifier = Modifier.weight(1f).fillMaxWidth()) { barHeight ->
         Column(Modifier.fillMaxSize().verticalScroll(ladder)) {
         // TrustLadderView.swift:151, .padding(20) under the bar
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = barHeight + 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {   // the hero sits 30pt under the bar on the tag
+        Column(spots.pageModifier.padding(start = 20.dp, end = 20.dp, top = barHeight + 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {   // the hero sits 30pt under the bar on the tag
         val none = snapshot.none
         if (none != null) {
             NoneView(none, rung, if (none.offersEncryptedModels) encryptedModelCTA else null, onEncryptedModelCTA, incident = incidentCard, onDismissIncident = onDismissIncidentCard)
@@ -147,12 +153,15 @@ fun TrustScreen(
             if (rung == TrustRung.EVERYDAY) incidentCard?.let { n -> IncidentCard(n, onDismissIncidentCard?.let { d -> { d(n) } }) }
             RungPicker(rung) { rung = it }
             val uri = LocalUriHandler.current
+            val copy: (String) -> Unit = { v -> onCopyScript?.invoke(v) }
+            // the expert view's links go to its own sections (iOS expertJump)
+            val clear = with(androidx.compose.ui.platform.LocalDensity.current) { (barHeight + SheetHeaderBand.BELOW + SheetHeaderBand.FADE).toPx() }
             // an incident's link leaves for its page; every other jump is "see the proof", the expert rung
-            val jump: (ChainNode) -> Unit = { n -> n.jumpTarget?.takeIf { it.startsWith("https://") }?.let { runCatching { uri.openUri(it) } } ?: run { rung = TrustRung.EXPERT } }
+            val jump: (ChainNode) -> Unit = { n -> n.jumpTarget?.takeIf { it.startsWith("https://") }?.let { runCatching { uri.openUri(it) } } ?: run { val shown = rung; rung = TrustRung.EXPERT; if (shown == TrustRung.EXPERT) spots.go(n.jumpTarget ?: n.jumpTitle, clear) else spots.go(SectionSpots.CHAIN, clear, laterFrames = 2) } }
             if (rung == TrustRung.EVERYDAY) {
                 // chainSection: the headline, then the rail (1.1.2's ladder: no running-code comparison), then 1B's slot
                 Column(verticalArrangement = Arrangement.spacedBy(TrustUi112Layout.FOOT_GAP)) {
-                    Text("how your words reach ${snapshot.modelName}, sealed to its enclave key", style = MaterialTheme.typography.titleSmall)
+                    Text("how your message reaches ${snapshot.modelName}", style = MaterialTheme.typography.titleSmall)
                     ChainRail(TrustChain.everyday(snapshot.verdict.everydayLadder, halted = snapshot.chainHalted), rung, onJump = jump)
                     snapshot.verdict.everydayFoot?.let { foot ->
                         // set apart by a hairline: it is not a step your words take
@@ -164,32 +173,38 @@ fun TrustScreen(
                 // trust-ladder redesign (6e7112e, 2026-07-18) — before the port began; the Android screen was built
                 // over AttestationSummary.pillars, which iOS keeps only as data, and rendered them under the chain for
                 // three weeks (found 2026-09-24 in the first side-by-side capture).
-                EvidenceCard("what you still trust", "the one part no proof can remove.") {
+                EvidenceCard("what you still trust", "") {
                     TrustRow("shield.lefthalf.filled", snapshot.expert.residualEveryday)
                 }
             } else {
-                // The expert rung as 1.1.1 shipped it (the maintainer 2026-11-28, private notes: "i didnt want
+                // The expert rung as 1.1.1 shipped it (the maintainer 2026-11-28, the planning notes: "i didnt want
                 // attesrstion expert to chabge"): the expert chain, known code, genuine hardware, the model node's tls key,
                 // disclosed limits, what you still trust, re-check. One addition, the incidents card (the maintainer "Yes to all three",
                 // 2026-11-25; "trust card + expert row stay", 2026-11-27): a closed incident is expert-only after its 30 days.
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("how your words reach ${snapshot.modelName}, sealed to its enclave key", style = MaterialTheme.typography.titleSmall)
-                    ChainRail(snapshot.expertNodes, rung, onJump = jump)
+                Column(spots.at(SectionSpots.CHAIN), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("how your message reaches ${snapshot.modelName}", style = MaterialTheme.typography.titleSmall)
+                    ChainRail(snapshot.expertNodes, rung, onJump = jump, onCopy = copy)
                 }
                 if (snapshot.incidents.isNotEmpty()) ExpertIncidentsCard(snapshot.incidents, onShowExposed)
-                val x = snapshot.expert
+                val x = snapshot.expert; val toHome: (ai.teemoon.confidential.NearHome) -> Unit = { spots.go(it.title, clear) }
                 // known code: the enclave groups — every image the quote measures, traced to public source
-                Section("known code", x.knownCodeIntro) {
-                    x.enclaveGroups.forEach { EnclaveGroupView(it, rung, onCopy = { v -> onCopyScript?.invoke(v) }, scope = if (it.primary) x.scope else null) }
+                Section("known code", x.knownCodeIntro, spots.at("known code")) {
+                    // the errors of an enclave this card has no group for
+                    listOf(ai.teemoon.confidential.NearHome.MODEL_ENCLAVE, ai.teemoon.confidential.NearHome.GATEWAY_ENCLAVE).filter { home -> x.enclaveGroups.none { it.primary == (home == ai.teemoon.confidential.NearHome.MODEL_ENCLAVE) } }
+                        .forEach { home -> x.errors[home]?.let { SectionErrorView(it, copy) } }
+                    x.enclaveGroups.forEach { EnclaveGroupView(it, rung, onCopy = { v -> onCopyScript?.invoke(v) }, scope = if (it.primary) x.scope else null,
+                        error = x.errors[if (it.primary) ai.teemoon.confidential.NearHome.MODEL_ENCLAVE else ai.teemoon.confidential.NearHome.GATEWAY_ENCLAVE],
+                        mark = x.cards[if (it.primary) ai.teemoon.confidential.NearHome.MODEL_ENCLAVE else ai.teemoon.confidential.NearHome.GATEWAY_ENCLAVE],
+                        proof = x.proofs[if (it.primary) ai.teemoon.confidential.NearHome.MODEL_ENCLAVE else ai.teemoon.confidential.NearHome.GATEWAY_ENCLAVE] ?: ai.teemoon.confidential.CardProof()) }
                     x.knownCodeEmpty?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel) }
                     x.auditStamp?.let { Text(it.text, style = MaterialTheme.typography.labelSmall, color = if (it.stale) TrustTone.ADVISORY.color() else TeemoonColors.secondaryLabel) }
                 }
-                if (x.hardware.isNotEmpty()) EvidenceCard("genuine hardware", x.hardwareSubtitle) { x.hardware.forEach { EvidenceRowView(it) } }
-                x.transport?.let { EvidenceCard(ExpertSections.TRANSPORT_TITLE, ExpertSections.TRANSPORT_SUBTITLE) { EvidenceRowView(it) } }
-                EvidenceCard("disclosed limits", ExpertSections.LIMITS_SUBTITLE) {
+                if (x.hardware.isNotEmpty()) Box(spots.at("genuine hardware")) { EvidenceCard("genuine hardware", x.hardwareSubtitle) { x.hardware.forEach { EvidenceRowView(it, onCopy = copy, onJump = toHome) } } }
+                x.transport?.let { Box(spots.at(ExpertSections.TRANSPORT_TITLE)) { EvidenceCard(ExpertSections.TRANSPORT_TITLE, ExpertSections.TRANSPORT_SUBTITLE) { EvidenceRowView(it, onCopy = copy, onJump = toHome) } } }
+                EvidenceCard("disclosed limits", "") {
                     x.limits.forEach { (title, detail) -> LimitRow(title, detail) }
                 }
-                EvidenceCard("what you still trust", "verification shrinks what you trust — it can't take it to zero. this is the part no proof removes.") {
+                EvidenceCard("what you still trust", "checks reduce what you have to trust. they can't remove it.") {
                     x.residualExpert.forEach { (icon, text) -> TrustRow(icon, text) }
                 }
                 ReverifySection(snapshot, onCopyScript)
@@ -221,11 +236,31 @@ internal fun Hero(s: TrustSnapshot, onReverify: () -> Unit) {
         Text(s.verdict.heroTitle, style = MaterialTheme.typography.headlineLarge)   // TrustLadderView+Hero: .title.weight(.bold), 28pt
         Text(s.verdict.heroSubtitle, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-            if (s.metaLine.isNotEmpty()) Text(s.metaLine, style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel)
-            Row(Modifier.clickable(onClick = onReverify).semantics(mergeDescendants = true) { contentDescription = A11yLabels.RE_RUN_VERIFICATION },
+            // #131: the status line is the stamp, or the re-verify's own state: "checking again…" while its fetch runs, then the attempt
+            // and its time while a check still fails, so a second failure doesn't look like nothing happened. The words are ReverifyStatus's;
+            // only the clock time is formatted here, in the device's own 12/24-hour format. The line may wrap under itself (three rows at most);
+            // the button keeps its place at the line's end.
+            val status = s.reverifyStatus
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val (line, tag) = when (status) {
+                ai.teemoon.confidential.ReverifyStatus.Checking -> ai.teemoon.confidential.ReverifyStatus.CHECKING to "trust.status.checking"
+                is ai.teemoon.confidential.ReverifyStatus.Tried -> ai.teemoon.confidential.ReverifyStatus.line(status,
+                    android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(status.at.toEpochMilli()))) to "trust.status.tried"
+                null -> s.metaLine to "trust.status"
+            }
+            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel, maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag(tag))
+            // backlog #78: while a re-verify's fetch runs, the small progress indicator the ladder already draws ("verifying recipe…") in
+            // place of the arrow, and the button is disabled (iOS port pending (1.2.2)). The gate reads nothing of it.
+            val running = s.reverifying
+            Row(Modifier.testTag("trust.reverify").clickable(enabled = !running, onClick = onReverify)
+                .semantics(mergeDescendants = true) { contentDescription = if (running) A11yLabels.RE_RUN_VERIFICATION_RUNNING else A11yLabels.RE_RUN_VERIFICATION },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Filled.Refresh, null, tint = TeemoonColors.tint, modifier = Modifier.size(14.dp))
-                Text("re-verify", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = TeemoonColors.tint)
+                if (running) Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(10.dp).testTag("trust.reverifying"), color = TeemoonColors.secondaryLabel, strokeWidth = 1.5.dp)
+                }
+                else Icon(Icons.Filled.Refresh, null, tint = TeemoonColors.tint, modifier = Modifier.size(14.dp))
+                Text("re-verify", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium), color = if (running) TeemoonColors.secondaryLabel else TeemoonColors.tint, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -282,7 +317,7 @@ private fun OpenLockGlyph(color: Color) {
 
 /** ChainRailView: each node on a spine — the status circle, then a 2pt segment to the next node (dashed red after a break). */
 @Composable
-internal fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNode) -> Unit) {
+internal fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNode) -> Unit, onCopy: (String) -> Unit = {}) {
     val uri = LocalUriHandler.current
     Column {
         nodes.forEachIndexed { index, node ->
@@ -293,8 +328,9 @@ internal fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNo
                     if (!last) {
                         val segment = when {
                             // the line into a greyed or failing step is grey too: nothing green leads into a halted chain or a red ✕
-                            node.dimmed || nodes[index + 1].status == ChainNode.Status.FAIL ||
-                                nodes[index + 1].dimmed && node.status != ChainNode.Status.FAIL -> TeemoonColors.separator
+                            // under a block nothing leads green into a check that couldn't finish (iOS TrustVerdict.greyRails)
+                            node.dimmed || nodes[index + 1].status == ChainNode.Status.FAIL || nodes[index + 1].status == ChainNode.Status.ALERT && nodes.any { it.dimmed } ||
+                                (nodes[index + 1].dimmed || nodes[index + 1].status == ChainNode.Status.NOT_CHECKED) && node.status != ChainNode.Status.FAIL -> TeemoonColors.separator
                             node.status == ChainNode.Status.OK || node.status == ChainNode.Status.ORIGIN || node.status == ChainNode.Status.INFO -> TeemoonColors.verified.copy(alpha = 0.55f)
                             node.status == ChainNode.Status.ALERT -> TeemoonColors.orange.copy(alpha = 0.55f)
                             node.status == ChainNode.Status.FAIL -> TeemoonColors.red
@@ -309,15 +345,20 @@ internal fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNo
                 Column(Modifier.weight(1f).padding(bottom = if (last) 2.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     val title = if (rung == TrustRung.EVERYDAY) node.everydayTitle ?: node.title else node.title
                     val detail = if (rung == TrustRung.EVERYDAY) node.everydayDetail ?: node.detail else node.detail
-                    val titleColor = when { node.dimmed -> TeemoonColors.secondaryLabel; node.status == ChainNode.Status.FAIL -> TeemoonColors.red; node.status == ChainNode.Status.ALERT -> TeemoonColors.orange; else -> TeemoonColors.label }
+                    val titleColor = when { node.dimmed || node.status == ChainNode.Status.NOT_CHECKED -> TeemoonColors.secondaryLabel; node.status == ChainNode.Status.FAIL -> TeemoonColors.red; node.status == ChainNode.Status.ALERT -> TeemoonColors.orange; else -> TeemoonColors.label }
                     Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = titleColor)
                     // an empty detail draws no line: the incident's slot is its title and its link (3A), and a blank line read as a gap
                     if (detail.isNotEmpty()) Text(proofText(detail, tokenColor = TeemoonColors.label, proseColor = TeemoonColors.secondaryLabel), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel.copy(alpha = if (node.dimmed) 0.55f else 1f))
+                    node.part?.let { part ->
+                        Text(part.title, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = titleColor, modifier = Modifier.padding(top = 5.dp))
+                        Text(part.detail, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel.copy(alpha = if (node.dimmed) 0.55f else 1f))
+                    }
+                    if (rung == TrustRung.EXPERT) { node.line?.let { Text(ai.teemoon.confidential.NearFailureText.clean(it), style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel) }; NearFailureRows(node.errors, onCopy, node.detail) }
                     if (rung.showsValues) node.value?.let { ValuePill(it, node.copyValue) }
                     val showJump = node.jumpTitle != null && (rung.showsLinks || node.jumpAtEveryday)
                     // LinkFlow, not a Row: a link that doesn't fit starts a new line instead of squeezing (2026-11-01)
                     if (showJump || (rung.showsLinks && node.links.isNotEmpty())) LinkFlow(Modifier.padding(top = 2.dp)) {
-                        if (showJump) Text("${node.jumpTitle} ${if (node.jumpTarget?.startsWith("https://") == true) "↗" else "↓"}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, textDecoration = LinkUnderline), color = TeemoonColors.link, modifier = Modifier.clickable { onJump(node) })
+                        if (showJump) Text("${node.jumpTitle} ${if (node.jumpTarget?.startsWith("https://") == true) "↗" else if (node.jumpUp) "↑" else "↓"}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, textDecoration = LinkUnderline), color = TeemoonColors.link, modifier = Modifier.clickable { onJump(node) })
                         if (rung.showsLinks) node.links.forEach { l -> Text("${l.title} ↗", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, textDecoration = LinkUnderline), color = TeemoonColors.link, modifier = Modifier.clickable { runCatching { uri.openUri(l.url) } }) }
                     }
                 }
@@ -331,7 +372,7 @@ private fun StatusIcon(node: ChainNode) {
     val size = 26.dp
     // a step greyed by a block, a stale record or an earlier failure was not checked: an empty grey ring — a ✓ reads as
     // passed (pm on trust-blocked-chain-and-gateway-row, 2026-11-06)
-    if (node.dimmed && node.status != ChainNode.Status.ORIGIN && node.status != ChainNode.Status.FAIL) {
+    if (node.status == ChainNode.Status.NOT_CHECKED || node.dimmed && node.status != ChainNode.Status.ORIGIN && node.status != ChainNode.Status.FAIL) {
         Box(Modifier.size(size).padding(3.dp).border(1.5.dp, TeemoonColors.secondaryLabel, CircleShape))
         return
     }
@@ -344,6 +385,7 @@ private fun StatusIcon(node: ChainNode) {
         ChainNode.Status.INFO -> FilledCircleGlyph("i", TeemoonColors.secondaryLabel)
         ChainNode.Status.FAIL -> FilledCircleGlyph("×", TeemoonColors.red)
         // the spoke wheel, whole in every frame: Material's arc is a "," in a still (trust-pending-state Q5, the maintainer 2026-11-06)
+        ChainNode.Status.NOT_CHECKED -> Unit   // the ring above
         ChainNode.Status.PENDING -> SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.size(16.dp))
     }
 }
@@ -366,14 +408,14 @@ internal fun LimitRow(title: String, detail: String) {
         Box(Modifier.size(18.dp).border(1.5.dp, TeemoonColors.secondaryLabel, CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(width = 8.dp, height = 1.5.dp).background(TeemoonColors.secondaryLabel)) }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
         }
     }
 }
 
 @Composable
-private fun Section(title: String, subtitle: String?, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun Section(title: String, subtitle: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -454,9 +496,9 @@ private fun NoneView(
     }
     // Expert: the technical reason there is nothing to attest. Everyday readers are told what it MEANS above;
     // this is the same fact in the vocabulary someone would use to check it.
-    if (rung == TrustRung.EXPERT) {
+    if (rung == TrustRung.EXPERT && n.technicalReasons.isNotEmpty()) {
         EvidenceCard("why there's nothing to attest", "the technical reason, for the record.") {
-            NoneReasons.ROWS.forEach { (title, detail) -> LimitRow(title, detail) }
+            n.technicalReasons.forEach { (title, detail) -> LimitRow(title, detail) }
         }
     }
     n.footnote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel) }
@@ -495,4 +537,27 @@ private fun ShieldCheckGlyph(color: Color, sizeDp: Dp = 18.dp) {
     drawLine(ground, Offset(w * 0.30f, h * 0.50f), Offset(w * 0.44f, h * 0.64f), strokeWidth = tick.width, cap = tick.cap)
     drawLine(ground, Offset(w * 0.44f, h * 0.64f), Offset(w * 0.71f, h * 0.36f), strokeWidth = tick.width, cap = tick.cap)
     }
+}
+
+/**
+ * The expert view's sections as places a link goes to, by name. A jump puts the section's top just clear of the pinned bar and its
+ * fade, as far as the page's end allows (iOS `scrollTo(_:anchor: .top)`): bringIntoView only brought it into view, and the page runs
+ * under the bar, so a section came to rest behind it or at the screen's foot (2026-12-26).
+ */
+internal class SectionSpots(private val scope: kotlinx.coroutines.CoroutineScope, private val scroll: androidx.compose.foundation.ScrollState) {
+    private val spots = HashMap<String, androidx.compose.ui.layout.LayoutCoordinates>()
+    /** The page's own column: a section's place in it is how far to scroll. */
+    private var page: androidx.compose.ui.layout.LayoutCoordinates? = null
+    val pageModifier: Modifier = Modifier.onGloballyPositioned { page = it }
+    fun at(name: String): Modifier = Modifier.onGloballyPositioned { spots[name] = it }
+    /** A step of the chain has no place of its own: the chain is one. [clear]: the bar and its fade, px. [laterFrames]: the section is composed by this tap. */
+    fun go(name: String?, clear: Float, laterFrames: Int = 0) {
+        scope.launch {
+            repeat(laterFrames) { androidx.compose.runtime.withFrameNanos { } }
+            val spot = listOf(spots[name], spots[CHAIN]).firstOrNull { it?.isAttached == true } ?: return@launch
+            val top = page?.takeIf { it.isAttached }?.localPositionOf(spot, Offset.Zero)?.y ?: return@launch
+            scroll.animateScrollTo((top - clear).roundToInt().coerceIn(0, scroll.maxValue))
+        }
+    }
+    companion object { const val CHAIN = "chain" }
 }

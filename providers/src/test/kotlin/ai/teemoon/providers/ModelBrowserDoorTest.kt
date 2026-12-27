@@ -1,4 +1,4 @@
-// ports: teemoonTests/WherePresentationTests.swift (iOS v1.2.1; ModelBrowserDoorTests, iOS); the store is injected
+// ports: teemoonTests/WherePresentationTests.swift (iOS v1.3.0; ModelBrowserDoorTests, iOS); the store is injected
 //        here rather than reached for as a singleton, so the encrypted-picker case drives a real one.
 package ai.teemoon.providers
 
@@ -89,5 +89,21 @@ class ModelBrowserDoorTest {
         assertTrue(door.models.isEmpty())
         assertNull(door.liveLoader)
         assertNull(door.offersLoader)
+    }
+
+    /** protects: a list says whose models it shows, at every door (the maintainer, 2026-12-26; iOS WherePresentationTests.theTitleIsTheProvidersName). */
+    @Test fun theTitleIsTheProvidersName() {
+        val store = LiveCatalogStore(tmp.newFolder())
+        // the where sheet's door, and the trust screen's
+        for ((provider, title) in listOf(Provider.nearAI to "near.ai", Provider.grok to "grok", Provider.openRouter to "openrouter", Provider.anthropic to "anthropic",
+            Provider("a", "anything", "https://api.anthropic.com/v1", "m") to "anthropic",
+            Provider("b", "My Gateway", "https://llm.acme.example/v1", "m") to "my gateway",
+            Provider("c", "ollama", "http://my-mac.tailnet-name.ts.net:11434/v1", "m", requiresAPIKey = false) to "my-mac"))
+            assertEquals(title, ModelBrowserDoor.browsing(provider, "", null, store).title)
+        assertEquals("near.ai", ModelBrowserDoor.encryptedPicker(Provider.nearAI, "", store).title)
+        assertEquals("llm.acme.example", ModelListTitle.name(Provider("d", "", "https://llm.acme.example/v1", "")))
+        // no provider known
+        assertNull(ModelBrowserDoor().title); assertEquals("browse models", ModelListTitle.UNKNOWN)
+        assertEquals("anthropic, models", ModelListTitle.spoken("anthropic")); assertEquals("browse models", ModelListTitle.spoken(null))
     }
 }

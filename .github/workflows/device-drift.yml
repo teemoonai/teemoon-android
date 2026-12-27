@@ -1,0 +1,97 @@
+# The engine-drift check the per-isolate self-test cannot make (security review of the engine plan, 2026-12-20).
+#
+# Every new verifier isolate answers the pinned self-test vectors before it sees a request, but it answers them cold: V8 runs
+# a module first in its baseline tier and recompiles hot functions in its optimizing tier only after warm-up. A miscompile in
+# that tier would pass the self-test and change a later verdict. This job runs JsEngineDriftDeviceTest on a device: all 38
+# cross-check requests, then 200 warm iterations of each on one engine (the app's isolate reuse), every reply against its
+# pinned hash in vendor/nearai-inference-sdk-mobile/verifier-fixtures/requests/replies.sha256. Run it for each new WebView version (WebView
+# updates through Play, so V8 changes under a shipped APK). SECURITY.md says what it covers and what it does not.
+#
+# By hand only (workflow_dispatch), never on a push or a schedule: a device run costs minutes, and the trigger is a WebView
+# release, which nothing here can see. PRIVATE REPO ONLY, as ci.yml.
+#   target emulator:  a Gradle Managed Device (`drift`, a Google APIs image) on a Linux runner with KVM. It covers the WebView
+#                     that image ships; a newer WebView is installed on a device first and run with `connected`.
+#   target connected: whatever device a self-hosted runner has on adb (the runner input names it), e.g. a phone whose WebView
+#                     was just updated through Play.
+# expected_webview: the WebView version this run is for (a prefix such as "160."); the test fails if the device runs another,
+# so a green run names the version it covered. No secrets: the suite is offline.
+name: device-drift
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_webview:
+        description: WebView version this run is for (a prefix, e.g. "160."); empty takes whatever the device runs
+        required: false
+        default: ''
+      target:
+        description: emulator (managed device) or connected (a device on the runner's adb)
+        required: true
+        default: emulator
+        type: choice
+        options: [emulator, connected]
+      runner:
+        description: runner label (a self-hosted label for connected)
+        required: true
+        default: ubuntu-latest
+      warm_iterations:
+        description: warm iterations per request
+        required: true
+        default: '200'
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    if: github.repository == 'teemoonai/teemoon-android-dev'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      # Installing the test APK runs the app's verifier checks, and the test assets include the cross-check requests that
+      # :nearai-verifier writes; node 22 is what the SDK's suite and the NodeEngine fixtures need on the way.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        if: runner.environment == 'self-hosted'
+      - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - name: KVM for the emulator
+        if: inputs.target == 'emulator' && runner.environment != 'self-hosted'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      - name: 38 cross-check requests x (1 + ${{ inputs.warm_iterations }}) on the device, every reply its pin
+        env:
+          EXPECTED_WEBVIEW: ${{ inputs.expected_webview }}
+          WARM: ${{ inputs.warm_iterations }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          case "$WARM" in ''|*[!0-9]*) echo "warm_iterations must be a number"; exit 1;; esac
+          case "$EXPECTED_WEBVIEW" in *[!0-9.]*) echo "expected_webview must be digits and dots"; exit 1;; esac
+          if [ "$TARGET" = emulator ]; then task=:app:driftDebugAndroidTest; else task=:app:connectedDebugAndroidTest; fi
+          ./gradlew "$task" --no-daemon --console=plain \
+            -Pandroid.testInstrumentationRunnerArguments.class=ai.teemoon.app.JsEngineDriftDeviceTest \
+            -Pandroid.testInstrumentationRunnerArguments.expectedWebView="$EXPECTED_WEBVIEW" \
+            -Pandroid.testInstrumentationRunnerArguments.warmIterations="$WARM" \
+            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      - name: Keep the device report and logcat lines
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: device-drift-${{ inputs.expected_webview || 'device' }}
+          retention-days: 30
+          if-no-files-found: ignore
+          path: |
+            app/build/outputs/androidTest-results
+            app/build/reports/androidTests

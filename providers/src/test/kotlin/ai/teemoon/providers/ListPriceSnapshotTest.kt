@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1; the ListPriceSnapshot suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.0; the ListPriceSnapshot suite).
 //        Prices read without decimals on whole dollars — the accepted divergence, so the Swift's
 //        prices print two decimals, as iOS does (kit 0.5.0; the short form was retired 2026-10-02).
 package ai.teemoon.providers
@@ -35,13 +35,18 @@ class ListPriceSnapshotTest {
         assertTrue(ListPriceSnapshot.price("api.openai.com", "").isEmpty())
     }
 
-    /** The 1.2.1 cut's refresh (iOS, snapshot 2026-12-16): a new row, repriced rows, a dropped row, 136 rows in all. */
-    @Test fun theOneTwoOneRefreshIsCarried() {
-        assertEquals("2026-12-16", ListPriceSnapshot.SNAPSHOT_DATE)
-        assertEquals(136, ListPriceSnapshot.prices.size)
+    /** The vendors' own prices only (iOS, snapshot 2026-12-26): new rows, a repriced one, dropped ones, 111 rows in all. */
+    @Test fun theVendorsOwnPricesAreCarried() {
+        assertEquals("2026-12-26", ListPriceSnapshot.SNAPSHOT_DATE)
+        assertEquals(111, ListPriceSnapshot.prices.size)
+        assertEquals("$0.15/$0.60", ListPriceSnapshot.price("api.deepseek.com", "deepseek-flash"))
+        assertEquals("an id with a date and dashes, as the vendor writes it", "$1.00/$5.00", ListPriceSnapshot.price("api.anthropic.com", "claude-haiku-4-5-20251001"))
+        assertEquals("$1.00/$5.00", ListPriceSnapshot.price("api.anthropic.com", "claude-haiku-4-5"))
+        assertEquals("another host's price", "", ListPriceSnapshot.price("api.openai.com", "gpt-oss-120b"))
+        assertEquals("a name that moves", "", ListPriceSnapshot.price("api.openai.com", "gpt-chat-latest"))
         assertEquals("$8.00/$40.00", ListPriceSnapshot.price("api.openai.com", "gpt-6.3-astra"))
         assertEquals("$4.00/$20.00", ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-4-argon"))
-        assertEquals("$0.89/$1.51", ListPriceSnapshot.price("api.deepseek.com", "deepseek-v4-pro"))
+        assertEquals("$0.66/$1.98", ListPriceSnapshot.price("api.deepseek.com", "deepseek-v4-pro"))
         assertEquals("", ListPriceSnapshot.price("generativelanguage.googleapis.com", "models/gemini-2.5-flash"))
     }
 
@@ -50,7 +55,8 @@ class ListPriceSnapshotTest {
         val namespaces = ListPriceSnapshot.hosts.values.toSet()
         for ((id, rate) in ListPriceSnapshot.prices) {
             assertTrue("$id is an OpenRouter-only variant", !id.contains(":"))
-            assertTrue("$id has a non-positive rate: $rate", rate.first >= 0 && rate.second >= 0)
+            assertTrue("$id has a non-positive rate: $rate", rate.first > 0 && rate.second > 0)
+            assertTrue("$id can point at a new model between releases", !id.endsWith("-latest"))
             assertTrue("$id is under no first-party host", id.substringBefore('/') in namespaces)
         }
     }
@@ -59,7 +65,7 @@ class ListPriceSnapshotTest {
      * The table holds NUMBERS, so it cannot encode a format — which is the whole
      * reason it holds numbers. Rendering goes through the one price formatter,
      * and a change to that formatter moves every row at once rather than
-     * leaving 136 stale strings behind.
+     * leaving stale strings behind.
      */
     @Test fun theTableStoresRatesNotRenderedPrices() {
         val (input, output) = ListPriceSnapshot.prices.getValue("openai/gpt-5.4")

@@ -1,6 +1,6 @@
-// ports: teemoonTests/AttestHeadStartTests.swift (iOS v1.2.1; backlog #52: RefreshOnReturnTests, TLSHeadStartTests)
+// ports: teemoonTests/AttestHeadStartTests.swift (iOS v1.3.0; : RefreshOnReturnTests, TLSHeadStartTests)
 //
-// Backlog #52: the refetch a send would start, started on return to the app or a share; the TLS probe started beside
+// : the refetch a send would start, started on return to the app or a share; the TLS probe started beside
 // the record fetch. The gate still reads both only once their record is adopted (AttestLatencyTest).
 package ai.teemoon.confidential
 
@@ -34,7 +34,7 @@ private fun offlineCatalog() {
     NearAIModelCatalog.resetTierCache()
     NearAIModelCatalog.recordTiers(mapOf("nearai/tier-list-seen-by-tests" to NearAIModelCatalog.Confidentiality.TEE_OWN))
     NearAIModelCatalog.endpointDirectory = EndpointDirectory(fetch = { null })
-    ProvenanceService.default = ProvenanceService(http = { _, _ -> throw IOException("offline test") }, upgradeAttempted = HashSet(), sleepMs = {})
+    ProvenanceService.default = ProvenanceService(http = { _, _ -> throw IOException("offline test") })
 }
 
 // MARK: - (a) a return to the app starts the refetch the send would have started
@@ -46,7 +46,7 @@ class RefreshOnReturnTest {
     private var fetches = 0
     private var fetch: suspend (String) -> AttestationRecord = { model -> AttestationRecord.preview.copy(providerID = "p-near", model = model, fetchedAt = clock) }
 
-    private fun services() = ConfidentialSession.Services(directBase = { "https://glm-5-1.completions.near.ai/v1" },
+    private fun services(bootClockMs: () -> Long = { 0L }) = ConfidentialSession.Services(directBase = { "https://glm-5-1.completions.near.ai/v1" }, bootClockMs = bootClockMs,
         fetchRecord = { _, _, model, _, _ -> fetches++; fetch(model) },
         verifyDcap = { awaitCancellation() }, verifyNras = { _, _ -> awaitCancellation() }, verifyTls = { awaitCancellation() },
         now = { clock })
@@ -66,6 +66,22 @@ class RefreshOnReturnTest {
         assertEquals("a fetch in flight is not asked again on top", 2, fetches)
         advanceTimeBy(400); runCurrent()
         assertNotNull(s.attestation)
+        s.clearDerivedState(resetCounts = true)
+    }
+
+    // protects: "within an hour of a passing check, opening the app or sending does not check again" (docs/SDK_ADOPTION.md, section 1), and that
+    // the hour is an hour on both clocks: a wall clock set back does not make an old record young
+    @Test fun aRecordIsKeptForAnHourOnBothClocks() = runTest {
+        val start = clock; var boot = 0L
+        val s = session(this, services { boot })
+        runCurrent(); assertEquals(1, fetches)
+        fun at(wallMinutes: Long, bootMinutes: Long = wallMinutes) { clock = start.plusSeconds(wallMinutes * 60); boot = bootMinutes * 60_000 }
+        suspend fun checks(what: String, expected: Int) { s.refreshOnReturn(); runCurrent(); s.prepareTurn(); runCurrent(); assertEquals(what, expected, fetches) }
+        at(59); checks("59 minutes: neither a return nor a send checks again", 1)
+        at(61); checks("61 minutes: one check, for the return and the send", 2)
+        val second = boot
+        clock = start.minusSeconds(3_600); boot = second + 61 * 60_000
+        checks("the wall clock set back, an hour on the other one", 3)
         s.clearDerivedState(resetCounts = true)
     }
 

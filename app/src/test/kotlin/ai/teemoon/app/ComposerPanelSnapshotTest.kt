@@ -1,4 +1,4 @@
-// spec: iOS design notes (not published), composer panel — every state of the one-panel composer for the review card
+// spec: teemoon-ios docs/COMPOSER_PANEL.md (iOS, not in its public tree) — every state of the one-panel composer for the review card
 // `composer-one-panel` (the maintainer 2026-11-12, "One panel, in 1.1.0"): default, choose where, photos with a note and
 // three lines, a long model name, sending (stop), downloading, a model that can't take tools, not downloaded, the line
 // cap; at the smallest width
@@ -101,7 +101,7 @@ abstract class ComposerPanelShots(private val fontScale: Float, width: Int, priv
     @Test fun state9_lineCap() = shot(height = 236) { Composer(value = (1..8).joinToString("\n") { "line $it of a long question" }, onValueChange = {}, streaming = false, onSend = {}, onStop = {}, onAttach = {}, canSend = true, whereChip = where("gemma 4 e2b"), webChip = web(WebSearchChipState.OFF)) }
 
     /** the same eight lines left scrolled part-way (half a line and a bit): the text must not stop at a hard line 17
-     *  inside the panel, cut through a glyph — it runs on under the panel's edge (pm, iOS's check-7 notes) */
+     * inside the panel, cut through a glyph — it runs on under the panel's edge (review, iOS's check-7 notes) */
     @Test fun state10_scrolledText() = shot(height = 236) {
         Composer(value = (1..8).joinToString("\n") { "line $it of a long question" }, onValueChange = {}, streaming = false, onSend = {}, onStop = {}, onAttach = {}, canSend = true,
             whereChip = where("gemma 4 e2b"), webChip = web(WebSearchChipState.OFF), textScroll = androidx.compose.foundation.ScrollState(initial = 52))

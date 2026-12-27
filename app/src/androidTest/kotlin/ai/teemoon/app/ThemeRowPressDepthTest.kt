@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: the theme row (ThemeRow.kt) held by a real finger at the heights a thumb takes. pm 2026-12-06, the maintainer: "if i
+// android-only: the theme row (ThemeRow.kt) held by a real finger at the heights a thumb takes. 2026-12-06, the maintainer: "if i
 // long press i have to also shift up to see the selections bounce". Once the long press has opened the row, the same
 // finger picks by its x alone at any height from the row's top down to the screen's bottom, and the lift keeps the slot
 // under that x (ThemeRowGeometry.slotAt); more than 60dp above the row's top cancels. The iOS side is

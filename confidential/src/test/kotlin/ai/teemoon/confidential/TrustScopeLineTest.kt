@@ -1,4 +1,4 @@
-// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.2.1; TrustScopeLineTests)
+// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.3.0; TrustScopeLineTests)
 //        (aDifferentRunningManagerStripsTheDeclaredImagesLinksAndReview)
 //
 // near-trust-scope (the maintainer 2026-11-06): which approved line each result gets.
@@ -12,20 +12,20 @@ import org.junit.Test
 
 class TrustScopeLineTest {
     @Test fun eachResultGetsItsApprovedLine() {
-        assertEquals("action log bound to this enclave's hardware ✓", TrustScopeText.actionLogLine(DeployLogBinding.Bound)?.text)
+        assertEquals("action log tied to hardware ✓", TrustScopeText.actionLogLine(DeployLogBinding.Bound)?.text)
         assertEquals(TrustScopeLine.Tone.CAUTION, TrustScopeText.actionLogLine(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG))?.tone)
         // Approved by the maintainer 2026-11-26 ("All ok", android session)
         assertEquals("near.ai gave no signed record of what runs on this enclave, so the list below is what near.ai reports, not proven.",
             TrustScopeText.actionLogLine(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG))?.text)
         assertEquals("the short form is unchanged", "action log not bound", TrustScopeText.ACTION_LOG_NOT_BOUND_SHORT)
-        assertTrue(TrustScopeText.actionLogLine(DeployLogBinding.Unchecked)?.text?.startsWith("action log not checked: intel's check") == true)
+        assertTrue(TrustScopeText.actionLogLine(DeployLogBinding.Unchecked)?.text?.startsWith("action log not checked: Intel's check") == true)
         assertEquals(TrustScopeLine("action log doesn't match its quote. do not trust.", "the quote answers a different request.", TrustScopeLine.Tone.BROKEN),
             TrustScopeText.actionLogLine(DeployLogBinding.Mismatch(DeployLogBinding.Check.NONCE)))
         assertNull(TrustScopeText.actionLogLine(null))
         assertEquals(TrustScopeLine.Tone.PROVEN, TrustScopeText.bootLogLine(BootLogReplay.Matches)?.tone)
         assertEquals(TrustScopeLine.Tone.BROKEN, TrustScopeText.bootLogLine(BootLogReplay.Absent)?.tone)
         assertEquals("boot event log doesn't match the quote. do not trust.", TrustScopeText.bootLogLine(BootLogReplay.Mismatch(BootLogReplay.What.RTMR3))?.text)
-        assertEquals(" · in the quote ✓", TrustScopeText.osImageSuffix(BootLogReplay.Matches)); assertEquals("", TrustScopeText.osImageSuffix(BootLogReplay.Absent))
+        assertEquals(" · reported in the quote", TrustScopeText.osImageSuffix(BootLogReplay.Matches)); assertEquals("", TrustScopeText.osImageSuffix(BootLogReplay.Absent))
     }
 
     /** 1.1.2 (iOS, audit trust1c): no boot log blocks the send (0788e2a4), so its expert row reads broken, never caution. The row's tone follows the gate. Wording unchanged. */
@@ -84,7 +84,7 @@ class TrustScopeLineTest {
         val pages = mapOf(d to declaredPage, r to runningPage)
         val row = TrustScopeText.managerRow(entry, ComposeManagerSeat(d, r, ComposeManagerSeat.Source.DEPLOY_LOG)) { pages[it] }
         assertEquals(runningPage, row.auditURL)
-        // the pill under the review is the running image, not the declared one (pm, iOS)
+        // the pill under the review is the running image, not the declared one (review, iOS)
         assertEquals("sha256:$r", row.digestFull)
         assertEquals("sha256:${r.take(12)}…", row.digest)
         assertNull("no page for it: still nothing", TrustScopeText.managerRow(entry, ComposeManagerSeat(d, r, ComposeManagerSeat.Source.DEPLOY_LOG)) { null }.auditURL)
@@ -116,7 +116,7 @@ class TrustScopeLineTest {
     @org.junit.Test fun aRunningManagerWithNoReviewSaysSoAndIsNotReviewed() {
         val seat = ComposeManagerSeat(declared = "a".repeat(64), running = "b".repeat(64), source = ComposeManagerSeat.Source.DEPLOY_LOG)
         val line = TrustScopeText.unreviewedManagerLine(seat) { null }
-        org.junit.Assert.assertEquals("running manager unreviewed: teemoon has no review of this build yet.", line?.text)
+        org.junit.Assert.assertEquals("running manager unaudited: teemoon has no fable miniaudit of this build yet.", line?.text)
         org.junit.Assert.assertEquals(TrustScopeLine.Tone.CAUTION, line?.tone)
         org.junit.Assert.assertNull("a reviewed running manager", TrustScopeText.unreviewedManagerLine(seat) { "https://review/$it" })
         org.junit.Assert.assertNull("the declared manager running", TrustScopeText.unreviewedManagerLine(seat.copy(running = seat.declared)) { null })

@@ -110,7 +110,7 @@ object IncidentNoticeCopy {
     fun title(n: IncidentNotice.Notice) = if (n.open) titleOpen(n.dates) else title(n.dates)
     const val EXPERT_SECTION = "incidents"
     const val SHOW_AFFECTED = "show chats that may have been exposed"
-    /** The incident card's X, its accessibility label (backlog #60, iOS IncidentNoticeCopy.dismiss (iOS v1.2.1)): the one new string. */
+    /** The incident card's X, its accessibility label (backlog #60, iOS IncidentNoticeCopy.dismiss (iOS v1.3.0)): the one new string. */
     const val DISMISS = "dismiss"
 
     const val SAMPLE_DATES = "6–8 november"
@@ -118,8 +118,8 @@ object IncidentNoticeCopy {
 }
 
 /**
- * The one-time incident sheet (1.1.2, the maintainer's pick "B + lock tweak", 2026-11-27 in pm: private notes).
- * Approved: the maintainer 2026-11-27 in pm ("Approve"), private notes. A change here is a new go.
+ * The one-time incident sheet (1.1.2, the maintainer's pick "B + lock tweak", 2026-11-27 in pm: the planning notes).
+ * Approved: the maintainer 2026-11-27 in pm ("Approve"), the planning notes. A change here is a new go.
  * Everything else on the sheet is already approved: the index's summary verbatim, "what happened" (the divider's link)
  * and "show chats that may have been exposed" ([IncidentNoticeCopy.SHOW_AFFECTED]).
  */
@@ -141,5 +141,5 @@ object IncidentSheetCopy {
      * text. iOS (proof clip at 45ab9aad: "6–" over "8 nov"); android's largest-text golden broke "began 6" / "nov".
      */
     fun drawn(title: String) = title.replace("\u2013", "\u2013\u2060").replace(DAY_MONTH, "$1\u00A0$2")
-    private val DAY_MONTH = Regex("""(\d) ([a-z]+)$""")
+    private val DAY_MONTH = Regex("""([0-9]) ([a-z]+)$""")
 }

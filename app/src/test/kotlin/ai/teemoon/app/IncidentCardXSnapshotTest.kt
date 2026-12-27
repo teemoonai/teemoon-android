@@ -1,4 +1,4 @@
-// ports: the looks of teemoon/Views/Chat/TrustUi112Views.swift (iOS v1.2.1; backlog #60).
+// ports: the looks of teemoon/Views/Chat/TrustUi112Views.swift (iOS v1.3.0; the iOS repo).
 // The incident card with its X, as the trust sheet draws it (20 in from the sheet's edges): dark, light, and at the largest text
 // size, where the title wraps and must stay clear of the X's 44 target (the text column's end padding, 44 − cardPad).
 // IncidentCardXLayoutTest (motion) measures the same: the wrapped title's bounds never meet the target's.

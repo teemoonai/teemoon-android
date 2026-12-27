@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatTitle.swift (iOS v1.2.1; ChatTitleSanitiser.isEmojiPart)
+// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.0; ChatTitleSanitiser.isEmojiPart)
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals
@@ -8,14 +8,26 @@ import org.junit.Test
 
 /**
  * The sanitiser's step 5 needs Unicode's Emoji property, which Swift has as `Unicode.Scalar.Properties.isEmoji` and the
- * Android runtime may not (java.lang.Character.isEmoji is JDK 21+). [EmojiTable] carries it as ranges; the build JDK has the
- * property, so this holds the table to it scalar by scalar. The kit's emoji cases (flag-and-castle, emoji-only, keycap in
- * ChatTitleKitTest) hold the rule's use of it.
+ * Android runtime may not (java.lang.Character.isEmoji is JDK 21+). [EmojiTable] carries it as ranges, generated from Unicode 16.
+ * This holds the table to Unicode 16's published Emoji property (`unicode/emoji-16.0.txt`), scalar by scalar, and not to the
+ * build JDK's: each JDK knows its own Unicode version, so a newer JDK (25.0.5 knows emoji Unicode 16 doesn't) failed a table
+ * that is right (parity round, 2026-12-17: the cloud builds on JDK 25). The app's behaviour is the table's, unchanged.
+ * The kit's emoji cases (flag-and-castle, emoji-only, keycap in ChatTitleKitTest) hold the rule's use of it.
  */
 class ChatTitleEmojiTest {
-    @Test fun theTableIsTheJdksEmojiPropertyAboveLatin1() {
-        val wrong = (0x100..0x10FFFF).filter { EmojiTable.isEmoji(it) != Character.isEmoji(it) }
-        assertTrue("table and Character.isEmoji disagree at " + wrong.take(10).joinToString { Integer.toHexString(it) }, wrong.isEmpty())
+    /** Unicode 16's Emoji=Yes code points, from the vendored data file. */
+    private val unicode16: Set<Int> by lazy {
+        val text = javaClass.classLoader!!.getResource("unicode/emoji-16.0.txt")!!.readText()
+        text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.flatMap { line ->
+            val (a, b) = line.split("..").let { it[0].toInt(16) to (it.getOrNull(1) ?: it[0]).toInt(16) }
+            (a..b).asSequence()
+        }.toSet()
+    }
+
+    @Test fun theTableIsUnicode16sEmojiPropertyAboveLatin1() {
+        assertTrue("the data file reads", unicode16.size > 1000 && 0x1F600 in unicode16 && 0x1FAE9 in unicode16)
+        val wrong = (0x100..0x10FFFF).filter { EmojiTable.isEmoji(it) != (it in unicode16) }
+        assertTrue("table and Unicode 16's Emoji property disagree at " + wrong.take(10).joinToString { Integer.toHexString(it) }, wrong.isEmpty())
     }
 
     @Test fun theRuleRemovesPictographsModifiersSelectorsJoinersAndKeycapsOnly() {

@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart. pm 2026-10-26 (the maintainer asked for image timings): per image, wall time and memory of
+// android-only: no Swift counterpart. 2026-10-26 (the maintainer asked for image timings): per image, wall time and memory of
 // (1) attaching — a content URI through PickedImages into the isolated decoder (Wuffs), resized to 2048, re-encoded,
 // thumbnailed, IPC included, the first one carrying the service's cold start; (2) importing conformance's images.json,
 // each data: payload through the same isolated decoder, and in total; (3) the 768 px copy OnDeviceImage makes for the

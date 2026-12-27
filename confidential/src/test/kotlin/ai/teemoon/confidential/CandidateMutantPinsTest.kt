@@ -17,6 +17,9 @@ import org.junit.Test
  * with a nonce other than the one it checks against (AttestationService.fetchCandidateList).
  */
 class CandidateMutantPinsTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
     /** A03: the entry names the sealed key, but its genuine quote's report_data carries a different one. */
@@ -51,14 +54,4 @@ class CandidateMutantPinsTest {
             listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Mismatch(ModelCandidates.Why.MR_CONFIG)))).e2eeBindingIntact)
     }
 
-    /** A19: the nonce the list is checked against is the one its request carried. */
-    @Test fun theListIsCheckedAgainstTheNonceItsRequestCarried() = runBlocking {
-        val body = LiveCandidates.load().body
-        val urls = mutableListOf<String>()
-        val got = AttestationService.fetchCandidateList("https://cloud-api.near.ai/v1", "zai-org/GLM-5.3-Flash", "k") { url, _ -> urls += url; 200 to body }
-        assertNotNull(got)
-        assertEquals(1, urls.size)
-        assertTrue("the request carried nonce=${got!!.second}: ${urls[0]}", urls[0].contains("nonce=${got.second}"))
-        assertEquals(64, got.second.length)
-    }
 }

@@ -6,4 +6,10 @@ class InMemorySealedModelStore : SealedModelStore {
     var held: Set<String>? = null
     override fun read() = held
     override fun write(ids: Set<String>?) { held = ids }
+    var setups: Set<String>? = null
+    override fun readSetups() = setups
+    override fun writeSetups(entries: Set<String>?) { setups = entries }
+    var accepted: Set<String>? = null
+    override fun readAccepted() = accepted
+    override fun writeAccepted(entries: Set<String>?) { accepted = entries }
 }

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.2.1; FailureKind, ProbeResult, failureKind,
+// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.3.0; FailureKind, ProbeResult, failureKind,
 //        Source, probe, fetchList, OpenAIModelsResponse. LocalServerKind is its own file.)
 package ai.teemoon.providers
 
@@ -55,7 +55,11 @@ object EndpointModelCatalog {
 
     sealed class ProbeResult {
         data class Connected(val models: List<KnownModel>) : ProbeResult()
-        data class Failed(val kind: FailureKind) : ProbeResult()
+        data class Failed(val kind: FailureKind) : ProbeResult() {
+            /** The answer's HTTP status, where one came; no part of what the failure is (equality). */
+            var status: Int? = null; private set
+            constructor(kind: FailureKind, status: Int?) : this(kind) { this.status = status }
+        }
     }
 
     /**
@@ -71,18 +75,26 @@ object EndpointModelCatalog {
         FIREWORKS,
         OPEN_ROUTER,
         NVIDIA,
+        /**
+         * Anthropic's own /v1/models (x-api-key, paged; [AnthropicAdapter]). Only for api.anthropic.com: a Messages endpoint
+         * elsewhere lists through its host's own catalogue (near.ai's, OpenRouter's). iOS port pending (1.2.2), backlog #23.
+         */
+        ANTHROPIC,
         /** Plain `GET {base}/models` — a self-hosted server or an unknown cloud. */
         GENERIC,
         ;
 
         companion object {
             fun resolve(host: String?): Source {
-                val h = host?.lowercase() ?: return GENERIC
+                // A host name's trailing dot names the same host: never let it read as some other server's (security review, 2026-12-23: a
+                // near.ai address typed with it sent its key out unverified, and its messages unsealed).
+                val h = host?.lowercase()?.trimEnd('.') ?: return GENERIC
                 if (h == "near.ai" || h.endsWith(".near.ai")) return NEAR_AI
                 if (XAIAdapter.handles(h)) return XAI
                 if (FireworksAdapter.handles(h)) return FIREWORKS
                 if (OpenRouterAdapter.handles(h)) return OPEN_ROUTER
                 if (NVIDIAAdapter.handles(h)) return NVIDIA
+                if (Provider.isAnthropicHost(h)) return ANTHROPIC
                 return GENERIC
             }
         }
@@ -114,8 +126,9 @@ object EndpointModelCatalog {
         decode: (String) -> T,
     ): Fetched<T> {
         val key = apiKey.trim()
+        if (key.isNotEmpty() && !CredentialHeaders.isSendable(key, url)) return Fetched.Failure(FailureKind.UNAUTHORIZED)   // a refused key, with nothing sent
         val headers = LinkedHashMap<String, String>()
-        CredentialHeaders.attach(headers, key, authHeaderName)
+        CredentialHeaders.attach(headers, key, authHeaderName, url)
         val (status, data) = try {
             fetch(url, headers, PROBE_TIMEOUT_MS)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -125,8 +138,8 @@ object EndpointModelCatalog {
         }
         failureKind(status, data, sentKey = key.isNotEmpty())?.let { return Fetched.Failure(it) }
         return try {
-            Fetched.Success(decode(data.decodeToString()))
-        } catch (_: Exception) {
+            Fetched.Success(BoundedAnswer.reading(data.size) { decode(data.decodeToString()) })
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
             Fetched.Failure(FailureKind.BAD_RESPONSE)
         }
     }
@@ -177,6 +190,7 @@ object EndpointModelCatalog {
      * cleartext gate (`CLEARTEXT communication not permitted`); there is no ATS.
      */
     fun failureKindForTransport(error: Throwable): FailureKind {
+        if (error is BoundedAnswer.TooLong) return FailureKind.BAD_RESPONSE
         val chain = generateSequence(error) { it.cause }
         if (chain.any { it.message?.contains("CLEARTEXT", ignoreCase = true) == true }) {
             return FailureKind.HTTP_BLOCKED
@@ -191,9 +205,9 @@ object EndpointModelCatalog {
     /**
      * Whether an error body blames the API key. Deliberately narrow: it must
      * mention a key or authentication, so a validation error about some other
-     * field isn't mistaken for a credential problem.
+     * field isn't mistaken for a credential problem. The key check at the send address reads the same way ([SaveKeyProbe.askWire]).
      */
-    private fun saysKeyIsBad(body: ByteArray?): Boolean {
+    internal fun saysKeyIsBad(body: ByteArray?): Boolean {
         if (body == null || body.size >= 8192) return false
         val text = body.decodeToString().lowercase()
         val mentionsKey = text.contains("api key") || text.contains("api_key")
@@ -221,20 +235,19 @@ object EndpointModelCatalog {
         fetch: suspend (url: String, headers: Map<String, String>, timeoutMs: Long) -> Pair<Int, ByteArray> = ::liveFetch,
     ): ProbeResult {
         val url = baseUrl.trimEnd('/') + "/models"
-        val key = apiKey.trim()
-        val headers = LinkedHashMap<String, String>()
-        CredentialHeaders.attach(headers, key, authHeaderName)
-
-        val list = when (val r = fetchList(url, apiKey, authHeaderName, fetch) { decode(it) }) {
-            is Fetched.Failure -> return ProbeResult.Failed(r.kind)
+        // the rows are made where the body is read: ten thousand of them are no work for the screen's thread
+        return when (val r = fetchList(url, apiKey, authHeaderName, fetch) { connected(decode(it), baseUrl) }) {
+            is Fetched.Failure -> ProbeResult.Failed(r.kind)
             is Fetched.Success -> r.value
         }
-        if (list.data.isEmpty()) return ProbeResult.Failed(FailureKind.BAD_RESPONSE)
+    }
 
+    /** An OpenAI-shaped list as rows: chat models only, once each; no row at all is a bad answer. */
+    fun connected(list: OpenAIModelsResponse, baseUrl: String): ProbeResult {
         val seen = HashSet<String>()
         val models = ArrayList<KnownModel>()
-        for (m in list.data) {
-            if (ModelCatalog.isNonChat(m.id)) continue
+        for (m in list.data) {   // [CutListSerializer]: at most [ModelCatalog.MAX_LISTED]
+            if (!ModelCatalog.isPlainId(m.id) || ModelCatalog.isNonChat(m.id)) continue
             if (!seen.add(m.id.lowercase())) continue
             // A self-hosted id is usually `{uploader}/{repo}:{quant}`
             // (`bartowski/Qwen2.5-7B-Instruct-GGUF:Q4_K_M`), so the namespace
@@ -264,6 +277,18 @@ object EndpointModelCatalog {
 
     private val wire = Json { ignoreUnknownKeys = true }
 
+    /**
+     * [liveFetch] that follows no redirect at all, with a key or without: a 3xx is its own answer (ServerApi: a key goes to the address typed
+     * and nowhere else, and the server a pasted text names never picks a second address for the phone to call). It asks about a key, so it reads
+     * a key check's cap.
+     */
+    suspend fun fetchFollowingNothing(url: String, headers: Map<String, String>, timeoutMs: Long): Pair<Int, ByteArray> =
+        get(url, headers, timeoutMs, redirects = false, cap = BoundedAnswer.KEY_CHECK_CAP)
+
+    /** [liveFetch], read to a key check's cap. */
+    suspend fun checkFetch(url: String, headers: Map<String, String>, timeoutMs: Long): Pair<Int, ByteArray> =
+        get(url, headers, timeoutMs, redirects = true, cap = BoundedAnswer.KEY_CHECK_CAP)
+
     // public, not internal: an `internal` suspend function used as another
     // file's default argument crashes the Kotlin backend during IR lowering
     // ("has no continuation"). The adapters all default to it.
@@ -271,21 +296,24 @@ object EndpointModelCatalog {
         url: String,
         headers: Map<String, String>,
         timeoutMs: Long,
-    ): Pair<Int, ByteArray> = withContext(Dispatchers.IO) {
+    ): Pair<Int, ByteArray> = get(url, headers, timeoutMs, redirects = true, cap = BoundedAnswer.LIST_CAP)
+
+    private suspend fun get(url: String, headers: Map<String, String>, timeoutMs: Long, redirects: Boolean, cap: Long): Pair<Int, ByteArray> = withContext(Dispatchers.IO) {
         // The browser calls this from a composition scope. Off the main thread or
         // Android throws NetworkOnMainThreadException, which the near.ai branch's
         // runCatching swallowed into "OFFLINE" (emulator, 2026-09-04).
-        val client = TeemoonHttp.builder()
+        // A list asked with x-api-key (Anthropic's adapter) follows no redirect ([TeemoonHttp.forHeaders]).
+        val client = TeemoonHttp.forHeaders(TeemoonHttp.builder()
+            .addInterceptor(NearKeyWire.noKeyToNear)
             .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .build()
+            .followRedirects(redirects)
+            .build(), headers.keys)
         val req = Request.Builder().url(url).get()
         for ((k, v) in headers) req.addHeader(k, v)
-        client.newCall(req.build()).execute().use { resp ->
-            resp.code to resp.body.bytes()
-        }
+        BoundedAnswer.read(client.newCall(req.build())) { it.code to BoundedAnswer.bytes(it, cap) }
     }
 }
 
@@ -297,8 +325,10 @@ object EndpointModelCatalog {
 @Serializable
 data class OpenAIModelsResponse(
     val `object`: String? = null,
-    val data: List<Model>,
+    @Serializable(with = Rows::class) val data: List<Model>,
 ) {
+    internal object Rows : CutListSerializer<Model>(Model.serializer())
+
     @Serializable
     data class Model(
         /** The id you send as `model` in a chat request. */
@@ -354,7 +384,7 @@ data class OpenAIModelsResponse(
         val contextLabel: String
             get() {
                 val ctx = ModelCatalog.contextLabel(meta?.n_ctx ?: meta?.n_ctx_train)
-                return listOfNotNull(ctx, meta?.ftype)
+                return listOfNotNull(ctx, ModelCatalog.plainLabel(meta?.ftype))
                     .filter { it.isNotEmpty() }
                     .joinToString(" · ")
             }

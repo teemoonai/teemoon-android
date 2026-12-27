@@ -1,4 +1,4 @@
-// spec: iOS design notes (not published), composer panel (the maintainer 2026-11-12, "One panel, in 1.1.0")
+// spec: teemoon-ios docs/COMPOSER_PANEL.md (iOS, not in its public tree; the maintainer 2026-11-12, "One panel, in 1.1.0")
 package ai.teemoon.app
 
 import ai.teemoon.app.ComposerPanel.Item
@@ -43,6 +43,10 @@ class ComposerPanelTest {
      * drops the word only at accessibility sizes and beside a where-chip status. The place gives way instead.
      */
     @Test fun theWebChipKeepsItsWordExceptAtAccessibilitySizesOrBesideAStatus() {
+        fun needs(none: Boolean = false, down: Boolean = false, parked: Boolean = false, landed: Boolean = false) = ComposerPanel.whereNeeds(none, down, parked, landed)
+        assertEquals("a model that answers: the web chip stays at every width", 0, needs())
+        for (n in listOf(needs(none = true), needs(down = true), needs(landed = true))) assertEquals("whole on a 320 dp phone, beside the web chip from 360", 360, n)
+        assertEquals("why it waits is longer", 400, needs(down = true, parked = true))
         assertFalse(ComposerPanel.webIconOnly(fontScale = 1.0f, whereStatus = false))
         assertFalse(ComposerPanel.webIconOnly(fontScale = 1.3f, whereStatus = false))
         assertTrue(ComposerPanel.webIconOnly(fontScale = 1.0f, whereStatus = true))
@@ -55,7 +59,7 @@ class ComposerPanelTest {
     @Test fun bothWholeWhenTheyFit() = assertEquals(ComposerPanel.NameFit(90, 60), fit(200))
 
     /**
-     * Short of room for the whole place, the place goes with its " · ", never cut (pm 2026-12-01: "gemma 4 e2b · on thi…"
+     * Short of room for the whole place, the place goes with its " · ", never cut (2026-12-01: "gemma 4 e2b · on thi…"
      * must never appear); the model keeps its whole name while it fits alone.
      */
     @Test fun aPlaceThatDoesNotFitWholeIsDropped() {

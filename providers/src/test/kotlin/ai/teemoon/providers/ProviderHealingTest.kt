@@ -1,5 +1,5 @@
-// ports: teemoonTests/DuplicateMachineTests.swift (iOS v1.2.1; 9 of 10 — healingOnlyTouchesRecordsWithNoStoredKey is over
-//        the Keychain; its rule is pinned with a credential seam), teemoonTests/EquippedModelsTests.swift (iOS v1.2.1)
+// ports: teemoonTests/DuplicateMachineTests.swift (iOS v1.3.0; 9 of 10 — healingOnlyTouchesRecordsWithNoStoredKey is over
+//        the Keychain; its rule is pinned with a credential seam), teemoonTests/EquippedModelsTests.swift (iOS v1.3.0)
 //        (the 6 Provider-level tests; the Codable and store tests are ConfigStore's and the app's).
 package ai.teemoon.providers
 
@@ -108,4 +108,13 @@ class ProviderHealingTest {
         assertTrue(after.equipped.isEmpty()); assertEquals("", after.model); assertEquals(only.id, after.id); assertEquals(only.endpoint, after.endpoint)
     }
     @Test fun localProviderHasExactlyOneEquippedModel() { val l = Provider.local(LocalModelCatalog.all[0]); assertEquals(listOf(l.model), l.equipped) }
+
+    /** protects: no empty model id is written, and a setup without a model never takes away another's (2026-12-26). */
+    @Test fun aBlankModelIsNoModel() {
+        for (blank in listOf("", " ")) { assertEquals(p("a"), p("a").equipping(blank)); assertEquals(p(""), p("").equipping(blank)) }
+        assertEquals(listOf("a"), p("").equipping("a").equippedModels)
+        val had = p("a"); val none = p("").copy(id = "q")
+        val merged = ProviderHealing.mergeDuplicateEndpoints(listOf(had, none), currentProviderID = "q") { it.id == "p" }
+        assertEquals("a", merged.providers.single().model)
+    }
 }

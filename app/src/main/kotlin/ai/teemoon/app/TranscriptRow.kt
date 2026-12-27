@@ -4,6 +4,8 @@ package ai.teemoon.app
 import ai.teemoon.inference.ReasoningEffort
 import android.os.SystemClock
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
@@ -109,13 +111,22 @@ import kotlinx.coroutines.delay
 /** The screen's actions a row calls, in one holder that keeps its identity: a row given it skips when nothing of its own changed. */
 internal class TranscriptRowActions {
     var retry: () -> Unit = {}
+    /** A not-sent phone-only question's own retry (ChatViewModel.retryQuestion). */
+    var retryQuestion: (String) -> Unit = {}
+    /** A not-sent question's "remove": the screen asks first, then ChatViewModel.removeQuestion (item 6). */
+    var removeQuestion: (String) -> Unit = {}
+    /** A bubble's copy menu opened or closed: it covers the chat (ChatViewModel.chatCovered). */
+    var copyMenu: (Boolean) -> Unit = {}
     var thinkHarder: (String) -> Unit = {}
+    /** Whether Think Harder can be asked of this reply now, read as its menu opens and as it is tapped. */
+    var canThinkHarder: (String) -> Boolean = { false }
     var view: (List<ChatImage>, Int) -> Unit = { _, _ -> }
 }
 
 /** The turn's live values, for the streaming row only (the activity chip, the stall watch, the thinking clock). */
 internal data class RowLive(val executingTools: Boolean, val awaitingModel: Boolean, val onDevice: Boolean, val turnStartedAtMs: Long?, val chipClockMs: Long,
-                            val chip: @Composable () -> Unit)
+                            val chip: @Composable () -> Unit, val chipSaysThinking: Boolean = false,
+                            /** ChatUiState.isReplyFinished: nothing more is written, so no chip. */ val finished: Boolean = false)
 
 /**
  * What the list derives once per change of the messages, not per row per partial: each row's key and the fresh-start rows.
@@ -148,7 +159,13 @@ internal class TranscriptRows(val keys: List<Any>, val freshStarts: Set<Int>, va
 internal fun TranscriptRow(
     m: ChatMessage, actions: TranscriptRowActions, vm: ChatViewModel, onCopy: (String) -> Unit, imageActions: ImageActions, motion: MotionSpecs,
     freshStart: Boolean, developerMode: Boolean, lastQuestion: Boolean, userRetry: Boolean,
+    /** A phone-only question not held and not running (ChatViewModel.notSent): its "not sent" note and "retry on <model>". */
+    notSent: Boolean = false,
+    /** A phone reply no cloud request carries (ChatViewModel.keptOnPhone): "kept on this phone" under it. */
+    keptOnPhone: Boolean = false,
     swapActive: Boolean, dimmed: Boolean, live: RowLive?, offersThinkHarder: Boolean, offersMarkerRetry: Boolean,
+    /** This reply failed and the error card under it says so, with the retry (ErrorCard): one failure block, so no "didn't finish" line here. */
+    failedInCard: Boolean = false,
     divider: ai.teemoon.chat.ExposureFilter.Divider?, debug: Pair<LastRequestDebugInfo?, LastRequestDebugInfo?>?, offer: String?,
 ) {
     SideEffect { TranscriptRowCompositions.composed++ }   // a row composed (JumpSnapFrameTest, StreamRowCompositionsTest)
@@ -169,8 +186,19 @@ internal fun TranscriptRow(
         m.role == "user" -> Box(Modifier.then(if (lastQuestion) Modifier.testTag("chat.lastQuestion") else Modifier).padding(top = 0.dp, bottom = 20.dp)) {
             // the bubble alone, for the sweep's turn gaps (the box above carries the tail — 20dp — and, the newest, the
             // motion check's tag)
-            Box(Modifier.testTag("chat.turn.user")) { UserBubble(m.text, onRetry = if (userRetry) ({ actions.retry() }) else null, onCopy = onCopy,
-            images = m.images, onOpenImage = { i -> actions.view(m.images, i) }, imageActions = imageActions) } }
+            // a not-sent row only stacks its note under the bubble; every other row keeps its layout (and goldens)
+            Column(if (notSent) Modifier.fillMaxWidth() else Modifier, horizontalAlignment = Alignment.End) {
+            // item 6: a question whose phone model can never run here has no retry (it would only hold again): "remove" only
+            val retryOnPhone = notSent && vm.canRetryOnPhone(m.id)
+            Box(Modifier.testTag("chat.turn.user")) { UserBubble(m.text, onRetry = if (retryOnPhone) ({ actions.retryQuestion(m.id) }) else if (notSent) null else if (userRetry) ({ actions.retry() }) else null, onCopy = onCopy,
+            // "retry on gemma" on a phone-only question: the retry goes to that phone model only (HeldSendMachine.Copy.retryOn)
+            retryLabel = if (userRetry || notSent) vm.retryLabel(m.id) else "retry",
+            images = m.images, onOpenImage = { i -> actions.view(m.images, i) }, imageActions = imageActions, onMenu = actions.copyMenu) }
+            // M1: the not-sent note under the question (HeldSendMachine.Copy, PENDING the maintainer's wording), and its "remove"
+            if (notSent) NotSentNote(vm.notSentLine(m.id), onRemove = if (vm.canRemove()) ({ actions.removeQuestion(m.id) }) else null)
+            // a phone-only question a completed phone turn carried: kept on the phone, no retry (own-turn keeps the mark)
+            else if (keptOnPhone) KeptOnPhoneNote()
+            } }
         m.role == "system" -> Text(m.text, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel)
         // The reply: full width, no bubble, no label — the transcript IS the reply (MessageView, assistant role).
         else -> {
@@ -186,10 +214,12 @@ internal fun TranscriptRow(
                 lastTextAt = now; stall = stall.onText(now)
             }
             val executingTools = live?.executingTools == true
+            val streamed by rememberUpdatedState(m.text)
             if (m.streaming) LaunchedEffect(m.id, executingTools) {
                 if (executingTools) { stall = StallChip(); return@LaunchedEffect }
                 lastTextAt = SystemClock.uptimeMillis()
-                while (true) { stall = stall.tick(SystemClock.uptimeMillis(), lastTextAt); delay(StallChip.TICK_MS) }
+                // a stall is a pause in text: the wait before the first word is the leading chip's
+                while (true) { if (streamed.isNotEmpty()) stall = stall.tick(SystemClock.uptimeMillis(), lastTextAt); delay(StallChip.TICK_MS) }
             }
             val stalled = stall.visible
             // Think Harder's swap (TranscriptCollectionView): at the new reply's first text the old one leaves
@@ -213,18 +243,21 @@ internal fun TranscriptRow(
                 // The activity chip stands in for a reply that has no text yet (StreamingMessageView).
                 placeholder = live?.chip,
                 trailing = live?.chip,
-                showTrailing = TrailingActivityChip.visible(hasText = m.text.isNotEmpty(), stalled = stalled,
+                showTrailing = live?.finished != true && TrailingActivityChip.visible(hasText = m.text.isNotEmpty(), stalled = stalled,
                     executingTools = executingTools, awaitingModel = live?.awaitingModel == true),
+                trailingSaysThinking = live?.chipSaysThinking == true,
                 onCopy = onCopy,
-                onThinkHarder = if (offersThinkHarder) ({ actions.thinkHarder(m.id) }) else null,
-                thinkHarderOffered = { vm.canThinkHarder(m.id) }) }
+                onThinkHarder = if (offersThinkHarder) ({ actions.thinkHarder(m.id) }) else null, onMenu = actions.copyMenu,
+                thinkHarderOffered = { actions.canThinkHarder(m.id) }) }
             },
-                // sent while near.ai's hardware was still being checked: the mark until a pass clears it; red once it failed
-                sentMark = if (m.streaming) null else ai.teemoon.chat.SentBeforeConfirmed.mark(m.sentBeforeConfirmed)?.let { it.rawValue to (it == ai.teemoon.chat.SentBeforeConfirmed.Mark.CHECK_FAILED_AFTER_SEND) },
-                // how the turn ended, when it didn't finish cleanly: "didn't finish" offers retry on the newest reply
-                marker = if (m.streaming) null else m.marker,
-                onRetry = m.marker?.takeIf { ReplyMarkerCopy.offersRetry(it) && offersMarkerRetry }?.let { { actions.retry() } })
+                // sent while near.ai's hardware was still being checked: the mark until a pass clears it ([sentMarkOf])
+                sentMark = if (m.streaming) null else sentMarkOf(m.sentBeforeConfirmed),
+                // how the turn ended, when it didn't finish cleanly: one with no answer offers retry on the newest reply
+                marker = m.marker.takeUnless { m.streaming || (failedInCard && ReplyMarkerCopy.offersRetry(it, m.text)) },
+                onRetry = m.marker?.takeIf { ReplyMarkerCopy.offersRetry(it, m.text) && offersMarkerRetry }?.let { { actions.retry() } })
             }
+            // pm's parity round (iOS has it): a phone reply withheld from cloud requests says so, under it
+            if (keptOnPhone && !m.streaming) KeptOnPhoneNote()
         }
     }
     // D1: the dashed rule after the last message that may have been exposed; later turns sit below it
@@ -236,6 +269,31 @@ internal fun TranscriptRow(
     // The answer stands; the card under it explains what the model wanted the web for — until a key exists,
     // whichever way it arrived (settings, the web chip, this card): then no offer survives (iOS).
     AppearFade(offer, "chat.offer") { query ->
-        WebSearchOffer(query = query, onDismiss = vm::dismissOffer, onKeyAccepted = vm::acceptSearchKey, modifier = Modifier.padding(top = 8.dp))
+        WebSearchOffer(query = query, onDismiss = vm::dismissOffer, run = vm.offerKey(m.id), onPaste = { vm.pasteSearchKey(m.id, it) }, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Under a phone reply no cloud or home-server request carries (ChatViewModel.keptOnPhone). Words PENDING the maintainer. */
+@Composable
+internal fun KeptOnPhoneNote() {
+    Text(ai.teemoon.chat.HeldSendMachine.Copy.KEPT_ON_PHONE, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel,
+        modifier = Modifier.padding(top = 4.dp).testTag("chat.keptOnPhone"))
+}
+
+/**
+ * Under a not-sent question (ChatViewModel.notSent): its line — "not sent", or that this phone can't run its model (item 6) —
+ * and "remove" (the maintainer's call, 2026-12-18), which the screen confirms before the question and its own replies go.
+ * Words PENDING the maintainer (HeldSendMachine.Copy).
+ */
+@Composable
+internal fun NotSentNote(line: String, onRemove: (() -> Unit)?) {
+    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // the line wraps; "remove" never does (a long line on a narrow phone broke it letter by letter)
+        Text(line, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f, fill = false).testTag("chat.notSent"))
+        if (onRemove == null) return@Row   // the key is unreadable: the line alone
+        Text(" · ", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, softWrap = false)
+        Text(ai.teemoon.chat.HeldSendMachine.Copy.REMOVE, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.tint, softWrap = false, maxLines = 1,
+            modifier = Modifier.clickable(onClick = onRemove).semantics { role = Role.Button }.testTag("chat.notSent.remove"))
     }
 }

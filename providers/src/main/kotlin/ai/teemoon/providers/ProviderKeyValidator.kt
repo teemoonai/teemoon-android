@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ProviderKeyValidator.swift (iOS v1.2.1; Endpoint + ValidationResult, and the OpenRouter key URL)
+// ports: teemoon/Providers/ProviderKeyValidator.swift (iOS v1.3.0; Endpoint + ValidationResult, and the OpenRouter key URL)
 package ai.teemoon.providers
 
 /**
@@ -12,7 +12,6 @@ object ProviderKeyValidator {
     const val OPEN_ROUTER_AUTH_KEY_URL = "https://openrouter.ai/api/v1/auth/key"
 
     enum class Endpoint {
-        NEAR_AI,
         BRAVE_SEARCH,
         OPEN_ROUTER,
     }

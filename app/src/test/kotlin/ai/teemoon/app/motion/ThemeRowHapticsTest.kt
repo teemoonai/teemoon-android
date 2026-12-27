@@ -1,4 +1,4 @@
-// The row's haptic ticks, ported from iOS RowTickTests at db87b81b (feat/character-haptic). The maintainer 2026-12-07 (in pm):
+// The row's haptic ticks, ported from iOS RowTickTests at db87b81b (feat/character-haptic). The maintainer 2026-12-07 (in review):
 // "haptic each pass over a character, so many haptics as someone chooses on the row". One tick per character the finger
 // crosses, fast slides included; never closer than RowTicks.MIN_GAP_MS (a buzz); at most RowTicks.BACKLOG owed, each
 // owed tick expiring RowTicks.OWED_FOR_MS after its crossing (a tick never trails the finger); none inside one slot, none

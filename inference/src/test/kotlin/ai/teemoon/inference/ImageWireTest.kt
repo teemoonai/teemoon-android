@@ -53,7 +53,7 @@ class ImageWireTest {
     /**
      * A home Ollama machine (4ed2a69: a home model that reads images gets them) is sent the same body, over the same
      * transport: Ollama's OpenAI-compatible /v1/chat/completions takes image_url data URLs. Pinned because no test sent
-     * one before (pm, 2026-11-12): plain http on the LAN, no key and so no Authorization header, the text then the image.
+     * one before (2026-11-12): plain http on the LAN, no key and so no Authorization header, the text then the image.
      */
     @Test fun aHomeOllamaMachineGetsTheImageInTheSameBody() = runBlocking {
         var sent: okhttp3.Request? = null; var bodyText: String? = null

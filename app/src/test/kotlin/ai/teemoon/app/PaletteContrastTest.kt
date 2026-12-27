@@ -32,7 +32,7 @@ class PaletteContrastTest {
     }
 
     @Test fun theOrangeTintResolvesToTheTextShadePerAppearance() {
-        // The maintainer's "C" (pm 2026-11-29): the split accent — light text #B65200, light and dark fill the brand #FF7A1A
+        // The maintainer's "C" (2026-11-29): the split accent — light text #B65200, light and dark fill the brand #FF7A1A
         assertEquals(0xFFB65200.toInt(), TeemoonPalette.light(AppTintColor.ORANGE).tint.toArgb())
         assertEquals(0xFFFF7A1A.toInt(), TeemoonPalette.dark(AppTintColor.ORANGE).tint.toArgb())
         assertEquals(0xFFFF7A1A.toInt(), TeemoonPalette.light(AppTintColor.ORANGE).tintFill.toArgb())
@@ -40,7 +40,7 @@ class PaletteContrastTest {
         assertEquals(0xFFFF7A1A.toInt(), TeemoonPalette.light(AppTintColor.ORANGE).accentFill.toArgb())
     }
 
-    /** Light follows the system (Lift, 1.1.2); dark keeps the values it shipped with through 1.1.1, but for the verified green: iOS's #5CC78C (pm 2026-11-29). */
+    /** Light follows the system (Lift, 1.1.2); dark keeps the values it shipped with through 1.1.1, but for the verified green: iOS's #5CC78C (2026-11-29). */
     @Test fun lightFollowsTheSystemAndDarkIsUnchanged() {
         val d = TeemoonPalette.dark(AppTintColor.ORANGE)
         assertEquals(listOf(0xFF5CC78C, 0xFFFF9F0A, 0xFFFF7A1A).map { it.toInt() }, listOf(d.green, d.orange, d.tint).map { it.toArgb() })
@@ -94,7 +94,7 @@ class PaletteContrastTest {
     /** The spec's table holds in code: the lowest pairs it names, to two decimals. */
     @Test fun theSpecsLowestPairsAreTheNumbersInTheTable() {
         fun r(fg: Color, bg: Color) = "%.2f".format(contrast(fg, bg))
-        // 1.2.0's warm light (pm 2026-11-29); the tertiary is not a text tier (chevrons, disabled values): 3.71 on white
+        // 1.2.0's warm light (2026-11-29); the tertiary is not a text tier (chevrons, disabled values): 3.71 on white
         assertEquals("16.71", r(lift.label, lift.background))
         assertEquals("5.48", r(lift.secondaryLabel, lift.background))
         assertEquals("3.71", r(lift.tertiaryLabel, ls.surface))
@@ -104,11 +104,11 @@ class PaletteContrastTest {
     }
 
     // ── 1.1.2 light polish (the maintainer 2026-11-28, "Park themes, fix light": dark stays exactly, light gets targeted fixes) ──
-    // Original light's three contrast fixes, agreed with iOS (pm 2026-11-28).
+    // Original light's three contrast fixes, agreed with iOS (2026-11-28).
 
     /**
      * The ready send was #E25B0B under a white arrow, 3.66:1, then the fixed text orange (5.18:1), then the tint; since the maintainer's
-     * "C" (pm 2026-11-29) it is accent.fill under its ink: black on light orange's #FF7A1A at 8.05, and every light tint's
+     * "C" (2026-11-29) it is accent.fill under its ink: black on light orange's #FF7A1A at 8.05, and every light tint's
      * fill under its ink at AA.
      */
     @Test fun theReadySendIsAccentFillUnderItsInkAtAAForEveryLightTint() {
@@ -151,7 +151,7 @@ class PaletteContrastTest {
 
     /**
      * Every tint as text (links, text actions, action-row titles) on every ground and card it is drawn on, both modes, at
-     * 4.5:1 (1.2.0, pm 2026-11-29): light's ground and white; dark's black ground, its #1C1C1E panel and sheet ground, and the
+     * 4.5:1 (1.2.0, 2026-11-29): light's ground and white; dark's black ground, its #1C1C1E panel and sheet ground, and the
      * sheet card #2C2C2E (dark indigo was 2.75 there).
      */
     @Test fun everyTintReadsAtAAAsTextOnEveryGroundAndCardInBothModes() {
@@ -163,7 +163,7 @@ class PaletteContrastTest {
     }
 
     /**
-     * Placeholders and every other text take the secondary ink, never the tertiary (1.2.0, pm 2026-11-29): the tertiary is a
+     * Placeholders and every other text take the secondary ink, never the tertiary (1.2.0, 2026-11-29): the tertiary is a
      * glyph tier (chevrons, disabled icons) at 3:1. Both inks on every ground a field or a caption sits on, both modes.
      */
     @Test fun theSecondaryInkReadsAtAAAndTheTertiaryAtThreeToOneOnEveryGround() {
@@ -177,7 +177,7 @@ class PaletteContrastTest {
         assertTrue("under the floor → $failing", failing.isEmpty())
     }
 
-    /** The sources chip is the quiet chip (1.2.0, pm 2026-11-29): its words at AA and its globe at 3:1 on its fill, over the chat's ground, both modes. */
+    /** The sources chip is the quiet chip (1.2.0, 2026-11-29): its words at AA and its globe at 3:1 on its fill, over the chat's ground, both modes. */
     @Test fun theSourcesChipIsQuietAndReads() {
         for (p in listOf(lift, TeemoonPalette.dark(AppTintColor.ORANGE))) {
             val fill = SourcesChipColours.fill(p).compositeOver(p.background)
@@ -206,7 +206,7 @@ class PaletteContrastTest {
 
     /** The light shades, pinned: a change to one shows here by name, with its hue's old value in the commit's table. */
     @Test fun theLightTextShadesAreTheTablesValues() {
-        // The maintainer's "C" (pm 2026-11-29): each at its dark tint's exact OKLCH hue
+        // The maintainer's "C" (2026-11-29): each at its dark tint's exact OKLCH hue
         val expected = mapOf(AppTintColor.BLUE to 0xFF066CD2, AppTintColor.GREEN to 0xFF037F2C, AppTintColor.RED to 0xFFD9191A, AppTintColor.PINK to 0xFFD5214A,
             AppTintColor.PURPLE to 0xFF9C46C7, AppTintColor.TEAL to 0xFF026776, AppTintColor.MINT to 0xFF017A78, AppTintColor.YELLOW to 0xFF836D06,
             AppTintColor.BROWN to 0xFF8A683C, AppTintColor.GRAY to 0xFF6D6D74, AppTintColor.INDIGO to 0xFF5856D6, AppTintColor.ORANGE to 0xFFB65200,
@@ -252,7 +252,7 @@ class PaletteContrastTest {
         return Math.sqrt(Math.pow(dL / sl, 2.0) + Math.pow(dC / sc, 2.0) + Math.pow(dH / sh, 2.0) + rt * (dC / sc) * (dH / sh))
     }
 
-    /** Dark tints: 1.1.1's, six lifted in OKLCH lightness to AA on the sheet card (1.2.0, pm 2026-11-29). */
+    /** Dark tints: 1.1.1's, six lifted in OKLCH lightness to AA on the sheet card (1.2.0, 2026-11-29). */
     @Test fun darkTintsAreTheTablesValues() {
         val expected = mapOf(AppTintColor.ORANGE to 0xFFFF7A1A, AppTintColor.BLUE to 0xFF3B93FE, AppTintColor.GREEN to 0xFF30D158, AppTintColor.RED to 0xFFFF5A4D,
             AppTintColor.PINK to 0xFFFF566E, AppTintColor.PURPLE to 0xFFCA65FE, AppTintColor.INDIGO to 0xFF8087FE, AppTintColor.TEAL to 0xFF40C8E0,

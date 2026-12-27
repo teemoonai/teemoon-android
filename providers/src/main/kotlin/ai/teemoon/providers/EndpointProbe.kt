@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.1)
-// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.2.1; runCatalog asks a real key endpoint before listing)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.3.0)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.3.0; runCatalog asks a real key endpoint before listing)
 package ai.teemoon.providers
 
 /**
@@ -25,7 +25,17 @@ object EndpointProbe {
         val userInitiated: Boolean,
         val existingModels: List<KnownModel>,
         val defaultModelRule: ModelDefaultRule?,
+        /** [currentModel] is only the preset's own, on a setup being added: its rule picks from the live list, not a compiled model that is merely still listed. */
+        val currentIsThePresets: Boolean = false,
+        /** With no rule and no model yet: the list's first one. Off for a cloud server, where the user picks (the maintainer, 2026-12-26). */
+        val guessesFirst: Boolean = true,
         val keyValidationEndpoint: ProviderKeyValidator.Endpoint?,
+        /** Set by the custom server form: which API the server speaks is part of the question ([ServerApi.ask]). */
+        val asksApi: Boolean = false,
+        /** What the user chose or the address said; null leaves it to the server's list. */
+        val knownApi: Provider.WireFormat? = null,
+        /** This key was refused at this address before ([SaveKeyProbe.wireKeyCheck]). */
+        val refusedBefore: Boolean = false,
     )
 
     sealed class Outcome {
@@ -43,6 +53,13 @@ object EndpointProbe {
         val authNeeded: Boolean,
         val dismissEndpointFocus: Boolean,
         val shouldAutofillLabel: Boolean,
+        /** What a custom server was found to speak, when it was asked ([Request.asksApi]). */
+        val found: ServerApi.Answer? = null,
+        /**
+         * The typed key was tried at the address messages go to ([SaveKeyProbe.wireKeyCheck]): true when that couldn't say whether it is
+         * right, so this is not "connected". Null: not tried.
+         */
+        val keyUnchecked: Boolean? = null,
     )
 
     /** Network surfaces the probe calls. Tests inject; AddEditProviderModel.liveCatalog() wires the adapters. */
@@ -60,9 +77,24 @@ object EndpointProbe {
          * The same URL "fetch models" asks (the generic probe, or Fireworks' fallback): no new destination.
          */
         val checkModels: suspend (base: String, key: String, authHeaderName: String?) -> EndpointModelCatalog.ProbeResult =
-            { base, key, header -> EndpointModelCatalog.probe(base, authHeaderName = header, apiKey = key) },
-        /** GET → status, for near.ai's save check (the authenticated attestation report). */
-        val checkAttestation: suspend (url: String, headers: Map<String, String>) -> Int = liveStatusFetch,
+            { base, key, header -> EndpointModelCatalog.probe(base, authHeaderName = header, apiKey = key, fetch = EndpointModelCatalog::checkFetch) },
+        /** GET → status, for near.ai's save check (the attestation report, asked with the key): of a verified gateway only ([NearKeyWire]). */
+        val checkAttestation: suspend (url: String, headers: Map<String, String>) -> Int = NearKeyWire.report,
+        /**
+         * GET → status, for a Messages key's save check (backlog #23): Anthropic's own `/v1/models?limit=1000` with `x-api-key` and
+         * `anthropic-version`, the list the catalogue already asks, so no new destination (iOS SaveKeyProbe, iOS port pending (1.2.2)).
+         */
+        val checkKeyStatus: suspend (url: String, headers: Map<String, String>) -> Int = liveStatusFetch,
+        /** POST `{}` → status, for a near.ai Messages key's save check (D3): the setup's own `/v1/messages`, no redirects, of a verified gateway only ([NearKeyWire]). */
+        val checkMessagesKey: suspend (url: String, headers: Map<String, String>) -> Int = NearKeyWire.messages,
+        /**
+         * POST `{}` → status and body, for a custom server's key after its list accepted it ([SaveKeyProbe.wireKeyCheck], #211): the setup's
+         * own chat path with the headers a send carries, no redirects. The same request shape as [checkMessagesKey].
+         */
+        val checkWireKey: AnswerFetch = liveMessagesKeyCheck,
+        /** A custom server's models and its API, for "connect" and for the save check alike ([ServerApi.ask]). */
+        val askServer: suspend (base: String, key: String, known: Provider.WireFormat?, authHeaderName: String?) -> ServerApi.Answer =
+            { base, key, known, header -> ServerApi.ask(base, key, known, header) },
     )
 
     /** True when the view should show `.testing` before `run` returns. */
@@ -161,12 +193,13 @@ object EndpointProbe {
             }
         }
 
+        var found: ServerApi.Answer? = null
         val listed: EndpointModelCatalog.ProbeResult = when (kind) {
             LocalServerKind.OLLAMA -> catalog.listOllama(request.baseURL)
             LocalServerKind.LM_STUDIO -> catalog.listLMStudio(request.baseURL)
-            LocalServerKind.UNKNOWN -> catalog.liveCatalog(
-                request.host, request.baseURL, request.apiKey, request.authHeaderName,
-            )
+            LocalServerKind.UNKNOWN ->
+                if (request.asksApi) catalog.askServer(request.baseURL, request.apiKey.trim(), request.knownApi, request.authHeaderName).also { found = it }.list
+                else catalog.liveCatalog(request.host, request.baseURL, request.apiKey, request.authHeaderName)
         }
 
         val loaded: Set<String> = when (kind) {
@@ -175,9 +208,19 @@ object EndpointProbe {
             LocalServerKind.UNKNOWN -> emptySet()
         }
 
+        // A list open to anyone says "connected" to any key: a typed one is tried where messages go before this says so. A home server's too:
+        // ollama's and LM Studio's lists are asked with no key at all
+        val key = request.apiKey.trim()
+        val triesKey = listed is EndpointModelCatalog.ProbeResult.Connected && key.isNotEmpty() &&
+            SaveKeyProbe.checksWire(Provider.parsedHost(request.baseURL))
+        val verdict = if (!triesKey) null else SaveKeyProbe.wireKeyCheck(request.baseURL, request.knownApi ?: found?.api ?: Provider.WireFormat.OPENAI_CHAT, key,
+            found.let { if (it != null) it.authHeaderName else request.authHeaderName }, catalog, refusedBefore = request.refusedBefore)
+        if (verdict == AddEditProviderModel.SaveKeyCheck.REJECTED) return interpretFailure(EndpointModelCatalog.FailureKind.UNAUTHORIZED, kind, loaded, request).copy(found = found)
+        val unchecked = verdict == AddEditProviderModel.SaveKeyCheck.UNCHECKED
+
         return when (listed) {
             is EndpointModelCatalog.ProbeResult.Connected -> Result(
-                outcome = Outcome.Connected,
+                outcome = if (unchecked) Outcome.Idle else Outcome.Connected,
                 models = listed.models,
                 kind = kind,
                 loaded = loaded,
@@ -185,9 +228,11 @@ object EndpointProbe {
                 authNeeded = false,
                 dismissEndpointFocus = true,
                 shouldAutofillLabel = true,
+                found = found,
+                keyUnchecked = if (triesKey) unchecked else null,
             )
             is EndpointModelCatalog.ProbeResult.Failed ->
-                interpretFailure(listed.kind, kind = kind, loaded = loaded, request = request)
+                interpretFailure(listed.kind, kind = kind, loaded = loaded, request = request).copy(found = found)
         }
     }
 
@@ -232,11 +277,11 @@ object EndpointProbe {
             if (match != null) return match.id
         }
         val rule = request.defaultModelRule
-        if (rule != null && from.none { it.id == request.currentModel }) {
+        if (rule != null && (request.currentIsThePresets || from.none { it.id == request.currentModel })) {
             rule.resolve(from)?.let { return it }
         }
         if (request.currentModel.trim().isEmpty()) {
-            return from.firstOrNull()?.id ?: request.currentModel
+            return from.firstOrNull()?.id?.takeIf { request.guessesFirst || from.size == 1 } ?: request.currentModel
         }
         return request.currentModel
     }

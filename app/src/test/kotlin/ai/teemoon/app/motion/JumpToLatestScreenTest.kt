@@ -129,7 +129,7 @@ class JumpToLatestScreenTest {
     }
 
     /**
-     * The maintainer's pick (pm 2026-11-28, "Right-aligned (Recommended)"): the button FLOATS over the text, no fade band behind it,
+     * The maintainer's pick (2026-11-28, "Right-aligned (Recommended)"): the button FLOATS over the text, no fade band behind it,
      * its disc 8dp above the composer panel and its right edge lined up with the send button's.
      */
     @Test fun shownPastOneScreenFloatingAtTheRightWithNoBand() {
@@ -265,7 +265,7 @@ class JumpToLatestScreenTest {
     }
 
     /**
-     * pm 2026-11-29 (the maintainer): iOS's chevron sometimes disappears while the reader is NOT at the end. Away from the end while
+     * 2026-11-29 (the maintainer): iOS's chevron sometimes disappears while the reader is NOT at the end. Away from the end while
      * a reply streams, the button stays up through every chunk, and through the composer taking focus (the keyboard).
      */
     @Test fun awayFromTheEndTheButtonStaysWhileTheReplyStreams() {

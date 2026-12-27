@@ -98,7 +98,7 @@ import kotlin.math.sin
 // ── the words ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The quick theme switch's TalkBack actions. Final: the maintainer via pm 2026-11-30, AskUserQuestion "Yes, as written". The
+ * The quick theme switch's TalkBack actions. Final: the maintainer 2026-11-30, AskUserQuestion "Yes, as written". The
  * row itself shows only the approved theme names (ThemeId.label), and an action announces the name.
  */
 object ThemeSwitchCopy {
@@ -187,7 +187,7 @@ object JumpCharacterGeometry {
 
     /**
      * The character's size when [bandDp] is what the window leaves above the composer (MascotPlacement.shows's band). It is the
-     * jump and the theme switch, so it NEVER hides as a mascot did with the keyboard up (the maintainer, pm 2026-11-30: "with keyboard
+     * jump and the theme switch, so it NEVER hides as a mascot did with the keyboard up (the maintainer, 2026-11-30: "with keyboard
      * showing we lose the cat etc icons on composer"): it shrinks so the band keeps MascotPlacement.MIN_BAND under its strip
      * ([visible]), down to [minSize], and below that stands at [minSize] anyway.
      */
@@ -438,9 +438,9 @@ class ThemeSwitcher(private val saved: () -> ThemeId, private val save: (ThemeId
     fun preview(id: ThemeId?) { preview = id }
     /** Save [id] and end any preview: the saved theme draws from here on. */
     fun commit(id: ThemeId) { save(id); saves++; preview = null }
-    /** The row a long press (or, sticky, a tap) on the character has open (ThemeRow.kt), drawn over the whole app by ThemeRowHost. */
+    /** The row a long press (or, sticky, TalkBack) on the character has open (ThemeRow.kt), drawn over the whole app by ThemeRowHost. */
     var row by mutableStateOf<ThemeRowSession?>(null)
-    /** A tap on the character at the end (#13): the same row, opened sticky (it stays up after the lift); a no-op while one is up. */
+    /** TalkBack activating the character at the end (#13): the hold's row, opened sticky (it stays up); a no-op while one is up. */
     fun openRow() {
         if (row != null) return
         val all = Themes.all
@@ -480,8 +480,8 @@ class ThemeSwitcher(private val saved: () -> ThemeId, private val save: (ThemeId
     }
 }
 
-// ports (the row's ticks): teemoon/Settings/ThemeRowPicker.swift (iOS v1.2.1; RowTicks), teemoon/Settings/JumpCharacter.swift
-//         (iOS v1.2.1; moveRow: due on every move), feat/character-haptic.
+// ports (the row's ticks): teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.0; RowTicks), teemoon/Settings/JumpCharacter.swift
+//         (iOS v1.3.0; moveRow: due on every move), feat/character-haptic.
 /**
  * The row's haptic ticks: one per character crossed, never closer than [MIN_GAP_MS] (iOS RowTicks at db87b81b). The maintainer
  * 2026-12-07 (in pm): "haptic each pass over a character, so many haptics as someone chooses on the row"; he felt nothing
@@ -672,8 +672,8 @@ fun JumpCharacterArt(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, state: 
 
 /**
  * [glow]'s blurred disc. A Gaussian blur of a flat disc is, at distance r from its centre, opacity × Φ((R − r) / σ) (Φ the
- * normal CDF): drawn here as a radial gradient with that profile, so it is the same on every API level the app supports
- * (minSdk 29; RenderEffect's blur is API 31+, and Modifier.blur draws nothing below it) and in the JVM's renders.
+ * normal CDF): drawn here as a radial gradient with that profile, so it is the same on the device
+ * and in the JVM's renders (layoutlib draws no RenderEffect, so Modifier.blur draws nothing there).
  */
 @Composable
 private fun GlowDisc(glow: CharacterGlow, modifier: Modifier) = androidx.compose.foundation.Canvas(modifier) { drawCharacterGlow(glow, this.size) }
@@ -703,10 +703,9 @@ internal object GlowProfile {
 /**
  * The character's touch target and its TalkBack node: at least 48 × 48dp, its foot on the panel's top, over the drawing's
  * visible part (never a peeker's part behind the composer).
- * - a tap: with [jumpAvailable], the theme's reaction and [onJump] (the same jump as the plain button); without it (at the
- *   end), with a [LocalThemeSwitcher], the theme row opened sticky (#13, pm variant A 2026-12-12: the long press's row, in
- *   place, up after the lift until a pick, a tap on the character again or a tap outside: ThemeRowHost's catcher takes
- *   those, so the target never sees them); with no switcher, the reaction alone;
+ * - a tap: always the theme's reaction and [onJump] (the same jump as the plain button), with the jump button offered or
+ *   not (the maintainer's call, 2026-12-20: tap jumps, hold opens the row, on both platforms; #13's tap-opens-the-row at the
+ *   end, 2026-12-12, is gone from the touch path);
  * - a long press ([ThemeRowMotion.HOLD_MS], with a [LocalThemeSwitcher]): the theme row (ThemeRow.kt), no haptic; past
  *   [ThemeRowGeometry.SLOP] the slot nearest the finger along the composer re-themes live (through the colour crossfade),
  *   a firm tick for each character crossed, no closer than 20 ms, at most two owed ([RowTicks]), and no other haptic; the lift keeps it with a pop (drawn); a lift on the slot it began on changes nothing.
@@ -715,7 +714,8 @@ internal object GlowProfile {
  *   the window's side, is away: the start shows again, and a lift there keeps nothing; back over the row, x picks again
  *   (ThemeRowGeometry.slotAt; pm 2026-12-06; iOS move(away:));
  * - TalkBack: "jump to latest" and a click while the jump is available, else the theme's name and a click that opens the
- *   row (and closes it again while it is up; the jump is not offered at the bottom); the actions
+ *   row sticky (#13's row: up until a pick, the character again, a tap outside, which ThemeRowHost's catcher swallows, or
+ *   Back; activating the character again closes it; the jump is not offered at the bottom); the actions
  *   [ThemeSwitchCopy.NEXT] / [ThemeSwitchCopy.PREVIOUS] apply and save the neighbour and announce its name.
  */
 @Composable
@@ -728,11 +728,11 @@ fun JumpCharacterTarget(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, onJu
     val haptic = LocalHapticFeedback.current
     val tap by rememberUpdatedState {
         state.wake()   // a tap on the character is activity (iOS JumpCharacterModel.tap)
-        // the jump when it is offered; at the end the row, sticky (#13): the character leaves the seat for its slot, so no
-        // reaction plays under it
-        if (jumpAvailable) { onJump(); scope.launch { state.play(motion) } }
-        else if (switcher != null) switcher.openRow()
-        else scope.launch { state.play(motion) }
+        // A tap ALWAYS jumps, and plays the reaction (the maintainer's call, 2026-12-20, both platforms): the jump button shows
+        // only past one screen from the end (JumpToLatestState), so #13's "at the end the tap opens the row" also took the
+        // jump from a reader a little way up, mid-reply, who wanted the stream back. At the end the jump lands where it is
+        // and the follow re-attaches. The row is the hold's (below); the sticky row is TalkBack's alone (semantics).
+        onJump(); scope.launch { state.play(motion) }
     }
     val hapticsOn by rememberUpdatedState(hapticsEnabled)
     // the target's place in the root: the finger is measured in the root, the space the row draws in (ThemeRowHost)
@@ -749,7 +749,7 @@ fun JumpCharacterTarget(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, onJu
             contentDescription = if (jumpAvailable) JUMP_TO_LATEST_LABEL else theme.name
             if (jumpAvailable) { role = Role.Button; onClick { tap(); true } }
             else if (switcher != null) { role = Role.Button
-                onClick { if (switcher.row?.sticky == true) switcher.closeRow() else tap(); true } }
+                onClick { if (switcher.row?.sticky == true) switcher.closeRow() else switcher.openRow(); true } }
             if (switcher != null) customActions = listOf(
                 CustomAccessibilityAction(ThemeSwitchCopy.NEXT) { state.announced = Themes.of(switcher.step(+1)).name; true },
                 CustomAccessibilityAction(ThemeSwitchCopy.PREVIOUS) { state.announced = Themes.of(switcher.step(-1)).name; true })

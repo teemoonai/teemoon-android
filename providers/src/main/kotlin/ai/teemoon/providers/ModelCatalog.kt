@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.2.1)
+// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import java.time.Instant
@@ -171,6 +171,25 @@ object ModelCatalog {
         "topic-control", "content-safety", "detector", "translate", "nvclip",
         "deplot", "kosmos", "neva", "vila", "fuyu", "calibration", "diffusion",
     )
+
+    /** The most models one list is read for; the rest are not shown. */
+    const val MAX_LISTED = 10_000
+
+    /**
+     * A name a server may give a model: at most 256 characters, none a control or an invisible formatting one (a line end, a direction
+     * override, a zero-width joiner). Never show, save or send any other: the id is drawn beside teemoon's own words and goes back out in
+     * every request.
+     */
+    fun isPlainId(id: String): Boolean = id.isNotBlank() && id.codePointCount(0, id.length) <= 256 && id.codePoints().noneMatch {
+        when (Character.getType(it).toByte()) {
+            Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE,
+            Character.PRIVATE_USE, Character.UNASSIGNED -> true
+            else -> false
+        }
+    }
+
+    /** A server's own short word drawn beside a model ("Q4_K_M", "7B", a publisher), or null when it is not one. */
+    fun plainLabel(word: String?): String? = word?.takeIf { it.length <= 40 && isPlainId(it) }
 
     fun isNonChat(id: String): Boolean {
         val lower = id.lowercase()
@@ -385,9 +404,8 @@ object ModelCatalog {
                 // generic probe: bare OpenAI-shaped rows carry no hosts, prices or
                 // tiers, and recording them would replace the last good list with a
                 // worse one. The caller falls back to the saved answer.
-                val live = NearAIModelCatalog.fetchLive(apiKey = apiKey, warn = warn, fetch = { url, bearer ->
-                    val headers = bearer?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
-                    runCatching { fetch(url, headers, NEAR_AI_MODELS_TIMEOUT_MS) }
+                val live = NearAIModelCatalog.fetchLive(warn = warn, fetch = { url ->
+                    runCatching { fetch(url, emptyMap(), NEAR_AI_MODELS_TIMEOUT_MS) }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; warn("[catalog] near.ai /v1/models: ${it::class.simpleName}: ${it.message}") }
                         .getOrNull()
                         ?.let { (status, body) -> NearAIModelCatalog.HttpReply(status, body.decodeToString()) }
@@ -403,6 +421,8 @@ object ModelCatalog {
             EndpointModelCatalog.Source.NVIDIA -> publicList(apiKey) {
                 NVIDIAAdapter.listModels(baseUrl, it, fetch)
             }
+            // The live /v1/models, paged, x-api-key: no compiled catalogue (backlog #23). Never the generic Bearer probe.
+            EndpointModelCatalog.Source.ANTHROPIC -> AnthropicAdapter.listModels(baseUrl, apiKey, fetch)
             EndpointModelCatalog.Source.GENERIC -> genericProbe()
         }
     }

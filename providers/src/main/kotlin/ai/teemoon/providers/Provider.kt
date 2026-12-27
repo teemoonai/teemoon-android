@@ -1,8 +1,10 @@
-// ports: teemoon/Providers/Provider.swift (iOS v1.2.1)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; the four presets + presets array; Fireworks leads with kimi-k3)
-// ports: teemoon/Providers/WhereLocality.swift (iOS v1.2.1; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; the grok and openrouter fallback models; matchingPreset by match key)
+// ports: teemoon/Providers/Provider.swift (iOS v1.3.0)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the four presets + presets array; Fireworks leads with kimi-k3)
+// ports: teemoon/Providers/WhereLocality.swift (iOS v1.3.0; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the grok and openrouter fallback models; matchingPreset by match key)
+// ports: teemoon/Providers/Provider.swift @ iOS port pending (1.2.2) (backlog #23: WireFormat, wireFormat, isAnthropicHost,
+//        messagesPath, the Messages base in openAIBaseUrl, no attestation/E2EE capability on the Messages wire)
 package ai.teemoon.providers
 
 import kotlinx.serialization.Serializable
@@ -41,6 +43,11 @@ data class Provider(
      * old stored JSON decodes to null, never wiping saved providers.
      */
     val modelCapabilities: ModelCapabilities? = null,
+    /**
+     * The API the user chose under "advanced" ([ServerApi.chosen]'s words); null is automatic. The wire is still [endpoint]'s path, which
+     * the form saved to match: this only remembers that it was a choice.
+     */
+    val apiChoice: String? = null,
 ) {
     /**
      * The same setup running [modelID]. A MOVE drops [modelCapabilities] (Provider.model's didSet, iOS): they
@@ -51,8 +58,9 @@ data class Provider(
      */
     fun withModel(modelID: String): Provider = if (modelID == model) this else copy(model = modelID, modelCapabilities = null)
 
-    /** Equips [modelID] (appending if new) and makes it the active model. */
+    /** Equips [modelID] (appending if new) and makes it the active model. A blank id is no model: nothing changes. */
     fun equipping(modelID: String): Provider {
+        if (modelID.isBlank()) return this
         val set = equipped.toMutableList()
         if (modelID !in set) set.add(modelID)
         return copy(equippedModels = set).withModel(modelID)
@@ -64,20 +72,33 @@ data class Provider(
     /** Whether two records point at the same server, however each is spelled. */
     fun sameEndpoint(asOther: Provider): Boolean = presetMatchKey == asOther.presetMatchKey
 
-    /** The base URL an OpenAI-compatible client should POST to. */
+    /**
+     * Which request format this place speaks (teemoon-ios docs/ANTHROPIC_MESSAGES.md §6; iOS §13.2, Q6). From the endpoint alone
+     * ([ServerApi.fromAddress]), so no stored config changes: an endpoint saved ending `/messages` (near.ai's non-TEE Claude, OpenRouter,
+     * any Messages-compatible server) or Anthropic's own host; one saved ending `/chat/completions` never. The add form saves
+     * `<base>/messages` or `<base>/chat/completions` for what it found or the user chose ([AddEditProviderModel.savedEndpoint]), so the
+     * saved endpoint is the one record of the wire.
+     */
+    enum class WireFormat { OPENAI_CHAT, ANTHROPIC_MESSAGES }
+
+    val wireFormat: WireFormat get() = wireFormatOf(endpoint)
+
+    /**
+     * The URL a turn POSTs to: `<base>/chat/completions`, or `<base>/messages` on the Messages wire. Every transport the app builds
+     * (AppState.transportFor, ChatViewModel, ChatTitleRequest) takes this, and the transport reads the wire back from it.
+     */
     val chatCompletionsUrl: String
         get() {
+            if (wireFormat == WireFormat.ANTHROPIC_MESSAGES) openAIBaseUrl?.let { return "$it/messages" }
             val s = endpoint.trim().trimEnd('/')
             return if (s.endsWith("/chat/completions")) s else "$s/chat/completions"
         }
 
-    /** The OpenAI-compatible base: the endpoint minus `/chat/completions`. null when not an absolute URL — a schemeless "host:port/v1" is a typo, not a server. */
-    val openAIBaseUrl: String?
-        get() {
-            val s = endpoint.trim().removeSuffix("/chat/completions")
-            val uri = runCatching { URI(s) }.getOrNull() ?: return null
-            return if (uri.scheme != null && uri.host != null) s else null
-        }
+    /**
+     * The OpenAI-compatible base: the endpoint minus `/chat/completions` (or, on the Messages wire, minus `/messages`; Anthropic's
+     * bare host gets its `/v1`). null when not an absolute URL — a schemeless "host:port/v1" is a typo, not a server.
+     */
+    val openAIBaseUrl: String? get() = baseUrlOf(endpoint)
 
     /** A record worth saving: a name, an endpoint that is a URL, and a model. */
     val isValid: Boolean
@@ -137,7 +158,7 @@ data class Provider(
      */
     val equipped: List<String>
         get() {
-            val set = equippedModels
+            val set = equippedModels?.filter { it.isNotBlank() }   // a blank id drew a ready row under the provider's own name
             if (set.isNullOrEmpty()) return if (model.isEmpty()) emptyList() else listOf(model)
             return if (model in set || model.isEmpty()) set else listOf(model) + set
         }
@@ -149,7 +170,7 @@ data class Provider(
      */
     val canonicalName: String
         get() {
-            presets.firstOrNull { it.sameEndpoint(asOther = this) }?.let {
+            matchingPreset?.let {
                 return it.name.lowercase()
             }
             // A HOME machine is its HOST, not its record label.
@@ -178,7 +199,7 @@ data class Provider(
 
     /** The preset this setup was made from, by endpoint — the same match key everywhere, so a spelling of the URL cannot hide it. */
     val matchingPreset: Provider?
-        get() = presets.firstOrNull { it.sameEndpoint(this) }
+        get() = known.firstOrNull { it.sameEndpoint(this) }
 
     /** WhereLocality.isNearAI: this setup talks to near.ai's own hosts (Provider.isNearAIHost). */
     val isNearAI: Boolean get() = isNearAIHost(hostOf(endpoint).ifEmpty { null })
@@ -216,7 +237,10 @@ data class Provider(
             // UNKNOWN too (an own-fleet guess before the tier list is seen, iOS): not knowing the tier must not
             // send plain TLS without asking. The attested path proves it or degrades and the gate asks. What the screens
             // CLAIM is [claimsEndToEndEncryption], not this.
-            if (isNearAI && NearAIModelCatalog.confidentiality(model).let {
+            // The Messages wire is plain TLS on every host, near.ai's /v1/messages included: never attested, never sealed (backlog #23;
+            // near.ai answers it `x-serving-provider: non-attested`, and the gateway signature it returns says nothing about where the
+            // model ran — conformance/anthropic-wire-via-nearai-nontee). Every lock, verdict and seal reads ATTESTATION.
+            if (isNearAI && wireFormat == WireFormat.OPENAI_CHAT && NearAIModelCatalog.confidentiality(model).let {
                     it == NearAIModelCatalog.Confidentiality.TEE_OWN || it == NearAIModelCatalog.Confidentiality.UNKNOWN }
             ) {
                 caps += ProviderCapability.ATTESTATION
@@ -255,8 +279,12 @@ data class Provider(
          * path, and collapsing those matches the wrong one. Deliberately NOT the
          * keychain account key either — that one addresses stored secrets and must
          * never change, because rewriting it relocates every stored key.
+         *
+         * A Messages address is the one its sends post to: Anthropic's host bare, with `/v1` and with `/v1/messages` are one place
+         * (2026-12-26). They counted as three, and a key pasted for one made a second setup beside the other.
          */
         fun presetMatchKey(endpoint: String): String {
+            messagesPlace(endpoint)?.let { return it }
             // Trailing slashes come off FIRST: ".../chat/completions/" has to lose the suffix too, or one spelling of
             // a preset stops matching itself (iOS).
             var s = endpoint.trim().lowercase().trimEnd('/')
@@ -264,11 +292,56 @@ data class Provider(
             return s.trimEnd('/')
         }
 
+        /** Where a Messages setup's sends go, whichever way its address is spelled; null for any other wire. */
+        internal fun messagesPlace(endpoint: String): String? {
+            if (!endpoint.contains("/messages", ignoreCase = true) && !endpoint.contains("anthropic.com", ignoreCase = true)) return null
+            if (wireFormatOf(endpoint) != WireFormat.ANTHROPIC_MESSAGES) return null
+            return baseUrlOf(endpoint)?.trim()?.trimEnd('/')?.let { "$it/messages".lowercase() }
+        }
+
         /**
          * The host rule behind every E2EE claim (WhereLocality.isNearAIHost): near.ai itself or a subdomain of it,
          * by host — never a substring of the endpoint.
          */
         fun isNearAIHost(host: String?): Boolean = EndpointModelCatalog.Source.resolve(host) == EndpointModelCatalog.Source.NEAR_AI
+
+        /** Anthropic's own API host: the Messages wire whatever path was saved, and its own /v1/models list. */
+        fun isAnthropicHost(host: String?): Boolean = host?.lowercase() == "api.anthropic.com"
+
+        /** An endpoint whose path, as OkHttp parses it, ends `/chat/completions`. */
+        fun chatPath(endpoint: String): Boolean =
+            endpoint.trim().toHttpUrlOrNull()?.encodedPath?.trimEnd('/')?.endsWith("/chat/completions") == true
+
+        /**
+         * An endpoint whose PATH ends `/messages` (any case, trailing slashes ignored), read from OkHttp's parsed `encodedPath` — the
+         * path the request will carry — never the string's tail (review N4, round 2). The tail read `…/chat?u=/v1/messages` and
+         * `…/chat#/v1/messages` as the Messages wire while the request went to /chat, and `…/v1/messages?x` as the chat wire. A query
+         * or fragment is not the path; `;x` and an encoded slash (`%2F`) are part of it, so neither ends in `/messages`.
+         */
+        fun messagesPath(endpoint: String): Boolean = messagesUrl(endpoint) != null
+
+        private fun messagesUrl(endpoint: String) =
+            endpoint.trim().toHttpUrlOrNull()?.takeIf { it.encodedPath.lowercase().trimEnd('/').endsWith("/messages") }
+
+        /** [Provider.wireFormat] for a saved endpoint, or for the URL a transport was handed (`<base>/messages`). */
+        fun wireFormatOf(endpoint: String): WireFormat =
+            ServerApi.fromAddress(endpoint) ?: WireFormat.OPENAI_CHAT
+
+        /** [Provider.openAIBaseUrl] for [endpoint]. */
+        fun baseUrlOf(endpoint: String): String? {
+            var s = endpoint.trim()
+            if (s.endsWith("/chat/completions")) s = s.removeSuffix("/chat/completions")
+            // the Messages base from the parsed URL: its path minus `/messages`, never the query or fragment (N4)
+            else if (messagesPath(s)) s = messagesUrl(s)!!.let { u ->
+                u.newBuilder().encodedPath(u.encodedPath.trimEnd('/').dropLast("/messages".length).ifEmpty { "/" }).query(null).fragment(null).build().toString().trimEnd('/')
+            }
+            else runCatching { URI(s) }.getOrNull()?.let { u ->
+                // Anthropic's host typed bare (no path): its API lives under /v1.
+                if (isAnthropicHost(u.host) && (u.path.isNullOrEmpty() || u.path == "/")) s = s.trimEnd('/') + "/v1"
+            }
+            val uri = runCatching { URI(s) }.getOrNull() ?: return null
+            return if (uri.scheme != null && uri.host != null) s else null
+        }
 
         /**
          * THE HOST OKHTTP WILL CONNECT TO, read by OkHttp's own parser — never cut out of the string. The string cut
@@ -315,21 +388,18 @@ data class Provider(
             }
         }
 
+        /** The part of [isPrivateHost] that is a Tailscale network: a `.ts.net` name or an address in 100.64.0.0/10. */
+        fun isTailnetHost(host: String): Boolean =
+            host.endsWith(".ts.net") || (host.startsWith("100.") && host.all { it == '.' || it in '0'..'9' } && isPrivateHost(host))
+
         // Fixed UUIDs ensure saved provider selections survive app updates.
         val nearAI = Provider(
             id = "A0000000-0000-0000-0000-000000000001",
             name = "near.ai",
             endpoint = "https://cloud-api.near.ai/v1/chat/completions",
-            // The E2EE flagship near.ai still serves. 5.2 and 5.1 were RETIRED on 2026-09-12 and their direct
-            // hosts stopped answering, so a fresh setup defaulting to 5.2 could not establish E2EE at all — the
-            // send gate refused every first message with "attestation unreachable". iOS moved in 5567da4; this
-            // followed on 2026-09-22, which is twelve days a new Android user could not have used the feature the
-            // product is named for.
-            //
-            // classify() reads this as TEE_OWN (it matches no proxied namespace), and the direct host resolves
-            // live from /endpoints rather than from the shipped snapshot — which is why this is one line and not
-            // a catalog regeneration.
-            model = "z-ai/glm-5.3-flash",
+            // The maintainer's pick (2026-12-27; conformance/vendor/startingmodels.json). near.ai's own fleet, sealed to its enclave (classify() reads
+            // TEE_OWN); the direct host resolves live from /endpoints, not from the shipped snapshot, so this is one line.
+            model = "deepseek-ai/DeepSeek-V4.1-Flash-1214",
             supportsModelBrowsing = true,
         )
 
@@ -381,8 +451,26 @@ data class Provider(
             supportsModelBrowsing = true,
         )
 
+        /**
+         * Anthropic's own address. NOT A LISTED PROVIDER (the maintainer's call, 2026-12-22): it is in no list the user picks from
+         * ([presets]), and a key for it is saved as a custom server here, labelled "anthropic" (autodetect, or pasted into the custom
+         * server form). What it is stays known ([known]): its key page, its list's order, its name on a saved setup. The Messages wire
+         * (`/v1/messages`, x-api-key + anthropic-version, [wireFormat]), plain TLS — no attestation, no seal, no lock. No compiled
+         * model: the form lists the key's live /v1/models (AnthropicAdapter) and [ModelDefaultRule.First] picks from it.
+         */
+        val anthropic = Provider(
+            id = "A0000000-0000-0000-0000-000000000007",
+            name = "anthropic",
+            endpoint = "https://api.anthropic.com/v1/messages",
+            model = "",
+            supportsModelBrowsing = true,
+        )
+
         /** Order here controls the button order in the quick-start row. */
         val presets: List<Provider> = listOf(nearAI, grok, fireworks, openRouter, nvidia, braveAnswers)
+
+        /** Every address teemoon knows by name, offered or not: what a saved setup is matched against. Never a list to pick from. */
+        val known: List<Provider> = presets + anthropic
 
         /**
          * A provider that runs [model] on this device.

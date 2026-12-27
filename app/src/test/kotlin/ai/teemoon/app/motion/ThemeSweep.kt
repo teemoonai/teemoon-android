@@ -1,4 +1,4 @@
-// The theme layout sweep's engine (the maintainer via pm, 2026-11-30: "the scroll to last button interferes with cat. Can you just
+// The theme layout sweep's engine (the maintainer, 2026-11-30: "the scroll to last button interferes with cat. Can you just
 // run through the themes programmatically to find these kinds of bugs and fix rather than me"). One case is one screen in
 // one state, drawn in one theme, mode and font scale; what it collects comes from the semantics tree (bounds, text
 // layouts, test tags) and from the rendered frame (the background's pattern in the window's insets). Robolectric with
@@ -226,7 +226,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
             }
         }
 
-        // ── the art: never a placeholder or a stock fallback (pm 2026-11-30) ──
+        // ── the art: never a placeholder or a stock fallback (2026-11-30) ──
         for (n in nodes) {
             val res = n.config.getOrNull(ai.teemoon.app.ThemeArtRes) ?: continue
             val name = runCatching { androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.getResourceEntryName(res) }.getOrDefault("?")
@@ -331,7 +331,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
 
     /**
      * A sheet or page (the chats list, settings, appearance, where, rename): its grouped ground [ground] and the theme's tiled
-     * pattern under the status and navigation bars (pm 2026-11-30: every view is themed); on a trust screen ([trust]) the
+     * pattern under the status and navigation bars (2026-11-30: every view is themed); on a trust screen ([trust]) the
      * ground and NO pattern (trust surfaces take the theme's colours only).
      */
     fun pageBackground(case: String, theme: ThemeSpec, dark: Boolean, frame: Bitmap, boxes: List<Box>, ground: Color, trust: Boolean): List<Finding> {
@@ -388,7 +388,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * A floating search field must not sit over row text it leaves readable-through (pm 2026-11-30, the iOS chats list):
+     * A floating search field must not sit over row text it leaves readable-through (2026-11-30, the iOS chats list):
      * where the pill overlaps a list row's text, the pill's backing must be solid there — every probe in the overlap the
      * pill's own colour, read at its padding edge.
      */
@@ -442,7 +442,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * Text contrast on the rendered pixels (pm 2026-11-30, the coconut dark sources sheet on the maintainer's iPhone): every visible
+     * Text contrast on the rendered pixels (2026-11-30, the coconut dark sources sheet on a test phone): every visible
      * text node in [scope] — a tag's subtree, or every root but the first (a dialog: the send gate) — measured by
      * RenderedContrast on its own window's capture. Fails under 4.5:1, or 3:1 for WCAG's large text.
      */
@@ -511,7 +511,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
                 if (hint) {
                     val ink2 = ai.teemoon.app.RenderedContrast.ratio(ai.teemoon.app.RenderedContrast.luminance(ink2Argb), ai.teemoon.app.RenderedContrast.luminance(m.ground))
                     if (m.ratio >= ink2) out += Finding(FindingKind.CONTRAST_RENDERED, case, "the placeholder reads ${"%.2f".format(m.ratio)}:1, not dimmer than ink2 (${"%.2f".format(ink2)}:1) on ${ai.teemoon.app.RenderedContrast.hex(m.ground)}")
-                    // ~3.1 on the bare composer (pm 2026-11-30); 3.4 leaves room for the rendered glyph's antialiasing
+                    // ~3.1 on the bare composer (2026-11-30); 3.4 leaves room for the rendered glyph's antialiasing
                     if (m.ratio > 3.4) out += Finding(FindingKind.CONTRAST_RENDERED, case, "the placeholder reads ${"%.2f".format(m.ratio)}:1, over its ~3.1 hint on ${ai.teemoon.app.RenderedContrast.hex(m.ground)}")
                 }
                 if (m.ratio < floor) out += Finding(FindingKind.CONTRAST_RENDERED, case, "\"${n.config.getOrNull(SemanticsProperties.Text)?.joinToString()?.take(32)}\" reads ${"%.2f".format(m.ratio)}:1 " +
@@ -550,7 +550,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * The jump character's idle and beckon (the maintainer 2026-12-02 via pm: "Original idle everywhere" + "Keep the original face",
+     * The jump character's idle and beckon (the maintainer 2026-12-02 via review: "Original idle everywhere" + "Keep the original face",
      * superseding 2026-12-01's still bottom; no chevron by the character, 2026-12-01). In both places the first version's idle
      * runs (the idle flag, and the bob takes more than two values over ~1.2 s) and the drawable is the theme's own in every
      * frame. [scrolledUp]: the beckon is MOVING and adds motion only (every pose is rest moved up); else it is NONE and the
@@ -619,7 +619,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         if (t.left > shownPart.left + 0.6f || t.right < shownPart.right - 0.6f || t.top > shownPart.top + 0.6f || t.bottom < shownPart.bottom - 0.6f)
             out += Finding(FindingKind.TARGET, case, "the character's target does not cover all of it above the edge")
         if (abs(t.bottom - p.top) > 0.6f) out += Finding(FindingKind.TARGET, case, "the character's target ends ${fmt(t.bottom - p.top)} dp off the panel's top edge")
-        // every frame (pm 2026-12-01, after the bunny's ears clipped on iOS): the box through the idle's top (the bob at
+        // every frame (2026-12-01, after the bunny's ears clipped on iOS): the box through the idle's top (the bob at
         // −2×BOB), every frame of the beckon's hops over that top, and every pose of the theme's reaction with and without the
         // bob, stays in the window, on or above the panel's top, clear of the controls
         val kind = theme.character?.reaction
@@ -698,7 +698,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
 
     /**
      * A sheet's close and back controls on the rendered pixels (WCAG 1.4.11, non-text 3:1; iOS: pond dark at AX3 read 1.65:1
-     * beside the close glyph, pm 2026-12-02). Every control in [frame] named as [circleWords] / [pillWords] says, three colours:
+     * beside the close glyph, 2026-12-02). Every control in [frame] named as [circleWords] / [pillWords] says, three colours:
      * the glyph (RenderedContrast's ink pick inside the glyph's box), the disc (the commonest colour inside the control's
      * capsule, the glyph's box left out; the ground itself where a flat shape draws none) and the sheet's ground (the commonest
      * colour in a band 14-18dp out, clear of Lift's shadow), judged by SheetControlSurface.problem: the glyph 3:1 on its disc,

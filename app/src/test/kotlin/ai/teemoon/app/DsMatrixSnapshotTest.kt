@@ -1,5 +1,5 @@
-// The design-system matrix (private notes item 3; the maintainer 2026-11-29 "build the design system"): every
-// AppTintColor × light and dark × the main screens, rendered for review sheets (private notes). Not a
+// The design-system matrix (the planning notes item 3; the maintainer 2026-11-29 "build the design system"): every
+// AppTintColor × light and dark × the main screens, rendered for review sheets (the planning notes). Not a
 // golden suite: it runs only with TEEMOON_DS_MATRIX=1 and its images are copied out, never committed.
 package ai.teemoon.app
 
@@ -170,7 +170,7 @@ abstract class DsMatrixLooks(private val light: Boolean) {
         paparazzi.snapshot("tintmap_2settings_$mode") { TeemoonTheme(tint = AppTintColor.PURPLE, dark = !light) {
             val p = LocalTeemoonPalette.current
             CompositionLocalProvider(LocalTeemoonPalette provides p.elevated()) { Surface(color = TeemoonColors.groupedBackground, modifier = Modifier.fillMaxSize()) { Column {
-                Box(Modifier.height(340.dp)) { PlacesManageScreen(WhereLocality.HOME, listOf(home), subtitle = { "ollama · 10.0.2.2" }, onAdd = {}, onEdit = {}, onDelete = {}, onBack = {}) }
+                Box(Modifier.height(560.dp)) { PlacesKeysScreen(emptyList(), listOf(home), subtitle = { "ollama · 10.0.2.2" }, onFound = {}, onPickProvider = {}, onConnectComputer = {}, onEdit = {}, onDelete = {}, onBack = {}) }
                 InsetGroup(dividerInset = 52.dp) {
                     ToggleInsetRow("search · enabled", true, {}, divider = true, leading = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Search, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
                     ToggleInsetRow("developer mode", true, {}, checkedTrack = TeemoonColors.verified, leading = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Build, null, tint = rowIconTint(), modifier = Modifier.size(20.dp)) })
@@ -188,10 +188,10 @@ abstract class DsMatrixLooks(private val light: Boolean) {
         } }
     }
 
-    /** Places & keys → home machines: a place row and the "connect a computer" action row. */
+    /** Places & keys: the paste card's button, a place row and "connect a computer". */
     @Test fun placesHome() {
         val home = Provider(id = "h", name = "second mac", endpoint = "http://10.0.2.2:11434/v1", model = "qwen3:14b", requiresAPIKey = false)
-        everyTint(tall = 520, sheet = true) { PlacesManageScreen(WhereLocality.HOME, listOf(home), subtitle = { "ollama · 10.0.2.2" }, onAdd = {}, onEdit = {}, onDelete = {}, onBack = {}) }
+        everyTint(tall = 820, sheet = true) { PlacesKeysScreen(emptyList(), listOf(home), subtitle = { "ollama · 10.0.2.2" }, onFound = {}, onPickProvider = {}, onConnectComputer = {}, onEdit = {}, onDelete = {}, onBack = {}) }
     }
 }
 

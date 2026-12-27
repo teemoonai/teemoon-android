@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationEvidenceTests.swift (iOS v1.2.1; dcapEvidenceReflectsTcbStatus dropped in 1.2.0 with dcapEvidence: unrendered,
+// ports: teemoonTests/AttestationEvidenceTests.swift (iOS v1.3.0; dcapEvidenceReflectsTcbStatus dropped in 1.2.0 with dcapEvidence: unrendered,
 //        it read "verified · TCB up to date" over a quote Intel couldn't check; DegradedClaimsTest)
 package ai.teemoon.confidential
 
@@ -78,7 +78,7 @@ class AttestationEvidenceTest {
         val b = ref("nearaidev/mesh", 'b').copy(sourceRepo = "https://github.com/nearai/dstack")
         val s = summary(imageProvenance = ManifestProvenance.AllVerified(listOf(a, b), emptyList()))
         assertEquals("2 images → nearai/dstack, nearai/private-ml-sdk", s.provenanceEvidence)
-        // one is "1 image", never "image(s)" (pm, 2026-11-06)
+        // one is "1 image", never "image(s)" (2026-11-06)
         assertEquals("1 image", counted(1, "image")); assertEquals("3 third-party sidecars", counted(3, "third-party sidecar"))
     }
 

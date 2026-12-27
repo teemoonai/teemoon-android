@@ -1,4 +1,4 @@
-// ports: teemoonTests/PrivateHostTests.swift (iOS v1.2.1) — the private-host half. That Swift suite was WRITTEN from
+// ports: teemoonTests/PrivateHostTests.swift (iOS v1.3.0) — the private-host half. That Swift suite was WRITTEN from
 //        this one: the label-count bug was reported upstream from here on 2026-09-20, and iOS then added the
 //        both-ends-of-every-range cases which were mirrored back. What it still had and this did not — the trailing
 //        root dot, `::1`, the shipped presets as public hosts — is folded in above.
@@ -54,7 +54,7 @@ class ProviderTest {
      */
     @Test fun rejectsPublicHosts() {
         for (h in listOf("api.openai.com", "8.8.8.8", "1.1.1.1", "172.32.0.1", "100.128.0.1", "example.com",
-                         "api.near.ai", "api.fireworks.ai", "openrouter.ai", "api.x.ai", "integrate.api.nvidia.com")) {
+                         "api.near.ai", "api.fireworks.ai", "openrouter.ai", "api.x.ai", "integrate.api.nvidia.com", "api.anthropic.com")) {
             assertFalse("$h must be public", Provider.isPrivateHost(h))
         }
     }

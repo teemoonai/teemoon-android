@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelDefaultRule.swift (iOS v1.2.1)
+// ports: teemoon/Providers/ModelDefaultRule.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 /**
@@ -26,6 +26,11 @@ sealed class ModelDefaultRule {
      * when nothing is marked open.
      */
     data object StrongestOpenWeight : ModelDefaultRule()
+    /**
+     * The maintainer's pick for a provider (2026-12-27, the same on both phones), while its live list has it; else [otherwise]. Under a rule for
+     * sealed models only, the pick counts only while it is one of them.
+     */
+    data class Preferring(val id: String, val otherwise: ModelDefaultRule) : ModelDefaultRule()
     /** Whatever the catalogue returns first — generic fallback (Grok / unknown). */
     data object First : ModelDefaultRule()
 
@@ -35,20 +40,28 @@ sealed class ModelDefaultRule {
     /**
      * Resolve to a model id against a catalogue that is already recency-sorted
      * (newest first within each family). Returns null only for an empty catalogue
-     * (except [Fixed], which always returns its id).
+     * (except [Fixed], which always returns its id). Never an abliterated model while the rule has another to take (the maintainer,
+     * 2026-12-27): only the user picks one.
      */
     fun resolve(from: List<KnownModel>): String? {
+        val listed = from
+        @Suppress("NAME_SHADOWING") val from = notAbliterated(listed)
         fun pool(e2eeOnly: Boolean): List<KnownModel> {
             if (!e2eeOnly) return from
             // TEE_OWN only. Attested third-party (Chutes) hardware has no
             // confidential endpoint via near.ai, so recommending one under an
             // e2ee-only rule would name a model teemoon cannot seal.
-            return from.filter {
+            // From the whole list: with nothing else to seal, an abliterated one comes before a model that isn't sealed.
+            return notAbliterated(listed.filter {
                 NearAIModelCatalog.confidentiality(it.id) == NearAIModelCatalog.Confidentiality.TEE_OWN
-            }
+            })
         }
         return when (this) {
             is Fixed -> id
+            is Preferring -> {
+                val sealedOnly = (otherwise as? MostExpensive)?.e2eeOnly == true || (otherwise as? Newest)?.e2eeOnly == true
+                (if (sealedOnly) pool(true) else listed).firstOrNull { it.id.equals(id, ignoreCase = true) }?.id ?: otherwise.resolve(listed)
+            }
             is First -> from.firstOrNull()?.id
             is StrongestOpenWeight -> {
                 val open = from.filter { it.openWeights == true }
@@ -85,6 +98,10 @@ sealed class ModelDefaultRule {
     }
 
     companion object {
+        /** [models] without the ones whose refusals were taken out, as their id or name says; all of them when there are no others. */
+        fun notAbliterated(models: List<KnownModel>): List<KnownModel> =
+            models.filterNot { m -> listOf(m.id, m.displayName).any { it.contains("abliterated", ignoreCase = true) } }.ifEmpty { models }
+
         /** input + output per-1M rates from "$1.40/$4.40". */
         fun priceScore(m: KnownModel): Double =
             m.price.split('/').sumOf { part ->
@@ -97,7 +114,7 @@ sealed class ModelDefaultRule {
          * "120b-a12b" → 120 (the TOTAL, not the active count), "2.4t-a95b" →
          * 2400. null when the id carries no size.
          */
-        private val sizeInID = Regex("""(\d+(?:\.\d+)?)([tb])(?![a-z0-9])""")
+        private val sizeInID = Regex("""([0-9]+(?:\.[0-9]+)?)([tb])(?![a-z0-9])""")
 
         fun parameterCount(id: String): Double? {
             val m = sizeInID.find(id.lowercase()) ?: return null

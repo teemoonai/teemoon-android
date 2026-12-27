@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.2.1; the ImageProvenance value type and its
-//        failureReason table only; ProvenanceVerifier.kt is the Sigstore/Rekor half; identityNotThisBuild (iOS v1.2.1),
-//        the outage's source (iOS v1.2.1))
+// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.3.0; the ImageProvenance value type and its
+//        failureReason table only; ProvenanceVerifier.kt is the Sigstore/Rekor half; identityNotThisBuild (iOS v1.3.0),
+//        the outage's source (iOS v1.3.0))
 package ai.teemoon.confidential
 
 /** Whether one image digest traces to a pinned near.ai workflow. */
@@ -16,10 +16,12 @@ sealed interface ImageProvenance {
         val workflowIdentity: String,
         val sourceRef: String?,
         val sourceCommit: String?,
-        val transparencyLogChecked: Boolean,
+        /** The keys it was checked with were not Sigstore's newest, which couldn't be fetched ([SigstoreKeys]). A word for the reader; no state reads it. */
+        val usedOlderKeys: Boolean = false,
     ) : ImageProvenance
 
-    data class Unverified(val reason: Reason) : ImageProvenance
+    /** [usedOlderKeys]: as in [Verified], for a proof that was checked and refused. */
+    data class Unverified(val reason: Reason, val usedOlderKeys: Boolean = false) : ImageProvenance
 
     sealed interface Reason {
         data class MalformedBundle(val detail: String) : Reason
@@ -28,6 +30,9 @@ sealed interface ImageProvenance {
         data class IdentityNotTrusted(val got: String) : Reason
         /** Inside near.ai's org but not the image's own build (wrong repo, workflow or branch). Definitive, like [IdentityNotTrusted]. */
         data class IdentityNotThisBuild(val got: String) : Reason
+        /** Not an image: the Compose file that names the images isn't read, so an image may be missing from them ([ComposeFile]). It will read no better when
+         *  asked again, and it says nothing against an image: "couldn't check" ([ManifestProvenance.isOnlyUnread]). */
+        data class ComposeFileUnread(val detail: String) : Reason
         data class DigestMismatch(val expected: String, val got: String) : Reason
         /**
          * Definitive: the attestation was fetched and is absent/wrong (e.g.
@@ -65,6 +70,8 @@ sealed interface ImageProvenance {
                 is Reason.CertificateChainInvalid -> "certificate didn’t chain to Sigstore’s roots"
                 is Reason.IdentityNotTrusted -> "signed by an identity outside near.ai’s org"
                 is Reason.IdentityNotThisBuild -> "signed inside near.ai, but not by this image’s build"
+                // DRAFT (1.2.2): "compose file (written in a form teemoon doesn't parse, so an image could be missing from this list)"
+                is Reason.ComposeFileUnread -> "written in a form teemoon doesn’t parse, so an image could be missing from this list"
                 is Reason.DigestMismatch -> "signed digest doesn’t match the running image"
                 is Reason.MalformedBundle -> "attestation bundle was malformed"
             }

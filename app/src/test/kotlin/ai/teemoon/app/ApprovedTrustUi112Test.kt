@@ -10,13 +10,13 @@ import org.junit.Test
 
 /**
  * 1.1.2 trust UI final wording: approved by the maintainer 2026-11-27, typed in the android session ("go on the strings, orange for both"),
- * on review entry trust-ui-strings-112 with his edits. 2A's expert-view strings (ExpertViewCopy, NearChecksCopy) left with 2A's layout on 2026-11-28 (private notes): they were new labels for that layout, never replacements of 1.1.1 strings, audit's
+ * on review entry trust-ui-strings-112 with his edits. 2A's expert-view strings (ExpertViewCopy, NearChecksCopy) left with 2A's layout on 2026-11-28 (the planning notes): they were new labels for that layout, never replacements of 1.1.1 strings, audit's
  * two copy nits (CONFIG_LINE, the delete message) and the open-incident version 2 lines (iOS). A change here is a new go.
  */
 class ApprovedTrustUi112Test {
     @Test fun everydayPointer() {
-        assertEquals("what runs inside the enclave", EverydayPointerCopy.TITLE)
-        assertEquals("the running code and teemoon's reviews of it are in expert view. they don't change who holds the key.", EverydayPointerCopy.DETAIL)
+        assertEquals("code inside the enclave", EverydayPointerCopy.TITLE)
+        assertEquals("see the code and teemoon's fable miniaudits in expert view. they don't change who holds the key.", EverydayPointerCopy.DETAIL)
     }
 
     @Test fun incidentNotice() {
@@ -46,8 +46,8 @@ class ApprovedTrustUi112Test {
     }
 
     /**
-     * The exposure filter's empty state (a closed incident): the maintainer in pm, 2026-11-28, "Reword now" on audit's LOW (the old line
-     * can be false after a Think Harder re-ask, or a send while near.ai's proof was loading). private notes.
+     * The exposure filter's empty state (a closed incident): the maintainer, 2026-11-28, "Reword now" on audit's LOW (the old line
+     * can be false after a Think Harder re-ask, or a send while near.ai's proof was loading). the planning notes.
      */
     @Test fun exposureEmptyStateSaysWhatTeemoonFound() {
         assertEquals("teemoon found no encrypted near.ai messages from 6\u20138 nov. that doesn't mean nothing else was seen.",

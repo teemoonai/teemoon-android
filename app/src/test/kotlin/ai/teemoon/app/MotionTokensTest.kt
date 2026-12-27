@@ -1,5 +1,5 @@
 // Every animation takes its spec from the motion tokens (card motion-pass item 9; themes' motion, variants/120-motion,
-// The maintainer in pm 2026-11-30). A spec written at a call site, or an animation left on Compose's default spec, fails here; the
+// the maintainer 2026-11-30). A spec written at a call site, or an animation left on Compose's default spec, fails here; the
 // allow-list names each exception and why it is not a feel.
 package ai.teemoon.app
 
@@ -52,7 +52,7 @@ class MotionTokensTest {
     @Test fun spatialHasNoBounce() =
         assertEquals(1f, (MotionSpecs.of(ThemeMotion.STANDARD).spatial<Float>() as androidx.compose.animation.core.SpringSpec<Float>).dampingRatio)
 
-    /** 1.2.0: every theme ships teemoon's set (per-theme feel waits for signature moments; pm 2026-11-30). */
+    /** 1.2.0: every theme ships teemoon's set (per-theme feel waits for signature moments; 2026-11-30). */
     @Test fun everyThemeShipsTeemoonsSet() {
         for (t in Themes.all) assertEquals(t.name, ThemeMotion.STANDARD, t.motion)
     }

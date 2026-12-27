@@ -1,5 +1,5 @@
-// Android-first (1.1.2, the maintainer via pm 2026-11-26): near.ai rejecting the key is its own ask — fix key or don't send, never
-// "retry verification", which re-asks with the same key and loops. The wire half is confidential's NearKeyRejectedTest.
+// Android-first (1.1.2, the maintainer 2026-11-26): near.ai rejecting the key is its own ask — fix key or don't send, never
+// "retry check", which re-asks with the same key and loops. The wire half is confidential's NearKeyRejectedTest.
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord
@@ -63,7 +63,7 @@ class KeyRejectedAskTest {
 
     @Test fun aHardBreakStillOutranksIt() {
         val hard = E2EEAsk.make(hardFailure = true, pendingAsk = null, softButSealed = false, cause = "x", keyRejected = true)
-        assertEquals("verification failed — sending blocked", hard.title)
+        assertEquals("check failed, sending blocked", hard.title)
         assertEquals(listOf(E2EESendChoice.RetryVerification, E2EESendChoice.DontSend), hard.choices)
     }
 

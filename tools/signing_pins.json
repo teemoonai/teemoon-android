@@ -1,0 +1,25 @@
+{
+  "_what": "The keys check_signing.py always compares against, by role (app-signing, upload, dev), whether or not the release keystores are on the machine (the maintainer's call, 2026-12-18). Public values only: fingerprints of certificates and of public keys, never a key. A dev keystore, or a signer of ai.teemoon.dev, that matches any of these by certificate OR by public key fails the build. Fill a null publicKeySha256 with `python3 -I tools/check_signing.py --describe <an artifact signed by that key>` (docs/DEV_BACKUP.md). A keystore the build names but cannot read here (its password is not on this machine) is checked by these committed pins instead, and the check says which.",
+  "keys": [
+    {
+      "role": "app-signing",
+      "source": "README.md: the fingerprint published there (the release record, section 5, has the same)",
+      "certSha256": "8a209ed1b694aab9b48e1fc210c079fb1244c163d58dbb9c5058a8e064b74ca8",
+      "publicKeySha256": "5ec38e32c9043e3b3122bd65f338efcacf982622dc4cd01e862bac67d776c235",
+      "publicKeySource": "check_signing.py --describe on the published 1.2.1 APK (build 3921), 2026-12-18"
+    },
+    {
+      "role": "upload",
+      "source": "the release record (section 5) holds only its tail; the full certificate and public-key digests read with check_signing.py --describe from the 1.2.1 Play upload bundle (build 3921), 2026-12-18",
+      "certSha256": "c48a58d6d2390e5c1a6fd42a283f9ae93b2fa13c1b4f06a599336917da14b6c7",
+      "certSha256Suffix": "17da14b6c7",
+      "publicKeySha256": "909362bbaed9121a12d770121c163576b46c7bdbb24c2a6fee069dd2c2a076fa"
+    },
+    {
+      "role": "dev",
+      "source": "check_signing.py --describe on the first dev-signed APK (the dev phone's move to the dev key), 2026-12-19",
+      "certSha256": "efbd87b6afcdf35cd82777ea401261809fd6f05d75b83f6d2b7eda9ec67df405",
+      "publicKeySha256": "24bdebfdf13dd7cb49c88a8c41bcfd35314ebfabd18ad53e4cbc9dc9d9b701c5"
+    }
+  ]
+}

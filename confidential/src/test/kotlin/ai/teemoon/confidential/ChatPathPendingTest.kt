@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.2.1; iOS fix/121-chatpath-pending: the scope is published before chatPath is set, so a
+// ports: teemoon/Confidential/Verifiers.swift (iOS, not in its public tree; iOS fix/121-chatpath-pending: the scope is published before chatPath is set, so a
 //        path not traced yet reads null). Android derives the scope in one pass (android-only, see ConfidentialSession.nearScope): while the
 //        running revisions' bodies are still being fetched, NearTrustScope.runningSection must say null too, not "a running revision's file
 //        is unread" (Ambiguous), or the rollup's pending branch is never reached and the lock goes orange before any trace ran.

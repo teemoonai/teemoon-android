@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ProviderConfigProjection.swift (iOS v1.2.1)
+// ports: teemoon/Providers/ProviderConfigProjection.swift (iOS v1.3.0)
 //
 // Translates between the persisted schema (`Server` + `EquippedModel`) and the
 // `Provider` the rest of the app still reads.
@@ -70,7 +70,8 @@ object ProviderConfigProjection {
                 // Android's Provider carries no preset description or signup URL yet; keep what the row knew.
                 presetDescription = prior?.presetDescription,
                 signupURL = prior?.signupURL,
-                servedModels = prior?.servedModels))
+                servedModels = prior?.servedModels,
+                apiChoice = provider.apiChoice))
 
             for (modelID in provider.equipped) {
                 val key = rowKey(provider.id, modelID)
@@ -154,7 +155,8 @@ object ProviderConfigProjection {
                 // app still asks the question. `isLocal` is what callers branch on,
                 // so this must never be null for an on-device server.
                 localModelID = if (server.kind == ServerKind.ON_DEVICE) active.ifEmpty { null } else null,
-                equippedModels = modelIDs.ifEmpty { null })
+                equippedModels = modelIDs.ifEmpty { null },
+                apiChoice = server.apiChoice)
         }
         val current = snapshot.currentEquippedID?.let { id -> snapshot.equipped.firstOrNull { it.id == id } }
         return Projection(providers, current?.serverID)

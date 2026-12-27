@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderWaitTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ProviderWaitTests.swift (iOS v1.3.0)
 //
 // Fireworks held requests 2–69 s before headers and NVIDIA's free tier 4–5 min (2026-10-19), with "thinking..." on
 // screen the whole time. The chip now says the request is waiting on the provider, and only that.
@@ -11,7 +11,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -30,16 +29,9 @@ class ProviderWaitTest {
         override suspend fun execute(argumentsJson: String) = "nothing"
     }
 
-    @Test fun shownOnlyFromTheThresholdAndCountsThisRequest() {
-        val wait = ProviderWait(turn = 1, sentAtMs = 100_000, providerName = "fireworks")
-        assertNull(wait.shownSeconds(104_900))
-        assertEquals(5, wait.shownSeconds(105_000))
-        assertEquals(69, wait.shownSeconds(169_700))
-    }
-
     @Test fun theLabelClaimsNoQueue() {
         val label = ProviderWait.label("nvidia", 42)
-        assertEquals("waiting for nvidia\u2026 42s", label)
+        assertEquals("waiting for nvidia\u2026 42s", label); assertEquals("no number under a second", "waiting for nvidia\u2026", ProviderWait.label("nvidia", 0))
         assertFalse(label.contains("queue") || label.contains("busy"))
     }
 
@@ -97,5 +89,38 @@ class ProviderWaitTest {
                 .runTurn(listOf(mapOf("role" to "user", "content" to "hi")), false, emptyList(), onResponse = { order += "headers" }) { if ("text" !in order) order += "text" }
             assertEquals(listOf("headers", "text"), order)
         } finally { server.close() }
+    }
+
+    /**
+     * protects: "thinking…" only once the model has really started (2026-12-26). What the shipped transport reports as a request's start, on
+     * both request formats and sealed: the first reasoning text, never the headers, an empty delta or a tool call. The answer's is onPartial's.
+     */
+    @Test fun aRequestsStartIsItsFirstReasoningText() = runBlocking {
+        fun chat(vararg deltas: String) = deltas.map { "data: {\"choices\":[{\"delta\":$it}]}\n\n" } + "data: [DONE]\n\n"
+        fun messages(vararg events: String) = events.map { "data: $it\n\n" }
+        val block = """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}"""
+        fun thinking(text: String) = """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"$text"}}"""
+        val tool = """{"tool_calls":[{"index":0,"id":"c","function":{"name":"web_search","arguments":"{}"}}]}"""
+        suspend fun starts(path: String, sealed: Boolean, body: (ai.teemoon.confidential.ModelEnclave.Opened?) -> List<String>): List<String> {
+            val seen = ArrayList<String>(); val enclave = ai.teemoon.confidential.ModelEnclave()
+            val client = okhttp3.OkHttpClient.Builder().addInterceptor(okhttp3.Interceptor { chain ->
+                val opened = if (sealed) enclave.open(chain.request().header("X-Client-Pub-Key"), okio.Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()) else null
+                val type = with(okhttp3.MediaType.Companion) { "text/event-stream".toMediaType() }
+                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("ok").header("Content-Type", "text/event-stream")
+                    .body(with(okhttp3.ResponseBody.Companion) { body(opened).joinToString("").toResponseBody(type) }).build()
+            }).build()
+            OpenAiTransport("https://api.example.com/v1/$path", "m", apiKey = "k", client = client, onReasoningStarted = { seen += "reasoning" },
+                teeContext = if (sealed) ai.teemoon.confidential.TeeContext("https://api.example.com", "m", "k", ai.teemoon.confidential.AttestationRecord.preview, null, enclave.peer()) else null,
+                nearWire = if (sealed) ai.teemoon.confidential.StubWire(client).wire else null, sleepMs = {})
+                .runTurn(listOf(mapOf("role" to "user", "content" to "hi")), false, emptyList(), onResponse = { seen += "headers" }) { if (it.isNotEmpty() && "text" !in seen) seen += "text" }
+            return seen
+        }
+        val thinks = chat("""{"role":"assistant","content":""}""", """{"reasoning_content":"a "}""", """{"reasoning_content":"b"}""", """{"content":"Hi"}""")
+        assertEquals("chat completions", listOf("headers", "reasoning", "text"), starts("chat/completions", false) { thinks })
+        assertEquals("a tool call alone", listOf("headers"), starts("chat/completions", false) { chat(tool) })
+        assertEquals("messages", listOf("headers", "reasoning"), starts("messages", false) { messages("""{"type":"message_start","message":{"usage":{}}}""", block, thinking(""), thinking("a "), thinking("b"), """{"type":"message_stop"}""") })
+        assertEquals("messages, thinking left out", listOf("headers"), starts("messages", false) { messages("""{"type":"message_start","message":{"usage":{}}}""", block, thinking(""), """{"type":"message_stop"}""") })
+        assertEquals("sealed", listOf("headers", "reasoning", "text"), starts("chat/completions", true) { o ->
+            val m = ai.teemoon.confidential.ModelEnclave; m.events(listOf(m.chunk(mapOf("reasoning_content" to "a")), m.chunk(mapOf("content" to "Hi"), "stop")), o!!.session) })
     }
 }

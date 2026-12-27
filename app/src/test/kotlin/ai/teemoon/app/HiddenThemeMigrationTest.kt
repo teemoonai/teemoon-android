@@ -1,6 +1,6 @@
-// The 1.2.0 scope (the maintainer 2026-12-02, private notes: "i want to keep them around just not in this build"):
+// The 1.2.0 scope (the maintainer 2026-12-02, the planning notes:504: "i want to keep them around just not in this build"):
 // teemoon and seven animals ship; blue, mono, the coconut can, little bao, momo, onigiri and boba are kept for later, out of
-// the store build. Cloud sheep joined them 2026-12-03 (the maintainer in pm: "i think we can get rid of the sheep if its not cute
+// the store build. Cloud sheep joined them 2026-12-03 (the maintainer: "i think we can get rid of the sheep if its not cute
 // ... with the body its the odd man out"): six animals ship, a saved cloudSheep and the purple tint read as teemoon. A saved choice must never crash or silently become something unexpected (the project rules, Data & Schema
 // Safety): a saved hidden id reads as its shown target (ThemeMigration.hidden), a 1.1.x tint settles on a shown theme
 // (ThemeMigration.tints), the stored value is never rewritten (a theme that comes back brings its users back), every shown
@@ -20,14 +20,14 @@ class HiddenThemeMigrationTest {
     private val hidden = mapOf(
         "blue" to ThemeId.TEEMOON, "mono" to ThemeId.TEEMOON, "coconutCan" to ThemeId.TEEMOON, "littleBao" to ThemeId.TEEMOON,
         "momo" to ThemeId.MOCHI, "onigiri" to ThemeId.TEEMOON, "boba" to ThemeId.TEEMOON,
-        // kept for later 2026-12-03 (the maintainer in pm: "i think we can get rid of the sheep if its not cute ... with the body its
+        // kept for later 2026-12-03 (the maintainer: "i think we can get rid of the sheep if its not cute ... with the body its
         // the odd man out"): its lavender has no shown neighbour, so it reads as the default
         "cloudSheep" to ThemeId.TEEMOON,
         // removed 2026-12-01 (themes-1.1.md:492), read as blue until blue was hidden: now teemoon directly, no chain
         "butterTin" to ThemeId.TEEMOON,
     )
 
-    /** The 1.1.x tints → the theme an upgrade settles on, every one shown (pm 2026-12-02: yellow and indigo → teemoon). */
+    /** The 1.1.x tints → the theme an upgrade settles on, every one shown (2026-12-02: yellow and indigo → teemoon). */
     private val tints = mapOf(
         "orange" to ThemeId.TEEMOON, "brown" to ThemeId.TEEMOON,
         "blue" to ThemeId.TEEMOON, "teal" to ThemeId.TEEMOON, "mint" to ThemeId.TEEMOON,    // were blue

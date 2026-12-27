@@ -1,5 +1,5 @@
-// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.2.1; iOS fix/121-search-retry-place: the same rule, the same cases,
-//        the endpoint pin included — the whole address, ProviderStore.endpointKey, pm 2026-12-16)
+// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.0; iOS fix/121-search-retry-place: the same rule, the same cases,
+//        the endpoint pin included — the whole address, ProviderStore.endpointKey, 2026-12-16)
 //        1.2.1 audit F1: the pending retry recorded the thread and the question, never the place it was asked of, and the
 //        re-ask went to whatever place was current. A question asked on the device, a cloud setup added and a Brave key
 //        accepted in one settings visit: the question, its photos and the chat history went to the cloud setup, with no tap.
@@ -113,7 +113,7 @@ class SearchKeyRetryPlaceTest {
     }
 
     /**
-     * pm 2026-12-16: the place's address is part of the place. settings › places › edit keeps the record's id and its
+     * 2026-12-16: the place's address is part of the place. settings › places › edit keeps the record's id and its
      * model, so an address changed in the same settings visit passed as "the same place" and the question, its photos
      * and the history went to a server it was never asked of. Refused, and consumed like any refusal.
      */
@@ -139,7 +139,7 @@ class SearchKeyRetryPlaceTest {
     }
 
     /**
-     * pm 2026-12-16, the iOS rule: the path is part of the address. Two servers can share a host and port and differ
+     * 2026-12-16, the iOS rule: the path is part of the address. Two servers can share a host and port and differ
      * only by path (a proxy's "/v1" and "/v2", "/team-a" and "/team-b"), so the question is not sent to the other one.
      */
     @Test fun aPathOnlyChangeSendsNothing() {
@@ -166,7 +166,7 @@ class SearchKeyRetryPlaceTest {
         assertEquals(1, h.sentTo(respelled)); assertEquals(2, h.sentAnywhere)
     }
 
-    /** #67 still holds: the place the question was asked of, unchanged, is asked again once the key is accepted. */
+    /** still holds: the place the question was asked of, unchanged, is asked again once the key is accepted. */
     @Test fun theSamePlaceIsAskedAgain() = runTest(dispatcher) {
         val h = Harness(); with(h) { askOnDevice() }
         h.braveAccepts("good")

@@ -1,5 +1,5 @@
-// ports: teemoonTests/EnclaveGroupingTests.swift (iOS v1.2.1)
-//        + anUnverifiedRowLinksEveryRepoTheAppAsked (Android-only pin of EnclaveGrouping.swift (iOS v1.2.1); iOS has none)
+// ports: teemoonTests/EnclaveGroupingTests.swift (iOS v1.3.0)
+//        + anUnverifiedRowLinksEveryRepoTheAppAsked (Android-only pin of EnclaveGrouping.swift (iOS v1.3.0); iOS has none)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -42,6 +42,23 @@ class EnclaveGroupingTest {
         val groups = grouping(provenance = ManifestProvenance.AllVerified(listOf(ref("nearaidev/gateway-api", hosts = listOf("gateway"))), emptyList())).groups()
         assertFalse(groups.first { it.primary }.images.any { it.name == "nearaidev/gateway-api" })
         assertTrue(groups.first { !it.primary }.images.any { it.name == "nearaidev/gateway-api" })
+    }
+
+    /** protects: the trust page names an image's maker only by the release its hash matches: never near.ai for one dstack published, and nobody for one that matches none. */
+    @Test fun theGuestOSRowNamesOnlyTheMakerItsHashMatches() {
+        for ((hash, name, built) in listOf(
+            Triple("9b69bb1698bacbb6985409a2c272bcb892e09cdcea63d5399c6768b67d3ff677", "nearai/private-ml-sdk", "near.ai's private-ml-sdk release"),
+            Triple("3bb7d262416f47db06855d7b7cf7d380538747206014b3c0adcddfef9b7c4ef2", "dstack guest os", "dstack's published release"),
+            Triple("da9a3d5cc196a1a76d953fb27069be428ddf60a1ce10b0534c3cf968d3053fde", "guest os", null))) {
+            val row = grouping(attestation = record(osHash = hash), provenance = ManifestProvenance.AllVerified(listOf(ref("nearaidev/engine", hosts = listOf("model"))), emptyList()))
+                .groups().first { it.primary }.images.first()
+            val note = row.note!!
+            assertEquals(ImageEntry.Kind.GUEST_OS, row.kind); assertEquals(name, row.name)
+            assertTrue(note, "this enclave reports" in note && "measured" !in note)
+            for (maker in listOf("near.ai", "dstack")) assertEquals("$maker: $note", built?.contains(maker) ?: false, maker in note)
+            if (built != null) assertTrue(built in note)
+        }
+        assertFalse("near.ai" in GuestOSDraftCopy.UNMATCHED_CAUTION || "dstack" in GuestOSDraftCopy.UNMATCHED_CAUTION)
     }
 
     @Test fun guestOSIsModelOnlyAndFirst() {

@@ -4,10 +4,10 @@
 // change, and this is how a diff shows whether they do.
 //
 // The path is the app's: ChatViewModel.send / thinkHarder → GenerationEngine → OpenAiTransport (makeBody, and for
-// near.ai e2eeSealedBody) → an OkHttp client whose one interceptor stands in for the network. The transport is built
+// near.ai the seal) → an OkHttp client whose one interceptor stands in for the network. The transport is built
 // exactly as AppState.transportFor builds it (the line is the same at beta/1.1.1-3919.2 and release/1.1.2); only the
 // client is the test's. Plain bodies are the bytes the interceptor received. A sealed body's wire bytes are fresh
-// ciphertext on every send, so near.ai's case is the PLAINTEXT handed to e2eeSealedBody — the transport reports it as
+// ciphertext on every send, so near.ai's case is the PLAINTEXT handed to the seal — the transport reports it as
 // requestBodyJson (its prettyBody), and every plain case checks that report against its own wire bytes first.
 //
 // Pinned: the clock (ChatViewModel's `now`, so message ids, the turns' "[Sent at …]" notes and their order), the zone
@@ -22,14 +22,15 @@
 // The committed baseline (1.1.1) was recorded by this file in a worktree at beta/1.1.1-3919.2.
 package ai.teemoon.app.motion
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import ai.teemoon.app.*
 
 import ai.teemoon.confidential.AttestationRecord
 import ai.teemoon.confidential.ConfidentialSession
 import ai.teemoon.confidential.DcapTcbStatus
 import ai.teemoon.confidential.DcapVerification
-import ai.teemoon.confidential.E2EEEnvelope
-import ai.teemoon.confidential.Ed25519ToX25519
+import ai.teemoon.confidential.TeeContext
 import ai.teemoon.confidential.ManifestProvenance
 import ai.teemoon.confidential.NrasVerification
 import ai.teemoon.confidential.RecordDcapVerification
@@ -86,7 +87,13 @@ class RequestBytesVs111Test {
         Locale.setDefault(Locale.US)
         ReasoningEffort.forgetRefusals()
     }
+    // Teardown: each ChatViewModel's viewModelScope runs on Dispatchers.Main; its work is drained (MotionDrain), then the scope is
+    // cancelled and the dispatcher drained before resetMain(),
+    // or a job left behind fails a later test in this JVM with a Dispatchers.Main error (trust review LOW, 2026-12-18).
+    private val vms = ArrayList<ChatViewModel>()
+    private fun closeViewModels() { drain(vms, dispatcher.scheduler); vms.forEach { it.viewModelScope.cancel() }; vms.clear(); dispatcher.scheduler.advanceUntilIdle() }
     @After fun down() {
+        closeViewModels()
         Dispatchers.resetMain()
         TimeZone.setDefault(savedZone); Locale.setDefault(savedLocale)
         NearAIModelCatalog.tierListSeenOverride = null; NearAIModelCatalog.resetTierCache()
@@ -102,12 +109,14 @@ class RequestBytesVs111Test {
         data class Text(val text: String) : Reply
         /** A web_search call (keyless, so the tool answers from its own refusal and nothing leaves the JVM). */
         data class Search(val query: String) : Reply
-        /** near.ai: the answer sealed to the client key the request carried (non-streaming, as E2EE servers answer). */
+        /** near.ai: the answer sealed to the client key the request carried (near.ai's v4 stream). */
         data class Sealed(val text: String) : Reply
     }
 
     private class Server(val script: (Int) -> Reply) : Interceptor {
         val sent = ArrayList<Sent>()
+        /** The model a sealed request is for. */
+        val enclave = ai.teemoon.confidential.ModelEnclave()
         override fun intercept(chain: Interceptor.Chain): Response {
             val req = chain.request()
             if (req.method != "POST" || !req.url.encodedPath.endsWith("/chat/completions")) return respond(chain, 404, "application/json", "{}")
@@ -123,10 +132,7 @@ class RequestBytesVs111Test {
                         "\"function\":{\"name\":\"web_search\",\"arguments\":${q("{\"query\":${q(r.query)}}")}}}]}}]}\n\n" +
                         "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
                 is Reply.Sealed -> {
-                    val clientX = Ed25519ToX25519.publicKey(req.header("X-Client-Pub-Key")!!.hexToBytesOrNull()!!)
-                    val sealed = E2EEEnvelope.seal(r.text.toByteArray(), clientX).toHex()
-                    respond(chain, 200, "application/json",
-                        "{\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"$sealed\"},\"finish_reason\":\"stop\"}]}")
+                    respond(chain, 200, "text/event-stream", enclave.open(req.header("X-Client-Pub-Key"), String(bytes)).answer(r.text))
                 }
             }
         }
@@ -147,11 +153,10 @@ class RequestBytesVs111Test {
             // AppState.transportFor's cloud branch, argument for argument; the client is the only addition.
             makeTransport = { _, endpoint, model, context, _, effort, affinityID ->
                 OpenAiTransport(endpoint, model, apiKey = FAKE_KEY, authHeaderName = place.authHeaderName,
-                    client = client, teeContext = context, extraParams = place.extraParams, providerName = place.name,
-                    effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID,
-                    // 1.1.1 sent v3 and the fake server answers v3: pinned as iOS pins its v3 wire suites (35ee06f2 v3Only()).
-                    e2eeVersions = ai.teemoon.confidential.E2EEVersionMemory.v3Only())
+                    client = client, nearWire = ai.teemoon.confidential.StubWire(client).wire, teeContext = context?.let { TeeContext(it.baseUrl, it.model, it.apiKey, it.attestation, it.gpuNodeUrl, server.enclave.peer()) }, extraParams = place.extraParams, providerName = place.name,
+                    effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID)
             })
+        vms += vm
         c = Chat(vm, server, CLOCK0)
         return c
     }
@@ -241,9 +246,9 @@ class RequestBytesVs111Test {
             send(c, "why is the sky blue?", 1); cases["brave-answers-1-first"] = plain(c, 0)
             send(c, "and sunsets?", 2); cases["brave-answers-2-second"] = plain(c, 1)
         }
-        // near.ai, sealed: the plaintext handed to e2eeSealedBody, for the same turns.
+        // near.ai, sealed: the plaintext handed to the seal, for the same turns.
         run {
-            val model = Provider.nearAI.model
+            val model = "z-ai/glm-5.3-flash"   // 1.1.1's own starting model, which its bodies name; the preset starts on another since 2026-12-27
             NearAIModelCatalog.recordTiers(mapOf(model to NearAIModelCatalog.Confidentiality.TEE_OWN))
             val record = AttestationRecord.preview.copy(model = model)
             val near = Provider.nearAI.copy(id = record.providerID, model = model)

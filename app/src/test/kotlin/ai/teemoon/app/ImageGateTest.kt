@@ -1,4 +1,4 @@
-// spec: IMAGES.md draft 1 §2 (teemoon-ios b2c2ea2) + pm's defaults 2026-10-25. The gate before any decoder: the format
+// spec: IMAGES.md draft 1 §2 (teemoon-ios b2c2ea2) + the review's defaults 2026-10-25. The gate before any decoder: the format
 // from the bytes, the size caps, the data-URL rule, the half-up downscale, and EXIF orientation read without trusting
 // a single offset.
 package ai.teemoon.app

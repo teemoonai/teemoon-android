@@ -1,7 +1,7 @@
-// ports: teemoonTests/ConformanceChatTitleVectors.swift (iOS v1.2.1)
+// ports: teemoonTests/ConformanceChatTitleVectors.swift (iOS v1.3.0)
 //
-// conformance/vendor/chattitles.json (kit 0.1.0, byte for byte iOS's, sha256 e0d5bb42…8366): the chat-title rules
-// (iOS design notes (not published), chat titles) — the request's prompt, the reply's sanitiser, when a request is sent, what a returned title may
+// conformance/vendor/chattitles.json (kit 0.2.1, byte for byte iOS's, sha256 84a8b041…ff03): the chat-title rules
+// (docs/CHAT_TITLES.md) — the request's prompt, the reply's sanitiser, when a request is sent, what a returned title may
 // overwrite. Every case runs through the plain rule objects in ChatTitle.kt. Rules only: no request is sent yet.
 package ai.teemoon.chat
 
@@ -30,10 +30,10 @@ class ChatTitleKitTest {
     private fun JsonElement?.str(): String? = if (this == null || this is JsonNull) null else jsonPrimitive.content
     private fun source(raw: String?) = ChatTitleSource.entries.firstOrNull { it.raw == raw }
 
-    @Test fun theKitIsChattitles010WithItsCases() {
+    @Test fun theKitIsChattitles021WithItsCases() {
         assertEquals("chattitles", doc["fixtureClass"].str())
-        assertEquals("0.1.0", doc["kitVersion"].str())
-        assertEquals(4, examples.size); assertEquals(28, sanitise.size); assertEquals(12, trigger.size); assertEquals(7, write.size)
+        assertEquals("0.2.1", doc["kitVersion"].str())
+        assertEquals(4, examples.size); assertEquals(28, sanitise.size); assertEquals(21, trigger.size); assertEquals(7, write.size)
     }
 
     @Test fun thePromptsConstantsAreTheKits() {
@@ -61,8 +61,8 @@ class ChatTitleKitTest {
                 completedReplies = it["completedReplies"]!!.jsonPrimitive.int,
                 storedTitle = it["storedTitle"].str(), source = source(it["source"].str()),
                 settingOn = it["settingOn"]!!.jsonPrimitive.boolean, sendClear = it["sendClear"]!!.jsonPrimitive.boolean,
-                triedThisLaunch = it["triedThisLaunch"]!!.jsonPrimitive.boolean)
-            ChatTitleTrigger.shouldRequest(s) != it["request"]!!.jsonPrimitive.boolean
+                triedThisLaunch = it["triedThisLaunch"]!!.jsonPrimitive.boolean, owed = it["owed"]!!.jsonPrimitive.boolean)
+            ChatTitleTrigger.shouldRequest(s) != it["request"]!!.jsonPrimitive.boolean || ChatTitleTrigger.owesTitle(s) != it["owe"]!!.jsonPrimitive.boolean
         }
         assertTrue("red trigger cases: " + red.joinToString { it["name"].str()!! }, red.isEmpty())
     }

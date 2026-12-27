@@ -1,15 +1,22 @@
-// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.2.1), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.2.1; the card),
-//        teemoon/Views/Chat/ConversationView.swift (iOS v1.2.1; the developer-mode 'title request', folded into the turn's card as a row: pm 2026-11-30)
-//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.2.1), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.2.1),
-//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.2.1; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.2.1),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.2.1; chipState)
+// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.3.0), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.3.0; the card),
+//        teemoon/Views/Chat/ConversationView.swift (iOS v1.3.0; the developer-mode 'title request', folded into the turn's card as a row: pm 2026-11-30)
+//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.3.0), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.3.0),
+//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.3.0; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.0),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.3.0; chipState)
 //
 // The cards and chips that sit in the transcript. Every string they show is
 // either a value's own copy (LlmError.userMessage, the console recovery) or a
 // pure function here with a test; the composables only lay it out.
 package ai.teemoon.app
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.onGloballyPositioned
 import ai.teemoon.inference.ProviderWait
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +28,7 @@ import ai.teemoon.inference.LlmError
 import ai.teemoon.inference.ToolCallDebugFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
@@ -41,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +58,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.filled.Close
@@ -108,12 +118,13 @@ object ErrorCardText {
         parts += error.userMessage
         error.url?.let { parts += "\n--- URL ---\n${DebugHeaderRedaction.copyURLString(it)}" }
         error.requestHeaders?.takeIf { it.isNotEmpty() }?.let { parts += "\n--- Headers ---\n${DebugHeaderRedaction.copyHeaderBlock(it)}" }
-        error.requestBodyJson?.let { parts += "\n--- Request Body ---\n${ai.teemoon.app.imaging.ImageBodyText.summarize(it)}" }
+        error.requestBodyJson?.let { parts += "\n--- Request Body ---\n$it" }
         error.messageHistory?.let { parts += "\n--- Message History ---\n$it" }
         error.responseBody?.takeIf { it.isNotEmpty() }?.let { parts += "\n--- Response ---\n$it" }
         error.underlyingError?.let { parts += "\n--- Underlying Error ---\n$it" }
         // a provider can echo the key in its body or message: any stored key left anywhere is masked here
-        return DebugHeaderRedaction.scrubStoredSecrets(parts.joinToString("\n"))
+        // and no photo's bytes, in the request, its history or an answer that quotes them
+        return DebugHeaderRedaction.scrubStoredSecrets(ai.teemoon.app.imaging.ImageBodyText.summarize(parts.joinToString("\n")))
     }
 }
 
@@ -202,24 +213,27 @@ sealed interface ActivityState {
     data object ThinkingHarder : ActivityState
     data object Searching : ActivityState
     data class SourcesFound(val count: Int) : ActivityState
-    /** Shown once one request has had no response headers for [ProviderWait.THRESHOLD_MS]. */
+    /** A request is out, or about to go, and its model has written nothing yet (ChatUiState.waitingOn). */
     data class WaitingForProvider(val providerName: String) : ActivityState
     /** An on-device engine loading for this turn: the load line's own words (EngineLoadLine), in place of thinking. */
     data class LoadingModel(val line: String) : ActivityState
-    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.2.1)). */
+    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.3.0)). */
     data object WaitingForVerification : ActivityState
+    /** near.ai was too busy, and the message is being tried again (BusyRetry). */
+    data object Busy : ActivityState
 
     companion object {
-        /** StreamingMessageView.chipState: a running tool wins, then a request past the wait threshold, then thinking. */
-        fun of(isExecutingTools: Boolean, sourceCount: Int, wait: ProviderWait? = null, nowMs: Long = 0, thinkingHarder: Boolean = false, loadLine: String? = null,
-               gateWaiting: Boolean = false): ActivityState = when {
+        /** StreamingMessageView.chipState: a running tool wins, then what holds the send, then a model that has not started ([waitingOn]), then thinking. */
+        fun of(isExecutingTools: Boolean, sourceCount: Int, waitingOn: String? = null, thinkingHarder: Boolean = false, loadLine: String? = null,
+               gateWaiting: Boolean = false, busy: Boolean = false): ActivityState = when {
             isExecutingTools && sourceCount > 0 -> SourcesFound(sourceCount)
             isExecutingTools -> Searching
             // ConversationView.pendingChip: the engine's load line stands in for thinking (and thinking harder) while it shows
             loadLine != null -> LoadingModel(loadLine)
             // S32: while prepareTurn holds the send nothing has left, so it never reads thinking (TLA+ ThinkingOnlyAfterSend)
             gateWaiting -> WaitingForVerification
-            wait?.shownSeconds(nowMs) != null -> WaitingForProvider(wait.providerName)
+            busy -> Busy
+            waitingOn != null -> WaitingForProvider(waitingOn)
             thinkingHarder -> ThinkingHarder
             else -> Thinking
         }
@@ -227,17 +241,19 @@ sealed interface ActivityState {
 }
 
 /**
- * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.2.1)). Nothing has been sent while
- * the gate waits, so it never reads thinking then (TLA+ ThinkingOnlyAfterSend). [ActivityState.of] draws it.
+ * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.3.0)). Nothing has been sent while
+ * the gate waits, so it never reads thinking then (TLA+ ThinkingOnlyAfterSend); nor before the model's first text (2026-12-26, android leads).
+ * [ActivityState.of] draws it.
  */
 enum class PendingReplyPhase {
-    WAITING_FOR_VERIFICATION, THINKING, THINKING_HARDER, LOADING_MODEL;
+    WAITING_FOR_VERIFICATION, WAITING_FOR_PROVIDER, THINKING, THINKING_HARDER, LOADING_MODEL;
 
     companion object {
         /** [gateWaiting]: prepareTurn is holding this turn's send. [loadLine]: an on-device engine load (EngineLoadLine). */
-        fun of(gateWaiting: Boolean, loadLine: String?, thinkingHarder: Boolean): PendingReplyPhase = when {
+        fun of(gateWaiting: Boolean, loadLine: String?, thinkingHarder: Boolean, waitingOn: String? = null): PendingReplyPhase = when {
             loadLine != null -> LOADING_MODEL
             gateWaiting -> WAITING_FOR_VERIFICATION
+            waitingOn != null -> WAITING_FOR_PROVIDER
             thinkingHarder -> THINKING_HARDER
             else -> THINKING
         }
@@ -258,6 +274,7 @@ fun activityLabel(state: ActivityState, elapsedSeconds: Double?): String = when 
     is ActivityState.LoadingModel -> state.line
     // no clock: the wait is for the checks, not the model
     ActivityState.WaitingForVerification -> WAITING_FOR_VERIFICATION_LABEL
+    ActivityState.Busy -> BusyCopy.WAITING
 }
 
 fun sourcesChipLabel(count: Int) = "$count source${if (count == 1) "" else "s"}"
@@ -275,7 +292,7 @@ fun sourcePathCrumb(url: String): String? {
 private val mono = FontFamily.Monospace
 
 // Light (1.1.2 light polish, the maintainer 2026-11-28, "Park themes, fix light"; variant "1 white card", picked from
-// private notes): the developer card is a white card with a 1 dp edge on the grey ground,
+// the planning notes): the developer card is a white card with a 1 dp edge on the grey ground,
 // not a grey panel on it; row labels are sans in the label ink, subtitles sans in the secondary; monospace stays only on
 // data (the url, the stats, header / body / json). Dark ([LocalLightStyle] null) draws every row as it did through 1.1.1.
 
@@ -302,24 +319,55 @@ private fun DebugRowLabel(text: String) =
 @Composable
 private fun DisclosureChevron(expanded: Boolean) {
     val color = TeemoonColors.secondaryLabel
+    // right turned a quarter is down; read in the draw phase only
+    val turn = animateFloatAsState(if (expanded) 90f else 0f, Motion.disclosure(), label = "chevron")
     Canvas(Modifier.size(10.dp)) {
         val w = size.width; val h = size.height; val st = 1.4.dp.toPx(); val cap = StrokeCap.Round
-        if (expanded) {
-            drawLine(color, Offset(w * 0.2f, h * 0.4f), Offset(w * 0.5f, h * 0.66f), st, cap)
-            drawLine(color, Offset(w * 0.5f, h * 0.66f), Offset(w * 0.8f, h * 0.4f), st, cap)
-        } else {
+        rotate(turn.value) {
             drawLine(color, Offset(w * 0.4f, h * 0.2f), Offset(w * 0.66f, h * 0.5f), st, cap)
             drawLine(color, Offset(w * 0.66f, h * 0.5f), Offset(w * 0.4f, h * 0.8f), st, cap)
         }
     }
 }
 
+/** A card section's open state. A tap tells the transcript before the height changes ([DisclosureTap]), so the card's top stays put. */
+private class Disclosure(open: Boolean, private val tap: DisclosureTap?) {
+    var open by mutableStateOf(open); private set
+    val section = OpeningSection()
+    /** On the row that is tapped. */
+    val header = Modifier.onGloballyPositioned { section.header = it }
+    fun toggle() { tap?.toggled(null, if (open) section.whole else 0, section, !open); open = !open }
+    /** Something inside the open section changed its height. */
+    fun resized() { tap?.toggled(null, 0, null, opens = true) }
+}
+
+@Composable
+private fun rememberDisclosure(key: Any? = null, open: Boolean = false): Disclosure {
+    val tap = LocalDisclosureTap.current
+    return remember(key, tap) { Disclosure(open, tap) }
+}
+
+/** What a disclosure shows: it unfolds downward from its top edge as it fades in, and folds back the same way (iOS `motion.disclosure`). */
+@Composable
+private fun Disclosed(d: Disclosure, content: @Composable ColumnScope.() -> Unit) {
+    val spec = Motion.disclosure<Float>()
+    var part by remember(d) { mutableFloatStateOf(if (d.open) 1f else 0f) }
+    var drawn by remember(d) { mutableStateOf(d.open) }
+    LaunchedEffect(d, d.open) {
+        if (part == (if (d.open) 1f else 0f)) return@LaunchedEffect
+        if (d.open) drawn = true
+        unfoldCalmly(part, if (d.open) 1f else 0f, spec) { part = it }
+        if (!d.open) drawn = false
+    }
+    if (d.open || drawn) Column(Modifier.onGloballyPositioned { d.section.part = it }.unfolding { part }.onGloballyPositioned { d.section.full = it }, content = content)
+}
+
 @Composable
 private fun CollapsibleRow(label: String, content: String, initiallyExpanded: Boolean = false) {
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    val section = rememberDisclosure(open = initiallyExpanded)
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-    Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { DisclosureChevron(expanded); DebugRowLabel(label) }
-    if (expanded) Text(content, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+    Row(section.header.fillMaxWidth().clickable { section.toggle() }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { DisclosureChevron(section.open); DebugRowLabel(label) }
+    Disclosed(section) { Text(remember(content) { ai.teemoon.app.imaging.ImageBodyText.summarize(content) }, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) }
 }
 
 @Composable
@@ -337,38 +385,39 @@ private fun InlineRow(label: String, value: String) {
 // "encrypted", "on the wire" and the header's "E2EE" are the trust.ok role, the verified green, as iOS draws them: a claim the
 // session established, never the tint (pm 2026-11-29, from iOS's design inventory).
 @Composable
-private fun EncryptedBodyRow(content: String, sealed: String?) {
-    var expanded by remember { mutableStateOf(false) }
+private fun EncryptedBodyRow(body: String, sealed: String?) {
+    val content = remember(body) { ai.teemoon.app.imaging.ImageBodyText.summarize(body) }
+    val section = rememberDisclosure()
     var full by remember { mutableStateOf(false) }
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-    Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        DisclosureChevron(expanded); DebugRowLabel("request body"); Text("encrypted", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.verified)
+    Row(section.header.fillMaxWidth().clickable { section.toggle() }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        DisclosureChevron(section.open); DebugRowLabel("request body"); Text("encrypted", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.verified)
     }
-    if (expanded) Column(Modifier.padding(horizontal = 12.dp)) {
-        Row { TextButton(onClick = { full = false }) { Text(if (full) "compact" else "[compact]") }; TextButton(onClick = { full = true }) { Text(if (full) "[full]" else "full") } }
+    Disclosed(section) { Column(Modifier.padding(horizontal = 12.dp)) {
+        Row { TextButton(onClick = { section.resized(); full = false }) { Text(if (full) "compact" else "[compact]") }; TextButton(onClick = { section.resized(); full = true }) { Text(if (full) "[full]" else "full") } }
         if (sealed != null) {
             Text("on the wire", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.verified)
             Text(if (full) sealed else ToolCallDebugFormat.compactRequestBody(sealed), style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(bottom = 8.dp))
             Text("on this device — never sent in this form", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.warning)
             Text(content, style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(bottom = 8.dp))
         } else Text(if (full) content else ToolCallDebugFormat.compactRequestBody(content), style = MaterialTheme.typography.bodySmall.copy(fontFamily = mono), modifier = Modifier.padding(bottom = 8.dp))
-    }
+    } }
 }
 
 @Composable
 private fun ToolCallRow(label: String, subtitle: String?, rawJson: String?, processedForLLM: String) {
-    var expanded by remember { mutableStateOf(false) }
+    val section = rememberDisclosure()
     HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-    Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { DisclosureChevron(expanded); DebugRowLabel(label) }
+    Row(section.header.fillMaxWidth().clickable { section.toggle() }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { DisclosureChevron(section.open); DebugRowLabel(label) }
     subtitle?.let {
         val light = LocalLightStyle.current != null
         Text(it, style = if (light) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelSmall.copy(fontFamily = mono),
             color = if (light) TeemoonColors.secondaryLabel else TeemoonColors.secondaryLabel, modifier = Modifier.padding(start = 28.dp, end = 12.dp, bottom = 4.dp))
     }
-    if (expanded) Column(Modifier.padding(start = 12.dp)) {
+    Disclosed(section) { Column(Modifier.padding(start = 12.dp)) {
         rawJson?.let { CollapsibleRow("raw json", it) }
         CollapsibleRow("processed for llm", processedForLLM)
-    }
+    } }
 }
 
 
@@ -500,7 +549,7 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
         info.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers ->
             CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" })
         }
-        info.requestBodyJson?.let(ai.teemoon.app.imaging.ImageBodyText::summarize)?.let { if (info.isE2EEActive) EncryptedBodyRow(it, info.sealedBodyJson) else CollapsibleRow("request body", it) }
+        info.requestBodyJson?.let { if (info.isE2EEActive) EncryptedBodyRow(it, info.sealedBodyJson) else CollapsibleRow("request body", it) }
         info.toolCalls.forEach { tc ->
             ToolCallRow("tool: ${ToolCallDebugFormat.toolCallSignature(tc.name, tc.arguments, tc.result)}", ToolCallDebugFormat.toolCallSubtitle(tc.name, tc.arguments), ToolCallDebugFormat.sourcesJSONString(tc.result), tc.displayResult)
         }
@@ -516,13 +565,13 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
  */
 @Composable
 private fun TitleRequestRow(title: LastRequestDebugInfo) {
-    var expanded by remember { mutableStateOf(false) }
+    val section = rememberDisclosure()
     Column(Modifier.testTag("chat.debugCard.titleRequest").semantics { stateDescription = if (title.isE2EEActive) "E2EE" else "not-e2ee" }) {
         HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            DisclosureChevron(expanded); DebugRowLabel(LastRequestDebugInfo.titleRowLabel(title))
+        Row(section.header.fillMaxWidth().clickable { section.toggle() }.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            DisclosureChevron(section.open); DebugRowLabel(LastRequestDebugInfo.titleRowLabel(title))
         }
-        if (expanded) {
+        Disclosed(section) {
             title.url?.let { InlineRow("url", it) }
             title.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers ->
                 CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" })
@@ -533,37 +582,59 @@ private fun TitleRequestRow(title: LastRequestDebugInfo) {
     }
 }
 
-/** ErrorMessageView: what went wrong, the one console action the status earns, and the request as the developer wants to read it. */
+/**
+ * ErrorMessageView: what went wrong in one line, what to do about it, and everything technical folded under "details" (the maintainer's call,
+ * 2026-12-23; iOS port pending (1.2.2)): the status, the request and the provider's own answer, as the developer wants to read them.
+ *
+ * THE ONE FAILURE BLOCK of a turn: with [onRetry] it carries the turn's retry, and the ring under the question and the reply's "didn't
+ * finish" line are not drawn beside it ([ai.teemoon.app.TranscriptRow]). A chat opened again later has no card, and that line has the retry.
+ */
 @Composable
-fun ErrorCard(error: LlmError, consoleRecovery: Pair<String, String>?, onDisableWebSearch: (() -> Unit)?, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ErrorCard(error: LlmError, consoleRecovery: Pair<String, String>?, onDisableWebSearch: (() -> Unit)?, onCopy: (String) -> Unit, modifier: Modifier = Modifier,
+              onRetry: (() -> Unit)? = null, retryLabel: String = "retry", detailsOpen: Boolean = false) {
     val uri = LocalUriHandler.current
+    val details = rememberDisclosure(error, detailsOpen)
     // ErrorMessageView: the debug surface stroked in orange at 35%, the triangle in orange — not the grey separator
     // light: the request card's white card, its edge this orange one
     DebugPanel(modifier.border(0.5.dp, TeemoonColors.warning.copy(alpha = 0.35f), ContinuousCornerShape(12.dp)).testTag("chat.error"), edge = false) {
         Column {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("⚠", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.warning)
-                Text(ErrorCardText.sourceLabel(error), style = MaterialTheme.typography.labelMedium, color = TeemoonColors.secondaryLabel, modifier = Modifier.weight(1f))
-                error.httpStatus?.let { Text("http $it", style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.secondaryLabel) }
-                Text("copy", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.tint,
-                    modifier = Modifier.clickable { onCopy(ErrorCardText.debugText(error)) }.semantics { contentDescription = A11yLabels.COPY_DEBUG_INFO })
+                Text(error.userMessage, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
-            HorizontalDivider()
-            Text(error.userMessage, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
             ErrorCardText.consoleAction(error, consoleRecovery)?.let { (title, url) ->
                 TextButton(onClick = { uri.openUri(url) }, modifier = Modifier.padding(horizontal = 4.dp)) { Text("↗ $title") }
                 Text(url, style = MaterialTheme.typography.labelSmall.copy(fontFamily = mono), color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 HorizontalDivider()
             }
             onDisableWebSearch?.let {
-                TextButton(onClick = it, modifier = Modifier.padding(horizontal = 4.dp)) { Text("🔍 this model can't search the web — turn off & retry", color = TeemoonColors.warning) }
+                TextButton(onClick = it, modifier = Modifier.padding(horizontal = 4.dp).testTag("chat.disableSearch")) { Text("🔍 this model can't search the web — turn off & retry", color = TeemoonColors.warning) }
                 HorizontalDivider()
             }
-            error.url?.let { InlineRow("url", it) }
-            error.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers -> CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" }) }
-            error.requestBodyJson?.let(ai.teemoon.app.imaging.ImageBodyText::summarize)?.let { CollapsibleRow("request body", it) }
-            error.messageHistory?.let { val n = ErrorCardText.messageCount(error); CollapsibleRow("message history" + (if (n > 0) " ($n)" else ""), it) }
-            error.responseBody?.takeIf { it.isNotEmpty() }?.let { CollapsibleRow("response", it) }
+            onRetry?.let {
+                TextButton(onClick = it, modifier = Modifier.padding(horizontal = 4.dp).testTag("chat.retry")) { Text(retryLabel, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = TeemoonColors.tint) }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+            Row(details.header.fillMaxWidth().clickable { details.toggle() }.padding(horizontal = 12.dp, vertical = 8.dp).testTag("chat.error.details"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                DisclosureChevron(details.open); DebugRowLabel("details")
+                Spacer(Modifier.weight(1f))
+                // "copied" for 1.4 s, as a trust value's copy confirms, faded in place (no "✓": its fallback glyph is taller and moved the card)
+                var copies by remember(error) { mutableIntStateOf(0) }
+                var copied by remember(error) { mutableStateOf(false) }
+                LaunchedEffect(copies) { if (copies > 0) { copied = true; delay(1_400); copied = false } }
+                Crossfade(copied, Modifier.clickable { onCopy(ErrorCardText.debugText(error)); copies++ }.semantics { contentDescription = A11yLabels.COPY_DEBUG_INFO },
+                    animationSpec = Motion.swap(), label = "copy") { done ->
+                    Text(if (done) "copied" else "copy", style = MaterialTheme.typography.labelSmall, color = if (done) TeemoonColors.verified else TeemoonColors.tint)
+                }
+            }
+            Disclosed(details) {
+                InlineRow("from", ErrorCardText.sourceLabel(error) + (error.httpStatus?.let { " · http $it" } ?: ""))
+                error.url?.let { InlineRow("url", it) }
+                error.requestHeaders?.takeIf { it.isNotEmpty() }?.let { headers -> CollapsibleRow("headers (${headers.size})", headers.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}: ${DebugHeaderRedaction.value(it.value, it.key)}" }) }
+                error.requestBodyJson?.let { CollapsibleRow("request body", it) }
+                error.messageHistory?.let { val n = ErrorCardText.messageCount(error); CollapsibleRow("message history" + (if (n > 0) " ($n)" else ""), it) }
+                error.responseBody?.takeIf { it.isNotEmpty() }?.let { CollapsibleRow("response", it) }
+            }
         }
     }
 }
@@ -574,14 +645,19 @@ fun ErrorCard(error: LlmError, consoleRecovery: Pair<String, String>?, onDisable
  * `startBreathing`); the seconds tick once a second from the caller's clock (iOS `TimelineView(.periodic(by: 1))`).
  */
 @Composable
-fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifier = Modifier) {
+fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifier = Modifier,
+                 /** When this turn's breath began (uptime ms): a chip drawn in another place breathes on from there. Null: from here. */
+                 breathSince: Long? = null) {
+    val gone = remember(breathSince) { breathSince?.let { (android.os.SystemClock.uptimeMillis() - it).coerceAtLeast(0) % Int.MAX_VALUE }?.toInt() ?: 0 }
     val motion = Motion
     // rememberInfiniteTransition, the idiomatic form (the warm dot uses it too). Under the Compose test rule an
     // infinite animation runs only while the test drives the clock by hand from BEFORE it starts (the rule's
     // InfiniteAnimationPolicy cancels it under autoAdvance) — theActivityChipTicksAndBreathes does exactly that.
     val breath = rememberInfiniteTransition(label = "chip-breath")
-    val alpha by breath.animateFloat(initialValue = 1f, targetValue = 0.4f, label = "chip-alpha",
-    animationSpec = Motion.breath())
+    val breathed by breath.animateFloat(initialValue = 1f, targetValue = 0.4f, label = "chip-alpha",
+    animationSpec = remember(motion, gone) { motion.breath(goneMs = gone) })
+    // with animations off an infinite transition jumps to its target and stays: the chip stood at 40%. Still means whole.
+    val alpha = if (motion.still) 1f else breathed
     // GenerationActivityChipView: `sparkles` while thinking, `brain` while thinking harder, `hourglass` while waiting, `globe`
     // for the search, on the `.fill` capsule.
     val fg = TeemoonColors.secondaryLabel
@@ -593,7 +669,7 @@ fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifi
     }) { shown -> when (shown) {
         ActivityState.Thinking -> SparklesGlyph(fg)
         ActivityState.ThinkingHarder -> BrainGlyph(fg, 12.dp)
-        is ActivityState.WaitingForProvider -> HourglassGlyph(fg)
+        is ActivityState.WaitingForProvider, ActivityState.Busy -> HourglassGlyph(fg)
         // GenerationActivityChipView: `cpu` while a model loads
         is ActivityState.LoadingModel -> CpuGlyph(fg, 12.dp)
         // iOS `lock.shield`: the checks, not the model
@@ -698,12 +774,26 @@ fun GroundingSourcesView(sources: List<GroundingSource>, onClose: () -> Unit) {
     }
 }
 
-/** WebSearchChip: the "web" pill beside the composer. Only DISABLED dims. */
+/**
+ * WebSearchChip: the "web" pill beside the composer. The word and the size are the same in every state, so ink and plate alone say which:
+ * on, the primary ink on the lifted plate; off and unconfigured (which opens setup), the secondary ink on the panel's own. Never an
+ * accent fill, and only DISABLED dims. TalkBack hears the name, then the state.
+ */
 @Composable
 fun WebSearchChip(state: WebSearchChipState, onClick: () -> Unit, modifier: Modifier = Modifier, iconOnly: Boolean = false) {
     val on = state == WebSearchChipState.ON
-    // unconfigured reads secondary in the composer's row and opens setup (COMPOSER_PANEL.md); only DISABLED dims
     Capsule("web", onClick = onClick, enabled = state != WebSearchChipState.DISABLED, glyph = Icons.Filled.Search,
-        tint = when (state) { WebSearchChipState.ON -> chromeTint(); WebSearchChipState.UNCONFIGURED -> TeemoonColors.secondaryLabel; else -> TeemoonColors.label },
-        raised = on, background = TeemoonColors.panelChip.takeIf { !on }, labelShown = !iconOnly, height = ComposerSpacing.ROW_ITEM, sidePadding = ComposerSpacing.CHIP_SIDE, modifier = modifier.testTag("chat.webSearchChip"))
+        tint = if (on) chromeTint() else webOffInk(TeemoonColors.palette),
+        raised = on, panelToggle = true, labelShown = !iconOnly, height = ComposerSpacing.ROW_ITEM, sidePadding = ComposerSpacing.CHIP_SIDE,
+        modifier = modifier.testTag("chat.webSearchChip").semantics(mergeDescendants = true) {
+            contentDescription = "web search"; stateDescription = if (on) "on" else "off"
+            if (state == WebSearchChipState.DISABLED) disabled()
+        })
 }
+
+/**
+ * The web chip's ink when it is not on. Light: the theme's secondary. Dark: iOS's own secondary label (#EBEBF5 at 60%) over the chip's plate,
+ * which iOS draws in every dark theme (LiftInk). In teemoon dark that is the palette's secondary to the byte; the other dark
+ * themes' secondary is a pale tint only 1.6:1 from their ink, too near to tell off from on.
+ */
+internal fun webOffInk(p: TeemoonPalette): Color = if (p.dark) Color(0xFFEBEBF5).copy(alpha = 0.6f).compositeOver(p.secondaryBackground) else p.secondaryLabel

@@ -1,22 +1,29 @@
-// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.2.1; identity / preset / connection / model / edit
+// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.3.0; identity / preset / connection / model / edit
 //        actions, section for section; the sheets, confirmations and the scheme chip — the actions themselves live
-//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.2.1),
+//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.3.0),
 //        teemoon/Views/Settings/ProviderPresetSection.swift (iOS v1.2.1; rows, not tiles: fcf4d93 + cf251b5),
-//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.2.1), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.2.1)
+//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.3.0), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.3.0)
 //
 // This used to cite AddEditProviderView+Sections.swift and +Actions.swift, which iOS deleted in 9a87ab7 on
 // 2026-08-30 — two days BEFORE the 2026-09-01 baseline this header pins to, so they never existed at the sha it
 // claims. The successors above are where that content went, and all are mapped. Corrected 2026-09-22.
-// Layout over AddEditProviderModel. Verify-first: enter an endpoint, one "fetch models" probe, pick a model, save. No
-// branching lives here that the model does not already decide.
+// Layout over AddEditProviderModel. The full form is a saved setup's edit: verify-first, one "fetch models" probe, pick a
+// model, save. Adding draws one of AddPlaceForms' three instead (1.2.2). No branching lives here that the model does not
+// already decide.
 package ai.teemoon.app
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.getTextLayoutResult
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
+import ai.teemoon.providers.KeyAddCopy
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.EndpointScheme
+import ai.teemoon.providers.FirstRunScreensCopy
 import ai.teemoon.providers.KnownModel
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.OllamaDownloadCenter
@@ -46,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +79,8 @@ import ai.teemoon.providers.ProviderCapability
 import ai.teemoon.providers.WhereLocality
 import ai.teemoon.providers.WhereProviderPresentation
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.text.BasicTextField
@@ -100,6 +110,18 @@ fun AddEditProviderScreen(
     onCancelDownload: (String) -> Unit = {},
     /** The where sheet's filters when it opened this form (IMAGES.md §4e "Into a provider's models"): the model rows carry them. */
     showOnly: Set<ai.teemoon.providers.ModelBrowserQuery.Filter> = emptySet(),
+    /** The chats setting's haptics switch: #65's one haptic per step (OnboardingMotion) plays only with it on. */
+    hapticsEnabled: Boolean = false,
+    /** A page of the sheet that is already up: its way out is back. False where the form is the sheet itself (the chat asked): "cancel". */
+    pushed: Boolean = true,
+    /** Back, or "cancel": to the page that opened the form. [onDone] is after a save, or a delete. */
+    onCancel: () -> Unit = onDone,
+    /** Pulls a model onto the computer on an add form, before it is saved (ollama). Null: no "download a model" row there. */
+    downloadCenter: OllamaDownloadCenter? = null,
+    /** Snapshots: "advanced" already open. */
+    advancedOpen: Boolean = false,
+    /** The host still shows this form: a sheet brought back up with another page in it (back, during its slide out) is not this form's return. */
+    isShown: () -> Boolean = { true },
 ) {
     val motion = Motion
     // The model is plain Kotlin; a version counter re-reads it after every mutation. The counter only invalidates THIS
@@ -108,32 +130,105 @@ fun AddEditProviderScreen(
     var version by remember { mutableIntStateOf(0) }
     // AddEditProviderView.task: "only focus the url in custom mode" — a new custom place raises the keyboard on the host field after 0.4s
     val hostFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (focusOnOpen && !model.isEditing && model.selectedPresetName.isEmpty()) { delay(400); runCatching { hostFocus.requestFocus() } } }
+    LaunchedEffect(Unit) { if (focusOnOpen && !model.isEditing && (model.form == AddEditProviderModel.Form.COMPUTER || model.form == AddEditProviderModel.Form.CUSTOM_SERVER)) { delay(400); runCatching { hostFocus.requestFocus() } } }
     fun mutate(block: () -> Unit) { block(); version++ }
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
     val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboard.current
     remember { model.loadInitialValues(); model.onAnimatedChange = { it(); version++ }; model }
+    // Leaving ends what is still out: this screen stays drawn while its sheet slides away, and a check that answered then
+    // saved the setup behind a "cancel" (AddEditProviderModel.leave). The host says so for back and a route change; here for
+    // "cancel", and when the screen goes.
+    androidx.compose.runtime.DisposableEffect(model) { model.returned(); onDispose { model.leave() } }
+    // ...and its sheet, let go to leave (IosSheet): from the release, not the end of the slide; caught and brought back, it has not left
+    val sheetLeaving = LocalSheetLeaving.current
+    val shownNow by androidx.compose.runtime.rememberUpdatedState(isShown)
+    androidx.compose.runtime.DisposableEffect(model, sheetLeaving) {
+        val stop = sheetLeaving?.listen { if (it) model.leave() else if (shownNow()) model.returned() }
+        onDispose { stop?.invoke() }
+    }
+    val cancel = { model.leave(); onCancel() }
     @Suppress("UNUSED_VARIABLE") val tick = version
     var endpointFocused by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var keyCopied by remember { mutableStateOf(false) }
-    var savedUnchecked by remember { mutableStateOf(false) }
+    var savedWithNotice by remember { mutableStateOf(false) }
+    // the model browser and the download screen open over the form, which keeps everything typed
+    var browsing by remember { mutableStateOf<ai.teemoon.providers.ModelBrowserDoor?>(null) }
+    var downloadingTo by remember { mutableStateOf<Provider?>(null) }
     val preset = model.initialPreset
+    // #65 motion: the save button is its own progress; one success on its checkmark, one error per refused key; a probe the
+    // user asked for is felt (success / error) and said once (TalkBack); a probe the form starts while typing settles is silent.
+    val play = rememberOnboardingHaptic(hapticsEnabled)
+    var saveButtonWas by remember { mutableStateOf(model.saveButton) }
+    LaunchedEffect(model.saveButton) { play(OnboardingHaptics.saveButton(saveButtonWas, model.saveButton)); saveButtonWas = model.saveButton }
+    var rejectionsWere by remember { mutableIntStateOf(model.keyRejections) }
+    LaunchedEffect(model.keyRejections) { play(OnboardingHaptics.onCount(rejectionsWere, model.keyRejections, OnboardingMotion.Haptic.ERROR)); rejectionsWere = model.keyRejections }
+    var connWas by remember { mutableStateOf(model.conn) }
+    var probeSaid by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(model.conn) {
+        val h = FirstRunMotion.probeHaptic(connWas, model.conn, asked = model.lastProbeWasAsked)
+        play(h)
+        if (h != null) probeSaid = if (model.conn == AddEditProviderModel.ConnState.Connected) FirstRunMotion.announceConnected(model.askedAddress, model.localKind)
+            else model.nothingAnswered?.let { FirstRunMotion.announceNothingAnswered(model.askedAddress) }
+        connWas = model.conn
+    }
+    Announcer(probeSaid)
+    /** On the checkmark, dismiss after the moment it needs to be seen (iOS dismissAfterSaved, 0.6 s); a no-credit warning is read first. */
+    suspend fun afterSaved() { if (model.keySavedNotice == null) { delay(AddEditProviderModel.DISMISS_AFTER_SAVED_MS); onDone() } else savedWithNotice = true }
+    fun checkedSave() = scope.launch { val saved = model.saveChecked(); version++; if (saved) afterSaved() }
+    fun uncheckedSave() = scope.launch { val saved = model.saveWithoutChecking(); version++; if (saved) afterSaved() }
+    fun ask(select: String? = null) = scope.launch { model.probe(select = select, userInitiated = true); version++ }
+
+    browsing?.let { door ->
+        androidx.activity.compose.BackHandler { browsing = null }
+        ModelBrowserScreen(door, selectedModel = model.model, onSelect = { m -> mutate { model.pickStartingModel(m) }; browsing = null }, onCancel = { browsing = null }, onBack = { browsing = null }, hapticsEnabled = hapticsEnabled)
+        return
+    }
+    val pulls = downloadCenter?.downloads?.collectAsState()?.value ?: downloads
+    val here = downloadsHere(model, pulls)
+    // a pull this form's computer finished: ask it again, on that model
+    var pulling by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(here.firstOrNull()?.id) {
+        val now = here.firstOrNull()?.id
+        if (now != null) pulling = now
+        else pulling?.let { was -> pulling = null; if (model.form == AddEditProviderModel.Form.COMPUTER && model.conn == AddEditProviderModel.ConnState.Connected) ask(was) }
+    }
+    downloadingTo?.let { p ->
+        androidx.activity.compose.BackHandler { downloadingTo = null }
+        OllamaDownloadScreen(provider = p, center = downloadCenter ?: return@let, onBack = { downloadingTo = null })
+        return
+    }
 
     // navTitle
     val title = when {
         model.isEditing && model.scope == AddEditProviderModel.Scope.SERVER_AND_KEY -> if (model.isSelfHosted) "computer" else "cloud key"
+        model.form == AddEditProviderModel.Form.CUSTOM_SERVER -> FirstRunScreensCopy.CUSTOM_SERVER
         model.isEditing -> "provider"
         preset != null -> "add ${preset.name.lowercase()} key"
         model.startsCustom -> model.customStart.title
         else -> "add provider"
     }
-    GroupedPage(header = { NavBar(title, leading = { PillButton("cancel", onDone) },
+    val titleInBar = titleFitsBar(title, pushed)
+    GroupedPage(header = { NavBar(if (titleInBar) title else "", leading = { if (pushed) BackButton(cancel) else PillButton("cancel", cancel) },
             // 1.1.2: save checks the key once first (AddEditProviderModel.saveChecked); a key it couldn't check saves and says so before closing
-            trailing = { PillButton("save", modifier = Modifier.testTag("provider.save"), onClick = { scope.launch { val saved = model.saveChecked(); version++; if (saved && model.keyUncheckedNotice == null) onDone() else if (saved) savedUnchecked = true } },
-                tint = if (model.isValid && !model.checkingKeyForSave) chromeTint() else TeemoonColors.secondaryLabel, enabled = model.isValid && !model.checkingKeyForSave) }) },
-        topInset = if (!model.isEditing && preset == null) 8.dp else 35.dp) {   // a new custom place starts with a label that fills Form's inset; a keyed preset or an edit starts with a card
+            // #65 MOTION 3: the button stays in place and becomes its own spinner, then a checkmark, then the screen goes
+            trailing = { SaveControl(model, onSave = { checkedSave() }) }) }) {
+        if (!titleInBar) Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = TeemoonColors.label, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).semantics { heading() })
+        // 1.2.2: adding asks for one thing first, each form its own (AddPlaceForms); what follows here is the full form
+        val formDownloads = FormDownloads(here, onCancel = { downloadCenter?.cancel(it) ?: onCancelDownload(it) }, onDownload = if (downloadCenter == null) onDownload else ({ downloadingTo = model.computerToDownloadTo }))
+        when (model.form) {
+            AddEditProviderModel.Form.PROVIDER_KEY -> { ProviderKeyForm(model, ::mutate, onSave = { checkedSave() }, onSaveUnchecked = { uncheckedSave() }, onBrowse = { browsing = model.startingModelDoor() }, advancedOpen = advancedOpen); return@GroupedPage }
+            AddEditProviderModel.Form.COMPUTER -> { ComputerForm(model, ::mutate, onConnect = { ask() }, onSave = { checkedSave() }, onSaveUnchecked = { uncheckedSave() }, formDownloads, hostFocus, hapticsEnabled, advancedOpen); return@GroupedPage }
+            AddEditProviderModel.Form.CUSTOM_SERVER -> {
+                if (model.isEditing) { IdentitySection(model, onConsole = { uri.openUri(it) }); Spacer(Modifier.height(12.dp)) }
+                CustomServerForm(model, ::mutate, onConnect = { ask() }, onSave = { checkedSave() }, onSaveUnchecked = { uncheckedSave() }, formDownloads, hostFocus, hapticsEnabled, advancedOpen)
+                if (model.isEditing) EditActions(model, ::mutate, onDelete = { showDeleteConfirm = true })
+                return@GroupedPage
+            }
+            AddEditProviderModel.Form.FULL -> Unit
+        }
 
         // formCore, in order: identity (edit) · preset grid (add, nothing named yet) · connection · model · edit actions
         if (model.isEditing) IdentitySection(model, onConsole = { uri.openUri(it) })
@@ -142,30 +237,36 @@ fun AddEditProviderScreen(
         // connectionSection: label / scheme + host / key. The footer says where the key goes.
         InsetGroup(Modifier.padding(top = 12.dp)) {
             InsetField(model.name, { mutate { model.name = it } }, "label")
-            var schemeMenu by remember { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // SchemeChipView: lock / open lock, the scheme, up-down chevrons; a menu switches it
-                Box {
-                    Capsule(model.scheme.prefix, onClick = { schemeMenu = true }, leading = { LockGlyph(open = model.scheme != EndpointScheme.HTTPS, tint = if (model.scheme == EndpointScheme.HTTPS) TeemoonColors.verified else TeemoonColors.secondaryLabel) }, tint = TeemoonColors.label, background = TeemoonColors.fill)
-                    DropdownMenu(expanded = schemeMenu, onDismissRequest = { schemeMenu = false }) {
-                        val other = if (model.scheme == EndpointScheme.HTTPS) EndpointScheme.HTTP else EndpointScheme.HTTPS
-                        DropdownMenuItem(
-                            text = { Text(if (other == EndpointScheme.HTTP) "use http (insecure)" else "switch back to https") },
-                            leadingIcon = { LockGlyph(open = other == EndpointScheme.HTTP, tint = TeemoonColors.label) },
-                            onClick = { schemeMenu = false; mutate { model.scheme = other; model.conn = AddEditProviderModel.ConnState.Idle } })
-                    }
-                }
+            Row(Modifier.fillMaxWidth().keepsRowAboveKeyboard().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SchemeChip(model, ::mutate)
                 val style = MaterialTheme.typography.bodyLarge.copy(color = TeemoonColors.label)   // the host is a plain 17pt field; only the scheme chip is monospaced
                 BasicTextField(model.endpointHost, { mutate { model.endpointEdited(it) } },
                     modifier = Modifier.weight(1f).focusRequester(hostFocus).onFocusChanged { endpointFocused = it.isFocused },
                     textStyle = style, singleLine = true, cursorBrush = SolidColor(TeemoonColors.tint),
                     // a URL, not a credential — no password autofill; no autocorrect
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    decorationBox = { inner -> Box { if (model.endpointHost.isEmpty()) Text("api.example.com/v1", style = style, color = TeemoonColors.secondaryLabel); inner() } })
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+                    // #65 4e: Return asks the address (a probe the user asked for: felt and said)
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { scope.launch { model.probe(userInitiated = true); version++ } }),
+                    // at rest a value wider than the field ends in an ellipsis, as the other rows' values do (1.2.2 visual QA, the
+                    // maintainer's call 2026-12-19: "api.anthropic.com/v1/messages" was cut mid-letter at the field's edge); the
+                    // field itself, the value TalkBack reads, stays under it and takes the tap; focused, it is the plain field
+                    decorationBox = { inner -> Box {
+                        if (model.endpointHost.isEmpty()) Text(model.endpointPlaceholder, style = style, color = TeemoonColors.secondaryLabel)
+                        val atRest = !endpointFocused && model.endpointHost.isNotEmpty()
+                        Box(if (atRest) Modifier.graphicsLayer { alpha = 0f } else Modifier) { inner() }
+                        if (atRest) {
+                            val shown = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+                            Text(model.endpointHost, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { shown[0] = it },
+                                modifier = Modifier.matchParentSize().clearAndSetSemantics {
+                                    testTag = "provider.endpointShown"
+                                    getTextLayoutResult { out -> shown[0]?.let { out.add(it); true } ?: false }
+                                })
+                        }
+                    } })
             }
             if (model.endpointHost.isNotBlank() && model.fullEndpointURL == null)
                 Text("that doesn't look like a valid url", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.red, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-            // Autocomplete from previously-saved endpoints — while the field is being edited.
+            // Autocomplete from previously-saved endpoints — while the field is being edited, and only while adding (the model offers an edit none).
             if (endpointFocused) model.endpointSuggestions.forEach { sg ->
                 InsetRow(sg.hostPath.lowercase(), onClick = { mutate { model.applySuggestion(sg) } }, leading = { RefreshGlyph(TeemoonColors.secondaryLabel, sizeDp = 14.dp) })
             }
@@ -178,16 +279,20 @@ fun AddEditProviderScreen(
                     runCatching { keyFocus.requestFocus() }
                     shake.snapTo(0f); shake.animateTo(1f, motion.shake())
                 }
-                InsetField(model.apiKey, { mutate { model.apiKey = it } }, model.apiKeyPlaceholder, secret = !model.showAPIKey, sensitive = true, singleLine = !model.showAPIKey,
+                val whole = guardRevealedKey(model.showAPIKey && model.apiKey.isNotEmpty(), onMask = { mutate { model.showAPIKey = false } })
+                InsetField(model.apiKey, { mutate { model.enterKey(it) } }, model.apiKeyPlaceholder, secret = !whole, sensitive = true, singleLine = !whole,
                     // ShakeEffect: 8pt · sin(t · 3π) across the 0.4 s — one horizontal "no"
                     modifier = Modifier.graphicsLayer { translationX = 8.dp.toPx() * sin(shake.value * Math.PI.toFloat() * 3f) },
                     placeholderColor = if (model.keyFieldError != null) TeemoonColors.red else TeemoonColors.secondaryLabel, focusRequester = keyFocus, trailing = {
+                    // #65 B1: the clipboard is read only inside the chip's tap
+                    if (model.apiKey.isEmpty()) PasteChip { scope.launch { readClipboardText(clipboard).let { t -> mutate { model.paste(t) } } } }
                     if (model.keyFieldError != null) Box(Modifier.testTag("provider.keyFieldErrorMark").semantics { contentDescription = "key required" }) { FilledCircleGlyph("!", TeemoonColors.red, size = 18.dp) }
                     // the key row ends in square.on.square (a checkmark for 1.5 s once copied) and the eye
                     if (model.apiKey.isNotEmpty()) Box(Modifier.clickable { Clipboard.copySensitive(context, model.apiKey); keyCopied = true; scope.launch { delay(1_500); keyCopied = false } }.semantics { contentDescription = A11yLabels.COPY_KEY }) {
-                        if (keyCopied) SelectedCheck() else CopyGlyph()
+                        if (keyCopied) SelectedCheck() else CopyGlyph(rowIconTint())
                     }
-                    Box(Modifier.clickable { mutate { model.showAPIKey = !model.showAPIKey } }.semantics { contentDescription = if (model.showAPIKey) A11yLabels.HIDE_KEY else A11yLabels.SHOW_KEY }) { EyeGlyph(open = !model.showAPIKey) }
+                    val eye = if (model.showAPIKey) A11yLabels.HIDE_KEY else A11yLabels.SHOW_KEY   // read here, as in KeyRow
+                    Box(Modifier.clickable { mutate { model.showAPIKey = !model.showAPIKey } }.semantics { contentDescription = eye }) { EyeGlyph(open = !model.showAPIKey, tint = rowIconTint()) }
                 })
                 // WHERE TO GET THE VALUE, next to the field asking for it — gated on the FIELD BEING EMPTY, not on adding:
                 // with a key present the identity tile's quieter "{vendor} console" takes over.
@@ -197,16 +302,33 @@ fun AddEditProviderScreen(
             }
         }
         // The refusal's sentence takes the keystore sentence's place in the footer, in red.
-        model.keyFieldError?.let { GroupFooter(it.lowercase(), color = TeemoonColors.red, modifier = Modifier.testTag("provider.keyFieldError")) }
+        // #65 B3: a key the provider refused gets the checklist and "check again" in place of the bare red line
+        if (model.showsRejectedChecklist) {
+            // shown from nothing, or it never fades: visible = true on the first composition is already there
+            val still = onboardingStill()
+            AnimatedVisibility(remember { androidx.compose.animation.core.MutableTransitionState(still) }.apply { targetState = true }, enter = fadeIn(OnboardingMotion.snappy())) { RejectedKeyChecklist(model.consoleDisplayName.lowercase(), onCheckAgain = { checkedSave() }) }
+        } else if (model.couldNotCheckKey) {
+            // offline and so on: nothing was saved, and the form asks (1.2.2), as the add forms do
+            InsetGroup(Modifier.padding(top = 12.dp)) {
+                Column {
+                    FormMessage(FirstRunScreensCopy.couldNotCheck(model.providerWord), listOf(FirstRunScreensCopy.COULD_NOT_CHECK_BODY), TeemoonColors.warningMark, titleColor = TeemoonColors.label, modifier = Modifier.testTag("key.couldNotCheck"))
+                    UncheckedActions(model.canSaveUnchecked, onTryAgain = { checkedSave() }, onSaveUnchecked = { uncheckedSave() })
+                }
+            }
+        }
+        else (model.keyFieldError ?: model.keyRefusal?.line)?.let { GroupFooter(it.lowercase(), color = TeemoonColors.red, modifier = Modifier.testTag("provider.keyFieldError")) }
         GroupFooter(buildString {
             // Arriving with the preset chosen hides the preset section and, with it, the description that section's
             // footer shows — including brave's line that it needs a different key than the grounding api. Said here
             // instead, beside the field it is about (iOS).
             model.initialPreset?.presetDescription?.let { append(it).append("\n") }
-            if (model.scheme == EndpointScheme.HTTP) append("http is unencrypted — use only on a trusted network. ")
+            if (model.scheme == EndpointScheme.HTTP) append(FirstRunScreensCopy.HTTP_WARNING).append(" ")
             // Every clause checked against Keystore.kt, as iOS checks its own against Keychain.swift: the master key is in the
-            // Android Keystore, the wrapped secret in the app's private files; nothing writes it to the config.
-            if (model.keyFieldError == null && model.showKeyField) append("the key is stored in the android keystore, not in teemoon's own files${model.keyDestinationClause}.")
+            // Android Keystore, the wrapped secret in the app's private files; nothing writes it to the config. Under a key the
+            // rows above call refused or unchecked it is "nothing was saved" instead (AddEditProviderModel.fullFormKeyFooter).
+            model.fullFormKeyFooter?.let { append(it) }
+            // a check that would prove nothing says so here, not in an alert after the save
+            if (model.apiKey.isNotBlank()) model.notCheckedLine?.let { append("\n").append(it.removeSuffix(".")).append(".") }
             if (model.awaitingFirstModel) append(" waiting for the endpoint to answer — teemoon picks a model from what it serves, and saves once it has one.")
         }.trim())
 
@@ -220,24 +342,7 @@ fun AddEditProviderScreen(
                 onAskDelete = { mutate { model.pendingDelete = it } })
         }
 
-        // editActionsSection
-        if (model.isEditing) {
-            val pid = model.editingProviderID
-            val store = model.store
-            if (model.scope == AddEditProviderModel.Scope.FULL && pid != null && store != null) {
-                // "use this provider" SELECTS — the one button here that changes what the next question goes to
-                val active = store.currentProviderID == pid
-                InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow(if (active) "active provider" else "use this provider", onClick = { mutate { store.currentProviderID = pid; model.onPlayHaptic?.invoke() } }, trailing = { if (active) SelectedCheck() }) }
-            }
-            // TWO destructive actions, because they are different sizes: revoking a key at the vendor means clearing it here
-            if (model.apiKey.isNotBlank()) {
-                InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow("remove key", onClick = { mutate { model.apiKey = "" } }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
-                GroupFooter("clears the key and keeps the setup — save to apply.")
-            }
-            // Names what LEAVES: "delete provider" is a data-model word for a row the user thinks of as a key or a computer.
-            InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow(if (model.isSelfHosted) "forget this computer" else "delete this setup", onClick = { showDeleteConfirm = true }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
-            GroupFooter(if (model.isSelfHosted) "removes it from teemoon. the machine and its models are untouched." else "removes the endpoint, its key, and the models equipped on it.")
-        }
+        if (model.isEditing) EditActions(model, ::mutate, onDelete = { showDeleteConfirm = true })
     }
 
     // ProviderConfirmations
@@ -248,12 +353,50 @@ fun AddEditProviderScreen(
     }
     // Surfaced rather than swallowed: the provider is saved but has no credential, and silence there only reappears later
     // as an unexplained unauthorized request.
-    if (savedUnchecked) model.keyUncheckedNotice?.let { notice ->
-        val close = { savedUnchecked = false; model.keyUncheckedNotice = null; onDone() }
-        AlertFor(AlertSpec(model.keyNoticeTitle, notice, listOf("ok" to close), onDismiss = close))
+    if (savedWithNotice) model.keySavedNotice?.let { notice ->
+        val close = { savedWithNotice = false; model.keySavedNotice = null; onDone() }
+        AlertFor(AlertSpec(AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE, notice, listOf("ok" to close), onDismiss = close))
     }
-        model.keySaveError?.let { reason -> AlertFor(AlertSpec("couldn't save the api key", "the provider was saved, but the key could not be written to the keystore — $reason", listOf("ok" to { mutate { model.keySaveError = null } }), onDismiss = { mutate { model.keySaveError = null } })) }
+        if (model.keySaveError) AlertFor(AlertSpec(KeyAddCopy.COULD_NOT_SAVE_KEY, "", listOf("ok" to { mutate { model.keySaveError = false } }), onDismiss = { mutate { model.keySaveError = false } }))
     model.modelDeleteError?.let { reason -> AlertFor(AlertSpec("couldn't delete the model", reason, listOf("ok" to { mutate { model.modelDeleteError = null } }), onDismiss = { mutate { model.modelDeleteError = null } })) }
+}
+
+/** editActionsSection: use it, clear its key, or delete it — under a saved setup's form, whichever form that is. */
+@Composable
+@NonSkippableComposable   // reads the plain model by reference: strong skipping would compare the same instance and skip the change
+private fun EditActions(model: AddEditProviderModel, mutate: (() -> Unit) -> Unit, onDelete: () -> Unit) {
+    val pid = model.editingProviderID
+    val store = model.store
+    if (model.scope == AddEditProviderModel.Scope.FULL && pid != null && store != null) {
+        // "use this provider" SELECTS — the one button here that changes what the next question goes to
+        val active = store.currentProviderID == pid
+        InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow(if (active) "active provider" else "use this provider", onClick = { mutate { store.currentProviderID = pid; model.onPlayHaptic?.invoke() } }, trailing = { if (active) SelectedCheck() }) }
+    }
+    // TWO destructive actions, because they are different sizes: revoking a key at the vendor means clearing it here
+    if (model.apiKey.isNotBlank()) {
+        InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow("remove key", onClick = { mutate { model.apiKey = "" } }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
+        GroupFooter("clears the key and keeps the setup — save to apply.")
+    }
+    // Names what LEAVES: "delete provider" is a data-model word for a row the user thinks of as a key or a computer.
+    InsetGroup(Modifier.padding(top = 16.dp)) { InsetRow(if (model.isSelfHosted) "forget this computer" else "delete this setup", onClick = onDelete, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
+    GroupFooter(if (model.isSelfHosted) "removes it from teemoon. the machine and its models are untouched." else "removes the endpoint, its key, and the models equipped on it.")
+}
+
+/** SchemeChipView: lock / open lock, the scheme, up-down chevrons; a menu switches it. */
+@Composable
+@NonSkippableComposable
+internal fun SchemeChip(model: AddEditProviderModel, mutate: (() -> Unit) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Capsule(model.scheme.prefix, onClick = { menu = true }, leading = { LockGlyph(open = model.scheme != EndpointScheme.HTTPS, tint = if (model.scheme == EndpointScheme.HTTPS) TeemoonColors.verified else TeemoonColors.secondaryLabel) }, tint = TeemoonColors.label, background = TeemoonColors.fill)
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val other = if (model.scheme == EndpointScheme.HTTPS) EndpointScheme.HTTP else EndpointScheme.HTTPS
+            DropdownMenuItem(
+                text = { Text(if (other == EndpointScheme.HTTP) "use http (insecure)" else "switch back to https") },
+                leadingIcon = { LockGlyph(open = other == EndpointScheme.HTTP, tint = TeemoonColors.label) },
+                onClick = { menu = false; mutate { model.switchScheme(other) } })
+        }
+    }
 }
 
 /** identitySection — edit mode: the identity tile, the name and host, a quiet "{vendor} console" for cloud presets. */
@@ -302,8 +445,8 @@ private fun PresetSection(model: AddEditProviderModel, onSelect: (String) -> Uni
                 titleTags = if (p.claimsEndToEndEncryption) ({ E2EETag() }) else null,
                 trailing = { if (selected) SelectedCheck() })
         }
-        InsetRow("custom", subtitle = "any endpoint serving /v1/chat/completions", onClick = { if (model.selectedPresetName.isNotEmpty()) onSelect("") },
-            leading = { LocalityGlyph(WhereLocality.HOME, tint = rowIconTint()) },   // server.rack
+        InsetRow(FirstRunScreensCopy.CUSTOM_SERVER, subtitle = FirstRunScreensCopy.CUSTOM_CAPTION, onClick = { if (model.selectedPresetName.isNotEmpty()) onSelect("") },
+            leading = { CodeGlyph(rowIconTint()) },
             trailing = { if (model.selectedPresetName.isEmpty()) SelectedCheck() })
     }
     val desc = Provider.presets.firstOrNull { it.name == model.selectedPresetName }?.presetDescription
@@ -362,10 +505,11 @@ private fun ModelListSection(
             AddEditProviderModel.ConnState.Testing -> SpinnerRow("connecting…")
             AddEditProviderModel.ConnState.Connected -> {
                 // Connected with nothing installed — a fresh ollama. Say so rather than showing an empty picker.
-                if (model.fetchedModels.isEmpty()) Text(if (model.isOllama) "no models installed on this server yet" else "this server returned no models", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                // #65 3a: "connected to ollama — it has no models yet"
+                if (model.fetchedModels.isEmpty()) Text(model.emptyServerLine ?: "this server returned no models", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("provider.emptyServer"))
                 else picker()
                 fetchRow()   // acts as "refresh models"
-                if (model.isOllama && onDownload != null) InsetRow("download a model", onClick = onDownload, titleColor = TeemoonColors.tint, leading = { DownloadGlyph(rowIconTint()) })
+                if (model.offersServerDownload && onDownload != null) InsetRow(model.serverDownloadLabel, onClick = onDownload, titleColor = TeemoonColors.tint, leading = { DownloadGlyph(rowIconTint()) })
             }
             else -> {
                 if (model.fetchedModels.isEmpty()) {
@@ -374,10 +518,15 @@ private fun ModelListSection(
                     if (model.hasProbed && !model.supportsModelBrowsing) InsetField(model.model, onManualModel, "model", monospace = true)
                 } else picker()
                 fetchRow()
-                if (c is AddEditProviderModel.ConnState.Failed) InlineError(model.failureMessage(c.kind))
+                // nothing answered at a computer's address → what to check; a refused key is already said on the key
+                val help = model.nothingAnswered
+                if (help != null) FormMessage(help.title, help.steps, TeemoonColors.red, modifier = Modifier.testTag("computer.nothingAnswered"))
+                else if (c is AddEditProviderModel.ConnState.Failed && !model.showsRejectedChecklist) InlineError(model.failureMessage(c.kind))
             }
         }
     }
+    // #65 3a: why save is grey
+    model.whySaveIsGrey?.let { GroupFooter(it, modifier = Modifier.testTag("provider.whySaveIsGrey")) }
     // The row above is the SELECTION, not a fixed recommendation — so the note is conditional on the two coinciding.
     model.recommendedModelID?.takeIf { it == model.model }?.let { GroupFooter("recommended for this provider.") }
 }
@@ -405,8 +554,8 @@ private fun InlineError(message: String) {
  * confirmed before anything happens.
  */
 @Composable
-private fun ModelRow(m: KnownModel, selected: Boolean, warm: Boolean, showTier: Boolean, onPick: () -> Unit, onDelete: (() -> Unit)?) {
-    val row: @Composable () -> Unit = { InsetRow(m.displayName.lowercase(), onClick = onPick, onLongClick = onDelete, trailing = {
+internal fun ModelRow(m: KnownModel, selected: Boolean, warm: Boolean, showTier: Boolean, onPick: () -> Unit, onDelete: (() -> Unit)?) {
+    val row: @Composable () -> Unit = { InsetRow(m.displayName.lowercase(), titleMaxLines = 2, onClick = onPick, onLongClick = onDelete, trailing = {
         if (showTier) ConfidentialityTag(NearAIModelCatalog.confidentiality(m.id))
         if (warm) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { WarmDot(); Text("warm", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel) }
         Spacer(Modifier.width(6.dp))
@@ -438,7 +587,8 @@ fun ConfidentialityTag(tier: NearAIModelCatalog.Confidentiality) {
 /** WarmDot: ambient "loaded in the server's memory" — a green dot breathing between full and 45%, not a badge. */
 @Composable
 fun WarmDot() {
-    val a by rememberInfiniteTransition(label = "warm").animateFloat(1f, 0.45f, Motion.breath(1300), label = "warmAlpha")
+    // with animations off the transition stays on its target: a still dot is drawn whole
+    val a = if (LocalReduceMotion.current) 1f else rememberInfiniteTransition(label = "warm").animateFloat(1f, 0.45f, Motion.breath(1300), label = "warmAlpha").value
     Box(Modifier.size(6.dp).clip(CircleShape).background(TeemoonColors.verified.copy(alpha = a)))
 }
 

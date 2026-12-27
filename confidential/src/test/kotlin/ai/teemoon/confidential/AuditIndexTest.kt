@@ -1,9 +1,9 @@
-// ports: teemoonTests/AuditIndexTests.swift (iOS v1.2.1; the AuditIndex suite; EgressRollupTests' splitNodeFindings
+// ports: teemoonTests/AuditIndexTests.swift (iOS v1.3.0; the AuditIndex suite; EgressRollupTests' splitNodeFindings
 //        belongs to TrustLadderSupport and everydayRollupWorstClassWins is in TrustVerdictTest)
-//        teemoonTests/AuditLinkScopingTests.swift (iOS v1.2.1)
-//        teemoonTests/AuditIndexStampTests.swift (iOS v1.2.1)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.2.1; exposureSummaryDecodesOptionally)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.2.1; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
+//        teemoonTests/AuditLinkScopingTests.swift (iOS v1.3.0)
+//        teemoonTests/AuditIndexStampTests.swift (iOS v1.3.0)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; exposureSummaryDecodesOptionally)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -338,7 +338,7 @@ class AuditIndexTest {
     }
 
     /**
-     * pm audit-index sweep 2026-11-06 (#3, Android-only): a 304 revalidation moves the fetch time, which the stamp
+     * review audit-index sweep 2026-11-06 (Android-only): a 304 revalidation moves the fetch time, which the stamp
      * reads ("refreshed …" / "cached … ago"), but bumped nothing a screen observes: the ladder kept "cached 3 days ago"
      * right after a revalidation. Any change to [AuditIndex.loadedAtMs] bumps the revision.
      */
@@ -390,7 +390,7 @@ class AuditIndexTest {
     /**
      * audit, 2026-11-06: "checked" — page path → the page's last commit date (UTC, YYYY-MM-DD). Optional: an index
      * without it still decodes, and a page missing from it has no evidence date (never fresh). Decoded only; nothing
-     * displays it until pm's page says how.
+     * displays it until the review's page says how.
      */
     @Test fun theCheckedDatesDecodeAndAreOptional() {
         val withDates = AuditIndex.decodeIndex("""{"schema":1,"images":{},"manifests":{},"measured":[],"checked":{"images/x/sha256-a.md":"2026-11-04"}}""".toByteArray())!!

@@ -1,4 +1,4 @@
-// ports: teemoonTests/EndpointProbeTests.swift (iOS v1.2.1), + the two key-check cases (iOS v1.2.1)
+// ports: teemoonTests/EndpointProbeTests.swift (iOS v1.3.0), + the two key-check cases (iOS v1.3.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest
@@ -19,6 +19,7 @@ class EndpointProbeTest {
         preferred: String? = null,
         existing: List<KnownModel> = emptyList(),
         rule: ModelDefaultRule? = null,
+        guesses: Boolean = true,
         validation: ProviderKeyValidator.Endpoint? = null,
     ) = EndpointProbe.Request(
         baseURL = base,
@@ -32,6 +33,7 @@ class EndpointProbeTest {
         userInitiated = userInitiated,
         existingModels = existing,
         defaultModelRule = rule,
+        guessesFirst = guesses,
         keyValidationEndpoint = validation,
     )
 
@@ -43,6 +45,7 @@ class EndpointProbeTest {
         validate: ProviderKeyValidator.ValidationResult =
             ProviderKeyValidator.ValidationResult.OTHER_FAILURE,
     ) = EndpointProbe.Catalog(
+        checkWireKey = { _, _ -> 400 to ByteArray(0) },
         detectKind = { detect },
         listOllama = { listed },
         listLMStudio = { listed },
@@ -199,5 +202,14 @@ class EndpointProbeTest {
             "key rejected — check your api key",
             EndpointProbe.failureMessage(EndpointModelCatalog.FailureKind.UNAUTHORIZED),
         )
+    }
+
+    /** protects: a cloud server's first model is the user's pick, never the first of several (the maintainer, 2026-12-26); a computer still starts on it. */
+    @Test fun aCloudServersFirstModelIsNeverGuessed() = runTest {
+        suspend fun model(of: List<String>, guesses: Boolean, current: String = "", rule: ModelDefaultRule? = null) = EndpointProbe.run(request(userInitiated = true, currentModel = current, rule = rule, guesses = guesses),
+            catalog(listed = EndpointModelCatalog.ProbeResult.Connected(of.map { KnownModel(it, it, "", "") }))).selectedModel
+        assertEquals("", model(listOf("a", "b"), guesses = false)); assertEquals("a computer", "a", model(listOf("a", "b"), guesses = true))
+        assertEquals("nothing to choose", "a", model(listOf("a"), guesses = false)); assertEquals("b", model(listOf("a", "b"), guesses = false, current = "b"))
+        assertEquals("a", model(listOf("a", "b"), guesses = false, rule = ModelDefaultRule.First))
     }
 }

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.2.1) + ConformanceVectorsFixtures.swift (iOS v1.2.1; nearTiers with listSeen, attested and claimsE2EE; listModelsBuildsCompletePickerRows, rowsAreCompleteNamedAndVendored,
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.0) + ConformanceVectorsFixtures.swift (iOS v1.3.0; nearTiers with listSeen, attested and claimsE2EE; listModelsBuildsCompletePickerRows, rowsAreCompleteNamedAndVendored,
 //        rowsCarryNameVendorContextAndQuant, grokRowsGainThePriceAndContextTheSnapshotNeverHad, fireworksRowsGainTheContext…,
 //        fireworksRowsAreNamedInTheHouseStyle) — over the kit's `catalogs` class (kit 0.4.0): the rows the Android adapters build
 //        from the recorded responses must equal iOS's, field for field, at the pinned instant.
@@ -50,7 +50,7 @@ class CatalogsKitTest {
     }
 
     /**
-     * iOS (audit gardener #7): near.ai's tier for an id before the catalogue answers (no ownedBy) and after,
+     * iOS (audit gardener ): near.ai's tier for an id before the catalogue answers (no ownedBy) and after,
      * each row on a fresh tier cache. An id no rule names is UNKNOWN, never own fleet. Kit 0.5.5
      * (iOS): each row also says whether a send is `attested` (TEE_OWN and UNKNOWN: an unseen tier never sends
      * plain without asking) and whether a screen `claimsE2EE` (TEE_OWN only).

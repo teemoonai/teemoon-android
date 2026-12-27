@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.2.1; buildModels, listModels,
+// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.3.0; buildModels, listModels,
 //        control-plane paging, generic-probe fallback)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; fireworksPrices, 1.2.1 refresh; before it d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; fireworksPrices, 1.2.1 refresh; before it d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
 //        serverless refresh, cddc5e6's 1.0.6 prices)
 package ai.teemoon.providers
 
@@ -115,6 +115,7 @@ object FireworksAdapter {
             return PageResult.Failed(EndpointModelCatalog.FailureKind.BAD_RESPONSE)
         }
         val key = apiKey.trim()
+        if (key.isNotEmpty() && !CredentialHeaders.isSendable(key)) return PageResult.Failed(EndpointModelCatalog.FailureKind.UNAUTHORIZED)
         val headers = if (key.isNotEmpty()) mapOf("Authorization" to "Bearer $key") else emptyMap()
         val (status, data) = try {
             fetch(url, headers, LIST_TIMEOUT_MS)
@@ -236,7 +237,7 @@ object FireworksAdapter {
         "accounts/fireworks/models/minimax-m3" to "$0.30/$1.20",
         "accounts/fireworks/models/minimax-m3p1-flash" to "$0.15/$0.60",   // iOS (1.1.0 price refresh)
         "accounts/fireworks/models/kimi-k3p1-pro" to "$2.00/$10.00",          // iOS
-        // iOS (1.2.0 price refresh, re-read 2026-12-09; the maintainer via pm: "Fireworks pricing is old"): the eleven rows above
+        // iOS (1.2.0 price refresh, re-read 2026-12-09; the maintainer: "Fireworks pricing is old"): the eleven rows above
         // unchanged, four new (iOS dropped rune again: an input-only decision model that never writes output, and no
         // live record field tells it apart from a chat model, so it lists blank, not chat-priced). Still no row: rune; qwen3p8-2p4t-a95b (unpublished); nemotron-3-ultra-nvfp4 and nemotron-lightning-3p5-30b-a3b
         // (past their 2026-11-07 deprecation, listed as retired). FireworksPriceParityTest holds the table to iOS's.

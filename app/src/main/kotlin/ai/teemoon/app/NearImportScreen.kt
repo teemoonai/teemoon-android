@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.2.1) — REBUILD in Compose, and AHEAD OF iOS (below)
+// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.3.0) — REBUILD in Compose, and AHEAD OF iOS (below)
 package ai.teemoon.app
 
 // The import page, Safari style: the maintainer approved pm's mapping of iOS Safari's import onto ours (pm canvas

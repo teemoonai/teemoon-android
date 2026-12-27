@@ -28,13 +28,13 @@ import org.robolectric.annotation.Config
 
 /**
  * iOS's KeyRejectedFirstSend ReturnRefetch (release/1.1.2 3b34aae9; android 09c90f51's return-to-app / network-back refetch): a
- * refetch can land near.ai's 401 while the GENERIC ask ("end-to-end encryption unavailable") is on screen. TLC holds
+ * refetch can land near.ai's 401 while the GENERIC ask ("couldn't lock this message") is on screen. TLC holds
  * KeyRejectedNeverOffersPlain only because the ask on screen is redrawn from the session (iOS ChatViewModel.e2eeAsk). Android
  * draws it from the live TrustSnapshot (ChatScreen: E2EEAsk(trust.alertTitle, trust.alertMessage, trust.sendChoices)); this
- * pins that the generic ask becomes the fix-key ask: its "retry verification" (which would ask again with the same key) gone,
+ * pins that the generic ask becomes the fix-key ask: its "retry check" (which would ask again with the same key) gone,
  * and no "send without encryption" on either.
  *
- * Sendgate 0.9.3 (a3dd736e, iOS; the maintainer 2026-12-04 "Remove it"): the generic no-key ask is [retry verification |
+ * Sendgate 0.9.3 (a3dd736e, iOS; the maintainer 2026-12-04 "Remove it"): the generic no-key ask is [retry check |
  * don't send] and never offers "send without encryption" (only the tier-downgrade ask does). Until fix/120-gate-red this test
  * still found the generic ask by that row: the motion check runs apart from testDebugUnitTest, so a3dd736e's run missed it.
  */
@@ -56,13 +56,13 @@ class KeyRejectedAskRedrawTest {
         rule.onNodeWithTag("chat.composer").performTextInput("hi")
         rule.onNodeWithTag("chat.send").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("end-to-end encryption unavailable").assertExists()
-        rule.onNodeWithText("retry verification").assertExists()
+        rule.onNodeWithText("couldn't lock this message").assertExists()
+        rule.onNodeWithText("retry check").assertExists()
         rule.onAllNodesWithText("send without encryption").assertCountEquals(0)
         rule.runOnIdle { trust = rejected }
         rule.waitForIdle()
         rule.onNodeWithText(TrustScopeText.KeyRejected.FIX_KEY).assertExists()
-        rule.onAllNodesWithText("retry verification").assertCountEquals(0)
+        rule.onAllNodesWithText("retry check").assertCountEquals(0)
         rule.onAllNodesWithText("send without encryption").assertCountEquals(0)
     }
 }

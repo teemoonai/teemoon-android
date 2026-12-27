@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; ModelLayerVerification and the nested
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; ModelLayerVerification and the nested
 //        ImageRef / Failure / ManifestProvenance value types only, hoisted to top level; the service
 //        that fetches GitHub attestations is ProvenanceService.kt)
 package ai.teemoon.confidential
@@ -19,6 +19,12 @@ sealed interface ModelLayerFetch {
     data class HashMismatch(val expected: String, val got: String) : ModelLayerFetch
     /** Could not fetch (network/HTTP error) — transient, not evidence of tamper. */
     data object FetchFailed : ModelLayerFetch
+    /**
+     * The file is over [ProvenanceService.COMPOSE_FILE_MAX_BYTES] and was not read (backlog #108 round 4, kit sendgate 0.9.11 `recipe:
+     * tooLarge`; Android audit round 3, L6). The source was reached and the state is permanent, so it is not [FetchFailed] ("transient");
+     * nothing was hashed, so it is never a mismatch. The policy of couldn't-check: it allows, and it never ends a known mismatch.
+     */
+    data object TooLarge : ModelLayerFetch
 }
 
 /**
@@ -32,6 +38,8 @@ enum class ModelLayerVerification {
     HASH_MISMATCH,
     /** Could not reach the source to check — transient, advisory only. */
     FETCH_FAILED,
+    /** The recipe file is over 512 KB and was not read: can't be checked on this device. Advisory, like [FETCH_FAILED], but not transient (round 4). */
+    TOO_LARGE,
 }
 
 /** One image reference and its digest, parsed from a compose manifest. */
@@ -52,10 +60,23 @@ data class ImageRef(
     val sourceCommit: String? = null,
     /** Which attested machines run this image ("gateway" / "model"). */
     val hosts: List<String> = emptyList(),
-)
+    /**
+     * Those of [hosts] ("" for a manifest without one) whose Compose file doesn't name it, only the manifest around it: a start script can start it. Nothing said of the
+     * Compose file is said of it.
+     */
+    val scriptOnly: Set<String> = emptySet(),
+    /** Its proof was checked with keys that were not Sigstore's newest ([ImageProvenance.Verified.usedOlderKeys]). */
+    val usedOlderKeys: Boolean = false,
+) {
+    /** No Compose file names it. */
+    val isScriptOnly: Boolean get() = scriptOnly.isNotEmpty() && scriptOnly.containsAll(hosts)
+}
 
 /** One image that failed provenance, with why. */
-data class ProvenanceFailure(val ref: ImageRef, val reason: ImageProvenance)
+data class ProvenanceFailure(val ref: ImageRef, val reason: ImageProvenance) {
+    /** The entry stands for a whole Compose file, not for an image: it has no digest ([ComposeFile]). */
+    val isUnreadFile: Boolean get() = (reason as? ImageProvenance.Unverified)?.reason is ImageProvenance.Reason.ComposeFileUnread
+}
 
 /**
  * The provenance outcome for a whole manifest.
@@ -87,6 +108,14 @@ sealed interface ManifestProvenance {
             val failures = (this as? Incomplete)?.failures?.takeIf { it.isNotEmpty() } ?: return false
             return failures.all { (it.reason as? ImageProvenance.Unverified)?.reason is ImageProvenance.Reason.FetchTransient }
         }
+
+    /**
+     * True when all that stands in the way is a Compose file teemoon doesn't read (with fetch trouble beside it or not): no image gave any
+     * evidence against itself, so this is "couldn't check", never a failure. One image that did fail keeps it one.
+     */
+    val isOnlyUnread: Boolean
+        get() = (this as? Incomplete)?.failures.orEmpty().let { all ->
+            all.any { it.isUnreadFile } && all.all { it.isUnreadFile || (it.reason as? ImageProvenance.Unverified)?.reason is ImageProvenance.Reason.FetchTransient } }
 
     /**
      * True when every failure is a definitive unpublished attestation (clean

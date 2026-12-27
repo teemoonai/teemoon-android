@@ -1,5 +1,5 @@
-// The strip under the composer (the maintainer via pm 2026-12-05 20:35, private notes: "Match" Claude iOS,
-// private notes): the transcript that runs on under the panel is faint and heavily
+// The strip under the composer (the maintainer 2026-12-05 20:35, the planning notes line 263: "Match" Claude iOS,
+// the planning notes): the transcript that runs on under the panel is faint and heavily
 // blurred — at most 0.12 of the text's full contrast, links included (Claude iOS reads ~0.08: its darkest text pixel ~220 on a ~242
 // ground), a blur of 6-8 dp, and no tint but the ground's own wash. This replaces the 12-04 floor (iOS's marginPresentAtLeast,
 // "keeps at least 0.45"), which the Pixel read at ~0.40.

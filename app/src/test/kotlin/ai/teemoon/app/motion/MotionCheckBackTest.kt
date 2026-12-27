@@ -124,7 +124,7 @@ class MotionCheckBackTest {
     }
 
     /**
-     * A push on Material's shared axis X (the maintainer's "do all", pm's recommendation, motion-pass item 10): the new page comes
+     * A push on Material's shared axis X (the maintainer's "do all", the review's recommendation, motion-pass item 10): the new page comes
      * 30 dp from its place and fades through, where it slid the whole width; the old page goes 30 dp the other way.
      */
     @Test fun aPushIsTheSharedAxis() {

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceVectorsSignatures.swift (iOS v1.2.1; the consuming half: vectorsReproduceUnderProduction and
+// ports: teemoonTests/ConformanceVectorsSignatures.swift (iOS v1.3.0; the consuming half: vectorsReproduceUnderProduction and
 //        iosAgreesWithTheSDK as androidAgreesWithTheSDK; minting the vectors is iOS's, never here)
 //
 // Per-response signature vectors (conformance/vendor/signatures.json, kit 0.5.0), built in teemoon-ios from three real
@@ -54,7 +54,7 @@ class ConformanceSignaturesTest {
             gateway = a.s("gatewayAddress"), gatewayBound = bound("gatewayBound"),
             gpu = a.s("gpuAddress"), gpuBound = bound("gpuBound"),
             modelKey = a.s("modelKey")?.hexToBytesOrNull(), modelKeyBound = bound("modelKeyBound"))
-        return TEESignatureVerifier.evaluate(signature, record, exchange)
+        return TEESignatureVerifier.evaluate(signature, record, exchange, signersOf(record))
     }
 
     @Test fun vectorsReproduceUnderProduction() {

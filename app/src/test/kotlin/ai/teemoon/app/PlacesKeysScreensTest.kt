@@ -28,14 +28,28 @@ class PlacesKeysScreensTest {
         assertEquals("1 model · key set", placeManageSubtitle(guarded, null, hasKey = true))
         assertEquals("no models", placeManageSubtitle(machine.copy(equippedModels = emptyList(), model = ""), null, false))   // equipped falls back to the active model, so "no models" needs both empty
     }
+    /**
+     * protects: (the 1.2.2 emulator run, 2026-12-22): two servers on one address showed two equal rows, "10.0.2.2" and
+     * "10.0.2.2". The port is shown only when two rows would read the same.
+     */
+    @Test fun twoRowsThatWouldReadTheSameShowTheirPorts() {
+        val a = Provider(id = "a", name = "turn-server", endpoint = "http://10.0.2.2:8781/v1/chat/completions", model = "m", requiresAPIKey = false)
+        val b = Provider(id = "b", name = "turn-server", endpoint = "http://10.0.2.2:8783/v1/chat/completions", model = "m", requiresAPIKey = false)
+        val c = Provider(id = "c", name = "llama.cpp", endpoint = "http://10.0.2.2:8080/v1", model = "m", requiresAPIKey = false)
+        assertEquals(placeManageTitle(a), placeManageTitle(b))
+        assertEquals(mapOf("a" to "${placeManageTitle(a)}:8781", "b" to "${placeManageTitle(b)}:8783", "c" to "${placeManageTitle(c)}:8080"), placeManageTitles(listOf(a, b, c)))
+        assertEquals("one row: nothing changes", mapOf("a" to placeManageTitle(a)), placeManageTitles(listOf(a)))
+        assertEquals("rows that already differ keep their titles", mapOf("m" to "ringzero", "g" to placeManageTitle(guarded)), placeManageTitles(listOf(machine, guarded)))
+        val noPort = b.copy(id = "d", endpoint = "https://10.0.2.2/v1")
+        assertEquals("the scheme's own port when none is written", "${placeManageTitle(noPort)}:443", placeManageTitles(listOf(a, noPort))["d"])
+    }
     @Test fun cloudRowsNameTheHostModelsAndKeyState() {
         assertEquals("near.ai", placeManageTitle(near))
         assertEquals("cloud-api.near.ai · 3 models · key set", placeManageSubtitle(near, null, hasKey = true))
         assertEquals("cloud-api.near.ai · 3 models · needs key", placeManageSubtitle(near, null, hasKey = false))
     }
     @Test fun phoneRowsUseThePlaceCaption() { assertEquals("on this device", placeManageSubtitle(Provider.local(LocalModelCatalog.all[0]), null, false)) }
-    @Test fun badgesAndDeleteCopy() {
-        assertEquals("none", placeCountBadge(0)); assertEquals("3", placeCountBadge(3))
+    @Test fun theDeleteQuestionNamesAKeyOnlyWhereThereIsOne() {
         assertTrue(deleteMessage(near).contains("api key")); assertFalse(deleteMessage(machine).contains("api key"))
     }
     @Test fun onlyAMigrationProblemIsAMigrationFailure() {

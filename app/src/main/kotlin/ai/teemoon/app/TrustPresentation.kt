@@ -1,20 +1,21 @@
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; iOS: comment only here, listedState's off-path page; the rule is ModelNodeAuditPath.onPath's)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; backlog #10 part 2: the verdict is remembered as passing when it is ok; LastPassingRule.isOk)
-// ports: teemoon/Confidential/TrustHero.swift, teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; one hero severity, read by the trust page and the title lock; unchecked provenance demotes it)
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.1; the summary takes deadlinePassed = session.tierGaveUp)
-// ports: teemoon/Views/Chat/ChatView.swift, E2EETitleBlock.swift, TrustLadderView.swift (iOS v1.2.1; 1.1.2: no unpublishedButSealed, no provenance ask inputs)
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; backlog #11: e2eeAsk passes session.readNodeUnreachedAsks to E2EEAsk.make)
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; 1.1.1 audit A8: the ask is built with session.enclaveListFailedAsks)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; 1.1.1 audit A9: the LEAKS-demotion comment shrinks)
-// ports: teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.2.1; 1.1.1 audit A9: the no-encryption row)
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.2.1; summary / verdict / modelName / quant / isPaused derivations),
-//        teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.2.1; heroColor, metaLine), (modelNodeAudit), (modelNodeAudit over the listed enclaves, 1.1.1 audit A5),
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.2.1; ModelNodeAudit.rollup, listedState, worst), (rollup: a path not traced yet makes a path-scoped page a gap),
-//        teemoon/Confidential/TrustVerdict.swift, TrustHero.swift (iOS v1.2.1; 1.2.1 audit FIX 2: ModelNodeAudit.state / listedState / rollup take a PathTrace and the host; only .pending makes the gap),
-//        teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.2.1; the three not-attestable screens' copy),
-//        teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.2.1; the chip: TrustVerdict.chipMode + chipCaption),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.2.1; e2eeAlertTitle; the message and buttons are SendChoices.kt (iOS v1.2.1)),
-//        teemoon/Views/PlatformChrome.swift (iOS v1.2.1; DeviceNoun)
+// ports: teemoon/Presentation/TrustPresentation.swift (iOS port pending (1.2.2); backlog #78 cause 3: TrustSnapshot.reverifying, display only; the iOS file name is assumed)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; iOS: comment only here, listedState's off-path page; the rule is ModelNodeAuditPath.onPath's)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; backlog #10 part 2: the verdict is remembered as passing when it is ok; LastPassingRule.isOk)
+// ports: teemoon/Confidential/TrustHero.swift, teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; one hero severity, read by the trust page and the title lock; unchecked provenance demotes it)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.0; the summary takes deadlinePassed = session.tierGaveUp)
+// ports: teemoon/Views/Chat/ChatView.swift, E2EETitleBlock.swift, TrustLadderView.swift (iOS v1.3.0; 1.1.2: no unpublishedButSealed, no provenance ask inputs)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; backlog #11: e2eeAsk passes session.readNodeUnreachedAsks to E2EEAsk.make)
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; 1.1.1 audit A8: the ask is built with session.enclaveListFailedAsks)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; 1.1.1 audit A9: the LEAKS-demotion comment shrinks)
+// ports: teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.3.0; 1.1.1 audit A9: the no-encryption row)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.0; summary / verdict / modelName / quant / isPaused derivations),
+//        teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; heroColor, metaLine), (modelNodeAudit), (modelNodeAudit over the listed enclaves, 1.1.1 audit A5),
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; ModelNodeAudit.rollup, listedState, worst), (rollup: a path not traced yet makes a path-scoped page a gap),
+//        teemoon/Confidential/TrustVerdict.swift, TrustHero.swift (iOS v1.3.0; 1.2.1 audit FIX 2: ModelNodeAudit.state / listedState / rollup take a PathTrace and the host; only .pending makes the gap),
+//        teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.3.0; the three not-attestable screens' copy),
+//        teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.0; the chip: TrustVerdict.chipMode + chipCaption),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; e2eeAlertTitle; the message and buttons are SendChoices.kt (iOS v1.3.0)),
+//        teemoon/Views/PlatformChrome.swift (iOS v1.3.0; DeviceNoun)
 //
 // SendPrep / prepareSend used to be duplicated here as well as in
 // chat/SendPrep.kt. The app called THIS copy, so chat's — the mapped one, the
@@ -30,12 +31,18 @@
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationState
+import ai.teemoon.confidential.checkFailure
 import ai.teemoon.confidential.gatewayUncheckedAsk
 import ai.teemoon.confidential.tierDowngradeAsk
 import ai.teemoon.confidential.AttestationSummary
 import ai.teemoon.confidential.AuditIndex
 import ai.teemoon.confidential.MeasuredConfig
+import ai.teemoon.confidential.NearFailureCopy
+import ai.teemoon.confidential.NearFailureEntry
+import ai.teemoon.confidential.NearHome
+import ai.teemoon.confidential.SectionError
 import ai.teemoon.confidential.TlsAttestation
+import ai.teemoon.confidential.TrustPageErrors
 import ai.teemoon.confidential.StepState
 import ai.teemoon.confidential.AuditIndexStamp
 import ai.teemoon.confidential.EnclaveGroup
@@ -71,18 +78,21 @@ enum class TrustTone { OK, VERIFYING, ADVISORY, FAILED, NEUTRAL }
 /** [sealed]: a soft state in which the send stays sealed — the caption's lock is closed (orange), not open (trust-caption-sealed). */
 data class TrustChipModel(val label: String, val tone: TrustTone, val mode: TrustChipMode, val sealed: Boolean = false) {
     companion object {
-        fun from(mode: TrustChipMode, state: AttestationState, softButSealed: Boolean = false): TrustChipModel {
+        /** [framing]: ConfidentialSession.blockFraming, the hard block's wording (backlog #108 round 3, audit M1: the chip read "verification failed" on an unconfirmed block). */
+        fun from(mode: TrustChipMode, state: AttestationState, softButSealed: Boolean = false, framing: ai.teemoon.confidential.BlockFraming? = null): TrustChipModel {
             val tone = when (mode) {
                 TrustChipMode.VERIFIED -> TrustTone.OK
                 TrustChipMode.VERIFYING -> TrustTone.VERIFYING
                 // Amber, not red: something is weaker than promised, nothing is broken.
                 TrustChipMode.SOFT_DEGRADE -> TrustTone.ADVISORY
-                TrustChipMode.HARD_BLOCK, TrustChipMode.MISMATCH -> TrustTone.FAILED
+                // a block over a check that couldn't be done found nothing broken either: the couldn't-check colour, and its own words
+                TrustChipMode.HARD_BLOCK -> if (framing == ai.teemoon.confidential.BlockFraming.COULDNT_CHECK) TrustTone.ADVISORY else TrustTone.FAILED
+                TrustChipMode.MISMATCH -> TrustTone.FAILED
                 // NONE means the provider cannot be attested at all — an absence, not a failure; it must not borrow failure's red.
                 TrustChipMode.ON_DEVICE, TrustChipMode.SELF_HOSTED, TrustChipMode.NONE -> TrustTone.NEUTRAL
             }
             val sealed = mode == TrustChipMode.SOFT_DEGRADE && softButSealed
-            return TrustChipModel(TrustVerdict.chipCaption(mode, state, sealed), tone, mode, sealed)
+            return TrustChipModel(TrustVerdict.chipCaption(mode, state, sealed, framing), tone, mode, sealed)
         }
     }
 }
@@ -92,7 +102,9 @@ data class NoneRow(val positive: Boolean, val title: String, val detail: String)
 
 /** The not-attestable screens' content, as data — the iOS copy, verbatim. */
 /** [heroSymbol] is the SF Symbol name TrustLadderView+None draws at 40pt: lock.iphone / lock.laptopcomputer in teeVerified, lock.open in secondary. */
-data class NoneScreen(val heroTitle: String, val heroLead: String, val rows: List<NoneRow>, val footnote: String? = null, val offersEncryptedModels: Boolean = false, val heroSymbol: String = "lock.open")
+data class NoneScreen(val heroTitle: String, val heroLead: String, val rows: List<NoneRow>, val footnote: String? = null, val offersEncryptedModels: Boolean = false, val heroSymbol: String = "lock.open",
+    /** The expert rung's "why there's nothing to attest" ([NoneReasons]); empty on the user's own phone and computer, where iOS has no such card. */
+    val technicalReasons: List<Pair<String, String>> = emptyList())
 
 /** Everything the chip, the gate and the trust screen render, read once from the session. */
 data class TrustSnapshot(
@@ -115,6 +127,21 @@ data class TrustSnapshot(
     val e2eeDegradedReason: String?,
     /** The send question's actions in order, the way out last (E2EESendChoice.choices). */
     val sendChoices: List<E2EESendChoice> = emptyList(),
+    /**
+     * A user re-verify whose fetch has not ended (backlog #78, ConfidentialSession.reverifying): the trust page's re-verify shows the
+     * small progress indicator and is disabled, the title lock breathes. Display only: the gate reads nothing of it.
+     */
+    val reverifying: Boolean = false,
+    /**
+     * The check that failed, one per snapshot (#131; ConfidentialSession.checkFailure): the paused header and the "sealed" step show its
+     * one sentence through the verdict, the expert view shows the verifier's own line under it. null when the gate names nothing. Display only.
+     */
+    val failure: ai.teemoon.confidential.CheckFailure? = null,
+    /**
+     * What the status line beside re-verify shows instead of the stamp (#131): "checking again…" while a re-verify runs, then the attempt
+     * and its time while a check still fails. null: the ordinary [metaLine]. Display only: the gate reads nothing of it.
+     */
+    val reverifyStatus: ai.teemoon.confidential.ReverifyStatus? = null,
     /** The proof rung: near.ai's documented checks over this session, plus teemoon's own — VerificationRun.kt, as data. */
     val proof: List<VerificationSection> = emptyList(),
     /** The expert chain (TrustChain.expert); the everyday chain is derived from the verdict's claims. */
@@ -127,6 +154,12 @@ data class TrustSnapshot(
     val expert: ExpertSections = ExpertSections(),
     /** What the composer asks with: a confirm already given for this record and reason doesn't ask again (near-send-gate-rule). */
     val composerPolicy: TrustSendPolicy = verdict.sendPolicy,
+    /** A check a send waits for is still running (ConfidentialSession.sendPending): the question then says "still checking", else what the check ended on. */
+    val sendPending: Boolean = false,
+    /** The record and reason these words are about (ConfidentialSession.confirmationKey): what a "send anyway" under them answers. */
+    val askKey: String? = null,
+    /** ConfidentialSession.checkedClean: the check ended green, so no trust question stands over it. */
+    val checkedClean: Boolean = false,
     /** Sending is blocked, or the record is stale and unconfirmed: the everyday chain shows nothing green (TrustChain.everyday). */
     val chainHalted: Boolean = false,
     /** The ask this snapshot shows is the tier-downgrade ask: the only ask whose "send anyway" is the downgrade consent (1.1.1 cut review item 1). */
@@ -146,7 +179,15 @@ data class TrustSnapshot(
 }
 
 /** One evidence row: "intel tdx quote · done · detail". */
-data class EvidenceItem(val label: String, val state: StepState, val detail: String)
+data class EvidenceItem(val label: String, val state: StepState, val detail: String,
+    /** The errors behind the row, each its code in the value pill over its details. Their words may be a server's: drawn as they are, never as markdown. */
+    val errors: List<NearFailureEntry> = emptyList(),
+    /** Intel's notices on the machines that passed. */
+    val notices: List<ai.teemoon.confidential.IntelNotice> = emptyList(),
+    /** Under [detail]: the check's own line. */
+    val line: String? = null,
+    /** The section whose check this row waits for, or that failed first. */
+    val jump: NearHome? = null)
 
 /**
  * TrustLadderView+Sections, as data: known code (the enclave groups and the
@@ -171,6 +212,18 @@ data class ExpertSections(
     val residualEveryday: String = "",
     /** TrustLadderView+Sections.trustRow(icon, text): the SF symbol name beside each residual-trust line. */
     val residualExpert: List<Pair<String, String>> = emptyList(),
+    /** Every error, in the one section whose check raised it ([ai.teemoon.confidential.TrustPageErrors.sections]). */
+    val errors: Map<NearHome, SectionError> = emptyMap(),
+    /** The checks that failed or didn't finish, for the key's step, which depends on them. */
+    val raised: Map<NearHome, StepState> = emptyMap(),
+    /** The checks that run now, or that asking again may still end: only for one of these does another row wait. */
+    val resolving: Set<NearHome> = emptySet(),
+    /** How the hardware rows ended, for the copied report. */
+    val rowEnds: Map<NearHome, ai.teemoon.confidential.RowEnd> = emptyMap(),
+    /** What each enclave's card, and the copied report's lines about it, may still call proven. */
+    val proofs: Map<NearHome, ai.teemoon.confidential.CardProof> = emptyMap(),
+    /** The mark of each enclave's card, the model's and the gateway's. */
+    val cards: Map<NearHome, ai.teemoon.confidential.CardMark> = emptyMap(),
     /** Trust scope for the model enclave's record (near-trust-scope's rows); null when the record has none. */
     val scope: ai.teemoon.confidential.NearTrustScope? = null,
 ) {
@@ -180,73 +233,152 @@ data class ExpertSections(
          * of the model node's host. The chat goes through near.ai's gateway, pinned to the key the gateway's attestation binds only
          * when that binding holds (TeeContext.pinnedFingerprint): the probe row says "pinned" only then (the maintainer 2026-12-09 in release).
          */
-        const val GATEWAY_LIMIT_TITLE = "gateway — pinned only once attested"
-        const val GATEWAY_LIMIT_BODY = "your chats to near.ai's gateway are pinned to the key the gateway's attestation binds. near.ai's attestation requests, model and enclave lists, the key check, and a send after \"send anyway\" use standard WebPKI."
-        const val PROBE_GATEWAY_PINNED = "it goes through near.ai's gateway, pinned to the key the gateway's own attestation binds."
-        const val PROBE_GATEWAY_UNPINNED = "it goes through near.ai's gateway, which isn't pinned."
+        const val GATEWAY_LIMIT_TITLE = "pinned only after attestation"
+        const val GATEWAY_LIMIT_BODY = "chats pin to the gateway's attested key. attestation calls, model and enclave lists, key checks, and \"send anyway\" messages use standard WebPKI."
+        const val PROBE_GATEWAY_PINNED = "it uses near.ai's gateway, pinned to its attested key."
+        const val PROBE_GATEWAY_UNPINNED = "it uses near.ai's gateway, which isn't pinned."
         const val TRANSPORT_TITLE = "model node's tls key"
-        const val TRANSPORT_SUBTITLE = "teemoon's own probe, separate from your chat. your messages go through near.ai's gateway over ordinary tls, sealed end-to-end to the model's key."
+        const val TRANSPORT_SUBTITLE = "this is teemoon's own probe, not your chat. your chat goes to near.ai's gateway over standard TLS, and is encrypted end to end to the model's key."
         const val TRANSPORT_LABEL = "model node's certificate"
-        const val LIMITS_SUBTITLE = "what this build does not do — named, not hidden."
-
         /** How many times the expert sections were built: the send-glide tests read it (TrustSnapshotAnalysisTest). */
         @Volatile var made: Int = 0; private set
 
-        fun make(session: ConfidentialSession, summary: AttestationSummary, modelName: String, providerName: String, audit: AuditIndex = AuditIndex.shared, nowMs: Long = System.currentTimeMillis()): ExpertSections {
+        /** "Intel and NVIDIA", or with an AMD report "Intel, AMD and NVIDIA"; [possessive] ("'s") goes on each maker. */
+        internal fun chipMakers(amd: Boolean, possessive: String = ""): String =
+            if (amd) "Intel$possessive, AMD$possessive and NVIDIA$possessive" else "Intel$possessive and NVIDIA$possessive"
+
+        fun make(session: ConfidentialSession, summary: AttestationSummary, modelName: String, providerName: String, audit: AuditIndex = AuditIndex.shared, nowMs: Long = System.currentTimeMillis(),
+                 errors: TrustPageErrors = TrustPageErrors.of(session), failure: ai.teemoon.confidential.CheckFailure? = session.checkFailure()): ExpertSections {
             made++
+            /** A reason that may carry a verifier's or a server's words, safe to draw: [ProofText] reads backticks. */
+            fun served(why: String) = ai.teemoon.confidential.NearFailureText.clean(why).replace('`', '\'')
             // until (a) binds the action log, nothing on the screen calls it signed (near-trust-scope, the maintainer 2026-11-06)
             val groups = EnclaveGrouping(session.attestation, session.imageProvenance, session.modelLayerManifest, session.modelLayerVerification, audit,
                 actionLogBound = session.nearScope?.deployLogBinding == ai.teemoon.confidential.DeployLogBinding.Bound,
-                hardwarePending = session.dcapPending).groups()
-            val hardware = ArrayList<EvidenceItem>()
+                hardwarePending = session.dcapPending,
+                modelLayerIsCut = session.modelLayerIsCut,
+                // backlog #108 round 4: the recipe card's mismatch row reads the same value as the ask, the chip and the hero
+                recipeRow = session.recipeRow).groups()
+            // each row's own state and words, before its errors
+            val rows = LinkedHashMap<NearHome, EvidenceItem>()
             if (session.attestation != null) {
-                summary.dcapState?.let { hardware += EvidenceItem("intel tdx quote", it, summary.dcapDetail) }
-                if (summary.showGPURow) hardware += EvidenceItem((session.attestation?.gpuModelName ?: "nvidia gpu").lowercase(), summary.nrasState ?: StepState.PENDING, summary.gpuRowDetail)
+                fun has(home: NearHome) = when (home) { NearHome.INTEL -> errors.intel; NearHome.AMD -> errors.amd; else -> errors.gpu }.any { it.home == home }
+                (summary.dcapState ?: StepState.PENDING.takeIf { has(NearHome.INTEL) })?.let {
+                    rows[NearHome.INTEL] = EvidenceItem("intel tdx quote", it, if (it == StepState.STUCK || it == StepState.UNCHECKED) served(summary.dcapDetail) else summary.dcapDetail, notices = errors.notices) }
+                // the model's AMD guests: their own row, never Intel's (1.2.2; label approved 2026-12-17; iOS port pending (1.2.2))
+                (summary.snpState ?: StepState.PENDING.takeIf { has(NearHome.AMD) })?.let { rows[NearHome.AMD] = EvidenceItem("amd hardware report", it, summary.snpDetail) }
+                if (summary.showGPURow || has(NearHome.GPU)) rows[NearHome.GPU] = EvidenceItem((session.attestation?.gpuModelName ?: "nvidia gpu").lowercase(), summary.nrasState ?: StepState.PENDING, served(summary.gpuRowDetail))
             }
-            val transport = when (val tls = session.tlsAttestation) {
+            val probe = when (val tls = session.tlsAttestation) {
                 // asked and not answered: shown as checking (trust-pending-state Q2, the maintainer 2026-11-06), words already shipped
                 null -> if (session.tlsPending) EvidenceItem(TRANSPORT_LABEL, StepState.PENDING, "checking the model node's certificate…") else null
                 TlsAttestation.NotPerformed -> null   // no direct host — not applicable
-                TlsAttestation.Verified -> EvidenceItem(TRANSPORT_LABEL, StepState.DONE, "teemoon's probe of the model node's host saw a certificate whose key is bound into that node's attestation (`report_data`). your chat doesn't use this connection: " +
-                    if (session.attestation?.gatewayTLSBinding == ai.teemoon.confidential.GatewayTLSBinding.Bound) PROBE_GATEWAY_PINNED else PROBE_GATEWAY_UNPINNED)
-                is TlsAttestation.Failed -> EvidenceItem(TRANSPORT_LABEL, StepState.STUCK, "probe of the model node: ${tls.reason}")
+                TlsAttestation.Verified -> EvidenceItem(TRANSPORT_LABEL, StepState.DONE, "your chat doesn't use this link. " +
+                    (if (session.attestation?.gatewayTLSBinding == ai.teemoon.confidential.GatewayTLSBinding.Bound) PROBE_GATEWAY_PINNED else PROBE_GATEWAY_UNPINNED) +
+                    " teemoon's probe confirmed the model node's certificate key in `report_data`.")
+                // it blocks either way; what couldn't be checked is orange and says so, as the card does (2026-12-25)
+                is TlsAttestation.Failed -> TrustPageErrors.probeUnchecked(tls, session.attestation)?.let { EvidenceItem(TRANSPORT_LABEL, StepState.UNCHECKED, it) }
+                    ?: EvidenceItem(TRANSPORT_LABEL, StepState.STUCK, "probe of the model node: ${served(tls.reason)}")
                 // couldn't complete is the orange "couldn't check"; only a mismatch is red (trust-unchecked-glyph)
                 // teemoon's own fault reads the approved line alone (trust-verifier-error: nothing added), as the NVIDIA row does
                 is TlsAttestation.Inconclusive -> EvidenceItem(TRANSPORT_LABEL, StepState.UNCHECKED,
-                    if (tls.reason == ai.teemoon.confidential.NrasVerification.TEEMOON_FAULT) tls.reason else "probe of the model node: ${tls.reason} — could not complete")
+                    if (tls.reason == ai.teemoon.confidential.NrasVerification.TEEMOON_FAULT) tls.reason else "probe of the model node: ${served(tls.reason)} — could not complete")
             }
+            probe?.let { rows[NearHome.TLS] = it }
+            val fine = setOf(StepState.DONE, StepState.PENDING, StepState.LIVE); val hardwareHomes = setOf(NearHome.INTEL, NearHome.AMD, NearHome.GPU)
+            // what the model enclave's group says of itself: its boot log, its action log and its recipe
+            val scopeSays = groups.any { it.primary } && (session.nearScope?.let { it.severity == ai.teemoon.confidential.NearTrustScope.Severity.HARD || it.deployLogBinding == ai.teemoon.confidential.DeployLogBinding.Unchecked } == true ||
+                session.modelComposeIntegrityFailed || session.recipeMismatchCarried)
+            val evidence = summary.degradeIsHardFailure && !summary.couldntCheck
+            val quiet = NearHome.entries.filter { rows[it]?.state?.let(fine::contains) != false }.toSet()
+            val said = errors.sections(session.attestation, failure, evidence, quiet, scopeSays); val held = errors.home(failure, evidence, session.attestation, quiet)
+            val raised = LinkedHashMap<NearHome, StepState>()
+            val resolving = NearHome.entries.filter { home -> session.attestationState == AttestationState.VERIFYING || session.reverifying || said[home]?.mayResolve == true ||
+                home == held && failure != null && !evidence && ai.teemoon.confidential.NearFailure.isOutage(failure) }.toSet()
+            for ((home, row) in rows.toMap()) {
+                val error = said[home]
+                // Nothing was decided about this maker's report, because another check of it failed or broke off first: that one has the error
+                val nodes = said.any { (at, other) -> at !in hardwareHomes && other.entries.any { it.at == ai.teemoon.confidential.NearReportPlace.Node } }
+                val first = if (error != null || home !in hardwareHomes || row.state in fine || (home == NearHome.INTEL && row.state == StepState.STUCK && !nodes)) null
+                    else said.entries.firstOrNull { (at, other) -> at !in hardwareHomes && other.entries.any { it.failure.maker == (if (home == NearHome.AMD) ai.teemoon.confidential.NearFailure.Maker.AMD else ai.teemoon.confidential.NearFailure.Maker.INTEL) } }
+                rows[home] = when {
+                    error != null -> row.copy(state = error.state, detail = served(error.sentence), errors = error.entries, line = error.line)
+                    first != null -> row.copy(state = StepState.UNCHECKED, detail = NearFailureCopy.depends(first.key, first.key in resolving, first.value.state == StepState.STUCK), jump = first.key)
+                    // no error behind it: the header's sentence, over the row's own words; teemoon's own fault reads its approved line alone
+                    row.state !in fine && home == held && failure != null && row.detail != ai.teemoon.confidential.NrasVerification.TEEMOON_FAULT -> row.copy(detail = served(failure.plain), line = row.detail.takeIf { it != served(failure.plain) && it != served(failure.line) })
+                    else -> row
+                }
+                if (first == null) rows.getValue(home).state.takeIf { it !in fine }?.let { raised[home] = it }
+            }
+            said.forEach { (home, error) -> raised.putIfAbsent(home, error.state) }
+            if (scopeSays && failure != null) raised.putIfAbsent(NearHome.MODEL_ENCLAVE, if (evidence) StepState.STUCK else StepState.UNCHECKED)
+            val hardware = rows.filterKeys { it in hardwareHomes }.values.toList(); val transport = rows[NearHome.TLS]
+            val scopeState = session.nearScope?.let { s -> when {
+                s.severity(countUnconfirmedRunning = true, countCouldntCheck = false) == ai.teemoon.confidential.NearTrustScope.Severity.HARD -> StepState.STUCK
+                s.severity == ai.teemoon.confidential.NearTrustScope.Severity.HARD || s.deployLogBinding == ai.teemoon.confidential.DeployLogBinding.Unchecked -> StepState.UNCHECKED
+                else -> null
+            } }
+            val dcap = session.dcapVerification
+            fun slots(primary: Boolean) = if (primary) listOfNotNull(dcap?.model, dcap?.gpu) else listOfNotNull(dcap?.gateway)
+            val proofs = mapOf(NearHome.MODEL_ENCLAVE to true, NearHome.GATEWAY_ENCLAVE to false).mapValues { (home, primary) ->
+                ai.teemoon.confidential.CardProof.of(groups.firstOrNull { it.primary == primary }?.quoteVerified, slots(primary),
+                    // a report near.ai didn't give proves nothing either
+                    errors.about(home, session.attestation) + if (primary) emptyList() else said[home]?.entries.orEmpty(), said[home]) }
+            val cards = groups.associate { g ->
+                val home = if (g.primary) NearHome.MODEL_ENCLAVE else NearHome.GATEWAY_ENCLAVE
+                home to ai.teemoon.confidential.CardMark.of(g.quoteVerified, g.quotePending, slots(g.primary),
+                    errors.about(home, session.attestation), said[home], if (g.primary) scopeState else null)
+            }
+            // AMD is named only when the model's evidence includes an AMD hardware report; an Intel-only model reads as it did
+            // before 1.2.2 (#130 parity round, the maintainer's call 2026-12-17; iOS port pending (1.2.2)).
+            val amd = summary.hasAmdReport
             val limits = arrayListOf(
                 GATEWAY_LIMIT_TITLE to GATEWAY_LIMIT_BODY,
-                "no oblivious-HTTP relay" to "requests are not routed through a third-party OHTTP relay, so $providerName's gateway can correlate requests to your source address.",
-                "metadata visible" to "$providerName still sees that you chat, when, and how much — just not what you say.")
+                "no OHTTP relay" to "$providerName's gateway can link requests to your IP address, because there is no OHTTP relay.",
+                "metadata visible" to "$providerName sees when and how much you chat, not what you say.")
             session.modelLayerManifest?.takeIf { MeasuredConfig.lacksEgressConfinement(it) }?.let {
-                limits += "no network egress restriction" to "nothing at the network layer prevents these containers from connecting out — the attested compose declares no internal-only network and no egress allowlist. confinement rests on their audited code behavior."
+                limits += "no network egress limit" to "containers can connect out. the attested compose sets no internal-only network and no egress allowlist. only the code's own behavior keeps your words inside."
             }
             return ExpertSections(
-                knownCodeIntro = "running $modelName's pinned, published build — its operator can't swap in a version that logs your chats."
-                    .takeIf { summary.provenanceState == StepState.DONE && !ai.teemoon.confidential.TrustVerdict.reviewWarns(summary.auditState) },
+                // beside a start script teemoon doesn't check, only the build is claimed (1.2.2, DRAFT 2026-12-23)
+                knownCodeIntro = (if (session.attestation?.modelStartScript == true) "the listed images are $modelName's pinned, published build."
+                    else ai.teemoon.confidential.RunningCodeDraftCopy.caption(modelName))
+                    .takeIf { summary.provenanceState == StepState.DONE && !ai.teemoon.confidential.TrustVerdict.reviewWarns(summary.auditState) &&
+                        // an enclave whose report was refused or couldn't be checked isn't called the published build
+                        NearHome.MODEL_ENCLAVE !in said && cards[NearHome.MODEL_ENCLAVE]?.isDoubted != true },
                 enclaveGroups = groups,
                 knownCodeEmpty = if (groups.isNotEmpty()) null else if (session.attestationState == AttestationState.VERIFYING) "resolving image provenance…" else "no verified image set available.",
                 scope = session.nearScope,
                 auditStamp = AuditIndexStamp.make(hasIndex = audit.index != null, updated = audit.index?.updated, loadedAtMs = audit.loadedAtMs, nowMs = nowMs),
                 hardware = hardware,
-                hardwareSubtitle = "real, tamper-resistant chips — vouched for by Intel and NVIDIA themselves, not by $providerName.",
+                errors = said, raised = raised, resolving = resolving, cards = cards, proofs = proofs, rowEnds = rows.filterKeys { it in hardwareHomes }.mapValues { (_, row) -> ai.teemoon.confidential.RowEnd(row.state, row.jump != null) },
+                // "real, tamper-resistant chips" is said of chips that passed
+                hardwareSubtitle = if (hardware.any { it.state !in fine }) "" else "real, tamper-resistant chips — vouched for by ${chipMakers(amd)} themselves, not by $providerName.",
                 transport = transport, limits = limits,
-                residualEveryday = "you're still trusting that the published open-source code is honest, and that Intel's and NVIDIA's sealed chips really protect your data the way they promise.",
+                residualEveryday = "you still trust that the public code is honest. you also trust ${chipMakers(amd)} chips to protect your data.",
                 residualExpert = listOf(
-                    "eye" to "the model reads your messages in the clear **inside** the enclave — and no one outside it ($providerName included) can.",
-                    "chevron.left.forwardslash.chevron.right" to "$providerName's open-source code is benign — it's public, so anyone can audit it.",
-                    "cpu" to "Intel's and NVIDIA's hardware roots and their attestation services."))
+                    "eye" to RESIDUAL_PLAINTEXT,
+                    "chevron.left.forwardslash.chevron.right" to residualCode(providerName),
+                    "cpu" to residualRoots(amd)))
         }
     }
 }
 
-/** "what you still trust" — the residual trust the proofs cannot remove. iOS VerificationRunView copy, verbatim. */
-val RESIDUAL_TRUST: List<String> = listOf(
-    "you trust that the model reads your messages in the clear inside the enclave — and that no one outside it (near.ai included) can.",
-    "you trust that near.ai’s open-source code is benign — it’s public, so anyone can read it.",
-    "you trust Intel’s and NVIDIA’s hardware roots and their attestation services.",
-)
+/** The model's evidence includes an AMD hardware report (listed or read): the only case the trust copy names AMD (#130 parity round, 2026-12-17). */
+internal val AttestationSummary.hasAmdReport: Boolean get() = snpState != null
+
+// "what you still trust": the trust the proofs cannot remove, one text wherever it is shown. Approved: the maintainer 2026-12-26 ("Use this text").
+private const val RESIDUAL_PLAINTEXT = "the model reads your plaintext in the enclave. you trust hardware to block outside access."
+private fun residualCode(provider: String) = "you trust $provider's open-source code to be safe. anyone can audit it."
+private fun residualRoots(amd: Boolean) = "you trust ${ExpertSections.chipMakers(amd, "'s")} hardware roots and attestation services."
+
+/** For the re-check's page. An Intel-only model; [residualTrust] names AMD's root too. */
+val RESIDUAL_TRUST: List<String> = residualTrust(amd = false)
+
+/** [RESIDUAL_TRUST] for [summary]'s model: AMD is named only when the model's evidence includes an AMD report (the maintainer's call, 2026-12-17). */
+fun residualTrust(summary: AttestationSummary): List<String> = residualTrust(summary.hasAmdReport)
+
+private fun residualTrust(amd: Boolean): List<String> = listOf(RESIDUAL_PLAINTEXT, residualCode("near.ai"), residualRoots(amd))
 
 /**
  * The plain-language primer, reached from a banner above the verification run.
@@ -268,16 +400,16 @@ data class GlossaryEntry(val id: String, val title: String, val definition: Stri
             id = "primer",
             title = "how teemoon proves your privacy",
             definition =
-                "your messages are processed inside a **sealed region of the chip** (a TEE) whose memory the machine’s " +
-                "operator can’t read from outside. what the software inside does with your messages is what the published " +
-                "reviews check." +
+                "the model reads your messages inside a secure enclave, **a sealed part of the chip**. the machine’s " +
+                "operator can’t read enclave memory from outside. teemoon’s AI-assisted fable miniaudits check what the code " +
+                "inside does with your messages." +
                 "\n\n" +
-                "before each conversation, teemoon checks **Intel- and NVIDIA-signed proofs** that the hardware is " +
-                "genuine, that the images its launch config names are near.ai’s published source, and that your connection is " +
-                "encrypted all the way into that sealed hardware." +
+                "before each chat, teemoon checks **proofs signed by the chip makers**. they show the hardware is genuine and that " +
+                "the model’s key belongs to it. teemoon also checks that the images named at launch match near.ai’s published " +
+                "source. then it locks your messages to the model’s key." +
                 "\n\n" +
-                "it runs the same checks near.ai documents — automatically, on your live data — and **shows you the " +
-                "signed values** so you can re-verify everything yourself.",
+                "teemoon runs near.ai’s documented checks automatically on live data, and **shows the signed values** so you can " +
+                "check them yourself.",
             url = "https://docs.near.ai/cloud/verification/",
         )
     }
@@ -292,10 +424,11 @@ data class GlossaryEntry(val id: String, val title: String, val definition: Stri
  * verdict from, spelled out.
  */
 object NoneReasons {
-    val ROWS: List<Pair<String, String>> = listOf(
+    /** [onTheWay]: the page's own row about the way there. Where that says it isn't encrypted, its words, never TLS (iOS PlainPageCopy.transportOnly). */
+    fun rows(onTheWay: NoneRow): List<Pair<String, String>> = listOf(
         "network" to "no confidential endpoint — this model has no entry in near.ai's `/endpoints` directory, so there's no sealed host to reach.",
         "cpu" to "no enclave quote — without a direct host there's no Intel TDX / NVIDIA GPU quote to verify.",
-        "transport" to "transport only — the connection is TLS to the gateway/proxy, not end-to-end encrypted to a model key.",
+        "transport" to if (onTheWay.positive) "transport only — the connection is TLS to the gateway/proxy, not end-to-end encrypted to a model key." else onTheWay.detail,
     )
 }
 
@@ -312,6 +445,8 @@ object NoneReasons {
  */
 object A11yLabels {
     const val RE_RUN_VERIFICATION = "re-run verification"
+    /** The same control while its fetch runs (#131): it is disabled, and says why. Draft. */
+    const val RE_RUN_VERIFICATION_RUNNING = "re-running verification"
     const val CANCEL_DOWNLOAD = "cancel download"
     const val CLOSE_SETTINGS = "close settings"
     /** The dimmed area behind a sheet — VoiceOver's name for UIKit's dimming view. Unlabelled, TalkBack read a full-screen "button" on every sheet (I7, 2026-10-04). */
@@ -326,36 +461,67 @@ object A11yLabels {
 /** [incidentSeen]: whether this device has seen an incident's one-time sheet ([IncidentSheetSeen.isSeen]); unseen by default. */
 fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: Boolean = false, audit: AuditIndex? = null,
                   incidentSeen: (ai.teemoon.confidential.IncidentNotice.Notice) -> Boolean = { false },
-                  firstSeen: (ai.teemoon.confidential.AuditIndex.Incident) -> Long? = ai.teemoon.confidential.IncidentFirstSeen.device): TrustSnapshot {
+                  firstSeen: (ai.teemoon.confidential.AuditIndex.Incident) -> Long? = ai.teemoon.confidential.IncidentFirstSeen.device,
+                  /** The chat on screen: the "signed" step is about its own replies. */
+                  openChat: String? = null): TrustSnapshot {
     val state = session.attestationState
     val nodeAudit = modelNodeAudit(session, audit)
     // the incidents on this chat, a plain (NONE) near.ai chat's too: the scope is the provider's, not the seal's (incidentNotices)
     val incidents = if (audit == null) emptyList() else session.incidentNotices(audit, firstSeen)
-    val summary = AttestationSummary.of(session, provider, timedOut, auditState = nodeAudit.state, leaksExposure = nodeAudit.leaksExposure)
+    val summary = AttestationSummary.of(session, provider, timedOut, auditState = nodeAudit.state, leaksExposure = nodeAudit.leaksExposure, openChat = openChat)
     val modelName = modelDisplayName(session, provider)
     val providerName = provider?.name ?: "this provider"
     val isOnDevice = provider?.isLocal == true
     val isSelfHosted = provider?.isSelfHosted == true
-    val isPaused = session.requiresE2EEConfirmation
+    // Round 5 of backlog #108 (iOS TrustVerdict input, TrustHero, ChatView: `|| standingBlock`): a known mismatch stands for this
+    // provider and model. The send is blocked whatever the record says — there may be none, or the model may no longer be attested,
+    // where the state alone reads as a plain model's — so the hero, the chip and the question are the block's.
+    val standing = session.knownMismatchStands
+    val isPaused = session.requiresE2EEConfirmation || standing
+    val blocked = session.degradeIsHardFailure || standing
     val auditState = nodeAudit.state
+    // #131: read once, so the header, the step and the status line speak of the same failure
+    val errors = TrustPageErrors.of(session)
+    val failure = session.checkFailure()?.let { it.copy(said = errors.said(it)) }
+    // the question's own "hard": a key near.ai rejected keeps the fix-key question beside a standing block (nothing is sent there
+    // either, and retry can't help; iOS ChatViewModel.e2eeAsk)
+    val hard = session.degradeIsHardFailure || (standing && !session.keyRejectedAsks)
+    // A soft state in which the send would still go out sealed asks "still checking near.ai's hardware", never
+    // "couldn't lock this message · send without encryption" — with a peer present that sent sealed anyway
+    // (near-send-gate-rule, the maintainer 2026-11-06; the predicate is the send's own: ConfidentialSession.softButSealed).
+    // The question is SendChoices.kt's E2EEAsk (1.1.2: image provenance never asks).
+    // Item 1 (iOS): the tier-downgrade question comes first, before any other.
+    // Rule 7 (1.2.0, iOS): then the no-gateway-evidence question, when it is the only reason the send asks.
+    val ask = session.tierDowngradeAsk?.let(E2EEAsk::tierDowngrade) ?: session.gatewayUncheckedAsk?.let(E2EEAsk::gatewayUnchecked) ?: E2EEAsk.make(hardFailure = hard, pendingAsk = null,
+        softButSealed = session.softButSealed, cause = session.e2eeDegradedReason, tierGaveUp = session.tierGaveUp,
+        enclaveListFailed = session.enclaveListFailedAsks, keyRejected = session.keyRejectedAsks, readNodeUnreached = session.readNodeUnreachedAsks,
+        // backlog #108: a block whose only evidence is an unbound log's running mismatch says "can't confirm", never "verification failed";
+        // round 3: the same value words the chip, the hero and the refusal after prepare
+        // kit sendgate 0.9.13 (round 5 M3, M4): CANNOT_RECHECK for a model demoted while a known mismatch stands, sent to sealed before or
+        // not. The tier-downgrade ask is not offered (tierDowngradeAsk is null then); the question is don't send only
+        framing = session.blockFraming, checksEnded = !session.sendPending, noRecordYet = session.noRecordYet)
     val verdict = TrustVerdict.make(TrustVerdict.Input(
-        attestationState = state, requiresConfirmation = isPaused, degradeIsHardFailure = session.degradeIsHardFailure,
+        attestationState = state, requiresConfirmation = isPaused, degradeIsHardFailure = blocked,
         mismatchedResponseCount = session.effectiveMismatchCount, modelName = modelName, quant = session.modelArtifact?.quant,
         providerDisplayName = providerName, isLocal = isOnDevice, isSelfHosted = isSelfHosted,
-        e2eeKeyBound = summary.e2eeKeyBound, provenanceUnchecked = session.provenanceUnchecked, hardwareChecksPending = summary.hardwareChecksPending, listedEnclaves = summary.listedEnclaves, provenanceState = summary.provenanceState, provenanceDetail = summary.provenanceDetail,
-        responseSigState = summary.responseSigState, hasSigningAddress = session.attestation?.signingAddress != null,
+        e2eeKeyBound = summary.e2eeKeyBound, keyProven = summary.keyProven, keyUnfinished = summary.keyUnfinished, provenanceUnchecked = session.provenanceUnchecked, hardwareChecksPending = summary.hardwareChecksPending, listedEnclaves = summary.listedEnclaves, keyUnchecked = summary.keyUncheckedLine != null, provenanceState = summary.provenanceState, provenanceDetail = summary.provenanceDetail,
+        responseSigState = summary.signedStep, hasSigningAddress = session.attestation?.signingAddress != null,
         quantDrift = session.modelArtifact?.quantDrift == true, auditState = auditState,
         deviceBoundary = DeviceNoun.BOUNDARY, deviceSubject = DeviceNoun.SUBJECT,
         e2eeDegradedReason = session.e2eeDegradedReason,
-        leaksExposure = nodeAudit.leaksExposure, sealedE2EEVersion = session.lastSealedE2EEVersion))
+        leaksExposure = nodeAudit.leaksExposure, sealedE2EEVersion = session.lastSealedE2EEVersion, failure = failure,
+        // backlog #108 round 3: the block's one wording, for the hero's last sentence and the chip
+        blockFraming = session.blockFraming,
+        // the header's last sentence follows the question drawn below it: no "without your confirmation" over a sheet that offers no send
+        sendOffered = ask.offersSend, startScript = summary.hasStartScript))
     // The chip reads chipState, the gate attestationState (S30): once "send anyway" answered a pending ask a send may
     // leave while checks run, so the chip must not read verifying then (TLA+ ChipNeverVerifyingAtSend).
     val chipState = session.chipState
     val chipMode = if (chipState == state) verdict.chipMode else TrustVerdict.chipMode(TrustVerdict.Input(
-        attestationState = chipState, requiresConfirmation = isPaused, degradeIsHardFailure = session.degradeIsHardFailure,
+        attestationState = chipState, requiresConfirmation = isPaused, degradeIsHardFailure = blocked,
         mismatchedResponseCount = session.effectiveMismatchCount, modelName = modelName, quant = session.modelArtifact?.quant,
         providerDisplayName = providerName, isLocal = isOnDevice, isSelfHosted = isSelfHosted))
-    val chip = TrustChipModel.from(chipMode, chipState, softButSealed = !session.degradeIsHardFailure && session.softButSealed)
+    val chip = TrustChipModel.from(chipMode, chipState, softButSealed = !blocked && session.softButSealed, framing = session.blockFraming)
     // A LEAKS review or unchecked code demotes green to orange, never red (the seal still passes); `incomplete` doesn't.
     // Computed once (iOS TrustHero.severity, b7eb3816): the trust page's hero AND the title lock (TitleLockTint) read this value.
     // A near.ai incident is not an input: it is informational (backlog #8, the maintainer 2026-12-12; it was orange while open or unseen since
@@ -363,33 +529,32 @@ fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: B
     val heroTone = heroTone(summary.headerSeverity, auditState, provenanceUnchecked = summary.provenanceState == ai.teemoon.confidential.StepState.UNCHECKED)
     // Under "sending paused" a "checked just now" stamp (1.2.0; it said "verified" in every state) contradicts the verdict — the record was fetched, but verification did not pass.
     val metaLine = TrustChain.metaLine(state, isPaused, summary.timestampText(), session.attestation)
-    val expertNodes = TrustChain.expert(session.attestation, state, summary, session.modelArtifact, modelName, sealedVersion = session.lastSealedE2EEVersion)
+    // nothing green while sending is held, blocked or paused alike (2026-12-25)
+    val chainHalted = verdict.sendPolicy != TrustSendPolicy.ALLOW || session.recordStaleUnconfirmed
+    val expert = if (state == AttestationState.NONE) ExpertSections() else ExpertSections.make(session, summary, modelName, providerName, audit ?: AuditIndex.shared, errors = errors, failure = failure)
+    val expertNodes = TrustChain.expert(session.attestation, state, summary, session.modelArtifact, modelName, sealedVersion = session.lastSealedE2EEVersion, halted = chainHalted, sections = expert, heldCause = verdict.heldCause, isHeld = verdict.sendPolicy != TrustSendPolicy.ALLOW,
+        offersSend = verdict.sendPolicy == TrustSendPolicy.CONFIRM && ask.offersSend)
     val none = if (state != AttestationState.NONE) null else noneScreen(session, provider, modelName, providerName, isOnDevice, isSelfHosted)
-    val hard = session.degradeIsHardFailure
-    // A soft state in which the send would still go out sealed asks "still checking near.ai's hardware", never
-    // "end-to-end encryption unavailable · send without encryption" — with a peer present that sent sealed anyway
-    // (near-send-gate-rule, the maintainer 2026-11-06; the predicate is the send's own: ConfidentialSession.softButSealed).
-    // The question is SendChoices.kt's E2EEAsk (1.1.2: image provenance never asks).
-    // Item 1 (iOS): the tier-downgrade question comes first, before any other.
-    // Rule 7 (1.2.0, iOS): then the no-gateway-evidence question, when it is the only reason the send asks.
-    val ask = session.tierDowngradeAsk?.let(E2EEAsk::tierDowngrade) ?: session.gatewayUncheckedAsk?.let(E2EEAsk::gatewayUnchecked) ?: E2EEAsk.make(hardFailure = hard, pendingAsk = null,
-        softButSealed = session.softButSealed, cause = session.e2eeDegradedReason, tierGaveUp = session.tierGaveUp,
-        enclaveListFailed = session.enclaveListFailedAsks, keyRejected = session.keyRejectedAsks, readNodeUnreached = session.readNodeUnreachedAsks)
     val alertTitle = ask.title
     val sendChoices = ask.choices
     val alertMessage = ask.message
     val bypassLabel = sendChoices.firstOrNull { it is E2EESendChoice.SendAnyway }?.label
-    val expert = if (state == AttestationState.NONE) ExpertSections() else ExpertSections.make(session, summary, modelName, providerName, audit ?: AuditIndex.shared)
-    val chainHalted = verdict.sendPolicy == TrustSendPolicy.BLOCK || session.recordStaleUnconfirmed
     // the re-verify card's last passing record (iOS ConfidentialSession.trustVerdict → rememberIfPassing, 684ef588): written once per
     // record when every check passed; it reads this verdict and changes nothing in it or in the gate
     session.rememberIfPassing(ai.teemoon.confidential.LastPassingRule.isOk(verdict, chainHalted, summary.everyCheckPassed), provider)
     return TrustSnapshot(state, summary, verdict, chip, isPaused, modelName, providerName, heroTone, metaLine, none, alertTitle, alertMessage, bypassLabel, session.e2eeDegradedReason, sendChoices,
+        reverifying = session.reverifying,
+        failure = failure,
+        reverifyStatus = ai.teemoon.confidential.ReverifyStatus.of(session.reverifying, verifying = state == AttestationState.VERIFYING, attempt = session.lastReverify, now = failure),
         proof = if (state == AttestationState.NONE) emptyList() else summary.verificationRun, expertNodes = expertNodes,
-        reportText = summary.shareText(session.e2eeMessageCount, session.verifiedResponseCount, session.mismatchedResponseCount, session.gatewayTrustResponseCount),
+        // the shared report counts every reply that failed for this provider and model, those a re-verified record took off the lock included (backlog #120)
+        reportText = summary.shareText(session.e2eeMessageCount, session.verifiedResponseCount, session.sessionMismatchTotal, session.gatewayTrustResponseCount, rows = expert.rowEnds, proofs = expert.proofs),
         selfVerifyScript = summary.selfVerifyScript,
         expert = expert,
         composerPolicy = session.sendPolicyAfterConfirmations,
+        sendPending = session.sendPending,
+        askKey = session.confirmationKey(pending = session.sendPending),
+        checkedClean = session.checkedClean,
         chainHalted = chainHalted,
         askIsTierDowngrade = session.tierDowngradeAsk != null,
         incidents = incidents,
@@ -397,7 +562,7 @@ fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: B
 }
 
 /**
- * The hero shield's tint (iOS TrustVerdict.heroSeverity (iOS v1.2.1)). A review that warns (LEAKS or COMPROMISABLE, TrustVerdict.reviewWarns; coordinator 2026-11-26),
+ * The hero shield's tint (iOS TrustVerdict.heroSeverity (iOS v1.3.0)). A review that warns (LEAKS or COMPROMISABLE, TrustVerdict.reviewWarns; coordinator 2026-11-26),
  * or unchecked code (the provenance step UNCHECKED) demotes green to orange, never red: the seal still passes and the title keeps the key sentence (3A).
  * A near.ai incident does not (backlog #8, the maintainer 2026-12-12: the notice is informational). The title lock is this colour when verified (TitleLockTint), so it is never greener than the hero.
  */
@@ -434,14 +599,15 @@ data class ModelNodeAudit(val state: EverydayAuditState?, val leaksExposure: Str
 fun modelNodeAudit(session: ConfidentialSession, audit: AuditIndex?): ModelNodeAudit {
     val none = ModelNodeAudit(null, null)
     if (session.attestation == null || audit == null) return none
-    val group = EnclaveGrouping(session.attestation, session.imageProvenance, session.modelLayerManifest, session.modelLayerVerification, audit)
+    val group = EnclaveGrouping(session.attestation, session.imageProvenance, session.modelLayerManifest, session.modelLayerVerification, audit, modelLayerIsCut = session.modelLayerIsCut)
         .groups().firstOrNull { it.primary } ?: return none
     // the pages that judge THIS chat: its path's revisions and images, a sibling's recipe leak dropped (iOS)
-    // runningSources: what the log names as up even when it isn't bound (iOS TrustHero.modelNodeAudit (iOS v1.2.1), `trustScope.running`, which an
+    // runningSources: what the log names as up even when it isn't bound (iOS TrustHero.modelNodeAudit (iOS v1.3.0), `trustScope.running`, which an
     // unbound log still fills), so an untraceable path counts every running revision's page (audit of record M1)
     val scope = session.nearScope
     return modelNodeAuditOver(group, hasAttestation = true, trace = session.chatPathTrace,
         runningSources = scope?.runningSources.orEmpty(), composeManager = scope?.composeManager,
+        unattributed = scope?.unattributedServices.orEmpty().isNotEmpty(),
         listed = session.attestation?.modelCandidates, listFailed = session.attestation?.modelCandidatesListFailed == true, listedScopes = session.listedNearScopes,
         host = session.attestation?.gpuNodeHost, walking = session.chatPathWalking, audit = audit)
 }
@@ -455,13 +621,18 @@ internal fun modelNodeAuditOver(
     group: EnclaveGroup?, hasAttestation: Boolean, trace: ai.teemoon.confidential.PathTrace, runningSources: List<ai.teemoon.confidential.DeployLog.Source>,
     composeManager: ai.teemoon.confidential.ComposeManagerSeat?, listed: ai.teemoon.confidential.ModelCandidates.Listed? = null, listFailed: Boolean = false,
     listedScopes: List<ai.teemoon.confidential.NearTrustScope>? = null, host: String?, walking: Boolean, audit: AuditIndex,
+    /**
+     * The read enclave's log attributes no revision to some service its newest running file names (NearTrustScope.unattributedServices; the
+     * audit round of 2026-12-22, iOS port pending (1.2.2)): the rows above come from that file's text, so they are not all covered.
+     */
+    unattributed: Boolean = false,
 ): ModelNodeAudit {
     val none = ModelNodeAudit(null, null)
     if (!hasAttestation || group == null) return none
     val relevant = group.images.filter { it.plaintextRole != null || it.kind == ImageEntry.Kind.LOCAL || it.kind == ImageEntry.Kind.GUEST_OS }
     if (relevant.isEmpty()) return none
     val all = mutableListOf(nodeAuditRollup(relevant.mapNotNull { it.auditURL } + listOfNotNull(group.configAuditURL, group.recipe?.auditURL),
-        covered = relevant.all(::coversForEveryday), trace = trace, runningSources = runningSources, wholeHost = false, composeManager = composeManager, audit = audit))
+        covered = relevant.all(::coversForEveryday) && !unattributed && group.seesAll, trace = trace, runningSources = runningSources, wholeHost = false, composeManager = composeManager, audit = audit))
     // A list that failed names no holder; a scope not in yet is not a review.
     if (listFailed) all += ModelNodeAudit(EverydayAuditState.INCOMPLETE, null)
     val enclaves = listed?.enclaves.orEmpty()
@@ -513,7 +684,8 @@ internal fun listedAuditState(enclave: ai.teemoon.confidential.ModelCandidates.E
     val os = enclave.osImageHash?.let(audit::osAuditURL)
     val sources = scope.runningSources
     // a running row the log gave no commit or file for names no page that could review it: not covered
-    val covered = measured != null && os != null && !scope.listedEvidenceAbsent &&
+    // a service the newest running file names and no retained log entry attributes has no revision a page could review: not covered
+    val covered = measured != null && os != null && !scope.listedEvidenceAbsent && scope.unattributedServices.isEmpty() &&
         scope.rollupRunning.all { r -> ai.teemoon.confidential.ChatPath.sourceOf(r)?.let { audit.manifestAuditURL(it.file, it.fileSha256) } != null }
     return nodeAuditRollup(listOfNotNull(measured, os), covered, scope.pathTrace(host, walking), sources, wholeHost = true, composeManager = scope.composeManager, audit = audit)
 }
@@ -537,28 +709,48 @@ private fun noneScreen(session: ConfidentialSession, provider: Provider?, modelN
         
         "$modelName runs on this device. your messages are answered here, so there is no server to trust and no network to protect them on. web search, if you turn it on, sends its queries to Brave.",
         rows = listOf(
-            NoneRow(true, "your messages never leave the phone; with web search on, only its queries go to Brave", "the model is a file on this device and teemoon runs it here. with web search off, nothing about this chat is transmitted; with it on, only the search queries go to Brave."),
-            NoneRow(true, "no operator to trust", "there is no company on the other end of this chat, because there is no other end. nobody is metering it and nobody could be asked to hand it over."),
-            NoneRow(true, "works with the network off", "airplane mode changes nothing here — which is the plainest proof that nothing is leaving.")))
+            NoneRow(true, "the model runs on this phone", "teemoon runs the model directly on your phone. nothing leaves this device unless web search is on. with web search on, only search queries go to Brave."),
+            NoneRow(true, "no company to trust", "no company answers this chat, so no company has your messages to hand over."),
+            NoneRow(true, "works offline", "this chat works in airplane mode, because the model runs on your phone.")))
     if (isSelfHosted) {
         val tls = provider?.openAIBaseUrl?.lowercase()?.startsWith("https://") == true
         return NoneScreen(heroSymbol = "lock.laptopcomputer", heroTitle = "on your own machine", heroLead =
             "this model runs on hardware you control. teemoon talks to it directly — no company sits in the middle.",
             rows = listOf(
-                NoneRow(true, "your messages don't leave your network", "teemoon sends them straight to your own server, over your local network or tailnet. no third party receives them."),
+                NoneRow(true, "messages stay on your network", "teemoon sends messages straight to your server over your local network or tailnet. no third party gets them. " +
+                    // DRAFT (2026-12-26): a web search leaves the network
+                    "with web search on, search queries go to Brave."),
                 NoneRow(true, "no operator to trust", "there is no provider here who could read your chats. the only party with access is you, on the machine serving the model."),
                 if (tls) NoneRow(true, "encrypted in transit", "the connection to your server uses https, so the hop across your network is protected too.")
-                else NoneRow(false, "not encrypted in transit", "the connection to your server is plain http. that is usually fine on a network you own, but anyone else on it could read the traffic."),
-                NoneRow(false, "not cryptographically attested", "teemoon can't prove which binary is running, the way it can inside a sealed enclave. you control the machine, so you may not need that — but there is no proof here you could show someone else.")))
+                // approved 2026-12-26: a tailnet address is one Tailscale encrypts
+                else NoneRow(false, if (Provider.isTailnetHost(Provider.parsedHost(provider?.endpoint ?: "")?.lowercase() ?: "")) "plain HTTP" else "not encrypted on the network",
+                    "this connection uses plain HTTP. unless a VPN such as Tailscale protects it, others on the network could read your messages."),
+                NoneRow(false, "no hardware proof", "teemoon can't prove what software runs on your computer, unlike a secure enclave. you control the machine, though there's no proof to show others.")))
     }
-    val lead = if (session.noConfidentialEndpoint) "$modelName isn't served inside a sealed enclave, so this chat can't be end-to-end encrypted."
-    else "$providerName doesn't offer hardware attestation, so this chat can't be end-to-end encrypted to a sealed model."
+    // near.ai's /v1/messages is plain TLS whatever model it names (TierDowngrade's route cause)
+    val messagesAPI = provider?.isNearAI == true && provider.wireFormat == Provider.WireFormat.ANTHROPIC_MESSAGES
+    // near.ai's own list, saved or live, has named this model's tier
+    val listHasSaid = provider != null && ai.teemoon.providers.NearAIModelCatalog.knownTiers(listOf(provider.model)).isNotEmpty()
+    val lead = when {
+        // near.ai does offer hardware proof, so never the last line for it. Approved 2026-12-26
+        messagesAPI -> "this setup uses near.ai's Messages API, which isn't end-to-end encrypted."
+        // DRAFT (2026-12-26): by the model's id alone the app claims no encryption, and says nothing of what near.ai does
+        provider?.isNearAI == true && !listHasSaid -> "near.ai's list doesn't say yet whether $modelName runs in a secure enclave, so teemoon can't lock this chat."
+        provider?.isNearAI == true -> "near.ai doesn't run $modelName in a secure enclave, so teemoon can't lock this chat to one."
+        else -> "$providerName doesn't offer hardware proof, so teemoon can't lock this chat to a secure enclave."
+    }
+    val plainHTTP = provider?.openAIBaseUrl?.lowercase()?.startsWith("http://") == true
+    // approved 2026-12-26, as the iPhone's PlainPageCopy
+    val onTheWay = if (plainHTTP) NoneRow(false, "not encrypted on the way", "this connection uses plain HTTP, so others along the way could read your messages.")
+        else NoneRow(true, "encrypted on the way", "HTTPS protects your messages on the way to $providerName, like any secure site.")
     return NoneScreen("not end-to-end encrypted", lead,
         listOf(
-            NoneRow(true, "still encrypted in transit", "standard HTTPS protects your messages on the way to $providerName — like any secure site."),
-            NoneRow(false, "not end-to-end to a sealed model", "$providerName can read your messages — nothing seals them to the model's hardware."),
-            NoneRow(false, "nothing to cryptographically verify", "there's no hardware attestation, so teemoon can't prove where this runs or who can see it.")),
-        footnote = if (session.noConfidentialEndpoint) "near.ai runs many models inside sealed hardware — $modelName just isn't one of them. It's served as an ordinary model, not a confidential one." else null,
+            onTheWay,
+            NoneRow(false, "$providerName can read your messages", "your messages aren't locked to an enclave, so $providerName can read what you send."),
+            NoneRow(false, "no hardware proof to check", "without hardware proof, teemoon can't prove where this runs or who sees your messages.")),
+        // never on the Messages API: near.ai may run that model in an enclave
+        footnote = if (session.noConfidentialEndpoint && !messagesAPI && listHasSaid) "near.ai runs many models in secure enclaves, but not $modelName. $modelName runs as an ordinary model, so near.ai can read your messages." else null,
+        technicalReasons = NoneReasons.rows(onTheWay),
         // ALWAYS on this screen, and only on this screen.
         //
         // This was `provider?.endpoint?.contains("near.ai") == true` until 2026-09-21, which is half of iOS's

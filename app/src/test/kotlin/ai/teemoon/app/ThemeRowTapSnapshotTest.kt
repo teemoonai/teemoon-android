@@ -1,4 +1,4 @@
-// #13 (pm picked variant A 2026-12-12; variants/121-character-tap bf7c14b, proof/13/A): the chat at the end, its theme
+//  (review picked variant A 2026-12-12; variants/121-character-tap bf7c14b, proof/13/A): the chat at the end, its theme
 // row closed and open after a tap on the character — the same row the long press opens, in place, the current theme
 // hopped with its name, no scrim, blur or zoom — for teemoon and pond, dark and light. The open row is a settled sticky
 // session (ThemeRowSession.settled, as ThemeRowFitTest draws it): its motion is ThemeRowTapTest's (the motion JVM).

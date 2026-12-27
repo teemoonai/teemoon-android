@@ -1,5 +1,5 @@
 // The card's cache figure on a PLAIN send, not only on a retry. iOS build 51 drops it there: turnOrigin is set in
-// retry() only, so a normal send has no phases and the card has no "cache N%" (pm, 2026-10-21). Android's phases come
+// retry() only, so a normal send has no phases and the card has no "cache N%" (2026-10-21). Android's phases come
 // from GenerationEngine on every turn; this pins that, through the view model as a send reaches it.
 // + the re-ask rule of iOS (CardPhasesOnSendTests.aReaskOfTheFirstQuestionIsNotAFirstMessage).
 package ai.teemoon.app

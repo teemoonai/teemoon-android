@@ -1,6 +1,6 @@
-// ports: teemoonTests/ReplyMachineVectorsTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ReplyMachineVectorsTests.swift (iOS v1.3.0)
 //
-// conformance/reply-machine.json is the reply lifecycle Android ports from (pm ios-state-machines Tier 2, G1–G8).
+// conformance/reply-machine.json is the reply lifecycle Android ports from (review ios-state-machines Tier 2, G1–G8).
 // These tests hold the kit to itself: every name it uses is declared, every state is reachable, terminal states
 // persist a statusRaw and restart only through the restart events, and every vector replays through the kit's own
 // table to the outcome it states. No app type is involved: ReplyMachineTest replays the same vectors through the
@@ -31,7 +31,7 @@ import org.junit.Test
 class ReplyMachineVectorsTest {
 
     companion object {
-        /** The vendored kit (conformance/vendor/reply-machine.json, kit 0.6.6), byte for byte iOS's. */
+        /** The vendored kit (conformance/vendor/reply-machine.json, kit 0.6.8), byte for byte iOS's. */
         val kit: Map<String, Any?> by lazy {
             val text = ReplyMachineVectorsTest::class.java.getResourceAsStream("/reply-machine.json")!!.reader().readText()
             plain(Json.parseToJsonElement(text)) as Map<String, Any?>
@@ -68,7 +68,7 @@ class ReplyMachineVectorsTest {
 
     @Test fun header() {
         assertEquals("reply-machine", kit["fixtureClass"])
-        assertEquals("0.6.6", kit["kitVersion"])
+        assertEquals("0.6.8", kit["kitVersion"])
         assertEquals("teemoon-ios", kit["sourceOfTruth"])
         assertFalse(((kit["rule"] as? String) ?: "").isEmpty())
     }
@@ -173,7 +173,7 @@ class ReplyMachineVectorsTest {
 
     @Test fun vectorsUseOnlyDeclaredNames() {
         val events = events(kit); val states = states(kit); val values = statusValues(kit)
-        val recordKey = Regex("""^(pending|failed)\|\d+\|.+$""")
+        val recordKey = Regex("""^(pending|unconfirmed|failed)\|\d+\|.+$""")
         for (vector in vectors(kit)) {
             val name = vector["name"] as? String ?: "?"
             for (event in objs(vector["events"])) {

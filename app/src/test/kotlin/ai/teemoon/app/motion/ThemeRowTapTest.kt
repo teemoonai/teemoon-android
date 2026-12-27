@@ -1,14 +1,14 @@
-// #13 (pm picked variant A 2026-12-12, variants/121-character-tap bf7c14b, proof/13/A): a TAP on the jump character, when
-// the jump to latest is not available, opens the same theme row the long press opens, in place, and it stays up after the
-// lift. It closes on a pick (saved), on a tap on the character again (now in its slot) or on any tap outside the row; the
-// outside tap is swallowed (D's rule, without D's scrim): a clickable under it never fires. The long press is unchanged;
-// with the jump available a tap still scrolls to the latest. Reduce Motion: the row fades open and shut, no hop, still
-// sticky. TalkBack: activating the character opens it, each theme is a focusable item with its name, the row is a pane
-// (announced as it opens and closes). Robolectric, both clocks stepped by hand (RowChat).
+// A TAP on the jump character always jumps to the latest (the maintainer's call, 2026-12-20, both platforms): it scrolls to
+// the end and the follow re-attaches there, so a streaming reply is followed again. A HOLD (ThemeRowMotion.HOLD_MS) opens the
+// theme row, slide to pick, lift to choose. (2026-12-12) had a tap at the end, or anywhere the jump button would not
+// show (inside one screen of the end), open the row sticky instead; that is gone from the touch path. The sticky row stays
+// for TalkBack (activating the character at the end opens it): it closes on a pick (saved), on the character again, on any
+// tap outside (swallowed: a clickable under it never fires) and on Back. Robolectric, both clocks stepped by hand (RowChat).
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.JUMP_TO_LATEST_LABEL
 import ai.teemoon.app.JumpCharacterGeometry
+import ai.teemoon.app.JumpTimeline
 import ai.teemoon.app.MotionReadout
 import ai.teemoon.app.ThemeCopy
 import ai.teemoon.app.ThemeId
@@ -66,29 +66,61 @@ class ThemeRowTapTest {
         val top = c.panel().top
         return Offset(c.slotX(i), (box.top + top) / 2f)
     }
+    /** The sticky row, opened as TalkBack opens it (activating the character at the end): the only way it opens now. */
+    private fun openSticky(settle: Long = 1_400) {
+        val click = c.target().fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)
+        assertNotNull("the character can be activated at the end", click)
+        rule.runOnIdle { click!!.action!!() }; c.step(settle)
+        assertNotNull("activating the character opened the row", open())
+    }
+    /** Whether the transcript can scroll further down (a lazy list's axis range says only that: max is value + 100 while it can). */
+    private fun canScrollDown(): Boolean {
+        val r = rule.onNodeWithTag("chat.transcript", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        return r.maxValue() > r.value()
+    }
     private fun open() = c.switcher.row?.takeIf { it.phase == ThemeRowSession.Phase.OPEN }
     private fun label() = c.target().fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.single()
 
-    @Test fun aTapOpensTheRow() {
+    /** At the end (the jump button would not show): a tap jumps and plays the reaction; it opens no row. */
+    @Test fun aTapAtTheEndJumpsAndOpensNoRow() {
         for (t in listOf(Themes.POND, Themes.TEEMOON)) {
             c.open(t)
-            assertEquals("${t.name}: at the end, no jump", t.name, label())
-            assertEquals(0, c.count("themeRow"))
+            assertEquals("${t.name}: at the end, no jump button", t.name, label())
+            JumpTimeline.events.clear()
             tapCharacter()
-            assertEquals("${t.name}: a tap opened the row", 1, c.count("themeRow"))
-            assertNotNull("${t.name}: the row is open", open())
-            for (i in 0 until n) assertEquals("${t.name}: every slot is there", 1, c.count("themeRow.slot.${all[i].id.stored}"))
-            assertEquals("${t.name}: nothing is saved by opening it", t.id, c.settings.appTheme)
-            assertEquals("${t.name}: no haptic on the open", 0, c.haptics.types.size)
+            assertEquals("${t.name}: the tap opened the row", 0, c.count("themeRow")); assertNull(c.switcher.row)
+            assertTrue("${t.name}: the tap took the jump", JumpTimeline.events.any { it.second == "tap" })
+            assertEquals("${t.name}: nothing is saved", t.id, c.settings.appTheme)
         }
     }
 
-    /** It stays up after the lift (seconds later), and the current theme hops with its name, as in the long-press row. */
+    /**
+     * Inside one screen of the end the jump button does not show (JumpToLatestState: it appears past one viewport), and
+     * made a tap there open the row: the reader who scrolled back a little, mid-reply, lost the jump. A tap takes them
+     * back to the end, where the follow re-attaches.
+     */
+    @Test fun aTapJustAboveTheEndJumpsBackToIt() {
+        c.open(Themes.POND, exchanges = 14)
+        val d = rule.density.density
+        // a slow drag of 120 dp, held still before the lift so it does not fling: well past the 50 dp end band, under a screen
+        val list = rule.onNodeWithTag("chat.transcript", useUnmergedTree = true)
+        list.performTouchInput { down(center) }
+        repeat(12) { list.performTouchInput { moveBy(Offset(0f, 10f * d), 16) }; c.step(16) }
+        c.step(300); list.performTouchInput { up() }
+        c.step(1_200)
+        assertTrue("scrolled back a little", canScrollDown())
+        assertEquals("inside one screen of the end the jump button is not offered", Themes.POND.name, label())
+        tapCharacter(settle = 2_400)
+        assertEquals("the tap opened the row", 0, c.count("themeRow")); assertNull(c.switcher.row)
+        assertTrue("the tap took the transcript back to its end", !canScrollDown())
+    }
+
+    /** The sticky row stays up (seconds later), and the current theme hops with its name, as in the long-press row. */
     @Test fun theRowStaysOpenAfterTheLiftWithTheCurrentThemeHoppedAndNamed() {
         MotionReadout.on = true
         c.open(Themes.POND)
-        tapCharacter(settle = 4_000)
-        assertNotNull("4 s after the lift the row is still up", open())
+        openSticky(settle = 4_000)
+        assertNotNull("4 s later the row is still up", open())
         assertEquals(1, c.count("themeRow"))
         assertEquals("the name label shows", 1, c.count("themeRow.name"))
         val p = idx(ThemeId.POND)
@@ -100,7 +132,7 @@ class ThemeRowTapTest {
 
     @Test fun aPickClosesTheRowAndAppliesTheTheme() {
         c.open(Themes.TEEMOON)
-        tapCharacter()
+        openSticky()
         val k = idx(ThemeId.POND)
         tapAt(slotPoint(k))
         assertNull("the pick closed the row", c.switcher.row)
@@ -113,8 +145,7 @@ class ThemeRowTapTest {
     /** The character is in its slot while the row is up: a tap on it closes the row and changes nothing. */
     @Test fun aTapOnTheCharacterAgainCloses() {
         c.open(Themes.POND)
-        tapCharacter()
-        assertNotNull(open())
+        openSticky()
         tapAt(slotPoint(idx(ThemeId.POND)))
         assertNull("the tap on the character closed it", c.switcher.row)
         assertEquals(0, c.count("themeRow"))
@@ -126,8 +157,7 @@ class ThemeRowTapTest {
     @Test fun anOutsideTapClosesTheRowAndIsSwallowed() {
         c.probe = true
         c.open(Themes.POND)
-        tapCharacter()
-        assertNotNull(open())
+        openSticky()
         val probe = c.box(c.node("probe")).center
         tapAt(probe)
         assertEquals("the outside tap reached the clickable under it", 0, c.probeClicks)
@@ -150,7 +180,7 @@ class ThemeRowTapTest {
         assertEquals(ThemeId.MOCHI, c.settings.appTheme)
     }
 
-    /** Away from the end the jump is available: a tap scrolls to the latest and opens no row; at the end a tap opens it. */
+    /** Away from the end the jump is available: a tap scrolls to the latest and opens no row; at the end a tap still jumps. */
     @Test fun aTapScrollsWhenTheJumpIsAvailable() {
         c.open(Themes.POND, exchanges = 14)
         rule.onNodeWithTag("chat.transcript", useUnmergedTree = true).performScrollToIndex(0)
@@ -160,7 +190,7 @@ class ThemeRowTapTest {
         assertEquals("the tap opened no row", 0, c.count("themeRow")); assertNull(c.switcher.row)
         assertEquals("the tap scrolled to the end", Themes.POND.name, label())
         tapCharacter()
-        assertNotNull("at the end the tap opens the row", open())
+        assertNull("at the end the tap opens no row either", c.switcher.row)
     }
 
     /** Reduce Motion: the row fades open with no hop and stays up; an outside tap closes it. */
@@ -171,7 +201,7 @@ class ThemeRowTapTest {
             MotionReadout.on = true
             c.probe = true
             c.open(Themes.POND)
-            tapCharacter(settle = 3_000)
+            openSticky(settle = 3_000)
             assertNotNull("still sticky under Reduce Motion", open())
             val p = idx(ThemeId.POND)
             val box = c.box(c.node("themeRow.slot.${all[p].id.stored}"))
@@ -186,10 +216,7 @@ class ThemeRowTapTest {
     /** TalkBack: activating the character opens the row (a pane, announced); each theme is an item with its name; activating one picks it. */
     @Test fun talkBackOpensTheRowAndPicksATheme() {
         c.open(Themes.TEEMOON)
-        val click = c.target().fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)
-        assertNotNull("the character can be activated at the end", click)
-        rule.runOnIdle { click!!.action!!() }; c.step(1_400)
-        assertNotNull("activating the character opened the row", open())
+        openSticky()
         assertEquals("the row is a pane: TalkBack announces it opening and closing", ThemeCopy.THEME,
             c.node("themeRow").config.getOrNull(SemanticsProperties.PaneTitle))
         for (t in all) {
@@ -205,13 +232,12 @@ class ThemeRowTapTest {
         assertNull(c.switcher.row); assertEquals(0, c.count("themeRow"))
     }
 
-    /** System Back (pm 2026-12-12, Android convention) closes the open row and does nothing else; with it shut, Back is the app's again. */
+    /** System Back (2026-12-12, Android convention) closes the open row and does nothing else; with it shut, Back is the app's again. */
     @Test fun systemBackClosesTheRowAndNothingElse() {
         var backs = 0
         rule.runOnIdle { rule.activity.onBackPressedDispatcher.addCallback(object : androidx.activity.OnBackPressedCallback(true) { override fun handleOnBackPressed() { backs++ } }) }
         c.open(Themes.POND)
-        tapCharacter()
-        assertNotNull(open())
+        openSticky()
         rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }; c.step(2_200)
         assertNull("Back closed the row", c.switcher.row)
         assertEquals(0, c.count("themeRow"))

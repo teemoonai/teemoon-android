@@ -1,5 +1,5 @@
-// ports: private notes{profile.py, lines.py, profile.csv} (iOS on fix/title-blur-system: the system's soft
-//        scroll-edge effect at the top of the chat; the maintainer 2026-12-05 "Good", private notes) — the row profile of the top edge.
+// ports: the planning notes, lines.py, profile.csv} (iOS on fix/title-blur-system: the system's soft
+//        scroll-edge effect at the top of the chat; the maintainer 2026-12-05 "Good", the planning notes line 248) — the row profile of the top edge.
 //
 // iOS measures the screenshot of the real top edge row by row: ink (how much of a sharp line's darkness a row keeps; the wash lowers it) and sharpness
 // (gradient per unit of ink against a sharp line's; the blur lowers it, a wash does not), in pt below the pills' bottom, then the zone means of lines.py:
@@ -186,7 +186,7 @@ class TitleEdgeProfileTest {
      * Coordinator, on the first crops (12-05): "line 1 under the pills reads as a smeared row, exactly what the maintainer rejected on 12-04"; iOS's first line is
      * mostly DIMMED, Android's was blurred at nearly full ink. Held by the measures of profile.py: the first line's mean ink at most 1.15x iOS's (it is
      * dimmed), its sharpness at least [FIRST_LINE_SHARP_FLOOR] (its letters keep their edges: iOS's own 0.34 reads as soft-but-readable there, and as a smear
-     * through Android's blur, so Android holds a higher floor). The maintainer 2026-12-06 (via pm): line 1 only lightly soft, as Claude iOS's, at least 0.44 on the device.
+     * through Android's blur, so Android holds a higher floor). The maintainer 2026-12-06 (via review): line 1 only lightly soft, as Claude iOS's, at least 0.44 on the device.
      */
     @Test fun theFirstLineIsDimmedNotSmeared() {
         val ios = iosFirstLine(); val got = modelFirstLine()
@@ -304,17 +304,17 @@ class TitleEdgeProfileTest {
         assertTrue("the slice is not caught: %.3f".format(worst), worst > SLICE_STEP)
     }
 
-    /** SOLID mode (API 29-30, high-contrast): no blur anywhere, a short ground run-out under the bar instead of a cut. */
+    /** SOLID mode (high-contrast, layoutlib): no blur anywhere, a short ground run-out under the bar instead of a cut. */
     @Test fun theSolidFallbackIsAGroundRunOutWithNoBlur() {
         assertTrue("run-out ${TitleEdgeBands.SOLID_RUN_OUT} dp", TitleEdgeBands.SOLID_RUN_OUT in 4.0..16.0)
-        assertTrue("the blurred bands are BLUR mode's: ${EdgeMode.of(30, false)}", EdgeMode.of(30, false) == EdgeMode.SOLID && EdgeMode.of(36, true) == EdgeMode.SOLID)
+        assertTrue("the blurred bands are BLUR mode's: ${EdgeMode.of(true)}", EdgeMode.of(false) == EdgeMode.BLUR && EdgeMode.of(true) == EdgeMode.SOLID)
     }
 
     private companion object {
         const val INK_TOLERANCE = 0.08
         const val SHARP_TOLERANCE = 0.12
         /**
-         * How much sharper than iOS's 0.34 Android's first line may be. 0.45 since 2026-12-06 (the maintainer via pm: the top reached too far down,
+         * How much sharper than iOS's 0.34 Android's first line may be. 0.45 since 2026-12-06 (the maintainer: the top reached too far down,
          * "like [Claude iOS]'s", line 1 only lightly soft): the model reads 0.55 since fix/120-title-edge-match-ios (hwui's sigma, the 1.6 / 1.2 dp
          * layers); the device's numbers against iOS's are TitleEdgePixelModelTest's, on the Pixel's own text.
          */

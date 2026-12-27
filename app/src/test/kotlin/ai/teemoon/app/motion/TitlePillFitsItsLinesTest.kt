@@ -1,4 +1,4 @@
-// The chat title's pill fits its lines (backlog #61, the maintainer 2026-12-13 on the Pixel, a7b5f04c1: "if you choose a provider that doesnt
+// The chat title's pill fits its lines (the maintainer 2026-12-13 on the Pixel, a7b5f04c1: "if you choose a provider that doesnt
 // show a secondary line in the title bar, then the title capsule is still sized to accomodate two lines. for example, fireworks").
 // A provider that cannot be attested (Fireworks, Kimi K3: TrustChipMode.NONE) has AttestationState.NONE's caption, "" ("no indicator
 // shown"), and ChatScreen hands NavBar `trust.chip.label` as is: a NON-null empty subtitle. NavBar drew it as an empty Text, one

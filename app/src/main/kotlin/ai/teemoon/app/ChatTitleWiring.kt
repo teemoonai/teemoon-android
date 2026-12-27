@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.2.1; titlesTried, completedReplies, titleTurnEnd, requestTitleIfDue's inputs)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; titlesTried, completedReplies, titleTurnEnd, requestTitleIfDue's inputs)
 //
 // The pieces of the generated-title wiring that are plain state, so they are tested without a chat (ChatTitleWiringTest);
 // ChatViewModel.requestTitleIfDue is the one place that reads them.
@@ -9,7 +9,7 @@ import ai.teemoon.chat.ReplyState
 import ai.teemoon.chat.ReplyStatus
 import java.util.concurrent.ConcurrentHashMap
 
-/** Chats a title was asked for since launch: one request each (iOS design notes (not published), chat titles); one lost on the way gets one retry (ChatViewModel.retryDroppedTitle, iOS). iOS: a static Set. */
+/** Chats a title was asked for since launch: one request each (docs/CHAT_TITLES.md); one lost on the way gets one retry (ChatViewModel.retryDroppedTitle, iOS). iOS: a static Set. */
 object ChatTitlesThisLaunch {
     private val tried = ConcurrentHashMap.newKeySet<String>()
     fun contains(threadId: String) = threadId in tried

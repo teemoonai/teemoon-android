@@ -48,9 +48,33 @@ class CleartextGateDeviceTest {
         } finally { server.close() }
     }
 
-    /** Plain http to a public host is refused by the runtime gate before any socket opens. */
+    /**
+     * The app's own client, without the run's network guard: that refuses every public host before the app's check is asked (NetworkGuard).
+     * Only this copy goes without; [TeemoonHttp.hostGuard] stays as the runner set it, for every other client. The copy cannot
+     * reach a host either: it looks no name up, and [asked] notes each one that got that far.
+     */
+    private fun unguarded(asked: MutableList<String>) = TeemoonHttp.client().newBuilder()
+        .apply { interceptors().remove(TeemoonHttp.testHostGuard); networkInterceptors().remove(TeemoonHttp.testHostGuard) }
+        .proxy(java.net.Proxy.NO_PROXY)
+        .dns(object : okhttp3.Dns { override fun lookup(hostname: String): List<InetAddress> { asked += hostname; throw java.net.UnknownHostException("no lookups in this test: $hostname") } })
+        .build()
+
+    /**
+     * protects: teemoon never talks plain http to a public host. The app's gate refuses it before the name is looked up; https to the
+     * same host passes the gate and gets as far as the lookup, which this test ends.
+     */
     @Test fun plainHttpToAPublicHostIsRefusedOnDevice() {
-        val e = runCatching { TeemoonHttp.client().newCall(Request.Builder().url("http://example.com/").build()).execute().close() }.exceptionOrNull()
-        assertTrue("public http went through: $e", e is IOException && e.message!!.contains("CLEARTEXT"))
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val guard = TeemoonHttp.hostGuard
+        val client = unguarded(asked)
+        fun call(url: String) = runCatching { client.newCall(Request.Builder().url(url).build()).execute().close() }.exceptionOrNull()
+        val http = call("http://example.com/")
+        assertTrue("public http was not refused by the app's gate: $http", http is IOException && http.message!!.startsWith("CLEARTEXT communication to example.com not permitted: teemoon"))
+        assertEquals("refused only after its name was looked up", emptyList<String>(), asked.toList())
+        val https = call("https://example.com/")
+        assertTrue("https was refused too: $https", https is java.net.UnknownHostException); assertEquals(listOf("example.com"), asked.toList())
+        // every other client still carries the run's network guard, on the call and on every hop
+        assertTrue(TeemoonHttp.hostGuard === guard)
+        TeemoonHttp.client().let { assertTrue(TeemoonHttp.testHostGuard in it.interceptors && TeemoonHttp.testHostGuard in it.networkInterceptors) }
     }
 }

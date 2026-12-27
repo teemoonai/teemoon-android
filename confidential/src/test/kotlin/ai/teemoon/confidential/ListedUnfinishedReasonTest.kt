@@ -1,15 +1,15 @@
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.1; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.2.1)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.3.0; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.3.0)
 //
-// pm 2026-11-20 (reuses A7 copy): a LISTED enclave's DCAP that Intel couldn't check names the listed enclaves, never the
-// read enclave's "intel's hardware check couldn't be completed (service unreachable).", which keeps its own line.
+// 2026-11-20 (reuses A7 copy): a LISTED enclave's DCAP that Intel couldn't check names the listed enclaves, never the
+// read enclave's "teemoon couldn't reach Intel to check the hardware.", which keeps its own line.
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ListedUnfinishedReasonTest {
-    private val intel = "intel's hardware check couldn't be completed (service unreachable)."
+    private val intel = "teemoon couldn't reach Intel to check the hardware."
     private val unchecked = DcapVerification.Unchecked("collateral: pcs unreachable")
     private val upToDate = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
 
@@ -33,7 +33,7 @@ class ListedUnfinishedReasonTest {
         assertEquals("the read leg is named first", intel, both.e2eeDegradedReason)
     }
 
-    /** iOS (A10 gap, pm 2026-11-20): a listed enclave's NVIDIA leg that couldn't be checked takes the same A7 line, and asks. */
+    /** iOS (A10 gap, 2026-11-20): a listed enclave's NVIDIA leg that couldn't be checked takes the same A7 line, and asks. */
     @Test fun aListedEnclavesUncheckedNvidiaNamesTheListedEnclaves() {
         for (nvidia in listOf("NVIDIA attestation service unreachable", NrasVerification.EVIDENCE_ABSENT, NrasVerification.TEEMOON_FAULT)) {
             val s = session()

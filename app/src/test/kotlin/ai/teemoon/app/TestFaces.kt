@@ -15,7 +15,7 @@ object TestFaces {
      * The dev tree's copy (tools/fonts, which the store screenshots also use; the module's directory is the test's working directory), else the same
      * file from the layoutlib runtime Paparazzi downloads: the public tree does not carry tools/fonts (1.2.0 (3920) re-cut 3, 2026-12-10).
      */
-    private fun robotoFlexFile(): File {
+    fun robotoFlexFile(): File {
         val local = File("../tools/fonts/RobotoFlex-Regular.ttf")
         val home = File(System.getenv("GRADLE_USER_HOME") ?: ((System.getProperty("user.home") ?: "") + "/.gradle"))
         // Gradle's transforms: caches/<gradle version>/transforms/<hash>/transformed/layoutlib-runtime-<version>-<host>/

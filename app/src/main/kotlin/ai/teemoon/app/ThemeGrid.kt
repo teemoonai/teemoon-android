@@ -1,7 +1,7 @@
 // design: Android leads (1.2.0 themes). Settings → appearance opens on the theme grid (the maintainer 2026-12-01, pm: "should theme
 //         be the first thing in the appearance settings panel? is the way we're presenting the themes in the list the best
 //         way to have the user preview and select?"; he picked variant "A", the grid of mini chat screens, over a carousel
-//         and a live page: private notes). Each theme is the real chat screen in that
+//         and a live page: the planning notes). Each theme is the real chat screen in that
 //         theme and the current mode, scaled down; a tap applies it. Replaces the theme cards' pushed page.
 package ai.teemoon.app
 
@@ -71,7 +71,7 @@ import kotlin.math.roundToInt
 /**
  * The grid's measures, and how many columns it takes. A miniature draws the chat at [MINI_W] × [MINI_H] and scales it to
  * its cell; its text stays at font scale 1.0 (it is a picture of the chat), so what decides the columns is how small that
- * picture gets against the reader's font scale. The rule, measured on the variants' stills (private notes
+ * picture gets against the reader's font scale. The rule, measured on the variants' stills (the planning notes
  * appearance-variants): the chat's 17 sp body, scaled, must stay at least [MIN_BODY_SP] × the font scale. At 411 dp two
  * columns give 183.5 dp cells, a 0.51 scale, 8.7 sp: two columns up to font scale 1.44, one at 1.5 and 2.0. On a 360 dp
  * phone (158 dp cells, 0.44) the switch is at 1.24. ThemeGridGeometryTest pins these.

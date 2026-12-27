@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustUi112Views.swift + TrustLadderView.swift (iOS v1.2.1; the view side: the X's place and what a tap does; backlog #60).
+// ports: teemoon/Views/Chat/TrustUi112Views.swift + TrustLadderView.swift (iOS v1.3.0; the view side: the X's place and what a tap does).
 // Robolectric, in the motion package, so it runs in testDebugMotionCheck's JVM, never beside Paparazzi.
 package ai.teemoon.app.motion
 

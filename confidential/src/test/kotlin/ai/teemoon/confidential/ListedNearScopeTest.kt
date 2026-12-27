@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.2.1; 1.1.1 audit A4). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
+// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.3.0; 1.1.1 audit A4). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
 //        scopes are computed from the record and the one DCAP pass (ModelCandidates.trustScopes, ConfidentialSession.listedNearScopes), and
 //        that pass is already what the pending hold waits on, so listedScopesStillRunningHoldTheSend and
 //        adoptingARecordWithAListStartsItsScopes have no Android counterpart as such (adoptingARecordWithAListGivesItsScopes is the twin).
@@ -22,6 +22,9 @@ import org.junit.Test
 import java.util.Collections
 
 class ListedNearScopeTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     companion object {
         val ok = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
 
@@ -55,10 +58,7 @@ class ListedNearScopeTest {
             BOOT_MISMATCH({ it == DeployLogBinding.Bound }, { it == BootLogReplay.Mismatch(BootLogReplay.What.RTMR3) }),
             /** Intel couldn't check the manager quote */
             BINDING_UNCHECKED({ it == DeployLogBinding.Unchecked }, { it == BootLogReplay.Matches }),
-            /**
-             * the boot event log names no compose hash: couldn't check. (Dropping the whole log also drops the key-provider event, and the
-             * list's one-key-service check then reads KEY_PROVIDER_DIFFERS: that is evidence, not this outcome.)
-             */
+            /** no boot event log. (The list's one-key-service check then reads KEY_PROVIDER_DIFFERS too, which is another outcome: the entry's own checks are made on the whole one.) */
             BOOT_ABSENT({ it == DeployLogBinding.Bound }, { it == BootLogReplay.Absent }),
             /** no compose-manager quote */
             NO_MANAGER_QUOTE({ it == DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG) }, { it == BootLogReplay.Matches }),
@@ -81,14 +81,12 @@ class ListedNearScopeTest {
                         val drop = log.indexOfFirst { it.jsonObject["imr"]?.jsonPrimitive?.content == "3" && it.jsonObject["event"]?.jsonPrimitive?.content != "compose-hash" }
                         t["event_log"] = JsonArray(log.filterIndexed { j, _ -> j != drop })
                     }
-                    Entry.BOOT_ABSENT -> LiveCandidates.editTcb(entry) { t ->
-                        t["event_log"] = JsonArray(t.getValue("event_log").jsonArray.filterNot { it.jsonObject["event"]?.jsonPrimitive?.content == "compose-hash" })
-                    }
                     Entry.NO_MANAGER_QUOTE -> editManager(entry) { cm -> JsonObject(cm - "quote") }
-                    Entry.CLEAN, Entry.BINDING_UNCHECKED -> entry
+                    Entry.CLEAN, Entry.BINDING_UNCHECKED, Entry.BOOT_ABSENT -> entry
                 }
             }
-            val l = listed(json, c.nonce, c.key)
+            val l = listed(json, c.nonce, c.key).let { l -> l.copy(enclaves = l.enclaves.mapIndexed { i, e ->
+                if (entries[i] == Entry.BOOT_ABSENT) e.copy(report = LiveCandidates.editTcb(json[i]) { it.remove("event_log") }) else e }) }
             val dcap = baseDcap.copy(listed = entries.map { ok }, listedManagers = entries.map { e ->
                 when (e) { Entry.BINDING_UNCHECKED -> unchecked; Entry.NO_MANAGER_QUOTE -> null; else -> ok } })
             val scopes = ModelCandidates.trustScopes(l, dcap)
@@ -128,8 +126,7 @@ class ListedNearScopeTest {
         val c = LiveCandidates.load()
         val record = AttestationRecord.preview.copy(modelCandidates = listed(c.list, c.nonce, c.key))
         val seen = Collections.synchronizedList(mutableListOf<ByteArray>())
-        val collateral = CollateralProvider { quote -> seen.add(quote); throw java.io.IOException("timed out") }
-        val result = DcapService(collateral, DcapQvlEngine { _, _, _ -> throw AssertionError("no collateral, no engine") }).verify(record)
+        val result = DcapService(intelDown(seen)).verify(record)
         fun hex(q: String) = q.removePrefix("0x").hexToBytes()
         for (entry in c.list) {
             val node = hex(entry.getValue("intel_quote").jsonPrimitive.content)

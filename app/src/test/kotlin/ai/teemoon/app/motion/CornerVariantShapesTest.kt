@@ -1,4 +1,4 @@
-// Backlog #63 (pm 2026-12-13, after the maintainer: "the issue earlier is when we tried to not use the default curve, performance got
+//  (2026-12-13, after the maintainer: "the issue earlier is when we tried to not use the default curve, performance got
 // very slow because it was rerendering it often"): variant C's shape must cost no path work after its first frame at a
 // size. Counted here: one path per distinct size, none for a recomposition, none for a scroll of a list whose rows share
 // the shape and the size. This is the CPU side only. The regression dbf6102 / f554eac reverted was the RenderThread's:

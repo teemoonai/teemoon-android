@@ -1,9 +1,14 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; the pure manifest parsers only: imageRefs,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; the pure manifest parsers only: imageRefs,
 //        tagPinnedImageRefs, fullImageRef, dockerfileBaseImage, hasInEnclaveEngineBuild, githubRepo,
 //        isNearAIImage. The GitHub-attestation fetch, verifyManifests and the caches are NOT here.)
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.2.1; fallbackRepos, githubRepos(forImage:))
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; fallbackRepos, githubRepos(forImage:))
 //        + a5a3f6d3 (1.1.1 audit C5: repoAliases gains compose-manager-otelcol; internal so the alias tests pin it)
 package ai.teemoon.confidential
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The parts of ProvenanceService that read an attested compose manifest
@@ -21,41 +26,61 @@ object ProvenanceParsing {
      * `lmsysorg/sglang`, not the tag — without skipping the tag the `:` (absent
      * from the image class) would truncate the capture to just `v0.5.12-cu129`,
      * mislabeling the image (Qwen 3.6's tagged sglang did exactly this).
+     *
+     * Read from each `@sha256:` backwards, in one pass. It was the regex
+     * `([A-Za-z0-9._/\-]+)(?::[A-Za-z0-9._\-]+)?@sha256:([0-9a-f]{64})`, which tries every start in a long run of name characters:
+     * one 300 KB line with no digest in it kept the check, and whoever waited on this memo, busy for over ten minutes (the security
+     * review of 2026-12-23; a compose file may be 512 KB). iOS port pending (1.2.2).
      */
-    private val imageRefRegex = Regex("([A-Za-z0-9._/\\-]+)(?::[A-Za-z0-9._\\-]+)?@sha256:([0-9a-f]{64})")
+    private const val DIGEST_MARK = "@sha256:"
+    private fun isTagChar(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '.' || c == '_' || c == '-'
+    private fun isNameChar(c: Char) = isTagChar(c) || c == '/'
 
-    /** Extracts `@sha256:<digest>` image references from a compose manifest, deduplicated by digest. */
-    /**
-     * The last few manifests' parses, by text. The trust ladder classifies every image row against the same compose
-     * YAML on each recomposition, and re-running the regex per row cost 7.7 s of main-thread time across one chat open,
-     * verification and a send (the Pixel 10 Pro profile, 2026-11-07). The parses are pure, so a manifest's answer is
-     * the same list every time; a session holds only a handful of manifests.
-     */
-    private class Memo<T>(private val size: Int = 8) {
-        private val entries = LinkedHashMap<String, T>(16, 0.75f, true)
-        @Synchronized fun get(key: String, compute: () -> T): T = entries[key] ?: compute().also {
-            entries[key] = it
-            if (entries.size > size) entries.remove(entries.keys.first())
+    /** (image, digest) for every `<image>[:<tag>]@sha256:<64 hex>` in [text], in order. */
+    private fun digestRefs(text: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        var at = text.indexOf(DIGEST_MARK)
+        while (at >= 0) {
+            val hex = at + DIGEST_MARK.length
+            if (hex + 64 <= text.length && (hex until hex + 64).all { text[it] in '0'..'9' || text[it] in 'a'..'f' }) {
+                val digest = text.substring(hex, hex + 64)
+                var tag = at
+                while (tag > 0 && isTagChar(text[tag - 1])) tag--
+                // "<name>:<tag>@": the name is the run before the colon
+                var end = if (tag in 1 until at && text[tag - 1] == ':') tag - 1 else at
+                var name = end
+                while (name > 0 && isNameChar(text[name - 1])) name--
+                // nothing before the colon, or no colon: the run before '@' is the name
+                if (name == end) { end = at; name = at; while (name > 0 && isNameChar(text[name - 1])) name-- }
+                if (name < end) out.add(text.substring(name, end) to digest)
+            }
+            at = text.indexOf(DIGEST_MARK, at + 1)
         }
+        return out
     }
-    private val imageRefsMemo = Memo<List<ImageRef>>()
-    private val tagPinnedMemo = Memo<List<String>>()
 
+    /** By manifest ([TextMemo]): the trust ladder classifies every image row against the same file on each recomposition. */
+    private val imageRefsMemo = TextMemo<String, List<ImageRef>>()
+
+    /** Every image with a digest that [manifest]'s services name, by digest: what they run, what they are built from, and what a command, a variable or a config of theirs says. */
     fun imageRefs(manifest: String): List<ImageRef> = imageRefsMemo.get(manifest) { parseImageRefs(manifest) }
 
     private fun parseImageRefs(manifest: String): List<ImageRef> {
-        val seen = HashSet<String>()
-        val refs = ArrayList<ImageRef>()
-        for (m in imageRefRegex.findAll(manifest)) {
-            // Strip the "-" that compose shell-default syntax leaks into the match:
-            // `${VAR:-nearaidev/img@sha256:…}` — image names can't legitimately start
-            // with a dash. Without this, near.ai images behind a default would be
-            // misclassified as third-party.
-            val image = m.groupValues[1].trimStart('-')
-            val digest = m.groupValues[2]
-            if (seen.add(digest)) refs.add(ImageRef(image, digest))
-        }
-        return refs
+        val file = ComposeFile.of(manifest)
+        // a file that isn't read verifies nothing; what its text names is listed all the same
+        val texts = file?.texts ?: listOf(manifest)
+        // Beside the Compose text, a manifest's other fields: its start script can name an image too. As JSON reads them: an "@" may be written as an escape.
+        val carrier = ComposeFile.carrier(manifest)
+        val beside = carrier?.filterKeys { file == null || it != "docker_compose_file" }?.toSortedMap()?.values.orEmpty().flatMap(::strings)
+        // compose's shell-default syntax leaks a "-" into the name, `${VAR:-nearaidev/img@sha256:…}`: an image's name can't start with one
+        fun refs(texts: List<String>, scriptOnly: Set<String>) = texts.flatMap(::digestRefs).map { (name, digest) -> ImageRef(name.trimStart('-'), digest, scriptOnly = scriptOnly) }
+        return (refs(texts, emptySet()) + refs(beside, if (file == null) emptySet() else setOf(""))).distinctBy { it.digest }
+    }
+
+    private fun strings(value: JsonElement): List<String> = when (value) {
+        is JsonPrimitive -> listOf(value.content)
+        is JsonArray -> value.flatMap(::strings)
+        is JsonObject -> value.toSortedMap().values.flatMap(::strings)
     }
 
     /**
@@ -70,9 +95,16 @@ object ProvenanceParsing {
             for (ref in imageRefs(manifest)) {
                 val existing = byDigest[ref.digest]
                 if (existing != null) {
-                    if (host.isNotEmpty() && host !in existing.hosts) byDigest[ref.digest] = existing.copy(hosts = existing.hosts + host)
+                    val isNew = host.isNotEmpty() && host !in existing.hosts
+                    val hosts = if (isNew) existing.hosts + host else existing.hosts
+                    byDigest[ref.digest] = when {
+                        // a Compose file's name for it goes before a script's
+                        ref.scriptOnly.isEmpty() -> existing.copy(image = if (existing.isScriptOnly) ref.image else existing.image, hosts = hosts, scriptOnly = existing.scriptOnly - host)
+                        isNew -> existing.copy(hosts = hosts, scriptOnly = existing.scriptOnly + host)
+                        else -> existing
+                    }
                 } else {
-                    byDigest[ref.digest] = if (host.isNotEmpty()) ref.copy(hosts = listOf(host)) else ref
+                    byDigest[ref.digest] = if (host.isNotEmpty()) ref.copy(hosts = listOf(host), scriptOnly = if (ref.scriptOnly.isEmpty()) emptySet() else setOf(host)) else ref
                     order.add(ref.digest)
                 }
             }
@@ -95,73 +127,68 @@ object ProvenanceParsing {
      * compose — a tag-pinned row's facts must come from the document the action
      * log actually pinned.
      */
-    fun tagPinnedImageRefs(manifest: String): List<String> = tagPinnedMemo.get(manifest) { parseTagPinnedImageRefs(manifest) }
-
-    private fun parseTagPinnedImageRefs(manifest: String): List<String> {
-        val yaml = PlaintextExposure.dockerComposeYaml(manifest)
-        val anchors = PlaintextExposure.anchorBlocks(yaml)
-        val refs = ArrayList<String>()
-        val seen = HashSet<String>()
-        for (rawBlock in PlaintextExposure.serviceBlocks(yaml)) {
-            val ref = fullImageRef(PlaintextExposure.expand(rawBlock, anchors)) ?: continue
-            if (ref.contains("@sha256:")) continue   // digest-pinned → imageRefs
-            if (ref.endsWith(":local")) continue      // in-enclave build → local-engine row
-            if (seen.add(ref)) refs.add(ref)
-        }
-        return refs
+    fun tagPinnedImageRefs(manifest: String): List<String> {
+        // in-enclave build → local-engine row: the model servers this file builds, by the name each gives its build
+        val builtHere = enginesBuiltHere(manifest).mapNotNull { it.image?.text }.toSet()
+        val services = ComposeFile.of(manifest)?.services.orEmpty()
+        val built = services.filter { it.isBuilt }.mapNotNull { it.image?.text }.toSet()
+        return services.mapNotNull { it.image?.text }
+            // digest-pinned → imageRefs. Only a digest that reader takes: `@sha256:` with anything else behind it was in neither list.
+            // A digest beside a `build:` is of nothing that runs.
+            // A service that runs the engine's build is under its row; any other image tagged `local` is a row like the rest.
+            .filter { (imageRef(it) == null || it in built) && !(it.endsWith(":local") && it in builtHere) }.distinct()
     }
-
-    /** The full `image:` value of a service block — registry host, path, and tag intact. `${VAR:-default}` unwraps to the default. */
-    fun fullImageRef(block: String): String? {
-        for (rawLine in block.split("\n")) {
-            val line = rawLine.trim { it == ' ' || it == '\t' }
-            if (!line.startsWith("image:")) continue
-            var v = line.removePrefix("image:").trim { it == ' ' || it == '"' || it == '\'' }
-            if (v.startsWith("\${")) {
-                val dash = v.indexOf(":-"); val end = v.lastIndexOf('}')
-                if (dash >= 0 && end > dash) v = v.substring(dash + 2, end)
-            }
-            return v.ifEmpty { null }
-        }
-        return null
-    }
-
-    private val buildKey = Regex("(?m)^\\s*build:")
-
     /**
-     * The base image of an in-enclave build: the `FROM <ref>[:tag]@sha256:…` of
+     * The base image of an in-enclave build: the last `FROM <ref>[:tag]@sha256:…` of
      * a compose `dockerfile_inline`. The engine that runs is `<name>:local` (no
      * registry digest), so its provenance and its audit live on this base.
      *
-     * SCOPED TO THE SERVICE BLOCK, and fail-closed on ambiguity. A flat scan of
-     * the whole document returns whichever `FROM` happens to come last, which on
-     * a multi-build compose is another model's base entirely (production
-     * `small-models.yaml` carries three in-enclave builds, so the flat scan
-     * handed the whisper base to every model on that node). Now: consider only
-     * service blocks that are BOTH an in-enclave `build:` AND a model server,
-     * take that block's own last FROM, and return a base only when exactly one
-     * such service exists. Several → null; the caller shows no base rather
-     * than confidently the wrong one.
+     * Fail-closed on ambiguity: only services that are BOTH an in-enclave
+     * `build:` AND a model server count (production `small-models.yaml` carries
+     * three in-enclave builds), and with several of them the answer is null; the
+     * caller shows no base rather than confidently the wrong one.
      */
-    fun dockerfileBaseImage(manifest: String): ImageRef? = baseImageMemo.get(manifest) { parseDockerfileBaseImage(manifest) }
-    private val baseImageMemo = TextMemo<String, ImageRef?>()
+    fun dockerfileBaseImage(manifest: String): ImageRef? = enginesBuiltHere(manifest).mapNotNull(::baseImage).singleOrNull()
 
-    private fun parseDockerfileBaseImage(manifest: String): ImageRef? {
-        val yaml = PlaintextExposure.dockerComposeYaml(manifest)
-        val anchors = PlaintextExposure.anchorBlocks(yaml)
-        val candidates = ArrayList<ImageRef>()
-        for (rawBlock in PlaintextExposure.serviceBlocks(yaml)) {
-            val block = PlaintextExposure.expand(rawBlock, anchors)
-            if (!buildKey.containsMatchIn(block) || !PlaintextExposure.hasModelServerSignal(block)) continue
-            var base: ImageRef? = null
-            for (rawLine in block.lines()) {
-                val line = rawLine.trim { it == ' ' || it == '\t' }
-                if (!line.uppercase().startsWith("FROM ")) continue
-                imageRefs(line).firstOrNull()?.let { base = it }
+    /**
+     * What a build that is written in the file ends on: its last FROM, when that has a digest. Nothing when the lines may be others to Docker: a
+     * directive above them, an empty line in a continued one, or a text a RUN or a COPY is given (`<<'PY'`, where python's `from … import`
+     * stands) that is begun in another way or never ends.
+     */
+    internal fun baseImage(service: ComposeFile.Service): ImageRef? {
+        var last: String? = null
+        var instruction: String? = null
+        var goesOn = false
+        val ends = ArrayDeque<String>()
+        for (line in service.dockerfile?.text.orEmpty().split('\n')) {
+            if (ends.isNotEmpty()) { if (line == ends.first()) ends.removeFirst(); continue }
+            val text = line.trim(' ', '\t')
+            if (text.startsWith("#")) { if (instruction == null && directive.containsMatchIn(text)) return null; continue }
+            if (text.isEmpty()) { if (goesOn) return null; continue }
+            val words = text.split(' ').filter { it.isNotEmpty() }
+            if (!goesOn) {
+                instruction = words[0].uppercase()
+                if (instruction == "FROM") last = words.drop(1).firstOrNull { !it.startsWith("--") }
             }
-            base?.let { candidates.add(it) }
+            goesOn = text.endsWith("\\")
+            for (word in words) if ("<<" in word) {
+                val end = hereText.matchEntire(word)?.takeIf { !goesOn && instruction in setOf("RUN", "COPY", "ADD") } ?: return null
+                ends += end.groupValues[2]
+            }
         }
-        return if (candidates.size == 1) candidates[0] else null
+        return if (ends.isEmpty()) last?.let(::imageRef) else null
+    }
+    private val directive = Regex("^# *[A-Za-z][A-Za-z0-9-]* *=")
+    private val hereText = Regex("<<([\"']?)([A-Za-z0-9_]+)\\1")
+
+    /** `<name>[:<tag>]@sha256:<digest>`, the whole of [text]; null for any other. */
+    internal fun imageRef(text: String): ImageRef? {
+        val name = text.substringBefore('@')
+        val digest = text.removePrefix(name)
+        if (!digest.startsWith(DIGEST_MARK) || digest.length != DIGEST_MARK.length + 64 || !digest.drop(DIGEST_MARK.length).all { it in '0'..'9' || it in 'a'..'f' }) return null
+        // a colon before a slash is a registry's port
+        val last = name.substringAfterLast('/').substringBefore(':').ifEmpty { return null }
+        return ImageRef(name.substringBeforeLast('/', "").let { if ('/' in name) "$it/" else it } + last, digest.drop(DIGEST_MARK.length))
     }
 
     /**
@@ -171,17 +198,10 @@ object ProvenanceParsing {
      * registry image (most of the fleet) must not get a row claiming something
      * was "built in-enclave".
      */
-    fun hasInEnclaveEngineBuild(manifest: String): Boolean = engineBuildMemo.get(manifest) { parseHasInEnclaveEngineBuild(manifest) }
-    private val engineBuildMemo = TextMemo<String, Boolean>()
+    fun hasInEnclaveEngineBuild(manifest: String): Boolean = enginesBuiltHere(manifest).isNotEmpty()
 
-    private fun parseHasInEnclaveEngineBuild(manifest: String): Boolean {
-        val yaml = PlaintextExposure.dockerComposeYaml(manifest)
-        val anchors = PlaintextExposure.anchorBlocks(yaml)
-        return PlaintextExposure.serviceBlocks(yaml).any { raw ->
-            val block = PlaintextExposure.expand(raw, anchors)
-            buildKey.containsMatchIn(block) && PlaintextExposure.hasModelServerSignal(block)
-        }
-    }
+    private fun enginesBuiltHere(manifest: String): List<ComposeFile.Service> =
+        ComposeFile.of(manifest)?.services.orEmpty().filter { it.isBuilt && it.isModelServer }
 
     /**
      * Images whose attestations are published by a different repo than the image

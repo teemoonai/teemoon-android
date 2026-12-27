@@ -1,4 +1,4 @@
-// The peekers' depth (the maintainer 2026-12-03 via pm: "i think it looks better without paws but still behind composer"; pm's
+// The peekers' depth (the maintainer 2026-12-03 via review: "i think it looks better without paws but still behind composer"; the review's
 // DECISION: the first mochi's depth, 78% showing / 22% hidden below the composer's top edge, no paws). The box's share
 // (MascotPlacement.PEEK) is not the whole answer: a drawing with a transparent margin in its box hides a different share
 // of the ART. Here the share is the drawn art's: its opaque bounds (alpha ≥ 0.5, so the sticker's 0.16 drop shadow and
@@ -121,11 +121,11 @@ class PeekDepthTest {
     }
 
     /**
-     * teemoon's full moon (B3, the maintainer 2026-12-03 via pm: "ok lets do b3") rises behind the composer like a moonrise, about 45%
+     * teemoon's full moon (B3, the maintainer 2026-12-03 via review: "ok lets do b3") rises behind the composer like a moonrise, about 45%
      * of its disc hidden below the edge, keyboard down and up; beneath the composer like the animals.
      */
-    // at the mock's size (pm 2026-12-03, "B3 means the mock's size"): 76dp, in a chat and on the empty chat alike (one size
-    // everywhere, pm 2026-12-05), keyboard down and up
+    // at the mock's size (2026-12-03, "B3 means the mock's size"): 76dp, in a chat and on the empty chat alike (one size
+    // everywhere, 2026-12-05), keyboard down and up
     @Test fun theMoonRisesHalfHidden() = depths("theMoonRisesHalfHidden", listOf(Themes.TEEMOON), want = 0.45f, tolerance = 0.03f,
         chats = listOf(false, true), sizes = mapOf(false to 76f, true to 76f))
 
@@ -144,7 +144,7 @@ class PeekDepthTest {
                 val artTop = box.top + t * box.height; val artBottom = box.top + b * box.height
                 val hidden = ((artBottom - edge) / (artBottom - artTop)).coerceAtLeast(0f)
                 val where = "${theme.name}${if (empty) " empty chat" else ""} ${if (ime) "keyboard up" else "keyboard down"}"
-                // the box at its size, keyboard down and up alike (pm 2026-12-03: the keyboard never changes it; pm 2026-12-05: one size, the empty chat's too)
+                // the box at its size, keyboard down and up alike (2026-12-03: the keyboard never changes it; 2026-12-05: one size, the empty chat's too)
                 sizes[empty]?.let { want -> if (kotlin.math.abs(box.height / d - want) > 0.5f) failures += "$where: the box is ${"%.1f".format(box.height / d)} dp, wants $want" }
                 table += "$where: box ${"%.1f".format(box.height / d)} dp, art ${"%.3f".format(t)}..${"%.3f".format(b)} of the box, box hidden ${"%.3f".format((box.bottom - edge) / box.height)}, art hidden ${"%.3f".format(hidden)}"
                 if (kotlin.math.abs(hidden - want) > tolerance) failures += "$where: ${"%.3f".format(hidden)} of the art is below the edge, wants $want ± $tolerance"

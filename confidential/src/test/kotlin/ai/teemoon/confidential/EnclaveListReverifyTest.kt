@@ -1,6 +1,6 @@
-// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.2.1; reverifyAsksNearAIForTheListAgain)
+// ports: teemoonTests/EnclaveListAskTests.swift (iOS v1.3.0; reverifyAsksNearAIForTheListAgain)
 //
-// Audit 1.1.1 A8: re-verify (AppState.reverify = refreshAttestation(keepExisting = true), what "retry verification" runs)
+// Audit 1.1.1 A8: re-verify (AppState.reverify = refreshAttestation(keepExisting = true), what "retry check" runs)
 // fetches the record again, and the record fetch asks near.ai for the list again: counted on the wire.
 package ai.teemoon.confidential
 
@@ -34,7 +34,8 @@ class EnclaveListReverifyTest {
             fetchRecord = { b, key, model, _, _ ->
                 var record = record0
                 val sealed = record.modelEd25519PubKey ?: ByteArray(32)
-                val adopted = AttestationService.fetchCandidateList(b, model, key, http)?.let { (body, nonce) -> AttestationService.adoptCandidates(body, nonce, sealed) }
+                val adopted = (NearKit.reports().list(b, NearKit.MODEL, key, SeamTransport { u, h -> http(u, h).let { Triple(it.first, it.second, null) } }) { null } as? NearReports.Listed.Given)
+                    ?.let { ModelCandidates.enclaves(it.entries, it.nonce, sealed, null, null) }
                 record = record.copy(modelCandidates = adopted, modelCandidatesListFailed = adopted == null)
                 record
             }), sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()))

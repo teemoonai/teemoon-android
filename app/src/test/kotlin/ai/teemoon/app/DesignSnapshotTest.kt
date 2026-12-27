@@ -69,7 +69,7 @@ abstract class DesignLooks(private val light: Boolean, private val lightScale: F
     @Test fun chat_transcript_dark() {
         paparazzi.snapshot { TeemoonTheme(dark = !light) { androidx.compose.runtime.CompositionLocalProvider(LocalTranscriptChrome provides (if (lightScale == null) TranscriptChromePx(title = 44, inset = 108 + JUMP_STRIP_MDPI) else TranscriptChromePx(title = 44, inset = 122 + JUMP_STRIP_MDPI))) {
             ChatScreen(focusOnEmpty = false, vm = chatVm(), title = "glm-5.2 · near.ai", hasProvider = true, onOpenSettings = {}, webSearchState = WebSearchChipState.OFF,
-            // the chip as the app sets it for that place (pm on the card: "choose where" under a glm-5.2 header was the
+            // the chip as the app sets it for that place (review on the card: "choose where" under a glm-5.2 header was the
             // fixture's), and the "+" as the app always has it
             whereModel = "glm-5.2", wherePlace = "near.ai", whereLocality = ai.teemoon.providers.WhereLocality.CLOUD, onOpenWhere = {}, pickImages = { _, _ -> emptyList() }) } } }
     }

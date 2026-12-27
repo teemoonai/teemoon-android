@@ -39,6 +39,17 @@ class ReasoningUiTest {
         assertEquals("off", ui(fireworks, ReasoningControl.ThinkingSwitch, developerMode = true).chipLevel)
     }
 
+    /**
+     * near.ai's DeepSeek is sent "none", so in developer mode the chip says it, as iOS's does (ReasoningLevel.Row.value; docs/REASONING_LEVEL.md:
+     * "none first where it is the default"); with developer mode off no model shows a level.
+     */
+    @Test fun nearAisDeepSeekReadsNoneInDeveloperModeOnly() {
+        val near = Provider(id = "n", name = "near.ai", endpoint = "https://cloud-api.near.ai/v1/chat/completions", model = "deepseek-ai/DeepSeek-V4.1-Flash")
+        val control = ReasoningControl.resolve(near, null, null)
+        assertEquals("none", ui(near, control, developerMode = true).chipLevel)
+        assertNull(ui(near, control, developerMode = false).chipLevel)
+    }
+
     @Test fun onTheBarNamesTheModelAndTheLevel() {
         val bar = ui(fireworks, ReasoningControl.Effort(null), developerMode = true, stored = "medium").bar!!
         assertEquals("reasoning", bar.title)
@@ -64,7 +75,7 @@ class ReasoningUiTest {
         val r = ui(fireworks, ReasoningControl.Effort(null), developerMode = true, stored = "medium")
         assertNull(r.chipLevel)
         assertEquals("model's default", r.bar!!.value)
-        // iOS parity (pm 2026-11-13): nothing is sent, so no level reads as picked and none can be; the refusal leads
+        // iOS parity (2026-11-13): nothing is sent, so no level reads as picked and none can be; the refusal leads
         assertEquals(listOf(ReasoningLevel.refusedFooter("medium"), ReasoningLevel.LEVELS_FOOTER), r.levelsFooter)
         assertTrue("every level greyed", r.levels.none { it.enabled })
         assertTrue("no checkmark", r.levels.none { it.picked })

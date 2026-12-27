@@ -1,4 +1,5 @@
-// ports: teemoon/Providers/EndpointDirectory.swift (iOS v1.2.1)
+// ports: teemoon/Providers/EndpointDirectory.swift (iOS v1.3.0)
+//        teemoon/Providers/EndpointDirectory.swift (iOS port pending (1.2.2); backlog #78 cause 2: reload)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,10 @@ class EndpointDirectory(
     /** model id (lowercased) → "https://<domain>/v1" */
     private var cache: Map<String, String> = emptyMap()
     private var lastLoadMs: Long? = null
-    private var lastFailureMs: Long? = null
+    @Volatile private var lastFailureMs: Long? = null
+
+    /** The last ask got no directory: null from [directBase] says nothing of the model then. */
+    val unreached: Boolean get() = lastFailureMs != null
 
     /**
      * The direct-completions base URL (`https://<domain>/v1`) for [model],
@@ -62,6 +66,23 @@ class EndpointDirectory(
         return persistedBase(forModel)
     }
 
+    /**
+     * Asks near.ai for the directory now, inside the hour's cache (backlog #78, EndpointDirectory.reload; iOS port pending (1.2.2)).
+     * A user re-verify, and a refetch replacing a record whose GPU-node leg gave no report, call it before they resolve the host:
+     * near.ai moves a model between direct hosts, and the hour-old map kept the GPU leg asking a host that no longer served it, so
+     * "couldn't reach the attestation server" outlived every re-verify until a relaunch emptied the cache.
+     *
+     * The minute's floor after a failed fetch ([failureTtlMs]) still holds: a re-verify on a dead network costs one request a minute,
+     * not one per tap. A failed reload keeps the last good map, as every failed load does.
+     *
+     * [now] passes the floor (2026-12-24): with no copy at all nothing can be sent, so a tap on send and a return to the app ask at once.
+     */
+    suspend fun reload(now: Boolean = false) = lock.withLock {
+        lastLoadMs = null
+        if (now) lastFailureMs = null
+        loadIfNeeded()
+    }
+
     private suspend fun loadIfNeeded() {
         val now = clockMs()
         val last = lastLoadMs
@@ -71,7 +92,8 @@ class EndpointDirectory(
         // Seed from the persisted snapshot first so an offline / slow launch
         // still resolves recently-seen models.
         if (cache.isEmpty()) {
-            val saved = store?.load()
+            // off the caller's thread (#148 round 2): a fresh start asks from the main thread, and the read is the file, or a wait for it
+            val saved = store?.let { st -> withContext(Dispatchers.IO) { st.load() } }
             if (saved != null) {
                 val parsed = parseDirectory(saved)
                 if (!parsed.isNullOrEmpty()) cache = parsed
@@ -101,10 +123,26 @@ class EndpointDirectory(
         fun save(data: ByteArray)
     }
 
-    class FileStore(private val file: File) : BytesStore {
-        override fun load(): ByteArray? = if (file.exists()) file.readBytes() else null
-        /** Atomic: a torn directory file would read as no hosts at all. */
+    /**
+     * [disk] (1.2.2, DiskLane): on the app's lane the saved directory is read once, starting at construction, and a caller
+     * that asks first waits for that read: the send path's synchronous ask ([persistedBase]) came from the main thread and
+     * read this file there. A save replaces what [load] answers as it writes. The default reads the file at every ask, as before.
+     */
+    class FileStore(private val file: File, private val disk: DiskLane = DiskLane.Inline) : BytesStore {
+        private class Held(val bytes: ByteArray?) : DiskLane.Loaded<ByteArray?> { override fun get() = bytes }
+        @Volatile private var held: DiskLane.Loaded<ByteArray?>? = if (disk.background) disk.start(::read) else null
+        private fun read(): ByteArray? = if (file.exists()) file.readBytes() else null
+        override fun load(): ByteArray? = held?.get() ?: if (held != null) null else read()
+        /**
+         * Atomic: a torn directory file would read as no hosts at all. On the app's lane the write is queued behind the
+         * launch's read (the fetch that calls this resumes on the main thread), and [load] answers the new bytes at once.
+         */
         override fun save(data: ByteArray) {
+            if (held != null) held = Held(data)
+            disk.run { write(data) }
+        }
+
+        private fun write(data: ByteArray) {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeBytes(data)
@@ -204,9 +242,10 @@ class EndpointDirectory(
         private var persisted: Map<String, String>? = null
         private var persistedStore: BytesStore? = null
 
+        /** Eight seconds of silence is an answer: a tap on send waits ten for the check before it says why (ConfidentialSession.refetchFailedBeforeAsk). */
         private suspend fun liveFetch(): Pair<Int, ByteArray>? = withContext(Dispatchers.IO) {
             val req = Request.Builder().url(DIRECTORY_URL).get().build()
-            val client = liveClient.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+            val client = liveClient.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
             runCatching {
                 client.newCall(req).execute().use { resp ->
                     resp.code to resp.body.bytes()

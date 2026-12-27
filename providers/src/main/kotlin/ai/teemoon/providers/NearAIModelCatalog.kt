@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.2.1; + tierListSeen (iOS v1.2.1))
+// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.3.0; + tierListSeen (iOS v1.3.0))
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName
@@ -350,7 +350,8 @@ object NearAIModelCatalog {
     /**
      * Fetches `/v1/models` and builds the browser list from LIVE metadata (price,
      * context, capabilities, tier), or null if unavailable (caller falls back to the
-     * curated list). No key required — sends one only if the caller has it.
+     * curated list). No key is sent: the list is public, and nothing has verified who
+     * answers (the maintainer's rule, 2026-12-22; iOS port pending (1.2.2)).
      *
      * The HTTP call is INJECTED: this module's catalogues take their transport
      * from the caller (EndpointProbe injects its adapters the same way). iOS
@@ -358,12 +359,11 @@ object NearAIModelCatalog {
      * [directBase] is the endpoints-directory lookup, see [buildModels].
      */
     suspend fun fetchLive(
-        apiKey: String = "",
-        fetch: suspend (url: String, bearer: String?) -> HttpReply?,
+        fetch: suspend (url: String) -> HttpReply?,
         directBase: suspend (String) -> String? = { endpointDirectory.directBase(it) },
         warn: (String) -> Unit = {},
     ): List<KnownModel>? {
-        val reply = fetch(ProviderKeyValidator.NEAR_AI_MODELS_URL, apiKey.takeIf { it.isNotEmpty() })
+        val reply = fetch(ProviderKeyValidator.NEAR_AI_MODELS_URL)
         if (reply == null || reply.status != 200) {
             warn("[catalog] /v1/models unavailable — no live list this refresh")
             return null

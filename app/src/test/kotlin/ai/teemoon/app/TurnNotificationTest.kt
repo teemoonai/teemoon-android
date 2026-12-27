@@ -96,7 +96,7 @@ class TurnNotificationTest {
     }
 
     /**
-     * A1 (pm sweep 2026-11-06): view models are per chat, so two chats can answer at once. The first to end stopped the
+     * A1 (review sweep 2026-11-06): view models are per chat, so two chats can answer at once. The first to end stopped the
      * service and dropped the ongoing notification while the other was still streaming. Only the last one does.
      */
     @Test fun onlyTheLastTurnInFlightEndsTheService() {

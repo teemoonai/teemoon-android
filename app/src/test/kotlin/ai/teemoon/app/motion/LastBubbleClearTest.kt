@@ -1,4 +1,4 @@
-// The maintainer 2026-12-03 (Pixel smoke tour), pm's call: the character keeps its size; what is wrong is the transcript's last bubble
+// The maintainer 2026-12-03 (Pixel smoke tour), the review's call: the character keeps its size; what is wrong is the transcript's last bubble
 // under it. The composer block reserves the character's visible height and the list keeps LIST_GAP (8dp) over it, so at the
 // end of a chat the last reply rests clear of the character. Every shown character, font 1.0 and 2.0, keyboard down and up, an
 // empty and a long chat: the last reply (a long chat) or the empty chat's moon is never under the character's drawn part

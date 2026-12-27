@@ -1,4 +1,4 @@
-// spec: iOS design notes (not published), share-in (the maintainer 2026-11-12, "I want in 1.1.0")
+// spec: teemoon-ios docs/SHARE_IN.md (iOS, not in its public tree; the maintainer 2026-11-12, "I want in 1.1.0")
 package ai.teemoon.app.imaging
 
 /**

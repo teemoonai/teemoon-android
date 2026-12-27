@@ -1,4 +1,4 @@
-// spec: iOS design notes (not published), share-in — the new chat a share opens, for the review card share-to-teemoon
+// spec: teemoon-ios docs/SHARE_IN.md (iOS, not in its public tree) — the new chat a share opens, for the review card share-to-teemoon
 // (the maintainer 2026-11-12, "I want in 1.1.0"): photos and a link, text alone, over a cap, one photo unreadable.
 package ai.teemoon.app
 
@@ -44,7 +44,7 @@ abstract class ShareInLooks(private val light: Boolean, private val lightScale: 
     /** The chat a share opens while its two photos are still being read: a tile each, the link in the field, send dimmed. */
     @Test fun share_pending() = newChat { ShareIn.Draft("https://www.tiktok.com/@someone/photo/7311", emptyList(), null, pending = 2, later = kotlinx.coroutines.CompletableDeferred()) }
 
-    /** Over the text cap alone: the note names the text cap (pm 2026-11-14, DRAFT). */
+    /** Over the text cap alone: the note names the text cap (2026-11-14, DRAFT). */
     @Test fun share_textOverCap() = newChat { ShareIn.overCapDraft(ShareIn.TEXT_OVER_CAP) }
 
     /** One of two photos couldn't be read: the other lands, and the note says so. */

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.2.1; KnownModel.fireworksPrices; rune dropped after d78ce9d0, re-read against
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; KnownModel.fireworksPrices; rune dropped after d78ce9d0, re-read against
 //        docs.fireworks.ai/serverless/pricing on 2026-12-16)
 package ai.teemoon.providers
 
@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Both apps quote identical Fireworks prices (the maintainer 2026-12-09 via pm: "Fireworks pricing is old"). This is iOS's table at
+ * Both apps quote identical Fireworks prices (the maintainer 2026-12-09 via review: "Fireworks pricing is old"). This is iOS's table at
  * 28bddc17, row for row: a price change lands on iOS first and is copied here with its sha, and this test fails until the
  * Android table matches. tools/fireworks_price_parity.py checks the same against a local teemoon-ios checkout.
  */

@@ -1,4 +1,4 @@
-// ports: teemoonTests/SelfVerifyScriptTests.swift (iOS v1.2.1; + the FALLBACK_REPOS pin)
+// ports: teemoonTests/SelfVerifyScriptTests.swift (iOS v1.3.0; + the FALLBACK_REPOS pin)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -30,6 +30,15 @@ class SelfVerifyScriptTest {
         assertEquals("a key is repeated in REPO_ALIASES", ProvenanceParsing.repoAliases.size, pairs.size)
     }
 
+    /** The launcher's lookup restates the app's: the repository, the first tags, the ceiling, the media type and the one signer. */
+    @Test fun theLauncherLookupRestatesTheApp() {
+        val s = script(); val name = ProvenanceService.INDEX_REPOS.single()
+        for (line in listOf("LAUNCHER = \"$name\"", "LAUNCHER_FIRST_TAGS = [${ProvenanceService.FIRST_TAGS.joinToString { "\"$it\"" }}]", "LAUNCHER_MAX_TAGS = ${ProvenanceService.MAX_TAGS}",
+            "LAUNCHER_REF = \"${ProvenanceService.BUILDER_REF}\"", "INDEX_TYPE = \"${ImageIndexResolution.INDEX_MEDIA_TYPE}\"")) assertTrue(line, s.contains("\n$line\n"))
+        val (address, file) = Regex("LAUNCHER_BUILDER = \\(\"([^\"]+)\"\\s+f\"([^\"{]+)\\{LAUNCHER_REF\\}\"\\)").find(s)!!.destructured
+        assertEquals(ProvenanceService.BUILDER, address + file + ProvenanceService.BUILDER_REF)
+    }
+
     @Test fun nilWithoutAttestation() { assertNull(summary(attestation = null).selfVerifyScript) }
 
     @Test fun embedsSessionValues() {
@@ -50,9 +59,9 @@ class SelfVerifyScriptTest {
     /** Regression: a trust artifact that SHOWS a measurement it does not check claims more than it does. */
     @Test fun checksTheMeasurementsItEmbeds() {
         val s = script()
-        for (field in listOf("mrtd", "os_image_hash")) {
+        for ((field, what) in listOf("mrtd" to "gateway TDX measurement", "os_image_hash" to "guest OS image the gateway reports")) {
             assertTrue("$field is no longer embedded — update this test", s.contains("\"$field\":"))
-            assertTrue("$field is embedded under SESSION but never compared", s.contains("(\"$field\", \"gateway"))
+            assertTrue("$field is embedded under SESSION but never compared", s.contains("(\"$field\", \"$what"))
         }
         // Against the GATEWAY's own report, never the merged set.
         assertTrue(s.contains("gateway_report = next((r for label, r, _ in reports if label == \"gateway\"), None)"))
@@ -67,26 +76,30 @@ class SelfVerifyScriptTest {
 
     @Test fun neverEmbedsSecrets() {
         val s = script()
-        // The script DOES send a bearer token — but only one it read from the environment at run time.
+        // The key is read from the environment at run time, and handed to near.ai's chat verifiers.
         assertTrue(s.contains("os.environ.get(\"NEARAI_CLOUD_API_KEY\") or os.environ.get(\"API_KEY\")"))
-        assertTrue(s.contains("headers[\"authorization\"] = f\"Bearer {api_key}\""))
-        assertEquals(1, s.split("Bearer").size - 1)   // exactly one Bearer, and it is that interpolation
-        assertTrue(s.contains("NEARAI_CLOUD_API_KEY"))
+        // ...and the script's own requests have no place for one (the maintainer's rule, 2026-12-22; iOS port pending (1.2.2)).
+        // The one header of the kind is Docker Hub's own token for a visitor, for the launcher's index.
+        assertEquals(listOf("    headers = {\"authorization\": f\"Bearer {token}\", \"accept\": INDEX_TYPE}"),
+            s.lines().filter { it.contains("Bearer") || it.contains("authorization", ignoreCase = true) })
+        assertTrue(s.contains("token = json.loads(resp.read())[\"token\"]"))
+        assertEquals("read once, given to the two chat verifiers", 2, s.split("extra_env={\"API_KEY\": API_KEY").size - 1)
+        assertTrue("nothing else that --full runs gets it", s.contains("if k not in (\"NEARAI_CLOUD_API_KEY\", \"API_KEY\")}"))
     }
 
-    /** Regression: cloud-api.near.ai answers /attestation/report only to an authenticated caller. */
-    @Test fun authenticatesTheGatewayReportAndLeavesTheModelHostBare() {
+    /** The gateway is asked as the app asks it: for its own report with no model, and for the model's machines; never with a key. */
+    @Test fun asksForEveryReportWithoutAKey() {
         val s = script()
-        assertTrue(s.contains("(\"gateway\", SESSION[\"gateway_base\"], f\"&model={model_q}\", API_KEY)"))
-        assertTrue(s.contains("(\"model host\", SESSION[\"direct_base\"], \"\", None)"))
-        assertTrue(s.contains("def fetch_report(base, algo=\"ecdsa\", extra=\"\", api_key=None):"))
-        assertTrue(s.contains("if e.code in (401, 403) and not key:"))   // a 401 with no key on hand is "not checked", not "failed"
+        assertTrue(s.contains("(\"gateway\", SESSION[\"gateway_base\"], \"&include_tls_fingerprint=true\")"))
+        assertTrue(s.contains("(\"model list\", SESSION[\"gateway_base\"], f\"&model={model_q}\")"))
+        assertTrue(s.contains("(\"model host\", SESSION[\"direct_base\"], \"\")"))
+        assertTrue(s.contains("if e.code in (401, 403):"))   // a refusal is "not checked", never "failed"
     }
 
     /** Regression: absent evidence must skip the check, never fail it. */
     @Test fun anUnfetchableReportSkipsItsComparisonsInsteadOfFailingThem() {
         val s = script()
-        assertTrue(s.contains("unchecked = bool(missing)")); assertTrue(s.contains("elif addr and unchecked:"))
+        assertTrue(s.contains("unchecked = [m for m in missing if (m == \"gateway\") == (label == \"gateway\")]")); assertTrue(s.contains("elif addr and unchecked:"))
         assertTrue(s.contains("skip(f\"{label} signing key not checked"))
         assertTrue(s.contains("skip(f\"{label} code identity (compose hash) not checked"))
         assertTrue(s.contains("bad(f\"{label} code identity (compose hash) AND signing key both changed"))
@@ -174,7 +187,7 @@ class SelfVerifyScriptTest {
 
     @Test fun coversTheDocumentedSuite() {
         val s = script()
-        assertTrue(s.contains("def fetch_report(base, algo=\"ecdsa\", extra=\"\", api_key=None):"))
+        assertTrue(s.contains("def fetch_report(base, algo=\"ecdsa\", extra=\"\"):"))
         assertTrue(s.contains("attestation/report?signing_algo={algo}"))
         // the definitive GitHub attestations query, not a reachability probe (sigstore search returns 200 for any hash)
         assertTrue(s.contains("api.github.com/repos/{repo}/attestations/sha256:")); assertFalse(s.contains("search.sigstore.dev"))
@@ -231,12 +244,10 @@ class SelfVerifyScriptTest {
         val lines = swift.readLines()
         val start = lines.indexOfFirst { it.trim() == "let python = #\"\"\"" } + 1
         val end = lines.indexOfFirst { it.trim() == "\"\"\"#" }
-        val expected = lines.subList(start, end).joinToString("\n") { it.removePrefix("        ") }
-            .replace(Regex("""\\#\(py\((att\.\w+)(\?\.hexString)?\)\)""")) { m -> "«${m.groupValues[1]}»" }
         val s = script(); val body = s.removePrefix("cat > teemoon_verify.py <<'TEEMOON_VERIFY'\n").removeSuffix("\nTEEMOON_VERIFY\npython3 teemoon_verify.py")
-        // Compare the shape outside the interpolations: same line count, same first and last lines, same SESSION keys.
-        assertEquals(expected.lines().size, body.lines().size)
-        assertEquals(expected.lines().last(), body.lines().last())
-        assertEquals(expected.lines().filter { it.startsWith("    \"") }.map { it.substringBefore(':') }, body.lines().filter { it.startsWith("    \"") }.map { it.substringBefore(':') })
+        // Every byte but the 11 session values: those lines keep their key alone.
+        val value = Regex("(?m)^(    \"\\w+\": +)(?:\\\\#\\(.*\\)|\".*\"|None),$")
+        fun shape(python: String): String { assertEquals("the SESSION lines", 11, value.findAll(python).count()); return value.replace(python, "$1<value>,") }
+        assertEquals(shape(lines.subList(start, end).joinToString("\n") { it.removePrefix("        ") }), shape(body))
     }
 }

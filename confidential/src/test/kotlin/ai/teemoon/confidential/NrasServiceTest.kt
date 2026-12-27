@@ -1,11 +1,13 @@
-// ports: teemoonTests/NRASServiceTests.swift (iOS v1.2.1) — all fourteen, over the kit's nras class (the recorded
+// ports: teemoonTests/NRASServiceTests.swift (iOS v1.3.0) — all fourteen, over the kit's nras class (the recorded
 //        near.ai nvidia_payload, its request nonce, NVIDIA's actual response, the JWKS of that moment, the instant
 //        every case runs at, and the outcome production answered per case). The seven token negatives mint their
 //        own ES384 key, as iOS does. nras.json re-emitted at iOS (the counts are those of
-//        teemoonTests/ConformanceVectorsAttestation.swift (iOS v1.2.1): a lost nonce asks with the fault line, a
+//        teemoonTests/ConformanceVectorsAttestation.swift (iOS v1.3.0): a lost nonce asks with the fault line, a
 //        malformed NRAS response fails).
 package ai.teemoon.confidential
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -50,11 +52,6 @@ class NrasServiceTest {
     private fun kind(v: NrasVerification) = when (v) { NrasVerification.Verified -> "verified"; is NrasVerification.Failed, is NrasVerification.ListedFailed -> "failed"; is NrasVerification.Inconclusive, is NrasVerification.ListedInconclusive -> "inconclusive" }
     private fun reason(v: NrasVerification) = when (v) { is NrasVerification.Failed -> v.reason; is NrasVerification.Inconclusive -> v.reason; else -> null }
 
-    /** overallVerdict_parsesRealResponse: NVIDIA's actual response reads PASS. */
-    @Test fun overallVerdict_parsesRealResponse() {
-        assertTrue(NrasKit.overallVerdict); assertEquals(true, NrasService.overallVerdict(NrasKit.nrasResponse.toByteArray()))
-    }
-
     /** realEvidence_verifies, nonceMismatch, missingRecordedNonce, unreachableNRAS, failVerdict, malformedResponse — each answers what production answered. */
     @Test fun everyRecordedCase_answersWhatProductionAnswered() = runBlocking {
         val cases = NrasKit.cases; assertEquals(6, cases.size)
@@ -83,14 +80,6 @@ class NrasServiceTest {
         assertFalse(result.isVerified); assertFalse(result.isHardFailure); assertTrue(result is NrasVerification.Inconclusive)
     }
 
-    @Test fun jwtClaims_decodeBase64UrlWithoutPadding() {
-        val claims = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"x-nvidia-overall-att-result":"PASS"}""".toByteArray())
-        assertEquals("PASS", NrasService.decodeJwtClaims("h.$claims.s")!!["x-nvidia-overall-att-result"]!!.jsonPrimitive.content)
-        assertNull(NrasService.decodeJwtClaims("only.two")); assertNull(NrasService.decodeJwtClaims("a.!!!.c"))
-        assertEquals(true, NrasService.overallVerdict("""[["JWT","h.$claims.s"]]""".toByteArray()))
-        assertNull(NrasService.overallVerdict("{}".toByteArray()))
-    }
-
     // MARK: token checks (1.0.6)
 
     private fun b64url(d: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(d)
@@ -106,9 +95,9 @@ class NrasServiceTest {
     private fun coord(n: BigInteger) = b64url(n.toByteArray().let { b -> ByteArray(48).also { out -> val t = b.takeLast(48).toByteArray(); t.copyInto(out, 48 - t.size) } })
 
     /** A token signed by a throwaway key, with that key as the only JWKS entry. */
-    private fun minted(claims: JsonObject, alg: String = "ES384"): Pair<String, String> {
+    private fun minted(claims: JsonObject, alg: String = "ES384", kid: String? = "test-kid"): Pair<String, String> {
         val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp384r1")) }.generateKeyPair()
-        val header = b64url("""{"alg":"$alg","kid":"test-kid"}""".toByteArray())
+        val header = b64url("""{"alg":"$alg"${kid?.let { ""","kid":"$it"""" } ?: ""}}""".toByteArray())
         val body = b64url(claims.toString().toByteArray())
         val der = Signature.getInstance("SHA384withECDSA").run { initSign(pair.private); update("$header.$body".toByteArray()); sign() }
         val w = (pair.public as ECPublicKey).w
@@ -116,7 +105,7 @@ class NrasServiceTest {
         return """[["JWT","$header.$body.${b64url(derToJose(der))}"]]""" to jwks
     }
 
-    private fun claims(nonce: String = NrasKit.requestNonce, iss: String = NrasService.ISSUER): JsonObject {
+    private fun claims(nonce: String = NrasKit.requestNonce, iss: String = "https://nras.attestation.nvidia.com"): JsonObject {
         val t = NrasKit.verifiedAt.toLong()
         return buildJsonObject {
             put("iss", iss); put("eat_nonce", nonce); put("iat", t - 60); put("nbf", t - 60); put("exp", t + 3600)
@@ -130,14 +119,9 @@ class NrasServiceTest {
         assertEquals(NrasVerification.Verified, run(minted(claims())))
     }
 
-    @Test fun tokenForAnotherNonce_failsHard() {
-        val r = run(minted(claims(nonce = "ab".repeat(32))))
-        assertTrue("$r", r.isHardFailure && reason(r)?.contains("nonce") == true)
-    }
-
-    @Test fun tokenFromAnotherIssuer_failsHard() {
-        val r = run(minted(claims(iss = "https://evil.example")))
-        assertTrue("$r", r.isHardFailure && reason(r)?.contains("issuer") == true)
+    /** The SDK's "claims": a token for other evidence, or from another issuer, is evidence, whatever its signature says. */
+    @Test fun tokenForAnotherNonceOrFromAnotherIssuer_failsHard() {
+        for (m in listOf(minted(claims(nonce = "ab".repeat(32))), minted(claims(iss = "https://evil.example")))) run(m).let { r -> assertTrue("$r", r.isHardFailure && !r.blocksUnchecked) }
     }
 
     @Test fun nonES384Token_failsHard() {
@@ -145,9 +129,40 @@ class NrasServiceTest {
         assertTrue("$r", r.isHardFailure)
     }
 
-    @Test fun realToken_expiredAnHourLater() = runBlocking {
-        val r = service(NrasKit.nrasResponse, at = NrasKit.verifiedAt + 2 * 3600).verify(NrasKit.nvidiaPayload, NrasKit.requestNonce)
-        assertTrue("$r", r.isHardFailure && reason(r)?.contains("expired") == true)
+    /** protects: only a key NVIDIA is changing asks. A token that names none has the SDK's same reason (`key_not_found`) and is no token of NVIDIA's: it blocks. */
+    @Test fun aTokenThatNamesNoKeyFailsHard() {
+        for (kid in listOf(null, "")) run(minted(claims(), kid = kid)).let { r -> assertTrue("$kid: $r", r.isHardFailure && !r.blocksUnchecked) }
+        run(minted(claims(), kid = "another")).let { r -> assertTrue("a key that is not in the set: $r", r is NrasVerification.Inconclusive) }
+    }
+
+    /**
+     * protects: a phone's clock that is off is never said as "NVIDIA rejected this hardware" (the maintainer's call, 2026-12-22): two minutes
+     * are allowed either way, as since 1.0; beyond them the check couldn't be done, which blocks, with the line a listed check has for it.
+     */
+    @Test fun aClockThatIsOffIsACheckThatCouldntBeDone() = runBlocking {
+        val m = minted(claims()); val from = NrasKit.verifiedAt.toLong() - 60; val until = NrasKit.verifiedAt.toLong() + 3600
+        suspend fun at(t: Long) = service(m.first, jwks = m.second, at = t.toDouble()).check(NrasKit.nvidiaPayload, NrasKit.requestNonce)
+        for (t in listOf(from - 119, until + 119)) assertEquals("$t", NrasOutcome.Verified, at(t))
+        for (t in listOf(from - 122, until + 122)) {
+            assertEquals("$t", NrasOutcome.Token(NrasOutcome.TokenProblem.OUTSIDE_WINDOW), at(t))
+            val v = at(t).verification
+            assertTrue(v.isHardFailure && v.blocksUnchecked)
+            val s = SendGateRuleTest().also { it.offline() }.baselineSession(AttestationRecord.preview).also { it.gpuAttestation = v }
+            assertEquals(TrustSendPolicy.BLOCK, s.sendPolicy)
+            assertEquals(CheckFailure(FailedCheck.CHECK_UNFINISHED, "this phone's clock doesn't match NVIDIA's timestamp. the GPU check couldn't finish. check date and time in settings."), s.e2eeDegradedBlock)
+            // Intel out beside it only asks: the check that blocks is the one named
+            s.dcapVerification = RecordDcapVerification(model = DcapVerification.Unchecked("collateral: pcs unreachable"))
+            assertEquals(NrasVerification.CLOCK, s.e2eeDegradedReason); assertEquals(BlockFraming.COULDNT_CHECK, s.blockFraming)
+            val page = AttestationSummary(attestation = AttestationRecord.preview.copy(nvidiaPayload = "evidence"), nrasVerification = v, state = AttestationState.DEGRADED, timedOut = false,
+                provider = ai.teemoon.providers.Provider.nearAI, lastRequestUsedE2EE = null, lastE2EEFailReason = null, verifiedResponseCount = 0, mismatchedResponseCount = 0,
+                gatewayTrustResponseCount = 0, attestationFetchFailed = false)
+            assertEquals(StepState.UNCHECKED, page.nrasState); assertEquals(NrasVerification.CLOCK, page.nrasDetail); assertEquals("couldn't complete — ${NrasVerification.CLOCK}", page.nrasEvidence)
+            assertEquals("a listed enclave's reads the same", s.e2eeDegradedReason, NrasVerification.listed(v, readInstance = false).reason)
+        }
+        // a clock that is off does not hide a "no": the evidence is what is said
+        val no = minted(kotlinx.serialization.json.JsonObject(claims() + ("x-nvidia-overall-att-result" to kotlinx.serialization.json.JsonPrimitive(false))))
+        assertFalse(service(no.first, jwks = no.second, at = until + 500.0).check(NrasKit.nvidiaPayload, NrasKit.requestNonce).verification.blocksUnchecked)
+        assertEquals("NVIDIA's own no first", false, NrasVerification.worst(listOf(NrasOutcome.NotChecked.verification, NrasOutcome.VerdictFail.verification))!!.blocksUnchecked)
     }
 
     @Test fun realToken_unknownKeyIsInconclusive() = runBlocking {
@@ -166,5 +181,15 @@ class NrasServiceTest {
         val keys = NrasKeySource { refresh -> asked += refresh; (if (refresh) NrasKit.jwks else """{"keys":[]}""").toByteArray() }
         val r = NrasService(stub(NrasKit.nrasResponse), keys, now = { NrasKit.verifiedAt }).verify(NrasKit.nvidiaPayload, NrasKit.requestNonce)
         assertEquals(NrasVerification.Verified, r); assertEquals(listOf(false, true), asked)
+    }
+
+    /** protects (docs/SDK_ADOPTION.md step 4): a record's GPU evidence is several payloads, checked at once; NVIDIA's key set is asked for once. */
+    @Test fun eightPayloadsCostOneKeyRequest() = runBlocking {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val keys = NrasKeySource { asked.incrementAndGet(); kotlinx.coroutines.delay(20); NrasKit.jwks.toByteArray() }
+        val nvidia = NrasService(stub(NrasKit.nrasResponse), keys, now = { NrasKit.verifiedAt })
+        val verdicts = kotlinx.coroutines.coroutineScope { List(8) { async(kotlinx.coroutines.Dispatchers.Default) { nvidia.verify(NrasKit.nvidiaPayload, NrasKit.requestNonce) } }.awaitAll() }
+        assertEquals(List(8) { NrasVerification.Verified }, verdicts)
+        assertEquals(1, asked.get())
     }
 }

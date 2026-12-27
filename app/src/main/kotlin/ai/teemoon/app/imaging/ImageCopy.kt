@@ -41,6 +41,6 @@ object ImageCopy {
     fun imported(n: Int) = if (n == 1) "1 image imported." else "$n images imported."
     fun importSkipped(n: Int) = if (n == 1) "1 image couldn't be imported." else "$n images couldn't be imported."
     /** The last-request view: never base64. */
-    fun requestLine(type: String, bytes: Int, width: Int, height: Int) = "image · $type · ${kb(bytes)} · ${width}×${height}"
+    fun requestLine(type: String, bytes: Int, width: Int, height: Int) = "image · $type · ${kb(bytes)}" + if (width > 0) " · ${width}×${height}" else ""
     private fun kb(n: Int) = if (n < 1024 * 1024) "${maxOf(1, (n + 512) / 1024)} KB" else "%.1f MB".format(n / 1048576.0)
 }

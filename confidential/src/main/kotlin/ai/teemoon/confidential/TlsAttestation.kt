@@ -1,12 +1,15 @@
-// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.2.1; the TLSAttestation value type only)
+// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.3.0; the TLSAttestation value type only)
 package ai.teemoon.confidential
 
 /** TLS-attestation outcome — whether HTTPS terminates in the model TEE. */
 sealed interface TlsAttestation {
     /** Connection provably terminates inside the attested TEE. */
     data object Verified : TlsAttestation
-    /** The live certificate doesn't match the attested binding, or near.ai's evidence is malformed. HARD: blocks. */
-    data class Failed(override val reason: String) : TlsAttestation
+    /**
+     * The live certificate doesn't match the attested binding, or near.ai's evidence is malformed. HARD: blocks. [couldntCheck]: this phone
+     * couldn't check the probe's quote, or Intel's list was past its end. It blocks like the rest, and is no evidence.
+     */
+    data class Failed(override val reason: String, val couldntCheck: DcapVerification.CouldntCheck? = null) : TlsAttestation
     /**
      * An outage, or teemoon's own fault. Malformed evidence is [Failed]
      * (near-gate-nvidia-tls-split). Fail-closed (still degrades) but NOT

@@ -215,7 +215,7 @@ class ThemeRowTest {
             assertEquals(t.name, n, b.size)
             for (i in 1 until n) assertTrue("${t.name}: slot $i is right of slot ${i - 1}", b[i].center.x > b[i - 1].center.x)
             assertEquals("${t.name}: the name shows", 1, c.count("themeRow.name"))
-            // a tick only on a slot change (iOS, pm 2026-12-03): none as the row opens
+            // a tick only on a slot change (iOS, 2026-12-03): none as the row opens
             assertEquals("${t.name}: no haptic on the open", emptyList<HapticFeedbackType>(), c.haptics.types)
             c.release()
             assertEquals("${t.name}: nothing is left open", 0, c.count("themeRow"))
@@ -225,7 +225,7 @@ class ThemeRowTest {
     }
 
     /**
-     * pm 2026-12-06 (the maintainer: "if i long press i have to also shift up to see the selections bounce"): once the row is open,
+     * 2026-12-06 (the maintainer: "if i long press i have to also shift up to see the selections bounce"): once the row is open,
      * the held finger picks by x alone at any height from the row down to the screen's bottom — over the composer's field,
      * under it — and the lift keeps the slot under that x. From an animal and from the moon.
      */
@@ -249,7 +249,7 @@ class ThemeRowTest {
         }
     }
 
-    /** More than 60dp above the row's top is away: the start shows again, the lift there keeps nothing; a tap afterwards is a tap (#13: it opens the row, sticky). */
+    /** More than 60dp above the row's top is away: the start shows again, the lift there keeps nothing; a tap afterwards is a tap (it jumps and opens no row: the maintainer's call, 2026-12-20). */
     @Test fun farAboveTheRowCancelsAndATapAfterStillTaps() {
         c.open(Themes.POND)
         val start = idx(ThemeId.POND); val k = (start + 3) % n
@@ -271,17 +271,20 @@ class ThemeRowTest {
         c.release()
         assertEquals("the lift while away keeps nothing", ThemeId.POND, c.settings.appTheme)
         assertEquals(0, c.count("themeRow")); assertNull(c.switcher.row)
-        // #13: at the end a tap opens the row and it stays up (ThemeRowTapTest); after a cancelled long press it still does
+        // a tap after a cancelled long press is a tap: the jump, no row (ThemeRowTapTest)
+        ai.teemoon.app.JumpTimeline.events.clear()
         c.target().performTouchInput { down(center) }; c.step(ThemeRowMotion.HOLD_MS - 100L); c.target().performTouchInput { up() }; c.step(600)
-        assertEquals("a tap after it opens the row, as a tap", 1, c.count("themeRow"))
-        assertEquals("and it stays up after the lift", ThemeRowSession.Phase.OPEN, c.switcher.row?.phase)
+        assertEquals("a tap after it opens no row", 0, c.count("themeRow")); assertNull(c.switcher.row)
+        assertTrue("it jumps, as a tap", ai.teemoon.app.JumpTimeline.events.any { it.second == "tap" })
     }
 
-    /** #13 (pm, variant A, 2026-12-12): at the end (no jump) a tap opens the row, sticky; it never saves a theme. */
-    @Test fun aTapAtTheEndOpensTheRowAndSavesNothing() {
+    /** At the end (no jump button) a tap still jumps; it opens no row and saves nothing (the maintainer's call, 2026-12-20; opened the row here). */
+    @Test fun aTapAtTheEndJumpsAndSavesNothing() {
         c.open(Themes.POND)
+        ai.teemoon.app.JumpTimeline.events.clear()
         c.target().performTouchInput { down(center) }; c.step(ThemeRowMotion.HOLD_MS - 100L); c.target().performTouchInput { up() }; c.step(600)
-        assertEquals(1, c.count("themeRow")); assertEquals(ThemeRowSession.Phase.OPEN, c.switcher.row?.phase)
+        assertEquals(0, c.count("themeRow")); assertNull(c.switcher.row)
+        assertTrue("the tap took the jump", ai.teemoon.app.JumpTimeline.events.any { it.second == "tap" })
         assertEquals(ThemeId.POND, c.settings.appTheme)
     }
 
@@ -307,7 +310,7 @@ class ThemeRowTest {
         assertEquals("it reads back from the store", ThemeId.MOCHI, AppSettings(c.prefs).appTheme)
         assertEquals(ThemeId.MOCHI, c.drawnColours)
         assertNull(c.switcher.preview)
-        // a tick only on a slot change (iOS, pm 2026-12-03): the one slot's, and none on the open or the lift
+        // a tick only on a slot change (iOS, 2026-12-03): the one slot's, and none on the open or the lift
         assertEquals("only the slot change's tick", listOf(ai.teemoon.app.RowTicks.TICK), c.haptics.types)
         assertEquals(0, c.count("themeRow"))
     }
@@ -371,7 +374,7 @@ class ThemeRowTest {
     }
 
     /**
-     * The slop is 10dp (iOS JumpPress.slop, pm 2026-12-03): a finger held still, jittering under 10dp, lifts on the start and
+     * The slop is 10dp (iOS JumpPress.slop, 2026-12-03): a finger held still, jittering under 10dp, lifts on the start and
      * never changes the theme, wherever the start's slot is from the finger; past 10dp the row follows the finger.
      */
     @Test fun aStillLiftWithinTheSlopNeverChangesTheTheme() {
@@ -418,7 +421,7 @@ class ThemeRowTest {
     /**
      * Hovering a theme with another font re-wraps nothing (iOS: the slide previews colours only, over the saved
      * theme's fonts): the last line keeps the saved theme's distance to the composer while the finger slides. The lift on
-     * a theme with another font changes the fonts once and keeps the end where it is (pm 2026-12-03, as iOS): the text
+     * a theme with another font changes the fonts once and keeps the end where it is (2026-12-03, as iOS): the text
      * reflows above it, at the distance that theme's chat rests at, at its end (its character's visible height + 12dp,
      * EndInsetTest). teemoon (the system face) and mochi (M PLUS Rounded).
      */
@@ -533,7 +536,7 @@ class ThemeRowTest {
         try {
             c.open(Themes.TEEMOON)
             // through press(), so the slide below keeps the press's height (a raw down left it at y 0, the screen's top:
-            // since pm 2026-12-06 more than 60dp above the row cancels it)
+            // since 2026-12-06 more than 60dp above the row cancels it)
             c.press(settle = 0)
             var seen = 0
             fun still(why: String) { if (c.count("themeRow") == 0) return

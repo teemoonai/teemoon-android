@@ -1,6 +1,6 @@
 // design: Android leads (1.2.0 quick theme switch). The maintainer 2026-12-03 in pm: "i like the idea of selecting creature sitting on
 //         the composer but the animations aren't delightful", then "row" (pm's row picker v3, the spec copy
-//         private notes; decision log private notes). It replaces the
+//         the planning notes; decision log the planning notes). It replaces the
 //         Animal Crossing wheel (ThemeWheel.kt, 2026-12-02). Then, testing the dev install 2026-12-03 18:45: "Long press on
 //         character should show the row of characters". iOS builds the same row in parallel and settles its own motion.
 //
@@ -14,9 +14,9 @@
 // row bobs out of phase. Reduce Motion: fades only. TalkBack keeps the
 // character's next / previous theme actions (JumpCharacterTarget).
 //
-// A TAP opens the same row (#13; pm picked variant A 2026-12-12, variants/121-character-tap bf7c14b, proof/13/A): when the
-// jump to latest is not available, a tap on the character opens this row in place, with the same motion and look, and it
-// stays up after the lift (a sticky session, ThemeRowSession.sticky). It closes on a tap on a theme (saved, the same close
+// The STICKY row (#13, 2026-12-12; since the maintainer's call of 2026-12-20 a tap always jumps to the latest, so only
+// TalkBack opens it, by activating the character where the jump is not offered): this row in place, with the same motion
+// and look, and it stays up (a sticky session, ThemeRowSession.sticky). It closes on a tap on a theme (saved, the same close
 // as a lift), a tap on the character again (in its slot: it keeps nothing), or a tap anywhere outside the row. The outside
 // tap is the row's: ThemeRowHost lays a catcher over the whole app while the sticky row is up, so the tap only closes it
 // and never reaches a link, a button or the composer under it (variant D's rule, without D's scrim: still no scrim, blur
@@ -429,7 +429,7 @@ object ThemeRowHostDraws {
  * The device frame test's A/B arms (ThemeRowSlideJankTest, fix/120-row-frame-cost): each takes one cost out so the
  * render thread's steady COMMAND_ISSUE can be attributed on a phone. Test hooks only: set by the instrumentation before it
  * launches the activity, false in every app run, so the app draws exactly as shipped unless a test sets one.
- * - [edgeSolid]: the chat's edges drawn SOLID (no title / composer RenderEffect blur), as the API 29-30 fallback draws them;
+ * - [edgeSolid]: the chat's edges drawn SOLID (no title / composer RenderEffect blur), as the high-contrast fallback draws them;
  * - [noCrossfade]: no colour crossfade (no picture, no fade layer): a slot change re-themes at once;
  * - [noRowClip]: the row's characters drawn without the clip to what is above the panel;
  * - [opaquePanel]: the composer panel SOLID (its ground, no glass over the transcript);

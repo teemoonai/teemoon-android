@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelArtifactTests.swift (iOS v1.2.1; + hfCachePathNamesTheRepoNotTheSnapshot d1ac2be, realGLM53FlashComposeNamesTheModel 3936c43)
+// ports: teemoonTests/ModelArtifactTests.swift (iOS v1.3.0; + hfCachePathNamesTheRepoNotTheSnapshot d1ac2be, realGLM53FlashComposeNamesTheModel 3936c43)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -52,6 +52,7 @@ class ModelArtifactTest {
         val yaml = """
         services:
           model:
+            image: engine
             command: python3 -m sglang.launch_server --model-path org/Model-AWQ --served-model-name org/Model-AWQ
         """.trimIndent()
         val a = ModelArtifact.parse(yaml)!!
@@ -60,14 +61,14 @@ class ModelArtifactTest {
     }
 
     @Test fun equalsFlagForm() {
-        val a = ModelArtifact.parse("command: [--model-path=vendor/Foo-GPTQ, --served-model-name=vendor/Foo-GPTQ]")!!
+        val a = ModelArtifact.parse("services:\n  m:\n    image: engine\n    command: [--model-path=vendor/Foo-GPTQ, --served-model-name=vendor/Foo-GPTQ]")!!
         assertEquals("vendor/Foo-GPTQ", a.modelPath)
         assertEquals("GPTQ", a.quant)
     }
 
     /** When the served alias matches the real quantization, there is no drift. */
     @Test fun noDriftWhenAligned() {
-        val a = ModelArtifact.parse("command:\n  - --model-path\n  - vendor/Model-AWQ\n  - --served-model-name\n  - vendor/Model-AWQ")!!
+        val a = ModelArtifact.parse("services:\n  m:\n    image: engine\n    command:\n      - --model-path\n      - vendor/Model-AWQ\n      - --served-model-name\n      - vendor/Model-AWQ")!!
         assertEquals(false, a.quantDrift)
         assertNull(a.driftNote)
     }
@@ -82,18 +83,21 @@ class ModelArtifactTest {
     private val combinedYAML = """
     services:
       dsv4:
+        image: engine
         command:
           - --model-path
           - deepseek-ai/DeepSeek-V4-Flash
           - --served-model-name
           - deepseek-ai/DeepSeek-V4-Flash
       qwen36:
+        image: engine
         command:
           - --model-path
           - Qwen/Qwen3.6-27B
           - --served-model-name
           - Qwen/Qwen3.6-27B-FP8
       gemma4:
+        image: engine
         command: ["--model-path", "google/gemma-4-31B", "--served-model-name", "google/gemma-4-31B-it"]
     """.trimIndent()
 
@@ -119,7 +123,7 @@ class ModelArtifactTest {
         // than the old parse — the reused-node guard drops it downstream).
         assertEquals("deepseek-ai/DeepSeek-V4-Flash", ModelArtifact.parse(combinedYAML, servingModel = "meta/llama-9")!!.modelPath)
         // Single-model GLM-5.1: requantized path, served as the near.ai id.
-        val glm = ModelArtifact.parse("command: [--model-path, QuantTrio/GLM-5.1-AWQ, --served-model-name, zai-org/GLM-5.1-FP8]", servingModel = "zai-org/GLM-5.1-FP8")!!
+        val glm = ModelArtifact.parse("services:\n  m:\n    image: engine\n    command: [--model-path, QuantTrio/GLM-5.1-AWQ, --served-model-name, zai-org/GLM-5.1-FP8]", servingModel = "zai-org/GLM-5.1-FP8")!!
         assertEquals("zai-org/GLM-5.1-FP8", glm.servedName)
     }
 
@@ -127,11 +131,15 @@ class ModelArtifactTest {
         // Newer vLLM: `vllm serve <repo>` positional (gemma-4 uses this), no
         // --model-path. The block-scalar / multi-line shape from the real compose.
         val yaml = """
-        command:
-          - >
-            exec vllm serve RedHatAI/gemma-4-31B-it-FP8-block
-            --revision 9a9994e657
-            --served-model-name google/gemma-4-31B-it
+        services:
+          m:
+            image: engine
+            entrypoint: ["/bin/bash", "-c"]
+            command:
+              - >
+                exec vllm serve RedHatAI/gemma-4-31B-it-FP8-block
+                --revision 9a9994e657
+                --served-model-name google/gemma-4-31B-it
         """.trimIndent()
         val g = ModelArtifact.parse(yaml, servingModel = "google/gemma-4-31B-it")!!
         assertEquals("RedHatAI/gemma-4-31B-it-FP8-block", g.modelPath)
@@ -146,8 +154,11 @@ class ModelArtifactTest {
         val combined = """
         services:
           ds:
+            image: engine
             command: [--model-path, deepseek-ai/DeepSeek-V4-Flash, --served-model-name, deepseek-ai/DeepSeek-V4-Flash]
           gm:
+            image: engine
+            entrypoint: ["/bin/bash", "-c"]
             command:
               - >
                 exec vllm serve google/gemma-4-31B
@@ -184,11 +195,14 @@ class ModelArtifactTest {
      */
     @Test fun hfCachePathNamesTheRepoNotTheSnapshot() {
         val a = ModelArtifact.parse("""
-            command: >
-              python3 -m sglang.launch_server
-              --model-path /root/.cache/huggingface/hub/models--zai-org--GLM-5.3-Flash/snapshots/84c6a6aa9497188e15a635ba793b0f95a79b1033
-              --revision 84c6a6aa9497188e15a635ba793b0f95a79b1033
-              --served-model-name z-ai/glm-5.3-flash
+            services:
+              m:
+                image: engine
+                command: >
+                  python3 -m sglang.launch_server
+                  --model-path /root/.cache/huggingface/hub/models--zai-org--GLM-5.3-Flash/snapshots/84c6a6aa9497188e15a635ba793b0f95a79b1033
+                  --revision 84c6a6aa9497188e15a635ba793b0f95a79b1033
+                  --served-model-name z-ai/glm-5.3-flash
         """.trimIndent())
         assertEquals("zai-org/GLM-5.3-Flash", a?.modelPath)
         assertEquals("GLM-5.3-Flash", a?.baseModelName)
@@ -197,9 +211,12 @@ class ModelArtifactTest {
         assertEquals(false, a?.quantDrift)
         // The same shape through the multi-server path, and a snapshot with no explicit --revision becomes the revision.
         val bare = ModelArtifact.parseAll("""
-            command: >
-              vllm serve /models/hub/models--org--Some-Model-FP8/snapshots/abc123
-              --served-model-name org/Some-Model
+            services:
+              m:
+                image: engine
+                command: >
+                  vllm serve /models/hub/models--org--Some-Model-FP8/snapshots/abc123
+                  --served-model-name org/Some-Model
         """.trimIndent())
         assertEquals("org/Some-Model-FP8", bare.firstOrNull()?.modelPath)
         assertEquals("abc123", bare.firstOrNull()?.revision)
@@ -220,5 +237,13 @@ class ModelArtifactTest {
             assertEquals("$name: got ${picked?.modelPath} served=${picked?.servedName} among ${all.map { "${it.modelPath}|${it.servedName ?: "-"}" }}",
                 "GLM-5.3-Flash", picked?.baseModelName)
         }
+    }
+
+    /** protects: the weights the app names are the engine's: a download job beside it has a `--revision` of its own, and near.ai's files had both (2026-12-24). */
+    @Test fun aDownloadJobsRevisionIsNotTheEngines() {
+        val file = "services:\n  engine:\n    image: engine\n    command: python -m sglang.launch_server --model-path org/M-FP8 --served-model-name org/m\n" +
+            "  download:\n    image: uv\n    command: hf download org/M-FP8 --revision 84c6a6aa --served-model-name other\n"
+        assertEquals(ModelArtifact("org/M-FP8", null, "org/m", "FP8"), ModelArtifact.parse(file, "org/m"))
+        assertEquals("behind it", "99f1", ModelArtifact.parse(file.replace("--served-model-name org/m\n", "--served-model-name org/m --revision 99f1\n"), "org/m")?.revision)
     }
 }

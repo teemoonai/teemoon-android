@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1; the top: topEdgeEffect .soft, the system's soft scroll-edge effect, measured row by row
-//        against Claude iOS's top: private notes) and teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.1)
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0; the top: topEdgeEffect .soft, the system's soft scroll-edge effect, measured row by row
+//        against Claude iOS's top: the planning notes) and teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.3.0)
 //        (ChatGlassFade.topStops, kept by iOS as the fallback below iOS 26 and under Reduce Transparency; here ChatFadeBand.kt, unchanged)
-//        (the maintainer 2026-12-05 "Good", private notes; "No. Why cant the blur look like [Claude iOS]?" was the rejection of the cross-faded blur before it)
+//        (the maintainer 2026-12-05 "Good", the planning notes line 248; "No. Why cant the blur look like [Claude iOS]?" was the rejection of the cross-faded blur before it)
 package ai.teemoon.app
 
 /**
@@ -11,12 +11,12 @@ package ai.teemoon.app
  * adding to 1 and ramping over 12-14 dp, so the blur grows smoothly up the screen.
  *
  * Not the STEPPED bands this replaced (77fa9c37, 259194bc: each radius drawn over its own rows, no mask), which the maintainer saw on the Pixel 10 Pro on 2026-12-06,
- * shiba dark, a long reply mid-scroll ("Android title blurring is wrong", private notes): the line under
+ * shiba dark, a long reply mid-scroll ("Android title blurring is wrong", the planning notes): the line under
  * the pills cut in half where 4.5 dp met 0.8 dp, and, with TileMode.Clamp, a hard-edged rectangle of blur whose top was the host's top and whose sides were
  * the text block's (ComposerEdgeBlur.kt, titleEdge). And not one radius cross-faded by a mask over sharp text (ca6841bf's smeared first line).
  *
  * Every y here is in dp below the PILLS' BOTTOM (negative: behind them, up to the host's top, the status bar's foot). Shortened to Claude iOS's top on 2026-12-06
- * (the maintainer via pm, "like [Claude iOS]'s"; iOS is the reference): line 1 under the pills only lightly soft (Claude iOS's 0.44 sharpness), the text fully sharp
+ * (the maintainer, "like [Claude iOS]'s"; iOS is the reference): line 1 under the pills only lightly soft (Claude iOS's 0.44 sharpness), the text fully sharp
  * by 45 dp below the pills ([END]); TitleEdgeProfileTest holds the model, TitleEdgeShapeTest the device's pixels.
  *
  * The render cost scales with the NUMBER of offscreen passes, not their pixels (measured on the Pixel 10 Pro with the composer's edge: 6 passes, about
@@ -109,7 +109,7 @@ internal object TitleEdgeBands {
     }
 
     /**
-     * The SOLID fallback (API 29-30: no RenderEffect; the high-contrast stand-in for Reduce Transparency): no blur at all. The title bar's solid ground
+     * The SOLID fallback (the high-contrast stand-in for Reduce Transparency; layoutlib, no RenderEffect): no blur at all. The title bar's solid ground
      * ends [SOLID_RUN_OUT] dp below the bar and fades out over it, so the text slides under the bar and out of the ground instead of being cut by it
      * (iOS's reduceTransparency stops, ChatGlassFade.topStops: the ground whole to the bar's foot, then gone over 10).
      */

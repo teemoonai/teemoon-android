@@ -1,4 +1,4 @@
-// A4 (pm sweep 2026-11-06): deleting a chat while it is answering. Its view model's job was never cancelled, so the
+// A4 (review sweep 2026-11-06): deleting a chat while it is answering. Its view model's job was never cancelled, so the
 // reply's save hit the thread's CASCADE foreign key in a bare launch — an uncaught throw, an app crash on the phone.
 package ai.teemoon.app
 

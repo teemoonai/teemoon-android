@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.2.1; the browser; the equipped marking d7a30c9 added and
-//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.2.1; + the providers section (iOS v1.2.1)),
-//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.2.1) — REBUILD in Compose (one screen: the search field
+// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.3.0; the browser; the equipped marking d7a30c9 added and
+//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.3.0; + the providers section (iOS v1.3.0)),
+//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.3.0) — REBUILD in Compose (one screen: the search field
 //        is always there; a large catalogue simply starts empty until the live list lands)
 //
 // ONE BROWSER, and this port chose that first. iOS had two — a search-only one for OpenRouter whose rows arrived
@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import ai.teemoon.providers.KnownModel
 import ai.teemoon.providers.ModelBrowserDoor
+import ai.teemoon.providers.ModelListTitle
 import ai.teemoon.providers.ModelBrowserListing
 import ai.teemoon.providers.ModelBrowserQuery
 import ai.teemoon.providers.ModelCatalog
@@ -98,12 +99,14 @@ fun ModelBrowserScreen(
      * snapshot taken under load drew the empty list instead (ModelBrowserSnapshotTest, 2026-11-06).
      */
     initialLoadFailed: Boolean = false,
+    /** #65: the haptics switch, for the star's tick. */
+    hapticsEnabled: Boolean = false,
     /** Developer mode: a model's card lists its reasoning levels (read-only); off, no reasoning row at all. */
     developerMode: Boolean = false,
     /**
      * Set when the browser is PUSHED from another screen (the where sheet, §4e): it leads with the back control "‹" and
      * no "cancel" — ModelBrowserView's `embedsNavigationStack: false` ("no stack of its own, the back arrow, no cancel",
-     * ModelBrowserView.swift:20-21, :116-119 (iOS v1.2.1); pushed by WhereSheetView.swift:350). Null when it is the root of
+     * ModelBrowserView.swift:20-21, :116-119 (iOS v1.3.0); pushed by WhereSheetView.swift:350). Null when it is the root of
      * its own sheet (the trust ladder's encrypted picker, TrustLadderView+None.swift:266-270): the shared X closes it,
      * as every other sheet root here (the trust sheet it is opened from, where, settings, chats, sources). It was the
      * text pill "cancel" until backlog #62 (the maintainer, Pixel a7b5f04c1, 2026-12-13: "the browse models has cancel button
@@ -147,11 +150,11 @@ fun ModelBrowserScreen(
     }
     val effective = live ?: door.models
     val listing = ModelBrowserListing.of(effective, query, tiered = door.showsConfidentialityTags,
-        selectedID = selectedModel, allowsCustomID = door.allowsCustomID, carried = carriedFilters)
+        selectedID = selectedModel, allowsCustomID = door.allowsCustomID, carried = carriedFilters, title = door.title)
     GroupedPage(scroll = false) {
         // the list scrolls UNDER the bar, into its band (SheetHeaderBand); the search field it opens scrolled past is under the band too
         val underBar by remember(listScroll) { androidx.compose.runtime.derivedStateOf { listScroll.value > 0 } }
-        SheetHeaderScaffold(header = { NavBar("browse models", subtitle = if (loading && effective.isNotEmpty()) "loading…" else null, leading = { if (onBack != null) BackButton(onBack) else CircleButton(Icons.Filled.Close, "close", onCancel) }) },
+        SheetHeaderScaffold(header = { NavBar(door.title ?: ModelListTitle.UNKNOWN, spokenTitle = ModelListTitle.spoken(door.title), subtitle = if (loading && effective.isNotEmpty()) "loading…" else null, leading = { if (onBack != null) BackButton(onBack) else CircleButton(Icons.Filled.Close, "close", onCancel) }) },
             scrolled = { underBar }, modifier = Modifier.weight(1f).fillMaxWidth()) { barHeight ->
         PullToRefreshBox(isRefreshing = loading && effective.isNotEmpty(), onRefresh = { reloads++ }, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(listScroll).padding(top = barHeight)) {
@@ -166,10 +169,12 @@ fun ModelBrowserScreen(
             }
             GroupFooter("no match in the list — sends the typed id as-is.")
         }
-        EmptyState(listing, effective, loading, loadFailed, onRetry = { reloads++ })
+        // #65 E2: what a star means, said once
+        if (door.stars != null && listing.sections.isNotEmpty()) GroupFooter(ai.teemoon.providers.KeyAddCopy.STAR_NOTE)
+        EmptyState(listing, effective, loading, loadFailed, mayHaveNoList = door.mayHaveNoList, onRetry = { reloads++ })
         listing.sections.forEach { section ->
             section.header?.let { SectionLabel(it, style = MaterialTheme.typography.titleMedium, topPadding = 28.dp) } ?: Spacer(Modifier.height(20.dp))
-            InsetGroup { section.rows.forEach { row -> ModelRow(row, onPick = onSelect, onInfo = { detail = it }) } }
+            InsetGroup { section.rows.forEach { row -> ModelRow(row, onPick = onSelect, onInfo = { detail = it }, stars = door.stars, hapticsEnabled = hapticsEnabled) } }
         }
         Spacer(Modifier.height(24.dp))
         SheetScrollEnd()
@@ -218,7 +223,7 @@ private fun Controls(listing: ModelBrowserListing, query: ModelBrowserQuery, onQ
  * saved, or the search and filters hide everything.
  */
 @Composable
-private fun EmptyState(listing: ModelBrowserListing, effective: List<KnownModel>, loading: Boolean, loadFailed: Boolean, onRetry: () -> Unit) {
+private fun EmptyState(listing: ModelBrowserListing, effective: List<KnownModel>, loading: Boolean, loadFailed: Boolean, mayHaveNoList: Boolean, onRetry: () -> Unit) {
     @Composable fun block(title: String, body: String, action: (@Composable () -> Unit)? = null) =
         Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = TeemoonColors.label)
@@ -227,7 +232,8 @@ private fun EmptyState(listing: ModelBrowserListing, effective: List<KnownModel>
         }
     when {
         effective.isEmpty() && loading -> block("loading models…", "")
-        effective.isEmpty() && loadFailed -> block("couldn't load models", "check the key and network.") {
+        // a typed id has its own row there
+        effective.isEmpty() && loadFailed && listing.customID == null -> block("couldn't load models", if (mayHaveNoList) "" else "check the key and network.") {
             TextButton(onClick = onRetry, modifier = Modifier.semantics { testTag = "modelBrowser.retry" }) { Text("try again") }
         }
         listing.isEmpty && listing.customID == null && effective.isNotEmpty() ->
@@ -236,7 +242,8 @@ private fun EmptyState(listing: ModelBrowserListing, effective: List<KnownModel>
 }
 
 @Composable
-private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit, onInfo: (KnownModel) -> Unit) {
+private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit, onInfo: (KnownModel) -> Unit,
+    stars: ai.teemoon.providers.ModelStars.Hooks? = null, hapticsEnabled: Boolean = false) {
     val m = row.model
     // LONG PRESS for "model info", not a second tap target in the row: this sheet exists to switch models quickly,
     // and two tap targets in one row make which one fired ambiguous.
@@ -264,6 +271,11 @@ private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit,
                 // decision-relevant fact, and two badges is where the name starts truncating.
                 if (m.isRetiring) Tag("retiring", warn = true) else if (m.isNew) Tag("new")
                 if (!stacked) Text(m.metaLabel, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, maxLines = 1)   // reference data — quiet gray; the name yields first
+                // #65 E2: the star is the shipped equipped set; the model in use stays starred. No tick: the chip names the model in use.
+                stars?.let { h ->
+                    var starred by remember(m.id) { mutableStateOf(h.isStarred(m.id)) }
+                    StarButton(starred, enabled = h.canToggle(m.id), onToggle = { h.toggle(m.id); starred = h.isStarred(m.id) }, hapticsEnabled = hapticsEnabled)
+                }
             })
         DropdownMenu(expanded = rowMenu, onDismissRequest = { rowMenu = false }) {
             DropdownMenuItem(text = { Text("model info") }, onClick = { rowMenu = false; onInfo(m) })
@@ -309,14 +321,14 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
     }
     @Composable fun section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     @Composable fun chips(items: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { Capsule(it, tint = TeemoonColors.secondaryLabel) } }
-    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.2.1)): the grouped
+    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.3.0)): the grouped
     // ground and the theme's pattern, one surface to the sheet's rounded edge. It drew MaterialTheme's background, the base
     // palette's and not the sheet's elevated one, so in dark the sheet's 16dp top strip showed as a lighter band above a
     // darker body with no pattern, the band's lower edge a square second layer inside the corners (the maintainer, Pixel 4d7bec30,
     // 2026-12-09: "Corners and design"). The bar is pinned; the content starts Form's inset (35) below it, not flush under
     // the pill. The back control stood 16 from the sheet's side until #63, as iOS's (frame 16,78 under a sheet top at 62: the ios session's
-    // still, private notes): NavBar's own 8 put the pill in the full-height sheet's curve.
-    // iOS's header and first Section (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74 (iOS v1.2.1)): back
+    // still, the planning notes): NavBar's own 8 put the pill in the full-height sheet's curve.
+    // iOS's header and first Section (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74 (iOS v1.3.0)): back
     // is the round chevron button (BackButton, TalkBack "back"), not a "back" text pill; the title is the system's, in the
     // text colour, not the theme's accent title; the name (title3 semibold), the host 4 under it, a divider and the id in
     // mono with the copy icon at its trailing edge sit in ONE grouped card, which covers the page's pattern (ModelCardSheetTest).

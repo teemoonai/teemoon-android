@@ -1,9 +1,9 @@
 package ai.teemoon.app
 
-// ports: teemoonUITests/ProviderWaitUITests.swift (iOS v1.2.1)
+// ports: teemoonUITests/ProviderWaitUITests.swift (iOS v1.3.0)
 //
-// A provider that sends no response headers for a while: the chip says the request is waiting on it, on the first
-// request and on a search turn's follow-up — and not before 5 s.
+// A provider whose model has written nothing yet: the chip says the request is waiting on it, from the send, on the first
+// request and on a search turn's follow-up.
 
 import android.content.Intent
 import androidx.compose.ui.test.hasText
@@ -54,13 +54,12 @@ class ProviderWaitJourneyTest {
         compose.onAllNodesWithTag("chat.send")[0].performClick()
     }
 
-    @Test fun theChipNamesTheProviderAfterFiveSecondsWithoutHeaders() { FakeSseServer(lines = 6, delayMs = 6, headerDelayMs = 9_000).use { server ->
+    @Test fun theChipNamesTheProviderUntilTheFirstText() { FakeSseServer(lines = 6, delayMs = 6, headerDelayMs = 9_000).use { server ->
         launch(server, grounding = false)
         send("Why is the sky blue?")
-        Thread.sleep(2_500)
-        assertFalse("shown before the threshold", exists("waiting for"))
         compose.waitUntil(5_000) { exists("waiting for") }
-        // the headers arrive at 9 s: the chip falls back, and the turn ends
+        assertFalse("thinking before the model wrote anything", exists("thinking"))
+        // the headers and the first words arrive at 9 s, and the turn ends
         compose.waitUntil(30_000) { exists("Paragraph 1") }
         compose.waitUntil(20_000) { !tagExists("chat.stop") }
         assertFalse(exists("waiting for"))

@@ -90,6 +90,60 @@ class NearDeployBindingTest {
         assertTrue("$r", r is BindingCheck.Failed)
     }
 
+    /**
+     * protects: what the software of a verified enclave writes to RTMR3 after its boot is never read as measured, and a log that doesn't say where the
+     * boot ended is refused (2026-12-24: the last event of a name was believed). The cases are the iPhone's conformance/bootlog.json, byte for byte.
+     */
+    @Test fun everySharedBootLogIsReadByNearAIsRule() {
+        val cases = Json.parseToJsonElement(javaClass.getResource("/fixtures/bootlog.json")!!.readText()).jsonObject.getValue("cases").jsonArray.map { it.jsonObject }
+        assertTrue(cases.size >= 30)
+        for (c in cases) {
+            val name = c.getValue("name").jsonPrimitive.content; fun s(k: String) = c.getValue(k).jsonPrimitive.content
+            val entries = (c["events"] as? JsonArray)?.let { Rtmr3Replay.entries(it)!! }; val rtmr3 = s("rtmr3").hexToBytes()
+            val log = Rtmr3Replay.read(entries, rtmr3)
+            val said = when (val r = Rtmr3Replay.check(log, s("appCompose"), sha256Hex(s("appCompose")), s("osImageHash"))) {
+                is BindingCheck.Verified -> "matches"
+                is BindingCheck.Inconclusive -> "absent"
+                is BindingCheck.Failed -> "mismatch:" + when (r.reason) {
+                    Rtmr3Replay.COMPOSE_MISMATCH -> "composeHash"
+                    Rtmr3Replay.OS_MISMATCH -> "osImageHash"
+                    else -> when ((log as Rtmr3Replay.Reading.Refused).why) {
+                        Rtmr3Replay.Why.RTMR3 -> "rtmr3"; Rtmr3Replay.Why.EVENT -> "event"; Rtmr3Replay.Why.TWICE -> "twice"
+                        Rtmr3Replay.Why.NO_SYSTEM_READY -> "noSystemReady"; Rtmr3Replay.Why.EVENT_DIGEST -> "eventDigest"
+                    }
+                }
+            }
+            assertEquals(name, s("check"), said)
+            val want = (c["measured"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }
+            assertEquals(name, want?.get("instanceID"), Rtmr3Replay.instanceID(entries, rtmr3))
+            val got = log.measured?.let { m -> buildMap { fun put(k: String, v: String?) { v?.let { this[k] = it } }
+                put("composeHash", m.composeHash); put("osImageHash", m.osImageHash); put("instanceID", m.instanceId); put("mrKMS", m.mrKms); put("keyProvider", m.keyProvider?.toHex()) } }
+            assertEquals(name, want, got)
+        }
+    }
+
+    /** protects: for a report near.ai's SDK verified its reading counts, and the app's own list, when it is there, may not say something else. With none the SDK's is enough. */
+    @Test fun everySharedVerifiedReportIsReadAsTheSdkMeasuredIt() {
+        val rows = Json.parseToJsonElement(javaClass.getResource("/fixtures/bootlog.json")!!.readText()).jsonObject.getValue("verified").jsonArray.map { it.jsonObject }
+        assertTrue(rows.size >= 13)
+        fun check(sdk: Map<String, String>) = ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), measured = ai.teemoon.nearai.verifier.RuntimeMeasurements(
+            osImageHash = sdk["osImageHash"], composeHash = sdk["composeHash"], instanceId = sdk["instanceID"], mrKms = sdk["mrKMS"])), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
+        for (row in rows) {
+            fun s(k: String) = row.getValue(k).jsonPrimitive.content
+            val said = when (val r = Rtmr3Replay.result(check(row.getValue("sdk").jsonObject.mapValues { it.value.jsonPrimitive.content }), row["events"], s("rtmr3").hexToBytes(), s("osImageHash"))) {
+                BootLogReplay.Matches -> "matches"; BootLogReplay.Absent -> "absent"; null -> "unread"
+                is BootLogReplay.Mismatch -> "mismatch:" + when (r.what) {
+                    BootLogReplay.What.RTMR3 -> "rtmr3"; BootLogReplay.What.EVENT_DIGEST -> "eventDigest"; BootLogReplay.What.COMPOSE_HASH -> "composeHash"
+                    BootLogReplay.What.OS_IMAGE_HASH -> "osImageHash"; BootLogReplay.What.OTHER_READING -> "otherReading"
+                }
+            }
+            assertEquals(s("name"), s("check"), said)
+            assertEquals("the SDK didn't verify it", null, Rtmr3Replay.result(null, row["events"], s("rtmr3").hexToBytes(), null))
+        }
+        assertEquals("there, and nobody can read it", BootLogReplay.Mismatch(BootLogReplay.What.OTHER_READING), Rtmr3Replay.result(check(emptyMap()), kotlinx.serialization.json.JsonPrimitive("no list"), ByteArray(48), null))
+    }
+    private fun sha256Hex(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).toHex()
+
     @Test fun noBootLogIsInconclusive() {
         assertTrue(Rtmr3Replay.check(JsonObject(tcb - "event_log"), nodeQuote, osImageHash) is BindingCheck.Inconclusive)
     }

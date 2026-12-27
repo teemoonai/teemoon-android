@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/SentBeforeConfirmed.swift (iOS v1.2.1)
+// ports: teemoon/Confidential/SentBeforeConfirmed.swift (iOS v1.3.0)
 //
 // MessageEntity.sentBeforeConfirmed: a sealed send that left before its attestation record was confirmed. The reply
 // machine writes it once; only [settle] rewrites it, when that record's verdict settles (reply-machine.json
@@ -10,7 +10,8 @@ object SentBeforeConfirmed {
 
     /** Mark ids; their words are decided elsewhere. */
     enum class Mark(val rawValue: String) {
-        SENT_WHILE_CHECKING("mark.sentWhileChecking"), CHECK_FAILED_AFTER_SEND("mark.checkFailedAfterSend")
+        SENT_WHILE_CHECKING("mark.sentWhileChecking"), CHECK_FAILED_AFTER_SEND("mark.checkFailedAfterSend"),
+        SENT_UNCONFIRMED("mark.sentUnconfirmed")
     }
 
     /** `<fetchedAt, epoch ms>|<nonce>`, the record a send went out on. */
@@ -18,10 +19,14 @@ object SentBeforeConfirmed {
 
     fun pending(recordKey: String) = "pending|$recordKey"
     fun failed(recordKey: String) = "failed|$recordKey"
+    /** Sent with "send anyway" over a check that ended without an answer. A version that doesn't know the word shows no mark. */
+    fun unconfirmed(recordKey: String) = "unconfirmed|$recordKey"
+    /** What the record's verdict can still rewrite. */
+    fun open(recordKey: String) = listOf(pending(recordKey), unconfirmed(recordKey))
 
     /** The value after [recordKey]'s verdict settles. Rows of other records, null and failed rows never change. */
     fun resolved(value: String?, recordKey: String, outcome: Outcome): String? {
-        if (value != pending(recordKey)) return value
+        if (value !in open(recordKey)) return value
         return when (outcome) {
             Outcome.PASS -> null
             Outcome.HARD_FAIL -> failed(recordKey)
@@ -33,6 +38,7 @@ object SentBeforeConfirmed {
         value == null -> null
         value.startsWith("pending|") -> Mark.SENT_WHILE_CHECKING
         value.startsWith("failed|") -> Mark.CHECK_FAILED_AFTER_SEND
+        value.startsWith("unconfirmed|") -> Mark.SENT_UNCONFIRMED
         else -> null
     }
 

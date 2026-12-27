@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/IncidentCardDismissal.swift (backlog #60): the five
+// ports: teemoon/Views/Chat/IncidentCardDismissal.swift (iOS, not in its public tree; the iOS repo): the five
 //        cases iOS pins at that commit, plus android's key format, FNV-1a-64 check values and the reader scan.
-// Backlog #60: an X dismisses the near.ai incident card on the trust sheet. The dismissal is a prefs key per record revision; it hides
+// : an X dismisses the near.ai incident card on the trust sheet. The dismissal is a prefs key per record revision; it hides
 // that card only. The expert incidents list, the one-time sheet, levels, locks, tint, verdicts and the send gate never read it.
 package ai.teemoon.app
 

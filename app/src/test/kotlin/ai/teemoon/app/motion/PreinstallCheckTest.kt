@@ -1,4 +1,4 @@
-// The pre-install check (pm 2026-11-30, after the iOS coconut port: the keyboard covered the composer, the title bar's
+// The pre-install check (2026-11-30, after the iOS coconut port: the keyboard covered the composer, the title bar's
 // menu and settings were gone, the status bar overlapped the banner). Every theme (the coconut can drawing its poster)
 // × dark and light, a short chat with text in the composer, under a Pixel's bars (24 dp status, 48 dp gesture nav), with
 // the keyboard up and down. Asserted, not only drawn: the composer and send above the keyboard; the chats and settings

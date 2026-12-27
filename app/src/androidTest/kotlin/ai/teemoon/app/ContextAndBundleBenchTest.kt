@@ -321,7 +321,7 @@ class ContextAndBundleBenchTest {
         scenario.close()
     }
 
-    /** The same on the chip's NPU bundle (the maintainer, 2026-10-21, via pm: keep and delete-clears on the NPU), skipped without one. */
+    /** The same on the chip's NPU bundle (the maintainer, 2026-10-21, via review: keep and delete-clears on the NPU), skipped without one. */
     @Test fun npuDeletingAChatDropsTheKeptConversation() = runBlocking {
         log("device ${Build.MANUFACTURER} ${Build.MODEL} soc=${Build.SOC_MODEL} sdk=${Build.VERSION.SDK_INT}")
         val scenario = launch()

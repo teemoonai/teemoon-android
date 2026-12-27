@@ -34,6 +34,17 @@ or native library fails with its name. `apksigcopier compare` or `diffoscope` re
 If bundletool finds `~/.android/debug.keystore` it signs the rebuilt APK with it; that signature is set
 aside by the comparison like any other.
 
+## What the rebuild does not cover: the verifier's engine
+
+Since 1.3.0, near.ai's hardware verifier modules (`dcap.wasm`, `snp-tdx-verifier.wasm`) run in Jetpack JavaScriptEngine:
+V8 inside the WebView provider's isolated sandbox process. What this page verifies is inside the APK: the two modules, the
+JavaScript glue that hosts them (`verifier-glue.js`), the six engine self-test requests, and the Kotlin that pins them
+by SHA-256 and runs them. The engine that computes the verifier's answer is not: it is the WebView provider's code, a
+system-verified package that updates through Play on its own schedule, so it is outside this reproducible build and a
+rebuild says nothing about it. What ties an engine to known answers is the self-test: each new isolate must reply to the
+six pinned requests with the pinned bytes before it sees a real one, and a phone whose WebView cannot run the modules
+blocks the check rather than passing it. Design: `docs/JSENGINE_VERIFIER_DESIGN.md`.
+
 ## What makes the build deterministic
 
 - Gradle is pinned by the wrapper, with the distribution's checksum in `gradle-wrapper.properties`.
@@ -41,7 +52,9 @@ aside by the comparison like any other.
 - The Android Gradle Plugin normalizes zip entry order and timestamps; no code shrinker runs, so there is no
   minification map to reorder; there is no build timestamp in the tree. The release variant's `BuildConfig` holds only
   values fixed by the source (version name and code, build-type flags): `DEV_SHA`, the commit settings shows on a debug or
-  dev build, is the constant `null` in release, so the store build never embeds a sha of its own.
+  dev build, is the constant `null` in release, so the store build never embeds a sha of its own. `DEV_BUILD_TIME`, the
+  dev app's build minute for its version line, exists only with `-Pteemoon.devId=true`
+  (ai.teemoon.dev): the store variants have no such field (`VersionLineTest.theStoreVariantCarriesNoShaAndNoBuildTime`).
 - The only metadata AGP embeds is the git commit (`META-INF/version-control-info.textproto`), which a tag
   checkout reproduces, and the AGP version.
 - Native libraries are packed exactly as their upstream releases ship them: the build never strips them, because

@@ -1,10 +1,9 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.2.1; ChatGlassFade's composer edge v3) and the way
-//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1) lays its two edge bands over the transcript
-//        (the maintainer 2026-12-04 via pm: sharp to the panel's top, a plain 2 dp blur under it; ref private notes)
-//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.2.1; the top is the system's soft scroll-edge effect: TitleEdge.kt; the maintainer 2026-12-05 "Good", private notes)
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.3.0; ChatGlassFade's composer edge v3) and the way
+//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0) lays its two edge bands over the transcript
+//        (the maintainer 2026-12-04 via pm: sharp to the panel's top, a plain 2 dp blur under it; ref the planning notes)
+//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0; the top is the system's soft scroll-edge effect: TitleEdge.kt; the maintainer 2026-12-05 "Good", the planning notes line 248)
 package ai.teemoon.app
 
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,17 +50,17 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * How the chat's two edges are drawn. [BLUR]: Android 12+ (API 31), a RenderEffect blur of the transcript itself behind the title
- * bar and from the composer's middle down (the text above the panel is fully sharp), the composer glass over it. [SOLID]: Android 10-11
- * (no RenderEffect), and Reduce Transparency's stand-in ([systemReducesTransparency]): the page's own ground, whole from the panel's top
+ * How the chat's two edges are drawn. [BLUR]: a RenderEffect blur of the transcript itself behind the title
+ * bar and from the composer's middle down (the text above the panel is fully sharp), the composer glass over it. [SOLID]: Reduce
+ * Transparency's stand-in ([systemReducesTransparency]), and layoutlib (no RenderEffect): the page's own ground, whole from the panel's top
  * down (the 12 dp ramp above it is gone), the title bar solid. In the margin under the panel the ground is [ChatGlassFade.SOLID_MARGIN_DIM]
- * (text at half) on API 29-30, and whole (text hidden, iOS's Reduce Transparency) with the stand-in. iOS's "Reduce Transparency keeps
+ * (text faint) in layoutlib, and whole (text hidden, iOS's Reduce Transparency) with the stand-in. iOS's "Reduce Transparency keeps
  * the solid ground" (ChatGlassFade.bottomStops / topStops, reduceTransparency) is this mode.
  */
 internal enum class EdgeMode {
     BLUR, SOLID;
     companion object {
-        fun of(sdk: Int, reduceTransparency: Boolean): EdgeMode = if (sdk >= Build.VERSION_CODES.S && !reduceTransparency) BLUR else SOLID
+        fun of(reduceTransparency: Boolean): EdgeMode = if (!reduceTransparency) BLUR else SOLID
     }
 }
 
@@ -89,7 +88,7 @@ internal fun rememberEdgeMode(): EdgeMode {
     val reduce = systemReducesTransparency()
     // layoutlib (Paparazzi) draws no RenderEffect: its snapshots show the fade
     if (FrameCostArms.edgeSolid) return EdgeMode.SOLID   // the device frame test's arm only (ThemeRowSlideJankTest)
-    return override ?: if (LocalInspectionMode.current || android.os.Build.DEVICE == "layoutlib") EdgeMode.SOLID else EdgeMode.of(Build.VERSION.SDK_INT, reduce)
+    return override ?: if (LocalInspectionMode.current || android.os.Build.DEVICE == "layoutlib") EdgeMode.SOLID else EdgeMode.of(reduce)
 }
 
 /**
@@ -159,7 +158,7 @@ internal class PanelFrost(val sidePx: Float, val footPx: Float, val cornerPx: Fl
  * Until 2026-12-04 the panel was the theme's panel token at 85% over the sharp dots: 19-34/255 darker than iOS and theme-hued.
  *
  * fix/120-composer-fill (the maintainer 2026-12-09 on his Pixel at 2ae6845c, via pm: "Composer still shows alot though", then his iPhone shot,
- * private notes): until this the backdrop also held the transcript blurred 18 dp, and a
+ * the planning notes): until this the backdrop also held the transcript blurred 18 dp, and a
  * bright line half under the panel's top drew soft light streaks across its upper half (0.019 of the text's contrast in his scrolled2
  * frame); on his iPhone the glass shows none (0.007, flat to 1-2 levels with a line half under the top), so the transcript is gone from
  * under the panel. And the colour: pm's brief read the iOS tint as the theme's ground at 0.85; iOS's source tints with the SYSTEM's
@@ -525,7 +524,7 @@ internal class EdgeListPadding(private val start: Dp, private val end: Dp, priva
 /**
  * A peeker under the glass panel: only its part above the panel's top edge is drawn; the part below it is not drawn at all, so the
  * panel hides it as it hides the transcript (fix/120-peek-hidden, the maintainer 2026-12-09 on his Pixel at 452f4720, via pm: "I can clearly
- * see the moon in the composer blurred but visible"; his iPhone shot private notes shows
+ * see the moon in the composer blurred but visible"; his iPhone shot the planning notes shows
  * none of the sloth through the panel). This replaces peekFrost (d943b487, pm 2026-12-04), which drew the hidden part blurred 18 dp
  * under the 85% fill on the premise that iOS's glass frosts the character too; 18f444e4 took the transcript out from under the panel
  * (the plain ground under it), and the frosted character was the last thing showing through. iOS hides it completely (teemoon-ios

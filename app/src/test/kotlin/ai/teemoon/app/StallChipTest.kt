@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-first while iOS ports the same rule (the maintainer 2026-10-25, via pm: "Both"): a reply that PAUSES does not earn the
+// android-first while iOS ports the same rule (the maintainer 2026-10-25, via review: "Both"): a reply that PAUSES does not earn the
 // chip. At ~10 tok/s a provider like near.ai leaves 1 s gaps between 24-character chunks, and the 1 s stall timer put a
 // "thinking… Ns" row under the reply every few seconds. Now: nothing until 3 s of silence; once shown, at least 1 s on
 // screen, and gone 0.5 s after text flows again.

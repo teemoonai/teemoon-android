@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.2.1; the where-sheet filter, 1.1.0; the maintainer 2026-11-11, image-flow
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.0; the where-sheet filter, 1.1.0; the maintainer 2026-11-11, image-flow
 // mock Version 18) and conformance/wherefilter.json (kit 0.7.0), which is the contract
 package ai.teemoon.providers
 
@@ -176,13 +176,17 @@ data class WhereFilterSheet(
                 val configured = policy.providers.firstOrNull { it.sameEndpoint(preset) }
                 server(preset.name.lowercase(), configured ?: preset, preset, custom = false)
             }
-            val candidates = WhereFilter.candidates(
+            val customs = policy.ownToBrowse(filtered = showOnly.isNotEmpty()).map { server(it.id, it, it, custom = true) }
+            val shared = WhereFilter.candidates(
                 policy.filter, policy.networkSatisfied,
                 recommended = policy.recommendedDownload?.takeUnless(recommendedStepsAside)?.let(download),
                 downloadable = if (policy.getSectionIsEmpty) emptyList() else policy.downloadableModels.map(download),
                 pulls = policy.pullableProviders.map { WhereFilter.GetRow.Pull(it.id) },
-                customs = policy.browseableProviders.filter(policy::isCustom).map { server(it.id, it, it, custom = true) },
+                customs = customs,
                 presets = presets)
+            // The all tab offers the user's own cloud setups too, before "add a cloud key": switching their model is as near as a preset's
+            // (iOS WhereGetSection, 2026-12-26). Here and not in [WhereFilter.candidates], whose cells are the shared kit's.
+            val candidates = if (policy.filter != null) shared else shared?.flatMap { if (it == WhereFilter.GetRow.AddCloudKey) customs + it else listOf(it) }
             val get = candidates?.let { WhereFilter.get(it, showOnly) }
             return WhereFilterSheet(WhereFilter.count(ready.size, rows.size), WhereFilter.control(showOnly), ready, shownRecents, get,
                 WhereFilter.line(policy.filter, showOnly, ready.size + refused.size, shownRecents.size, get, imagesOnDevice), refused)

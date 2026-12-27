@@ -1,7 +1,7 @@
-// ports: teemoon/Providers/Adapters/OpenRouterAdapter.swift (iOS v1.2.1; the catalogue: handles,
+// ports: teemoon/Providers/Adapters/OpenRouterAdapter.swift (iOS v1.3.0; the catalogue: handles,
 //        listModels, buildModels, row, priceLabel, perMillion, features, extraCosts, productName
 //        and the wire contract), and the model-card `offers` half (offersURL, listOffers, buildOffers, zdrKey,
-//        zeroDataRetentionOffers, OffersResponse) (iOS v1.2.1).
+//        zeroDataRetentionOffers, OffersResponse) (iOS v1.3.0).
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName
@@ -21,7 +21,7 @@ import java.time.Instant
  * Why native rather than the generic probe: the probe keeps ids only, so every
  * row would render with no price and no context. OpenRouter is the one catalogue
  * that prices EVERY model it lists, including the frontier vendors, which is
- * also why it is the source of ListPriceSnapshot for custom first-party endpoints.
+ * also why its per-model endpoint lists are the first source of ListPriceSnapshot for custom first-party endpoints (models.dev fills the rest).
  *
  * Wire contract — https://openrouter.ai/docs/api-reference/list-available-models
  *   GET /api/v1/models — prices are USD per TOKEN as decimal strings

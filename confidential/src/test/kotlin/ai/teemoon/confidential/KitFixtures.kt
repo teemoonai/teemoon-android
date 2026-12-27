@@ -32,8 +32,10 @@ object KitFixtures {
         }
         override suspend fun get(url: String): Pair<ByteArray, Map<String, String>> {
             count++
-            val (body, headers) = responses[url] ?: throw CollateralHttpException(404, URI(url).host, URI(url).path)
-            if (url in tamper && body.isNotEmpty()) { val t = body.copyOf(); t[t.size / 2] = (t[t.size / 2].toInt() xor 0x01).toByte(); return t to headers }
+            // near.ai's SDK writes the FMSPC in capitals; Intel answers both, and the capture has the small letters teemoon asked with
+            val captured = if ("/tcb?" in url) url.substringBefore('=') + "=" + url.substringAfter('=').lowercase() else url
+            val (body, headers) = responses[captured] ?: throw CollateralHttpException(404, URI(url).host, URI(url).path)
+            if (captured in tamper && body.isNotEmpty()) { val t = body.copyOf(); t[t.size / 2] = (t[t.size / 2].toInt() xor 0x01).toByte(); return t to headers }
             return body to headers
         }
     }

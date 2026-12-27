@@ -1,10 +1,10 @@
-// ports: teemoonTests/TitleLockTintTests.swift (iOS v1.2.1; its 19 expectations, case for case: iosTitleLockTintTestsCaseForCase)
-// The title pill's E2EE lock, one tint per trust state (the maintainer 2026-12-08 via pm: "Yes lock green on title"; the approved stills are
-// private notes). Verified reads the trust page's sealing-step green (TeemoonColors.verified), so the
-// two are one signal; verifying still breathes in the secondary grey; a failure red. A near.ai incident no longer turns it orange (backlog #8,
-// The maintainer 2026-12-12 via pm: "the hack notice is informational and shouldn't change to orange. the attestation lock and the title lock should
+// ports: teemoonTests/TitleLockTintTests.swift (iOS v1.3.0; its 19 expectations, case for case: iosTitleLockTintTestsCaseForCase)
+// The title pill's E2EE lock, one tint per trust state (the maintainer 2026-12-08 via review: "Yes lock green on title"; the approved stills are
+// the planning notes). Verified reads the trust page's sealing-step green (TeemoonColors.verified), so the
+// two are one signal; verifying still breathes in the secondary grey; a failure red. A near.ai incident no longer turns it orange (
+// The maintainer 2026-12-12 via review: "the hack notice is informational and shouldn't change to orange. the attestation lock and the title lock should
 // have same color"): IncidentInformationalTest. iOS's incident rows below are Android's new rule until iOS follows.
-// Backlog #9 (pm's call for 1.2.1, after the maintainer 2026-12-10 on the incident sheet: "Why is the color that awful", and his 2026-12-12 rule
+//  (the review's call for 1.2.1, after the maintainer 2026-12-10 on the incident sheet: "Why is the color that awful", and his 2026-12-12 rule
 // above, the lock and the hero one colour): MARKS in the orange state — the hero's shield, the lock — wear the one warning orange,
 // Palette.warningMark (systemOrange #FF9500 / #FF9F0A); orange TEXT keeps #A84D08. The lock is still exactly the hero's mark colour
 // (TrustTone.markColor). iOS's orange "(hero)"/"(lock)" rows and aFlaggedRunIsOrange expect the mark until iOS follows.
@@ -95,9 +95,9 @@ class TitleLockTintTest {
         assertEquals("iOS's neutral hero is .label", p.label, TitleLockTint.of(TrustTone.OK, TrustTone.NEUTRAL, p))
     }
 
-    // --- iOS TitleLockTintTests (iOS v1.2.1), case for case (19 expectations, 17 left). Its chip modes map to the title's chip tone:
+    // --- iOS TitleLockTintTests (iOS v1.3.0), case for case (19 expectations, 17 left). Its chip modes map to the title's chip tone:
     // verified -> OK, verifying -> VERIFYING, hardBlock/mismatch -> FAILED, softDegrade -> ADVISORY; its HeaderSeverity to the hero's TrustTone.
-    // Backlog #8 (the maintainer 2026-12-12): the incident input is gone. iOS's theIncidentIsOrange rows now expect the lock as if there were no
+    //  (the maintainer 2026-12-12): the incident input is gone. iOS's theIncidentIsOrange rows now expect the lock as if there were no
     // incident (green verified, grey verifying), its incident-with-failure rows stay red, and its two "everyday incident" hero rows are
     // dropped (heroTone has no incident input). iOS still has them: the ports map records this divergence until iOS follows.
     private data class IosCase(val name: String, val chip: TrustTone, val hero: () -> TrustTone, val expected: (TeemoonPalette) -> androidx.compose.ui.graphics.Color?)
@@ -134,7 +134,7 @@ class TitleLockTintTest {
         assertEquals("rows that differ from iOS", emptyList<String>(), misses)
     }
 
-    /** A flagged run: the hero's shield and the lock are both the one warning orange (backlog #9), so lock == hero holds. */
+    /** A flagged run: the hero's shield and the lock are both the one warning orange, so lock == hero holds. */
     @Test fun aFlaggedRunIsTheWarningMarkOnBoth() = palettes.forEach { p ->
         assertEquals("hero", Palette.warningMark.of(p.dark), TrustTone.ADVISORY.markColor(p))
         assertEquals("lock", Palette.warningMark.of(p.dark), TitleLockTint.of(TrustTone.OK, TrustTone.ADVISORY, p))
@@ -143,6 +143,6 @@ class TitleLockTintTest {
     /** Orange TEXT is not a mark: the tone's text colour keeps the text orange (#A84D08 in light) for contrast. */
     @Test fun orangeTextKeepsTheTextOrange() = palettes.forEach { p -> assertEquals(p.orange, TrustTone.ADVISORY.color(p)) }
 
-    // The incident rows (open/closed, seen/unseen) moved to IncidentInformationalTest: backlog #8, the maintainer 2026-12-12, the incident no longer
+    // The incident rows (open/closed, seen/unseen) moved to IncidentInformationalTest:, the maintainer 2026-12-12, the incident no longer
     // colours the hero or the lock (they were orange while open or unseen: the maintainer 2026-12-09 "Yes, green after the notice is read").
 }

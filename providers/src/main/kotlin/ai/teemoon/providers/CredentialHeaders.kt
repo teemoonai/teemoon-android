@@ -5,6 +5,9 @@ package ai.teemoon.providers
 
 import java.util.concurrent.ConcurrentHashMap
 
+/** A stored or typed key that is not one key. Never says what it is. */
+class UnsendableKey : java.io.IOException("not one key: nothing was sent")
+
 /**
  * Every header name a transport has put a key under, lowercased. [OpenAiTransport] registers its custom
  * `authHeaderName` when it is built with a key; the debug copy path masks any registered name as well as the standard
@@ -21,11 +24,33 @@ object CredentialHeaders {
      * filter and the copy mask do not know — only the chat transport registered at first, and the /models fetch, the
      * probes and OpenRouter's lists did not (the local audit of c0ed24c, 2026-10-13).
      */
-    fun attach(headers: MutableMap<String, String>, apiKey: String, authHeaderName: String?) {
-        val key = apiKey.trim()
+    fun attach(headers: MutableMap<String, String>, apiKey: String, authHeaderName: String?, to: String? = null) {
+        val key = checked(apiKey, to)
         if (key.isEmpty()) return
         if (authHeaderName != null) { register(authHeaderName); headers[authHeaderName] = key } else headers["Authorization"] = "Bearer $key"
     }
+
+    /**
+     * ONE KEY AND NOTHING ELSE: no space, no line break, no control character, no letter a header can't carry. Two keys on one line, saved as one,
+     * went to one provider (2026-12-27). What fails this is never stored ([Keystore.save]) and never put in a header, wherever it came from.
+     */
+    fun isSendable(key: String): Boolean = key.isNotEmpty() && key.all { it in '!'..'~' }
+
+    /**
+     * The same for a key on its way to [url]. A server teemoon knows nothing of ([KeyEntry.Place.isCustom]) may have one with spaces inside, as llama.cpp's
+     * --api-key takes (`my secret`): one saved by an earlier version is sent there as it was ([KeyEntry] says who can still enter one). Never with a line break or a control character, and never when a
+     * known provider's key is in the text.
+     */
+    fun isSendable(key: String, url: String?): Boolean = isSendable(key) || url != null && KeyEntry.isPhrase(key) && KeyEntry.Place.at(url).isCustom
+
+    /** Whether [key] may be stored for [url]: one with spaces only for one of the user's own machines. */
+    fun mayStore(key: String, url: String?): Boolean = isSendable(key) || isSendable(key, url) && KeyEntry.Place.at(url!!).isOwnMachine
+
+    /** [apiKey] trimmed, for a header. Throws [UnsendableKey] before there is a request. Empty stays empty: no key. */
+    fun checked(apiKey: String, to: String? = null): String = apiKey.trim().also { if (it.isNotEmpty() && !isSendable(it, to)) throw UnsendableKey() }
+
+    /** The same rule on a request that is made already: the value under any name a key rides in, "Bearer" and one space before it. */
+    fun carriesUnsendable(name: String, value: String, url: String?): Boolean = name.lowercase() in all() && value.isNotEmpty() && !isSendable(value.removePrefix("Bearer "), url)
 
     fun isCredential(name: String): Boolean = name.trim().lowercase() in names
 

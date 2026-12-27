@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EELiveSmokeTests.swift (iOS v1.2.1; attestedEncryptedRoundTrip) + android-only: a report of
+// ports: teemoonTests/E2EELiveSmokeTests.swift (iOS v1.3.0; attestedEncryptedRoundTrip) + android-only: a report of
 //        every verifier the session runs, over the same record.
 //
 // LIVE. Costs one tiny request. Never part of the offline gate: it runs only
@@ -8,7 +8,7 @@
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationService
-import ai.teemoon.confidential.NrasService
+import ai.teemoon.confidential.NearSdkHardware
 import ai.teemoon.confidential.ProvenanceService
 import ai.teemoon.confidential.TeeContext
 import ai.teemoon.confidential.TlsAttestationVerifier
@@ -95,7 +95,7 @@ class NearAILiveSmokeTest {
         }
 
         // 4. The rest of the verifier fan-out, over the same record (the app runs these from the session).
-        record.nvidiaPayload?.let { println("[live] NRAS: ${NrasService(log = log).verify(it, record.modelNonce)}") }
+        record.nvidiaPayload?.let { println("[live] NRAS: ${NearSdkHardware.inMemory.nvidia.check(it, record.modelNonce)}") }
         provider.directGPUNodeUrl?.let { println("[live] TLS attestation: ${TlsAttestationVerifier(log = log).verify(it)}") }
         val manifests = listOf("gateway" to (record.composeManifest ?: ""), "model" to (record.gpuNodeComposeManifest ?: "")).filter { it.second.isNotEmpty() }
         if (manifests.isNotEmpty()) {

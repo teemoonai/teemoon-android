@@ -1,10 +1,10 @@
-// ports: teemoonTests/teemoonTests.swift (iOS v1.2.1; the ChatGeneration suite: alreadyRunning, generateStreamsThroughAStubTransport,
+// ports: teemoonTests/teemoonTests.swift (iOS v1.3.0; the ChatGeneration suite: alreadyRunning, generateStreamsThroughAStubTransport,
 //        emptyReplyBecomesAStatedFailure; the two waitUntilStopped tests are Swift-continuation plumbing with no Kotlin counterpart —
 //        the coroutine Job is awaited directly)
-//        teemoonTests/SendPrepTests.swift (iOS v1.2.1; postPrepareRefusalHonoursTheSettledGate); AppStateTests' postPrepareRefusal
+//        teemoonTests/SendPrepTests.swift (iOS v1.3.0; postPrepareRefusalHonoursTheSettledGate); AppStateTests' postPrepareRefusal
 //        halves (9f4aa84, 4ea1dda) ride the send-level cases below
-//        teemoonTests/ConfirmPendingSendAnywayTests.swift (iOS v1.2.1; aConfirmationDoesNotCarryOverToADifferentReason) and
-//        (iOS v1.2.1; a hard verdict while asked sends nothing)
+//        teemoonTests/ConfirmPendingSendAnywayTests.swift (iOS v1.3.0; aConfirmationDoesNotCarryOverToADifferentReason) and
+//        (iOS v1.3.0; a hard verdict while asked sends nothing)
 package ai.teemoon.app
 
 import ai.teemoon.inference.GenerationTransport
@@ -14,7 +14,7 @@ import ai.teemoon.confidential.TrustSendPolicy
 import ai.teemoon.providers.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -30,6 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import ai.teemoon.confidential.AttestationRecord
 import ai.teemoon.confidential.ConfidentialSession
+import ai.teemoon.confidential.NrasVerification
 import ai.teemoon.confidential.TlsAttestation
 import ai.teemoon.confidential.sealedModelWentPlain
 import ai.teemoon.inference.LlmError
@@ -43,10 +44,10 @@ import kotlinx.coroutines.launch
 class ChatViewModelTest {
     /** These sessions read the send gate while a near.ai tier is still unknown, run to idle: no tier deadline inside them. */
     private val TIER_WAITS: Long? = null
-    // NO saved tier list (pm 2026-10-31): a list recorded "seen" here hid a fresh install's plain-TLS near.ai send
+    // NO saved tier list (2026-10-31): a list recorded "seen" here hid a fresh install's plain-TLS near.ai send
     // (UnseenTierSendGateTest). The gate must hold from the first launch, so every case starts where a new user does.
 
-    private val dispatcher = StandardTestDispatcher()
+    private val dispatcher = UnconfinedTestDispatcher()
     @Before fun up() { Dispatchers.setMain(dispatcher); ai.teemoon.providers.NearAIModelCatalog.tierListSeenOverride = false }
     @After fun down() { Dispatchers.resetMain(); ai.teemoon.providers.NearAIModelCatalog.tierListSeenOverride = null }
 
@@ -142,7 +143,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * A2 (pm sweep 2026-11-06): stop() settles the screen at once (isStreaming false) while the stopped turn's job
+     * A2 (review sweep 2026-11-06): stop() settles the screen at once (isStreaming false) while the stopped turn's job
      * runs until its read returns. A send in that window passed the screen's check, the composer cleared, and the
      * turn refused to begin: the message was lost. It now waits for the stopped turn, then goes.
      */
@@ -291,7 +292,7 @@ class ChatViewModelTest {
         val vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, _, _, _, _, _, _ -> transport })
         vm.send("hello"); advanceUntilIdle()
         assertEquals("nothing reached the wire", 0, transport.calls)
-        assertEquals(postPrepareRefusal(TrustSendPolicy.BLOCK, false, false), vm.state.value.error)
+        assertEquals(postPrepareRefusal(TrustSendPolicy.BLOCK, false, false, ai.teemoon.confidential.BlockFraming.FAILED), vm.state.value.error)
         assertNull("a refusal is abandoned, not booked as an unsealed request", session.lastRequestUsedE2EE)
     }
 
@@ -351,7 +352,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * "don't send" on a fresh send (reply-machine.json 0.6.1 "returned"; the maintainer's rule via pm, 2026-11-06): the
+     * "don't send" on a fresh send (reply-machine.json 0.6.1 "returned"; the maintainer's rule via 2026-11-06): the
      * question leaves the chat and the store, its text goes back to the composer, nothing is sent, no marker shows.
      */
     @Test fun dontSendReturnsTheQuestionToTheComposer() = runTest(dispatcher) {
@@ -369,7 +370,67 @@ class ChatViewModelTest {
     }
 
     /**
-     * "Never destroy a reply the user had" (reply-machine.json 0.6.2; the maintainer's rule via pm, 2026-11-06): a retry
+     * protects: a message that never left carries no line that says it was sent (2026-12-24: the card said "it wasn't sent" right under "sent while near.ai's hardware was
+     * still being checked"). One that may have left keeps it. The request is counted as the transport is asked for it, one sent again for a tool or a busy service too.
+     */
+    @Test fun aSendThatNeverLeftIsNotMarkedAsSent() = runTest(dispatcher) {
+        fun card(line: String, cause: Throwable) = ai.teemoon.inference.LlmError(ai.teemoon.inference.LlmError.Source.Provider("near.ai"), line, underlyingError = cause)
+        val notSealed = card("the request couldn't be encrypted, so it wasn't sent.", ai.teemoon.confidential.E2EEError.EncryptionFailed)
+        val call = TurnResult(content = "", toolCalls = mapOf(0 to ai.teemoon.inference.ToolCallState("c1", "no_such_tool", "{}")), finishReason = "tool_calls")
+        val cases = listOf(
+            Triple("not sealed", listOf<Any>(notSealed), true), Triple("sealed away", listOf<Any>(card("changed", ai.teemoon.confidential.SealRevoked("changed", afterARequest = false))), true),
+            Triple("the pin refused", listOf<Any>(card(ai.teemoon.confidential.GatewayPinRefused.USER_MESSAGE, ai.teemoon.confidential.GatewayPinRefused())), true),
+            Triple("no secure connection", listOf<Any>(javax.net.ssl.SSLHandshakeException("x")), true),
+            Triple("cut", listOf<Any>(java.net.SocketException("reset")), false), Triple("not sealed after an earlier request", listOf(call, notSealed), false),
+            Triple("no secure connection after an earlier request", listOf(call, javax.net.ssl.SSLHandshakeException("x")), false))
+        for ((name, answers, neverLeft) in cases) {
+            val left = answers.toMutableList()
+            val (vm, dao, _) = stillChecking(transport = object : GenerationTransport {
+                override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult =
+                    left.removeAt(0).let { if (it is Throwable) throw it else it as TurnResult }
+            })
+            vm.send("hello"); advanceUntilIdle(); vm.answerStillChecking(sendIt = true); advanceUntilIdle()
+            assertTrue("$name: asked for all of it", left.isEmpty()); assertNotNull("$name: the card", vm.state.value.error)
+            val marks = dao.messages.filter { it.role == "assistant" }.map { it.sentBeforeConfirmed } + vm.state.value.messages.filter { it.role == "assistant" }.map { it.sentBeforeConfirmed }
+            assertTrue("$name: ${vm.state.value.error} $marks", marks.isNotEmpty())
+            assertTrue("$name: ${vm.state.value.error} $marks", marks.all { if (neverLeft) it == null else it?.startsWith("pending|") == true })
+            stillCheckingSession?.clearDerivedState(resetCounts = true)
+        }
+    }
+
+    /**
+     * protects: a question on screen is about something that is still so (2026-12-24; the shared rows, sendgate-legs.json `question`): "still checking" goes down when the checks
+     * end, and the message is back in the composer. Nothing is sent without a tap, and a block keeps the question, whose words are then the block's.
+     */
+    @Test fun theStillCheckingQuestionEndsWithTheChecks() = runTest(dispatcher) {
+        assertEquals(5, ai.teemoon.confidential.SendGateLegs.question.size)
+        // a known tier: an unknown one is itself still being checked
+        val model = "zai-org/QUESTION-ENDS-PROBE"
+        ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(model to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN))
+        for ((end, question) in ai.teemoon.confidential.SendGateLegs.question.filterValues { it != "says still checking" }) {   // that row: SendChoicesTest
+            val tls = kotlinx.coroutines.CompletableDeferred<TlsAttestation>()
+            val (vm, dao, transport) = stillChecking(tls, model = model)
+            vm.send("hello"); advanceUntilIdle()
+            assertTrue("$end: the question is asked", vm.state.value.hardwareConfirmRequested)
+            val s = stillCheckingSession!!
+            when (end) { "nvidia no answer" -> s.gpuAttestation = NrasVerification.Inconclusive("unreachable"); "nvidia refused" -> s.gpuAttestation = NrasVerification.Failed("rejected") }
+            if (end != "nothing yet") tls.complete(TlsAttestation.Verified)
+            advanceUntilIdle()
+            val closes = question == "closes"; val now = vm.state.value
+            assertEquals("$end: the question", !closes, now.hardwareConfirmRequested); assertEquals(end, if (closes) 1 else 0, now.askEnded)
+            assertEquals("$end: the message", if (closes) "hello" else null, now.returnedQuestion?.text)
+            assertEquals("$end: sent without a tap", 0, transport.calls); assertNull(end, now.error)
+            assertEquals("$end: what the screen asks", end == "nothing yet", asksStillChecking(now.hardwareConfirmRequested, s.sendPolicy, s.sendPending))
+            if (closes) assertTrue("$end: nothing left in the chat", now.messages.isEmpty() && dao.messages.none { it.threadId == "t" }) else vm.answerStillChecking(sendIt = false)
+            // the gate decides whether the words it has by then offer a send
+            val page = trustSnapshot(s, stillCheckingPlace!!)
+            assertEquals("$end: says the end, and offers a send", question == "says the end", page.alertTitle == E2EEAsk.TIER_GAVE_UP_TITLE && page.sendChoices.contains(E2EESendChoice.SendSealedUnconfirmed) && !page.sendPending)
+            advanceUntilIdle(); s.clearDerivedState(resetCounts = true)
+        }
+    }
+
+    /**
+     * "Never destroy a reply the user had" (reply-machine.json 0.6.2; the maintainer's rule via 2026-11-06): a retry
      * changes nothing on disk until its request goes out. Declined at the still-checking question, the reply the user
      * already had stands as it was — in the chat and in the store, no marker — and nothing is sent.
      */
@@ -407,35 +468,50 @@ class ChatViewModelTest {
         assertEquals("precondition: the verdict is hard", TrustSendPolicy.BLOCK, stillCheckingSession?.sendPolicy)
         vm.answerStillChecking(sendIt = true); advanceUntilIdle()
         assertEquals("nothing reached the wire", 0, transport.calls)
-        assertTrue("no reply row is left", dao.messages.none { it.role == "assistant" })
-        assertEquals("the question returns to the composer", "hello", vm.state.value.returnedQuestion?.text)
+        // the maintainer's call (2026-12-18, review of the pin-refusal round item 1): a refusal keeps the question in its chat, unsent, with
+        // retry — only a tapped decline returns it to the composer. Its reply row stays FAILED, empty and unsealed.
+        assertNull("only a tapped decline returns the question", vm.state.value.returnedQuestion)
+        assertEquals("hello", vm.state.value.messages.last { it.role == "user" }.text)
+        assertTrue(dao.messages.filter { it.role == "assistant" }.all { it.status == "failed" && !it.isE2EE && it.content.isEmpty() })
         assertFalse(vm.state.value.hardwareConfirmRequested)
         assertFalse(vm.state.value.isStreaming)
-        assertEquals("the existing hard refusal shows", postPrepareRefusal(TrustSendPolicy.BLOCK, false, false), vm.state.value.error)
+        assertEquals("the existing hard refusal shows", postPrepareRefusal(TrustSendPolicy.BLOCK, false, false, ai.teemoon.confidential.BlockFraming.FAILED), vm.state.value.error)
         stillCheckingSession?.clearDerivedState(resetCounts = true)
     }
 
     /**
      * F4 (sendgate.json 0.5.14 confirmScope; iOS ConfirmPendingSendAnywayTests.aConfirmationDoesNotCarryOverToADifferentReason):
      * the still-checking answer is for (this record, pending). TLS came back inconclusive while it was up — a different,
-     * soft reason with its own question — and the answer must not carry the send past it.
+     * soft reason with its own question — and the answer must not carry the send past it. Since 2026-12-24 the question stays up in the words of
+     * what the checks ended on, and an answer to THOSE words sends, sealed.
      */
     @Test fun aStillCheckingAnswerDoesNotCarryOverToADifferentReason() = runTest(dispatcher) {
-        val tls = kotlinx.coroutines.CompletableDeferred<TlsAttestation>()
         // a known tier: since S30 an unknown one is itself pending, and the soft TLS reason would never be the only thing left
         val model = "zai-org/F4-DIFFERENT-REASON-PROBE"
         ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(model to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN))
-        val (vm, dao, transport) = stillChecking(tls, model = model)
-        vm.send("hello"); advanceUntilIdle()
-        assertTrue("the question is asked", vm.state.value.hardwareConfirmRequested)
-        tls.complete(TlsAttestation.Inconclusive("probe unreachable")); advanceUntilIdle()
-        val s = stillCheckingSession!!
-        assertTrue("precondition: a different, soft reason", !s.verdictsPending && s.sendPolicy == TrustSendPolicy.CONFIRM)
-        vm.answerStillChecking(sendIt = true); advanceUntilIdle()
-        assertEquals("the still-checking answer carried the send past an unconfirmed reason", 0, transport.calls)
-        assertTrue("no reply row is left", dao.messages.none { it.role == "assistant" })
-        assertEquals("the question returns to the composer", "hello", vm.state.value.returnedQuestion?.text)
-        s.clearDerivedState(resetCounts = true)
+        for (answers in listOf("the old words", "the new words")) {
+            val tls = kotlinx.coroutines.CompletableDeferred<TlsAttestation>()
+            val (vm, dao, transport) = stillChecking(tls, model = model)
+            vm.send("hello"); advanceUntilIdle()
+            assertTrue("the question is asked", vm.state.value.hardwareConfirmRequested)
+            val old = vm.askKey()
+            tls.complete(TlsAttestation.Inconclusive("probe unreachable")); advanceUntilIdle()
+            val s = stillCheckingSession!!
+            assertTrue("precondition: a different, soft reason", !s.verdictsPending && s.sendPolicy == TrustSendPolicy.CONFIRM)
+            assertTrue("the question stays, for its answer", vm.state.value.hardwareConfirmRequested && vm.state.value.returnedQuestion == null)
+            vm.answerStillChecking(sendIt = true, askedKey = if (answers == "the old words") old else vm.askKey()); advanceUntilIdle()
+            if (answers == "the new words") {
+                assertEquals(answers, 1, transport.calls); assertNull(vm.state.value.error)
+                s.clearDerivedState(resetCounts = true); continue
+            }
+            assertEquals("the still-checking answer carried the send past an unconfirmed reason", 0, transport.calls)
+            // the maintainer's call (2026-12-18, review of the pin-refusal round item 1): a refusal keeps the question in its chat, unsent, with
+            // retry — only a tapped decline returns it to the composer. Its reply row stays FAILED, empty and unsealed.
+            assertNull("only a tapped decline returns the question", vm.state.value.returnedQuestion)
+            assertEquals("hello", vm.state.value.messages.last { it.role == "user" }.text)
+            assertTrue(dao.messages.filter { it.role == "assistant" }.all { it.status == "failed" && !it.isE2EE && it.content.isEmpty() })
+            s.clearDerivedState(resetCounts = true)
+        }
     }
 
     /** The question's offered choices follow the live policy, not the gate its screen captured. */
@@ -496,19 +572,22 @@ class ChatViewModelTest {
         stillCheckingSession?.clearDerivedState(resetCounts = true)
     }
 
-    /** C2 (iOS retryE2EEAndGenerate): after a hard block nothing is sent on its own, even once the state reads allow — the alert comes back. */
-    @Test fun afterAHardBlockTheAlertComesBackEvenWhenItNowAllows() = runTest(dispatcher) {
+    /** C2 (iOS retryE2EEAndGenerate): after a hard block nothing is sent on its own, even once the state reads allow. Nor is anything asked over a green chat (2026-12-24): the message waits for its next tap. */
+    @Test fun afterAHardBlockNothingGoesByItselfAndNothingIsAskedOverAGreenChat() = runTest(dispatcher) {
         val tls = kotlinx.coroutines.CompletableDeferred<TlsAttestation>()
-        val (vm, _, _) = stillChecking(tls)
+        // a known tier: an unknown one is itself still being checked
+        val model = "zai-org/CLEAN-AFTER-A-BLOCK-PROBE"
+        ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(model to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN))
+        val (vm, _, _) = stillChecking(tls, model = model)
         tls.complete(TlsAttestation.Verified); advanceUntilIdle()
-        assertEquals("precondition", TrustSendPolicy.ALLOW, stillCheckingSession?.sendPolicy)
-        assertEquals(ChatViewModel.AfterReverify.ASK, vm.afterReverify(wasHardBlock = true, captured = vm.reverifyCapture()))
+        assertTrue("precondition", stillCheckingSession!!.checkedClean)
+        assertNull(vm.afterReverify(wasHardBlock = true, captured = vm.reverifyCapture()))
         assertEquals(ChatViewModel.AfterReverify.GO, vm.afterReverify(wasHardBlock = false, captured = vm.reverifyCapture()))
         stillCheckingSession?.clearDerivedState(resetCounts = true)
     }
 
     /**
-     * F4 strict (sendgate.json 0.5.15; the maintainer 2026-11-07; iOS ConfirmPendingSendAnywayTests (iOS v1.2.1)): Intel's
+     * F4 strict (sendgate.json 0.5.15; the maintainer 2026-11-07; iOS ConfirmPendingSendAnywayTests (iOS v1.3.0)): Intel's
      * couldn't-check is already known while TLS still runs. The ask answers that reason — one answer covers the record —
      * and the send goes out.
      */
@@ -527,7 +606,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * Window B (reply-machine.json 0.6.6 lifecycle/confirm-for-a-sealed-send-never-goes-plain; iOS v1.2.1): "send" to
+     * Window B (reply-machine.json 0.6.6 lifecycle/confirm-for-a-sealed-send-never-goes-plain; iOS v1.3.0): "send" to
      * the still-checking question for a sealed send, but near.ai's tier resolved to third-party meanwhile. Nothing goes
      * out; the held turn ends like a decline and the question comes back.
      */
@@ -541,9 +620,12 @@ class ChatViewModelTest {
             vm.answerStillChecking(sendIt = true); advanceUntilIdle()
             assertEquals("the confirmed sealed send went out", 0, transport.calls)
             assertFalse(vm.state.value.isStreaming)
-            assertEquals("the question did not come back to the composer", "hello", vm.state.value.returnedQuestion?.text)
-            assertTrue(dao.messages.isEmpty())
-            assertNull("a decline, not a card", vm.state.value.error)
+            // the maintainer's call (2026-12-18, review of the pin-refusal round item 1): a refusal keeps the question in its chat, unsent, with
+            // retry — only a tapped decline returns it to the composer. Its reply row stays FAILED, empty and unsealed.
+            assertNull("only a tapped decline returns the question", vm.state.value.returnedQuestion)
+            assertEquals("hello", vm.state.value.messages.last { it.role == "user" }.text)
+            assertTrue(dao.messages.filter { it.role == "assistant" }.all { it.status == "failed" && !it.isE2EE && it.content.isEmpty() })
+            assertEquals("the unsent row's line, not an error card", ai.teemoon.chat.HeldSendMachine.Copy.NOT_SENT, vm.state.value.error)
         } finally { stillCheckingSession?.clearDerivedState(resetCounts = true); ai.teemoon.providers.NearAIModelCatalog.resetTierCache() }
     }
 
@@ -641,7 +723,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * Window A (0.6.6 lifecycle/a-turn-started-attestable-never-goes-plain; iOS v1.2.1): the turn starts attestable
+     * Window A (0.6.6 lifecycle/a-turn-started-attestable-never-goes-plain; iOS v1.3.0): the turn starts attestable
      * (unknown tier) and the tier resolves to third-party while prepareTurn waits, before the gate, with no ask. It must
      * not leave unsealed: nothing is sent, the question comes back.
      */
@@ -654,8 +736,11 @@ class ChatViewModelTest {
             launch { delay(150); ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(model to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_THIRD_PARTY)) }
             vm.send("hello"); advanceUntilIdle()
             assertEquals("a turn that started attestable went out unsealed", 0, transport.calls)
-            assertEquals("the question did not come back to the composer", "hello", vm.state.value.returnedQuestion?.text)
-            assertTrue(dao.messages.isEmpty())
+            // the maintainer's call (2026-12-18, review of the pin-refusal round item 1): a refusal keeps the question in its chat, unsent, with
+            // retry — only a tapped decline returns it to the composer. Its reply row stays FAILED, empty and unsealed.
+            assertNull("only a tapped decline returns the question", vm.state.value.returnedQuestion)
+            assertEquals("hello", vm.state.value.messages.last { it.role == "user" }.text)
+            assertTrue(dao.messages.filter { it.role == "assistant" }.all { it.status == "failed" && !it.isE2EE && it.content.isEmpty() })
         } finally { stillCheckingSession?.clearDerivedState(resetCounts = true); ai.teemoon.providers.NearAIModelCatalog.resetTierCache() }
     }
 
@@ -691,14 +776,18 @@ class ChatViewModelTest {
     /** A switch to another model of the same setup while the question is up: the turn is no longer the selected place's (ownsTurn), so nothing goes out. */
     @Test fun aConfirmAfterAModelSwitchSendsNothing() = runTest(dispatcher) {
         try {
-            val (vm, _, transport) = stillChecking()
+            val (vm, dao, transport) = stillChecking()
             vm.send("hello"); advanceUntilIdle()
             assertTrue("precondition: asked", vm.state.value.hardwareConfirmRequested)
             val asked = stillCheckingSession!!.activeProvider!!
             activeOverride = asked.copy(model = "zai-org/another-model")
             vm.answerStillChecking(sendIt = true); advanceUntilIdle()
             assertEquals("sent for a model no longer selected", 0, transport.calls)
-            assertEquals("hello", vm.state.value.returnedQuestion?.text)
+            // the maintainer's call (2026-12-18, review of the pin-refusal round item 1): a refusal keeps the question in its chat, unsent, with
+            // retry — only a tapped decline returns it to the composer. Its reply row stays FAILED, empty and unsealed.
+            assertNull("only a tapped decline returns the question", vm.state.value.returnedQuestion)
+            assertEquals("hello", vm.state.value.messages.last { it.role == "user" }.text)
+            assertTrue(dao.messages.filter { it.role == "assistant" }.all { it.status == "failed" && !it.isE2EE && it.content.isEmpty() })
         } finally { activeOverride = null; stillCheckingSession?.clearDerivedState(resetCounts = true) }
     }
 
@@ -754,11 +843,12 @@ class ChatViewModelTest {
     }
 
     private var stillCheckingSession: ConfidentialSession? = null
+    private var stillCheckingPlace: Provider? = null
     /** The selected provider, once a test switches it; null = the rig's near.ai setup. */
     private var activeOverride: Provider? = null
     /** [tls] is the TLS check's answer; by default it never comes, so the verdict stays pending. */
     /** [model]: stamp the record for a model id no other test uses, so its near.ai tier can be moved safely. */
-    private fun kotlinx.coroutines.test.TestScope.stillChecking(tls: kotlinx.coroutines.Deferred<TlsAttestation>? = null, model: String? = null): Triple<ChatViewModel, FakeChatDao, Scripted> {
+    private fun kotlinx.coroutines.test.TestScope.stillChecking(tls: kotlinx.coroutines.Deferred<TlsAttestation>? = null, model: String? = null, transport: GenerationTransport? = null): Triple<ChatViewModel, FakeChatDao, Scripted> {
         val preview = AttestationRecord.preview.let { if (model != null) it.copy(model = model) else it }
         val near = Provider.nearAI.copy(id = preview.providerID, model = preview.model ?: Provider.nearAI.model)
         val session = ConfidentialSession(this, { activeOverride ?: near }, credentialFor = { "" },
@@ -767,12 +857,12 @@ class ChatViewModelTest {
         session.attestation = preview
         session.lastRequestUsedE2EE = true
         session.verifyTls(near)
-        stillCheckingSession = session
+        stillCheckingSession = session; stillCheckingPlace = near
         val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
-        val transport = Scripted(listOf(TurnResult(content = "a sealed answer")))
+        val scripted = Scripted(listOf(TurnResult(content = "a sealed answer")))
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { activeOverride ?: near }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, _, _, _, _, _, _ -> transport })
-        return Triple(vm, dao, transport)
+            makeTransport = { _, _, _, _, _, _, _ -> transport ?: scripted })
+        return Triple(vm, dao, scripted)
     }
 
     /** A plain-TLS provider never waits on verdicts it does not have (iOS, NVIDIA): the send goes out. */
@@ -814,6 +904,18 @@ class ChatViewModelTest {
         vm.send("another question"); advanceUntilIdle()
         assertEquals("a turn went out with no place: $endpoints", 1, transport.calls)
         assertTrue("an endpoint nobody chose: $endpoints", endpoints.none { "10.0.2.2" in it })
+    }
+
+    /** protects: a turn whose place has no model sends nothing and loses nothing, whatever the tap asked: a model can go while the gate's question is up. */
+    @Test fun aTurnWithNoModelSendsNothingAndLosesNothing() = runTest(dispatcher) {
+        var current = Provider.fireworks; val transport = Scripted(listOf(TurnResult(content = "an answer")))
+        val vm = ChatViewModel(provider = { current }, credential = { "sk-test" }, makeTransport = { _, _, _, _, _, _, _ -> transport })
+        vm.send("a question"); advanceUntilIdle(); val before = vm.state.value.messages.map { it.role to it.text }
+        current = current.copy(model = "", equippedModels = null)
+        for (go in listOf<() -> Unit>({ assertTrue("the composer keeps it", !vm.send("another", acceptedDegrade = true)) }, { vm.retryLastTurn(acceptedDegrade = true) }, { vm.thinkHarder(vm.state.value.messages.last().id) })) {
+            go(); advanceUntilIdle(); assertEquals(before, vm.state.value.messages.map { it.role to it.text }); assertTrue(vm.state.value.needsModel); vm.placeRequestShown(); assertTrue(!vm.state.value.needsModel)
+        }
+        assertEquals(1, transport.calls)
     }
 
     /**

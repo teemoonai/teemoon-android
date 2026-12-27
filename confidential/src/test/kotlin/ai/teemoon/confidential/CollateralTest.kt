@@ -1,55 +1,51 @@
 // ports: teemoonTests/CollateralServiceTests.swift (iOS v1.2.1) — over the kit's collateral class (dcap-qvl's own verdicts on
 //        the assembled JSON run on the device: see DcapQvlDeviceTest in :app)
-//        teemoonTests/CollateralServiceTests.swift (iOS v1.2.1; backlog #48: re-verify after a collateral failure, row 36)
+//        teemoonTests/CollateralServiceTests.swift (iOS v1.2.1; : re-verify after a collateral failure, row 36)
+//        android leads (docs/SDK_ADOPTION.md step 4, 2026-12-22; iOS port pending (1.2.2)): over near.ai's shared SDK, which fetches now
+// protects: the kit's collateral class (byte for byte what Intel signed reaches the verifier), and that an outage at Intel is "couldn't
+// check" for a good quote, never for a bad one, and refused documents are not served to the re-verify.
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.KitFixtures.s
+import ai.teemoon.nearai.IntelPcsClient
+import ai.teemoon.nearai.verifier.TeemoonTestEngines
 import java.net.URI
-import java.net.URLDecoder
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
 
 class CollateralTest {
+    // near.ai's modules through the SDK engine over node: what the phone runs in JavaScriptEngine
+    init { TestEngine.install() }
+
     private val rawQuote = KitFixtures.quoteHex.hexToBytes()
 
-    /** Every assembled field equals the one iOS handed dcap-qvl — byte-exact, including tcb_info and qe_identity. */
+    /** Every document handed to the verifier equals the one iOS handed dcap-qvl — byte-exact, including tcb_info and qe_identity. */
     @Test fun assembledCollateralMatchesTheKitFieldForField() = runTest {
-        val fields = IntelPcsCollateralProvider(KitFixtures.StubHttp()).collateralFields(rawQuote)
+        val handed = java.util.Collections.synchronizedList(ArrayList<ByteArray>())
+        val engine = TeemoonTestEngines.seeing { op, request -> if (op == "verify") handed += request }
+        val sdk = TestSdk(KitFixtures.StubHttp(), KitFixtures.nowSecs, engine = { engine })
+        assertTrue(DcapVerifier(sdk.tdx).verify(KitFixtures.quoteHex).isVerified)
+        val fields = Json.parseToJsonElement(String(handed.single())).jsonObject.getValue("collateral").jsonObject.mapValues { it.value.jsonPrimitive.content }
         assertEquals(KitFixtures.assembledFields.keys, fields.keys)
         for ((k, v) in KitFixtures.assembledFields) assertEquals(k, v, fields[k])
         val tcb = fields["tcb_info"]!!; assertTrue(tcb.startsWith("{") && tcb.endsWith("}"))
+        assertEquals("the root list, at the address Intel's root certificate names", KitFixtures.collateral.s("crlDistributionPointFromQEIssuerRoot"), sdk.answers.asked.last())
+        assertEquals("each of Intel's four documents, once", 4, sdk.answers.asked.size)
     }
 
+    /** The kit's extraction vectors through the SDK's own extraction: the exact bytes of the member, since Intel's signature covers them. */
     @Test fun extractionsAreByteExact() {
-        for (e in KitFixtures.collateral["extractions"]!!.jsonArray.map { it.jsonObject }) {
-            val body = KitFixtures.StubHttp().responses[e.s("url")!!]!!.first
-            assertEquals(e.s("key"), e.s("rawObject"), IntelPcsCollateralProvider.rawJsonObject(e.s("key")!!, body))
-        }
+        fun extracted(key: String, body: ByteArray) = IntelPcsClient.signedDocument(body, key)?.document?.ifEmpty { null }
+        for (e in KitFixtures.collateral["extractions"]!!.jsonArray.map { it.jsonObject })
+            assertEquals(e.s("key"), e.s("rawObject"), extracted(e.s("key")!!, KitFixtures.StubHttp().responses[e.s("url")!!]!!.first))
         for (v in KitFixtures.collateral["rawJSONObject"]!!.jsonArray.map { it.jsonObject })
-            assertEquals(v.s("note"), v.s("rawObject"), IntelPcsCollateralProvider.rawJsonObject(v.s("key")!!, v.s("body")!!.toByteArray()))
-    }
-
-    @Test fun crlDistributionPoint_extractsIntelURL() {
-        val qeUrl = KitFixtures.StubHttp().responses.keys.first { it.contains("qe/identity") }
-        val pem = URLDecoder.decode(KitFixtures.StubHttp().responses[qeUrl]!!.second["SGX-Enclave-Identity-Issuer-Chain"]!!.replace("+", "%2B"), "UTF-8")
-        val root = IntelPcsCollateralProvider.pemCertificatesDer(pem).last()
-        assertEquals(KitFixtures.collateral.s("crlDistributionPointFromQEIssuerRoot"), IntelPcsCollateralProvider.crlDistributionPointUri(root))
-    }
-
-    /** Same-FMSPC quotes reuse the cached per-FMSPC collateral: no new PCS GETs on the second assembly. */
-    @Test fun sameFmspcQuotes_fetchPerFmspcCollateralOnce() = runTest {
-        val http = KitFixtures.StubHttp(); val provider = IntelPcsCollateralProvider(http)
-        provider.collateralJson(rawQuote); val afterFirst = http.count
-        provider.collateralJson(rawQuote)
-        assertTrue(afterFirst > 0); assertEquals(afterFirst, http.count)
+            assertEquals(v.s("note"), v.s("rawObject"), extracted(v.s("key")!!, v.s("body")!!.toByteArray()))
     }
 
     /**
@@ -57,21 +53,21 @@ class CollateralTest {
      * outage is couldn't-check (Unchecked, soft — the send asks), not evidence: it used to be a hard Failed.
      */
     @Test fun unavailableCollateral_failsClosedWithTheReason() = runTest {
-        val verifier = DcapVerifier(IntelPcsCollateralProvider(http = CollateralHttpClient { url -> throw CollateralHttpException(503, URI(url).host, URI(url).path) }), engine = { _, _, _ -> error("must not verify without collateral") })
-        val r = verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs) as DcapVerification.Unchecked
+        val verifier = DcapVerifier(kitQuotes({ url -> throw CollateralHttpException(503, URI(url).host, URI(url).path) }))
+        val r = verifier.verify(KitFixtures.quoteHex) as DcapVerification.Unchecked
         assertTrue(!r.isVerified && !r.isHardFailure)
         assertTrue(r.reason, r.reason.contains("collateral") && r.reason.contains("503"))
-        assertNull((DcapVerifier(IntelPcsCollateralProvider(KitFixtures.StubHttp()), engine = { _, _, _ -> error("x") }).verify("zz", 0) as? DcapVerification.Verified))
+        assertTrue(DcapVerifier(kitQuotes()).verify("zz").isHardFailure)
     }
 
     /** iOS, the rule itself: Intel down is couldn't-check for a good quote, and changes nothing for a bad one. */
     @Test fun anOutageIsUncheckedOnlyForAQuoteThatCouldBeChecked() = runTest {
         for (down in listOf<(String) -> Nothing>({ throw java.net.SocketTimeoutException("timeout") }, { throw java.net.UnknownHostException("no network") },
                 { url -> throw CollateralHttpException(503, URI(url).host, URI(url).path) })) {
-            val verifier = DcapVerifier(IntelPcsCollateralProvider(http = CollateralHttpClient { down(it) }), engine = { _, _, _ -> error("no collateral, no verify") })
-            assertTrue(verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs).isUnchecked)
+            val verifier = DcapVerifier(kitQuotes({ down(it) }))
+            assertTrue(verifier.verify(KitFixtures.quoteHex).isUnchecked)
             for (bad in listOf("zz", "", "00".repeat(64)))
-                assertTrue("quote '${bad.take(8)}…' must stay hard with Intel down", verifier.verify(bad, KitFixtures.nowSecs).isHardFailure)
+                assertTrue("quote '${bad.take(8)}…' must stay hard with Intel down", verifier.verify(bad).isHardFailure)
         }
     }
 
@@ -95,39 +91,23 @@ class CollateralTest {
         }
     }
 
-    /**
-     * Android divergence: iOS runs these four against the real dcap-qvl, whose native library exists for Android ABIs
-     * only (DcapQvlDeviceTest). On the JVM this stand-in makes dcap-qvl's two rejections these tests lean on: collateral
-     * that is not byte-for-byte what Intel signed (the kit's assembled fields — a flipped TCB body fails its
-     * signature), and a verify time outside the collateral's issueDate..nextUpdate window. Otherwise it answers what
-     * dcap-qvl answered for the kit's quote.
-     */
-    private val kitDcapQvl = DcapQvlEngine { _, collateralJson, now ->
-        val fields = Json.parseToJsonElement(String(collateralJson)).jsonObject.mapValues { it.value.jsonPrimitive.content }
-        for ((k, v) in KitFixtures.assembledFields) if (fields[k] != v) throw IllegalStateException("Signature is invalid for $k")
-        val window = listOf("tcb_info", "qe_identity").map { k -> Json.parseToJsonElement(fields.getValue(k)).jsonObject }
-        val issued = window.maxOf { Instant.parse(it["issueDate"]!!.jsonPrimitive.content).epochSecond }
-        val next = window.minOf { Instant.parse(it["nextUpdate"]!!.jsonPrimitive.content).epochSecond }
-        if (now < issued || now > next) throw IllegalStateException("TCBInfo expired")
-        DcapVerifiedQuote(KitFixtures.realQuote.s("tcbStatus")!!, KitFixtures.realQuote.s("dcapMrConfigIdHex")!!, KitFixtures.realQuote.s("dcapReportDataHex")!!)
-    }
-
+    /** These four run against the real verifier, as iOS runs them against the real dcap-qvl. */
     @Test fun aReverifyAfterARejectedCollateralFetchesItAgain() = runTest {
         val pcs = CountingPcs(badTcbFetches = 1)
-        val verifier = DcapVerifier(IntelPcsCollateralProvider(http = pcs), kitDcapQvl)
+        val verifier = DcapVerifier(TestSdk(pcs, KitFixtures.nowSecs).tdx)
 
-        val first = verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs)
+        val first = verifier.verify(KitFixtures.quoteHex)
         assertTrue("the bad copy must fail hard: $first", first.isHardFailure && !first.isUnchecked)
-        val reverify = verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs)
+        val reverify = verifier.verify(KitFixtures.quoteHex)
         assertEquals("re-verify reused the rejected collateral", 2, pcs.tcbFetches)
         assertTrue("the fresh copy verifies: $reverify", reverify.isVerified)
     }
 
     @Test fun aPassingVerificationKeepsTheCachedCollateral() = runTest {
         val pcs = CountingPcs(badTcbFetches = 0)
-        val verifier = DcapVerifier(IntelPcsCollateralProvider(http = pcs), kitDcapQvl)
+        val verifier = DcapVerifier(TestSdk(pcs, KitFixtures.nowSecs).tdx)
         repeat(3) {
-            val result = verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs)
+            val result = verifier.verify(KitFixtures.quoteHex)
             assertTrue("$result", result.isVerified)
         }
         assertEquals(1, pcs.tcbFetches)
@@ -135,9 +115,9 @@ class CollateralTest {
 
     @Test fun aFreshCopyThatIsAlsoRejectedStillFailsClosed() = runTest {
         val pcs = CountingPcs(badTcbFetches = Int.MAX_VALUE)
-        val verifier = DcapVerifier(IntelPcsCollateralProvider(http = pcs), kitDcapQvl)
+        val verifier = DcapVerifier(TestSdk(pcs, KitFixtures.nowSecs).tdx)
         repeat(2) {
-            val result = verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs)
+            val result = verifier.verify(KitFixtures.quoteHex)
             assertTrue("$result", result.isHardFailure && !result.isUnchecked)
         }
         assertEquals(2, pcs.tcbFetches)
@@ -149,14 +129,15 @@ class CollateralTest {
      */
     @Test fun expiredCollateralIsRefetchedAndStillFailsAtTheSameTime() = runTest {
         val pcs = CountingPcs(badTcbFetches = 0)
-        val verifier = DcapVerifier(IntelPcsCollateralProvider(http = pcs), kitDcapQvl)
-        val late = KitFixtures.nowSecs + 2L * 365 * 86400
+        val sdk = TestSdk(pcs, KitFixtures.nowSecs + 2L * 365 * 86400)
+        val verifier = DcapVerifier(sdk.tdx)
         repeat(2) {
-            val result = verifier.verify(KitFixtures.quoteHex, late)
+            val result = verifier.verify(KitFixtures.quoteHex)
             assertTrue("$result", result.isHardFailure && !result.isUnchecked)
         }
         assertEquals(2, pcs.tcbFetches)
-        assertTrue(verifier.verify(KitFixtures.quoteHex, KitFixtures.nowSecs).isVerified)
+        sdk.setTime(KitFixtures.nowSecs)
+        assertTrue(verifier.verify(KitFixtures.quoteHex).isVerified)
         assertEquals(3, pcs.tcbFetches)
     }
 }

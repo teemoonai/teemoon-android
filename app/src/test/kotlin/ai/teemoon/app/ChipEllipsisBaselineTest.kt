@@ -1,4 +1,4 @@
-// The thinking chip's dots sit on the baseline, like periods (the maintainer on his Pixel, build 4d7bec30, via pm 2026-12-09: "The
+// The thinking chip's dots sit on the baseline, like periods (the maintainer on his Pixel, build 4d7bec30, via 2026-12-09: "The
 // elipses in the thinking chip on android are somehow not at period height. Theyre verically centered"). The themed
 // body face, M PLUS Rounded 1c, draws U+2026 the Japanese way: three dots at mid-height across a full em (ink 285..435 of
 // 1000 above the baseline; its period is 0..150). iOS's GenerationActivityChipView sets `.font(.caption)`, the system

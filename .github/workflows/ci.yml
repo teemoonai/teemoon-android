@@ -17,7 +17,7 @@
 #     wall time for ~40% more billed minutes on every run;
 #   - the later themes' job (a second compile with -Pteemoon.laterThemes=true) left with the themes (deleted 2026-12-09,
 #     The maintainer: "Delete them"). The theme layout sweep and its job were cut 2026-12-05 (test-time cut C,
-#     The maintainer: "Ues", private notes): 0 real catches in 30 days, and its findings were the sweep's clock.
+#     The maintainer: "Ues", the planning notes:50): 0 real catches in 30 days, and its findings were the sweep's clock.
 #
 # THE NIGHTLY. GitHub runs `schedule:` only from the default branch's copy of this file, so the nightly checks out
 # NIGHTLY_BRANCH by name. It asks the API (read-only token) for that branch's tip and looks up a cache entry keyed by
@@ -53,10 +53,17 @@ env:
   NIGHTLY_BRANCH: line/112   # the one integration line the nightly gates; change it here when the line moves on
 
 jobs:
+  # The publish-clean and release-cut checks live in release-cut.yml, which the public cut leaves out.
+
   gate:
     if: github.repository == 'teemoonai/teemoon-android-dev'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
+    # Memory fit for the shared self-hosted runner (3 cores, 4 GB for all jobs, the maintainer 2026-12-19): set only when
+    # vars.LINUX_RUNNER is, so GitHub-hosted runs keep gradle.properties' -Xmx4g. Gradle daemon 1.5g + Kotlin daemon 512m
+    # + one test worker (Gradle's default 512m) stays near 2.5 GB, inside the 3 GB budget.
+    env:
+      GRADLE_OPTS: ${{ vars.LINUX_RUNNER && '-Dorg.gradle.jvmargs="-Xmx1536m -XX:+UseParallelGC" -Dkotlin.daemon.jvmargs=-Xmx512m -Dorg.gradle.workers.max=2' || '' }}
     steps:
       # What this run gates: the pushed or hand-run commit, or for the nightly NIGHTLY_BRANCH's tip.
       - name: Target
@@ -65,7 +72,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = schedule ]; then
-            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$NIGHTLY_BRANCH" --jq .sha)
+            # curl, not gh: a bare self-hosted Ubuntu has no gh CLI.
+            sha=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$NIGHTLY_BRANCH" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
           else
             sha=$GITHUB_SHA
           fi
@@ -99,6 +108,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      # node 22: :nearai-verifier:test and the confidential suite run near.ai's pinned modules under node (NodeEngine)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.go.outputs.run == 'true'
+        with:
+          node-version: 22
+      # A bare self-hosted Ubuntu has no Android SDK (the hosted image does); installs cmdline-tools and accepts licences.
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        if: steps.go.outputs.run == 'true' && runner.environment == 'self-hosted'
       - name: NDK r27c and CMake 3.22.1, pinned (the isolated image decoder's Wuffs; sdkmanager checks each package's checksum)
         if: steps.go.outputs.run == 'true'
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
@@ -111,10 +128,11 @@ jobs:
           # release/* is not the default branch; without this no push run would ever save the cache.
           cache-read-only: false
       # The library modules' unit tests and the motion check (Robolectric, its own JVM). The app's own unit suite is not
-      # here: the next step runs it.
-      - name: Unit tests (library modules) and the motion check
+      # here: the next step runs it. :nearai-verifier:test is near.ai's verifier SDK's own suite on this build of it, and depends on
+      # its Android API scan (at the app's minSdk); :nearai-sdk* and :sigstore are the shared SDK's own suites, the OkHttp transport on this app's OkHttp. On CI a missing api-versions.xml fails the scan. It needs node 22 (setup-node above).
+      - name: Unit tests (library modules), the verifier SDK's suite and API scan, and the motion check
         if: steps.go.outputs.run == 'true'
-        run: ./gradlew testDebugUnitTest -x :app:testDebugUnitTest :conformance:test :app:testDebugMotionCheck --continue --no-daemon --console=plain
+        run: ./gradlew testDebugUnitTest -x :app:testDebugUnitTest :conformance:test :nearai-verifier:test :nearai-sdk:test :nearai-sdk-okhttp:test :nearai-sdk-testing:test :sigstore:test :app:testDebugMotionCheck --continue --no-daemon --console=plain
       # verifyPaparazziDebug IS :app:testDebugUnitTest with the verify flag set: the app's whole debug unit suite runs
       # here, once, and every snapshot is compared with its golden. It runs in its own Gradle call: chained after
       # testDebugUnitTest in one call, the test task is already done and verify compares nothing.

@@ -35,7 +35,7 @@ class TrustPresentationTest {
     init { ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf("nearai/tier-list-seen-by-tests" to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN)) }
 
 
-    // No saved tier list (pm 2026-10-31): the gate cases run where a fresh install does (UnseenTierSendGateTest).
+    // No saved tier list (2026-10-31): the gate cases run where a fresh install does (UnseenTierSendGateTest).
     @Before fun offline() {
         NearAIModelCatalog.resetTierCache()
         NearAIModelCatalog.tierListSeenOverride = false
@@ -48,7 +48,7 @@ class TrustPresentationTest {
     /** The chip's word is TrustVerdict's caption; the tone never lets a hard break read as a benign amber, nor an absence as red. */
     @Test fun chip_captionAndToneFollowTheMode() {
         assertEquals(TrustChipModel("end-to-end encrypted", TrustTone.OK, TrustChipMode.VERIFIED), TrustChipModel.from(TrustChipMode.VERIFIED, AttestationState.OK, false))
-        assertEquals(TrustChipModel("verification failed — sending blocked", TrustTone.FAILED, TrustChipMode.HARD_BLOCK), TrustChipModel.from(TrustChipMode.HARD_BLOCK, AttestationState.DEGRADED, false))
+        assertEquals(TrustChipModel("check failed, sending blocked", TrustTone.FAILED, TrustChipMode.HARD_BLOCK), TrustChipModel.from(TrustChipMode.HARD_BLOCK, AttestationState.DEGRADED, false))
         // 1.1.2 (iOS): no "encrypted — image unpublished" caption any more; a soft state whose send is sealed reads "hardware not confirmed"
         assertEquals(TrustChipModel("encrypted · hardware not confirmed", TrustTone.ADVISORY, TrustChipMode.SOFT_DEGRADE, sealed = true), TrustChipModel.from(TrustChipMode.SOFT_DEGRADE, AttestationState.DEGRADED, true))
         assertEquals(TrustChipModel("not end-to-end encrypted", TrustTone.ADVISORY, TrustChipMode.SOFT_DEGRADE), TrustChipModel.from(TrustChipMode.SOFT_DEGRADE, AttestationState.DEGRADED, false))
@@ -88,15 +88,15 @@ class TrustPresentationTest {
         val s = trustSnapshot(session(p), p)
         assertEquals(AttestationState.NONE, s.state); assertEquals(TrustSendPolicy.ALLOW, s.verdict.sendPolicy)
         assertNotNull(s.none); assertEquals("not end-to-end encrypted", s.none!!.heroTitle)
-        assertTrue(s.none.heroLead.startsWith("acme doesn't offer hardware attestation")); assertEquals("big-model", s.modelName)
+        assertTrue(s.none.heroLead.startsWith("acme doesn't offer hardware proof")); assertEquals("big-model", s.modelName)
         assertEquals(TrustChipMode.NONE, s.chip.mode)
     }
 
     /** 1.1.1 audit A9 (iOS): the no-encryption row says what is not sealed, not what "only the model" could open. */
     @Test fun snapshot_plainCloudProvider_noEncryptionRowCopy() {
         val p = Provider(id = "x", name = "acme", endpoint = "https://api.acme.example/v1", model = "acme/big-model")
-        val row = trustSnapshot(session(p), p).none!!.rows.first { it.title == "not end-to-end to a sealed model" }
-        assertEquals("acme can read your messages — nothing seals them to the model's hardware.", row.detail)
+        val row = trustSnapshot(session(p), p).none!!.rows.first { it.title == "acme can read your messages" }
+        assertEquals("your messages aren't locked to an enclave, so acme can read what you send.", row.detail)
     }
 
     /**
@@ -138,7 +138,66 @@ class TrustPresentationTest {
         val p = Provider(id = "h", name = "home", endpoint = "http://192.168.1.20:11434/v1", model = "llama3", requiresAPIKey = false)
         val s = trustSnapshot(session(p), p)
         assertEquals("on your own machine", s.none!!.heroTitle); assertEquals(TrustChipMode.SELF_HOSTED, s.chip.mode)
-        assertTrue(s.none.rows.any { !it.positive && it.title == "not encrypted in transit" })
+        assertTrue(s.none.rows.any { !it.positive && it.title == "not encrypted on the network" })
+    }
+
+    // Which of two sentences the page picks (2026-12-26, the iPhone's PlainPageCopyTests)
+
+    private fun none(endpoint: String, name: String = "acme", model: String = "m", noEndpoint: Boolean = false): NoneScreen {
+        val p = Provider(id = "x", name = name, endpoint = endpoint, model = model)
+        return trustSnapshot(session(p).also { it.noConfidentialEndpoint = noEndpoint }, p).none!!
+    }
+
+    /** near.ai does offer hardware proof: for a model it runs outside its enclaves, and on its Messages API, the page says which it is. */
+    @Test fun theLeadIsTheSetupsOwnReason() {
+        assertEquals("acme doesn't offer hardware proof, so teemoon can't lock this chat to a secure enclave.", none("https://api.acme.example/v1").heroLead)
+        val proxied = "anthropic/claude-opus-5-5"
+        // by the model's id alone, before near.ai's list has named it
+        ai.teemoon.providers.NearAIModelCatalog.resetTierCache()
+        val untold = none("https://cloud-api.near.ai/v1/chat/completions", "my near", proxied, noEndpoint = true)
+        assertEquals("near.ai's list doesn't say yet whether claude-opus-5-5 runs in a secure enclave, so teemoon can't lock this chat.", untold.heroLead)
+        assertNull(untold.footnote); assertEquals(listOf("encrypted on the way"), untold.rows.filter { it.positive }.map { it.title })
+        ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(proxied to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.PROXIED))
+        val near = try { none("https://cloud-api.near.ai/v1/chat/completions", "my near", proxied, noEndpoint = true) } finally { ai.teemoon.providers.NearAIModelCatalog.resetTierCache() }
+        assertEquals("near.ai doesn't run claude-opus-5-5 in a secure enclave, so teemoon can't lock this chat to one.", near.heroLead)
+        assertTrue(near.footnote!!.startsWith("near.ai runs many models in secure enclaves, but not claude-opus-5-5."))
+        for (flag in listOf(false, true)) {
+            val messages = none("https://cloud-api.near.ai/v1/messages", "near.ai claude", "z-ai/glm-5.3-flash", noEndpoint = flag)
+            assertEquals("this setup uses near.ai's Messages API, which isn't end-to-end encrypted.", messages.heroLead)
+            assertNull("near.ai may run this model in an enclave", messages.footnote)
+        }
+    }
+
+    @Test fun plainHttpToAPublicServerHasNoTick() {
+        assertEquals(NoneRow(true, "encrypted on the way", "HTTPS protects your messages on the way to acme, like any secure site."), none("https://api.acme.example/v1").rows[0])
+        assertEquals(NoneRow(false, "not encrypted on the way", "this connection uses plain HTTP, so others along the way could read your messages."), none("http://models.acme.example:8000/v1").rows[0])
+    }
+
+    /** The expert row said "the connection is TLS" under a card that said the connection isn't encrypted (seen on the iPhone, 2026-12-26). */
+    @Test fun theExpertRowClaimsTlsOnlyWhereTheCardDoes() {
+        fun transport(n: NoneScreen) = n.technicalReasons.single { it.first == "transport" }.second
+        val tls = "transport only — the connection is TLS to the gateway/proxy, not end-to-end encrypted to a model key."
+        for (endpoint in listOf("https://api.acme.example/v1", "https://cloud-api.near.ai/v1/messages")) assertEquals(endpoint, tls, transport(none(endpoint)))
+        val plain = none("http://models.acme.example:8000/v1")
+        assertEquals(plain.rows[0].detail, transport(plain)); assertFalse("TLS" in transport(plain))
+        // the user's own computer has no such card, as on iOS
+        assertTrue(none("http://192.168.1.20:11434/v1").technicalReasons.isEmpty())
+    }
+
+    @Test fun yourOwnComputerSaysWhereASearchGoes() = assertEquals(
+        "teemoon sends messages straight to your server over your local network or tailnet. no third party gets them. with web search on, search queries go to Brave.",
+        none("http://192.168.1.20:11434/v1").rows.single { it.title == "messages stay on your network" }.detail)
+
+    @Test fun plainHttpAtHomeNamesTheVpn() {
+        val text = "this connection uses plain HTTP. unless a VPN such as Tailscale protects it, others on the network could read your messages."
+        for ((host, title) in listOf("192.168.1.20" to "not encrypted on the network", "box.local" to "not encrypted on the network", "100.101.2.3" to "plain HTTP", "box.tailnet-name.ts.net" to "plain HTTP"))
+            assertEquals(host, NoneRow(false, title, text), none("http://$host:11434/v1").rows.single { "plain HTTP" in it.detail })
+        assertTrue(none("https://box.tailnet-name.ts.net/v1").rows.none { "plain HTTP" in it.detail })
+    }
+
+    @Test fun onlyATailnetAddressIsATailnet() {
+        for (host in listOf("100.64.0.1", "100.127.255.254", "box.tail.ts.net")) assertTrue(host, Provider.isTailnetHost(host))
+        for (host in listOf("100.128.0.1", "100.64.0.1.attacker.com", "100.box.local", "10.0.0.1", "ts.net.example.com")) assertFalse(host, Provider.isTailnetHost(host))
     }
 
     /** An attesting provider with no record yet is VERIFYING: the hero says so, the chip says so, and nothing claims a seal. */
@@ -171,9 +230,9 @@ class TrustPresentationTest {
     }
 
     /**
-     * T6 (pm 2026-11-06), a test only: a model quote whose signature failed on the phone. The key still sits in its
+     * T6 (2026-11-06), a test only: a model quote whose signature failed on the phone. The key still sits in its
      * report_data, so e2eeKeyBound is true; the session degrades on !isVerified. Does the "sealed" step (everyday)
-     * and the "key bound in the model's TDX quote" node (expert) still draw a pass over it? They must not.
+     * and the "key in the TDX quote" node (expert) still draw a pass over it? They must not.
      */
     @Test fun aQuoteThatFailedItsSignatureSealsNothing() {
         val preview = AttestationRecord.preview
@@ -187,10 +246,10 @@ class TrustPresentationTest {
         assertNotEquals(ChainNode.Status.OK, s.expertNodes.first { it.id == "bound" }.status)
         // trust-quote-failed (the maintainer 2026-11-06): the existing failure claim, and the expert node says what happened
         val sealed = s.verdict.everydayClaims.first { it.id == "sealed" }
-        assertEquals(ai.teemoon.confidential.TrustClaim.Status.FAIL, sealed.status); assertEquals("couldn't seal this chat", sealed.title)
+        assertEquals(ai.teemoon.confidential.TrustClaim.Status.FAIL, sealed.status); assertEquals("couldn't lock this chat", sealed.title)
         val bound = s.expertNodes.first { it.id == "bound" }
-        assertEquals("key in report_data, but the quote didn't verify", bound.title)
-        assertEquals("the public key matches report_data, but the quote's signature or certificate chain failed, so nothing proves this key lives inside the enclave.", bound.detail)
+        assertEquals("key matched, quote failed", bound.title)
+        assertEquals("this key isn't proven to belong to an enclave. `report_data` matched, but the quote's signature or certificate chain failed.", bound.detail)
     }
 
     /**
@@ -204,7 +263,7 @@ class TrustPresentationTest {
         val sess = session(p); sess.attestation = preview
         val pending = trustSnapshot(sess, p)
         assertEquals(ai.teemoon.confidential.TrustClaim.Status.PENDING, pending.verdict.everydayClaims.first { it.id == "sealed" }.status)
-        assertEquals("sealed to ${pending.modelName}'s enclave key", pending.verdict.everydayClaims.first { it.id == "sealed" }.title)
+        assertEquals("locked to ${pending.modelName}'s key", pending.verdict.everydayClaims.first { it.id == "sealed" }.title)
         assertEquals(ChainNode.Status.PENDING, pending.expertNodes.first { it.id == "target" }.status)
         assertEquals("before anything leaves your device, it's sealed to ${pending.modelName}'s enclave key.", pending.expertNodes.first { it.id == "target" }.everydayDetail)
         assertEquals(ChainNode.Status.PENDING, pending.expertNodes.first { it.id == "bound" }.status)
@@ -233,7 +292,7 @@ class TrustPresentationTest {
     }
 
     /**
-     * trust-pending-state (pm ruling on the A6 screen check, 2026-11-06): no green while a check that bears on it is
+     * trust-pending-state (review ruling on the A6 screen check, 2026-11-06): no green while a check that bears on it is
      * pending. An enclave's seal is its quote — and Intel's DCAP verdict on that quote may still be out, so the seal waits
      * in the pending style until DCAP settles, even when provenance has already answered.
      */
@@ -251,7 +310,7 @@ class TrustPresentationTest {
         assertTrue("the seal still waits after DCAP answered", trustSnapshot(sess, p).expert.enclaveGroups.none { it.quotePending })
     }
 
-    /** trust-unchecked-glyph (pm 2026-11-06): a TLS check that couldn't complete is orange, a mismatch stays red. */
+    /** trust-unchecked-glyph (2026-11-06): a TLS check that couldn't complete is orange, a mismatch stays red. */
     @Test fun anUnreachableTlsCheckIsCouldntCheckAndAMismatchIsRed() {
         val preview = AttestationRecord.preview
         val p = Provider.nearAI.copy(id = preview.providerID, model = preview.model ?: Provider.nearAI.model)
@@ -260,7 +319,8 @@ class TrustPresentationTest {
         sess.tlsAttestation = ai.teemoon.confidential.TlsAttestation.Inconclusive("no server certificate captured")
         val unreachable = trustSnapshot(sess, p).expert.transport
         assertEquals(ai.teemoon.confidential.StepState.UNCHECKED, unreachable?.state)
-        assertEquals("probe of the model node: no server certificate captured — could not complete", unreachable?.detail)
+        assertEquals("teemoon couldn't check the model node's tls certificate (unreachable).", unreachable?.detail)
+        assertEquals("probe of the model node: no server certificate captured — could not complete", unreachable?.line)
         sess.tlsAttestation = ai.teemoon.confidential.TlsAttestation.Failed("fingerprint mismatch")
         assertEquals(ai.teemoon.confidential.StepState.STUCK, trustSnapshot(sess, p).expert.transport?.state)
         // trust-verifier-error: teemoon's own fault reads the approved line alone, nothing added (A6 screen check)
@@ -269,7 +329,7 @@ class TrustPresentationTest {
     }
 
     /**
-     * pm audit-index sweep #4f: with no verdict recorded, the block still says "source reviewed … · this exact build"
+     * review audit-index sweep #4f: with no verdict recorded, the block still says "source reviewed … · this exact build"
      * under the review's link. Nothing in hand says what the review found; the line claims more than is known.
      */
     @Test fun aReviewWithNoVerdictClaimsNoReview() {
@@ -290,7 +350,7 @@ class TrustPresentationTest {
     }
 
     /**
-     * ios/pm 2026-11-06 (near-send-gate-rule): wherever the seal holds — the key bound in a verified quote, no hard
+     * ios/2026-11-06 (near-send-gate-rule): wherever the seal holds — the key bound in a verified quote, no hard
      * break — a soft state's question must not say encryption is unavailable or offer "send without encryption": the message
      * would go out sealed. Today an NVIDIA outage (Inconclusive) reaches exactly that alert. Held until iOS lands its
      * "still checking near.ai's hardware" alert and Android matches it.
@@ -301,14 +361,17 @@ class TrustPresentationTest {
         val sess = session(p); sess.attestation = preview; sess.lastRequestUsedE2EE = true
         sess.dcapVerification = ai.teemoon.confidential.RecordDcapVerification(gateway = ai.teemoon.confidential.DcapVerification.Verified(ai.teemoon.confidential.DcapTcbStatus.UP_TO_DATE, "01", ""))
         sess.gpuAttestation = ai.teemoon.confidential.NrasVerification.Inconclusive("service unreachable")
-        val s = trustSnapshot(sess, p)
+        // near.ai's own fleet is known by now: an unknown tier is itself still being checked
+        ai.teemoon.providers.NearAIModelCatalog.recordTiers(mapOf(p.model to ai.teemoon.providers.NearAIModelCatalog.Confidentiality.TEE_OWN))
+        val s = try { trustSnapshot(sess, p) } finally { ai.teemoon.providers.NearAIModelCatalog.resetTierCache() }
         assertEquals("precondition: a soft state", TrustSendPolicy.CONFIRM, s.verdict.sendPolicy)
         assertEquals(true, preview.e2eeKeyBoundToModelTEE)
-        assertNotEquals("end-to-end encryption unavailable", s.alertTitle)
+        assertNotEquals("couldn't lock this message", s.alertTitle)
         assertFalse(s.sendChoices.contains(E2EESendChoice.SendAnyway(stillEncrypted = false)))
         // near-send-gate-words (the maintainer 2026-11-06), from iOS
-        assertEquals("still checking near.ai's hardware", s.alertTitle)
-        assertEquals(listOf("send anyway", "wait"), s.sendChoices.map { it.label })
+        // kit 0.9.14 endedAskRule: NVIDIA's check has ended, so nothing is "still checking" and there is nothing to wait for
+        assertEquals("couldn't check near.ai's hardware", s.alertTitle)
+        assertEquals(listOf("send anyway", "don't send"), s.sendChoices.map { it.label })
     }
 
     /**
@@ -327,7 +390,7 @@ class TrustPresentationTest {
 
     /**
      * trust-provenance-unchecked (the maintainer 2026-11-06): no image was checked (GitHub didn't answer the first pass). The chip
-     * keeps "end-to-end encrypted" and nothing is asked at send; the trust screen says so in step B. 1.1.2 (iOS TrustReviewEntriesTests (iOS v1.2.1)): the
+     * keeps "end-to-end encrypted" and nothing is asked at send; the trust screen says so in step B. 1.1.2 (iOS TrustReviewEntriesTests (iOS v1.3.0)): the
      * HEADLINE no longer speaks for the code check, so header A is the plain sealed sentence.
      */
     @Test fun aProvenancePassThatCouldNotRunIsSaidOnTheTrustScreen() {
@@ -340,5 +403,28 @@ class TrustPresentationTest {
         assertEquals(step, t.verdict.everydayClaims.first { it.id == "identity" }.title)
         assertEquals(ai.teemoon.confidential.StepState.UNCHECKED, t.summary.provenanceState)
         assertEquals(step, t.summary.provenanceDetail)
+    }
+
+    /** protects: a launch file teemoon can't read is orange, "couldn't check", in its own words; a refused image beside it is red (2026-12-24). */
+    @Test fun aLaunchFileThatIsntReadIsOrangeAndARefusedImageRed() {
+        tierKnown()
+        fun failure(image: String, r: ai.teemoon.confidential.ImageProvenance.Reason) = ai.teemoon.confidential.ProvenanceFailure(ai.teemoon.confidential.ImageRef(image, ""), ai.teemoon.confidential.ImageProvenance.Unverified(r))
+        val unread = failure("compose file", ai.teemoon.confidential.ImageProvenance.Reason.ComposeFileUnread("a tab"))
+        val refused = failure("nearaidev/app", ai.teemoon.confidential.ImageProvenance.Reason.SignatureInvalid)
+        fun shown(vararg f: ai.teemoon.confidential.ProvenanceFailure) = SendGateFixtures.snapshot { it.imageProvenance = ai.teemoon.confidential.ManifestProvenance.Incomplete(emptyList(), f.toList(), emptyList()) }
+        val file = shown(unread); val both = shown(unread, refused)
+        assertEquals(TrustTone.ADVISORY, file.heroTone)
+        assertEquals(ai.teemoon.confidential.PROVENANCE_UNREAD_STEP, file.verdict.everydayClaims.first { it.id == "identity" }.title)
+        assertEquals(ai.teemoon.confidential.PROVENANCE_UNREAD_STEP, file.expertNodes.first { it.id == "source" }.everydayTitle)
+        assertEquals("a real failure was made softer", TrustTone.FAILED to ai.teemoon.confidential.StepState.STUCK, both.heroTone to both.summary.provenanceState)
+        assertEquals("the send asks nothing either way", ai.teemoon.confidential.TrustSendPolicy.ALLOW, file.verdict.sendPolicy)
+    }
+
+    /** protects: that a build proof was checked with older Sigstore keys is said on that image's row in the expert view, and nowhere in the everyday one. */
+    @Test fun olderSigstoreKeysAreTheExpertViewsAlone() {
+        val image = TrustScopeFixtures.group(bound = true, usedOlderKeys = true).images.single { it.usedOlderKeys }
+        assertEquals("nearaidev/compose-manager", image.name)
+        assertEquals("checked with older sigstore keys; the newest couldn't be fetched." to null, ImageRowPresentation.keysNote(image, TrustRung.EXPERT) to ImageRowPresentation.keysNote(image, TrustRung.EVERYDAY))
+        assertEquals(null, ImageRowPresentation.keysNote(image.copy(usedOlderKeys = false), TrustRung.EXPERT))
     }
 }

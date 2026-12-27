@@ -1,6 +1,6 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.2.1; anUnseenOwnFleetIDStillGoesThroughTheAttestedGate)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.0; anUnseenOwnFleetIDStillGoesThroughTheAttestedGate)
 //
-// pm SECURITY 2026-10-31 (iOS found it on a fresh install; near-import only, 3917 asked): with no saved tier list an
+// review SECURITY 2026-10-31 (iOS found it on a fresh install; near-import only, 3917 asked): with no saved tier list an
 // own-fleet near.ai id read UNKNOWN, got no attestation capability, and the send went to cloud-api.near.ai as plain
 // TLS with no E2EE question. Not knowing the tier must not mean "nothing to encrypt": the send is attested or the gate
 // asks, and no screen claims e2ee until near.ai vouches. Starts with NO saved list.

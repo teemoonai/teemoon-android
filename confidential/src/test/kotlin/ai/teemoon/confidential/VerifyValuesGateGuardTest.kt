@@ -1,4 +1,4 @@
-// ports: iOS port pending (1.2.2) (backlog #10 part 2's trust rule: typed outcomes and recorded values are
+// ports: teemoonTests/VerifyValuesGateGuardTests.swift (iOS, not in its public tree; part 2's trust rule: typed outcomes and recorded values are
 //        display only)
 //
 // Every sendgate.json vector gives the same gate, ask inputs and reason strings with every value recorded (all failing, or
@@ -123,7 +123,7 @@ class VerifyValuesGateGuardTest {
     /** A last passing entry on disk moves nothing either: the session never reads the store. */
     @Test fun aStoredLastPassingEntryMovesNothing() {
         val file = File.createTempFile("last-passing-", ".json").also { it.deleteOnExit() }
-        val store = LastPassingStore(LastPassingFile.OnDisk(file))
+        val store = LastPassingStore(LastPassingFile.OnDisk(file), recording = true)
         val before = gate(SendGateRuleTest().sessionWith(emptyMap()))
         store.record(LastPassing.of(AttestationRecord.preview, everyValueFailing(), null, System.currentTimeMillis() / 1000.0), "cloud-api.near.ai", AttestationRecord.preview.model ?: "")
         assertEquals(before, gate(SendGateRuleTest().baselineSessionWithStore(store)))
@@ -137,7 +137,7 @@ class VerifyValuesGateGuardTest {
         val dcap = DcapRowTest()
         for (row in rows) {
             val endpoint = row.getValue("endpoint").jsonPrimitive.content; val status = row.getValue("status").jsonPrimitive.content.toInt()
-            val typed = dcap.oneFails(endpoint, status).check(KitFixtures.quoteHex, KitFixtures.nowSecs).verification
+            val typed = dcap.oneFails(endpoint, status).check(KitFixtures.quoteHex).verification
             val got = when { typed.isUnchecked -> "unchecked"; typed.isHardFailure -> "hard"; else -> "$typed" }
             assertEquals("$endpoint $status", row.getValue("class").jsonPrimitive.content, got)
         }
@@ -199,7 +199,9 @@ class VerifyValuesGateGuardTest {
      */
     @Test fun theGateNeverReadsTheRecordedValues() {
         val names = listOf("verifyValues", "fetchValues", "VerifyValues", "FetchValues", "FetchLegLog", "LegRecord", "LastPassing", "lastPassing",
-            "rememberIfPassing", "DcapOutcome", "NrasOutcome", "TlsProbeOutcome", "TlsProbeCheck", "RecipeDigests", "PcsStatus", "TransportStatus")
+            "rememberIfPassing", "DcapOutcome", "NrasOutcome", "TlsProbeOutcome", "TlsProbeCheck", "RecipeDigests", "PcsStatus", "TransportStatus",
+            // the SDK's errors as the trust page shows them (2026-12-25)
+            "NearFailure", "nearFailures", "TrustPageErrors", "IntelNotice")
         val dir = File("src/main/kotlin/ai/teemoon/confidential").also { assertTrue("run from the module dir", it.isDirectory) }
         val session = File(dir, "ConfidentialSession.kt").readText()
         fun section(fromMark: String, toMark: String?): String {
@@ -210,8 +212,16 @@ class VerifyValuesGateGuardTest {
         val sources = mapOf(
             "ConfidentialSession.kt (verdict deadline)" to section("// MARK: Verdict deadline", "// MARK: Request lifecycle"),
             "ConfidentialSession.kt (verdict)" to section("// MARK: What the session means", null),
+            "NearSdk.kt (outcome)" to File(dir, "NearSdk.kt").readText().let { it.substring(it.indexOf("    fun outcome(e: NearAIException"), it.indexOf("    val failures = NearFailureLog()")) },
         ) + listOf("TrustSendPolicy.kt", "AttestationState.kt", "AttestationSummary.kt", "TrustVerdict.kt", "KeyCustodyCopy.kt", "TierDowngrade.kt", "GatewayTLS.kt")
             .associateWith { File(dir, it).readText() }
-        for ((path, source) in sources) for (name in names) assertFalse("$path reads $name", source.contains(name))
+        // `gatewayCheck?.failures`, `enclave.check!!.failures`: what the trust page lists, by the field it hangs on
+        val checksFailures = Regex("[cC]heck(\\?|!!)?\\s*\\.failures(?![A-Za-z])")
+        for ((path, source) in sources) {
+            for (name in names) assertFalse("$path reads $name", source.contains(name))
+            assertFalse("$path reads a check's failures", checksFailures.containsMatchIn(source))
+            // CheckFailure.plain is `said` first: the header's sentence (TrustVerdict) is the one place it is read here
+            for (words in listOf(".said") + if (path == "TrustVerdict.kt") emptyList() else listOf(".plain")) assertFalse("$path reads the words of a failure ($words)", source.contains(words))
+        }
     }
 }

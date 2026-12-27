@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.2.1; GlossaryEntry.primer, GlossarySheet, primerSection)
+// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.3.0; GlossaryEntry.primer, GlossarySheet, primerSection)
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -43,7 +43,7 @@ class GlossaryPrimerTest {
     /** Skimming only the bold still gives the three claims in order: what protects you, who proves it, what you can check. */
     @Test fun theBoldPhrasesAreTheThreeClaims() {
         val bold = primer.beats.map { it.split("**")[1] }
-        assertEquals(listOf("sealed region of the chip", "Intel- and NVIDIA-signed proofs", "shows you the signed values"), bold)
+        assertEquals(listOf("a sealed part of the chip", "proofs signed by the chip makers", "shows the signed values"), bold)
     }
 
     /**
@@ -80,12 +80,17 @@ class GlossaryPrimerTest {
     /** Audit 2026-10-30 (the maintainer): the phone checks the images the launch config names, not what the enclave booted (1.2). */
     @Test fun thePrimerDoesNotClaimWhatTheEnclaveBooted() {
         assertFalse(primer.definition.contains("booted"))
-        assertTrue(primer.definition.contains("launch config"))
+        assertTrue(primer.definition.contains("the images named at launch"))
     }
 
-    /** Card tee-glossary-111, the maintainer 2026-11-21, character for character: the first beat's new wording (curly apostrophes as approved). */
-    @Test fun theFirstBeatIsTheApprovedCopy() {
-        assertEquals("your messages are processed inside a **sealed region of the chip** (a TEE) whose memory the machine’s operator can’t read from outside. " +
-            "what the software inside does with your messages is what the published reviews check.", primer.beats[0])
+    /** The maintainer, 2026-12-26, character for character (curly apostrophes as the sheet draws them). */
+    @Test fun theBeatsAreTheApprovedCopy() {
+        assertEquals(listOf(
+            "the model reads your messages inside a secure enclave, a sealed part of the chip. the machine’s operator can’t read enclave memory from outside. " +
+                "teemoon’s AI-assisted fable miniaudits check what the code inside does with your messages.",
+            "before each chat, teemoon checks proofs signed by the chip makers. they show the hardware is genuine and that the model’s key belongs to it. " +
+                "teemoon also checks that the images named at launch match near.ai’s published source. then it locks your messages to the model’s key.",
+            "teemoon runs near.ai’s documented checks automatically on live data, and shows the signed values so you can check them yourself."),
+            primer.beats.map { it.replace("**", "") })
     }
 }

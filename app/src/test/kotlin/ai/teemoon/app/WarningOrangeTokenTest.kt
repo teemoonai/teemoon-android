@@ -1,5 +1,5 @@
-// backlog #9 "Incident sheet colours" (the maintainer 2026-12-10 on the 1.2.0 near.ai incident sheet, light: "Why is the color that awful";
-// pm's design call for 1.2.1). Android renders first; iOS ports from this commit.
+//  "Incident sheet colours" (the maintainer 2026-12-10 on the 1.2.0 near.ai incident sheet, light: "Why is the color that awful";
+// the review's design call for 1.2.1). Android renders first; iOS ports from this commit.
 package ai.teemoon.app
 
 import androidx.compose.ui.graphics.Color

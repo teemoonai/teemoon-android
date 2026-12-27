@@ -1,6 +1,6 @@
 // The developer card's header with a real long model id (the maintainer's Pixel, 2026-11-13: near.ai
 // "DeepSeek-V4.1-Flash-1017-abliterated" took the row, "HTTP 200" broke into "HTT / P / 200" and "E2EE" stood one letter
-// a line). The layout both apps agreed (pm 2026-11-13): the provider and the status tokens never wrap or shrink; the
+// a line). The layout both apps agreed (2026-11-13): the provider and the status tokens never wrap or shrink; the
 // model id takes what is left, on one line, cut in the middle; at the largest sizes the row wraps as a unit, never
 // inside a token. The full id stays in the body and the copied text.
 package ai.teemoon.app

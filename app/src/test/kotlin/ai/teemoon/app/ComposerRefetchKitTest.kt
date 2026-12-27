@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.2.1; theRule over the composer vectors; ComposerRefetchBeforeAskTests.theFirstTapOnlineGetsTheFixKeyAsk)
+// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.3.0; theRule over the composer vectors; ComposerRefetchBeforeAskTests.theFirstTapOnlineGetsTheFixKeyAsk)
 //
 // sendgate.json 0.9.1 `sendRefetch` vectors with a `gate` (the composer's confirm/block tap), run through the composer's seam:
 // ChatViewModel.sendRefetchPort → SendRefetchGate.first, over a real ConfidentialSession in the vector's state.
@@ -16,7 +16,7 @@ import ai.teemoon.providers.Provider
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -35,7 +35,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ComposerRefetchKitTest {
-    private val dispatcher = StandardTestDispatcher()
+    private val dispatcher = UnconfinedTestDispatcher()
     @Before fun up() { Dispatchers.setMain(dispatcher) }
     @After fun down() { Dispatchers.resetMain(); NearAIModelCatalog.tierListSeenOverride = null; NearAIModelCatalog.resetTierCache() }
 
@@ -67,7 +67,7 @@ class ComposerRefetchKitTest {
             val refetchGate = SendRefetchGate(this, vm.sendRefetchPort())
             val prep = if (gate == "block") SendPrep.BLOCKED_E2EE else SendPrep.CONFIRM_E2EE
             val reread = ArrayList<TrustSendPolicy>()
-            val waits = refetchGate.first(prep, refetched = false, retireHeldRetry = {}) { reread += it }
+            val waits = refetchGate.first(prep, refetched = false, tap = { vm.draftTap("hello", emptyList()) }, retireHeldRetry = {}) { reread += it }
             advanceUntilIdle()
             val refetch = v.getValue("refetch").jsonPrimitive.boolean
             assertEquals("$name: refetch", refetch, waits)

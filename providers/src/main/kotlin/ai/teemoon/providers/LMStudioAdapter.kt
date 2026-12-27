@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/LMStudioAdapter.swift (iOS v1.2.1)
+// ports: teemoon/Providers/Adapters/LMStudioAdapter.swift (iOS v1.3.0)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers
@@ -71,15 +71,15 @@ object LMStudioAdapter {
 
     /** Pure (no network) so it is unit-testable against a captured payload. */
     fun buildModels(from: List<ModelsResponse.Model>): List<KnownModel> =
-        from.mapNotNull { m ->
-            if (!m.isChatModel) return@mapNotNull null
+        from.take(ModelCatalog.MAX_LISTED).mapNotNull { m ->
+            if (!ModelCatalog.isPlainId(m.id) || !m.isChatModel) return@mapNotNull null
             KnownModel(
                 id = m.id,
                 displayName = m.displayName,
                 // `publisher` is whoever uploaded the GGUF, not the model's vendor,
                 // so the family wins; publisher is the fallback.
                 vendor = ModelCatalog.familyVendor(m.id)
-                    ?: m.publisher?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                    ?: ModelCatalog.plainLabel(m.publisher)?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                     ?: "",
                 price = "",
                 contextWindow = m.contextLabel,
@@ -98,7 +98,7 @@ object LMStudioAdapter {
         val body = runCatching {
             callClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext null
-                resp.body.string()
+                BoundedAnswer.bytes(resp, BoundedAnswer.LIST_CAP).decodeToString()
             }
         }.getOrNull() ?: return@withContext null
         runCatching { json.decodeFromString(ModelsResponse.serializer(), body) }.getOrNull()
@@ -147,13 +147,13 @@ object LMStudioAdapter {
              * shown beside the context window instead of inside the name.
              */
             val displayName: String
-                get() = id.split('@').first()
+                get() = id.split('@').first().ifEmpty { id }
 
             /** "128k · Q4_K_M" — 131072 is 128k, not 131k. */
             val contextLabel: String
                 get() = listOfNotNull(
                     ModelCatalog.localContextLabel(max_context_length).takeIf { it.isNotEmpty() },
-                    quantization,
+                    ModelCatalog.plainLabel(quantization),
                 ).joinToString(" · ")
 
             /**

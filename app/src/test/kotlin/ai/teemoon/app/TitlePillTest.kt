@@ -1,10 +1,10 @@
 // the iOS test this was ported from was removed before release (iOS); this test keeps the behaviour
 // (the title and subtitle read at 4.5:1 over the pill in every shown theme, light and dark;
-//        the pill's geometry; no halo) — the maintainer 2026-12-05 "Good" (private notes).
+//        the pill's geometry; no halo) — the maintainer 2026-12-05 "Good" (the planning notes line 248).
 //
 // iOS reads its contrast in pixels over the chat scrolled under a translucent glass pill. Android's pill is the side buttons' fill (opaque: Compose has
 // no backdrop glass) with the theme ground at 85% on top, so nothing of the chat shows through it and the pill is one colour: the contrast is
-// computed, for every theme the app compiles (Themes.all, hidden ones too), light and dark, and for the SOLID fallback (API 29-30 and the
+// computed, for every theme the app compiles (Themes.all, hidden ones too), light and dark, and for the SOLID fallback (layoutlib and the
 // high-contrast stand-in), whose pill is the plain ground.
 package ai.teemoon.app
 

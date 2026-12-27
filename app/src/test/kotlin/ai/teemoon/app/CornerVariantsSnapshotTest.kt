@@ -1,4 +1,4 @@
-// Backlog #63 (the maintainer 2026-12-13: "in ios the corners are designed so that they look correct next to each other but in
+//  (the maintainer 2026-12-13: "in ios the corners are designed so that they look correct next to each other but in
 // android, we're using the standard rounded corner and it doesnt look right next to the circle buttons"). VARIANTS, not
 // baselines: nothing here is shipped, and no shipped file reads [CornerVariant]. Each variant is drawn with the shipped parts
 // (NavBar, CircleButton, GroupedPage, InsetGroup, EvidenceCard, Composer, AlertColors) inside a frame that varies only

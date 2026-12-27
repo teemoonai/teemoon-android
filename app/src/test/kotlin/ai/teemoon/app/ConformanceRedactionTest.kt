@@ -1,6 +1,6 @@
-// ports: teemoonTests/ConformanceRedactionVectors.swift (iOS v1.2.1; the consuming half, against conformance/redaction.json)
+// ports: teemoonTests/ConformanceRedactionVectors.swift (iOS v1.3.0; the consuming half, against conformance/redaction.json)
 //
-// Audit gardener #3 (the maintainer 2026-10-25): the copy path of a debug card. iOS took Android's rule — a credential is a
+// Audit gardener (the maintainer 2026-10-25): the copy path of a debug card. iOS took Android's rule — a credential is a
 // standard name, a provider's configured auth header name, or a value holding a stored key — and both suites now run
 // the same hand-declared cases. A stored key under 8 characters is ignored; header names match whatever their case.
 package ai.teemoon.app

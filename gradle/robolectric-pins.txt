@@ -15,7 +15,7 @@ com.ibm.icu:icu4j:79.1 icu4j-79.1.jar 28b292e60d0d00c496bae88a15b2615f89f781be13
 javax.annotation:javax.annotation-api:1.3.2 javax.annotation-api-1.3.2.jar e04ba5195bcd555dc95650f7cc614d151e4bcd52d29a10b8aa2197f3ab89ab9b
 javax.inject:javax.inject:1 javax.inject-1.jar 91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff
 org.bouncycastle:bcpkix-jdk18on:1.86 bcpkix-jdk18on-1.86.jar 8d8b41a4b149bdae8d331f059a578870954d1e3ff29f8269a9eb3ee19a7e4ef7
-org.bouncycastle:bcprov-jdk18on:1.86 bcprov-jdk18on-1.86.jar 2af190b300cbb0b35e248ccf5f4a06b6072030aeb3da7a98ec73abe5b4cb371f
+org.bouncycastle:bcprov-jdk18on:1.87 bcprov-jdk18on-1.87.jar 12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa
 org.bouncycastle:bcutil-jdk18on:1.86 bcutil-jdk18on-1.86.jar 1c268e15f785aafb1e4670d8d6e5f856f69475e96c162dadcd1ff9b350e9139f
 org.conscrypt:conscrypt-openjdk-uber:2.8.0 conscrypt-openjdk-uber-2.8.0.jar 4022024808c54211275c7d58ed81e4e13ed8ba170351588cba19f6b947478668
 org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.3.0 kotlin-stdlib-jdk7-2.3.0.jar 5886a23865e68668a235c25645f4e367e8b4b19b9b12098633fb0f74f1a554b1

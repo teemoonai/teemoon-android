@@ -1,4 +1,4 @@
-// Text contrast measured on the RENDERED pixels, not the tokens (pm 2026-11-30: the maintainer's iPhone showed the coconut dark
+// Text contrast measured on the RENDERED pixels, not the tokens (2026-11-30: a test phone showed the coconut dark
 // sources sheet's text near-invisible, panel ink on the dark sheet, while every token pair passed). One copy, shared by the
 // JVM sweep (ThemeLayoutSweepTest) and the device smoke tour (SmokeTourTest): pure Kotlin over ARGB ints, nothing
 // theme-specific, so it runs unchanged on any branch's sheets.

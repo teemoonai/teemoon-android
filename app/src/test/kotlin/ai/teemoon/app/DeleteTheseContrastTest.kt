@@ -30,7 +30,7 @@ class DeleteTheseContrastTest {
         assertTrue("\"delete these chats\" under $floor:1:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
-    /** The default theme's row takes Apple's Increase-Contrast system red (pm 2026-12-09; HIG values), light and dark. */
+    /** The default theme's row takes Apple's Increase-Contrast system red (2026-12-09; HIG values), light and dark. */
     @Test fun theDefaultThemeTakesTheIncreaseContrastRed() {
         org.junit.Assert.assertEquals(androidx.compose.ui.graphics.Color(0xFFFF6165), DestructiveInk.of(Themes.TEEMOON.palette(true).elevated()))
         org.junit.Assert.assertEquals(androidx.compose.ui.graphics.Color(0xFFE9152D), DestructiveInk.of(Themes.TEEMOON.palette(false)))

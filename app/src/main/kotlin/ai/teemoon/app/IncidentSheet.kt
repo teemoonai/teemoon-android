@@ -1,6 +1,6 @@
 // android leads; iOS ports from this commit (1.1.2 incident warning, the maintainer's pick "B + lock tweak", 2026-11-27 in pm:
-// private notes; strings :44). The layout is variant B's (throwaway/112-incident-variants 8ed2fbe2,
-// IncidentVariants.kt, rendered in private notes).
+// the planning notes; strings :44). The layout is variant B's (throwaway/112-incident-variants 8ed2fbe2,
+// IncidentVariants.kt, rendered in the planning notes).
 //
 // The near.ai incident warning in a chat, after the maintainer 2026-11-27 ("it takes up alot of precious real estate. theres no way to get
 // rid of it"): no band under the title. The first time a near.ai chat opens (any model, sealed or plain) a half sheet says what
@@ -173,7 +173,7 @@ internal fun IncidentSheetHost(notice: IncidentNotice.Notice?, exposedCount: Int
 
 /**
  * The incident sheet's colours by role: the maintainer's pick "1 · neutral" (pm, 2026-11-28, after "Colors are bad for near ai notice";
- * the variants in private notes). Orange is the trust warning, and only the triangle wears
+ * the variants in the planning notes). Orange is the trust warning, and only the triangle wears
  * it: "got it" is an acknowledgement, filled in ink with the sheet's ground as its text (as a neutral primary); "show chats
  * that may have been exposed" is outlined in secondary ink with ink text; "what happened" is a link: the accent, underlined
  * (TeemoonColors.link, pm 2026-11-29; it was the fixed #1A5FD0 / #0099FF). The dark "got it" was white on

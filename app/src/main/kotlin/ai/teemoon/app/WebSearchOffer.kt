@@ -1,12 +1,11 @@
-// ports: teemoon/Views/Chat/WebSearchOffer.swift (iOS v1.2.1),
-//        teemoon/Views/Settings/SearchSettingsView.swift (iOS v1.2.1; KeyCheckCopy only)
+// ports: teemoon/Views/Chat/WebSearchOffer.swift (iOS v1.3.0),
+//        teemoon/Views/Settings/SearchSettingsView.swift (iOS v1.3.0; KeyCheckCopy only)
 package ai.teemoon.app
 
 import ai.teemoon.inference.BraveWebSearchTool
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,15 +62,14 @@ const val BRAVE_SIGNUP_URL = "https://brave.com/search/api/"
  * the card explains it. Paste-only, as on iOS: a key is never typed into a chat.
  */
 @Composable
-fun WebSearchOffer(
+internal fun WebSearchOffer(
     query: String,
     onDismiss: () -> Unit = {},
-    onKeyAccepted: (String) -> Unit = {},
-    check: suspend (String) -> BraveWebSearchTool.KeyCheckResult = { BraveWebSearchTool.checkKey(it) },
+    /** The key's check and how far it is ([ChatViewModel.offerKey]). */
+    run: KeyOfferRun = remember { KeyOfferRun(verify = { BraveWebSearchTool.checkKey(it) }, onAccepted = {}) },
+    onPaste: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val latestAccepted = rememberUpdatedState(onKeyAccepted)
-    val run = remember { KeyOfferRun(verify = { check(it) }, onAccepted = { latestAccepted.value(it) }) }
     val key = run.key; val result = run.result; val checking = run.checking; val accepted = run.accepted
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -81,8 +78,8 @@ fun WebSearchOffer(
     Card(modifier.fillMaxWidth().testTag("chat.webOffer"), shape = WebSearchOfferLayout.cardShape()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("TO ANSWER THIS", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel)
-                Spacer(Modifier.weight(1f))
+                Text("TO ANSWER THIS", style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel,
+                    modifier = Modifier.weight(1f)) // the label wraps at large text; "dismiss" broke inside the word
                 TextButton(onClick = onDismiss, modifier = Modifier.testTag("chat.webOffer.dismiss")) { Text("dismiss") }
             }
             Text("turn on web search", style = MaterialTheme.typography.titleMedium)
@@ -99,10 +96,11 @@ fun WebSearchOffer(
                 TextButton(onClick = {
                     scope.launch {
                         val pasted = clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return@launch
-                        run.check(pasted.trim())
+                        onPaste(pasted.trim())
                     }
                 }, modifier = Modifier.testTag("chat.webOffer.paste")) { Text("paste") }
             }
+            run.refusal?.line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.red, modifier = Modifier.testTag("chat.webOffer.notTaken")) }
             when {
                 accepted -> Text("✓ brave accepted this key — asking again now", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.tint)
                 checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -118,8 +116,8 @@ fun WebSearchOffer(
     }
 }
 
-/** Enough of a key to recognise it, never enough to reuse it. */
-fun maskedKey(key: String): String = if (key.length > 8) "${key.take(4)}…${key.takeLast(4)}" else "••••"
+/** Enough of a key to recognise it, never enough to reuse it ([ai.teemoon.providers.KeyMask], as every screen draws one). */
+fun maskedKey(key: String): String = ai.teemoon.providers.KeyMask.masked(key)
 
 /**
  * One key check at a time, each answering for its own key (pm sweep 2026-11-06). The card's state read the key field
@@ -140,7 +138,16 @@ internal class KeyOfferRun(
     private var run = 0
     private var handedOver: String? = null
 
-    suspend fun check(candidate: String) {
+    /** What was pasted is not Brave's one key: not kept, not sent. What the app says of it, null where it has no words. */
+    var refusal by mutableStateOf<ai.teemoon.providers.KeyEntry.Read.Refused?>(null); private set
+
+    suspend fun check(pasted: String) {
+        refusal = null
+        val candidate = when (val read = ai.teemoon.providers.KeyEntry.read(pasted, ai.teemoon.providers.KeyEntry.Place.webSearch)) {
+            is ai.teemoon.providers.KeyEntry.Read.Key -> read.key
+            is ai.teemoon.providers.KeyEntry.Read.Refused -> { refusal = read; return }
+            ai.teemoon.providers.KeyEntry.Read.Empty -> return
+        }
         val mine = ++run
         key = candidate; result = null; accepted = false; checking = true
         val outcome = verify(candidate)

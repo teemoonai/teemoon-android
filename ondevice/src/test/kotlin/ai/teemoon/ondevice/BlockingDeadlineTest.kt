@@ -1,4 +1,4 @@
-// A7 (pm sweep 2026-11-06): withTimeoutOrNull around a blocking JNI call (engine.initialize) cannot fire — timeouts are
+// A7 (review sweep 2026-11-06): withTimeoutOrNull around a blocking JNI call (engine.initialize) cannot fire — timeouts are
 // cooperative, and a call that never suspends holds the coroutine until it returns. The ladder then waited the whole
 // native load out, and an engine abandoned at the deadline stayed resident beside the next rung's. BlockingDeadline
 // runs the call on its own thread: the caller stops waiting at the deadline, and a result that arrives after it is

@@ -24,7 +24,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -69,14 +68,17 @@ class FollowDebugCardTest {
         }
     }
 
-    private fun chat() {
+    /** [history]: two earlier turns stored, so a reader has somewhere to scroll back to. */
+    private fun chat(history: Boolean = false) {
         ai.teemoon.app.ChatTitlesThisLaunch.reset()
         val dao = ai.teemoon.app.FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t1", title = null, timestamp = 0)
         val clock = java.util.concurrent.atomic.AtomicLong(1_756_900_000_000L)
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t1", provider = { Provider.fireworks }, credential = { "fake-key" },
             systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock.addAndGet(1_000) }, makeTransport = { _, _, _, _, _, _, _ -> Wire },
             generatedTitlesEnabled = { true }, makeTitleTransport = { _, _ -> SlowTitle })
-        vm.restore(emptyList())   // the host's load of a new chat: nothing stored yet
+        // the host's load of the chat: a new one stores nothing yet
+        vm.restore(if (!history) emptyList() else (0 until 4).map { i -> ai.teemoon.chat.MessageEntity("m$i", "t1", if (i % 2 == 0) "user" else "assistant",
+            if (i % 2 == 0) "earlier question $i?" else List(6) { "An earlier answer, long enough to fill the screen above the new turn." }.joinToString(" "), 1_756_800_000_000L + i * 30_000L) })
         rule.mainClock.autoAdvance = false
         rule.setContent { TeemoonTheme(theme = PLAIN) {
             ChatScreen(focusOnEmpty = false, vm = vm, title = "new chat", hasProvider = true, onOpenSettings = {}, webSearchState = WebSearchChipState.OFF,
@@ -127,12 +129,29 @@ class FollowDebugCardTest {
         assertEndsOnTheCard("second send")
     }
 
-    /** The card growing under a reader who scrolled up does not pull them back down. */
+    /**
+     * The card growing under a reader who scrolled up does not pull them back down.
+     *
+     * Rewritten with (fix/122-stream-jump): its swipes landed at the top of a new chat whose reply still fit under the
+     * anchored prompt, so the reader never moved (offset 0, 16 dp from the end, the follow never interrupted) and was in fact
+     * FOLLOWED; it passed because the turn-end settle snapped once into the list's clamp and left the card 104 dp under the
+     * composer — the "doesn't scroll to end incl debug panel" bug the two tests above hold. With the settle finishing on the
+     * card it read that followed reader as "pulled back". Now there are earlier turns to scroll back into, and a real drag
+     * (no fling) past the follow's 50 dp band, checked before the turn ends.
+     */
     @Test fun aReaderWhoScrolledUpIsNotMoved() {
-        chat()
+        chat(history = true)
         send("how is the reply sealed?"); step(2_500)
-        repeat(2) { rule.onNodeWithTag("chat.transcript", useUnmergedTree = true).performTouchInput { swipeDown(startY = top + height * 0.2f, endY = bottom - height * 0.2f, durationMillis = 150) }; step(400) }
+        fun question() = rule.onNodeWithTag("chat.lastQuestion", useUnmergedTree = true).getBoundsInRoot().top.value
+        val before = question()
+        rule.onNodeWithTag("chat.transcript", useUnmergedTree = true).performTouchInput {
+            down(center); repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(0f, height / 60f), delayMillis = 16) }; advanceEventTime(200); up()
+        }
+        step(400)
+        val up = question()
+        assertTrue("the reader never left: the question moved ${up - before} dp", up - before > 100f)
         step(6_000)
+        assertTrue("the reader was moved: the question went from $up to ${question()} dp", kotlin.math.abs(question() - up) <= 1f)
         val bottom = cardBottom()
         assertTrue("the reader was pulled back to the card (${bottom?.let { panelTop() - it }} dp)", bottom == null || bottom > panelTop() + 100f)
     }
