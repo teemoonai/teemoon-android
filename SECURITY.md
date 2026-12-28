@@ -89,7 +89,9 @@ near.ai models outside its enclaves, near.ai's /v1/messages and every other clou
   is in the quote too; that the images it names are what runs depends on the guest system being the one it
   reports. On AMD hardware the launch measurement is recomputed from the guest image.
 - **The pin is not everywhere.** A sealed chat is pinned to the gateway's attested key, and near.ai's
-  attestation is asked for without your key. Chats to near.ai models outside its enclaves or on
+  attestation reports are asked for without your key. So is the enclave list, unless this phone verified
+  the gateway in the last hour or near.ai wants the key for the list, and then the key goes on a
+  connection pinned to the gateway that verified. Chats to near.ai models outside its enclaves or on
   `/v1/messages`, and a send after "send anyway" with no gateway proof, carry the key outside the pin (above).
 - **The verifier's engine is not in the APK.** near.ai's modules, the glue and the self-test answers
   are pinned; V8 inside WebView is not, and updates through Play (below).
