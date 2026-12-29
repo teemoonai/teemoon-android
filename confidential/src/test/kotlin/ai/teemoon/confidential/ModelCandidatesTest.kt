@@ -44,8 +44,11 @@ internal object LiveCandidates {
 
     fun editTcb(c: JsonObject, edit: (MutableMap<String, kotlinx.serialization.json.JsonElement>) -> Unit): JsonObject {
         val info = c.getValue("info").jsonObject
+        val served = info.getValue("tcb_info").jsonObject["event_log"]
         val tcb = info.getValue("tcb_info").jsonObject.toMutableMap().also(edit)
-        return JsonObject(c + ("info" to JsonObject(info + ("tcb_info" to JsonObject(tcb)))))
+        val planted = tcb["event_log"] != null && tcb["event_log"] != served
+        // A planted log stands alone: beside the entry's own copy it would only be a second reading.
+        return JsonObject((if (planted) c - "event_log" else c) + ("info" to JsonObject(info + ("tcb_info" to JsonObject(tcb)))))
     }
 }
 
@@ -181,7 +184,7 @@ class ModelCandidatesTest {
     /** protects: an enclave near.ai's SDK verified is named by what the SDK measured, and one whose boot log teemoon and the SDK read differently is refused. */
     @Test fun anEntrysSdkAndTeemoonReadOneBootLog() {
         val c = LiveCandidates.load()
-        val boots = c.list.map { Rtmr3Replay.read(it.getValue("info").jsonObject, it.getValue("intel_quote").jsonPrimitive.content).measured!! }
+        val boots = c.list.map { Rtmr3Replay.read(it, it.getValue("intel_quote").jsonPrimitive.content).measured!! }
         fun checks(change: (Int, ai.teemoon.nearai.verifier.RuntimeMeasurements) -> ai.teemoon.nearai.verifier.RuntimeMeasurements = { _, m -> m }) = boots.mapIndexed { i, b ->
             val m = change(i, ai.teemoon.nearai.verifier.RuntimeMeasurements(osImageHash = b.osImageHash?.uppercase(), composeHash = b.composeHash?.uppercase(), instanceId = b.instanceId?.uppercase(), mrKms = b.mrKms?.uppercase()))
             ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ED25519, c.key.toHex()), signingPublicKey = c.key.toHex(), measured = m), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
@@ -363,7 +366,7 @@ class ModelCandidatesGateTest {
         val rtmr3 = QuoteParser.parseHex(quote).body.rtmr3
         val id = Rtmr3Replay.instanceID(entries, rtmr3)!!
         assertEquals(info.getValue("instance_id").jsonPrimitive.content, id)
-        assertEquals(id, Rtmr3Replay.instanceID(info, quote))
+        assertEquals(id, Rtmr3Replay.instanceID(e, quote))
         assertEquals("a log that doesn't replay names no one", null, Rtmr3Replay.instanceID(entries, rtmr3.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }))
         val at = entries.indexOfLast { it.imr == 3 && it.event == "instance-id" }
         val forgedPayload = entries[at].payload.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
@@ -372,7 +375,7 @@ class ModelCandidatesGateTest {
         val without = entries.toMutableList().also { it.removeAt(at) }
         assertEquals("no instance-id event", null, Rtmr3Replay.instanceID(without, Rtmr3Replay.replay(without)))
         assertEquals(null, Rtmr3Replay.instanceID(null, rtmr3))
-        assertEquals("no node quote: no id", null, Rtmr3Replay.instanceID(info, null))
+        assertEquals("no node quote: no id", null, Rtmr3Replay.instanceID(e, null))
     }
 
     /** Audit read of 3fddf63a: an entry with no instance_id parses to "", so a read report naming "" or blanks must never count as listed through it. */

@@ -356,7 +356,7 @@ data class NearTrustScope(
             // names are compared whatever (a) said — the same whole-file sources, pairs and cap. Android 1.2.1 kept both lists behind the bind,
             // so the session asked GitHub for nothing under an unbound log and a file that doesn't hash to what the log says ran could not be
             // found: the send went out (SOFT, not bound). Only the bodies, the path and the images below still need the bind.
-            return NearTrustScope(binding, bootLogReplay(tcbInfo, nodeQuoteHex, osImageHash), seat, services, launcherIndex,
+            return NearTrustScope(binding, bootLogReplay(report, nodeQuoteHex, osImageHash), seat, services, launcherIndex,
                 if (actions != null) ComposeFiles.pairs(if (bound) services else unbound, fetched) else emptyList(),
                 if (actions != null) (DeployLog.wholeFileSources(actions) + DeployLog.upRevisionSources(actions)).distinct() else emptyList(),
                 path, if (bound) runningImages(services, bodies) else null, unbound, logAbsent = actions == null,
@@ -415,20 +415,20 @@ data class NearTrustScope(
         }
 
         /** [Rtmr3Replay.check]'s outcome as (b)'s field. */
-        /** [sdk]: near.ai's SDK's check of the same report. Where it verified it, its reading counts and the report's own list must say the same ([Rtmr3Replay.result]). */
-        internal fun bootLogReplay(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?, sdk: ReportCheck?): BootLogReplay {
-            val list = tcbInfo?.get("event_log")
-            val theirs = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it).body.rtmr3 }.getOrNull() }?.let { Rtmr3Replay.result(sdk, list, it, osImageHash) }
-            return if (theirs != null && (theirs != BootLogReplay.Matches || Rtmr3Replay.isAbsent(list))) theirs else bootLogReplay(tcbInfo, nodeQuoteHex, osImageHash)
+        /** [sdk]: near.ai's SDK's check of the same report. Where it verified it, its reading counts and the report's own lists must say the same ([Rtmr3Replay.result]). */
+        internal fun bootLogReplay(report: JsonObject, nodeQuoteHex: String?, osImageHash: String?, sdk: ReportCheck?): BootLogReplay {
+            val theirs = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it).body.rtmr3 }.getOrNull() }?.let { Rtmr3Replay.result(sdk, report, it, osImageHash) }
+            return if (theirs != null && (theirs != BootLogReplay.Matches || !Rtmr3Replay.hasLog(report))) theirs else bootLogReplay(report, nodeQuoteHex, osImageHash)
         }
 
-        fun bootLogReplay(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?): BootLogReplay =
-            when (val r = Rtmr3Replay.check(tcbInfo, nodeQuoteHex, osImageHash)) {
+        fun bootLogReplay(report: JsonObject, nodeQuoteHex: String?, osImageHash: String?): BootLogReplay =
+            when (val r = Rtmr3Replay.check(report, nodeQuoteHex, osImageHash)) {
                 is BindingCheck.Verified -> BootLogReplay.Matches
                 is BindingCheck.Inconclusive -> BootLogReplay.Absent
                 is BindingCheck.Failed -> BootLogReplay.Mismatch(when {
                     r.reason == Rtmr3Replay.COMPOSE_MISMATCH -> BootLogReplay.What.COMPOSE_HASH
                     r.reason == Rtmr3Replay.OS_MISMATCH -> BootLogReplay.What.OS_IMAGE_HASH
+                    r.reason == Rtmr3Replay.OTHER_LIST_MISMATCH -> BootLogReplay.What.OTHER_READING
                     r.reason.startsWith(Rtmr3Replay.DIGEST_MISMATCH_PREFIX) -> BootLogReplay.What.EVENT_DIGEST
                     else -> BootLogReplay.What.RTMR3
                 })

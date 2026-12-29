@@ -169,7 +169,7 @@ object ModelCandidates {
         val compose = tcb?.str("app_compose")
         if (compose == null || !QuoteChecks.mrConfigCommits(qv.measurements.mrConfigId, AttestationRecord.sha256Hex(compose))) return Result.Mismatch(Why.MR_CONFIG)
         // the existing replay (NearTrustScope (b)): what is not a replay failure (no log, no node quote) is not evidence here
-        if (NearTrustScope.bootLogReplay(tcb, quoteHex, info.str("os_image_hash"), sdk) is BootLogReplay.Mismatch) return Result.Mismatch(Why.BOOT_LOG)
+        if (NearTrustScope.bootLogReplay(c, quoteHex, info.str("os_image_hash"), sdk) is BootLogReplay.Mismatch) return Result.Mismatch(Why.BOOT_LOG)
         // `Absent` blocks through the enclave's trust scope (trustScopes, ConfidentialSession.listedScopeBroken): no IMR3 events is an error in the SDK (1.1.2)
         return Result.Clean
     }
@@ -182,7 +182,7 @@ object ModelCandidates {
         if (c.str("intel_quote").isNullOrEmpty()) c.str("dstack_attestation")?.takeIf { it.isNotEmpty() } else null
 
     /** The machine a verified entry [c] is, as its hardware measured it: the replayed boot log's id, or the one an SEV-SNP launch commits to. Null: none. */
-    internal fun instanceID(c: JsonObject): String? = Rtmr3Replay.instanceID(c["info"] as? JsonObject, c.str("intel_quote")) ?: snpLaunch(c)?.instanceId
+    internal fun instanceID(c: JsonObject): String? = Rtmr3Replay.instanceID(c, c.str("intel_quote")) ?: snpLaunch(c)?.instanceId
 
     /** The launch an SNP entry's report commits to, checked against the compose the entry serves; null when any step fails. */
     private fun snpLaunch(c: JsonObject): SnpLaunch? {
@@ -286,8 +286,7 @@ object ModelCandidates {
             val sdk = checks?.get(i)
             // near.ai's SDK's own reading of a report it verified; with no list of the app's own the key provider, which the SDK doesn't give, is read from the one it read
             val measured = if (c.str("intel_quote").isNullOrEmpty()) null else sdk?.verified?.deployment?.runtimeMeasurements
-            var read = Rtmr3Replay.read(info, c.str("intel_quote"))
-            if (measured != null && read is Rtmr3Replay.Reading.Absent) read = Rtmr3Replay.readOwnList(c, c.str("intel_quote"))
+            val read = Rtmr3Replay.read(c, c.str("intel_quote"))
             val boot = read.measured
             val provider = boot?.keyProvider?.let { runCatching { Json.parseToJsonElement(String(it, Charsets.UTF_8)).jsonObject }.getOrNull() }
             // The entry's id is the one its boot log measured, near.ai's SDK's word for an entry it verified ("" when none); an unsigned info.instance_id naming another fails it (1.1.2, iOS)
@@ -377,7 +376,7 @@ object ModelCandidates {
                     .copy(bootLogReplay = if (enclave.snp is SnpAuth.Verified && enclave.result == Result.Clean) BootLogReplay.Matches else BootLogReplay.Absent)
             else if (report == null || quote.isNullOrEmpty()) NearTrustScope(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG), BootLogReplay.Absent, null, emptyList(), LauncherIndex.NotChecked, logAbsent = true)
             else NearTrustScope.fromDcap(report, listed.nonce.orEmpty(), quote, dcap.listed.getOrNull(i), dcap.listedManagers.getOrNull(i), fetched, bodies, host).let { scope ->
-                if (enclave.check == null) scope else scope.copy(bootLogReplay = NearTrustScope.bootLogReplay(tcbInfo(report["info"] as? JsonObject), quote, (report["info"] as? JsonObject).str("os_image_hash"), enclave.check))
+                if (enclave.check == null) scope else scope.copy(bootLogReplay = NearTrustScope.bootLogReplay(report, quote, (report["info"] as? JsonObject).str("os_image_hash"), enclave.check))
             }
         }
 

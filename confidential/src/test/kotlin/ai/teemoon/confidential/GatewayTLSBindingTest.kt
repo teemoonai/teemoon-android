@@ -162,7 +162,10 @@ class GatewayTLSBindingTest {
 class GatewayBootLogTest {
     private fun withTcb(leg: JsonObject, edit: (Map<String, kotlinx.serialization.json.JsonElement>) -> Map<String, kotlinx.serialization.json.JsonElement>): JsonObject {
         val info = leg.getValue("info").jsonObject; val tcb = info.getValue("tcb_info").jsonObject
-        return JsonObject(leg + ("info" to JsonObject(info + ("tcb_info" to JsonObject(edit(tcb))))))
+        val edited = edit(tcb)
+        // a log that is changed stands alone: beside the leg's own copy it would only be a second reading
+        val whole = if (edited["event_log"] == tcb["event_log"]) leg else JsonObject(leg - "event_log")
+        return JsonObject(whole + ("info" to JsonObject(info + ("tcb_info" to JsonObject(edited)))))
     }
 
     @Test fun theLiveGatewayBootLogReplaysToItsQuote() {
@@ -183,8 +186,8 @@ class GatewayBootLogTest {
         assertEquals(BootLogReplay.Mismatch(BootLogReplay.What.RTMR3), GatewayBootLog.check(leg))
     }
 
-    /** The leg's top-level `event_log` is a different string; only tcb_info's list is the one the quote proves. */
-    @Test fun theTopLevelEventLogStringIsNotRead() {
+    /** An empty top-level `event_log` is no second copy: tcb_info's list is read. */
+    @Test fun anEmptyTopListIsNotThere() {
         val leg = LiveGatewayTLS.load().leg
         assertEquals(BootLogReplay.Matches, GatewayBootLog.check(JsonObject(leg + ("event_log" to JsonPrimitive("[]")))))
     }
@@ -192,7 +195,7 @@ class GatewayBootLogTest {
     /** protects: near.ai's SDK's verified reading counts. A report without the app's own list takes it, a list that says something else is refused, and one nobody verified has no claim. */
     @Test fun aVerifiedReportWithNoListOfItsOwnIsReadAsTheSdkMeasuredIt() {
         val leg = LiveGatewayTLS.load().leg; val info = leg.getValue("info").jsonObject
-        val own = Rtmr3Replay.read(info, leg.getValue("intel_quote").jsonPrimitive.content).measured!!
+        val own = Rtmr3Replay.read(leg, leg.getValue("intel_quote").jsonPrimitive.content).measured!!
         fun said(os: String? = own.osImageHash, compose: String? = own.composeHash) = ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), gateway = true,
             measured = ai.teemoon.nearai.verifier.RuntimeMeasurements(osImageHash = os, composeHash = compose, instanceId = own.instanceId, mrKms = own.mrKms)), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         for (none in listOf<(Map<String, kotlinx.serialization.json.JsonElement>) -> Map<String, kotlinx.serialization.json.JsonElement>>({ it - "event_log" }, { it + ("event_log" to kotlinx.serialization.json.JsonNull) }, { it + ("event_log" to JsonArray(emptyList())) })) {

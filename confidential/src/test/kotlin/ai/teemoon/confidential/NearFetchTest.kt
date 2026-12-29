@@ -235,7 +235,11 @@ class NearFetchTest {
             Triple("the SDK's event log cut", ModelCandidates.Why.BOOT_LOG) { e ->
                 val events = e.getValue("event_log").jsonArray
                 JsonObject(e + ("event_log" to kotlinx.serialization.json.JsonArray(events.dropLast(1)))) },
-            Triple("teemoon's event log cut", ModelCandidates.Why.BOOT_LOG) { e -> tcb(e) { it["event_log"] = kotlinx.serialization.json.JsonArray(it.getValue("event_log").jsonArray.dropLast(1)) } },
+            Triple("teemoon's event log with a hole", ModelCandidates.Why.BOOT_LOG) { e ->
+                val info = e.getValue("info").jsonObject; val own = ModelCandidates.tcbInfo(info)!!
+                val events = own.getValue("event_log").jsonArray
+                val holed = kotlinx.serialization.json.JsonArray(events.filterIndexed { i, _ -> i != events.lastIndex - 1 })
+                JsonObject(e + ("info" to JsonObject(info + ("tcb_info" to JsonObject(own + ("event_log" to holed)))))) },
             Triple("an action more in the log", ModelCandidates.Why.MR_CONFIG) { e ->
                 val m = e.getValue("compose_manager_attestation").jsonObject
                 JsonObject(e + ("compose_manager_attestation" to JsonObject(m + ("actions" to kotlinx.serialization.json.JsonArray(m.getValue("actions").jsonArray.drop(1)))))) })
@@ -278,7 +282,9 @@ class NearFetchTest {
         assertEquals(clean, served.result); assertTrue(served.instanceID.isNotEmpty() && served.keyProviderID != null)
         for (none in listOf(null, JsonNull, JsonArray(emptyList()))) assertEquals("$none", said(served), said(entry { none }))
         for (other in listOf(JsonPrimitive("no list"), JsonArray(listOf(JsonPrimitive(1))))) assertEquals("$other", ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), entry { other }.result)
-        assertEquals("one event less", ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), entry { JsonArray(it.jsonArray.dropLast(1)) }.result)
+        assertEquals("one event behind the report's own copy", said(served), said(entry { JsonArray(it.jsonArray.dropLast(1)) }))
+        assertEquals("one missing in the middle", ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG),
+            entry { log -> JsonArray(log.jsonArray.filterIndexed { i, _ -> i != log.jsonArray.lastIndex - 1 }) }.result)
     }
 
     /** protects: one name of the nonce, whatever its capitals, for every payload sent to NVIDIA. The cases are the iPhone's conformance/gpupayload.json, byte for byte. */

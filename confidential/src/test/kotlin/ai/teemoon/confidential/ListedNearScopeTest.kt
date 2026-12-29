@@ -86,7 +86,7 @@ class ListedNearScopeTest {
                 }
             }
             val l = listed(json, c.nonce, c.key).let { l -> l.copy(enclaves = l.enclaves.mapIndexed { i, e ->
-                if (entries[i] == Entry.BOOT_ABSENT) e.copy(report = LiveCandidates.editTcb(json[i]) { it.remove("event_log") }) else e }) }
+                if (entries[i] == Entry.BOOT_ABSENT) e.copy(report = JsonObject(LiveCandidates.editTcb(json[i]) { it.remove("event_log") } - "event_log")) else e }) }
             val dcap = baseDcap.copy(listed = entries.map { ok }, listedManagers = entries.map { e ->
                 when (e) { Entry.BINDING_UNCHECKED -> unchecked; Entry.NO_MANAGER_QUOTE -> null; else -> ok } })
             val scopes = ModelCandidates.trustScopes(l, dcap)
@@ -161,7 +161,7 @@ class ListedNearScopeTest {
     /** 1.1.2 (iOS ListedTrustScopeTests.aListedEntryWithNoBootLogBlocks; the SDK's event_log.rs: no IMR3 events is an error): a listed entry with no boot log blocks. */
     @Test fun aListedEntryWithNoBootLogBlocks() {
         val c = LiveCandidates.load()
-        val bare = LiveCandidates.editTcb(c.list[2]) { it.remove("event_log") }
+        val bare = JsonObject(LiveCandidates.editTcb(c.list[2]) { it.remove("event_log") } - "event_log")
         val scopes = ModelCandidates.trustScopes(listed(listOf(c.list[0], bare), c.nonce, c.key), allOk(2))
         assertTrue(scopes[1].bootLogReplay == BootLogReplay.Absent)
         val s = session(Entry.CLEAN, Entry.BOOT_ABSENT)

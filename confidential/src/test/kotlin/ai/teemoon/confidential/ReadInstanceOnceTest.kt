@@ -30,7 +30,7 @@ class ReadInstanceOnceTest {
         assertEquals("one replay per record, not one per read", 1, Rtmr3Replay.reportReplays - before)
         // the same answer as the replay itself: caching changes nothing it says
         val report = r.gpuNodeReport!!
-        assertEquals(Rtmr3Replay.instanceID(report["info"]?.jsonObject, report.getValue("intel_quote").jsonPrimitive.content), id)
+        assertEquals(Rtmr3Replay.instanceID(report, report.getValue("intel_quote").jsonPrimitive.content), id)
     }
 
     @Test fun aCopyIsANewRecordAndReplaysForItself() {

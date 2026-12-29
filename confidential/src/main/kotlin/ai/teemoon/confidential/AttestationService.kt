@@ -322,7 +322,7 @@ object AttestationService {
         val candidates = if (list == null || key == null) null else ModelCandidates.enclaves(list.entries, list.nonce, key, if (snp == null) null else emptyMap(), checks)
         legLog?.settleListFailure(listLoaded = list != null)
         // The entry whose quote, compose and evidence the record carries as the model's: the read enclave's own, else one that passed, else the first.
-        val readID = gpu?.report?.let { r -> Rtmr3Replay.instanceID(r["info"] as? JsonObject, Leg(r).str("intel_quote")) } ?: gpuSnp?.instanceId
+        val readID = gpu?.report?.let { r -> Rtmr3Replay.instanceID(r, Leg(r).str("intel_quote")) } ?: gpuSnp?.instanceId
         val at = candidates?.enclaves?.let { es -> es.indexOfFirst { readID != null && it.instanceID == readID && it.result == ModelCandidates.Result.Clean }.takeIf { it >= 0 }
             ?: es.indexOfFirst { it.result == ModelCandidates.Result.Clean }.takeIf { it >= 0 } ?: 0 }
         val chosen = at?.let { candidates.enclaves[it] }; val entry = at?.let { Leg(list!!.entries[it]) }

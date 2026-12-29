@@ -244,7 +244,7 @@ data class AttestationRecord(
         val info = report["info"] as? kotlinx.serialization.json.JsonObject
         val quote = (report["intel_quote"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
         // an SEV-SNP node has no boot log: its id is the one HOST_DATA commits to, under AMD's signature only (1.2.2)
-        (Rtmr3Replay.instanceID(info, quote) ?: gpuSnp?.instanceId) to named(info?.get("instance_id"))
+        (Rtmr3Replay.instanceID(report, quote) ?: gpuSnp?.instanceId) to named(info?.get("instance_id"))
     }
 
     /**

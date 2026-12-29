@@ -27,7 +27,9 @@ class NearTrustScopeTest {
     private fun scope(r: JsonObject = report, sent: String = nonce, node: String? = nodeQuote, dcap: Boolean? = true, tcbDiffers: Boolean = false) =
         NearTrustScope.from(r, sent, node, osImageHash, dcap, tcbDiffers, LauncherIndex.NotChecked)
     private fun withCm(c: JsonObject) = JsonObject(report + ("compose_manager_attestation" to c))
-    private fun withTcb(t: JsonObject) = JsonObject(report + ("info" to JsonObject(info + ("tcb_info" to t))))
+    /** [t] in place of the report's `tcb_info`; a log that is changed there stands alone, without the report's own copy. */
+    private fun withTcb(t: JsonObject) = JsonObject((if (t["event_log"] == tcb["event_log"]) report else JsonObject(report - "event_log")) +
+        ("info" to JsonObject(info + ("tcb_info" to t))))
 
     @Test fun theLiveReportIsBoundAndReplaysAndNamesItsManagerAndServices() {
         val s = scope()
@@ -99,7 +101,7 @@ class NearTrustScopeTest {
         assertEquals(BootLogReplay.Mismatch(BootLogReplay.What.COMPOSE_HASH),
             scope(withTcb(JsonObject(tcb + ("app_compose" to JsonPrimitive(tcb.getValue("app_compose").jsonPrimitive.content + " "))))).bootLogReplay)
         assertEquals(BootLogReplay.Mismatch(BootLogReplay.What.OS_IMAGE_HASH),
-            NearTrustScope.bootLogReplay(tcb, nodeQuote, "0".repeat(64)))
+            NearTrustScope.bootLogReplay(JsonObject(mapOf("info" to JsonObject(mapOf("tcb_info" to tcb)))), nodeQuote, "0".repeat(64)))
         // the compose-hash entry's payload bent: its digest no longer recomputes, while the replay (over digests) still holds
         val renamed = log.map { e -> val o = e.jsonObject
             if (o["event"]?.jsonPrimitive?.content != "compose-hash") o

@@ -84,20 +84,14 @@ object GatewayBootLog {
     const val REASON_LINE = "the boot event log doesn't match the gateway's hardware quote."
 
     /**
-     * Reads only `info.tcb_info.event_log`, the list the quote proves; the leg's top-level `event_log` string differs. [sdk]: near.ai's SDK's check of
+     * The leg's boot log is read as a model node's is ([Rtmr3Replay.read]): the first of its lists the quote proves. [sdk]: near.ai's SDK's check of
      * the same report, whose measurements must be the ones read here.
      */
     internal fun check(leg: JsonObject, sdk: ReportCheck? = null): BootLogReplay {
         val quoteHex = (leg["intel_quote"] as? JsonPrimitive)?.contentOrNull ?: return BootLogReplay.Absent
         if (runCatching { QuoteParser.parseHex(quoteHex) }.isFailure) return BootLogReplay.Absent
-        val info = leg["info"] as? JsonObject
-        val tcb = when (val t = info?.get("tcb_info")) {
-            is JsonObject -> t
-            is JsonPrimitive -> t.contentOrNull?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }
-            else -> null
-        }
-        val osImage = (info?.get("os_image_hash") as? JsonPrimitive)?.contentOrNull
-        return NearTrustScope.bootLogReplay(tcb, quoteHex, osImage, sdk)
+        val osImage = ((leg["info"] as? JsonObject)?.get("os_image_hash") as? JsonPrimitive)?.contentOrNull
+        return NearTrustScope.bootLogReplay(leg, quoteHex, osImage, sdk)
     }
 }
 

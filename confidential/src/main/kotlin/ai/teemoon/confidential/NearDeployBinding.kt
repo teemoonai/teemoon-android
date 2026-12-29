@@ -113,14 +113,22 @@ object ComposeManagerBinding {
  * (b) RTMR3's event log replayed against the model node quote, by near.ai's own rule (its SDK since 2026-12-24; the cases are the iPhone's
  * conformance/bootlog.json): what binds compose_hash and os_image_hash to the hardware. The measurements are the ones named before
  * `system-ready`. Software goes on writing to RTMR3 after the boot, so never take a name's last event, and never read a log that doesn't
- * say where the boot ended. The log is info.tcb_info.event_log — not the top-level event_log and not the compose manager's, which are
- * different logs. `imr` and `event_type` arrive as decimal strings or numbers (both seen live, 2026-10-30).
+ * say where the boot ended.
+ *
+ * A log is only a claim. A report carries two (its own `event_log` and `info.tcb_info.event_log`; the compose manager's belongs to a quote of
+ * its own, taken at another moment), and the one that counts is the first that replays exactly to the signed quote: every fact is read from it
+ * alone. near.ai writes to the register while it runs (a `nearai-replica-report-key-v1` event each time a replica's key changes), so the other
+ * copy can be any number of events behind it, or ahead. Where both have an event they must say the same. What the other copy has beyond the
+ * proven one is signed by nothing here: it is not read, but it may not name what the boot names. A list is never cut to fit the quote.
+ *
+ * `imr` and `event_type` arrive as decimal strings or numbers (both seen live, 2026-10-30).
  */
 object Rtmr3Replay {
     // The failures NearTrustScope reads as (b)'s field; placeholder words, as above.
     const val COMPOSE_MISMATCH = "the launch config is not the one the hardware measured"
     const val OS_MISMATCH = "the OS image is not the one the hardware measured"
     const val DIGEST_MISMATCH_PREFIX = "the boot event “"
+    const val OTHER_LIST_MISMATCH = "the report's boot event logs disagree"
 
     data class Entry(val imr: Int, val eventType: Long, val digest: ByteArray, val event: String, val payload: ByteArray)
 
@@ -154,6 +162,8 @@ object Rtmr3Replay {
         TWICE,
         NO_SYSTEM_READY,
         EVENT_DIGEST,
+        /** The report's other list says something the chosen one doesn't. */
+        OTHER_LIST,
     }
 
     sealed interface Reading {
@@ -195,20 +205,21 @@ object Rtmr3Replay {
     internal fun isAbsent(list: JsonElement?): Boolean = list == null || list is JsonNull || (list is JsonArray && list.isEmpty())
 
     /**
-     * The answer for a report near.ai's SDK verified. It replayed the report's own `event_log` by the same rule, and its measurements count. [list], the app's
-     * own (`info.tcb_info.event_log`), must say the same when it is there; with none the SDK's reading is enough. Then the guest image the report claims without
-     * a signature. Null: the SDK didn't verify it, so [check] reads the list. The cases are the iPhone's (bootlog.json, `verified`).
+     * The answer for a report near.ai's SDK verified. It replayed the report's `event_log` by the same rule, and its measurements count. The app's own reading of
+     * the report's lists ([read]) must say the same when there is one; with none the SDK's reading is enough. Then the guest image the report claims without
+     * a signature. Null: the SDK didn't verify it, so [check] reads the lists. The cases are the iPhone's (bootlog.json, `verified`).
      */
-    internal fun result(check: ReportCheck?, list: JsonElement?, nodeRtmr3: ByteArray, claimedOsImage: String?): BootLogReplay? {
+    internal fun result(check: ReportCheck?, report: JsonObject, nodeRtmr3: ByteArray, claimedOsImage: String?): BootLogReplay? {
         val theirs = check?.verified?.deployment?.runtimeMeasurements ?: return null
         fun mismatch(what: BootLogReplay.What) = BootLogReplay.Mismatch(what)
-        if (!isAbsent(list)) {
-            val entries = (list as? JsonArray)?.let(::entries) ?: return mismatch(BootLogReplay.What.OTHER_READING)
-            when (val own = read(entries, nodeRtmr3)) {
-                Reading.Absent -> Unit
-                is Reading.Refused -> return mismatch(if (own.why == Why.EVENT_DIGEST) BootLogReplay.What.EVENT_DIGEST else BootLogReplay.What.RTMR3)
-                is Reading.Read -> if (!agrees(own.measured, theirs)) return mismatch(BootLogReplay.What.OTHER_READING)
-            }
+        when (val own = read(report, nodeRtmr3)) {
+            Reading.Absent -> Unit
+            is Reading.Refused -> return mismatch(when (own.why) {
+                Why.EVENT_DIGEST -> BootLogReplay.What.EVENT_DIGEST
+                Why.OTHER_LIST -> BootLogReplay.What.OTHER_READING
+                else -> BootLogReplay.What.RTMR3
+            })
+            is Reading.Read -> if (!agrees(own.measured, theirs)) return mismatch(BootLogReplay.What.OTHER_READING)
         }
         if (plainHex(theirs.composeHash) == null) return BootLogReplay.Absent
         val os = plainHex(theirs.osImageHash)
@@ -221,38 +232,71 @@ object Rtmr3Replay {
     /** The SDK's hex as the log had it: a prefix and capitals are allowed there. Null: none. */
     internal fun plainHex(hex: String?): String? = hex?.lowercase()?.removePrefix("0x")?.takeIf { it.isNotEmpty() }
 
-    /** The list near.ai's SDK read: a report's own `event_log`, JSON or JSON in a text. */
-    internal fun readOwnList(report: JsonObject, nodeQuoteHex: String?): Reading {
-        val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return Reading.Absent
-        val log = report["event_log"].let { v -> if (v is JsonPrimitive && v.isString) runCatching { Json.parseToJsonElement(v.content) }.getOrNull() else v }
-        return read((log as? JsonArray)?.let(::entries), node.body.rtmr3)
+    /** [value] as an object or a list, read out of a text when near.ai sent it as one. */
+    private fun decoded(value: JsonElement?): JsonElement? =
+        if (value is JsonPrimitive && value.isString) runCatching { Json.parseToJsonElement(value.content) }.getOrNull() ?: value else value
+
+    /** A report's `info.tcb_info`: an object, or a text holding one. */
+    private fun tcbInfo(report: JsonObject): JsonObject? = decoded((report["info"] as? JsonObject)?.get("tcb_info")) as? JsonObject
+
+    /** The logs [report] carries, in the order they are tried. One it doesn't have, or has empty, is not there; one nobody can parse is null. */
+    private fun lists(report: JsonObject): List<List<Entry>?> = listOf(report["event_log"], tcbInfo(report)?.get("event_log"))
+        .map(::decoded).filterNot(::isAbsent).map { (it as? JsonArray)?.let(::entries) }
+
+    /** Why [other] contradicts [chosen], the list the quote proves; null when it doesn't. */
+    private fun contradiction(other: List<Entry>, chosen: List<Entry>): Reading.Refused? {
+        val mine = other.filter { it.imr == 3 }
+        mine.firstOrNull { it.digest.isNotEmpty() && !digestRecomputes(it) }?.let { return Reading.Refused(Why.EVENT_DIGEST, it.event) }
+        val theirs = chosen.filter { it.imr == 3 }
+        for ((i, e) in mine.withIndex()) {
+            val proven = theirs.getOrNull(i)
+            // beyond the proven list nothing is signed: only a second word on what the boot names matters
+            if (proven == null) { if (e.event in READ) return Reading.Refused(Why.OTHER_LIST, e.event) else continue }
+            // one list states the digests and another leaves them empty, so the events are compared, not the entries
+            if (e.eventType != proven.eventType || e.event != proven.event || !e.payload.contentEquals(proven.payload)) return Reading.Refused(Why.OTHER_LIST, e.event)
+        }
+        return null
     }
 
-    /** Every report-level replay ([instanceID] over a report's `info`) this process has run: the send-glide tests read it. */
+    /** Whether [report] carries a boot log at all. */
+    internal fun hasLog(report: JsonObject): Boolean = lists(report).isNotEmpty()
+
+    /** What the boot measured, by the first of [report]'s logs that replays to [nodeRtmr3], with the other held to that one. */
+    fun read(report: JsonObject, nodeRtmr3: ByteArray): Reading {
+        val logs = lists(report)
+        if (logs.isEmpty()) return Reading.Absent
+        val readings = logs.map { log -> log?.let { read(it, nodeRtmr3) } }
+        val at = readings.indexOfFirst { it is Reading.Read }
+        // none replays: what the app's own list says is wrong with it, else the first one that can be read
+        if (at < 0) return tcbInfo(report)?.get("event_log")?.let(::decoded)?.let { (it as? JsonArray)?.let(::entries) }?.let { read(it, nodeRtmr3) as? Reading.Refused }
+            ?: readings.filterIsInstance<Reading.Refused>().firstOrNull() ?: Reading.Refused(Why.OTHER_LIST)
+        for ((i, log) in logs.withIndex()) {
+            if (i == at) continue
+            if (log == null) return Reading.Refused(Why.OTHER_LIST)
+            contradiction(log, logs[at]!!)?.let { return it }
+        }
+        return readings[at]!!
+    }
+
+    /** Every report-level replay ([instanceID] over a report) this process has run: the send-glide tests read it. */
     val reportReplays: Int get() = reportReplayCount.get()
     private val reportReplayCount = java.util.concurrent.atomic.AtomicInteger()
 
-    /** The instance id from a report's `info` against the node's quote ([read]). */
-    fun instanceID(info: JsonObject?, nodeQuoteHex: String?): String? = read(info, nodeQuoteHex).measured?.instanceId
+    /** The instance id a report's boot log measured, against the node's quote ([read]). */
+    fun instanceID(report: JsonObject?, nodeQuoteHex: String?): String? = read(report, nodeQuoteHex).measured?.instanceId
 
-    /** A report's log (its `info.tcb_info.event_log`, `tcb_info` an object or a JSON string) against its own quote. */
-    fun read(info: JsonObject?, nodeQuoteHex: String?): Reading {
+    /** A report's logs against its own quote. */
+    fun read(report: JsonObject?, nodeQuoteHex: String?): Reading {
         reportReplayCount.incrementAndGet()
         val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return Reading.Absent
-        val tcb = when (val t = info?.get("tcb_info")) {
-            is JsonObject -> t
-            is kotlinx.serialization.json.JsonPrimitive -> t.takeIf { it.isString }?.content?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-            else -> null
-        }
-        return read((tcb?.get("event_log") as? JsonArray)?.let(::entries), node.body.rtmr3)
+        return report?.let { read(it, node.body.rtmr3) } ?: Reading.Absent
     }
 
-    fun check(tcbInfo: JsonObject?, nodeQuoteHex: String?, osImageHash: String?): BindingCheck {
-        val log = (tcbInfo?.get("event_log") as? JsonArray) ?: return BindingCheck.Inconclusive("no boot event log")
-        val entries = entries(log) ?: return BindingCheck.Failed("the boot event log does not parse")
-        if (entries.isEmpty()) return BindingCheck.Inconclusive("no boot event log")
+    fun check(report: JsonObject, nodeQuoteHex: String?, osImageHash: String?): BindingCheck {
+        if (!hasLog(report)) return BindingCheck.Inconclusive("no boot event log")
         val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return BindingCheck.Inconclusive("no model node quote to replay against")
-        return check(read(entries, node.body.rtmr3), tcbInfo.str("app_compose"), tcbInfo.str("compose_hash"), osImageHash)
+        val tcb = tcbInfo(report)
+        return check(read(report, node.body.rtmr3), tcb?.str("app_compose"), tcb?.str("compose_hash"), osImageHash)
     }
 
     internal fun check(log: Reading, appCompose: String?, composeHash: String?, osImageHash: String?): BindingCheck {
@@ -264,6 +308,7 @@ object Rtmr3Replay {
                 Why.TWICE -> "the boot event log names “${log.event}” twice"
                 Why.NO_SYSTEM_READY -> "the boot event log does not say where the boot ended"
                 Why.EVENT_DIGEST -> "$DIGEST_MISMATCH_PREFIX${log.event}” does not match its digest"
+                Why.OTHER_LIST -> OTHER_LIST_MISMATCH
             })
             is Reading.Read -> log.measured
         }

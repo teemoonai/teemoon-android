@@ -159,7 +159,7 @@ class LiveFleet20261222Test {
             } else {
                 assertEquals("${d.n}", ModelCandidates.Result.Clean, ModelCandidates.check(d.json, d.key, d.nonce))
                 assertEquals(ModelCandidates.Result.Mismatch(ModelCandidates.Why.NONCE), ModelCandidates.check(d.json, d.key, "5a".repeat(32)))
-                instance = Rtmr3Replay.instanceID(d.json.getValue("info").jsonObject, d.json.s("intel_quote"))
+                instance = Rtmr3Replay.instanceID(d.json, d.json.s("intel_quote"))
             }
             assertTrue("${d.n}: $instance", list.enclaves.any { it.instanceID == instance })
         }

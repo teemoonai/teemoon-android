@@ -258,7 +258,8 @@ class DocsClaimsTest {
     @Test fun `the AMD key server the docs name is the one the app asks`() {
         val host = ai.teemoon.nearai.NearAIHosts.AMD_KDS.removePrefix("https://")
         assertTrue(security.contains("AMD's key server ($host)"))
-        assertTrue(changelogDraft.contains("AMD's key server ($host)"))
+        // said by the release that began asking it; a later release's section needn't say it again
+        assertTrue(doc("CHANGELOG.md").contains("AMD's key server ($host)"))
     }
 
     @Test fun `images per message and the Android floor`() {
@@ -321,7 +322,7 @@ class DocsClaimsTest {
             "inference/OpenAiTransport.kt:610-615" to "fun fetchSignature",
             "inference/OpenAiTransport.kt:328" to "CredentialHeaders.attach(headers, apiKey", "inference/OpenAiTransport.kt:324" to "AnthropicMessagesRequest.headers(apiKey",
             "inference/OpenAiTransport.kt:596" to "callClient.newCall(request)",
-            "confidential/GatewayTLS.kt:135-139" to "GatewayTLSBinding.Bound",
+            "confidential/GatewayTLS.kt:129-133" to "GatewayTLSBinding.Bound",
             "confidential/AttestationService.kt:475" to "attestationUrl(nodeUrl, nonce), emptyMap()", "confidential/AttestationService.kt:466" to "suspend fun fetchGpuData",
             "confidential/NearReports.kt:151" to "client(NearSdk.Leg.GATEWAY, null, baseUrl", "confidential/NearReports.kt:254-270" to "PinnedTransport(over, pin)",
             "confidential/NearReports.kt:183-190" to "toVerifiedGateway",

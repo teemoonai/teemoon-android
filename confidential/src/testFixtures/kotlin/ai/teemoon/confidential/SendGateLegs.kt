@@ -55,7 +55,7 @@ object SendGateLegs {
     private val good = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
     /** The enclave that answers: a recorded one, the first of the two listed. */
     private val read: JsonObject by lazy { Live20261222.directs.first { !it.json["intel_quote"]?.jsonPrimitive?.content.isNullOrEmpty() }.json }
-    private val readID: String by lazy { Rtmr3Replay.instanceID(read["info"]?.jsonObject, read.getValue("intel_quote").jsonPrimitive.content)!! }
+    private val readID: String by lazy { Rtmr3Replay.instanceID(read, read.getValue("intel_quote").jsonPrimitive.content)!! }
 
     /** A list of Intel guests as near.ai served it: the listed enclaves' own reports, whose boot records and action logs are read. */
     private val live: Live20261222.Answer by lazy { Live20261222.lists.first { l -> l.list.all { !it["intel_quote"]?.jsonPrimitive?.content.isNullOrEmpty() } } }

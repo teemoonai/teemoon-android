@@ -24,6 +24,9 @@ class NearDeployBindingTest {
     private val nodeQuote = report.getValue("intel_quote").jsonPrimitive.content
     private val tcb = report.getValue("info").jsonObject.getValue("tcb_info").jsonObject
     private val osImageHash = report.getValue("info").jsonObject["os_image_hash"]?.jsonPrimitive?.content
+    /** A report whose one list is `info.tcb_info`'s. */
+    private fun reportOf(tcbInfo: JsonObject) = JsonObject(mapOf("info" to JsonObject(mapOf("tcb_info" to tcbInfo))))
+    private fun reportOfList(list: kotlinx.serialization.json.JsonElement?) = reportOf(JsonObject(if (list == null) emptyMap() else mapOf("event_log" to list)))
     private fun exp(vararg path: String) = path.fold(expected as kotlinx.serialization.json.JsonElement) { e, k -> e.jsonObject.getValue(k) }.jsonPrimitive.content
 
     // (a)
@@ -73,7 +76,7 @@ class NearDeployBindingTest {
         assertEquals(exp("rtmr3_replay", "result"), Rtmr3Replay.replay(entries).toHex())
         assertEquals(exp("model_node_quote", "rtmr3"), Rtmr3Replay.replay(entries).toHex())
         assertTrue(entries.filter { it.imr == 3 }.all(Rtmr3Replay::digestRecomputes))
-        val r = Rtmr3Replay.check(tcb, nodeQuote, osImageHash)
+        val r = Rtmr3Replay.check(reportOf(tcb), nodeQuote, osImageHash)
         assertTrue("$r", r is BindingCheck.Verified)
     }
 
@@ -81,12 +84,12 @@ class NearDeployBindingTest {
         val log = tcb.getValue("event_log").jsonArray
         val idx = log.indices.filter { log[it].jsonObject.getValue("imr").jsonPrimitive.content == "3" }
         val swapped = log.toMutableList().also { val t = it[idx[0]]; it[idx[0]] = it[idx[1]]; it[idx[1]] = t }
-        val r = Rtmr3Replay.check(JsonObject(tcb + ("event_log" to JsonArray(swapped))), nodeQuote, osImageHash)
+        val r = Rtmr3Replay.check(reportOf(JsonObject(tcb + ("event_log" to JsonArray(swapped)))), nodeQuote, osImageHash)
         assertTrue("$r", r is BindingCheck.Failed)
     }
 
     @Test fun anotherLaunchConfigFails() {
-        val r = Rtmr3Replay.check(JsonObject(tcb + ("app_compose" to JsonPrimitive(tcb.getValue("app_compose").jsonPrimitive.content + " "))), nodeQuote, osImageHash)
+        val r = Rtmr3Replay.check(reportOf(JsonObject(tcb + ("app_compose" to JsonPrimitive(tcb.getValue("app_compose").jsonPrimitive.content + " ")))), nodeQuote, osImageHash)
         assertTrue("$r", r is BindingCheck.Failed)
     }
 
@@ -109,7 +112,7 @@ class NearDeployBindingTest {
                     Rtmr3Replay.OS_MISMATCH -> "osImageHash"
                     else -> when ((log as Rtmr3Replay.Reading.Refused).why) {
                         Rtmr3Replay.Why.RTMR3 -> "rtmr3"; Rtmr3Replay.Why.EVENT -> "event"; Rtmr3Replay.Why.TWICE -> "twice"
-                        Rtmr3Replay.Why.NO_SYSTEM_READY -> "noSystemReady"; Rtmr3Replay.Why.EVENT_DIGEST -> "eventDigest"
+                        Rtmr3Replay.Why.NO_SYSTEM_READY -> "noSystemReady"; Rtmr3Replay.Why.EVENT_DIGEST -> "eventDigest"; Rtmr3Replay.Why.OTHER_LIST -> "otherReading"
                     }
                 }
             }
@@ -130,7 +133,7 @@ class NearDeployBindingTest {
             osImageHash = sdk["osImageHash"], composeHash = sdk["composeHash"], instanceId = sdk["instanceID"], mrKms = sdk["mrKMS"])), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         for (row in rows) {
             fun s(k: String) = row.getValue(k).jsonPrimitive.content
-            val said = when (val r = Rtmr3Replay.result(check(row.getValue("sdk").jsonObject.mapValues { it.value.jsonPrimitive.content }), row["events"], s("rtmr3").hexToBytes(), s("osImageHash"))) {
+            val said = when (val r = Rtmr3Replay.result(check(row.getValue("sdk").jsonObject.mapValues { it.value.jsonPrimitive.content }), reportOfList(row["events"]), s("rtmr3").hexToBytes(), s("osImageHash"))) {
                 BootLogReplay.Matches -> "matches"; BootLogReplay.Absent -> "absent"; null -> "unread"
                 is BootLogReplay.Mismatch -> "mismatch:" + when (r.what) {
                     BootLogReplay.What.RTMR3 -> "rtmr3"; BootLogReplay.What.EVENT_DIGEST -> "eventDigest"; BootLogReplay.What.COMPOSE_HASH -> "composeHash"
@@ -138,14 +141,14 @@ class NearDeployBindingTest {
                 }
             }
             assertEquals(s("name"), s("check"), said)
-            assertEquals("the SDK didn't verify it", null, Rtmr3Replay.result(null, row["events"], s("rtmr3").hexToBytes(), null))
+            assertEquals("the SDK didn't verify it", null, Rtmr3Replay.result(null, reportOfList(row["events"]), s("rtmr3").hexToBytes(), null))
         }
-        assertEquals("there, and nobody can read it", BootLogReplay.Mismatch(BootLogReplay.What.OTHER_READING), Rtmr3Replay.result(check(emptyMap()), kotlinx.serialization.json.JsonPrimitive("no list"), ByteArray(48), null))
+        assertEquals("there, and nobody can read it", BootLogReplay.Mismatch(BootLogReplay.What.OTHER_READING), Rtmr3Replay.result(check(emptyMap()), reportOfList(kotlinx.serialization.json.JsonPrimitive("no list")), ByteArray(48), null))
     }
     private fun sha256Hex(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).toHex()
 
     @Test fun noBootLogIsInconclusive() {
-        assertTrue(Rtmr3Replay.check(JsonObject(tcb - "event_log"), nodeQuote, osImageHash) is BindingCheck.Inconclusive)
+        assertTrue(Rtmr3Replay.check(reportOf(JsonObject(tcb - "event_log")), nodeQuote, osImageHash) is BindingCheck.Inconclusive)
     }
 
     @Test fun pythonsEscapingIsKept() {
