@@ -29,6 +29,10 @@
 
 teemoon is a private AI chat app with no teemoon server: your phone talks directly to the model you pick — on the phone, on a computer you own, or in a cloud with your own key. no account, no analytics; keys are kept encrypted on the phone under a key the Android Keystore holds, and chats stay on the device. this is the Android client. it follows [teemoon-ios](https://github.com/teemoonai/teemoon-ios)'s design and checks; where Android does something its own way, [`docs/ANDROID_NATIVE.md`](docs/ANDROID_NATIVE.md) lists it.
 
+## new in 1.3.1
+
+- **near.ai's GLM 5.3 flash is no longer blocked.** nothing was wrong with the model: teemoon read an outdated copy of its enclave's log.
+
 ## new in 1.3.0
 
 - **near.ai models on AMD hardware,** e.g. DeepSeek V4.1 Flash 1214 and Kimi K3.1 Pro: your phone checks their secure enclaves with near.ai's own verifier, then seals your messages to them.
@@ -36,7 +40,7 @@ teemoon is a private AI chat app with no teemoon server: your phone talks direct
 - **add keys by pasting any text,** such as a whole `.env` file. teemoon finds the keys in it and the provider of each.
 - **alpha: a layout for foldables.** it works, but expect rough edges.
 
-1.3.0 needs Android 14. older phones stay on 1.2.1.
+1.3.1 needs Android 14. older phones stay on 1.2.1.
 
 full list: [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -83,7 +87,7 @@ the GitHub apk contains no Google Play libraries; the Play build is the same sou
 
 - **reporting.** security issues go through [private vulnerability reporting](https://github.com/teemoonai/teemoon-android/security/advisories/new), not a public issue; see [`SECURITY.md`](SECURITY.md).
 - **audits.** each release's audit page is in [teemoonai/audits](https://github.com/teemoonai/audits/tree/main/client/teemoon-android). it is teemoon's own AI-assisted review, not an audit by an outside firm; earlier releases' pages, including [1.1.0's](https://github.com/teemoonai/audits/blob/main/client/teemoon-android/v1.1.0-3918-ee2c8b3.md), are in [teemoonai/audits](https://github.com/teemoonai/audits/tree/main/client/teemoon-android).
-- **reproducible.** each GitHub release's notes carry its rebuild verdict, 1.3.0's on [its release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.3.0-3922) and 1.2.1's on [its release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.2.1-3921). 1.1.0 (3918) is **verified**: a clean rebuild of tag `v1.1.0-3918` on GitHub Actions matches the published apk, 198 entries compared, signature files set aside ([run](https://github.com/teemoonai/teemoon-android/actions/runs/44283096289)).
+- **reproducible.** each GitHub release's notes carry its rebuild verdict, 1.3.1's on [its release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.3.1-3923), 1.3.0's on [its release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.3.0-3922) and 1.2.1's on [its release](https://github.com/teemoonai/teemoon-android/releases/tag/v1.2.1-3921). 1.1.0 (3918) is **verified**: a clean rebuild of tag `v1.1.0-3918` on GitHub Actions matches the published apk, 198 entries compared, signature files set aside ([run](https://github.com/teemoonai/teemoon-android/actions/runs/44283096289)).
 - **known issues.** open issues and known limits for each release are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## building and testing
