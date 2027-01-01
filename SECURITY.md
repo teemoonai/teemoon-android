@@ -176,7 +176,7 @@ V8's optimizing tier. V8 runs a module first in its baseline compiler and recomp
 functions with its optimizing compiler only after warm-up, so a bug there appears after the
 self-test has passed and could change a later verdict without failing anything on the phone.
 Nothing in the app detects that case. What covers it is outside the app: the device suite
-`JsEngineDriftDeviceTest` runs all 38 cross-check requests and then 200 warm iterations of each
+`JsEngineDriftDeviceTest` runs all 40 cross-check requests and then 200 warm iterations of each
 on one engine, every reply against its pinned hash, and it
 is to be run by hand for each new WebView version. That is a sample, run after the
 version ships, on the devices it is run on; it is not a guarantee for every phone.

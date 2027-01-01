@@ -3768,6 +3768,17 @@
       "status": "complete"
     },
     {
+      "kotlin": "confidential/src/test/kotlin/ai/teemoon/confidential/PostQuantumReplySignatureTest.kt",
+      "sources": [
+        {
+          "path": "teemoonTests/PostQuantumChatTests.swift",
+          "sha": "v1.3.2",
+          "note": "the reply's signature: onlyTheSealedMachinesPostQuantumSignatureVerifies"
+        }
+      ],
+      "status": "complete"
+    },
+    {
       "kotlin": "confidential/src/test/kotlin/ai/teemoon/confidential/TeeSignatureTest.kt",
       "sources": [
         {
@@ -10952,7 +10963,7 @@
       "decided": "2026-09-21"
     }
   ],
-  "baselineCommit": "58658c5",
+  "baselineCommit": "edb21fe",
   "behaviorLedger": {
     "_comment": "Wiring parity: what tools/behavior_ledger.py asserts on every :app:check. Logic is tested by the JVM suites; this pins the CALL SITES, where defects in a port tend to live.",
     "uniqueDefinition": [

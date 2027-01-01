@@ -7,7 +7,7 @@ and the app holds an opaque `VerifierEngine`; `Unavailable(reason)` is split int
 run it) and `Unavailable` (a fault that clears); a call that would start the engine on the main thread is refused
 (`CalledOnMainThread`); `prepare` returns the report instead of AMD's paths, `snp_collateral_paths` names those, and
 `verify_snp_report` takes the report, so the app holds that report to the attestation itself (`NearSdkSnp.report`); six self-test
-requests and 38 cross-check requests (were four and 28). Since steps 4 and 5 the app calls no module itself: near.ai's SDK asks the
+requests and 40 cross-check requests (were four and 28). Since steps 4 and 5 the app calls no module itself: near.ai's SDK asks the
 engine for a report's own checks (`AttestationVerifier`, `IntelCpuVerifier`, `AmdCpuVerifier`), through `NearReports.kt` and `NearSdk.kt`.
 
 Design only. An implementer follows this top to bottom; section 10 is the order of work.

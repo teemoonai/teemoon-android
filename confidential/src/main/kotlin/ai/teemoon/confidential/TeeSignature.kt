@@ -15,7 +15,9 @@ import ai.near.inference.VerifiedAttestation
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.security.MessageDigest
@@ -102,6 +104,13 @@ object SignedText {
         return text.count { it == ':' } in 1..2 ||
             expected(TEEMessageSignature.Kind.PROVIDER_TEE, exchange).any { fit -> fit.count { it == ':' } == text.count { it == ':' } && name(fit) == name(text) }
     }
+
+    fun isSealedReceipt(text: String): Boolean {
+        val parts = try { Json.parseToJsonElement(text) as? JsonArray } catch (_: IllegalArgumentException) { null } ?: return false
+        return parts.size == SEALED_RECEIPT_PARTS && (parts[0] as? JsonPrimitive)?.takeIf { it.isString }?.content == SEALED_RECEIPT_LABEL
+    }
+    private const val SEALED_RECEIPT_LABEL = "nearai-e2ee-receipt-v1"
+    private const val SEALED_RECEIPT_PARTS = 11
 
     /**
      * Whether the stream holds a line that is no line of an event: a comment, another field than `data` or `event`, or a blank one that ends
@@ -320,6 +329,7 @@ object TEESignatureVerifier {
         return when (val why = why(sig.text)) {
             null -> ResponseVerification.Verified(claimed)
             ErrorCode.SIGNATURE_PAYLOAD_MISMATCH -> {
+                if (!SignedText.isSealedReceipt(sig.text)) return unverified(ResponseVerification.UnverifiedReason.Unreadable(ErrorCode.API_INVALID_RESPONSE.value))
                 val sha512 = MessageDigest.getInstance("SHA-512").digest(answer).toHex()
                 val onlyResponseDiffers = SIGNED_RESPONSE.containsMatchIn(sig.text) && why(sig.text.replace(SIGNED_RESPONSE, "\"$sha512\"]")) == ErrorCode.SIGNATURE_INVALID
                 if (onlyResponseDiffers && SignedText.hasPlainLine(exchange.responseText)) unverified(ResponseVerification.UnverifiedReason.SignatureUnavailable)
