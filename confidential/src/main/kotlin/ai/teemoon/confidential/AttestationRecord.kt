@@ -1,19 +1,19 @@
-// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.3.2; 1.1.2: preview and previewDegraded are computed, stamped when read)
+// ports: teemoon/Confidential/AttestationRecord.swift (iOS; 1.1.2: preview and previewDegraded are computed, stamped when read)
 // ports: teemoon/Confidential/AttestationRecord.swift (iOS port pending (1.2.2); cause 5: gpuNodeFailure, GpuLegFailure)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; readReportUnreached; readInstanceUnlisted needs a report to have arrived)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: readInstanceID is the replayed boot-log id; readInstanceIDContradicted, readInstanceBroken)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: isReadInstance, a blank id never matches; candidatesReason reads ReadEnclaveReason on the read copy)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: readInstanceUnlisted)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: candidatesReason gives the read enclave's boot line on its own entry's boot-log mismatch)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: readInstanceID)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: candidatesBroken and candidatesReason read each instance once, its worst copy)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; card trust-copy-sweep-111 v4: candidatesReason reads ListedEnclaveReason)
-// ports: teemoon/Confidential/AttestationRecord.swift (iOS v1.3.2; the data model, its bindings, and the
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; readReportUnreached; readInstanceUnlisted needs a report to have arrived)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: readInstanceID is the replayed boot-log id; readInstanceIDContradicted, readInstanceBroken)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: isReadInstance, a blank id never matches; candidatesReason reads ReadEnclaveReason on the read copy)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: readInstanceUnlisted)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: candidatesReason gives the read enclave's boot line on its own entry's boot-log mismatch)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: readInstanceID)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: candidatesBroken and candidatesReason read each instance once, its worst copy)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; card trust-copy-sweep-111 v4: candidatesReason reads ListedEnclaveReason)
+// ports: teemoon/Confidential/AttestationRecord.swift (iOS; the data model, its bindings, and the
 //        two preview records; the fetcher is AttestationService.kt)
-//        teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; candidatesReason's copy-card marker)
-//        teemoon/Confidential/AttestationRecord.swift (iOS v1.3.2; 1.1.1 C3a: modelCandidates, modelCandidatesListFailed, candidatesBroken, candidatesReason)
-//        teemoon/Confidential/AttestationRecord.swift (iOS v1.3.2; 1.1.1 C1a/C2: gatewayTLS, gatewayBootLog, gatewayTLSBinding, gatewayEvidenceBroken)
-//        teemoon/Confidential/AttestationRecord.swift (iOS v1.3.2; part 2: fetchValues, display only)
+//        teemoon/Confidential/ModelCandidates.swift (iOS; candidatesReason's copy-card marker)
+//        teemoon/Confidential/AttestationRecord.swift (iOS; 1.1.1 C3a: modelCandidates, modelCandidatesListFailed, candidatesBroken, candidatesReason)
+//        teemoon/Confidential/AttestationRecord.swift (iOS; 1.1.1 C1a/C2: gatewayTLS, gatewayBootLog, gatewayTLSBinding, gatewayEvidenceBroken)
+//        teemoon/Confidential/AttestationRecord.swift (iOS; part 2: fetchValues, display only)
 package ai.teemoon.confidential
 
 import java.security.MessageDigest

@@ -1,11 +1,11 @@
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; no read report beside a loaded list is UNFINISHED, never CHECKED)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: the sealed step names the version sent, "using near.ai's encryption (v<N>)", no "latest")
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: an unlisted or unnamed read enclave is FAILED, never CHECKED)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: listed() drops its own boot-absent clause: the scope's hard break counts it)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: listed() from the hardware and key checks only: boot absent is FAILED, no compose manager and every running outcome leave CHECKED)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; an uncompared listed running file reads unfinished); (iOS v1.3.2; listed(deadlinePassed): a missing input reads unfinished past the deadline)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; the expert tail is "the gateway doesn't hold the key.")
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; listed() reads the trust scopes); (iOS v1.3.2; listed() reads the GPU verdict); (iOS v1.3.2; five listed states, "secure enclaves"); before that
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; no read report beside a loaded list is UNFINISHED, never CHECKED)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; 1.1.2: the sealed step names the version sent, "using near.ai's encryption (v<N>)", no "latest")
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; 1.1.2: an unlisted or unnamed read enclave is FAILED, never CHECKED)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; 1.1.2: listed() drops its own boot-absent clause: the scope's hard break counts it)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; 1.1.2: listed() from the hardware and key checks only: boot absent is FAILED, no compose manager and every running outcome leave CHECKED)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; an uncompared listed running file reads unfinished); (iOS; listed(deadlinePassed): a missing input reads unfinished past the deadline)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; the expert tail is "the gateway doesn't hold the key.")
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS; listed() reads the trust scopes); (iOS; listed() reads the GPU verdict); (iOS; five listed states, "secure enclaves"); before that
 package ai.teemoon.confidential
 
 /**

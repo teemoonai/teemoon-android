@@ -1,4 +1,4 @@
-// Ported from teemoon/Chat/SendGate.swift (iOS port pending (1.3.2))
+// Ported from teemoon/Chat/SendGate.swift (iOS)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider

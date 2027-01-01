@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.3.2; the sqlite plumbing, as a driver seam)
+// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS; the sqlite plumbing, as a driver seam)
 package ai.teemoon.chat.search
 
 import android.database.sqlite.SQLiteCursor

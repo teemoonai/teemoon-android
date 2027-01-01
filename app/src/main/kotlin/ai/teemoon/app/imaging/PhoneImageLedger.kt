@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4b (iOS v1.3.2; phone image memory at run time)
+// spec: teemoon-ios docs/IMAGES.md §4b (iOS; phone image memory at run time)
 package ai.teemoon.app.imaging
 
 import ai.teemoon.app.Prefs

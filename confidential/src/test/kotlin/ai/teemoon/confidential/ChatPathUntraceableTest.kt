@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.2; 1.2.1 audit FIX 2): the trace half of each case —
+// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS; 1.2.1 audit FIX 2): the trace half of each case —
 //        anUnboundLogWithItsBootLogPresentShowsTheFinding, theUnboundLogCause, noActionsInTheReportCause, noGPUNodeHostCause,
 //        aListedEnclaveWithNoReportCause, aRecordWithNoNodeReportNeverTraces, aBoundLogWithAHostIsPendingUntilTheWalkAnswers,
 //        theSessionsTraceFollowsItsScope. The rollup half (orange hero, orange lock, AmbiguousPathCopy) is app ChatPathUntraceableRollupTest:

@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.2; noShippingSourceSaysSendUnencrypted)
+// ports: teemoonTests/TierDowngradeTests.swift (iOS; noShippingSourceSaysSendUnencrypted)
 //
 // The label is "send without encryption" everywhere: no shipping source (app/ and confidential/ main — Kotlin, resources,
 // manifests) says "send unencrypted", in a string or a comment, so the old words cannot come back in one place.

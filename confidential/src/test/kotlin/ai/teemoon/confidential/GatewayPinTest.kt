@@ -1,4 +1,4 @@
-// ports: teemoonTests/GatewayPinTests.swift (iOS v1.3.2; SDK track C1b, docs/NEARAI_SDK_C.md rules 4-5, TLA+ GatewayPin)
+// ports: teemoonTests/GatewayPinTests.swift (iOS; SDK track C1b, docs/NEARAI_SDK_C.md rules 4-5, TLA+ GatewayPin)
 //
 // The chat connection is pinned to the gateway's attested TLS key, and a refused pin sends nothing, never wedges, and
 // refetches on the next send. The connection itself is NearWireTest's; what a turn does with a refusal is inference's

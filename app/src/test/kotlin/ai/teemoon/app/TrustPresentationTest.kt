@@ -391,7 +391,7 @@ class TrustPresentationTest {
 
     /**
      * trust-provenance-unchecked: no image was checked (GitHub didn't answer the first pass). The chip
-     * keeps "end-to-end encrypted" and nothing is asked at send; the trust screen says so in step B. 1.1.2 (iOS TrustReviewEntriesTests (iOS v1.3.2)): the
+     * keeps "end-to-end encrypted" and nothing is asked at send; the trust screen says so in step B. 1.1.2 (iOS TrustReviewEntriesTests (iOS)): the
      * HEADLINE no longer speaks for the code check, so header A is the plain sealed sentence.
      */
     @Test fun aProvenancePassThatCouldNotRunIsSaidOnTheTrustScreen() {

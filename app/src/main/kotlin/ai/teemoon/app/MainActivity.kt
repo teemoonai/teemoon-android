@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
     private val incomingShare = MutableStateFlow<ai.teemoon.app.imaging.ShareIn.Draft?>(null)
 
     /**
-     * Share to teemoon (ShareIn, SHARE_IN.md (iOS v1.3.2)): photos are read NOW, while this activity holds the share's read
+     * Share to teemoon (ShareIn, SHARE_IN.md (iOS)): photos are read NOW, while this activity holds the share's read
      * grant, through the picker's path (PickedImages → the isolated decoder); over a cap nothing is read and the new chat
      * says so. The import keeps its intents (receiveExport): a single .json is never a draft.
      */
@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
         // offered to teemoon but nothing to take: a new chat says so, never the old chat without a word (design review)
         if (ai.teemoon.app.imaging.ShareIn.unusable(intent.action, kind)) { incomingShare.value = ai.teemoon.app.imaging.ShareIn.unusableDraft(); return }
         if (kind != ai.teemoon.app.imaging.ShareIn.Kind.DRAFT) return
-        // Before the composer appears (iOS ContentView.onOpenURL (iOS v1.3.2)): the photo's send waits on this check,
+        // Before the composer appears (iOS ContentView.onOpenURL (iOS)): the photo's send waits on this check,
         // not on a fetch started at the tap. A no-op when ON_START already asked (a fetch in flight is never doubled).
         (application as? TeemoonApplication)?.state?.session?.refreshOnReturn()
         lifecycleScope.launch(Dispatchers.IO) {
@@ -426,7 +426,7 @@ class MainActivity : ComponentActivity() {
         // Every return to the foreground asks near.ai again for a record that failed as unavailable, so the header stops
         // reading the offline answer without a manual re-verify (device review 2026-11-27), and now also for a record past its
         // hour or missing its key: the refetch the next send would start, started at the return (iOS
-        // teemoonApp scenePhase .active → refreshOnReturn (iOS v1.3.2)). ConfidentialSession.refreshOnReturn keeps both rules.
+        // teemoonApp scenePhase .active → refreshOnReturn (iOS)). ConfidentialSession.refreshOnReturn keeps both rules.
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_START) (application as? TeemoonApplication)?.state?.session?.refreshOnReturn()
         })

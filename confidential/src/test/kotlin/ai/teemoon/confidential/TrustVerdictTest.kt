@@ -1,7 +1,7 @@
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.2; theQuantFollowsTheModelsEnclaveKey)
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.2), (trust-leaks-wording: leaksReviewQualifiesTheHero,
+// ports: teemoonTests/TrustVerdictTests.swift (iOS; theQuantFollowsTheModelsEnclaveKey)
+// ports: teemoonTests/TrustVerdictTests.swift (iOS), (trust-leaks-wording: leaksReviewQualifiesTheHero,
 //        theReadingClaimNeedsAReviewedBuild, aReviewedLeakOutranksAnUnpublishedImage)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; everydayRollupWorstClassWins only)
+//        teemoonTests/AuditIndexTests.swift (iOS; everydayRollupWorstClassWins only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AuditVerdictClass.COMPROMISABLE

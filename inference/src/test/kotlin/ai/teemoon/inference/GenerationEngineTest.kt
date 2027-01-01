@@ -1,4 +1,4 @@
-// ports: teemoonTests/GenerationTransportTests.swift (iOS v1.3.2; the "Generation loop" suite;
+// ports: teemoonTests/GenerationTransportTests.swift (iOS; the "Generation loop" suite;
 //        LiteRTContextBudgetTests belongs to the on-device transport)
 package ai.teemoon.inference
 

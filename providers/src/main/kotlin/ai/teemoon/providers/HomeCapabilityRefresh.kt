@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/HomeCapabilityRefresh.swift (iOS v1.3.2); recheckBeforeRefusing (iOS v1.3.2), unknown kind (iOS v1.3.2)
+// ports: teemoon/Providers/HomeCapabilityRefresh.swift (iOS); recheckBeforeRefusing (iOS), unknown kind (iOS)
 package ai.teemoon.providers
 
 /**

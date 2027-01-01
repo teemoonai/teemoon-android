@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
 //        listedStates table in sendgate.json 0.7.0 says every running outcome leaves CHECKED), on real sessions
 //
 // History: the 1.1.1 audit (LOW, on 9951e20d) made KeyCustodyCopy.listed read UNFINISHED while a listed enclave's scope had running compose rows teemoon

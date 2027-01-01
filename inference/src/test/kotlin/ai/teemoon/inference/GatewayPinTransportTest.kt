@@ -1,5 +1,5 @@
-// ports: teemoonTests/GatewayPinTests.swift (iOS v1.3.2; aRequestWithNoTEEContextUsesTheChatSession, aRefusedPinBecomesTheNothingWasSentError) and
-//        (iOS v1.3.2; the signature fetch). Android's connection is near.ai's shared SDK's transport (docs/SDK_ADOPTION.md, step 8): the pin
+// ports: teemoonTests/GatewayPinTests.swift (iOS; aRequestWithNoTEEContextUsesTheChatSession, aRefusedPinBecomesTheNothingWasSentError) and
+//        (iOS; the signature fetch). Android's connection is near.ai's shared SDK's transport (docs/SDK_ADOPTION.md, step 8): the pin
 //        itself, over a real server with two keys, is confidential's NearWireTest. Here: what a turn does with it.
 package ai.teemoon.inference
 

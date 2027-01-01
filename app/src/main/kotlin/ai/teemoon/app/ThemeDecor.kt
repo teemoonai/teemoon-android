@@ -78,7 +78,7 @@ fun ThemeTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, te
     sticker: Boolean = true,
     /**
      * The system's title: the text colour in the body face, no sticker — where iOS draws a plain navigationTitle (the model
-     * card, ModelDetailView (iOS v1.3.2); matched to iOS).
+     * card, ModelDetailView (iOS); matched to iOS).
      */
     plain: Boolean = false) {
     val theme = LocalThemeAxes.current

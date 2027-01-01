@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.2)
+// ports: teemoon/Chat/ChatTitle.swift (iOS)
 //
 // Generated chat titles (docs/CHAT_TITLES.md): the request's prompt, the reply's sanitiser, when a request is sent and what a
 // returned title may overwrite. Plain rules; the fixture is conformance/vendor/chattitles.json (kit chattitles 0.2.1,

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; titlesTried, completedReplies, titleTurnEnd, requestTitleIfDue's inputs)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS; titlesTried, completedReplies, titleTurnEnd, requestTitleIfDue's inputs)
 //
 // The pieces of the generated-title wiring that are plain state, so they are tested without a chat (ChatTitleWiringTest);
 // ChatViewModel.requestTitleIfDue is the one place that reads them.

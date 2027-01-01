@@ -1,5 +1,5 @@
-// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.3.2; IncidentExposureReaskTests.aSealedQuestionReaskedAfterTheWindowIsStillMarked;
-//        the fix, iOS ChatViewModel.restampIfReasked (iOS v1.3.2), merged into release/1.1.2 at 6ede87df)
+// ports: teemoonTests/IncidentExposureTests.swift (iOS; IncidentExposureReaskTests.aSealedQuestionReaskedAfterTheWindowIsStillMarked;
+//        the fix, iOS ChatViewModel.restampIfReasked (iOS), merged into release/1.1.2 at 6ede87df)
 //
 // Audit 1.2.0 LOW (2026-12-09): Think Harder restamped the question to the re-ask, so a question sent sealed inside an incident window
 // left the window, and the chat went unmarked if the re-ask came after it or went plain.

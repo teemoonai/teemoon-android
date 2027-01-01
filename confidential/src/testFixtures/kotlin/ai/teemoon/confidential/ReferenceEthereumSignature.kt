@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/EthereumSignature.swift (iOS v1.2.1)
+// ports: teemoon/Confidential/EthereumSignature.swift (iOS)
 // Until 1.2.1 this was the app's own (main); near.ai's shared SDK checks a receipt since (docs/SDK_ADOPTION.md, step 9). Kept for the kit's
 // crypto.json and to sign in tests: a second reading that shares no code with the SDK's.
 //

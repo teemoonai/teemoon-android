@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.2; "Cloud browse routing": the two routing tests; the two stub-API
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS; "Cloud browse routing": the two routing tests; the two stub-API
 //        tests need the xai/fireworks catalog fixtures, which cross only through conformance/). The browser's sort, sections and
 //        filters are ModelBrowserListing's and are pinned in ModelBrowserQueryTest.
 package ai.teemoon.providers

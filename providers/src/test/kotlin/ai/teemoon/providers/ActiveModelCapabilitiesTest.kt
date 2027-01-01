@@ -1,4 +1,4 @@
-// ports: teemoonTests/EquippedModelsTests.swift (iOS v1.3.2; ActiveModelCapabilitiesTests, iOS)
+// ports: teemoonTests/EquippedModelsTests.swift (iOS; ActiveModelCapabilitiesTests, iOS)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

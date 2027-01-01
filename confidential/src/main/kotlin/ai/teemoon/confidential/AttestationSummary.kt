@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; listedInconclusive: nrasState, nrasDetail, the expert row)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; headerSubtitle, the key rows and the private pillar line)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2), the code pillar's verified line (iOS v1.3.2; everything but StepState, its own file;
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS; listedInconclusive: nrasState, nrasDetail, the expert row)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS; gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS; headerSubtitle, the key rows and the private pillar line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS; listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS), the code pillar's verified line (iOS; everything but StepState, its own file;
 //        runResult / verificationRun are the VerificationRun.swift extension, in VerificationRun.kt)
 // 1.2.0, Android ahead of iOS: headerTitle, headerSubtitle and dcapEvidence deleted (unrendered, claimed while
 //        degraded); timestampText says "checked", shareText says "(VERIFIED)" only on everyCheckPassed (approved wording). iOS is making the same change.

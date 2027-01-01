@@ -1,4 +1,4 @@
-// ports: teemoonTests/EquippedCapabilityRefreshTests.swift (iOS v1.3.2; 3 of 4: the launch pass is AppState.followCapabilities,
+// ports: teemoonTests/EquippedCapabilityRefreshTests.swift (iOS; 3 of 4: the launch pass is AppState.followCapabilities,
 //        which needs an Android context — its parts are the store adoption below and LiveCatalogStore.onRecorded)
 //
 // Reported: Fireworks 5.3 flash said it could not use images, after an upgrade. An equipped model's capabilities were

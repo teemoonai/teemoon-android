@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.3.2; the verifier; TlsAttestation is its own file)
-//        teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.3.2; part 2: check / readResponse / bindingOutcome, the typed outcome per row 57-69 and the probe's values)
-//        teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.3.2; part 2: the probe quote's collateral from the disk cache)
+// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS; the verifier; TlsAttestation is its own file)
+//        teemoon/Confidential/TLSAttestationVerifier.swift (iOS; part 2: check / readResponse / bindingOutcome, the typed outcome per row 57-69 and the probe's values)
+//        teemoon/Confidential/TLSAttestationVerifier.swift (iOS; part 2: the probe quote's collateral from the disk cache)
 //
 // TLS attestation — proves the HTTPS connection terminates INSIDE the model
 // TEE, so nothing between the device and the enclave (network, load

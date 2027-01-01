@@ -1,4 +1,4 @@
-// ports: teemoonTests/LocalModelCatalogTests.swift (iOS v1.3.2; catalogIsNotEmptyAndIdsAreUnique, catalogIsOrderedSmallestFirst,
+// ports: teemoonTests/LocalModelCatalogTests.swift (iOS; catalogIsNotEmptyAndIdsAreUnique, catalogIsOrderedSmallestFirst,
 //        fileChecksumIsComputedInChunks, theBundlePathIsNamespacedByRepoID, deletingAModelRemovesTheBundle, reclaim spares current ones;
 //        the two HuggingFace-API tests and the source-inspection test are live/iOS-meta), plus Kotlin-self downloader pins
 package ai.teemoon.providers
@@ -73,7 +73,7 @@ class LocalModelStorageTest {
         d.clearFailure(model.id); assertNull(d.failure(model.id))
     }
     /**
-     * reconnectRecordsAFailureDeliveredBeforeAdoption's relaunch half (LocalModelDownloaderTests (iOS v1.3.2)): the reason
+     * reconnectRecordsAFailureDeliveredBeforeAdoption's relaunch half (LocalModelDownloaderTests (iOS)): the reason
      * outlives the process that recorded it — a second downloader over the same storage still says why — and a retry
      * or a clear removes it from disk too.
      */

@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.3.2; ReasoningControl.classifyIfNeeded, the launch's probed answers)
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS; ReasoningControl.classifyIfNeeded, the launch's probed answers)
 package ai.teemoon.providers
 
 import java.util.concurrent.ConcurrentHashMap

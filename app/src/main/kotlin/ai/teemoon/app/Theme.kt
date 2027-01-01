@@ -1,4 +1,4 @@
-// design: teemoon-ios docs/DESIGN.md (iOS, not in its public tree), teemoon/Settings/Appearance.swift (iOS v1.3.2; PlatformColors) — REBUILD in Compose.
+// design: teemoon-ios docs/DESIGN.md (iOS, not in its public tree), teemoon/Settings/Appearance.swift (iOS; PlatformColors) — REBUILD in Compose.
 //         The iOS semantic palette and type scale expressed as a Material 3 color scheme plus the palette the kit reads
 //         directly. Dark-first: the chat sits on the system background (black / white), grouped screens on the grouped
 //         ground (black / #F2F2F7) with raised cards (#1C1C1E / white). The tint is the user's appearance choice; orange
@@ -62,7 +62,7 @@ fun splashThemeFor(mode: AppAppearanceMode): Int = when (mode) {
 }
 
 /**
- * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.3.2)).
+ * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS)).
  * Change a value here, never at a use site; PaletteContrastTest keeps every text colour at 4.5:1 on its ground. Light values are approved as final.
  * Dark values are what Android drew before, except the verified green: #5CC78C, iOS's `teeVerified` (shipped there since
  * 08-01), replacing Android's #30D158 (design-system draft: one value for both apps, iOS's). The green TINT

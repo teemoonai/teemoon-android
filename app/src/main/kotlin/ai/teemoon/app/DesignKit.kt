@@ -3,7 +3,7 @@
 // design: teemoon-ios docs/DESIGN.md (iOS, not in its public tree) — REBUILD in Compose. The pieces every screen is built from:
 //         the nav bar with its circular icon buttons, inset-grouped lists, capsule chips, the segmented picker,
 //         the search pill and the composer pill. Copy is lowercase; the grid is 8pt; tint is the user's.
-// ports: teemoon/Settings/Lift.swift (iOS v1.3.2; NameThenPlaceLayout.widths only = ComposerPanel.fitNameAndPlace; ANDROID LEADS:
+// ports: teemoon/Settings/Lift.swift (iOS; NameThenPlaceLayout.widths only = ComposerPanel.fitNameAndPlace; ANDROID LEADS:
 //        64042a0f, the place whole or dropped with its dot, iOS ported)
 package ai.teemoon.app
 
@@ -1420,7 +1420,7 @@ fun Capsule(
     leading: (@Composable () -> Unit)? = null,
     /** false: the glyph alone (the composer's chips at accessibility sizes); the label is still the content description. */
     labelShown: Boolean = true,
-    /** The composer's row takes 34 tall and 14 at the sides (COMPOSER_PANEL.md (iOS v1.3.2)); elsewhere 32 and 12. */
+    /** The composer's row takes 34 tall and 14 at the sides (COMPOSER_PANEL.md (iOS)); elsewhere 32 and 12. */
     height: androidx.compose.ui.unit.Dp = 32.dp,
     sidePadding: androidx.compose.ui.unit.Dp = 12.dp,
     /**
@@ -1438,7 +1438,7 @@ fun Capsule(
     // whole chip at 40% (WebSearchChip's `.disabled`). Material's 38% content alpha alone read four times brighter than iOS.
     val fg = if (filled) TintFill.ink(TeemoonColors.palette, tint) else if (enabled) tint else TeemoonColors.secondaryLabel
     val alpha = if (enabled) 1f else 0.4f
-    // the glyph alone is a circle the row's height, as "+" (COMPOSER_PANEL.md (iOS v1.3.2): "web goes icon-only (34)")
+    // the glyph alone is a circle the row's height, as "+" (COMPOSER_PANEL.md (iOS): "web goes icon-only (34)")
     val circle = !labelShown && leading == null && glyphText == null
     val sized = if (circle) modifier.size(height) else modifier.height(height)
     var m = if (lightChipped) sized.lightChip(raised)!!.alpha(alpha) else sized.clip(CircleShape).background(bg.copy(alpha = bg.alpha * alpha))
@@ -1878,7 +1878,7 @@ fun Composer(
         // took half the row and squeezed the model's name to "…")
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ComposerSpacing.ROW_GAP)) {
         // a 32dp glyph in a 48dp target (iOS 32 pt in 44 pt; Android's minimum target is 48dp), tint on every model (IMAGES.md §4d)
-        // every row item 34 tall (COMPOSER_PANEL.md (iOS v1.3.2)); Compose widens a clickable under 48dp to the minimum touch
+        // every row item 34 tall (COMPOSER_PANEL.md (iOS)); Compose widens a clickable under 48dp to the minimum touch
         // target on its own, so the hit area stays 48dp without spreading the row
         if (onAttach != null) Box(Modifier.size(ComposerSpacing.ROW_ITEM).let { it.lightChip(false) ?: it.clip(CircleShape).background(TeemoonColors.fill) }.clickable(onClick = onAttach)
             .semantics { contentDescription = ai.teemoon.app.imaging.ImageCopy.ATTACH; role = androidx.compose.ui.semantics.Role.Button; traversalIndex = ComposerPanel.traversal(ComposerPanel.Item.ATTACH) }
@@ -1909,10 +1909,10 @@ private fun Modifier.keepsAbove(above: Dp, line: Int): Modifier = if (above <= 0
 /**
  * The composer's spacing around the attached images and the "+" (the mock's stripStyle; other spacing
  * looked uneven): 16 from the card's top edge to the thumbnails', 8 from their bottom edge
- * to the field row; the "+" a circle beside the card (IMAGES.md §4d (iOS v1.3.2)). The Pixel measured 18, 8 and 9.5 before (ComposerSpacingTest).
+ * to the field row; the "+" a circle beside the card (IMAGES.md §4d (iOS)). The Pixel measured 18, 8 and 9.5 before (ComposerSpacingTest).
  */
 object ComposerSpacing {
-    /** The panel: radius 30 and a 1dp hairline edge (COMPOSER_PANEL.md (iOS v1.3.2)). */
+    /** The panel: radius 30 and a 1dp hairline edge (COMPOSER_PANEL.md (iOS)). */
     val PANEL_RADIUS = 30.dp
     /** A hairline is one device pixel, as iOS's; 1dp would draw three on the Pixel. */
     val PANEL_EDGE = Dp.Hairline
@@ -1929,7 +1929,7 @@ object ComposerSpacing {
     /** 8 between the row's items, and 8 from it to the panel's left, right and bottom edges. */
     val ROW_GAP = 8.dp
     val ROW_EDGE = 8.dp
-    /** The panel's leading edge to the text and the note, and to the first thumbnail (IMAGES.md §4d (iOS v1.3.2)). */
+    /** The panel's leading edge to the text and the note, and to the first thumbnail (IMAGES.md §4d (iOS)). */
     val FIELD_START = 16.dp
     val THUMBS_START = FIELD_START
     /** Between thumbnails, iOS's 8. */
@@ -2258,7 +2258,7 @@ fun WhereChip(model: String?, place: String?, locality: WhereLocality?, onClick:
     if (onClick != null) m = if (onLongClick != null) m.combinedClickable(onClick = onClick, onLongClick = onLongClick) else m.clickable(onClick = onClick)
     m = m.semantics { contentDescription = listOfNotNull(model ?: "choose where", place?.lowercase(), level?.let { "${ai.teemoon.inference.ReasoningLevel.TITLE} $it" },
         progress?.let { progressLabel ?: "downloading ${(it * 100).toInt()}%" } ?: "not downloaded".takeIf { needsDownload }).joinToString(" · ") }
-    // 14dp sides (COMPOSER_PANEL.md (iOS v1.3.2)'s table), 4dp between glyph, words and chevrons
+    // 14dp sides (COMPOSER_PANEL.md (iOS)'s table), 4dp between glyph, words and chevrons
     Row(m.padding(horizontal = ComposerSpacing.CHIP_SIDE), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // a status (downloading, waiting, not downloaded) drops the glyph at every width: only phone models download, so the
         // phone glyph says nothing the status doesn't, and the name needs the room (option a); the
@@ -2271,7 +2271,7 @@ fun WhereChip(model: String?, place: String?, locality: WhereLocality?, onClick:
         else if (landed != null || landedPreview()) GreenCheck(null, 14.dp, Modifier.testTag("chip.landed"))
         else if (!status && (level == null || iconOnly)) locality?.let { LocalityGlyph(it, tint = TeemoonColors.secondaryLabel) }
 
-        // accessibility sizes: the glyph alone, or with a status the status alone — no name (COMPOSER_PANEL.md (iOS v1.3.2))
+        // accessibility sizes: the glyph alone, or with a status the status alone — no name (COMPOSER_PANEL.md (iOS))
         if (iconOnly && status) {
             if (progress != null) { if (progressLabel == null) RollingText(percent(progress), MaterialTheme.typography.labelMedium, TeemoonColors.secondaryLabel) else Text(progressLabel, style = MaterialTheme.typography.labelMedium, color = TeemoonColors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
             else Text("not downloaded", style = MaterialTheme.typography.labelMedium, color = TeemoonColors.red, maxLines = 1, softWrap = false)
@@ -2315,7 +2315,7 @@ fun WhereChip(model: String?, place: String?, locality: WhereLocality?, onClick:
             // "not downloaded" is never cut: it is what blocks the send (iOS WhereChip, red); the name gives way before it
             // (on the card was cut mid-word at 360dp)
             if (progress == null && needsDownload) Text("· not downloaded", style = statusStyle, color = TeemoonColors.red, maxLines = 1, softWrap = false)
-            // No place text in the composer's bottom row (COMPOSER_PANEL.md (iOS v1.3.2): "[▣ gemma 4 e2b ⌃]"; its row budget
+            // No place text in the composer's bottom row (COMPOSER_PANEL.md (iOS): "[▣ gemma 4 e2b ⌃]"; its row budget
             // keeps the model's name whole at 360dp): the locality glyph says where, and the full label is the content
             // description. With the place beside it the name truncated to "gemma …" at 412dp.
         }

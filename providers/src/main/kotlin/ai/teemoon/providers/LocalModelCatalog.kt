@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2)
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2; imagesOnDevice)
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2; minRAMGB, peakFootprintMB)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS; imagesOnDevice)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS; minRAMGB, peakFootprintMB)
 package ai.teemoon.providers
 
 import java.util.Locale

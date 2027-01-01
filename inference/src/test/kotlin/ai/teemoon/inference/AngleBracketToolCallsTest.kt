@@ -1,4 +1,4 @@
-// ports: teemoonTests/SSEParserTests.swift (iOS v1.3.2)
+// ports: teemoonTests/SSEParserTests.swift (iOS)
 //   (ParseTextToolCallsTests, StripTextToolCallsTests)
 package ai.teemoon.inference
 

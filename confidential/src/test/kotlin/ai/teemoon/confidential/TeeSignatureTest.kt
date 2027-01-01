@@ -1,7 +1,7 @@
-// ports: teemoonTests/ResponseSignatureTests.swift (iOS v1.3.2; Keccak256 and the ContentBinding shape; the ecrecover suite and
+// ports: teemoonTests/ResponseSignatureTests.swift (iOS; Keccak256 and the ContentBinding shape; the ecrecover suite and
 //        the production-exchange binding tests are byte-locked by crypto.json where the kit carries them — the exchange itself
 //        (nearai_signed_response.json) is not vendored, so those four run over synthetic exchanges here)
-//        teemoonTests/TEESignatureVerifierTests.swift (iOS v1.3.2), rewritten for the 1.0.6 verifier (iOS: the
+//        teemoonTests/TEESignatureVerifierTests.swift (iOS), rewritten for the 1.0.6 verifier (iOS: the
 //        non-ECDSA and rotation passes are gone; their negatives are SignatureVerdictTest)
 package ai.teemoon.confidential
 

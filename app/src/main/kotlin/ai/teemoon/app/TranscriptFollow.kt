@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.2; the follow contract: the 50 pt interruption rule, the 40 ms
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS; the follow contract: the 50 pt interruption rule, the 40 ms
 //        pin floor, armSettle / armHold, the drag callbacks) and docs/TRANSCRIPT_ANCHOR.md (phase A slack / phase B pin) — as a
 //        pure policy the Compose transcript drives; the formulas it consumes are Transcript.kt
 package ai.teemoon.app

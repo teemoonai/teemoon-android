@@ -1,4 +1,4 @@
-// ports: teemoonTests/TcbAllowListTests.swift (iOS v1.3.2)
+// ports: teemoonTests/TcbAllowListTests.swift (iOS)
 //
 // near.ai inference-sdk (core/dstack_attestation.py) accepts UpToDate and
 // OutOfDate only; adopted here. Before, only Revoked failed.

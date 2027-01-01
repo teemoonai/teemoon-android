@@ -1,5 +1,5 @@
-// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.3.2; the incident warning beyond the kit; iOS release/1.1.2)
-//        teemoon/Confidential/TrustScope.swift (iOS v1.3.2; runningImages)
+// ports: teemoonTests/IncidentWarningTests.swift (iOS; the incident warning beyond the kit; iOS release/1.1.2)
+//        teemoon/Confidential/TrustScope.swift (iOS; runningImages)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider

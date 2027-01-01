@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.2; the FireworksAdapter suite)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS; the FireworksAdapter suite)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest

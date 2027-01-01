@@ -1,7 +1,7 @@
-// ports: teemoon/Confidential/NRASService.swift (iOS v1.3.2; 1.1.2: listed(verdict, readInstance): the read enclave's own entry keeps its own verdict)
-// ports: teemoon/Confidential/NRASService.swift (iOS v1.3.2; listedInconclusive(nvidia:), soft; worst-of order: hard > read inconclusive > listed inconclusive > verified)
-// ports: teemoon/Confidential/NRASService.swift (iOS v1.3.2; listedFailed(nvidia:), hard, reason is the A10 line)
-// ports: teemoon/Confidential/NRASService.swift (iOS v1.3.2; the NRASVerification value type only; worst() came later), before that
+// ports: teemoon/Confidential/NRASService.swift (iOS; 1.1.2: listed(verdict, readInstance): the read enclave's own entry keeps its own verdict)
+// ports: teemoon/Confidential/NRASService.swift (iOS; listedInconclusive(nvidia:), soft; worst-of order: hard > read inconclusive > listed inconclusive > verified)
+// ports: teemoon/Confidential/NRASService.swift (iOS; listedFailed(nvidia:), hard, reason is the A10 line)
+// ports: teemoon/Confidential/NRASService.swift (iOS; the NRASVerification value type only; worst() came later), before that
 package ai.teemoon.confidential
 
 /** NVIDIA NRAS outcome for a record's GPU evidence. */

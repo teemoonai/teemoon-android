@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.3.2; ReasoningEffort, ReasoningControl)
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS; ReasoningEffort, ReasoningControl)
 //        + iOS port pending (1.2.2), ReasoningControl.resolve offers nothing on the Messages wire
 //
 // How long the SAME model on the SAME provider thinks. Never a model or

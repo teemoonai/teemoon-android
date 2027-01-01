@@ -1,5 +1,5 @@
-// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS v1.3.1; the card's banned list over every string literal; a Kotlin lexer in place of iOS's Swift lexer)
-// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS v1.3.1)
+// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS; the card's banned list over every string literal; a Kotlin lexer in place of iOS's Swift lexer)
+// ports: teemoonTests/KeyCustodyCopyTests.swift (iOS)
 package ai.teemoon.app
 
 // The key-custody copy (card key-custody-copy): near.ai's key service derives the model key from

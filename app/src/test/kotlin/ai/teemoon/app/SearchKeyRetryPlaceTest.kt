@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.2; iOS fix/121-search-retry-place: the same rule, the same cases,
+// ports: teemoon/Inference/SearchKeyRetry.swift (iOS; iOS fix/121-search-retry-place: the same rule, the same cases,
 //        the endpoint pin included — the whole address, ProviderStore.endpointKey)
 //        1.2.1: the pending retry recorded the thread and the question, never the place it was asked of, and the
 //        re-ask went to whatever place was current. A question asked on the device, a cloud setup added and a Brave key

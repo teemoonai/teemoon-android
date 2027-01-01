@@ -1,4 +1,4 @@
-// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.2) — the engine is near.ai's dcap.wasm through the SDK, on the kit's quote and captured PCS answers
+// ports: teemoonTests/DCAPServiceTests.swift (iOS) — the engine is near.ai's dcap.wasm through the SDK, on the kit's quote and captured PCS answers
 //        (the real engine also runs on the device: DcapQvlDeviceTest)
 package ai.teemoon.confidential
 

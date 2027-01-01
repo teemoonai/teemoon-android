@@ -39,8 +39,7 @@ it's remembered for every PR after that.
 These are the rules the code is held to. Each one is the receipt of a bug.
 
 **This is a port, and the Swift is normative.** Every ported file names its Swift source
-and the commit it was ported from in a `// ports:` header, and the same pair lives in
-[`ports.json`](ports.json). Move both together (`tools/bump_port_sha.py`). Port the
+in a `// ports:` header, and the same name lives in [`ports.json`](ports.json). Port the
 reason for a behavior as a name, a type or a test, not as a comment. Tests move with code. The
 conformance kit under `conformance/` is vendored from teemoon-ios and is not editable here:
 when a fixture and an implementation disagree, the fixture wins.

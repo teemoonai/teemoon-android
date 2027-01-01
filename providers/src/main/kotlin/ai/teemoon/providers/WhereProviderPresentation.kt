@@ -1,7 +1,7 @@
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; adds presetCaption)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; browseModels only: the saved live list)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; offersLoader, liveModelsLoader)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS; adds presetCaption)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS; browseModels only: the saved live list)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS; offersLoader, liveModelsLoader)
 package ai.teemoon.providers
 
 

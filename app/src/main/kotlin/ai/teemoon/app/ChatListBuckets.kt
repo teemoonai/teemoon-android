@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.2; DateBucket, BucketedSection, ChatRowView.compactTime, requestReviewIfAppropriate — the pure parts)
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS; DateBucket, BucketedSection, ChatRowView.compactTime, requestReviewIfAppropriate — the pure parts)
 package ai.teemoon.app
 
 import ai.teemoon.chat.ThreadEntity

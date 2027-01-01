@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceChatTitleVectors.swift (iOS v1.3.2)
+// ports: teemoonTests/ConformanceChatTitleVectors.swift (iOS)
 //
 // conformance/vendor/chattitles.json (kit 0.2.1, byte for byte iOS's, sha256 84a8b041…ff03): the chat-title rules
 // (docs/CHAT_TITLES.md) — the request's prompt, the reply's sanitiser, when a request is sent, what a returned title may

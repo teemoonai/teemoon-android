@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ThreadListTitle.swift (iOS v1.3.2)
+// ports: teemoon/Chat/ThreadListTitle.swift (iOS)
 //
 // A chat's name, at display: rule and cases in conformance/rowtitle.json; iOS runs the same file.
 package ai.teemoon.chat

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchServiceTests.swift (iOS v1.3.2; Message/ModelContext become ChatMessageRecord + the
+// ports: teemoonTests/ChatSearchServiceTests.swift (iOS; Message/ModelContext become ChatMessageRecord + the
 //        isPersisted flag; backup exclusion becomes the injected harden callback)
 package ai.teemoon.chat.search
 

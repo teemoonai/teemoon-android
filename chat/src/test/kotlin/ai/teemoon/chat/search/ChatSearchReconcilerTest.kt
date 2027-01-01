@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchReconcilerTests.swift (iOS v1.3.2; the SwiftData container is a fake ChatSearchSource
+// ports: teemoonTests/ChatSearchReconcilerTests.swift (iOS; the SwiftData container is a fake ChatSearchSource
 //        with the same orphaning semantics; the Room source is exercised on a device)
 package ai.teemoon.chat.search
 

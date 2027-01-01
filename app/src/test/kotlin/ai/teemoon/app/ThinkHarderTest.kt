@@ -1,4 +1,4 @@
-// ports: teemoonTests/ThinkHarderTests.swift (iOS v1.3.2), ChatView.canThinkHarder (iOS v1.3.2; itReasksTheQuestionTheReplyAnswered,
+// ports: teemoonTests/ThinkHarderTests.swift (iOS), ChatView.canThinkHarder (iOS; itReasksTheQuestionTheReplyAnswered,
 //        itAsksForHighEffortAndRoomToThink — in :inference's ReasoningEffortTest — and
 //        thinkHarderRestampsTheQuestionAndARetryDoesNot), over the view model rather than SwiftData.
 //        + android-only: the newest-finished-reply gate (iOS ConversationView.thinkHarderAction, UI-tested there), and

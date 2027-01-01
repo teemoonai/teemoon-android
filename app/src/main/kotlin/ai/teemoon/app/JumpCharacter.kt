@@ -473,8 +473,8 @@ class ThemeSwitcher(private val saved: () -> ThemeId, private val save: (ThemeId
     }
 }
 
-// ports (the row's ticks): teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.2; RowTicks), teemoon/Settings/JumpCharacter.swift
-//         (iOS v1.3.2; moveRow: due on every move), feat/character-haptic.
+// ports (the row's ticks): teemoon/Settings/ThemeRowPicker.swift (iOS; RowTicks), teemoon/Settings/JumpCharacter.swift
+//         (iOS; moveRow: due on every move), feat/character-haptic.
 /**
  * The row's haptic ticks: one per character crossed, never closer than [MIN_GAP_MS] (iOS RowTicks at db87b81b). It is felt
  * on each pass over a character, as many as the finger crosses; nothing could be felt

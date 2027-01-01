@@ -1,4 +1,4 @@
-// ports: teemoonTests/ThinkHarderKeepReplyTests.swift (iOS v1.1.1), over the view model and ChatRepository rather than
+// ports: teemoonTests/ThinkHarderKeepReplyTests.swift (iOS), over the view model and ChatRepository rather than
 //        SwiftData. + android-only: a stop after the new reply showed text (the partial goes, the old reply comes back),
 //        and the restored reply keeps its own generating time.
 //

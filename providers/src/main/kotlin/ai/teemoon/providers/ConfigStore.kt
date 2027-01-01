@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ConfigStore.swift (iOS v1.3.2)
+// ports: teemoon/Providers/ConfigStore.swift (iOS)
 //
 // Where connection config lives: the servers that answer, the models equipped
 // on each, and which one is running. A versioned JSON file, replaced

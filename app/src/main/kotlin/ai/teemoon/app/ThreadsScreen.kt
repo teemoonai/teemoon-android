@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.2; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.3.2)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
 //        docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS, a long-press on a row opens rename / delete; search by the title the row shows)
 //        remembered query, the index-unavailable fallback, the delete confirmation, swipe-to-delete, the deep link on open; no store review prompt)
 package ai.teemoon.app

@@ -1,8 +1,8 @@
-// ports: teemoonTests/ChatPathTests.swift (iOS v1.3.2)
+// ports: teemoonTests/ChatPathTests.swift (iOS)
 //        iOS on fix/121-ambiguous-path: the router-hop and nginx tests iOS named
 //        (serverNamesFollowNginxRules, aQuotedRegexNameKeepsItsBraces, theServerBlockIsChosenAsNginxDoes, aCommentOrAQuotedBraceOpensNoBlock,
 //        anUnattributedIngressThatServesTheHostSaysSo, aRoutersEngineIsAHopOnItsOwnRevision, anEntrypointNamesEnginesLikeACommand,
-//        namedServicesAreFollowedTransitively), first written from the Swift diff and the kit's walkRule; then ChatPathTests.swift (iOS v1.3.2; the
+//        namedServicesAreFollowedTransitively), first written from the Swift diff and the kit's walkRule; then ChatPathTests.swift (iOS; the
 //        full file): every iOS case carried — each test below holds iOS's assertions, with Android's own checks beside them — plus
 //        anotherLocationThatProxiesMakesThePathUnproven and aServiceNameIsMatchedAsAWholeToken.
 //        android-only since 2026-12-23: the nginx cases ask NginxText (iOS port pending (1.2.2)), so iOS's asserts on the old helpers (blocks, tokens,

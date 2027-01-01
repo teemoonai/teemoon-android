@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.2; SealedArmingTests: error, stop, plain, no-key; the intent test is
+// ports: teemoonTests/TierDowngradeTests.swift (iOS; SealedArmingTests: error, stop, plain, no-key; the intent test is
 //        ConfidentialSessionArmingTest in :confidential: Android has no Shortcuts path, a send is prepareTurn -> currentTeeContext -> transport)
 //
 // A near.ai model is armed when its sealed request reaches the wire, not when a reply ends. Each test runs the

@@ -1,6 +1,6 @@
 // ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS port pending (1.2.2); cause 2: Services.reloadDirectory is the shared EndpointDirectory.reload; re-verify is session.reverify())
-// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.2; part 2: the last-passing store, dropped with its provider's host; the typed verifier seams)
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
+// ports: teemoon/Providers/ProviderStore.swift (iOS; part 2: the last-passing store, dropped with its provider's host; the typed verifier seams)
+// ports: teemoon/Views/Chat/ChatView.swift (iOS; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
 package ai.teemoon.app
 
 import android.content.Context
@@ -310,7 +310,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
             reloadDirectory = { ai.teemoon.providers.NearAIModelCatalog.endpointDirectory.reload() },
             directoryUnreached = { ai.teemoon.providers.NearAIModelCatalog.endpointDirectory.unreached },
             askDirectoryNow = { ai.teemoon.providers.NearAIModelCatalog.endpointDirectory.reload(now = true) },
-            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS v1.3.2)): the verdict
+            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS)): the verdict
             // waits on the tier, and a keyless or failed launch fetch left it unknown for 24 h
             fetchTiers = { selected?.let { catalogStore.refresh(it, apiKey = "", maxAgeMs = 0) != null } ?: false },
             // the typed verifiers (part 2): the session reads each one's `verification`, the verdict verify() gives, and keeps the

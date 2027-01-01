@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.3.2; SignedExchange, ContentBinding, TEEMessageSignature,
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS; SignedExchange, ContentBinding, TEEMessageSignature,
 //        SignedText, Ed25519Signature, and the verifier's decision over an injected fetch seam — TEEContext is the
 //        AttestationService row)
 //        android leads (docs/SDK_ADOPTION.md step 9, 2026-12-22; iOS port pending (1.2.2)): the signature itself is checked by near.ai's shared

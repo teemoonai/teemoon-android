@@ -1,5 +1,5 @@
 // TEST CODE: see ReferenceE2EE.kt.
-// ports: teemoon/Confidential/E2EEV3.swift (iOS v1.2.1; iOS feat/e2ee-v3; spec teemoon-ios docs/E2EE_V3.md and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
+// ports: teemoon/Confidential/E2EEV3.swift (iOS; iOS feat/e2ee-v3; spec teemoon-ios docs/E2EE_V3.md and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
 //
 // near.ai E2EE v3 (teemoon-ios docs/E2EE_V3.md (iOS, not in its public tree)): the request AAD and field labels, and the strict reply opener.
 // Written from near.ai's protocol doc (inference-proxy docs/e2ee.md); nothing here is copied from its SDK.

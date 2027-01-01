@@ -1,7 +1,7 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; no read report at all is unfinished, never checked or failed)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; design review: theSealedMarkFollowsTheListedEnclaves)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; the scopes argument); (iOS v1.3.2; read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS; no read report at all is unfinished, never checked or failed)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS; design review: theSealedMarkFollowsTheListedEnclaves)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS; the scopes argument); (iOS; read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
 //
 // Audit 1.1.1 A7: "teemoon checked every enclave near.ai listed" only when the list was read and every entry passed,
 // DCAP included. Card key-custody-listed-states v2 (approved 2026-11-19): five states, everyday = expert, no "chips".

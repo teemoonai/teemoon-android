@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/QuoteChecks.swift (iOS v1.3.2)
-//        teemoon/Confidential/QuoteChecks.swift (iOS v1.3.2; part 2: finding, typed rows 31/32)
+// ports: teemoon/Confidential/QuoteChecks.swift (iOS)
+//        teemoon/Confidential/QuoteChecks.swift (iOS; part 2: finding, typed rows 31/32)
 package ai.teemoon.confidential
 
 /**

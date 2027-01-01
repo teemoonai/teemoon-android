@@ -1,4 +1,4 @@
-// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.3.2; ApprovedWording112EnclaveTests.enclaveLines, and trustStrings' enclaveFailed;
+// ports: teemoonTests/ApprovedWording112Tests.swift (iOS; ApprovedWording112EnclaveTests.enclaveLines, and trustStrings' enclaveFailed;
 //        the other trustStrings rows are KeyCustodyListedStatesTest, TrustScopeLineTest and TrustVerdictTest, 5419869b)
 package ai.teemoon.confidential
 

@@ -1,18 +1,18 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; the fetch service, verifyManifests,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS; the fetch service, verifyManifests,
 //        fetchModelLayerManifest; the parsers are ProvenanceParsing.kt and
 //        the value types ProvenanceTypes.kt)
-//        teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; a clean miss is not asked again within the hour; what is kept of it, the proofs and the limit's wait are android-only)
+//        teemoon/Confidential/ProvenanceService.swift (iOS; a clean miss is not asked again within the hour; what is kept of it, the proofs and the limit's wait are android-only)
 // kit sendgate 0.9.10 unboundCasesRule (the iOS repo, an earlier commit as its Android handoff note describes it, the Swift not read here): each compose-file body is
 //        asked for with Range: bytes=0-524288 and one over 512 KB is couldn't-check; a kept outcome expires after 30 days, at most 2000 are kept. No port sha is claimed (ports.json note).
 // kit sendgate 0.9.11 (the iOS repo, an earlier commit as its Android handoff note describes it, the Swift not read here): a 206 is the file only when Content-Range is
 //        bytes 0-(n-1)/n for the n bytes received; Accept-Encoding: identity; at most cap+1 bytes are read; a recipe over the cap is ModelLayerFetch.TooLarge; the bodies held in memory are
 //        bounded (32 MB). No port sha is claimed (ports.json note).
-// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.3.2; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; fetchAndVerify asks the guessed repo, then the compose repo)
-//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS v1.3.2; the launcher's child → index: prod,
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS; fetchAndVerify asks the guessed repo, then the compose repo)
+//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS; the launcher's child → index: prod,
 //        latest, the newest 200 of one list; the index signed by its builder; a registry that doesn't answer is T2b);
-//        teemoon/Confidential/LauncherIndex.swift (iOS v1.3.2; an in-org signer that isn't the build is worded apart),
-//        teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; the registry's outage is worded as Docker Hub's)
+//        teemoon/Confidential/LauncherIndex.swift (iOS; an in-org signer that isn't the build is worded apart),
+//        teemoon/Confidential/ProvenanceService.swift (iOS; the registry's outage is worded as Docker Hub's)
 //
 // Fetches GitHub Artifact Attestations for the image digests named in an
 // attested compose manifest and verifies each with ProvenanceVerifier.
@@ -250,7 +250,7 @@ class ProvenanceService(
         /** Tags tried before any listing, in this order (iOS LauncherIndex.firstTags). */
         val FIRST_TAGS = listOf("prod", "latest")
 
-        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS v1.3.2)). */
+        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS)). */
         const val BUILDER_REPOSITORY = "https://github.com/nearai/compose-manager"
         const val BUILDER_REF = "refs/heads/master"
         const val BUILDER = "$BUILDER_REPOSITORY/.github/workflows/build.yml@$BUILDER_REF"
@@ -596,7 +596,7 @@ class ProvenanceService(
             }
         }
         // A measured CHILD whose attestation was made for its multi-platform index (the launcher, audit 2026-10-30):
-        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS v1.3.2)). Content addressing
+        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS)). Content addressing
         // makes the lookup safe; Docker Hub not answering is GitHub not answering — never unpublished.
         if (dockerHubRepo(ref.image) in INDEX_REPOS) when (val lookup = resolveIndex(ref)) {
             is IndexLookup.Found -> verifyThroughIndex(ref, lookup.indexDigest, repos)?.let { return it }
@@ -608,7 +608,7 @@ class ProvenanceService(
         return ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404"))
     }
 
-    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS v1.3.2)
+    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS)
 
     /** What the launcher's child → index lookup found (iOS LauncherIndex.Result). */
     sealed interface IndexLookup {

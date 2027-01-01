@@ -1,5 +1,5 @@
-// ports: teemoon/Views/CodeBlock.swift (iOS v1.3.2), teemoon/Views/Chat/SelfVerifyScriptCard.swift (iOS v1.3.2; the card and its
-//        comment/string highlighter and line-number gutter), teemoon/Views/MoonPhase.swift (iOS v1.3.2), teemoon/Views/Haptics.swift (iOS v1.3.2)
+// ports: teemoon/Views/CodeBlock.swift (iOS), teemoon/Views/Chat/SelfVerifyScriptCard.swift (iOS; the card and its
+//        comment/string highlighter and line-number gutter), teemoon/Views/MoonPhase.swift (iOS), teemoon/Views/Haptics.swift (iOS)
 package ai.teemoon.app
 
 import androidx.compose.foundation.clickable

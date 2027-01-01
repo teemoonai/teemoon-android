@@ -1,4 +1,4 @@
-// design: A2, "the sidebar idiom" (docs/design/35-unfolded-videos/A2/README.md on design/35-unfolded-variants (iOS v1.3.2)) —
+// design: A2, "the sidebar idiom" (docs/design/35-unfolded-videos/A2/README.md on design/35-unfolded-variants (iOS)) —
 // ANDROID LEADS. iOS is building the same spec in parallel as a NavigationSplitView; the
 // Swift files this will track are named in ports.json.
 //

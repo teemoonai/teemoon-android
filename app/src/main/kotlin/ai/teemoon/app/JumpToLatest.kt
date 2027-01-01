@@ -1,5 +1,5 @@
 // Jump to the latest message (1.1.2). Variant B of the rendered
-// variants (throwaway/jump-variants (iOS v1.3.2), never merged): a round chevron button centred 8dp above the composer,
+// variants (throwaway/jump-variants (iOS), never merged): a round chevron button centred 8dp above the composer,
 // 44dp growing to 56dp at font 2.0, the transcript fading into the ground under it while it shows, no dot. Android
 // leads this visible change (the 2026-11-20 trial); iOS ports it from this commit and settles its own motion.
 package ai.teemoon.app

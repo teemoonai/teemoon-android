@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.2; 1.2.1 audit FIX 2): the rollup half of each case —
+// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS; 1.2.1 audit FIX 2): the rollup half of each case —
 //        orange hero, orange lock, AmbiguousPathCopy. The trace half (which records are untraceable) is confidential ChatPathUntraceableTest.
 //
 // The audit's scenario: a near.ai node whose recipe page is LEAKS and service-scoped, its log unbound, its boot log present (no hard break),

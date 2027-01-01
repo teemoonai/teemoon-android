@@ -1,10 +1,10 @@
-// ports: teemoonTests/teemoonTests.swift (iOS v1.3.2; the ChatGeneration suite: alreadyRunning, generateStreamsThroughAStubTransport,
+// ports: teemoonTests/teemoonTests.swift (iOS; the ChatGeneration suite: alreadyRunning, generateStreamsThroughAStubTransport,
 //        emptyReplyBecomesAStatedFailure; the two waitUntilStopped tests are Swift-continuation plumbing with no Kotlin counterpart —
 //        the coroutine Job is awaited directly)
-//        teemoonTests/SendPrepTests.swift (iOS v1.3.2; postPrepareRefusalHonoursTheSettledGate); AppStateTests' postPrepareRefusal
+//        teemoonTests/SendPrepTests.swift (iOS; postPrepareRefusalHonoursTheSettledGate); AppStateTests' postPrepareRefusal
 //        halves (9f4aa84, 4ea1dda) ride the send-level cases below
-//        teemoonTests/ConfirmPendingSendAnywayTests.swift (iOS v1.3.2; aConfirmationDoesNotCarryOverToADifferentReason) and
-//        (iOS v1.3.2; a hard verdict while asked sends nothing)
+//        teemoonTests/ConfirmPendingSendAnywayTests.swift (iOS; aConfirmationDoesNotCarryOverToADifferentReason) and
+//        (iOS; a hard verdict while asked sends nothing)
 package ai.teemoon.app
 
 import ai.teemoon.inference.GenerationTransport
@@ -587,7 +587,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * F4 strict (sendgate.json 0.5.15; iOS ConfirmPendingSendAnywayTests (iOS v1.3.2)): Intel's
+     * F4 strict (sendgate.json 0.5.15; iOS ConfirmPendingSendAnywayTests (iOS)): Intel's
      * couldn't-check is already known while TLS still runs. The ask answers that reason — one answer covers the record —
      * and the send goes out.
      */
@@ -606,7 +606,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * Window B (reply-machine.json 0.6.6 lifecycle/confirm-for-a-sealed-send-never-goes-plain; iOS v1.3.2): "send" to
+     * Window B (reply-machine.json 0.6.6 lifecycle/confirm-for-a-sealed-send-never-goes-plain; iOS): "send" to
      * the still-checking question for a sealed send, but near.ai's tier resolved to third-party meanwhile. Nothing goes
      * out; the held turn ends like a decline and the question comes back.
      */
@@ -723,7 +723,7 @@ class ChatViewModelTest {
     }
 
     /**
-     * Window A (0.6.6 lifecycle/a-turn-started-attestable-never-goes-plain; iOS v1.3.2): the turn starts attestable
+     * Window A (0.6.6 lifecycle/a-turn-started-attestable-never-goes-plain; iOS): the turn starts attestable
      * (unknown tier) and the tier resolves to third-party while prepareTurn waits, before the gate, with no ask. It must
      * not leave unsealed: nothing is sent, the question comes back.
      */

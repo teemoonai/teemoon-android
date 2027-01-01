@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.2)
-// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.2; unverifiedEntry: one attestation-api link per repo asked)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS; unverifiedEntry: one attestation-api link per repo asked)
 package ai.teemoon.confidential
 
 /**

@@ -3,15 +3,15 @@
 // 1.2.2 (kit sendgate 0.9.9): follows teemoon/Confidential/TrustScope.swift at the iOS repo, an earlier commit (fix/122-unbound-running) AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift
 //        was not read here. running(actions:bound:…) calls pairs.check whatever `bound` is, so an unbound log's running files are fetched and hash-checked with the bound log's pairs, cap
 //        and budget; a mismatch is a hard break whose line is the unconfirmed one; only the chat-path bodies and the walk need the bind. No port sha is claimed: ports.json carries this as a note until the Swift at 901bed6 is read and the pair is bumped.
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.2; 1.2.1: pathTrace(host:); android-only `walking`: a failed body fetch is untraceable, not pending;
+// ports: teemoon/Confidential/TrustScope.swift (iOS; 1.2.1: pathTrace(host:); android-only `walking`: a failed body fetch is untraceable, not pending;
 //        running(actions:bound:model:host:pairs:) still names what an unbound log runs: unboundRunning, the audit rollup's alone)
 // ports: teemoon/Confidential/Verifiers.swift (iOS, not in its public tree; fix/121-chatpath-pending: the scope is published before chatPath, so a path not traced yet is nil; runningSection says null while no running body has landed, android-only)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS v1.3.2; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.2; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.2; run(): info.tcb_info as an object or a string holding the JSON)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.2; listedHardBreakReason: a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
-// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.3.2; FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
-// ports: teemoon/Confidential/TrustScope.swift (iOS v1.3.2; activeRunning: the sheet's running list is active infrastructure only;
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift readScopeReason (iOS; hardBreakReason: boot absent reads TrustScopeText.BOOT_RECORD_MISSING_BANNER, a real mismatch keeps BOOT_LOG_BROKEN)
+// ports: teemoon/Confidential/TrustScope.swift (iOS; 1.1.2: hardBreak counts boot == absent: the read scope and every listed scope read one rule, the SDK's)
+// ports: teemoon/Confidential/TrustScope.swift (iOS; run(): info.tcb_info as an object or a string holding the JSON)
+// ports: teemoon/Confidential/TrustScope.swift (iOS; listedHardBreakReason: a listed scope's break reads the listed-enclave lines, the read scope's own are unchanged)
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS; FetchBudget = RunningPairCheck.Budget, ComposeFiles.FETCH_BUDGET = fetchBudget)
+// ports: teemoon/Confidential/TrustScope.swift (iOS; activeRunning: the sheet's running list is active infrastructure only;
 //        runningSection)
 package ai.teemoon.confidential
 
@@ -97,7 +97,7 @@ data class NearTrustScope(
     val launcherIndex: LauncherIndex,
     /**
      * (c) The distinct (commit, file) pairs of what the log names as up ([comparedRunning]) and what fetching each found. Whatever (a) said
-     * (kit sendgate 0.9.9 unboundRunningRule; iOS TrustScope.running (iOS v1.3.2)): a log no hardware confirms is compared too,
+     * (kit sendgate 0.9.9 unboundRunningRule; iOS TrustScope.running (iOS)): a log no hardware confirms is compared too,
      * with the same pairs, cap and budget. Until 1.2.2 this was empty until (a) bound the log.
      */
     val composeFiles: List<ComposeFilePair> = emptyList(),
@@ -112,7 +112,7 @@ data class NearTrustScope(
     val runningImages: List<ImageRef>? = null,
     /**
      * What a log that is NOT bound names as up: the same walk as [runningServices], read off the report as served, for the audit rollup alone
-     * ([runningSources]). Empty on a bound log, whose rows are [runningServices]. iOS `TrustScope.running(actions:bound:…)` (iOS v1.3.2) walks
+     * ([runningSources]). Empty on a bound log, whose rows are [runningServices]. iOS `TrustScope.running(actions:bound:…)` (iOS) walks
      * the log whatever (a) said (only the bodies and the path need the bind), so on a path this record can't be traced from
      * (`ModelNodeAudit.onPath`'s `.untraceable`) every running revision's page still reaches the rollup. Android kept every row behind the
      * bind, so an unbound log named nothing as running: a LEAKS or COMPROMISABLE page on a running revision that no own card names never
@@ -169,7 +169,7 @@ data class NearTrustScope(
     val runningSources: List<DeployLog.Source> get() = rollupRunning.mapNotNull(ChatPath::sourceOf)
 
     /**
-     * (c) walks only a bound log from a host: anything else can never be traced, so never read it as pending (iOS TrustScope.pathTrace (iOS v1.3.2),
+     * (c) walks only a bound log from a host: anything else can never be traced, so never read it as pending (iOS TrustScope.pathTrace (iOS),
      * 1.2.1 audit FIX 2). Every permanent-null cause is untraceable: an unbound or unchecked log, no actions in the report, no GPU-node host,
      * a listed enclave with no report.
      *
@@ -326,7 +326,7 @@ data class NearTrustScope(
                  bodies: Map<DeployLog.Source, String> = emptyMap(), host: String? = null,
                  managerCouldntCheck: DcapVerification.CouldntCheck? = null): NearTrustScope {
             val cm = report["compose_manager_attestation"] as? JsonObject
-            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.3.2) run()): tcb_info is an object, or a string
+            // 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS) run()): tcb_info is an object, or a string
             // holding that object's JSON (a node that serialises it twice); read the string as the object, never as absent.
             val tcbElement = (report["info"] as? JsonObject)?.get("tcb_info")
             val tcbInfo = tcbElement as? JsonObject
@@ -349,7 +349,7 @@ data class NearTrustScope(
             }
             val model = (report["model_name"] as? JsonPrimitive)?.contentOrNull
             val (services, path) = if (bound) runningSection(actions, servicesIn, bodies, model, host) else emptyList<RunningService>() to null
-            // Not bound: the log still names what runs (iOS TrustScope.running(actions:bound:…) (iOS v1.3.2), audit of record M1). No body is
+            // Not bound: the log still names what runs (iOS TrustScope.running(actions:bound:…) (iOS), audit of record M1). No body is
             // read and no path is walked: [unboundRunning] says who may read it.
             val unbound = if (!bound && actions != null) DeployLog.runningServices(actions, servicesIn) else emptyList()
             // iOS: running(actions:bound:…) calls pairs.check whatever `bound` is (kit sendgate 0.9.9): the files the log
@@ -366,7 +366,7 @@ data class NearTrustScope(
 
         /**
          * (c) from a bound log: every running row with its liveness, and this chat's path (iOS TrustScope.runningSection
-         * (iOS v1.3.2)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
+         * (iOS)). [servicesIn]: a whole file's service names; [bodies]: the running revisions' files, hash-checked.
          */
         fun runningSection(actions: JsonArray, servicesIn: (DeployLog.Source) -> List<String>?, bodies: Map<DeployLog.Source, String>,
                            model: String?, host: String?): Pair<List<RunningService>, ChatPath.Result?> {
@@ -387,7 +387,7 @@ data class NearTrustScope(
             return services to host?.let { h -> ChatPath.resolve(h, services) { bodies[it] } }
         }
 
-        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS v1.3.2)). */
+        /** Every running service's image from its revision's file; null when there are none or any is unread (iOS TrustScope.runningImages (iOS)). */
         fun runningImages(services: List<RunningService>, bodies: Map<DeployLog.Source, String>): List<ImageRef>? {
             if (services.isEmpty()) return null
             return services.map { s -> ChatPath.sourceOf(s)?.let(bodies::get)?.let { ComposeFile.of(it)?.service(s.service)?.let(ChatPath::image) } ?: return null }
@@ -492,7 +492,7 @@ object ComposeFiles {
     fun url(commit: String, file: String) = "https://raw.githubusercontent.com/$MODEL_COMPOSE_REPO/$commit/$file"
 
     /*
-     * As iOS ActionLogReading.rawGitHubURL (iOS v1.3.2): an action log's `commit` and `file` were spliced
+     * As iOS ActionLogReading.rawGitHubURL (iOS): an action log's `commit` and `file` were spliced
      * into a GitHub URL as they came. Every URL built from them now takes only a commit of exactly 40 lowercase hex and
      * a file that is a relative path of [A-Za-z0-9._-+@~/] with no empty, `.` or `..` segment — so no leading `/`, no
      * scheme, query, fragment, `%` escape or backslash. Anything else is never put in a URL: a fetch ends as a failed
@@ -503,7 +503,7 @@ object ComposeFiles {
     fun isPath(s: String): Boolean = s.isNotEmpty() && s.all { it in PATH_CHARS } && s.split('/').none { it.isEmpty() || it == "." || it == ".." }
     fun fetchable(commit: String, file: String): Boolean = isCommit(commit) && isPath(file)
     /*
-     * As iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS v1.3.2): the
+     * As iOS ActionLogReading.isPlainTag / ProvenanceService.composeReleaseURL (iOS): the
      * log's `tag` was spliced into the release link as it came. A plain tag name such as v0.0.296 — non-empty,
      * [A-Za-z0-9._-] only, not "." or ".." — becomes a link; anything else (a '/', a scheme, query, fragment, escape,
      * whitespace) is shown in the step's text but never put in a URL. The one ref in the vendored logs with a '/' is a

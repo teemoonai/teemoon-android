@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MessageView.swift (iOS v1.3.2) — the assistant row (the thinking disclosure, the answer, the
+// ports: teemoon/Views/Chat/MessageView.swift (iOS) — the assistant row (the thinking disclosure, the answer, the
 //        sources rule, copy), the user bubble's geometry and retry, TimeInterval.formatted, DisclosureState
 package ai.teemoon.app
 
@@ -417,7 +417,7 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
 }
 
 /**
- * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS v1.3.2); the grid MessageImageGrid.swift (iOS v1.3.2)),
+ * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS); the grid MessageImageGrid.swift (iOS)),
  * sized by IMAGES.md §4d (the 1.1.0 image flow, for both apps): at most [SHOWN] tiles, [PER_ROW] to a
  * row; the last carries "+(count − 3)" when there are more and opens at its own index; each is "image n of count",
  * that one "images 4 to count of count". The viewer pages through every image of the message with page dots when

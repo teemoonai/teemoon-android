@@ -1,4 +1,4 @@
-// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.2; theRecipeMismatchBannerSaysSignedOnlyOnceBound; the rest is app/HonestyFreezeTest)
+// ports: teemoonTests/HonestyFreezeTests.swift (iOS; theRecipeMismatchBannerSaysSignedOnlyOnceBound; the rest is app/HonestyFreezeTest)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider

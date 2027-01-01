@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.2; the ListPriceSnapshot suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS; the ListPriceSnapshot suite).
 //        Prices read without decimals on whole dollars — the accepted divergence, so the Swift's
 //        prices print two decimals, as iOS does (kit 0.5.0; the short form was retired 2026-10-02).
 package ai.teemoon.providers

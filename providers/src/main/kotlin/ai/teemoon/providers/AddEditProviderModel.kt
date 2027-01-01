@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.3.2)
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.3.2; presets matched by presetMatchKey; a probe's list is recorded)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS; presets matched by presetMatchKey; a probe's list is recorded)
 //
 // State and policy for the add/edit provider screen: the probe, preset
 // switching, the soft-gated save, and server-side model delete. The Compose

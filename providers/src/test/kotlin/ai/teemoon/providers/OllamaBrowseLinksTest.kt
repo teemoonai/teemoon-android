@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e "Into a provider's models" (iOS v1.3.2) — the pull sheet's two links narrow to
+// spec: teemoon-ios docs/IMAGES.md §4e "Into a provider's models" (iOS) — the pull sheet's two links narrow to
 // vision models under "reads images"; neither site filters on encryption, and nothing there passes it anyway.
 package ai.teemoon.providers
 

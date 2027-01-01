@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.3.2)
+// ports: teemoon/Inference/GenerationEngine.swift (iOS)
 //        + the provider wait of 9e090f8 (onAwaitingResponse, the headers-aware runTurn)
 // ports: teemoon/Inference/GenerationEngine.swift + GenerationTransport.swift @ iOS port pending (1.2.2) (TurnOutput.assistantBlocks,
 //        appendFollowUpMessages copies them onto the assistant message for the Messages wire's echo)

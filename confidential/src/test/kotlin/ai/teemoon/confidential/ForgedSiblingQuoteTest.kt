@@ -1,4 +1,4 @@
-// ports: teemoonTests/ForgedSiblingQuoteTests.swift (iOS v1.3.2). everyGenuineListedQuoteStillVerifiesLocally is
+// ports: teemoonTests/ForgedSiblingQuoteTests.swift (iOS). everyGenuineListedQuoteStillVerifiesLocally is
 //        ForgedQuoteTest.everyGenuineListedQuoteStillVerifies here, and aQuoteSignedByAKeyItCarriesItselfIsNotVerified is its
 //        forged-fixture twin below; the fixture is audit's forge of live entry [1] (forge.py, sha256 61d22619...dbc5), byte-identical.
 package ai.teemoon.confidential

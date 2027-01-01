@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIQuotePolicyTests.swift (iOS v1.3.2)
+// ports: teemoonTests/NearAIQuotePolicyTests.swift (iOS)
 //
 // Four checks from near.ai's inference-sdk ff591054 policies (freeze item B), run through the
 // real fetch on today's glm-5.3-flash reports (iOS's captured fixtures, 2026-11-08T14:51-14:55Z, byte-identical):

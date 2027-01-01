@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/CollateralService.swift (iOS v1.2.1)
-//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; the four per-FMSPC requests at once, read in
+// ports: teemoon/Confidential/CollateralService.swift (iOS)
+//        teemoon/Confidential/CollateralService.swift (iOS; the four per-FMSPC requests at once, read in
 //        the serial order; one fetch in flight per FMSPC)
-//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; only: discardCollateral, the shared cache key)
-//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; the per-FMSPC fields kept on disk across
+//        teemoon/Confidential/CollateralService.swift (iOS; only: discardCollateral, the shared cache key)
+//        teemoon/Confidential/CollateralService.swift (iOS; the per-FMSPC fields kept on disk across
 //        launches, CollateralDiskCache; sorted-key JSON so dcap-qvl's input is byte-identical from disk or Intel)
 //
 // What stays of teemoon's own Intel client since near.ai's shared SDK fetches the collateral (docs/SDK_ADOPTION.md step 4, 2026-12-22;

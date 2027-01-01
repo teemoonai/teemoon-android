@@ -1,6 +1,6 @@
-// ports: teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.2; ThemeRowPicker.close(at:), closesAt, sparkles(at:), Tween's
-//        peak, RowSquish.land/.duck), teemoon/Views/Chat/JumpCharacterView.swift (iOS v1.3.2; :84, the row stays up until
-//        closesAt, then the jump character draws at home), teemoon/Settings/JumpCharacter.swift (iOS v1.3.2; :423,
+// ports: teemoon/Settings/ThemeRowPicker.swift (iOS; ThemeRowPicker.close(at:), closesAt, sparkles(at:), Tween's
+//        peak, RowSquish.land/.duck), teemoon/Views/Chat/JumpCharacterView.swift (iOS; :84, the row stays up until
+//        closesAt, then the jump character draws at home), teemoon/Settings/JumpCharacter.swift (iOS; :423,
 //        releaseRow: the pick is saved; back on the start the preview ends and nothing is saved). Release semantics as at
 //        iOS release/1.1.2 c406bd37 (a lift during the opening closes at once; ThemeRowFeelTests.aSlideDuringTheOpeningPicks).
 //

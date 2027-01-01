@@ -1,5 +1,5 @@
 // ports: teemoon/Confidential/VerifyValues.swift (iOS, not in its public tree; part 2: the values the re-verify card shows)
-//        teemoon/Inference/HTTPClient.swift (iOS v1.3.2; the fetch legs' answering address: LegMetricsTap → an OkHttp EventListener here)
+//        teemoon/Inference/HTTPClient.swift (iOS; the fetch legs' answering address: LegMetricsTap → an OkHttp EventListener here)
 //
 // The raw values a re-verify card shows (docs/REVERIFY.md "What's stored"), per context, in memory. Display only: nothing
 // that decides a send, a verdict or a re-check may read them (VerifyValuesGateGuardTest). Never store a body, a key or a

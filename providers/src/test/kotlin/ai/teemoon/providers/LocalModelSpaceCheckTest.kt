@@ -74,7 +74,7 @@ class LocalModelSpaceCheckTest {
         assertTrue(LocalModelDownloader.usableBytes(File(base, "litert/not/yet/made")) > 0)
     }
 
-    /** Final wording (iOS DownloadSpaceCheckTests.theMessageFillsInBothFiguresToOneDecimal (iOS v1.3.2)), letter for letter. */
+    /** Final wording (iOS DownloadSpaceCheckTests.theMessageFillsInBothFiguresToOneDecimal (iOS)), letter for letter. */
     @Test fun theMessageFillsInBothFiguresToOneDecimal() {
         val mib = 1024L * 1024; val gib = 1024 * mib
         assertEquals("not enough free space. this download needs about 2.9 gb free and the phone has 1.5 gb free. free up some space, then tap download again.",

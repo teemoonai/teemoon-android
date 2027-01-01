@@ -1,4 +1,4 @@
-// Ported from teemoonTests/SendGateTests.swift (iOS port pending (1.3.2))
+// Ported from teemoonTests/SendGateTests.swift (iOS)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.NearAIModelCatalog

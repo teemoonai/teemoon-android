@@ -1,8 +1,8 @@
 // design: Android leads (1.2.0 themes).
 //
 //         iOS ports from this commit. No Swift source yet: this file is the definition.
-// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.3.2; previewing(colorsFrom:)),
-//         teemoon/Settings/AppSettings.swift (iOS v1.3.2; shownTokens: the saved theme, or the preview's colours over it).
+// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS; previewing(colorsFrom:)),
+//         teemoon/Settings/AppSettings.swift (iOS; shownTokens: the saved theme, or the preview's colours over it).
 //
 // A theme is the unit of the whole look: values on independent axes (ThemeSpec) — palette (a light and a dark token set on
 // the existing roles), typography (a display and a body face), shape (the radii, the outline, the bubble and the send),

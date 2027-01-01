@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Chat/TranscriptViewport.swift (iOS v1.3.2; TranscriptAnchorGeometry, TranscriptViewport.resolve),
-//        teemoon/Views/Chat/TranscriptHandoffSizing.swift (iOS v1.3.2), teemoon/Views/Chat/TranscriptRowHeightCache.swift (iOS v1.3.2),
-//        teemoon/Views/Chat/TranscriptApplyPolicy.swift (iOS v1.3.2), teemoon/Views/Chat/FreshStartRule.swift (iOS v1.3.2; FreshStart),
-//        teemoon/Views/Chat/FollowGlide.swift (iOS v1.3.2; the jump rule; jumpGlideDuration, TranscriptCollectionView.swift)
+// ports: teemoon/Views/Chat/TranscriptViewport.swift (iOS; TranscriptAnchorGeometry, TranscriptViewport.resolve),
+//        teemoon/Views/Chat/TranscriptHandoffSizing.swift (iOS), teemoon/Views/Chat/TranscriptRowHeightCache.swift (iOS),
+//        teemoon/Views/Chat/TranscriptApplyPolicy.swift (iOS), teemoon/Views/Chat/FreshStartRule.swift (iOS; FreshStart),
+//        teemoon/Views/Chat/FollowGlide.swift (iOS; the jump rule; jumpGlideDuration, TranscriptCollectionView.swift)
 //
 // The transcript CONTRACT (docs/UIKIT_TRANSCRIPT.md): the formulas the
 // UIKit transcript obeys, as pure values. The Compose transcript is a human

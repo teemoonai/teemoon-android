@@ -1,4 +1,4 @@
-// ports: Packages/TDXQuoteVerifier/Tests/TDXQuoteVerifierTests/QEReportBindingTests.swift (iOS v1.3.2; the TD QE identity — 21f04a5e, + MISCSELECT ba82440f; the binding tests cf73c027)
+// ports: Packages/TDXQuoteVerifier/Tests/TDXQuoteVerifierTests/QEReportBindingTests.swift (iOS; the TD QE identity — 21f04a5e, + MISCSELECT ba82440f; the binding tests cf73c027)
 //
 // The attestation key must be the Quoting Enclave's (QE report signed by the PCK leaf, its report_data committing to the key).
 // Fixtures are the app's: live glm-5.3-flash enclaves and audit's forge of entry [1].

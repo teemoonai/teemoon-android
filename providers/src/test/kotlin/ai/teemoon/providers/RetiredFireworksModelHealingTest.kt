@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.3.2; RetiredFireworksModelHealingTests)
+// ports: teemoonTests/ProviderTests.swift (iOS; RetiredFireworksModelHealingTests)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

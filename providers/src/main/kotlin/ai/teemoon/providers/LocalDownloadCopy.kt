@@ -1,5 +1,5 @@
 // Android-first (onboarding map). iOS followed with DownloadSpaceCheck; the sentence is the same on both:
-// ports: teemoon/Providers/DownloadSpaceCheck.swift (iOS v1.3.2; message(requiredBytes:availableBytes:), the wording only; the check itself is LocalModelDownloader.spaceShortfall)
+// ports: teemoon/Providers/DownloadSpaceCheck.swift (iOS; message(requiredBytes:availableBytes:), the wording only; the check itself is LocalModelDownloader.spaceShortfall)
 package ai.teemoon.providers
 
 import java.util.Locale

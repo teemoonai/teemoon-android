@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; KnownModel.fireworksPrices; rune dropped after d78ce9d0, re-read against
+// ports: teemoon/Providers/Provider+Presets.swift (iOS; KnownModel.fireworksPrices; rune dropped after d78ce9d0, re-read against
 //        docs.fireworks.ai/serverless/pricing on 2027-01-01)
 package ai.teemoon.providers
 

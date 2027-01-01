@@ -1,4 +1,4 @@
-// ports: teemoonTests/OnDeviceCardToolsTests.swift (iOS v1.3.2)
+// ports: teemoonTests/OnDeviceCardToolsTests.swift (iOS)
 //
 // Gemma 4 E2B's card said "tools-offered: 1" but showed no tool. The on-device card's request body
 // carries the tools in the cloud card's shape.

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImportPreviewTests.swift (iOS v1.3.2; the engine half; the page's state walk is in the app's
+// ports: teemoonTests/ImportPreviewTests.swift (iOS; the engine half; the page's state walk is in the app's
 // ChatImportRunnerTest)
 //
 // The import page's confirm step (1.1.0 import redesign, b and c): a dry run counts exactly what the import will write

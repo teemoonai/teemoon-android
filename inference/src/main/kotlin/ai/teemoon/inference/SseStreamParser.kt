@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SSEParser.swift (iOS v1.3.2; the event/delta half)
+// ports: teemoon/Inference/SSEParser.swift (iOS; the event/delta half)
 //        + iOS port pending (1.2.2), the Messages dialect (`wire:`; every data object to AnthropicStreamDecoder)
 package ai.teemoon.inference
 
@@ -116,7 +116,7 @@ class SseStreamParser(private val now: () -> Instant = Instant::now, wire: Provi
             // signature binds over the raw SSE lines rejoined with "\n",
             // blank separators included — reconstructing them later from parsed
             // values does not reproduce the signed bytes.
-            // Line by line within the event, as iOS reads it (HTTPTransport.swift processLine (iOS v1.3.2) hands SSEParser one line per
+            // Line by line within the event, as iOS reads it (HTTPTransport.swift processLine (iOS) hands SSEParser one line per
             // event). A comment line (':', e.g. OpenRouter's ": OPENROUTER PROCESSING" keep-alive) is skipped, never the event: reading
             // only the event's first line let a comment directly above its `data:` line drop the data, and the turn ended
             // "sent an empty answer" (locked-phone fixture; SseCommentLinesTest). No line is capped or truncated here.

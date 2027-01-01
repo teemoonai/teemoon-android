@@ -158,7 +158,7 @@ class KeySaveCheckTest {
         }
     }
 
-    /** Final wording (iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS v1.3.2)): no hedge — a 402 means messages fail. */
+    /** Final wording (iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS)): no hedge — a 402 means messages fail. */
     @Test fun theNoCreditCopyIsFinal() {
         assertEquals("key saved, no credit", AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE)
         assertEquals("this account is out of credit, so messages will fail until you add credit with the provider.", AddEditProviderModel.KeySaveCopy.NO_CREDIT)

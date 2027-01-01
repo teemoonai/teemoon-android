@@ -1,6 +1,6 @@
-// ports: teemoon/Settings/AppSettings.swift (iOS v1.3.2; appFontSize's default (iOS v1.3.2); searchKeyTurnedOff (iOS v1.3.2)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.2),
-//        teemoon/Settings/AppSettings.swift (iOS v1.3.2; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.2)
-//        teemoon/Settings/Appearance.swift (iOS v1.3.2; the four appearance enums only)
+// ports: teemoon/Settings/AppSettings.swift (iOS; appFontSize's default (iOS); searchKeyTurnedOff (iOS)), teemoon/Settings/UserDefaultsKeys.swift (iOS),
+//        teemoon/Settings/AppSettings.swift (iOS; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS)
+//        teemoon/Settings/Appearance.swift (iOS; the four appearance enums only)
 // The mode (AppAppearanceMode, settleAppearanceDefault): Android leads in 1.1.2, iOS ports from this commit; key and
 // values are iOS's `appColorScheme` (reverted there in 941da701 for 1.1.0).
 //
@@ -201,7 +201,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     }
 
     /**
-     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.3.2)). Not the same as keyless: there is no
+     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS)). Not the same as keyless: there is no
      * offer to trigger, so an on-device turn sends no tool at all.
      */
     fun searchKeyTurnedOff(hasStoredKey: Boolean): Boolean = !braveGroundingEnabled && hasStoredKey

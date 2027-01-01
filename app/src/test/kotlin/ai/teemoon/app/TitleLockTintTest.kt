@@ -1,4 +1,4 @@
-// ports: teemoonTests/TitleLockTintTests.swift (iOS v1.3.2; its 19 expectations, case for case: iosTitleLockTintTestsCaseForCase)
+// ports: teemoonTests/TitleLockTintTests.swift (iOS; its 19 expectations, case for case: iosTitleLockTintTestsCaseForCase)
 // The title pill's E2EE lock, one tint per trust state (the approved stills are
 // kept elsewhere). Verified reads the trust page's sealing-step green (TeemoonColors.verified), so the
 // two are one signal; verifying still breathes in the secondary grey; a failure red. A near.ai incident no longer turns it orange (by
@@ -95,7 +95,7 @@ class TitleLockTintTest {
         assertEquals("iOS's neutral hero is .label", p.label, TitleLockTint.of(TrustTone.OK, TrustTone.NEUTRAL, p))
     }
 
-    // --- iOS TitleLockTintTests (iOS v1.3.2), case for case (19 expectations, 17 left). Its chip modes map to the title's chip tone:
+    // --- iOS TitleLockTintTests (iOS), case for case (19 expectations, 17 left). Its chip modes map to the title's chip tone:
     // verified -> OK, verifying -> VERIFYING, hardBlock/mismatch -> FAILED, softDegrade -> ADVISORY; its HeaderSeverity to the hero's TrustTone.
     // The incident input is gone. iOS's theIncidentIsOrange rows now expect the lock as if there were no
     // incident (green verified, grey verifying), its incident-with-failure rows stay red, and its two "everyday incident" hero rows are

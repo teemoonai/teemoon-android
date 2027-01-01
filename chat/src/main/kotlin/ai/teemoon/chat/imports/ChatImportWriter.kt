@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.3.2; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.AttachmentEntity

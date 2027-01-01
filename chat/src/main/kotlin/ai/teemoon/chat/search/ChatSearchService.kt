@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchService.swift (iOS v1.3.2)
+// ports: teemoon/Chat/Search/ChatSearchService.swift (iOS)
 //
 // The app's single entry point to the chat search index: owns it, hardens it,
 // reconciles it at launch, and takes the incremental hooks from the sites

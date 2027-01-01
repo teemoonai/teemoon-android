@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ProviderConfigProjection.swift (iOS v1.3.2)
+// ports: teemoon/Providers/ProviderConfigProjection.swift (iOS)
 //
 // Translates between the persisted schema (`Server` + `EquippedModel`) and the
 // `Provider` the rest of the app still reads.

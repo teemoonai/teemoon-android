@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ReplySupersession.swift (iOS v1.3.2)
+// ports: teemoon/Chat/ReplySupersession.swift (iOS)
 package ai.teemoon.app
 
 /**

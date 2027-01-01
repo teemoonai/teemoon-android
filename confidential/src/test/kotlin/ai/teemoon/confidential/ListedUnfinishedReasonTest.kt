@@ -1,5 +1,5 @@
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.3.2; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
-// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS v1.3.2)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS; aListedEnclavesUncheckedNVIDIANamesTheListedEnclaves)
+// ports: teemoonTests/ListedUnfinishedReasonTests.swift (iOS)
 //
 // Reuses the listed copy: a LISTED enclave's DCAP that Intel couldn't check names the listed enclaves, never the
 // read enclave's "teemoon couldn't reach Intel to check the hardware.", which keeps its own line.

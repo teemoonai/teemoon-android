@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatListSession.swift (iOS v1.3.2)
+// ports: teemoon/Chat/Search/ChatListSession.swift (iOS)
 package ai.teemoon.chat.search
 
 import kotlinx.coroutines.flow.MutableStateFlow

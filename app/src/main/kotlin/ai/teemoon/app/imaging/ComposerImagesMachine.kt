@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2; composer images as one state machine; "+"
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS; composer images as one state machine; "+"
 // always opens the attach sheet, a paste always attaches) and conformance/composerimages.json (kit 0.7.0), the contract
 package ai.teemoon.app.imaging
 

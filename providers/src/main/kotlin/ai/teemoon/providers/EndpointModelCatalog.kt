@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.3.2; FailureKind, ProbeResult, failureKind,
+// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS; FailureKind, ProbeResult, failureKind,
 //        Source, probe, fetchList, OpenAIModelsResponse. LocalServerKind is its own file.)
 package ai.teemoon.providers
 

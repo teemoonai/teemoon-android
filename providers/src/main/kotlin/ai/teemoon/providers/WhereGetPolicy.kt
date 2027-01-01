@@ -1,6 +1,6 @@
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.2)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.2; catalogCount, presetTrailingText, canBrowse by live source)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.2; recommendedPhoneModel reads the RAM floor)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS; catalogCount, presetTrailingText, canBrowse by live source)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS; recommendedPhoneModel reads the RAM floor)
 package ai.teemoon.providers
 
 /**

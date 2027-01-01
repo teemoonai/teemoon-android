@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatFilterBarTests.swift (iOS v1.3.2; theQualifierEndsWithWhatHappened, anEmptyActiveFilterIsAResult; iOS merge 4631e8f7)
+// ports: teemoonTests/ChatFilterBarTests.swift (iOS; theQualifierEndsWithWhatHappened, anEmptyActiveFilterIsAResult; iOS merge 4631e8f7)
 // Android leads (1.2.0 chat filter): iOS ports these with ChatFilterBar.kt.
 package ai.teemoon.app
 

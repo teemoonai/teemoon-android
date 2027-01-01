@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.2; NearAIModelCatalogTests +
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS; NearAIModelCatalogTests +
 //        NearAIModelCatalogOrderingTests + NearAIRecencyTests — see the recency note below)
 package ai.teemoon.providers
 

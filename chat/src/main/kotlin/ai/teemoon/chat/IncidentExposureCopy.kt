@@ -1,7 +1,7 @@
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; isOpen delegates to IncidentExposure.isOpen on iOS; here both read IncidentNotice.isOpen, the one definition; no wording change)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; isOpen = status != closed OR no end; the entry points take the record)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; open-incident wording: openQualifier/openDivider/openEmptyState and the window entry points)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; 1.1.2 final wording; dates from the incident's own window, UTC), divider (iOS v1.3.2); before that
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS; isOpen delegates to IncidentExposure.isOpen on iOS; here both read IncidentNotice.isOpen, the one definition; no wording change)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS; isOpen = status != closed OR no end; the entry points take the record)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS; open-incident wording: openQualifier/openDivider/openEmptyState and the window entry points)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS; 1.1.2 final wording; dates from the incident's own window, UTC), divider (iOS); before that
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.AuditIndex

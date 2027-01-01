@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.2; "The send gate at an attested place": anAttestedChatsTitleGoesSealed,
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS; "The send gate at an attested place": anAttestedChatsTitleGoesSealed,
 //        anAttestedChatsTitleIsNeverPlain, noTitleWhenTheSendPolicyNoLongerAllows, noTitleWhileASendWouldWait,
 //        noTitleWhenTheTurnNoLongerOwnsTheSession). TLA+ TeemoonTrust `RequestTitle` (docs/TLA_MAPPING.md, "RequestTitle").
 //

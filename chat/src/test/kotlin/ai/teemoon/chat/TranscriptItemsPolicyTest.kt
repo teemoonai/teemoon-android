@@ -1,4 +1,4 @@
-// ports: teemoonTests/TranscriptItemsPolicyTests.swift (iOS v1.3.2)
+// ports: teemoonTests/TranscriptItemsPolicyTests.swift (iOS)
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals

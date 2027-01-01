@@ -1,5 +1,5 @@
-// ports: teemoonTests/VerificationRunTests.swift (iOS v1.3.2; RecipeClassification, TagPinnedExtraction, RecipeRowPartition)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; EgressRollupTests)
+// ports: teemoonTests/VerificationRunTests.swift (iOS; RecipeClassification, TagPinnedExtraction, RecipeRowPartition)
+//        teemoonTests/AuditIndexTests.swift (iOS; EgressRollupTests)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

@@ -1,14 +1,14 @@
-// ports: teemoonTests/AppStateTests.swift (iOS v1.3.2; the "ConfidentialSession" suite)
-//        teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.2; the "Send-policy choke-point" suite)
-//        teemoonTests/LocalProviderTests.swift (iOS v1.3.2; registeringAndActivatingALocalProviderIsSafe)
-//        teemoonTests/AppStateTests.swift (iOS v1.3.2; prepareTurnWaitsForAnInFlightVerdictBeforeTheGateIsRead,
+// ports: teemoonTests/AppStateTests.swift (iOS; the "ConfidentialSession" suite)
+//        teemoonTests/E2EESecurityExploitTests.swift (iOS; the "Send-policy choke-point" suite)
+//        teemoonTests/LocalProviderTests.swift (iOS; registeringAndActivatingALocalProviderIsSafe)
+//        teemoonTests/AppStateTests.swift (iOS; prepareTurnWaitsForAnInFlightVerdictBeforeTheGateIsRead,
 //        prepareTurnReportsAVerdictStillPendingAtTheDeadline, aRefusalBeforeTheWireDoesNotReadAsAnUnsealedRequest —
 //        their ChatViewModel.postPrepareRefusal halves are ChatViewModelTest's, the function lives in app/)
-//        teemoonTests/AppStateTests.swift (iOS v1.3.2; aPlainTLSProviderNeverWaitsOnAnotherSessionsVerifiers,
+//        teemoonTests/AppStateTests.swift (iOS; aPlainTLSProviderNeverWaitsOnAnotherSessionsVerifiers,
 //        aSwitchDropsCancelledVerifierHandles)
-//        teemoonTests/AppStateTests.swift (iOS v1.3.2; MissingDirectHostReasonTests: theReasonNamesTheDirectoryNotTheServer,
+//        teemoonTests/AppStateTests.swift (iOS; MissingDirectHostReasonTests: theReasonNamesTheDirectoryNotTheServer,
 //        aFailedFetchIsRetriedAfterTheInterval)
-//        ConfidentialSession+Verifiers.swift (iOS v1.3.2) has no iOS test for the kept verdict; aSealedSessionIsVerifyingUntilProvenanceSettles pins it
+//        ConfidentialSession+Verifiers.swift (iOS) has no iOS test for the kept verdict; aSealedSessionIsVerifyingUntilProvenanceSettles pins it
 //        NOT ported: liveFetchSkipsPreviewAndDesignTourNotOrdinaryLaunches (Xcode process flags),
 //        canSeal_tracksTheDerivedPeer (TEEContext / E2EEPeer — the E2EE row), chatViewModelDelegatesToTheSession
 //        (the app's ViewModel is a human row).
@@ -131,7 +131,7 @@ class ConfidentialSessionTest {
      * hard-block-capable verdicts before the caller re-reads the policy.
      */
     /**
-     * THE GATE MATRIX (AppStateTests (iOS v1.3.2), iOS): every kind of provider crossed with every prior state the
+     * THE GATE MATRIX (AppStateTests (iOS), iOS): every kind of provider crossed with every prior state the
      * session can be in when a send starts. A gate change that widens — like build 34's pending-verdict refusal, which
      * reached plain-TLS providers through a cancelled near.ai probe — has to fail a cell here before it reaches a phone.
      * The refusal column is ChatViewModel's (app/), pinned over the same outcomes in ChatViewModelTest.
@@ -739,7 +739,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.2): DCAPService.verify never throws, each quote that
+     * 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS): DCAPService.verify never throws, each quote that
      * can't be checked is unchecked): a verifier that throws leaves every listed quote unchecked at once, so the listed state reads
      * "couldn't finish" and not "checking" until the verdict deadline.
      */
@@ -778,7 +778,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.2) e2eeDegradedReason): a stale record whose refetch failed is
+     * 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS) e2eeDegradedReason): a stale record whose refetch failed is
      * named right after the missing-attestation guard, before every other cause, so a key fault beside it still reads "couldn't reach the attestation
      * server." (iOS recordIsStaleAndUnrefreshable). The confirmation key's reason half is that text; attestationState and sendPolicy do not move.
      */

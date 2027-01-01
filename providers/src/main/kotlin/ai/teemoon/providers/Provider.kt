@@ -1,8 +1,8 @@
-// ports: teemoon/Providers/Provider.swift (iOS v1.3.2)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the four presets + presets array; Fireworks leads with kimi-k3)
-// ports: teemoon/Providers/WhereLocality.swift (iOS v1.3.2; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the grok and openrouter fallback models; matchingPreset by match key)
+// ports: teemoon/Providers/Provider.swift (iOS)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS; the four presets + presets array; Fireworks leads with kimi-k3)
+// ports: teemoon/Providers/WhereLocality.swift (iOS; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS; the grok and openrouter fallback models; matchingPreset by match key)
 // ports: teemoon/Providers/Provider.swift @ iOS port pending (1.2.2) (WireFormat, wireFormat, isAnthropicHost,
 //        messagesPath, the Messages base in openAIBaseUrl, no attestation/E2EE capability on the Messages wire)
 package ai.teemoon.providers

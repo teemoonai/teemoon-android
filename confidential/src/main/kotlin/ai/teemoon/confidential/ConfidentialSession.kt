@@ -1,7 +1,7 @@
-// ports: teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; 1.2.1 audit FIX 2: chatPathTrace; android-only chatPathWalking)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; adopt() clears a recorded unsealed turn's block and reason, never a turn in flight)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; readNodeUnreachedAsks; a read report that never came degrades softly, reads "couldn't reach the attestation server.", binds nothing and blocks)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, +Verifiers.swift, ConfidentialSession.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/ConfidentialSession.swift (iOS; 1.2.1 audit FIX 2: chatPathTrace; android-only chatPathWalking)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS; adopt() clears a recorded unsealed turn's block and reason, never a turn in flight)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; readNodeUnreachedAsks; a read report that never came degrades softly, reads "couldn't reach the attestation server.", binds nothing and blocks)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, +Verifiers.swift, ConfidentialSession.swift (iOS)
 //        (refreshOnReturn; the TLS probe started beside the fetch, taken at adopt for its own attempt)
 // ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS port pending (1.2.2); the directory reload on a user re-verify or a
 //        record with no GPU-node report; cause 4: a failed latest fetch is asked again on return)
@@ -9,8 +9,8 @@
 //        waits for its own fetch, a switch's included, bounded by that fetch's timeouts: reverifyOutcome)
 // ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS port pending (1.2.2); adopt() takes a failed reply off the lock,
 //        clearedMismatchCount, sessionMismatchTotal; a switch zeroes both)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; kit sendgate 0.9.1: refetchBeforeAsk, the composer's refetch before its confirm/block ask; here refetchFailedBeforeAsk)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS v1.3.2; 1.1.2, kit sendgate 0.9.0 sendRefetch: sendRefetches; an unavailable failure is asked again at once, only keyRejected waits out the interval; e2eeKey ends when the fetch fails).
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS; kit sendgate 0.9.1: refetchBeforeAsk, the composer's refetch before its confirm/block ask; here refetchFailedBeforeAsk)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS; 1.1.2, kit sendgate 0.9.0 sendRefetch: sendRefetches; an unavailable failure is asked again at once, only keyRejected waits out the interval; e2eeKey ends when the fetch fails).
 // 1.2.2 (kit sendgate 0.9.11): follows the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift was not read here. The known mismatch is
 //        stored and loaded before the first gate read (KnownMismatches.kt), blocks with no record, ends only on evidence as strong as the finding, is worded by the log that found it,
 //        and outranks the tier-downgrade ask; android-only: noteFetched and the adopt-time settle (Android and L4). No port sha is claimed (ports.json note).
@@ -20,53 +20,53 @@
 // 1.2.2 (kit sendgate 0.9.9): follows teemoon/Confidential/ConfidentialSession+Verdict.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift
 //        was not read here. blockIsUnconfirmedEvidence: degradeIsHardFailure with an unbound log's running mismatch counted, and false without it; the compose pass fetches a
 //        not-bound log's files too. No port sha is claimed: ports.json carries this as a note until the Swift at 901bed6 is read and the pair is bumped.
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2 final wording: an unnamed or unlisted read enclave reads ReadEnclaveReason.NOT_LISTED; readScopeReason's boot absent is NearTrustScope.hardBreakReason)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: instance ids from the replayed boot log; an unnamed or unlisted read enclave reads its line before the listed lines)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift (iOS v1.3.2; 1.1.2: the read enclave's listed copy reads its own line for every check)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: the read enclave must be one near.ai lists, else block)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: every reason line about the read enclave's listed copy is the read enclave's own, one rule: readScopeReason)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: the read enclave's own boot log absent blocks; listedScopeBroken drops its own boot-absent clause)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; 1.1.2: retryVerification rides a refetch already in flight)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: a listed copy of the read enclave with no boot log names the read enclave's boot line)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift, KeyCustodyCopy.swift, ModelCandidates.swift (iOS v1.3.2; 1.1.2: the send gate is the near.ai SDK's rule; provenance, the running comparison's outages, cap and budget are information only)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.1 audit integ read item 8: e2eeDegradedReason: the stale-unrefreshable record is named right after the missing-attestation guard, before every other cause)
-// ports: teemoon/Confidential/RunningPairCheck.swift + TrustScope.swift (iOS v1.3.2; 1.1.1 audit cut review item 3: verifyComposeFiles gives each action log one FetchBudget)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; 1.1.1 audit integ read item 5: verifyDCAP never throws: a verifier that throws leaves every quote, the listed ones too, unchecked)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.1 audit integ read item 3: e2eeDegradedReason: teemoon-fault lines (GPU, TLS), no-evidence, listed verdicts, the GPU own, the TLS own, in iOS order)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; a listed NVIDIA couldn't-check is ListedInconclusive)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; a listed enclave's unchecked DCAP reads the A7 unfinished line; an unchecked read leg keeps the Intel line)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; a listed NVIDIA rejection is ListedFailed(nvidia))
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; enclaveListFailedAsks)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; a listed enclave's NVIDIA rejection is recorded as the A10 line)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; e2eeDegradedReason names a listed enclave's DCAP, NVIDIA, action-log, boot-log and list failures; the read enclave keeps its own lines)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.1: a model key with no readable quote is a hard failure; its reason is the unbound-key line)
-//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; e2eeKey and attestationOutcome poll to their deadline)
-//        teemoon/Confidential/ConfidentialSession.swift, +Verdict.swift, +Refresh.swift (iOS v1.3.2; S30: sendPending, pendingKind,
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.2 final wording: an unnamed or unlisted read enclave reads ReadEnclaveReason.NOT_LISTED; readScopeReason's boot absent is NearTrustScope.hardBreakReason)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.2: instance ids from the replayed boot log; an unnamed or unlisted read enclave reads its line before the listed lines)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift (iOS; 1.1.2: the read enclave's listed copy reads its own line for every check)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.2: the read enclave must be one near.ai lists, else block)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.2: every reason line about the read enclave's listed copy is the read enclave's own, one rule: readScopeReason)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.2: the read enclave's own boot log absent blocks; listedScopeBroken drops its own boot-absent clause)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS; 1.1.2: retryVerification rides a refetch already in flight)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.2: a listed copy of the read enclave with no boot log names the read enclave's boot line)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift, KeyCustodyCopy.swift, ModelCandidates.swift (iOS; 1.1.2: the send gate is the near.ai SDK's rule; provenance, the running comparison's outages, cap and budget are information only)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.1 audit integ read item 8: e2eeDegradedReason: the stale-unrefreshable record is named right after the missing-attestation guard, before every other cause)
+// ports: teemoon/Confidential/RunningPairCheck.swift + TrustScope.swift (iOS; 1.1.1 audit cut review item 3: verifyComposeFiles gives each action log one FetchBudget)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; 1.1.1 audit integ read item 5: verifyDCAP never throws: a verifier that throws leaves every quote, the listed ones too, unchecked)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.1 audit integ read item 3: e2eeDegradedReason: teemoon-fault lines (GPU, TLS), no-evidence, listed verdicts, the GPU own, the TLS own, in iOS order)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; a listed NVIDIA couldn't-check is ListedInconclusive)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; a listed enclave's unchecked DCAP reads the A7 unfinished line; an unchecked read leg keeps the Intel line)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; a listed NVIDIA rejection is ListedFailed(nvidia))
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; enclaveListFailedAsks)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; a listed enclave's NVIDIA rejection is recorded as the A10 line)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; e2eeDegradedReason names a listed enclave's DCAP, NVIDIA, action-log, boot-log and list failures; the read enclave keeps its own lines)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; 1.1.1: a model key with no readable quote is a hard failure; its reason is the unbound-key line)
+//        teemoon/Confidential/ConfidentialSession.swift (iOS; e2eeKey and attestationOutcome poll to their deadline)
+//        teemoon/Confidential/ConfidentialSession.swift, +Verdict.swift, +Refresh.swift (iOS; S30: sendPending, pendingKind,
 //        provenancePending, staleRefetchPending, provenanceUncheckedAsks, chipState, the pending confirm reasons)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2)
-//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; adopt: the record and its verifiers in one step)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; a sealed session reads VERIFYING until provenance settles)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; provenanceSettled, with a run token)
-//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; verdictsPending / settleVerifiers / abandonTurn; prepareTurn settles)
-//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; verdictsPending is attested-only)
-//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; clearDerivedState drops the verifier handles)
-//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; directHostMissing; a failed fetch retried once a minute)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; e2eeDegradedReason names the directory)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; an inconclusive pass keeps the last verdict)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS)
+//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS; adopt: the record and its verifiers in one step)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; a sealed session reads VERIFYING until provenance settles)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; provenanceSettled, with a run token)
+//        teemoon/Confidential/ConfidentialSession.swift (iOS; verdictsPending / settleVerifiers / abandonTurn; prepareTurn settles)
+//        teemoon/Confidential/ConfidentialSession.swift (iOS; verdictsPending is attested-only)
+//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS; clearDerivedState drops the verifier handles)
+//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS; directHostMissing; a failed fetch retried once a minute)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; e2eeDegradedReason names the directory)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; an inconclusive pass keeps the last verdict)
 //        TEEContext / prepareTurn / finishTurn / canSeal are here since the E2EE row landed; NOT here:
 //        the Xcode-preview / -DesignTour process flags. The UITEST_SEED_ATTESTATION door is read here, through the
 //        constructor's [TrustSeedSource] (seededDegraded for "degraded", plantsPendingVerifier for "verifyingPending",
 //        f2fb40b); its only writer is UiTestTrustSeeds in app/src/seeding (1.2.0 audit, 2026-12-08: no settable field ships).
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; verifyGpu checks every listed enclave's GPU evidence)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; the listed scopes resolve their chat path against record.gpuNodeHost)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift (iOS v1.3.2; listedNearScopes, listedScopeBroken, listedScopeEvidenceAbsent)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; C3a: candidatesBroken degrades and is hard; modelCandidatesListFailed asks)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; incidentWarning, incidentKnownImages: ConfidentialSessionIncidentWarning.kt; state only, nothing renders it)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; + d2d70d45: sendPolicy's downgrade guard first; rememberConfirmation accepts it; hasConfirmed false while owed; see TierDowngrade.kt)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; iOS release/1.1.1; in 1.2.0: rule 7, attestationState and e2eeDegradedReason read gatewayUnchecked)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; gatewayEvidenceBroken); ConfidentialSession.swift, +Refresh.swift (iOS v1.3.2; recordNeedsRefetch, gatewayPinRefused)
-//        teemoon/Confidential/ConfidentialSession.swift, +Refresh.swift, +Verifiers.swift, TrustVerdict.swift (iOS v1.3.2; verifyValues per context,
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; verifyGpu checks every listed enclave's GPU evidence)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS; the listed scopes resolve their chat path against record.gpuNodeHost)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift (iOS; listedNearScopes, listedScopeBroken, listedScopeEvidenceAbsent)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; C3a: candidatesBroken degrades and is hard; modelCandidatesListFailed asks)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; incidentWarning, incidentKnownImages: ConfidentialSessionIncidentWarning.kt; state only, nothing renders it)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; + d2d70d45: sendPolicy's downgrade guard first; rememberConfirmation accepts it; hasConfirmed false while owed; see TierDowngrade.kt)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; iOS release/1.1.1; in 1.2.0: rule 7, attestationState and e2eeDegradedReason read gatewayUnchecked)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS; gatewayEvidenceBroken); ConfidentialSession.swift, +Refresh.swift (iOS; recordNeedsRefetch, gatewayPinRefused)
+//        teemoon/Confidential/ConfidentialSession.swift, +Refresh.swift, +Verifiers.swift, TrustVerdict.swift (iOS; verifyValues per context,
 //        each verifier's typed outcome beside its verdict, the fetch's leg log, rememberIfPassing; display only, the verdict section never reads them)
 package ai.teemoon.confidential
 
@@ -765,7 +765,7 @@ class ConfidentialSession(
     /** Something this attempt still waits on may trace the chat path: Intel's verdict (a) binds on, or (c)'s fetches. Display only, never the gate. */
     val chatPathWalking: Boolean get() = dcapPending || composeWalkRunning || scopesPending
     /**
-     * The read enclave's chat-path trace (iOS ConfidentialSession.chatPathTrace (iOS v1.3.2)). No scope: no node report or quote, so it is never
+     * The read enclave's chat-path trace (iOS ConfidentialSession.chatPathTrace (iOS)). No scope: no node report or quote, so it is never
      * traced (iOS: no scope and no task; Android derives the scope with the record, so there is no "scope still fetched" state).
      */
     val chatPathTrace: PathTrace
@@ -789,7 +789,7 @@ class ConfidentialSession(
     /**
      * The scopes whose log names files to fetch and hash-check, with the same index as [boundScopesIndexed] (one [FetchBudget] per log):
      * every bound one, and since 1.2.2 every other one whose log names a file (kit sendgate 0.9.9 unboundRunningRule; iOS
-     * TrustScope.running (iOS v1.3.2) checks the pairs whatever `bound` is). 1.2.1 passed over a log that wasn't bound, so a running file that
+     * TrustScope.running (iOS) checks the pairs whatever `bound` is). 1.2.1 passed over a log that wasn't bound, so a running file that
      * doesn't hash to what an unbound log says ran was never fetched, never found, and the send went out.
      */
     private fun comparedScopesIndexed(): List<IndexedValue<NearTrustScope>> =
@@ -973,7 +973,7 @@ class ConfidentialSession(
     private var nrasJob: Job? = null
     private var tlsJob: Job? = null
     /**
-     * The model node's TLS probe, started beside the record fetch (iOS TLSHeadStart (iOS v1.3.2)): [adopt] hands it to
+     * The model node's TLS probe, started beside the record fetch (iOS TLSHeadStart (iOS)): [adopt] hands it to
      * [verifyTls] for its own (context, attempt) only; until then [tlsJob] is unset and the gate reads nothing of it.
      */
     internal val tlsHeadStart = TlsHeadStart(scope)
@@ -995,7 +995,7 @@ class ConfidentialSession(
         refreshAttestation()
     }
 
-    // MARK: Verdict deadline (teemoon-ios VerdictDeadline.swift (iOS v1.3.2), the tier half)
+    // MARK: Verdict deadline (teemoon-ios VerdictDeadline.swift (iOS), the tier half)
     // The model: TLA+ TeemoonTrust, TierTimeout with fairness (liveness: TeemoonTrust_tier.cfg; safety:
     // TeemoonTrust_tier_safety.cfg); MAPPING's TierResolve row is the keyless fetch. The 20 s caps the
     // tier ONLY — every other leg keeps its own bounded timeout (iOS's commit also caps them; deliberately not ported).
@@ -1772,7 +1772,7 @@ class ConfidentialSession(
     }
 
     /**
-     * The composer's confirm/block ask (sendgate.json `sendRefetchRule` 0.9.1; iOS ConfidentialSession.refetchBeforeAsk (iOS v1.3.2)): when
+     * The composer's confirm/block ask (sendgate.json `sendRefetchRule` 0.9.1; iOS ConfidentialSession.refetchBeforeAsk (iOS)): when
      * [sendRefetches] says so, ask near.ai once and wait for that answer, a record or a failure, or a switch, up to [waitingUpToMs]. True:
      * the caller re-reads the gate, once (TLA+ KeyRejectedFirstSend). Before it a CONFIRM or BLOCK never reached [prepareTurn], so
      * the first send after a key saved offline asked from the offline answer (after-112 B_nearai routes 1 and 2, 2026-11-27).
@@ -1824,7 +1824,7 @@ class ConfidentialSession(
             secondsSinceAttempt = attestationAttemptedAt?.let { services.now().epochSecond - it.epochSecond })
 
     /**
-     * A return to the foreground or a share arriving (iOS ConfidentialSession+Refresh.refreshOnReturn (iOS v1.3.2)): the
+     * A return to the foreground or a share arriving (iOS ConfidentialSession+Refresh.refreshOnReturn (iOS)): the
      * refetch the next send's [prepareTurn] would start, started now. A record over [ATTESTATION_MAX_AGE_SECONDS] old, or one with no
      * key, is asked for again ([refreshAttestationIfStale]'s rule); with no record only [refetchUnavailable]'s failed-fetch rule acts.
      * Once per return, never on a timer; a fetch in flight is never doubled. The gate is unchanged: the send still waits on the same
@@ -2126,7 +2126,7 @@ class ConfidentialSession(
             // as an unreachable collateral already is.
             val result = try { CheckTimes.timed("the quotes' checks after the adopt") { service(record) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 // our bug is not evidence: couldn't check, soft (near-send-gate-rule reverses trust-verifier-error's "hard")
-                // 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.2): DCAPService.verify never throws, a quote it can't
+                // 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS): DCAPService.verify never throws, a quote it can't
                 // check is unchecked): EVERY quote of the record is unchecked, the listed enclaves' too, so the listed state reads "couldn't finish"
                 // at once and never "checking" until the verdict deadline.
                 warn("[dcap] verifier threw: $e"); couldntCheckEveryQuote(record)
@@ -2536,7 +2536,7 @@ class ConfidentialSession(
     /** What stands against the send, in the order it is named. Lazy: only as far as it is read. */
     private fun causes(attestation: AttestationRecord): Sequence<CheckFailure> = sequence {
             fun f(check: FailedCheck, line: String) = CheckFailure(check, line)
-            // 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.2): recordIsStaleAndUnrefreshable, right after the
+            // 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS): recordIsStaleAndUnrefreshable, right after the
             // missing-attestation guard): a record past its age whose refetch failed is named before any other cause. attestationState and
             // sendPolicy still read recordStaleUnconfirmed where they did; only the reason's place moved.
             if (recordStaleUnconfirmed) yield(f(FailedCheck.NEAR_UNREACHABLE, FailedCheck.UNREACHED_LINE))
@@ -2613,7 +2613,7 @@ class ConfidentialSession(
                 if (dcapVerification?.uncheckedReason == VERIFIER_ERROR) yield(f(FailedCheck.CHECK_UNFINISHED, VERIFIER_BROKE))
                 yield(f(FailedCheck.CHECK_UNFINISHED, INTEL_UNREACHABLE))
             }
-            // 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.2) e2eeDegradedReason): iOS's order, so the text and
+            // 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS) e2eeDegradedReason): iOS's order, so the text and
             // the confirmation key's reason half agree when a listed GPU verdict and a read-leg fault coincide: teemoon's own fault on the GPU leg,
             // then on the TLS leg, then no GPU evidence sent, then the listed verdicts, then the GPU's own, then the TLS leg's own.
             // teemoon's own fault is never called an outage: the approved fault line, as the row says
@@ -3021,7 +3021,7 @@ class ConfidentialSession(
         const val ATTESTATION_RETRY_INTERVAL_SECONDS: Long = 60
 
         /**
-         * sendgate.json `sendRefetch` (kit 0.9.0; iOS ConfidentialSession.sendRefetches (iOS v1.3.2)): whether a send with no record asks
+         * sendgate.json `sendRefetch` (kit 0.9.0; iOS ConfidentialSession.sendRefetches (iOS)): whether a send with no record asks
          * near.ai again before it asks the user. [secondsSinceAttempt] null: never attempted.
          */
         fun sendRefetches(hasRecord: Boolean, lastFetchFailed: Boolean, keyRejected: Boolean, secondsSinceAttempt: Long?): Boolean {

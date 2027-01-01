@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/ReasoningLevel.swift (iOS v1.3.2)
+// ports: teemoon/Inference/ReasoningLevel.swift (iOS)
 //
 // Developer mode's reasoning level per model (docs/REASONING_LEVEL.md upstream). Read per request
 // by the transport, so the app hands it a [chooser] (iOS reads UserDefaults here; this module has no settings). Never a

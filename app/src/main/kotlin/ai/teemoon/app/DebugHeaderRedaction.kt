@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/DebugHeaderRedaction.swift (iOS v1.3.2; iOS took this file's rule there: stored keys and a provider's auth header name)
+// ports: teemoon/Views/Chat/DebugHeaderRedaction.swift (iOS; iOS took this file's rule there: stored keys and a provider's auth header name)
 //
 // Credentials never leave the device through a copied debug card, and the card on
 // the screen shows a key as a saved one is drawn (KeyMask), never whole.

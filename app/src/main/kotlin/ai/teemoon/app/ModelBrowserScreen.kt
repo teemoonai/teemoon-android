@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.3.2; the browser; the equipped marking d7a30c9 added and
-//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.3.2; + the providers section (iOS v1.3.2)),
-//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.3.2) — REBUILD in Compose (one screen: the search field
+// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS; the browser; the equipped marking d7a30c9 added and
+//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS; + the providers section (iOS)),
+//        teemoon/Presentation/ModelBrowserQuery.swift (iOS) — REBUILD in Compose (one screen: the search field
 //        is always there; a large catalogue simply starts empty until the live list lands)
 //
 // ONE BROWSER, and this port chose that first. iOS had two — a search-only one for OpenRouter whose rows arrived
@@ -106,7 +106,7 @@ fun ModelBrowserScreen(
     /**
      * Set when the browser is PUSHED from another screen (the where sheet, §4e): it leads with the back control "‹" and
      * no "cancel" — ModelBrowserView's `embedsNavigationStack: false` ("no stack of its own, the back arrow, no cancel",
-     * ModelBrowserView.swift:20-21, :116-119 (iOS v1.3.2); pushed by WhereSheetView.swift:350). Null when it is the root of
+     * ModelBrowserView.swift:20-21, :116-119 (iOS); pushed by WhereSheetView.swift:350). Null when it is the root of
      * its own sheet (the trust ladder's encrypted picker, TrustLadderView+None.swift:266-270): the shared X closes it,
      * as every other sheet root here (the trust sheet it is opened from, where, settings, chats, sources). It was the
      * text pill "cancel" until it became an X like theirs.
@@ -321,14 +321,14 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
     }
     @Composable fun section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     @Composable fun chips(items: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { Capsule(it, tint = TeemoonColors.secondaryLabel) } }
-    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.3.2)): the grouped
+    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS)): the grouped
     // ground and the theme's pattern, one surface to the sheet's rounded edge. It drew MaterialTheme's background, the base
     // palette's and not the sheet's elevated one, so in dark the sheet's 16dp top strip showed as a lighter band above a
     // darker body with no pattern, the band's lower edge a square second layer inside the corners (seen on a
     // Pixel). The bar is pinned; the content starts Form's inset (35) below it, not flush under
     // the pill. The back control stood 16 from the sheet's side before, as iOS's (frame 16,78 under a sheet top at 62:
     // measured from an iOS still): NavBar's own 8 put the pill in the full-height sheet's curve.
-    // iOS's header and first Section (ModelDetailView.swift:65-74 (iOS v1.3.2)): back
+    // iOS's header and first Section (ModelDetailView.swift:65-74 (iOS)): back
     // is the round chevron button (BackButton, TalkBack "back"), not a "back" text pill; the title is the system's, in the
     // text colour, not the theme's accent title; the name (title3 semibold), the host 4 under it, a divider and the id in
     // mono with the copy icon at its trailing edge sit in ONE grouped card, which covers the page's pattern (ModelCardSheetTest).

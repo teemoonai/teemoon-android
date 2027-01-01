@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/SendChoices.swift (KeyRejectedCopy) (iOS v1.3.2)
+// ports: teemoon/Presentation/SendChoices.swift (KeyRejectedCopy) (iOS)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals

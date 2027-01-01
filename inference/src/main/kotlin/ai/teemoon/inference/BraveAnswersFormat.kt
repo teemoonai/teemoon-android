@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/BraveAnswersFormat.swift (iOS v1.3.2; split: the iPhone's of 2026-12-27; cleanSaved is Android's, whose app stored the blocks)
+// ports: teemoon/Inference/BraveAnswersFormat.swift (iOS; split: the iPhone's of 2026-12-27; cleanSaved is Android's, whose app stored the blocks)
 package ai.teemoon.inference
 
 import kotlinx.serialization.Serializable

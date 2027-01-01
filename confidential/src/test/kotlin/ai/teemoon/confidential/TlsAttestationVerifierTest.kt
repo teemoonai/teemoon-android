@@ -1,5 +1,5 @@
-// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS v1.3.2; quoteCheck answers a DcapOutcome, as TLSAttestationVerifier.quoteCheck does)
-// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS v1.3.2) — all eight, over the kit's tls class (a live
+// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS; quoteCheck answers a DcapOutcome, as TLSAttestationVerifier.quoteCheck does)
+// ports: teemoonTests/TLSAttestationVerifierTests.swift (iOS) — all eight, over the kit's tls class (a live
 //        include_tls_fingerprint=true exchange from a near.ai model host, that connection's certificate, and the
 //        outcome production answered per case; tls.json re-emitted at iOS: the throwaway certificate is now
 //        failed) + android-only: the probe end to end over the seam, and the unbuildable probe address (ee5d1b51).

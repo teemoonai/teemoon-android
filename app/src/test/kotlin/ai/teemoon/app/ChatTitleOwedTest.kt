@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; requestTitleIfDue, titleSendClear) — milestone 1.2.1
+// ports: teemoon/Chat/ChatViewModel.swift (iOS; requestTitleIfDue, titleSendClear) — milestone 1.2.1
 //
 // "The chat's title never comes when the first send is made while attestation is pending." ChatTitleTrigger asked for exactly
 // one completed reply AND a clear send. A first reply that completed while the send was not clear passed the count without a

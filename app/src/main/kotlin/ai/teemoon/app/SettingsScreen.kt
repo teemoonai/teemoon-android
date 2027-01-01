@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.2), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
-//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.3.2) — REBUILD in Compose.
+// ports: teemoon/Views/Where/WhereSheetView.swift (iOS), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
+//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS) — REBUILD in Compose.
 //        Not carried: the model-detail sheet. Keys, web search and developer mode live where iOS keeps them — the edit
 //        screen and settings — not on this sheet. A ready-now row's destructive action is a trailing swipe AND a long-press
 //        menu item, the same action from both, as `.swipeActions` + `.contextMenu` both call rowDestructiveActions.

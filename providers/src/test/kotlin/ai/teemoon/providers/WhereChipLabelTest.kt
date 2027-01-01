@@ -1,4 +1,4 @@
-// ports: teemoonTests/WherePresentationTests.swift (iOS v1.3.2; theChipShowsTheCataloguesNameWhenThereIsOne, UI audit),
+// ports: teemoonTests/WherePresentationTests.swift (iOS; theChipShowsTheCataloguesNameWhenThereIsOne, UI audit),
 //        plus an Android case over a real LiveCatalogStore: near.ai's saved /models row names the chip.
 package ai.teemoon.providers
 

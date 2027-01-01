@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
 //        REBUILD over the app-private files dir and OkHttp; the catalog itself is LocalModelCatalog.kt)
 package ai.teemoon.providers
 

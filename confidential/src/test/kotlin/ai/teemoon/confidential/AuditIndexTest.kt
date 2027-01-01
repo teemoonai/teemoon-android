@@ -1,9 +1,9 @@
-// ports: teemoonTests/AuditIndexTests.swift (iOS v1.3.2; the AuditIndex suite; EgressRollupTests' splitNodeFindings
+// ports: teemoonTests/AuditIndexTests.swift (iOS; the AuditIndex suite; EgressRollupTests' splitNodeFindings
 //        belongs to TrustLadderSupport and everydayRollupWorstClassWins is in TrustVerdictTest)
-//        teemoonTests/AuditLinkScopingTests.swift (iOS v1.3.2)
-//        teemoonTests/AuditIndexStampTests.swift (iOS v1.3.2)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; exposureSummaryDecodesOptionally)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
+//        teemoonTests/AuditLinkScopingTests.swift (iOS)
+//        teemoonTests/AuditIndexStampTests.swift (iOS)
+//        teemoonTests/AuditIndexTests.swift (iOS; exposureSummaryDecodesOptionally)
+//        teemoonTests/AuditIndexTests.swift (iOS; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.advanceUntilIdle

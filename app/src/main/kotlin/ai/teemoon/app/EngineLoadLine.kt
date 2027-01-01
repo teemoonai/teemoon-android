@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/EngineLoadLine.swift (iOS v1.3.2)
+// ports: teemoon/Inference/EngineLoadLine.swift (iOS)
 //
 // The activity chip while an on-device engine loads. Decided from what the engine and the cache
 // folder report, never a timer guessing at a load. conformance/loading.json pins it with iOS. The engine's events

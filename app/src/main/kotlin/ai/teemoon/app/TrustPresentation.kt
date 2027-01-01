@@ -1,21 +1,21 @@
 // ports: teemoon/Presentation/TrustPresentation.swift (iOS port pending (1.2.2); cause 3: TrustSnapshot.reverifying, display only; the iOS file name is assumed)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; iOS: comment only here, listedState's off-path page; the rule is ModelNodeAuditPath.onPath's)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; part 2: the verdict is remembered as passing when it is ok; LastPassingRule.isOk)
-// ports: teemoon/Confidential/TrustHero.swift, teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; one hero severity, read by the trust page and the title lock; unchecked provenance demotes it)
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.2; the summary takes deadlinePassed = session.tierGaveUp)
-// ports: teemoon/Views/Chat/ChatView.swift, E2EETitleBlock.swift, TrustLadderView.swift (iOS v1.3.2; 1.1.2: no unpublishedButSealed, no provenance ask inputs)
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; e2eeAsk passes session.readNodeUnreachedAsks to E2EEAsk.make)
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; the ask is built with session.enclaveListFailedAsks)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; the LEAKS-demotion comment shrinks)
-// ports: teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.3.2; the no-encryption row)
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.2; summary / verdict / modelName / quant / isPaused derivations),
-//        teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; heroColor, metaLine), (modelNodeAudit), (modelNodeAudit over the listed enclaves),
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.rollup, listedState, worst), (rollup: a path not traced yet makes a path-scoped page a gap),
-//        teemoon/Confidential/TrustVerdict.swift, TrustHero.swift (iOS v1.3.2; 1.2.1 audit FIX 2: ModelNodeAudit.state / listedState / rollup take a PathTrace and the host; only .pending makes the gap),
-//        teemoon/Views/Chat/TrustLadderView+None.swift (iOS v1.3.2; the three not-attestable screens' copy),
-//        teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.2; the chip: TrustVerdict.chipMode + chipCaption),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; e2eeAlertTitle; the message and buttons are SendChoices.kt (iOS v1.3.2)),
-//        teemoon/Views/PlatformChrome.swift (iOS v1.3.2; DeviceNoun)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; iOS: comment only here, listedState's off-path page; the rule is ModelNodeAuditPath.onPath's)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; part 2: the verdict is remembered as passing when it is ok; LastPassingRule.isOk)
+// ports: teemoon/Confidential/TrustHero.swift, teemoon/Confidential/TrustVerdict.swift (iOS; one hero severity, read by the trust page and the title lock; unchecked provenance demotes it)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS; the summary takes deadlinePassed = session.tierGaveUp)
+// ports: teemoon/Views/Chat/ChatView.swift, E2EETitleBlock.swift, TrustLadderView.swift (iOS; 1.1.2: no unpublishedButSealed, no provenance ask inputs)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS; e2eeAsk passes session.readNodeUnreachedAsks to E2EEAsk.make)
+// ports: teemoon/Views/Chat/ChatView.swift (iOS; the ask is built with session.enclaveListFailedAsks)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS; the LEAKS-demotion comment shrinks)
+// ports: teemoon/Views/Chat/TrustLadderView+None.swift (iOS; the no-encryption row)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS; summary / verdict / modelName / quant / isPaused derivations),
+//        teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS; heroColor, metaLine), (modelNodeAudit), (modelNodeAudit over the listed enclaves),
+//        teemoon/Confidential/TrustVerdict.swift (iOS; ModelNodeAudit.rollup, listedState, worst), (rollup: a path not traced yet makes a path-scoped page a gap),
+//        teemoon/Confidential/TrustVerdict.swift, TrustHero.swift (iOS; 1.2.1 audit FIX 2: ModelNodeAudit.state / listedState / rollup take a PathTrace and the host; only .pending makes the gap),
+//        teemoon/Views/Chat/TrustLadderView+None.swift (iOS; the three not-attestable screens' copy),
+//        teemoon/Views/Chat/E2EETitleBlock.swift (iOS; the chip: TrustVerdict.chipMode + chipCaption),
+//        teemoon/Views/Chat/ChatView.swift (iOS; e2eeAlertTitle; the message and buttons are SendChoices.kt (iOS)),
+//        teemoon/Views/PlatformChrome.swift (iOS; DeviceNoun)
 //
 // SendPrep / prepareSend used to be duplicated here as well as in
 // chat/SendPrep.kt. The app called THIS copy, so chat's — the mapped one, the
@@ -578,7 +578,7 @@ fun trustSnapshot(session: ConfidentialSession, provider: Provider?, timedOut: B
 }
 
 /**
- * The hero shield's tint (iOS TrustVerdict.heroSeverity (iOS v1.3.2)). A review that warns (LEAKS or COMPROMISABLE, TrustVerdict.reviewWarns),
+ * The hero shield's tint (iOS TrustVerdict.heroSeverity (iOS)). A review that warns (LEAKS or COMPROMISABLE, TrustVerdict.reviewWarns),
  * or unchecked code (the provenance step UNCHECKED) demotes green to orange, never red: the seal still passes and the title keeps the key sentence (3A).
  * A near.ai incident does not (the notice is informational). The title lock is this colour when verified (TitleLockTint), so it is never greener than the hero.
  */
@@ -618,7 +618,7 @@ fun modelNodeAudit(session: ConfidentialSession, audit: AuditIndex?): ModelNodeA
     val group = EnclaveGrouping(session.attestation, session.imageProvenance, session.modelLayerManifest, session.modelLayerVerification, audit, modelLayerIsCut = session.modelLayerIsCut)
         .groups().firstOrNull { it.primary } ?: return none
     // the pages that judge THIS chat: its path's revisions and images, a sibling's recipe leak dropped (iOS)
-    // runningSources: what the log names as up even when it isn't bound (iOS TrustHero.modelNodeAudit (iOS v1.3.2), `trustScope.running`, which an
+    // runningSources: what the log names as up even when it isn't bound (iOS TrustHero.modelNodeAudit (iOS), `trustScope.running`, which an
     // unbound log still fills), so an untraceable path counts every running revision's page (audit of record M1)
     val scope = session.nearScope
     return modelNodeAuditOver(group, hasAttestation = true, trace = session.chatPathTrace,

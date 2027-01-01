@@ -1,4 +1,4 @@
-// ports: teemoonTests/ToolSchemaFlattenTests.swift (iOS v1.3.2)
+// ports: teemoonTests/ToolSchemaFlattenTests.swift (iOS)
 package ai.teemoon.inference
 
 import kotlinx.serialization.json.JsonArray

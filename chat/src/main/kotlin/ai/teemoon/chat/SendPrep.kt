@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; SendPrep, prepareSend, isPromptEmpty, Arrival —
+// ports: teemoon/Chat/ChatViewModel.swift (iOS; SendPrep, prepareSend, isPromptEmpty, Arrival —
 //        the pure send gate. NOT here: generate/retry/sendMessage are the view model and
 //        ChatGeneration; sendPolicy(session:) forwards to ConfidentialSession.sendPolicy;
 //        mustRefuseUnsealedSend is here too, since the E2EE row landed)

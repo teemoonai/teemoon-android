@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS v1.3.2; all 13)
+// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS; all 13)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

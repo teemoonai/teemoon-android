@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatFilter.swift (iOS v1.3.2; ChatFilterBar.link, emptyResult); teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.2; ChatFilterQualifier: the link, the result block; iOS merge 4631e8f7)
+// ports: teemoon/Chat/ChatFilter.swift (iOS; ChatFilterBar.link, emptyResult); teemoon/Views/Chat/ChatsListView.swift (iOS; ChatFilterQualifier: the link, the result block; iOS merge 4631e8f7)
 // Android leads (1.2.0 chat filter): iOS ports this file
 // and ChatFilterBarTest from the commit that adds it.
 package ai.teemoon.app
@@ -75,7 +75,7 @@ data class ChatFilterBar(val filters: List<ChatFilter>, val activeId: String?) {
     val buttonTinted: Boolean = active != null
     val token: ChatFilter? get() = active
     val qualifier: String? get() = active?.qualifier
-    /** Ends the qualifier, at any count (iOS ChatFilterBar.link (iOS v1.3.2)); none without a qualifier. */
+    /** Ends the qualifier, at any count (iOS ChatFilterBar.link (iOS)); none without a qualifier. */
     val link: ai.teemoon.chat.Link? get() = if (active?.qualifier == null) null else active.link
     /** The active filter keeps none of [threads]: its qualifier and link are the result, never "no results" (iOS emptyResult). */
     fun emptyResult(threads: List<ai.teemoon.chat.ThreadEntity>): Boolean = active?.qualifier != null && ChatFilters.apply(threads, active).isEmpty()

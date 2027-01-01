@@ -1,4 +1,4 @@
-// ports: teemoonTests/PromptBudgetTests.swift (iOS v1.3.2)
+// ports: teemoonTests/PromptBudgetTests.swift (iOS)
 package ai.teemoon.inference
 
 import org.junit.Assert.assertEquals

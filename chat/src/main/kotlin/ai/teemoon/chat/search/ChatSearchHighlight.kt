@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchHighlight.swift (iOS v1.3.2; segments, plainText, centred, excerpt;
+// ports: teemoon/Chat/Search/ChatSearchHighlight.swift (iOS; segments, plainText, centred, excerpt;
 //        `attributed` is the Compose AnnotatedString builder, built from `segments`)
 package ai.teemoon.chat.search
 

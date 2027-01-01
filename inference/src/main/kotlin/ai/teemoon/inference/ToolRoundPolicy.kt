@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.3.2; round budget + notice)
+// ports: teemoon/Inference/GenerationEngine.swift (iOS; round budget + notice)
 package ai.teemoon.inference
 
 /**

@@ -1,9 +1,9 @@
 // ports: teemoon/Views/Chat/EnclaveGroupView.swift, TrustSeamDivider.swift, NoActionLogNotice.swift, RecipeCardView.swift,
-//        ImageRowView.swift, NodeEgressSection.swift, FableAuditBlock.swift (iOS v1.3.2; TrustSeamDivider.swift (iOS v1.3.2)) — every branch, in the same
+//        ImageRowView.swift, NodeEgressSection.swift, FableAuditBlock.swift (iOS; TrustSeamDivider.swift (iOS)) — every branch, in the same
 //        registers. (These were one 892-line TrustLadderKnownCode.swift until iOS split them into "honest filenames"
 //        in 4f367df on 2026-08-30 — two days BEFORE the 2026-09-01 baseline, so the old name never existed at the sha
-//        this header pins to. Corrected 2026-09-22.) teemoon/Views/Chat/TrustLadder.swift (iOS v1.3.2)
-//        (ValuePill), teemoon/Views/Chat/VerificationRunView.swift (iOS v1.3.2; proofText), teemoon/Views/Chat/TrustLadderView+Sections.swift (iOS v1.3.2)
+//        this header pins to. Corrected 2026-09-22.) teemoon/Views/Chat/TrustLadder.swift (iOS)
+//        (ValuePill), teemoon/Views/Chat/VerificationRunView.swift (iOS; proofText), teemoon/Views/Chat/TrustLadderView+Sections.swift (iOS)
 //        (EvidenceCard / EvidenceRowView) — the section views, rebuilt in Compose. Registers, as the Swift keeps them: teeVerified for
 //        facts that are the design working, red only for tamper evidence, orange for what cannot be checked, secondary for plain facts.
 package ai.teemoon.app
@@ -660,7 +660,7 @@ fun EnclaveGroupView(group: EnclaveGroup, rung: TrustRung, audit: AuditIndex = A
 }
 
 /**
- * An image row with trust scope's words on it (iOS EnclaveGroupView.row (iOS v1.3.2)/711e006b): the guest OS's value
+ * An image row with trust scope's words on it (iOS EnclaveGroupView.row (iOS)/711e006b): the guest OS's value
  * gains " · reported in the quote" when the boot log puts it there; the compose manager's row gains its running line, and
  * when another manager runs, the declared image stays shown but unlinked.
  */

@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.3.2)
+// ports: teemoon/Presentation/ModelBrowserQuery.swift (iOS)
 package ai.teemoon.providers
 
 /**

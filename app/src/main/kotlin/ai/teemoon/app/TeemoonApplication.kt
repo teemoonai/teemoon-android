@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.2; LocalMemoryPressure — onTrimMemory in place of the memory-warning and
+// ports: teemoon/Inference/LocalRuntime.swift (iOS; LocalMemoryPressure — onTrimMemory in place of the memory-warning and
 //        did-enter-background notifications)
 package ai.teemoon.app
 

@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/EncryptedModelCTA.swift (iOS v1.3.2)
+// ports: teemoon/Presentation/EncryptedModelCTA.swift (iOS)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider

@@ -1,6 +1,6 @@
 // Round 3 (kit sendgate 0.9.10, the iOS repo, an earlier commit): the session's one value is blockFraming; another listed enclave's unbound mismatch is unconfirmed too.
 // 1.2.2, kit sendgate 0.9.9 `unboundRunningRule` and its seven `unbound/` vectors (the iOS repo, an earlier commit).
-// Android's counterpart of iOS teemoonTests/UnboundRunningGateTests.swift (iOS v1.3.2), written from handoff/108-android.md: the Swift file was not read here.
+// Android's counterpart of iOS teemoonTests/UnboundRunningGateTests.swift (iOS), written from handoff/108-android.md: the Swift file was not read here.
 //
 // protects: one unbound-log rule on both platforms
 //

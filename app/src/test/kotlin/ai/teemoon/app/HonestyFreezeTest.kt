@@ -1,4 +1,4 @@
-// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.2)
+// ports: teemoonTests/HonestyFreezeTests.swift (iOS)
 //
 // Freeze item A, "honesty". Each test pins the CONDITION a line must meet in the state that
 // shows it, not its words: the words were approved separately.

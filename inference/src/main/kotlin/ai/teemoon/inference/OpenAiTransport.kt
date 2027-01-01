@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.3.2) — REBUILD (§5.3) over OkHttp
+// ports: teemoon/Inference/HTTPTransport.swift (iOS) — REBUILD (§5.3) over OkHttp
 //        + 6c364e33: a sealed request arms its near.ai model as it goes to the network (TeeContext.noteSealedRequest)
 //        + the reasoning-effort fields of 3d561c4 (sha not bumped: c238886 and c76f3bd sit between and are not audited here)
 //        + the 600 s header wait / 240 s stream idle of 8780c32 (StreamTimeouts)

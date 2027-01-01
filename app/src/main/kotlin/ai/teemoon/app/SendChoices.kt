@@ -4,15 +4,15 @@
 //        DESCRIBES IT; the Swift was not read here. E2EEAsk.make reads the session's one value, blockFraming; the checking ask. DRAFT wording. No port sha is claimed (ports.json note).
 // 1.2.2 (kit sendgate 0.9.9 `ask: unconfirmed`): follows teemoon/Presentation/SendChoices.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift was
 //        not read here. A block whose only evidence is an unbound log's running mismatch asks "can't confirm what's running", retry check or don't send. DRAFT wording. No port sha is claimed: ports.json carries this as a note until the Swift at 901bed6 is read and the pair is bumped.
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; E2EEAsk.make's readNodeUnreached, the unavailable ask with retry check or don't send; UNAVAILABLE_TITLE)
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; sendgate 0.9.3: a hard break and the no-key ask offer retry check or don't send; "send without encryption" stays only on the tier-downgrade ask)
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; 1.1.2: the provenance asks are gone; a failed list is no sealed send, so retry or don't send; E2EEAsk.make drops provenanceUnchecked and provenanceBlocked)
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; 1.1.1 audit integ read item 6: E2EEAsk.make: tier-unchecked before provenance-unchecked and only when softButSealed (tierGaveUp is deadlinePassed))
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; A8 says retry check)
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; the failed-list ask (listFailed title, message, choices) and E2EEAsk.make's enclaveListFailed)
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2; the can't-seal message)
-// ports: teemoon/Presentation/SendChoices.swift (iOS v1.3.2); E2EEAsk and the provenance questions (iOS v1.3.2)
-//        teemoon/Confidential/TierDowngrade.swift (iOS v1.3.2; the tier-downgrade sheet; ChatView.e2eeAsk's first line)
+// ports: teemoon/Presentation/SendChoices.swift (iOS; E2EEAsk.make's readNodeUnreached, the unavailable ask with retry check or don't send; UNAVAILABLE_TITLE)
+// ports: teemoon/Presentation/SendChoices.swift (iOS; sendgate 0.9.3: a hard break and the no-key ask offer retry check or don't send; "send without encryption" stays only on the tier-downgrade ask)
+// ports: teemoon/Presentation/SendChoices.swift (iOS; 1.1.2: the provenance asks are gone; a failed list is no sealed send, so retry or don't send; E2EEAsk.make drops provenanceUnchecked and provenanceBlocked)
+// ports: teemoon/Presentation/SendChoices.swift (iOS; 1.1.1 audit integ read item 6: E2EEAsk.make: tier-unchecked before provenance-unchecked and only when softButSealed (tierGaveUp is deadlinePassed))
+// ports: teemoon/Presentation/SendChoices.swift (iOS; A8 says retry check)
+// ports: teemoon/Presentation/SendChoices.swift (iOS; the failed-list ask (listFailed title, message, choices) and E2EEAsk.make's enclaveListFailed)
+// ports: teemoon/Presentation/SendChoices.swift (iOS; the can't-seal message)
+// ports: teemoon/Presentation/SendChoices.swift (iOS); E2EEAsk and the provenance questions (iOS)
+//        teemoon/Confidential/TierDowngrade.swift (iOS; the tier-downgrade sheet; ChatView.e2eeAsk's first line)
 //
 // The three-way questions, in order, the way out last. Shown as action sheets on iOS and bottom sheets on Android
 // (UI audit; AlertFor draws three actions as a sheet); SendChoicesTest pins the order and the words.
@@ -91,7 +91,7 @@ sealed interface E2EESendChoice {
     }
 }
 
-/** The question the send gate shows, chosen in one place so the screen only lays it out (iOS E2EEAsk (iOS v1.3.2)). */
+/** The question the send gate shows, chosen in one place so the screen only lays it out (iOS E2EEAsk (iOS)). */
 data class E2EEAsk(val title: String, val message: String, val choices: List<E2EESendChoice>,
                    /** The paragraph above [message] that changes while the question stands ([AlertSpec.lead]). */
                    val lead: String? = null) {
@@ -179,7 +179,7 @@ data class E2EEAsk(val title: String, val message: String, val choices: List<E2E
             if (!hardFailure && readNodeUnreached)
                 return E2EEAsk(E2EESendChoice.UNAVAILABLE_TITLE, E2EESendChoice.UNAVAILABLE_MESSAGE, E2EESendChoice.RETRY_OR_DONT_SEND)
             if (!hardFailure && noRecordYet) return E2EEAsk(E2EESendChoice.STILL_CHECKING_TITLE, E2EESendChoice.NO_RECORD_YET_MESSAGE, E2EESendChoice.RETRY_OR_DONT_SEND)
-            // 1.1.1 audit integ read, item 6 (iOS SendChoices.swift (iOS v1.3.2) E2EEAsk.make; tierGaveUp is iOS's deadlinePassed): the tier ask
+            // 1.1.1 audit integ read, item 6 (iOS SendChoices.swift (iOS) E2EEAsk.make; tierGaveUp is iOS's deadlinePassed): the tier ask
             // needs a send that would still go out sealed (softButSealed)
             if (!hardFailure && pendingAsk == null && tierGaveUp && softButSealed)
                 return E2EEAsk(TIER_GAVE_UP_TITLE, ai.teemoon.confidential.ConfidentialSession.TIER_REASON, listOf(E2EESendChoice.SendSealedUnconfirmed, E2EESendChoice.DontSend))

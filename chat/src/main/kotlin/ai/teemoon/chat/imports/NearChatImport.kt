@@ -1,5 +1,5 @@
-// ports: teemoon/Chat/Import/NearImportSource.swift (iOS v1.3.2) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
-//        teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.3.2; maxImagesPerMessage only: 10, the cloud send cap)
+// ports: teemoon/Chat/Import/NearImportSource.swift (iOS) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+//        teemoon/Chat/Import/ChatImportWriter.swift (iOS; maxImagesPerMessage only: 10, the cloud send cap)
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.imports.ImportedMessage.Part

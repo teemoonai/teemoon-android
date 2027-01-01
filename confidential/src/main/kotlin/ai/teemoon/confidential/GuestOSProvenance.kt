@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/GuestOSProvenance.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/GuestOSProvenance.swift (iOS)
 package ai.teemoon.confidential
 
 /**

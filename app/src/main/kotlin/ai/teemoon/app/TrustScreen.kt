@@ -1,5 +1,5 @@
 // ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS port pending (1.2.2); cause 3: the re-verify's small progress indicator, disabled while it runs)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; the ladder intro)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS; the ladder intro)
 // Renders a TrustSnapshot: the hero verdict, then the everyday chain and
 // pillars or the expert evidence — what you still trust, and the self-verify
 // script. (The documented verification run itself is VerificationRun.kt's

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/PlaceLabel.swift (iOS v1.3.2)
+// ports: teemoon/Providers/PlaceLabel.swift (iOS)
 package ai.teemoon.providers
 
 /**

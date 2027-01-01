@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.3.2), ChatsSettingsView.swift (iOS v1.3.2), AppearanceSettingsView.swift (iOS v1.3.2),
-//        ChatsSettingsView.swift (iOS v1.3.2; the 'generate chat titles' row and footer)
-//        SearchSettingsView.swift (iOS v1.3.2; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
-//        CreditsView.swift (iOS v1.3.2; the list names Android's dependencies) — REBUILD in Compose
+// ports: teemoon/Views/Settings/SettingsView.swift (iOS), ChatsSettingsView.swift (iOS), AppearanceSettingsView.swift (iOS),
+//        ChatsSettingsView.swift (iOS; the 'generate chat titles' row and footer)
+//        SearchSettingsView.swift (iOS; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
+//        CreditsView.swift (iOS; the list names Android's dependencies) — REBUILD in Compose
 //        teemoon/Chat/ChatViewModel.swift, the Settings close path (no sha: iOS fix/121-search-off-stays-off has not landed):
 //        SearchKeyVisit — only a Brave key added or changed during the Settings visit is saved, checked and re-asked for
 package ai.teemoon.app
@@ -269,11 +269,11 @@ fun ChatsSettingsScreen(
     Gap()
     ToggleRow("haptics", haptics, onSet = { haptics = it; settings.shouldPlayHaptics = it })
     Gap()
-    // iOS ChatsSettingsView (iOS v1.3.2): its own section under haptics, with the footer. Final wording: TitleCopy.
+    // iOS ChatsSettingsView (iOS): its own section under haptics, with the footer. Final wording: TitleCopy.
     Box(Modifier.testTag("chats.generatedTitles")) { ToggleRow(TitleCopy.SETTING, titles, onSet = { titles = it; settings.generatedTitlesEnabled = it }) }
     Footer(TitleCopy.FOOTER)
     Gap()
-    // iOS ChatsSettingsView (iOS v1.3.2): a row that pushes the import page, where the steps, the file and its progress are.
+    // iOS ChatsSettingsView (iOS): a row that pushes the import page, where the steps, the file and its progress are.
     Group { InsetRow(ImportCopy.PAGE_TITLE, onClick = onImport, chevron = true, modifier = Modifier.testTag("chats.import")) }
     // the footer alone: "how to export" and its sheet went with the approved
     // import page wording — the import page itself names the export path

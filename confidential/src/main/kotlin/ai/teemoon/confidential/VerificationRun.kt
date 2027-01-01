@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.3.2; everything but SectionResult, its own file)
+// ports: teemoon/Confidential/VerificationRun.swift (iOS; everything but SectionResult, its own file)
 package ai.teemoon.confidential
 
 /*

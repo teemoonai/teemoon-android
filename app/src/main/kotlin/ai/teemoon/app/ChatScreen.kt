@@ -1,6 +1,6 @@
 // ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS port pending (1.2.2); cause 3: TitleLockBreath, the verifying breath on the sealed lock while a re-verify runs; an unsealed chat's open lock stays open)
-// ports: teemoon/Confidential/TitleLockTint.swift, teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.2; the title lock is the trust page hero's colour when verified; audit 1.2.0 pre-cut LOW, 2026-12-09)
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.2; the title pill, TitlePill.kt), teemoon/Views/Chat/ConversationView.swift (iOS v1.3.2; the developer-mode title request card), docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS: a long-press on the title opens rename)
+// ports: teemoon/Confidential/TitleLockTint.swift, teemoon/Views/Chat/E2EETitleBlock.swift (iOS; the title lock is the trust page hero's colour when verified; audit 1.2.0 pre-cut LOW, 2026-12-09)
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS; the title pill, TitlePill.kt), teemoon/Views/Chat/ConversationView.swift (iOS; the developer-mode title request card), docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS: a long-press on the title opens rename)
 package ai.teemoon.app
 
 import ai.teemoon.inference.ReasoningEffort
@@ -503,7 +503,7 @@ fun ChatScreen(
     /** The place whose key the card just stored: [hasKey] is the host's, read when the place or the route changes, and neither has. */
     var keySavedAt by remember { mutableStateOf<TapPlace?>(null) }
     fun hasKeyNow() = hasKey || keySavedAt.let { it != null && it == draftTap().place }
-    // The gate would ask from a failed fetch (sendgate.json sendRefetchRule 0.9.1, iOS ChatView.presentSend (iOS v1.3.2)): ask near.ai
+    // The gate would ask from a failed fetch (sendgate.json sendRefetchRule 0.9.1, iOS ChatView.presentSend (iOS)): ask near.ai
     // again first, then re-read the gate ONCE, from the session, not this composition's [sendPolicy] (after-112 B_nearai).
     val sendRefetch = remember(vm) { SendRefetchGate(reverifyScope, vm.sendRefetchPort()) }
     // the held retry (gatedRetry, its effort) is the ask's to answer: the re-read retires it and a re-run that still asks holds it again
@@ -1678,7 +1678,7 @@ fun ChatScreen(
             }
             // read against the app-wide revision here, so the line follows a hold that changed in another chat or a download
             heldRevision.let { vm.heldLine(whereProgress, heldModelID) }?.let { line -> HeldSendLine(line, sending = vm.heldReleasing()) }
-            // One panel (COMPOSER_PANEL.md (iOS v1.3.2)): the where chip and the web chip are its bottom row's, beside "+"
+            // One panel (COMPOSER_PANEL.md (iOS)): the where chip and the web chip are its bottom row's, beside "+"
             // and send; no first-run line above it: "choose where" is the prompt.
             var chipLanded by remember { mutableStateOf(false) }
             val whereChip: @Composable (Boolean) -> Unit = { iconOnly -> Box {
@@ -1722,7 +1722,7 @@ fun ChatScreen(
                 onPasteImages = if (pasteImages != null) ::pasted else null, onPasteDataUrl = if (pasteDataUrl != null) ::pastedDataUrl else null,
                 note = ai.teemoon.app.imaging.ComposerImages.overLimitNote(picked.size, imageLimit) ?: imageNote,
                 whereChip = whereChip, webChip = webChip,
-                // a status on the where chip: web goes icon-only to give it room (COMPOSER_PANEL.md (iOS v1.3.2))
+                // a status on the where chip: web goes icon-only to give it room (COMPOSER_PANEL.md (iOS))
                 // web goes glyph-only for a status, and for the level so the model's name stays whole
                 whereStatus = whereProgress != null || whereNeedsDownload || whereLevel != null, whereNeedsDp = ComposerPanel.whereNeeds(nothingSetUp = whereModel == null, downloading = whereProgress != null, parked = whereProgress != null && whereProgressLabel != null, landed = chipLanded || LocalChipLanded.current),
                 keptAbove = if (wide) DuoLayout.BAR + ComposerPanel.CHAT_KEPT else 0.dp)
@@ -1867,7 +1867,7 @@ private fun transcriptReserve(info: LazyListLayoutInfo, messages: List<ChatMessa
  * the trust page's sealing-step check green (TeemoonColors.verified, the chain's OK node), so the two read as one signal
  * only when the trust page's [hero] is green: the hero's orange (a warning review, unchecked provenance, an
  * flagged run) and red (a failed run) carry to it, so the title is never greener than the trust page
- * (iOS TitleLockTint (iOS v1.3.2)), nor more orange: a near.ai incident is informational and tints neither. ADVISORY and NEUTRAL draw other glyphs (the sealed orange lock, the open lock, none), so they are not this lock: null.
+ * (iOS TitleLockTint (iOS)), nor more orange: a near.ai incident is informational and tints neither. ADVISORY and NEUTRAL draw other glyphs (the sealed orange lock, the open lock, none), so they are not this lock: null.
  */
 /**
  * Whether the title lock is the breathing [VerifyingLock] (iOS port pending (1.2.2)): while verifying, as always, and while a

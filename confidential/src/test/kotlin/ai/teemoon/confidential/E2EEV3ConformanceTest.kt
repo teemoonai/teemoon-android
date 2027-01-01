@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EEV3ConformanceTests.swift (iOS v1.3.2; kit conformance/e2ee-v3.json 1.0.0 from 1d049468)
+// ports: teemoonTests/E2EEV3ConformanceTests.swift (iOS; kit conformance/e2ee-v3.json 1.0.0 from 1d049468)
 //
 // conformance/e2ee-v3.json (teemoon-ios docs/E2EE_V3.md (iOS, not in its public tree)): near.ai's own v3 vectors (conformance/e2ee-v3.sdk.json, inference-sdk
 // v0.3.0 ff591054, byte-identical) and teemoon's request, reply and negative vectors, generated independently by iOS's

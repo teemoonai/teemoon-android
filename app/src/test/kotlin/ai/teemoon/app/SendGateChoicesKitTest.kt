@@ -1,8 +1,8 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; the vectors' `choices`, kit sendgate 0.9.3 askChoicesRule: checked against the ask the
+// ports: teemoonTests/SendGateRuleTests.swift (iOS; the vectors' `choices`, kit sendgate 0.9.3 askChoicesRule: checked against the ask the
 // composer shows). iOS reads ChatViewModel.e2eeAsk; Android's is TrustSnapshot.sendChoices, which is E2EEAsk's choices (trustSnapshot).
 // The two vectors that carry `choices` build the record fetch() leaves when the model leg gave no key (iOS keyAbsent).
 // ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2); kit 0.9.9: the two unreached kinds' choices)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; kit 0.9.5 outage/read-node-unreached: the direct GPU-node leg gave no report beside a
+// ports: teemoonTests/SendGateRuleTests.swift (iOS; kit 0.9.5 outage/read-node-unreached: the direct GPU-node leg gave no report beside a
 // loaded list; iOS ModelCandidatesTests.aReadNodeThatNeverAnsweredIsARetryNotUnlisted's ask lines, through the ask the composer shows)
 // kit sendgate 0.9.10 (the iOS repo, an earlier commit): oneValueWordsABlockOnEverySurface, written from handoff/108/108-android.md (the Swift tests were not read here).
 // kit sendgate 0.9.9 (the iOS repo, an earlier commit): the two unbound/ vectors that carry `choices` and `ask: unconfirmed`. Their session is the

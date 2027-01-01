@@ -120,7 +120,7 @@ internal fun ExpertIncidentsCard(incidents: List<IncidentNotice.Notice>, onShowE
 /**
  * The orange card above the proof (3A): the title, the index's summary verbatim, "what happened".
  *
- * [onDismiss] non-null draws the X (iOS TrustUi112Views.swift (iOS v1.3.2)): top right, a [TrustUi112Layout.DISMISS_TARGET]
+ * [onDismiss] non-null draws the X (iOS TrustUi112Views.swift (iOS)): top right, a [TrustUi112Layout.DISMISS_TARGET]
  * target whose box sits in the card's corner, so the glyph centres 22 in from both edges; `xmark` in the secondary colour, labelled
  * "dismiss" ([IncidentNoticeCopy.DISMISS]). The text column keeps 44 − cardPad clear at its end so a wrapped title (largest text)
  * never runs under it. What a tap stores, and which card shows after, is the root's (the dismissal store); this view only calls back.

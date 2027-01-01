@@ -2,14 +2,14 @@
 //        verified by near.ai's shared SDK (NearReports.kt). The separate request for the model's key, raced over the direct host and the
 //        gateway, is gone: the key comes from the list, and from a report that verified. What stays here is the order of a fetch, the
 //        direct node's own leg, the record it makes, and the context a request is sealed with.
-// ports: teemoon/Confidential/AttestationService+GPU.swift (iOS v1.3.2; status before decode; a 4xx is final), (iOS port pending (1.2.2); cause 5:
+// ports: teemoon/Confidential/AttestationService+GPU.swift (iOS; status before decode; a 4xx is final), (iOS port pending (1.2.2); cause 5:
 //        the GPU leg's failure kind); Inference/HTTPClient.swift (iOS port pending (1.2.2); a fresh client per fetch)
-//        teemoon/Confidential/AttestationService.swift (iOS v1.3.2; fetch: independent legs; only a blackout throws)
+//        teemoon/Confidential/AttestationService.swift (iOS; fetch: independent legs; only a blackout throws)
 //        (each leg's answers noted while a FetchLegLog is bound)
-//        teemoon/Confidential/AttestationService+Model.swift (iOS v1.2.1; sendgate 0.9.3 modelNameRule: a key with a missing or empty
+//        teemoon/Confidential/AttestationService+Model.swift (iOS; sendgate 0.9.3 modelNameRule: a key with a missing or empty
 //        model_name gives no key; another model's name is rejected)
-//        teemoon/Confidential/AttestationService+Routing.swift (iOS v1.3.2)
-//        teemoon/Inference/ConfidentialLanguageModel.swift (iOS v1.3.2; TEEContext only; sealedModels + noteSealedRequest (iOS v1.3.2))
+//        teemoon/Confidential/AttestationService+Routing.swift (iOS)
+//        teemoon/Inference/ConfidentialLanguageModel.swift (iOS; TEEContext only; sealedModels + noteSealedRequest (iOS))
 //
 // Orchestrates the near.ai remote attestation report: wire envelopes, host
 // routing, the GPU node fetch, and the model Ed25519 race. The resulting data
@@ -75,7 +75,7 @@ enum class AttestationFetchFailure {
 
     companion object {
         fun of(status: Int): AttestationFetchFailure = if (status == 401 || status == 403) KEY_REJECTED else UNAVAILABLE
-        /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.3.2): only a request that carried a key can have it rejected; a keyless 401 is unavailable. */
+        /** iOS AttestationFetchFailure(status:keyed:) (iOS): only a request that carried a key can have it rejected; a keyless 401 is unavailable. */
         fun of(status: Int, keyed: Boolean): AttestationFetchFailure = if (keyed) of(status) else UNAVAILABLE
         fun of(error: Throwable): AttestationFetchFailure = if (error is AttestationKeyRejected) KEY_REJECTED else UNAVAILABLE
     }
@@ -132,7 +132,7 @@ object AttestationService {
     val liveFetchHttp: () -> FetchHttp = { openFetchHttp(liveClient) }
 
     /**
-     * One GET that ends WITH its coroutine (1.1.1 audit integ read, item 1; iOS ModelCandidates.candidateList (iOS v1.3.2): "the
+     * One GET that ends WITH its coroutine (1.1.1 audit integ read, item 1; iOS ModelCandidates.candidateList (iOS): "the
      * request is cancelled at the cap and when the caller is"). A blocking execute() inside withContext(IO) cannot be cancelled:
      * withTimeoutOrNull waited out OkHttp's own timeouts, so a stalled key-bearing request outlived the 15 s cap and a model
      * switch. enqueue + invokeOnCancellation { call.cancel() } closes the connection the moment the coroutine is cancelled; the

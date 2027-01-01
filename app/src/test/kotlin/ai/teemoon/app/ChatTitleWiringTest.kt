@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; titleTurnEnd, completedReplies)
+// ports: teemoon/Chat/ChatViewModel.swift (iOS; titleTurnEnd, completedReplies)
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitleTrigger

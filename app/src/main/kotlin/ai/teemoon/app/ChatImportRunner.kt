@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImportModel.swift + ChatImportText.swift (iOS v1.3.2), with the import page of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImportModel.swift + ChatImportText.swift (iOS), with the import page of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // AHEAD OF iOS (the Safari-style layout): the file card's name/date/size, progress in
 // chats and the v2 placeholder strings are built from the design canvas before iOS lands them; reconcile with iOS's commit.
 // The offer to delete the export after the import, and the card's empty note on "nothing new", are iOS's

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedTrustScopeTests.swift (iOS v1.3.2). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
+// ports: teemoonTests/ListedTrustScopeTests.swift (iOS). iOS runs TrustScope.run per listed enclave in a task the session holds (listedTrustScopeTask, in verdictsPending); here the
 //        scopes are computed from the record and the one DCAP pass (ModelCandidates.trustScopes, ConfidentialSession.listedNearScopes), and
 //        that pass is already what the pending hold waits on, so listedScopesStillRunningHoldTheSend and
 //        adoptingARecordWithAListStartsItsScopes have no Android counterpart as such (adoptingARecordWithAListGivesItsScopes is the twin).

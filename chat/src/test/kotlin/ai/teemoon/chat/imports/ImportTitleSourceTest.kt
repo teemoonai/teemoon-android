@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.3.2; the one line: a title with text is marked imported)
+// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS; the one line: a title with text is marked imported)
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.ChatTitleSource

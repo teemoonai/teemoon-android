@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS v1.3.2; the consuming half, against conformance/errorcopy.json)
+// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS; the consuming half, against conformance/errorcopy.json)
 //
 // The error card's words, as approved.
 // Each line in the fixture is declared, not computed, so a wording change fails here and on iOS. The fixture keys rows on

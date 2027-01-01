@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/PlaintextExposure.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/PlaintextExposure.swift (iOS)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.NearAIModelCatalog

@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EELiveSmokeTests.swift (iOS v1.3.2; attestedEncryptedRoundTrip) + android-only: a report of
+// ports: teemoonTests/E2EELiveSmokeTests.swift (iOS; attestedEncryptedRoundTrip) + android-only: a report of
 //        every verifier the session runs, over the same record.
 //
 // LIVE. Costs one tiny request. Never part of the offline gate: it runs only

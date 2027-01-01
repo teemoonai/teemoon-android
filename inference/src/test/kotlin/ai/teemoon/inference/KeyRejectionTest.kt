@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LLMError.swift (iOS v1.3.2; isKeyRejection)
+// ports: teemoon/Inference/LLMError.swift (iOS; isKeyRejection)
 package ai.teemoon.inference
 
 import org.junit.Assert.assertFalse

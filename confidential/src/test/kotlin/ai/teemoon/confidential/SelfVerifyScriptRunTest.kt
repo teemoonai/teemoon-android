@@ -1,4 +1,4 @@
-// ports: tools/test_self_verify_script.py (iOS v1.3.2; iOS) — the harness itself is in tools/, ahead of iOS since 2026-12-23 (iOS port pending (1.2.2)); this case
+// ports: tools/test_self_verify_script.py (iOS; iOS) — the harness itself is in tools/, ahead of iOS since 2026-12-23 (iOS port pending (1.2.2)); this case
 //        puts it in the JVM gate, so the script is RUN on every `./gradlew test`, not only read.
 package ai.teemoon.confidential
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ports: tools/test_self_verify_script.py (iOS v1.3.2; iOS). It runs the KOTLIN generator's script through
+# ports: tools/test_self_verify_script.py (iOS; iOS). It runs the KOTLIN generator's script through
 #        tools/render_self_verify.py:   python3 tools/test_self_verify_script.py
 #        android leads since 2026-12-23 (no key on a report request, the start script, the compose reader, the launcher's index held to the app's rules): iOS port pending (1.2.2)
 """The self-verify script, RUN — not read.

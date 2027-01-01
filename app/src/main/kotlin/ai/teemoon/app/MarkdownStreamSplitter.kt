@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MarkdownStreamSplitter.swift (iOS v1.3.2)
+// ports: teemoon/Views/Chat/MarkdownStreamSplitter.swift (iOS)
 //
 // Splits streaming markdown into SETTLED blocks (never re-rendered) and a
 // TAIL that changes every frame, and stabilises the tail so half-typed links,

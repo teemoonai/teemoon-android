@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/SignatureHold.swift (iOS v1.3.2; SignatureHold, SignatureHoldState, SignatureHolds)
-//        teemoon/Confidential/SignatureHoldCopy.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/SignatureHold.swift (iOS; SignatureHold, SignatureHoldState, SignatureHolds)
+//        teemoon/Confidential/SignatureHoldCopy.swift (iOS)
 // After a reply whose signature is wrong, nothing more goes to that place until near.ai has passed a new check and the person taps to
 // send; after a second one, nothing goes at all. A verified reply clears the hold only if its signature is at least as strong as the
 // failed one claims to be, and as the strongest already verified for the model since the app started: the gateway's can't clear an

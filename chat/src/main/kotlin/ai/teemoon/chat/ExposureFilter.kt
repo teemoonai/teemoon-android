@@ -1,5 +1,5 @@
-// ports: the open span of teemoon/Chat/IncidentExposure.swift (iOS v1.3.2; windows() reads IncidentExposure.markingWindow)
-// ports: teemoon/Chat/ExposureFilter.swift (iOS v1.3.2; and 6a6840f1; the show rule: nearaiUser, isNearAIUser, NearAIHistory, the filter's link; iOS merge 4631e8f7)
+// ports: the open span of teemoon/Chat/IncidentExposure.swift (iOS; windows() reads IncidentExposure.markingWindow)
+// ports: teemoon/Chat/ExposureFilter.swift (iOS; and 6a6840f1; the show rule: nearaiUser, isNearAIUser, NearAIHistory, the filter's link; iOS merge 4631e8f7)
 // Android leads (1.1.2 exposure filter UI): iOS ports this file from the commit that adds it.
 package ai.teemoon.chat
 
@@ -105,7 +105,7 @@ object ExposureFilter {
             reachableFromExpert = true, nearaiUser = nearaiUser)
     }
 
-    /** A near.ai place or key, a sealed message, or an imported near.ai chat (iOS ExposureFilter.isNearAIUser (iOS v1.3.2)). */
+    /** A near.ai place or key, a sealed message, or an imported near.ai chat (iOS ExposureFilter.isNearAIUser (iOS)). */
     fun isNearAIUser(configured: Boolean, sealedHistory: Boolean, importedHistory: Boolean): Boolean = configured || sealedHistory || importedHistory
 
     /**
@@ -124,7 +124,7 @@ object ExposureFilter {
 }
 
 /**
- * What the store says of near.ai use: any sealed message, any imported near.ai chat (iOS NearAIHistory (iOS v1.3.2)). No schema change, so
+ * What the store says of near.ai use: any sealed message, any imported near.ai chat (iOS NearAIHistory (iOS)). No schema change, so
  * an untitled import (no title source) is not seen; near.ai is the only import source. An imported chat is one the importer titled, or a
  * stored title with no source, which predates titles and came from the importer ([ChatTitleWrite.effectiveSource]). Read through the
  * DAO's existing queries (a sealed message anywhere, the threads), so no Room query or schema moves.

@@ -1,6 +1,6 @@
-// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.1; aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
-//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.3.2; theListIsCheckedAgainstTheNonceItWasAskedWith)
-// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.3.2; aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS v1.3.2; the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.3.2; both suites: "Every listed enclave" and "Every listed enclave in the gate")
+// ports: teemoonTests/CandidateListFetchTests.swift (iOS; aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
+//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS; theListIsCheckedAgainstTheNonceItWasAskedWith)
+// ports: teemoonTests/ModelCandidatesTests.swift (iOS; aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS; the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS; both suites: "Every listed enclave" and "Every listed enclave in the gate")
 //
 // SDK track C3a (docs/NEARAI_SDK_C.md §C3): every enclave near.ai lists for a model holds the key a sealed request goes to,
 // so each must pass the checks the one teemoon read always passed. Live capture 2026-11-19: three glm-5.3-flash enclaves,

@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestHeadStartTests.swift (iOS v1.3.2; RefreshOnReturnTests, TLSHeadStartTests)
+// ports: teemoonTests/AttestHeadStartTests.swift (iOS; RefreshOnReturnTests, TLSHeadStartTests)
 //
 // The refetch a send would start, started on return to the app or a share; the TLS probe started beside
 // the record fetch. The gate still reads both only once their record is adopted (AttestLatencyTest).

@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2; arrival and removal motion, identity by image)
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS; arrival and removal motion, identity by image)
 package ai.teemoon.app.imaging
 
 /**

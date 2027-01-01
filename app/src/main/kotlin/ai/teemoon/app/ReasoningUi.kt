@@ -1,5 +1,5 @@
 // The reasoning design (the approved composer chip preview;
-// docs/REASONING_LEVEL.md upstream (iOS v1.3.2) for the levels). Ahead of iOS's spec: Android sets the detail
+// docs/REASONING_LEVEL.md upstream (iOS) for the levels). Ahead of iOS's spec: Android sets the detail
 // first, iOS to match it or flag a difference.
 //
 // Developer mode only, everywhere: with it off no reasoning text appears on the chip, in the where sheet or on model

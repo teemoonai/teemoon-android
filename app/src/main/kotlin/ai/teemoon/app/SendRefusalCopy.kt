@@ -1,4 +1,4 @@
-// Ported from teemoon/Chat/SendRefusalCopy.swift (iOS port pending (1.3.2))
+// Ported from teemoon/Chat/SendRefusalCopy.swift (iOS)
 package ai.teemoon.app
 
 import ai.teemoon.chat.HeldSendMachine

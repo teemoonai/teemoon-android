@@ -1,10 +1,10 @@
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.onPath's wholeHost); (iOS v1.3.2; ModelNodeAudit.onPath)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.onPath's recipe-scoped image page and recipeCarries, iOS, kit exposurescope 0.1.0)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; kit exposurescope 0.3.0: recipeCarries' no-runner drop through Hop.named
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; ModelNodeAudit.onPath's wholeHost); (iOS; ModelNodeAudit.onPath)
+//        teemoon/Confidential/TrustVerdict.swift (iOS; ModelNodeAudit.onPath's recipe-scoped image page and recipeCarries, iOS, kit exposurescope 0.1.0)
+//        teemoon/Confidential/TrustVerdict.swift (iOS; kit exposurescope 0.3.0: recipeCarries' no-runner drop through Hop.named
 //        (iOS, kit 0.2.0 cases 5-6); ModelNodeAudit.leaksQuote and pathScoped, the quoteRule)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; iOS, the 0.9.6 onPath lock fix, kit sendgate lockScope review-caveat/other and
+//        teemoon/Confidential/TrustVerdict.swift (iOS; iOS, the 0.9.6 onPath lock fix, kit sendgate lockScope review-caveat/other and
 //        image-page/other: onPath's filter drops a page of any class scoped off a resolved path; pathRuns; formal LockOnlyForOwnRouteStrict)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.onPath(_:trace:): untraceable adds every
+//        teemoon/Confidential/TrustVerdict.swift (iOS; ModelNodeAudit.onPath(_:trace:): untraceable adds every
 //        running revision's page, pending none; no code change here, the caller's sources now come from an unbound log too)
 package ai.teemoon.confidential
 
@@ -16,7 +16,7 @@ object ModelNodeAuditPath {
      *
      * Only a traced path reaches the filter: the caller walks an untraceable record as Ambiguous (1.2.1 audit FIX 2, kit sendgate 0.9.7), so
      * every running revision's page counts there and nothing is off it; a pending path is null and drops nothing here, and adds no running
-     * revision's page (iOS ModelNodeAudit.onPath(_:trace:) (iOS v1.3.2): `.traced(.ambiguous), .untraceable` add them, `.pending` none).
+     * revision's page (iOS ModelNodeAudit.onPath(_:trace:) (iOS): `.traced(.ambiguous), .untraceable` add them, `.pending` none).
      * [runningSources] is NearTrustScope.runningSources, which an unbound log still fills (audit of record M1).
      */
     fun onPath(urls: List<String>, chatPath: ChatPath.Result?, runningSources: List<DeployLog.Source>, audit: AuditIndex, wholeHost: Boolean = false): List<String> {

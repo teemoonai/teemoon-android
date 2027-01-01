@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationRecordTests.swift (iOS v1.3.2)
+// ports: teemoonTests/AttestationRecordTests.swift (iOS)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AttestationFixtures.verification

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.2; the BraveAnswersFormatTests suite only)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS; the BraveAnswersFormatTests suite only)
 package ai.teemoon.inference
 
 import kotlinx.serialization.json.Json

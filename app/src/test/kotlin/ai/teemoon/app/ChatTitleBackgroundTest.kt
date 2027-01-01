@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.2; theTitleHoldsBackgroundTimeWhileItRuns,
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS; theTitleHoldsBackgroundTimeWhileItRuns,
 //        aTitleLostToTheNetworkIsAskedOnceMoreWhenTheAppIsActiveAgain, aTitleThatFailedForAnotherReasonIsNotAskedAgainOnActivate)
 //
 // fix/120-bg-title: iOS found the near.ai chats with no title (2026-12-08) — the reply finished in the background,

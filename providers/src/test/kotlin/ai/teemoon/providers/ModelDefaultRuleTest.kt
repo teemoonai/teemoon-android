@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS v1.3.2)
+// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS)
 package ai.teemoon.providers
 
 import org.junit.After

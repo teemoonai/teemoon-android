@@ -1,4 +1,4 @@
-// ports: teemoonTests/HomeCapabilityRefreshTests.swift (iOS v1.3.2); the recheck (iOS v1.3.2), unknown kind (iOS v1.3.2)
+// ports: teemoonTests/HomeCapabilityRefreshTests.swift (iOS); the recheck (iOS), unknown kind (iOS)
 //
 // A model on the user's own Ollama machine that reads images got no "· images" marker: the where sheet's probe saved
 // model ids only, and the catalogue store keys cloud servers only. The sheet now reads the machine's capabilities after

@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.3.2; buildModels, listModels,
+// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS; buildModels, listModels,
 //        control-plane paging, generic-probe fallback)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; fireworksPrices, 1.3.2 refresh; before it c83b6036, 28bddc17, d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS; fireworksPrices, 1.3.2 refresh; before it c83b6036, 28bddc17, d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
 //        serverless refresh, cddc5e6's 1.0.6 prices)
 package ai.teemoon.providers
 

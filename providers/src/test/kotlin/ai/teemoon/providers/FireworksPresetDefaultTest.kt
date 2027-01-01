@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the Fireworks preset's default model)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS; the Fireworks preset's default model)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

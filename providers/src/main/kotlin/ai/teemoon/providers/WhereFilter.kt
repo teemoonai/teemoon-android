@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.2; the where-sheet filter, 1.1.0, image-flow
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS; the where-sheet filter, 1.1.0, image-flow
 // mock Version 18) and conformance/wherefilter.json (kit 0.7.0), which is the contract
 package ai.teemoon.providers
 

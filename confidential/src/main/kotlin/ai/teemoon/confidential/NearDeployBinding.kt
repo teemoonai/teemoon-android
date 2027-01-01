@@ -1,7 +1,7 @@
 // android-only until iOS's sha: audit's 1.1.0 near.ai trust spec (2026-10-30, every value checked against a live
 // glm-5-3-flash report), items (a) and (b). The fixture both platforms pin is
 // src/test/resources/fixtures/nearai-trust/ (audit's bytes; iOS vendors the same files).
-// ports: teemoon/Confidential/ActionLogBinding.swift (iOS v1.3.2; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
+// ports: teemoon/Confidential/ActionLogBinding.swift (iOS; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
 package ai.teemoon.confidential
 
 import ai.near.inference.verifier.RuntimeMeasurements
@@ -398,7 +398,7 @@ object DeployLog {
 
     /**
      * (c) What the log names as up, walked newest first (audit 2026-11-06, canonical rule A; iOS
-     * ActionLogReading.runningServices (iOS v1.3.2)): an entry naming services decides the ones no newer entry decided
+     * ActionLogReading.runningServices (iOS)): an entry naming services decides the ones no newer entry decided
      * (an up attributes, a down retires). An entry naming none is the whole file — compose-manager runs
      * `up -d --remove-orphans` per model project — so it decides every service [servicesIn] reads from that revision,
      * and every older entry of that file is ignored. A whole file it can't read is one row with service "", services

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; TrustSendPolicy; the verdict is TrustVerdict.kt)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; TrustSendPolicy; the verdict is TrustVerdict.kt)
 package ai.teemoon.confidential
 
 /**

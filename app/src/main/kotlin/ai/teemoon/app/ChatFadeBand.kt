@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.3.2; ChatFadeBand (iOS v1.3.2); ChatGlassFade and ChatChrome.topOverlayHeight (iOS v1.3.2),
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS; ChatFadeBand (iOS); ChatGlassFade and ChatChrome.topOverlayHeight (iOS),
 //        composer edge v3: sharp to the panel's top, a plain 2 pt blur under it) — the arithmetic of the transcript's edges, as pure values the Compose transcript
 //        lays its overlays out from (ComposerEdgeBlur.kt)
 package ai.teemoon.app

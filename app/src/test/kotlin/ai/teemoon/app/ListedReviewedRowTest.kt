@@ -1,4 +1,4 @@
-// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.3.2), all nine tests, anAmbiguousPathShowsTheHonestCopyNotTheFinding, over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS), all nine tests, anAmbiguousPathShowsTheHonestCopyNotTheFinding, over modelNodeAuditOver (iOS ModelNodeAudit.state): the same
 //        fixtures, no network. Android's trust scope is NearTrustScope (its runningServices are iOS's running rows) and its audits index is built
 //        through AuditIndex(fixedIndex:) refreshed once so it is fresh for the everyday claim (iOS passes loadedAt).
 //
@@ -6,7 +6,7 @@
 // only the READ enclave's compose and what its host runs. Each listed enclave is scoped by everything its host runs, with an off-path LEAKS page
 // not LEAKS for this chat (expected.json chat_path), and anything unreviewable reads "fable miniaudit incomplete". The row is the
 // worst across them all: leaks > incomplete > reviewedWithCaveat > reviewed. Display only: the send gate never reads the audits index.
-// ports: teemoonTests/ListedReviewedRowTests.swift (iOS v1.3.2; 1.2.1 audit FIX 2: row() passes trace .pending and host nil; no case changed)
+// ports: teemoonTests/ListedReviewedRowTests.swift (iOS; 1.2.1 audit FIX 2: row() passes trace .pending and host nil; no case changed)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex

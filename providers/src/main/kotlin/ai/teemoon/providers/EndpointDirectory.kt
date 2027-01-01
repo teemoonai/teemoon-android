@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointDirectory.swift (iOS v1.3.2)
+// ports: teemoon/Providers/EndpointDirectory.swift (iOS)
 //        teemoon/Providers/EndpointDirectory.swift (iOS port pending (1.2.2); cause 2: reload)
 package ai.teemoon.providers
 

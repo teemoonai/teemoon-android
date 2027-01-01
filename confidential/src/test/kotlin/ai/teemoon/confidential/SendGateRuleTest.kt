@@ -4,15 +4,15 @@
 //        Their report and the bytes a fetch answers come from UnboundRunningEvidence, and the session's own DCAP step, compose-file pass and NearTrustScope.from()
 //        make the scope: `nearScopeOverride` is never set for them. UnboundRunningGateTest holds what each one compared.
 // ports: teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; baselineSessionWithStore: the harness session with a last-passing store, as iOS plants providers.lastPassing)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2); kit 0.9.9: readInstance unreachedRejected / unreachedMisrouted, outage/read-node-rejected-4xx and outage/read-node-misrouted); (iOS v1.3.2; kit 0.9.5: readInstance unreached — no read report beside a loaded list — the unavailable alert for a soft block, the-read-node-unreached listed row); (iOS v1.3.2; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS v1.3.2; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS v1.3.2; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS v1.3.2; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS v1.3.2; 1.1.2: the four *OnReadInstance vectors); (iOS v1.3.2; 1.1.2: evidence/boot-log-absent; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS v1.3.2; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS v1.3.2; listedScope bootAbsentOnReadInstance); (iOS v1.3.2; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; candidates keyProviderDiffers, kit 0.6.7); (iOS v1.3.2; the listedScope changes, kit 0.6.6); (iOS v1.3.2; aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
+// ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2); kit 0.9.9: readInstance unreachedRejected / unreachedMisrouted, outage/read-node-rejected-4xx and outage/read-node-misrouted); (iOS; kit 0.9.5: readInstance unreached — no read report beside a loaded list — the unavailable alert for a soft block, the-read-node-unreached listed row); (iOS; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS; 1.1.2: the four *OnReadInstance vectors); (iOS; 1.1.2: evidence/boot-log-absent; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS; listedScope bootAbsentOnReadInstance); (iOS; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS; candidates keyProviderDiffers, kit 0.6.7); (iOS; the listedScope changes, kit 0.6.6); (iOS; aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
 //        evidence/listed-enclave-dcap-rejected + outage/listed-enclave-intel-pcs; aForgedFirstEnclaveBlocksWhileIntelCannotBeReached is
 //        aForgedFirstEnclaveWithIntelUnreachableBlocksWithNoAsk here, same scenario, Android's name)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
+//        teemoonTests/SendGateRuleTests.swift (iOS; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
+//        teemoonTests/SendGateRuleTests.swift (iOS; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
+//        teemoonTests/SendGateRuleTests.swift (iOS; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
 //        aConfirmIsAskedOncePerRecordAndReason; the settle-timeout table and the audits tripwire are the app's, SendGateTimeoutTest)
-//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS v1.3.2; kit 0.5.10)
+//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS; kit 0.5.10)
 //
 // near-send-gate-rule, run from conformance/sendgate.json so both platforms hold the same table:
 // outages (Intel PCS, NVIDIA, the TLS probe, GitHub, near.ai) ask or pass, never block; every evidence case blocks; a
@@ -299,7 +299,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS v1.3.2)): what AttestationService.fetch leaves when
+     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS)): what AttestationService.fetch leaves when
      * near.ai answers `status` on `leg` — report (the gateway's own report), list (the enclave list), gateway (both), all (no leg gave
      * evidence, so no record: AttestationKeyRejected or a plain failure). NearKeyRejectedTest runs the fetch itself on each.
      */

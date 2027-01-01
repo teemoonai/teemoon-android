@@ -1,4 +1,4 @@
-// ports: teemoonTests/NothingPendingAtSendTests.swift (iOS v1.3.2; all 7)
+// ports: teemoonTests/NothingPendingAtSendTests.swift (iOS; all 7)
 //
 // S30: "the user feels like the e2ee is theater if status show verifying and the message still
 // goes out". Nothing leaves while anything is pending: a hard verdict, a stale record's refetch, image provenance, the near.ai

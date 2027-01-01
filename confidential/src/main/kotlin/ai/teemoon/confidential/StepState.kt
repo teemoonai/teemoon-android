@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; StepState; the rest of the file is AttestationSummary.kt)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS; StepState; the rest of the file is AttestationSummary.kt)
 package ai.teemoon.confidential
 
 /** Resolution state of a single verification step. */

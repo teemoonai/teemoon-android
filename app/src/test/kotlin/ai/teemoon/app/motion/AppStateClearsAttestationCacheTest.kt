@@ -1,4 +1,4 @@
-// ports: teemoonTests/CollateralDiskCacheTests.swift (iOS v1.2.1; deletingTheLastNearAIProviderClearsBothFiles, over ProviderStore there;
+// ports: teemoonTests/CollateralDiskCacheTests.swift (iOS; deletingTheLastNearAIProviderClearsBothFiles, over ProviderStore there;
 //        AppState.remove here)
 //
 // Over near.ai's SDK since 1.2.2 (docs/SDK_ADOPTION.md, step 5): Intel's and AMD's documents stay on disk only while a

@@ -6,13 +6,13 @@
 //        `kms` and no `key_provider_id` passes, with a stated limit (KeyCustodyCopy.keyServiceLimit); an id named on some of a key's entries or legs
 //        and not others, or two ids, blocks (sameKeyService, AttestationRecord.snpLegKeyServiceDiffers).
 //        iOS port pending (1.2.2).
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2 final wording: ReadEnclaveReason.notListed; ListedEnclaveReason.enclaveFailed reads "an enclave")
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: enclaves() names each entry by its replayed boot-log id)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: ReadEnclaveReason)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: Absent blocks through the enclave's trust scope, severity)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; 1.1.2: instances() counts one instance once, its worst copy; the list request's x-no-aliasing is AttestationService.kt)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; ListedEnclaveReason, the card's five lines verbatim)
-// ports: teemoon/Confidential/ModelCandidates.swift (iOS v1.3.2; Enclave.osImageHash, trustScopes' host); (iOS v1.3.2; sameKeyService, Why.KEY_PROVIDER_DIFFERS); (iOS v1.3.2; Enclave.report, trustScopes); (iOS v1.3.2; Enclave.nvidiaPayload, Listed.nonce); before that (each Enclave carries its own quote and advertised report_data
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2 final wording: ReadEnclaveReason.notListed; ListedEnclaveReason.enclaveFailed reads "an enclave")
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: enclaves() names each entry by its replayed boot-log id)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: ReadEnclaveReason)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: Absent blocks through the enclave's trust scope, severity)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; 1.1.2: instances() counts one instance once, its worst copy; the list request's x-no-aliasing is AttestationService.kt)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; ListedEnclaveReason, the card's five lines verbatim)
+// ports: teemoon/Confidential/ModelCandidates.swift (iOS; Enclave.osImageHash, trustScopes' host); (iOS; sameKeyService, Why.KEY_PROVIDER_DIFFERS); (iOS; Enclave.report, trustScopes); (iOS; Enclave.nvidiaPayload, Listed.nonce); before that (each Enclave carries its own quote and advertised report_data
 //        for DcapService); before that (SDK track C3a: list, check, enclaves; the AttestationRecord
 //        extension's candidatesBroken / candidatesReason are AttestationRecord.kt)
 //

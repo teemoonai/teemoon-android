@@ -1,6 +1,6 @@
-// ports: teemoonTests/CollateralServiceTests.swift (iOS v1.2.1) — over the kit's collateral class (dcap-qvl's own verdicts on
+// ports: teemoonTests/CollateralServiceTests.swift (iOS) — over the kit's collateral class (dcap-qvl's own verdicts on
 //        the assembled JSON run on the device: see DcapQvlDeviceTest in :app)
-//        teemoonTests/CollateralServiceTests.swift (iOS v1.2.1; re-verify after a collateral failure, row 36)
+//        teemoonTests/CollateralServiceTests.swift (iOS; re-verify after a collateral failure, row 36)
 //        android leads (docs/SDK_ADOPTION.md step 4, 2026-12-22; iOS port pending (1.2.2)): over near.ai's shared SDK, which fetches now
 // protects: the kit's collateral class (byte for byte what Intel signed reaches the verifier), and that an outage at Intel is "couldn't
 // check" for a good quote, never for a bad one, and refused documents are not served to the re-verify.

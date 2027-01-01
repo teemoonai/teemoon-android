@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.2; DCAPVerification, DCAPTcbStatus — value types only)
-//        teemoon/Confidential/DCAPService.swift (iOS v1.3.2; RecordDCAPVerification and its rollups, with `listed`; the
+// ports: teemoon/Confidential/DCAPVerifier.swift (iOS; DCAPVerification, DCAPTcbStatus — value types only)
+//        teemoon/Confidential/DCAPService.swift (iOS; RecordDCAPVerification and its rollups, with `listed`; the
 //        service that runs dcap-qvl over a record is DcapService.kt)
 package ai.teemoon.confidential
 

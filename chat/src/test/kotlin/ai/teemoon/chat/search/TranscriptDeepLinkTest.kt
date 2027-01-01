@@ -1,4 +1,4 @@
-// ports: teemoonTests/TranscriptDeepLinkTests.swift (iOS v1.3.2)
+// ports: teemoonTests/TranscriptDeepLinkTests.swift (iOS)
 package ai.teemoon.chat.search
 
 import ai.teemoon.chat.search.ChatSearchGranularity.MESSAGES

@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/WhereRecentEntry.swift (iOS v1.3.2)
-//        teemoon/Providers/ProviderStore+Recents.swift (iOS v1.3.2; recordUse, recentlyUsed, stillRunnable, forgetModel;
+// ports: teemoon/Providers/WhereRecentEntry.swift (iOS)
+//        teemoon/Providers/ProviderStore+Recents.swift (iOS; recordUse, recentlyUsed, stillRunnable, forgetModel;
 //        recordProbe / servedModels / storedKind are ConfigStore verbs here)
 //
 // One row of "recently used": the provider instance with `model` set to the

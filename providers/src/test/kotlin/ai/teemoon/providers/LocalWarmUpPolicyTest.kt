@@ -1,4 +1,4 @@
-// ports: teemoonTests/LocalWarmUpPolicyTests.swift (iOS v1.3.2; all 3)
+// ports: teemoonTests/LocalWarmUpPolicyTests.swift (iOS; all 3)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

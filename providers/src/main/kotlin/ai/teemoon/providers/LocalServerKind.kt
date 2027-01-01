@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.3.2; LocalServerKind only)
+// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS; LocalServerKind only)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.async

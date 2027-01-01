@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/AuditIndex.swift (iOS v1.3.2; AuditIndex.VerdictClass, kept top-level: AuditIndex.kt
+// ports: teemoon/Confidential/AuditIndex.swift (iOS; AuditIndex.VerdictClass, kept top-level: AuditIndex.kt
 //        refers to it by this name)
 package ai.teemoon.confidential
 

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.2; ChatTitleSanitiser.isEmojiPart)
+// ports: teemoon/Chat/ChatTitle.swift (iOS; ChatTitleSanitiser.isEmojiPart)
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals

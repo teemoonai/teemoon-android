@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.2; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
-//        teemoon/Views/ThemeDecorViews.swift (iOS v1.3.2; ThemeTitle's `sticker` switch: no sticker edge in the pill)
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
+//        teemoon/Views/ThemeDecorViews.swift (iOS; ThemeTitle's `sticker` switch: no sticker edge in the pill)
 //        (the pill copies Claude iOS)
 package ai.teemoon.app
 

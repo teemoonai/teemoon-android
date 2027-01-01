@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/Data+Hex.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/Data+Hex.swift (iOS)
 package ai.teemoon.confidential
 
 /** Hex encoding/decoding used by the E2EE wire format and attestation parsing. */

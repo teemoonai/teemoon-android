@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SSEParser.swift (iOS v1.3.2; sanitizeToolMarkup)
+// ports: teemoon/Inference/SSEParser.swift (iOS; sanitizeToolMarkup)
 package ai.teemoon.inference
 
 /**

@@ -1,14 +1,14 @@
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; healAutoLabels, generatedLabelPlace,
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; healAutoLabels, generatedLabelPlace,
 //        isGeneratedLabel, looksLikeAModelRef, fuzzyModelKey, healSelfHostedKeyFlags, mergeDuplicateEndpoints,
-//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS v1.3.2; machineIdentity,
+//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS; machineIdentity,
 //        unequipping). Pure functions over the provider list; the app's store applies the results and owns the log.
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; isGeneratedLabel's catalogue words: the saved live list)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; nearAIProvider: the active near.ai setup first)
-// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.2; addProvider: the fold, the on-device exemption, the union)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; isGeneratedLabel's catalogue words: the saved live list)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; nearAIProvider: the active near.ai setup first)
+// ports: teemoon/Providers/ProviderStore.swift (iOS; addProvider: the fold, the on-device exemption, the union)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
 package ai.teemoon.providers
 
 import java.net.URI

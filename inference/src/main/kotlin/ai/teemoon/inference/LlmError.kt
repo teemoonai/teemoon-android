@@ -1,5 +1,5 @@
-// ports: teemoon/Inference/LLMError.swift (iOS v1.3.2; the error, its fields, providerMessage, groundingMessage),
-//        teemoon/Inference/StreamDebugHelpers.swift (iOS v1.3.2; apiErrorMessage + ProblemDetails; the pretty-printers are ToolCallDebugFormat)
+// ports: teemoon/Inference/LLMError.swift (iOS; the error, its fields, providerMessage, groundingMessage),
+//        teemoon/Inference/StreamDebugHelpers.swift (iOS; apiErrorMessage + ProblemDetails; the pretty-printers are ToolCallDebugFormat)
 package ai.teemoon.inference
 
 import kotlinx.serialization.json.Json

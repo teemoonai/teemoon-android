@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.3.2; identity / preset / connection / model / edit
+// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS; identity / preset / connection / model / edit
 //        actions, section for section; the sheets, confirmations and the scheme chip — the actions themselves live
-//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.3.2),
-//        teemoon/Views/Settings/ProviderPresetSection.swift (iOS v1.2.1; rows, not tiles: fcf4d93 + cf251b5),
-//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.3.2), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.3.2)
+//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS),
+//        teemoon/Views/Settings/ProviderPresetSection.swift (iOS; rows, not tiles: fcf4d93 + cf251b5),
+//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS), teemoon/Views/Settings/DownloadingModelRow.swift (iOS)
 //
 // This used to cite AddEditProviderView+Sections.swift and +Actions.swift, which iOS deleted in 9a87ab7 on
 // 2026-08-30 — two days BEFORE the 2026-09-01 baseline this header pins to, so they never existed at the sha it

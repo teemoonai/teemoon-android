@@ -1,5 +1,5 @@
 // ports: teemoon/Confidential/LastPassing.swift (iOS, not in its public tree; part 2: nearai-last-passing.json; the file)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; isOk, the condition the write reads: LastPassingRule here, from values the snapshot already has)
+//        teemoon/Confidential/TrustVerdict.swift (iOS; isOk, the condition the write reads: LastPassingRule here, from values the snapshot already has)
 //        ANDROID LEADS (/L4): writes held until the card reads the file, cleared with delete all chats, serialised
 //        against clears, and a host's records dropped only with its last setup. iOS port pending (1.2.2).
 //

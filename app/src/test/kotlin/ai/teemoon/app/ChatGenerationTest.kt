@@ -1,6 +1,6 @@
-// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.2; WebSearchOfferLifetime, PendingSearchRetry, GroundingToolAttachment;
+// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS; WebSearchOfferLifetime, PendingSearchRetry, GroundingToolAttachment;
 //        the tool-level suite is BraveWebSearchToolTest, the settings-screen suites ported with AddEditProviderModel/ProviderHealing);
-//        GroundingToolAttachment's on-device rows: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.2)
+//        GroundingToolAttachment's on-device rows: teemoonTests/UnconfiguredSearchTests.swift (iOS)
 package ai.teemoon.app
 
 import ai.teemoon.inference.BraveWebSearchTool
@@ -80,7 +80,7 @@ class GroundingToolAttachmentTest {
         assertEquals(1, llm.makeGroundingTools(Provider.fireworks, "k", "t").size)
     }
     /**
-     * iOS GroundingToolAttachmentTests (iOS v1.3.2). Measured there on the iPhone 16 Pro: the full schema is ~400 prefill
+     * iOS GroundingToolAttachmentTests (iOS). Measured there on the iPhone 16 Pro: the full schema is ~400 prefill
      * tokens and put a new on-device chat's first token at 1.65 s against 0.30 s without it. Keyless it cannot search,
      * so only `query` is sent.
      */
@@ -243,7 +243,7 @@ class WireTranscriptTest {
 }
 
 /**
- * ports: teemoonTests/PromptPrefixStabilityTests.swift (iOS v1.1.1). Prompt caching needs the request prefix byte-identical
+ * ports: teemoonTests/PromptPrefixStabilityTests.swift (iOS). Prompt caching needs the request prefix byte-identical
  * from one turn to the next; `{{datetime}}` resolved to the minute, so most chats never hit the cache.
  */
 class PromptPrefixStabilityTest {

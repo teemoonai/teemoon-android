@@ -1,18 +1,18 @@
 // 1.2.2 (kit sendgate 0.9.10): follows teemoon/Confidential/TrustVerdict.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift was not
 //        read here. BlockFraming, Input.blockFraming: the title chip's caption and the hero's last sentence follow the block's one wording. No port sha is claimed (ports.json note).
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; everything but TrustSendPolicy, which is its own file)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; chipMode: a mismatch stays on the chip through a provenance sweep)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; AmbiguousPathCopy.finding is final and ends; kit exposurescope 0.3.1)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; AuditedSealText.sealedOnTheWayIn, AmbiguousPathCopy, heroSubtitle's ambiguous branch)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; everything but TrustSendPolicy, which is its own file)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; chipMode: a mismatch stays on the chip through a provenance sweep)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; AmbiguousPathCopy.finding is final and ends; kit exposurescope 0.3.1)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS; AuditedSealText.sealedOnTheWayIn, AmbiguousPathCopy, heroSubtitle's ambiguous branch)
 package ai.teemoon.confidential
 
 /**

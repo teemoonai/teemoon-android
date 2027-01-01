@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView+FirstRun.swift (iOS v1.3.2; `.swipeActions(edge: .trailing) { rowDestructiveActions(row) }`
-//        and the row's context menu), teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.2; rowDestructiveActions) — the
+// ports: teemoon/Views/Where/WhereSheetView+FirstRun.swift (iOS; `.swipeActions(edge: .trailing) { rowDestructiveActions(row) }`
+//        and the row's context menu), teemoon/Views/Where/WhereSheetView.swift (iOS; rowDestructiveActions) — the
 //        interaction contract of a `ready now` row: what a swipe and a long press offer, and that they agree.
 package ai.teemoon.app
 

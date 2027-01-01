@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SessionAffinity.swift (iOS v1.3.2)
+// ports: teemoon/Inference/SessionAffinity.swift (iOS)
 package ai.teemoon.inference
 
 import java.net.URI

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ModelArtifact.swift (iOS v1.3.2; canonicalRepo: the HF-cache path names the repo, not the snapshot)
+// ports: teemoon/Confidential/ModelArtifact.swift (iOS; canonicalRepo: the HF-cache path names the repo, not the snapshot)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.ModelCatalog

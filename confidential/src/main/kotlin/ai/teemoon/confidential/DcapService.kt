@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/DCAPService.swift (iOS v1.3.2; dcap-qvl's answer memoised by quote for one record's pass);
-//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.2; DCAPVerifier; the value types are in DcapVerification.kt)
-//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.2; only: a refusal forgets the collateral; AskedOnce.forget, NearSdk.kt)
-//        teemoon/Confidential/DCAPService.swift (iOS v1.3.2; DCAPService; every listed enclave's quote goes through verifyQuote)
-//        teemoon/Confidential/DCAPVerifier.swift, DCAPService.swift (iOS v1.3.2; part 2: check, the typed outcome per row 31-39; verify is check(...).verification)
+// ports: teemoon/Confidential/DCAPService.swift (iOS; dcap-qvl's answer memoised by quote for one record's pass);
+//        teemoon/Confidential/DCAPVerifier.swift (iOS; DCAPVerifier; the value types are in DcapVerification.kt)
+//        teemoon/Confidential/DCAPVerifier.swift (iOS; only: a refusal forgets the collateral; AskedOnce.forget, NearSdk.kt)
+//        teemoon/Confidential/DCAPService.swift (iOS; DCAPService; every listed enclave's quote goes through verifyQuote)
+//        teemoon/Confidential/DCAPVerifier.swift, DCAPService.swift (iOS; part 2: check, the typed outcome per row 31-39; verify is check(...).verification)
 //        android leads (iOS port pending (1.2.2)): the engine is near.ai's dcap.wasm through the vendored SDK
 //        (NearSdk.kt), replacing the native dcap-qvl binding; the verified report is bound to teemoon's parse of the same bytes.
 //        android leads (docs/SDK_ADOPTION.md step 4, 2026-12-22; iOS port pending (1.2.2)): Intel's collateral is the SDK's too.

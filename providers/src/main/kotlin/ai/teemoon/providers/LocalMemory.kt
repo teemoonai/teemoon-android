@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.2; LocalMemory only), (the memory-fit rule)
+// ports: teemoon/Inference/LocalRuntime.swift (iOS; LocalMemory only), (the memory-fit rule)
 package ai.teemoon.providers
 
 import java.util.Locale

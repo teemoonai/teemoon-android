@@ -1,4 +1,4 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.2; anUnseenOwnFleetIDStillGoesThroughTheAttestedGate)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS; anUnseenOwnFleetIDStillGoesThroughTheAttestedGate)
 //
 // A security fix (iOS found it on a fresh install): with no saved tier list an
 // own-fleet near.ai id read UNKNOWN, got no attestation capability, and the send went to cloud-api.near.ai as plain

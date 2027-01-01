@@ -1,4 +1,4 @@
-// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.2; hardFailurePolicy_matchesPlan and summaryDCAPRow_states
+// ports: teemoonTests/DCAPServiceTests.swift (iOS; hardFailurePolicy_matchesPlan and summaryDCAPRow_states
 //        only — the service tests run dcap-qvl over the captured collateral snapshot and port with the
 //        quote/collateral fixture classes)
 package ai.teemoon.confidential

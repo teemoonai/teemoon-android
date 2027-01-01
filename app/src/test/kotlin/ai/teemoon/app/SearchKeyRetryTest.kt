@@ -1,7 +1,7 @@
-// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.2; PendingSearchRetry: the offer card's re-ask, here from every route)
+// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS; PendingSearchRetry: the offer card's re-ask, here from every route)
 //        ANDROID LEADS (issue, 1.2.1): a Brave key Brave accepted in Settings › search re-asks the question the keyless
 //        offer was raised for, once, as the offer card does. iOS has the same gap (pendingSearchRetry is set only by the card).
-//        teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.2; iOS fix/121-search-retry-place: the place rule and the
+//        teemoon/Inference/SearchKeyRetry.swift (iOS; iOS fix/121-search-retry-place: the place rule and the
 //        endpoint pin — theSamePlaceAtAnotherEndpointIsNeverDue, theSameEndpointRespelledIsStillDue; the pin is
 //        ProviderStore.endpointKey, the whole address, so a path-only change refuses)
 //        teemoon/Chat/ChatViewModel.swift, the Settings close path (no sha: iOS fix/121-search-off-stays-off has not

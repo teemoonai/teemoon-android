@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.3.2; + tierListSeen (iOS v1.3.2))
+// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS; + tierListSeen (iOS))
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName

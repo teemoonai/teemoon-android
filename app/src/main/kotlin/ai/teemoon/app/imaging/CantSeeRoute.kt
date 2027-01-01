@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2; the can't-see state's words, 1.1.0 image flow)
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS; the can't-see state's words, 1.1.0 image flow)
 package ai.teemoon.app.imaging
 
 /**

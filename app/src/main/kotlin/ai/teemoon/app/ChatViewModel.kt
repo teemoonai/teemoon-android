@@ -1,25 +1,25 @@
 // ports: teemoon/Views/Chat/ChatView.swift (iOS port pending (1.2.2); cause 3: retryE2EEAndGenerate waits for the re-verify's own fetch, no 10 s cap: afterReverify)
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; the reply-end arming of d2d70d45 removed: the transport arms, see OpenAiTransport.kt)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; generated chat titles: requestTitleIfDue, the send stores no title) (an on-device chat gets no title in 1.2.0: both apps)
-//        teemoon/Inference/ChatGeneration.swift (iOS v1.3.2; generate() — the drive; state lives in ChatGeneration),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; runPendingSearchRetryIfReady, retry(from:) — the search-offer re-ask only;
+// ports: teemoon/Chat/ChatViewModel.swift (iOS; the reply-end arming of d2d70d45 removed: the transport arms, see OpenAiTransport.kt)
+//        teemoon/Chat/ChatViewModel.swift (iOS; generated chat titles: requestTitleIfDue, the send stores no title) (an on-device chat gets no title in 1.2.0: both apps)
+//        teemoon/Inference/ChatGeneration.swift (iOS; generate() — the drive; state lives in ChatGeneration),
+//        teemoon/Views/Chat/ChatView.swift (iOS; runPendingSearchRetryIfReady, retry(from:) — the search-offer re-ask only;
 //        ANDROID LEADS: the offer is also registered app-wide (SearchKeyRetry) so a key from Settings re-asks it)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; postPrepareRefusal, acceptedDegrade; a refusal before the wire is abandoned, not booked;
-//        searchTurnedOff passed to the grounding tools (iOS v1.3.2))
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; the saved reply's sources: GroundingSource.citedOrAll)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; Think Harder keeps the old reply until the new one lands: ReplySupersession)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; a re-ask of the first question is not a first message: turnIsReask)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; confirm re-reads the gate: a refused held-back turn is the kit's gateRefused)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; F4: a confirmation counts only for its record and reason)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; F3 residual: Re-verify declines the held-back turn — ChatScreen)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; Re-verify keeps a held retry pending; the alert comes back after it)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; a turn that started attestable never leaves unsealed: gateWouldGoPlain)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; 1.1.1 C1b: a GatewayPinRefused turn marks the record for refetch), (1.2.0: through finishTurn)
-//        teemoon/Chat/ChatTitleRequest.swift (iOS v1.3.2), teemoon/Chat/ChatViewModel.swift (iOS v1.3.2) and (the title holds background time; appBecameActive retries a title lost on the way), teemoon/Inference/ChatGeneration.swift (iOS v1.3.2)
+//        teemoon/Chat/ChatViewModel.swift (iOS; postPrepareRefusal, acceptedDegrade; a refusal before the wire is abandoned, not booked;
+//        searchTurnedOff passed to the grounding tools (iOS))
+//        teemoon/Chat/ChatViewModel.swift (iOS; the saved reply's sources: GroundingSource.citedOrAll)
+//        teemoon/Chat/ChatViewModel.swift (iOS; Think Harder keeps the old reply until the new one lands: ReplySupersession)
+//        teemoon/Chat/ChatViewModel.swift (iOS; a re-ask of the first question is not a first message: turnIsReask)
+//        teemoon/Chat/ChatViewModel.swift (iOS; confirm re-reads the gate: a refused held-back turn is the kit's gateRefused)
+//        teemoon/Chat/ChatViewModel.swift (iOS; F4: a confirmation counts only for its record and reason)
+//        teemoon/Chat/ChatViewModel.swift (iOS; F3 residual: Re-verify declines the held-back turn — ChatScreen)
+//        teemoon/Chat/ChatViewModel.swift (iOS; Re-verify keeps a held retry pending; the alert comes back after it)
+//        teemoon/Chat/ChatViewModel.swift (iOS; a turn that started attestable never leaves unsealed: gateWouldGoPlain)
+//        teemoon/Chat/ChatViewModel.swift (iOS; 1.1.1 C1b: a GatewayPinRefused turn marks the record for refetch), (1.2.0: through finishTurn)
+//        teemoon/Chat/ChatTitleRequest.swift (iOS), teemoon/Chat/ChatViewModel.swift (iOS) and (the title holds background time; appBecameActive retries a title lost on the way), teemoon/Inference/ChatGeneration.swift (iOS)
 //        (ANDROID LEADS, iOS ported: the title request's debug row on its own turn's card only — titleRequestReplyId / titleRequestFor, 2efb0c86)
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; red 0242483f; release/1.1.2 merge 6ede87df: restampIfReasked keeps a sealed question's send
+//        teemoon/Chat/ChatViewModel.swift (iOS; red 0242483f; release/1.1.2 merge 6ede87df: restampIfReasked keeps a sealed question's send
 //        time on a Think Harder, audit 1.2.0 LOW 2026-12-09) and the question's sealed flag at send (Message(isE2EE: session.canSeal))
-//        teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; reds 5bd2a5cc, c63a7c31: the question's sealed flag is what was sent, set when the
+//        teemoon/Chat/ChatViewModel.swift (iOS; reds 5bd2a5cc, c63a7c31: the question's sealed flag is what was sent, set when the
 //        turn ends, only raised — settleQuestionSeal). + android-only (audit 1.2.0 whole review, 2026-12-09): a fresh question that
 //        went out plain is stored plain although canSeal read true at the tap (iOS keeps the tap's value), and a retry, which writes
 //        a new question row here, keeps the retried question's flag (keptSealed)
@@ -142,7 +142,7 @@ data class ChatUiState(
     /** A send, a retry or a Think Harder waits for a stopped turn to wind down: it is the chat's next turn. */
     val isSendWaiting: Boolean = false,
     /**
-     * prepareTurn is holding this turn's send (S32; iOS ChatGeneration.waitingForVerification (iOS v1.3.2)): the reply
+     * prepareTurn is holding this turn's send (S32; iOS ChatGeneration.waitingForVerification (iOS)): the reply
      * placeholder reads "waiting for verification…", never thinking. Set at the tap only for a place whose gate waits
      * (ATTESTATION), so a plain-TLS or on-device turn never flashes it (TLA+ WaitingOnlyWhenTheGateCanHold).
      */
@@ -1044,7 +1044,7 @@ class ChatViewModel(
             WireMessage("user", prompt)
         // The question's images: picked now, or — Think Harder asking again — the ones it already carries.
         val askedImages = images.map { ai.teemoon.inference.WireImage(it.mime, it.image) } + (reasking?.let(::wired) ?: emptyList())
-        // IMAGES.md §4: the newest 10 images / 8 MiB travel (on the phone: up to 10, the question's then earlier ones, §4b (iOS v1.3.2)); older ones, or all of them to a model that cannot see images,
+        // IMAGES.md §4: the newest 10 images / 8 MiB travel (on the phone: up to 10, the question's then earlier ones, §4b (iOS)); older ones, or all of them to a model that cannot see images,
         // become a fixed line for this request only.
         val wire = ChatGeneration.buildWireMessages(all, ChatGeneration.resolvePromptTemplates(systemPrompt(), disclosure = disclosure),
             maxMessages = place.effectiveMaxMessages, omitSystemPrompt = place.effectiveOmitSystemPrompt)
@@ -2185,7 +2185,7 @@ class ChatViewModel(
 
 
     /**
-     * Re-verify in the alert (iOS reverifyHeldTurn (iOS v1.3.2); reply-machine.json 0.6.5): it answers a still-checking
+     * Re-verify in the alert (iOS reverifyHeldTurn (iOS); reply-machine.json 0.6.5): it answers a still-checking
      * question by declining the held turn first. A fresh send's question goes back to the composer; a retry or a
      * think harder is kept — its effort is returned — for the re-shown alert's "send anyway" to resend, and the reply it
      * would replace stands until that request goes out.
@@ -2211,7 +2211,7 @@ class ChatViewModel(
     /** The composer's gate would ask from a failed fetch that sendgate.json `sendRefetch` says to ask near.ai about again (iOS). */
     fun sendRefetchDue(): Boolean = session?.sendRefetchDue == true
 
-    /** The composer's refetch before it asks ([ConfidentialSession.refetchFailedBeforeAsk]; iOS ChatViewModel.refetchBeforeAsk (iOS v1.3.2)): 10 s. */
+    /** The composer's refetch before it asks ([ConfidentialSession.refetchFailedBeforeAsk]; iOS ChatViewModel.refetchBeforeAsk (iOS)): 10 s. */
     suspend fun refetchBeforeAsk(): Boolean = session?.refetchFailedBeforeAsk(waitingUpToMs = 10_000) == true
 
     /** What the composer's gate reads now, from the session (TrustPresentation's composerPolicy), not a composition's copy. */
@@ -2644,7 +2644,7 @@ class ChatViewModel(
 /**
  * Think Harder asks again NOW, so its time note says so; a plain retry keeps the time the question was first sent. A sealed question
  * keeps its send time: the incident exposure filter reads it (isE2EE + timestamp), and there is no other stored copy of when it went
- * out sealed (iOS ChatViewModel.restampIfReasked (iOS v1.3.2), audit 1.2.0 LOW 2026-12-09). Returns the question's stored time.
+ * out sealed (iOS ChatViewModel.restampIfReasked (iOS), audit 1.2.0 LOW 2026-12-09). Returns the question's stored time.
  */
 internal fun restampIfReasked(question: ChatMessage, effort: ReasoningEffort, nowMs: Long): Long =
     if (effort == ReasoningEffort.THINK_HARDER && !question.isE2EE) nowMs else question.createdAtMs

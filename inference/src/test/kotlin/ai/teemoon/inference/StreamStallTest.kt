@@ -1,4 +1,4 @@
-// ports: teemoonTests/StreamStallTests.swift (iOS v1.3.2)
+// ports: teemoonTests/StreamStallTests.swift (iOS)
 //
 // NVIDIA's free endpoint held glm-5.3-flash 253–282 s before headers (curl runs), so a 240 s
 // timeout failed requests that were only queued. The wait for headers is long; a stream that stops after headers

@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MessageImages.swift (iOS v1.3.2; ZoomableImage: the double tap and the zoom bounds)
+// ports: teemoon/Views/Chat/MessageImages.swift (iOS; ZoomableImage: the double tap and the zoom bounds)
 // android-only: the viewer's "save" (review item android-viewer-save-zoom)
 package ai.teemoon.app.imaging
 

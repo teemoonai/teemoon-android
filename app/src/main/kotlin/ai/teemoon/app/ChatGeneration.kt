@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.3.2; the per-turn state; generate()'s prologue and epilogue),
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.2; iOS fix/121-offline-brave-card, unmerged),
-//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.3.2; the callback folds; the model factory is GenerationEngine's transport seam),
-//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.3.2),
-//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.3.2; LastRequestDebugInfo; ToolCallRecord is in :inference)
-//        teemoon/Inference/GenerationTransport.swift (iOS v1.3.2) — PromptBudget lives in :inference (GenerationReport.kt)
+// ports: teemoon/Inference/ChatGeneration.swift (iOS; the per-turn state; generate()'s prologue and epilogue),
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS; iOS fix/121-offline-brave-card, unmerged),
+//        teemoon/Inference/ChatGeneration+Stream.swift (iOS; the callback folds; the model factory is GenerationEngine's transport seam),
+//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS),
+//        teemoon/Inference/LastRequestDebugInfo.swift (iOS; LastRequestDebugInfo; ToolCallRecord is in :inference)
+//        teemoon/Inference/GenerationTransport.swift (iOS) — PromptBudget lives in :inference (GenerationReport.kt)
 //
 // The generation STATE, pure. iOS keeps the stream loop in this class; here
 // the loop is GenerationEngine (so there is one loop to keep in step with the

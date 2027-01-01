@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Where/HomeServerProbe.swift (iOS v1.3.2)
+// ports: teemoon/Views/Where/HomeServerProbe.swift (iOS)
 package ai.teemoon.providers
 
 import java.net.URI

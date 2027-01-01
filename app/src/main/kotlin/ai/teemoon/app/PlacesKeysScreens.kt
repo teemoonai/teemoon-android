@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.3.2) — REBUILD in Compose (PlaceManageRow's title/subtitle rule). One page since
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS) — REBUILD in Compose (PlaceManageRow's title/subtitle rule). One page since
 //        2026-12-26 (PlacesKeysScreen): the hub and its two lists are gone
-//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.3.2; CloudKeyProviderPickerScreen)
+//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS; CloudKeyProviderPickerScreen)
 package ai.teemoon.app
 
 import ai.teemoon.providers.KeyPaste

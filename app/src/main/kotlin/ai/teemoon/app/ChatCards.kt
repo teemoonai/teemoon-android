@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.3.2), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.3.2; the card),
-//        teemoon/Views/Chat/ConversationView.swift (iOS v1.3.2; the developer-mode 'title request', folded into the turn's card as a row)
-//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.3.2), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.3.2),
-//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.3.2; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.2),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.3.2; chipState)
+// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS), teemoon/Views/Chat/RequestDebugView.swift (iOS; the card),
+//        teemoon/Views/Chat/ConversationView.swift (iOS; the developer-mode 'title request', folded into the turn's card as a row)
+//        teemoon/Views/Chat/DebugComponents.swift (iOS), teemoon/Views/Chat/GroundingSourcesView.swift (iOS),
+//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS),
+//        teemoon/Views/Chat/ChatView.swift (iOS; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS; chipState)
 //
 // The cards and chips that sit in the transcript. Every string they show is
 // either a value's own copy (LlmError.userMessage, the console recovery) or a
@@ -217,7 +217,7 @@ sealed interface ActivityState {
     data class WaitingForProvider(val providerName: String) : ActivityState
     /** An on-device engine loading for this turn: the load line's own words (EngineLoadLine), in place of thinking. */
     data class LoadingModel(val line: String) : ActivityState
-    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.3.2)). */
+    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS)). */
     data object WaitingForVerification : ActivityState
     /** near.ai was too busy, and the message is being tried again (BusyRetry). */
     data object Busy : ActivityState
@@ -241,7 +241,7 @@ sealed interface ActivityState {
 }
 
 /**
- * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.3.2)). Nothing has been sent while
+ * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS)). Nothing has been sent while
  * the gate waits, so it never reads thinking then (TLA+ ThinkingOnlyAfterSend); nor before the model's first text (2026-12-26, android leads).
  * [ActivityState.of] draws it.
  */

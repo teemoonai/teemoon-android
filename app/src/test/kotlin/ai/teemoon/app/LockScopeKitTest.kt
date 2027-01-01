@@ -1,6 +1,6 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; everyLockVectorTakesItsColourOnlyFromItsOwnRoute, auditLock,
+// ports: teemoonTests/SendGateRuleTests.swift (iOS; everyLockVectorTakesItsColourOnlyFromItsOwnRoute, auditLock,
 //        the lockScope structure checks; kit sendgate 0.9.6 lockScopeRule / lockNode / lockScope and 0.9.7's pair untraceable-path)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; iOS's red tests: offPathPagesStillCountOnAnUntracedPath; theLockNodeWalksToThisChatsEngine is
+//        teemoonTests/SendGateRuleTests.swift (iOS; iOS's red tests: offPathPagesStillCountOnAnUntracedPath; theLockNodeWalksToThisChatsEngine is
 //        theWalkOfTheLockNodeIsItsPath here; every lockScope row at the kit's colour, none held)
 //
 // conformance/vendor/sendgate.json lockScope, every row: a warning colour reaches the trust page's hero or the title lock only for a condition

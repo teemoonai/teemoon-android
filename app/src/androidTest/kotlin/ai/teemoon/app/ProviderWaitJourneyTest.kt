@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// ports: teemoonUITests/ProviderWaitUITests.swift (iOS v1.3.2)
+// ports: teemoonUITests/ProviderWaitUITests.swift (iOS)
 //
 // A provider whose model has written nothing yet: the chip says the request is waiting on it, from the send, on the first
 // request and on a search turn's follow-up.

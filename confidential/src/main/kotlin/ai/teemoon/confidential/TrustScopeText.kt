@@ -3,10 +3,10 @@
 //        THERE GIVE IT; the Swift was not read here. runningMismatchUnsignedBanner ends "sending is blocked."; runningMismatchCheckingBanner; fileMismatchUnconfirmed; the checking ask. Approved wording.
 // 1.2.2: follows teemoon/Confidential/TrustScopeText.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift was not read here.
 //        runningMismatchUnsignedBanner's new text is UnboundRunning.REASON; the unconfirmed ask's title and body. Approved wording. No port sha is claimed: ports.json carries this as a note until the Swift at 901bed6 is read and the pair is bumped.
-// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.3.2; 1.1.2 final wording: bootRecordMissingBanner — a missing boot record is not a mismatch)
-// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.3.2; 1.1.2: bootLogLine(.absent) reads broken, wording unchanged: it blocks the send)
-// ports: teemoon/Confidential/TrustScopeText.swift (iOS v1.3.2; the approved lines and which result gets which), with
-//        TrustScope.managerRow (iOS v1.3.2); runningRows draws activeRunning as RecipeCardView.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS; 1.1.2 final wording: bootRecordMissingBanner — a missing boot record is not a mismatch)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS; 1.1.2: bootLogLine(.absent) reads broken, wording unchanged: it blocks the send)
+// ports: teemoon/Confidential/TrustScopeText.swift (iOS; the approved lines and which result gets which), with
+//        TrustScope.managerRow (iOS); runningRows draws activeRunning as RecipeCardView.swift (iOS)
 package ai.teemoon.confidential
 
 /**
@@ -242,7 +242,7 @@ object TrustScopeText {
 
     /**
      * The compose manager's row when another one runs: the declared image stays shown but unlinked — its provenance,
-     * project and audit are about an image that isn't running (audit 2026-11-06; iOS TrustScope.managerRow (iOS v1.3.2))
+     * project and audit are about an image that isn't running (audit 2026-11-06; iOS TrustScope.managerRow (iOS))
      * — and it wears the RUNNING digest's own review when the audits have one ([pageFor], by bare digest; iOS),
      * over the running digest's pill (iOS).
      */
