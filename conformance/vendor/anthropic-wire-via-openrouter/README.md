@@ -1,6 +1,6 @@
 # Anthropic Messages wire, recorded via OpenRouter (not api.anthropic.com)
 
-Recorded 2026-12-12 by the Mac for (the maintainer's go, 2026-12-12). POST https://openrouter.ai/api/v1/messages,
+Recorded 2026-12-12 against the live service. POST https://openrouter.ai/api/v1/messages,
 `anthropic-version: 2023-06-01`, `stream: true`, model `anthropic/claude-haiku-5.5`. Total cost $0.0032 (OpenRouter's own
 `usage.cost`). OpenRouter sits between us and Anthropic and may rewrite requests or responses: these show what OpenRouter's
 Messages endpoint does. They are evidence for docs/ANTHROPIC_MESSAGES.md §10, not proof of api.anthropic.com's behaviour.

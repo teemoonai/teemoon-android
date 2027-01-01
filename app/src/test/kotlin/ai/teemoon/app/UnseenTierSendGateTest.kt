@@ -1,6 +1,6 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.0; anUnseenOwnFleetIDStillGoesThroughTheAttestedGate)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.2; anUnseenOwnFleetIDStillGoesThroughTheAttestedGate)
 //
-// review SECURITY 2026-10-31 (iOS found it on a fresh install; near-import only, 3917 asked): with no saved tier list an
+// A security fix (iOS found it on a fresh install): with no saved tier list an
 // own-fleet near.ai id read UNKNOWN, got no attestation capability, and the send went to cloud-api.near.ai as plain
 // TLS with no E2EE question. Not knowing the tier must not mean "nothing to encrypt": the send is attested or the gate
 // asks, and no screen claims e2ee until near.ai vouches. Starts with NO saved list.
@@ -23,7 +23,7 @@ class UnseenTierSendGateTest {
             val p = Provider.nearAI.copy(model = id)
             assertTrue("$id: sent as plain TLS without asking", ProviderCapability.ATTESTATION in p.capabilities)
             // no peer yet (degraded or not attested yet): the turn is refused into the E2EE question, never sent plain
-            assertTrue("$id would send unsealed without the question", mustRefuseUnsealedSend(p, null))
+            assertTrue("$id would send unsealed without the question", ai.teemoon.confidential.protectionFor(p, null) == null)
             assertFalse("$id: claimed e2ee before near.ai vouched for it", p.claimsEndToEndEncryption)
         }
         NearAIModelCatalog.tierListSeenOverride = true

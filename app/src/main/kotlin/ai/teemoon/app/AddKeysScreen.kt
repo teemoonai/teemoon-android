@@ -1,14 +1,14 @@
 // ports: teemoon/Views/Settings/AddKeysView.swift @ iOS port pending (1.3)
 //
-// #65 D1/D2, "add several keys": one box takes any paste (the maintainer 2026-12-15: "i would env from mac terminal and
-// paste the KV into this and it shd work"). It takes a paste and nothing else (the maintainer's call, 2026-12-23): "paste" reads the
+// "Add several keys": one box takes any paste (env output copied from a terminal,
+// pasted as it is, should work). It takes a paste and nothing else: "paste" reads the
 // clipboard once, on its tap. There is no text field, so no keyboard, no autofill and no saved instance state ever holds the text. The
 // moment it lands the box draws only the keys as text, masked — every other
 // run of characters is a grey bar as wide as the run (KeyPaste.redact keeps no other characters) — a light band sweeps
 // down, each key gets its tint as the band reaches its line, and the rows arrive in paste order (KeyDetectionTimeline;
 // Reduce Motion: the redacted paste crossfades into the list). The raw paste is never redisplayed and never kept:
 // it is parsed at once and dropped. Found keys are masked, the first few and the last four, with one tap to
-// show them all (1.2.2, the maintainer's call, 2026-12-22; they were shown in full), until the app leaves the foreground
+// show them all (they were shown in full), until the app leaves the foreground
 // (guardRevealedKey). Each key is checked only with its own provider (AddKeysModel). A row that asks (which service, which region, which of
 // brave's keys) sends nothing until its answer is tapped; the answer the text suggests is outlined, never chosen. The save tap asks an
 // address out of the paste about its key first, and stops if it says no.
@@ -100,7 +100,7 @@ private const val READ_IN_PLACE = 4_000
 private const val DRAWN_LINES = 60
 
 /**
- * "autodetect keys": the one card on places & keys and on "add cloud key" (the maintainer, 2026-12-26). One tap reads the clipboard once; what
+ * "autodetect keys": the one card on places & keys and on "add cloud key". One tap reads the clipboard once; what
  * it brings is parsed here and goes on as [onFound], or the card says that there was nothing. Paste only, no field: an Android keyboard is an
  * app, and sees what is typed. Nothing of the text is kept here, and a read still out when the page is left is dropped.
  */
@@ -472,7 +472,7 @@ private fun status(row: AddKeysModel.Row): List<Pair<String, Color>> {
         Check.Checking -> KeyAddCopy.checking(name) to quiet
         Check.Works -> KeyAddCopy.WORKS to TeemoonColors.verified
         Check.Rejected -> KeyAddCopy.rejectedTitle(name) to TeemoonColors.red
-        // Android (#66): a real key with no credit saves, and says what will happen
+        // Android: a real key with no credit saves, and says what will happen
         Check.NoCredit -> AddEditProviderModel.KeySaveCopy.NO_CREDIT to TeemoonColors.warning
         Check.CouldNotCheck -> KeyAddCopy.couldNotCheck(name) to TeemoonColors.warning
         is Check.NotCheckedFor -> when (c.why) {

@@ -1,8 +1,8 @@
-// Verification always ends in a verdict, never "verifying" forever (review for the maintainer, 2026-11-14; iOS found the same root cause,
+// Verification always ends in a verdict, never "verifying" forever (iOS found the same root cause,
 // a 1.1.0 regression: near.ai's tier list never loaded and the verdict waited on it). The near.ai tier was the one
 // pending input with no deadline: a z-ai/ id reads UNKNOWN until /v1/models has answered once, nothing asked again for
 // 24 h after a failure, and a late answer did not reach the screen. Now:
-//  - past TIER_DEADLINE_MS (20 s, the maintainer "Yes") an unknown tier settles to the soft degrade, where the send asks;
+//  - past TIER_DEADLINE_MS (20 s) an unknown tier settles to the soft degrade, where the send asks;
 //  - the tier list is asked for again, keyless, with each attestation while it has never been seen;
 //  - a tier list that arrives touches the session, so the screen reads the new state;
 //  - reading canSeal does not draw a new E2EE key each time (it did on every recomposition).
@@ -60,7 +60,7 @@ class TierDeadlineTest {
         assertEquals("past the deadline: a verdict", AttestationState.DEGRADED, s.attestationState)
         assertFalse("the soft one: the send asks, it is not blocked", s.degradeIsHardFailure)
         assertFalse("the tier no longer holds the send as a verdict still running", s.verdictsPending)
-        // iOS VerdictDeadlineTests (iOS v1.3.0): out of the pending ask, and the send asks through the soft degrade
+        // iOS VerdictDeadlineTests (iOS v1.3.2): out of the pending ask, and the send asks through the soft degrade
         assertEquals(null, s.pendingKind)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         assertEquals(ConfidentialSession.TIER_REASON, s.e2eeDegradedReason)
@@ -84,7 +84,7 @@ class TierDeadlineTest {
         s.clearDerivedState(resetCounts = true)
     }
 
-    /** A list arriving after the give-up goes degraded → verified in one step, never back through "verifying…" (2026-11-14). */
+    /** A list arriving after the give-up goes degraded → verified in one step, never back through "verifying…". */
     @Test fun aListAfterTheGiveUpGoesStraightToVerified() = runTest {
         val s = session()
         testScheduler.advanceTimeBy(ConfidentialSession.TIER_DEADLINE_MS + 100); testScheduler.runCurrent()
@@ -98,11 +98,11 @@ class TierDeadlineTest {
         watch.cancel(); s.clearDerivedState(resetCounts = true)
     }
 
-    /** The tier reason ranks LAST in the sheet's hero: a missing key (or a GPU/TLS hard failure) names itself first (review). */
+    /** The tier reason ranks LAST in the sheet's hero: a missing key (or a GPU/TLS hard failure) names itself first. */
     @Test fun theTierReasonRanksLast() = runTest {
         val s = session()
         testScheduler.advanceTimeBy(ConfidentialSession.TIER_DEADLINE_MS + 100); testScheduler.runCurrent()
-        s.attestation = record.copy(modelEd25519PubKey = null); testScheduler.runCurrent()
+        s.attestation = record.copy(sealedKey = null); testScheduler.runCurrent()
         assertEquals("the model's encryption key is unavailable.", s.e2eeDegradedReason)
         s.clearDerivedState(resetCounts = true)
     }
@@ -145,7 +145,7 @@ class TierDeadlineTest {
         assertTrue("the preview record's key is usable", s.canSeal)
         assertEquals(s.canSeal, s.currentTeeContext()?.e2eePeer != null)
         val bad = ByteArray(32)   // low order
-        s.attestation = record.copy(modelEd25519PubKey = bad)
+        s.attestation = record.copy(sealedKey = NearSealedKey.today(bad))
         assertFalse("no request can be sealed to it", s.canSeal)
         assertNull(E2EEPeer.of(s.attestation!!))
         s.clearDerivedState(resetCounts = true)

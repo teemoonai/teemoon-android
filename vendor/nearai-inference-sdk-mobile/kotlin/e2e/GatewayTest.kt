@@ -1,68 +1,90 @@
-package ai.teemoon.nearai
+package ai.near.inference
 
-import ai.teemoon.nearai.crypto.Hex
-import ai.teemoon.nearai.verifier.TestEngines
-import ai.teemoon.nearai.verifier.VerifierLimits
-import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.TestFactory
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 
-// Runs with NEARAI_LIVE and NEARAI_API_KEY set, and spends that key's quota.
-class LiveEphemeralKeyTest {
-    private fun variable(name: String): String? = System.getenv(name)?.ifEmpty { null }
-    @Test fun ed25519() = anEphemeralKeyAnswersForACompleteAndAStreamedChat(SigningAlgorithm.ED25519, overOhttp = false, verifyFirst = true)
-    @Test fun ecdsa() = anEphemeralKeyAnswersForACompleteAndAStreamedChat(SigningAlgorithm.ECDSA, overOhttp = false, verifyFirst = false)
-    @Test fun ed25519OverOhttp() = anEphemeralKeyAnswersForACompleteAndAStreamedChat(SigningAlgorithm.ED25519, overOhttp = true, verifyFirst = true)
+@EnabledIfEnvironmentVariable(named = "NEARAI_LIVE", matches = ".+")
+class LiveChatTest {
+    @TestFactory fun theReceiptOfAChatVerifies() = Live.each(LiveCases.chat.filter { !it.isPostQuantum }, { it.id }) { mode ->
+        mode.models().forEachIndexed { index, model -> check(mode, model, isFirst = index == 0) }
+    }
+}
 
-    private fun anEphemeralKeyAnswersForACompleteAndAStreamedChat(algorithm: SigningAlgorithm, overOhttp: Boolean, verifyFirst: Boolean) = runBlocking<Unit> {
-        val key = variable("NEARAI_API_KEY")
-        assumeTrue(variable("NEARAI_LIVE") != null && key != null, "NEARAI_LIVE and NEARAI_API_KEY are not set")
-        val model = variable("NEARAI_EPHEMERAL_MODEL") ?: "Qwen/Qwen3.8-27B"
-        val client = InferenceClient(
-            apiKey = key, e2ee = true, baseUrl = variable("NEARAI_BASE_URL") ?: "https://cloud-api.near.ai/v1", maxRetries = 2, e2eeVersion = E2eeVersion.V4,
-            modelKeyMode = E2eeKeyMode.EPHEMERAL, ohttp = overOhttp, signingAlgorithm = algorithm,
-            environment = SdkEnvironment(verifierLimits = VerifierLimits(deadline = 120.seconds), verifierEngine = TestEngines.node()),
-        )
-        if (verifyFirst) client.verify(model)
-        val prompt = listOf(ChatMessage.user("Reply with the word ok."))
+@EnabledIfEnvironmentVariable(named = "NEARAI_LIVE", matches = ".+")
+class LivePostQuantumTest {
+    @TestFactory fun theReceiptOfAChatVerifies() = Live.each(LiveCases.chat.filter { it.isPostQuantum }, { it.id }) { mode ->
+        mode.models().forEachIndexed { index, model -> check(mode, model, isFirst = index == 0) }
+    }
+}
+
+@EnabledIfEnvironmentVariable(named = "NEARAI_LIVE", matches = ".+")
+class LiveAmdChatTest {
+    @TestFactory fun theReceiptOfAChatVerifies() = Live.each(LiveCases.chat.filter { it.amd }, { it.id }) { mode ->
+        for (model in mode.models(amd = true)) check(mode, model, isFirst = false)
+    }
+}
+
+private suspend fun check(mode: LiveCases.Case, model: LiveCases.Model, isFirst: Boolean) =
+    Live.client(mode.algorithm, mode.e2ee, mode.version, mode.modelKeyMode, mode.ohttp, model.amd).use { client ->
+        if (mode.verifyFirst) client.verify(model.id)
         for (streamed in listOf(false, true)) {
-            val receipt = if (streamed) {
-                val stream = client.chat.completions.stream(model, prompt, maxCompletionTokens = 1024)
-                stream.collect { }
-                retried { client.verifyResponse(stream) }
-            } else {
-                val completion = client.chat.completions.create(model, prompt, maxCompletionTokens = 1024)
-                retried { client.verifyResponse(completion) }
-            }
-            val verified = client.verify(model)
+            if (streamed && model.provider == "chutes") continue
+            val id = chat(client, model.id, streamed)
+            val receipt = Live.receipt(client, id)
+            assertEquals(id to mode.algorithm, receipt.id to receipt.signature.signer.signingAlgorithm)
+
+            val verified = client.verify(model.id)
             assertTrue(!verified.gateway.spkiFingerprint.isNullOrEmpty())
-            assertTrue(verified.models.isNotEmpty())
-            for (report in verified.models) {
-                assertTrue(report.gpuEvidence == GpuEvidence.VERIFIED && report.report.keyMode == "ephemeral" && report.report.modelName == model)
-                assertTrue(!report.signingPublicKey.isNullOrEmpty() && report.signer.signingAlgorithm == algorithm)
+            if (mode.isPostQuantum) {
+                assertEquals(mode.algorithm, verified.gateway.signer.signingAlgorithm)
+                assertNotNull(verified.gateway.signingPublicKey)
             }
-            assertEquals(verified.verifiedAt, client.verify(model).verifiedAt)
-            assertTrue(receipt.signatureKind == SignatureKind.PROVIDER_TEE && receipt.signature.signer.signingAlgorithm == algorithm)
-            val group = verified.models.filter { Hex.same(it.signer.signingAddress, receipt.signature.signer.signingAddress) }
-            assertTrue(group.isNotEmpty())
-            assertEquals(group.map { it.signer.signingAddress }, receipt.attestations.map { it.signer.signingAddress })
+            if (!mode.expectsModel(model)) {
+                assertTrue(verified.models.isEmpty() && receipt.attestations.isEmpty())
+                assertEquals(SignatureKind.GATEWAY to verified.gateway.signer, receipt.signatureKind to receipt.signature.signer)
+                continue
+            }
+            assertTrue(verified.models.isNotEmpty() && (!mode.isPostQuantum || verified.models.size == 1))
+            for (report in verified.models) {
+                assertEquals(GpuEvidence.VERIFIED, report.gpuEvidence)
+                if (model.amd) assertEquals(96, report.deployment.runtimeMeasurements.snpLaunchMeasurement?.length)
+                if (mode.usesEphemeralKey) {
+                    assertEquals("ephemeral" to model.id, report.report.keyMode to report.report.modelName)
+                    assertTrue(!report.signingPublicKey.isNullOrEmpty() && report.signer.signingAlgorithm == mode.algorithm)
+                }
+                if (mode.isPostQuantum) assertTrue(report.report.encryptionPublicKey.isNotEmpty() && !report.modelKeyId.isNullOrEmpty())
+            }
+            // Encryption of v3 can be answered by a Gateway receipt, except in the plainest mode.
+            val isPlainest = isFirst && mode.e2ee && mode.algorithm == SigningAlgorithm.ED25519 && !mode.ohttp
+            if (mode.version != E2eeVersion.V3 || isPlainest) assertEquals(SignatureKind.PROVIDER_TEE, receipt.signatureKind)
+            if (receipt.signatureKind == SignatureKind.PROVIDER_TEE) {
+                val group = verified.models.filter { it.signer == receipt.signature.signer }
+                assertTrue(group.isNotEmpty())
+                assertEquals(group.map { it.instanceId }, receipt.attestations.map { it.instanceId })
+            } else {
+                assertTrue(receipt.attestations.isEmpty() && receipt.signature.signer == verified.gateway.signer)
+            }
         }
-        client.closeAndJoin()
     }
 
-    private suspend fun <T> retried(body: suspend () -> T): T {
-        repeat(4) {
-            try {
-                return body()
-            } catch (e: NearAIException) {
-                if (!e.isRetryable) throw e
-                delay(2.seconds)
-            }
-        }
-        return body()
+private suspend fun chat(client: InferenceClient, model: String, streamed: Boolean): String {
+    val messages = listOf(ChatMessage.user("Reply with the single word OK."))
+    if (!streamed) {
+        val completion = client.chat.completions.create(model, messages, maxCompletionTokens = 1024)
+        val choice = completion.choices.first()
+        assertTrue(!choice.message.content.isNullOrBlank() && choice.finishReason == "stop")
+        return completion.id
     }
+    val stream = client.chat.completions.stream(model, messages, maxCompletionTokens = 1024)
+    val text = StringBuilder()
+    var finish: String? = null
+    stream.collect { chunk ->
+        text.append(chunk.text)
+        finish = chunk.choices.firstOrNull()?.finishReason ?: finish
+    }
+    assertTrue(text.isNotBlank() && finish == "stop")
+    return assertNotNull(stream.receiptId)
 }

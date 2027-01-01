@@ -15,9 +15,9 @@ import java.nio.ByteBuffer
 
 /**
  * The image decoder, in an isolated process (manifest: `android:isolatedProcess="true"`, `android:process=":decode"`,
- * not exported): its own UID, no permissions, no app files, no network. the maintainer, 2026-10-25: "I dont want parsing errors to
- * throw access to process." Untrusted bytes are parsed only here: by the memory-safe decoder (Wuffs), or — for a picked
- * or pasted WebP or HEIC only (the maintainer 2026-11-11) — by Android's ImageDecoder; a crash or an exploit in either ends
+ * not exported): its own UID, no permissions, no app files, no network. A parsing error must not
+ * give access to the app's process. Untrusted bytes are parsed only here: by the memory-safe decoder (Wuffs), or — for a picked
+ * or pasted WebP or HEIC only — by Android's ImageDecoder; a crash or an exploit in either ends
  * here, and the app gets a placeholder (IsolatedImageDecoder).
  *
  * Out comes only what this process ENCODED from pixels: JPEG, or PNG when the image has transparency. No byte of the
@@ -74,7 +74,7 @@ class ImageDecodeService : Service() {
         }
 
         /**
-         * A WebP, HEIC, AVIF or TIFF (PlatformImageFormat; the maintainer 2026-11-11, iOS S42) through Android's ImageDecoder,
+         * A WebP, HEIC, AVIF or TIFF (PlatformImageFormat; iOS S42) through Android's ImageDecoder,
          * here in the isolated process. The decoder's own detected type must be the sniffed family (a lying container is
          * refused), and the header's size is checked against the same caps before a pixel is allocated; the bitmap is decoded
          * in software at the stored size, and the output is re-encoded from pixels as Wuffs' is: no byte of the input,
@@ -115,7 +115,7 @@ class ImageDecodeService : Service() {
         }
 
         /**
-         * Backlog #16: the bubble's thumbnail, filtered as iOS's ImageIO thumbnail is (CGImageSourceCreateThumbnailAtIndex
+         * The bubble's thumbnail, filtered as iOS's ImageIO thumbnail is (CGImageSourceCreateThumbnailAtIndex
          * with a max pixel size). It was one bilinear Bitmap.createScaledBitmap from the stored image: a 2-tap filter
          * that, at a ~8× reduction, samples instead of averaging and folds fine detail into streaks (moiré, since 1.1.x;
          * ThumbnailStripeTest measured sd 74 levels on 1-px stripes where a filter gives ~3). Now an exact area average

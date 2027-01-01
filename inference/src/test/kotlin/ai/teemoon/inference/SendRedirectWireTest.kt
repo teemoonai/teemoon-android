@@ -1,5 +1,5 @@
-// protects: a send never follows a redirect to another scheme, host or port, whatever header its key rides in (the maintainer's
-// call, 2026-12-22; iOS port pending (1.2.2)). A 307 or 308 re-posted the whole conversation to the other host with the key
+// protects: a send never follows a redirect to another scheme, host or port, whatever header its key rides in
+// (iOS port pending (1.2.2)). A 307 or 308 re-posted the whole conversation to the other host with the key
 // removed, and a 301 to 303 became a GET whose reply was shown as the answer. Same-origin redirects stay. Real sockets on
 // loopback: the redirect is OkHttp's, so nothing short of the wire shows what left.
 package ai.teemoon.inference

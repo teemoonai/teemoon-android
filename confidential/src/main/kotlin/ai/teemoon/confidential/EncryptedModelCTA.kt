@@ -1,4 +1,4 @@
-// ports: teemoon/Presentation/EncryptedModelCTA.swift (iOS v1.3.0)
+// ports: teemoon/Presentation/EncryptedModelCTA.swift (iOS v1.3.2)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -54,7 +54,7 @@ sealed class EncryptedModelCTA {
         /**
          * Whether a pick from the encrypted-only picker may be written onto [provider]: near.ai on the CHAT wire only. A setup posting to
          * /v1/messages seals nothing (plain TLS, `x-serving-provider: non-attested`), so "switch to an end-to-end encrypted model" landing
-         * there would promise what that wire cannot keep (1.2.2 security review, backlog #23).
+         * there would promise what that wire cannot keep (1.2.2 security review).
          */
         fun acceptsEncryptedPick(provider: Provider): Boolean =
             provider.isNearAI && !provider.isLocal && provider.wireFormat == Provider.WireFormat.OPENAI_CHAT

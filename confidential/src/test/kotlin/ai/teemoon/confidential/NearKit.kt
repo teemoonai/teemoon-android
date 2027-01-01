@@ -4,22 +4,22 @@
 // of the quote's signature and certificate chain. Nothing here touches the network.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationClient
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.AttestationVerifier
-import ai.teemoon.nearai.AuthenticatedQuote
-import ai.teemoon.nearai.VerifiedEnvelope
-import ai.teemoon.nearai.VerifierFailure
-import ai.teemoon.nearai.verifier.RuntimeMeasurements
-import ai.teemoon.nearai.verifier.VerifierException
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.FixedIntelQuote
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.crypto.Entropy
+import ai.near.inference.AttestationClient
+import ai.near.inference.AttestationReport
+import ai.near.inference.AttestationVerifier
+import ai.near.inference.AuthenticatedQuote
+import ai.near.inference.VerifiedEnvelope
+import ai.near.inference.VerifierFailure
+import ai.near.inference.verifier.RuntimeMeasurements
+import ai.near.inference.verifier.VerifierException
+import ai.near.inference.ClientBinding
+import ai.near.inference.ErrorCode
+import ai.near.inference.FixedIntelQuote
+import ai.near.inference.HttpHeaders
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.TransportRequest
+import ai.near.inference.crypto.Entropy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -126,23 +126,30 @@ internal object NearKit {
         val refused: MutableList<Ask> = Collections.synchronizedList(ArrayList())
         fun legs(): List<String> = synchronized(asks) { asks.map { it.toString() } }
         fun count(leg: String) = synchronized(asks) { asks.count { it.leg == leg } }
+        fun forgetAsks() { asks.clear(); postQuantumAsks.clear() }
+
+        val postQuantumAsks: MutableList<Ask> = Collections.synchronizedList(ArrayList())
+        var postQuantum: suspend (Ask) -> Pair<Int, ByteArray> = { NOT_OFFERED }
 
         private suspend fun take(url: String, headers: Map<String, String>, pin: String? = null): Pair<Int, ByteArray> {
+            if (!url.startsWith(NODE) && "signing_algo=ml-dsa-65" in url) return Ask("post-quantum list", url, headers, pin).also { postQuantumAsks += it }.let { postQuantum(it) }
             val ask = Ask(when { url.startsWith(NODE) -> "node"; "signing_algo=ed25519" in url -> "list"; else -> "gateway" }, url, headers, pin)
             val before = synchronized(asks) { asks.count { it.leg == ask.leg }.also { asks += ask } }
-            if (listFirst && ask.leg == "gateway") while (count("list") == 0) kotlinx.coroutines.delay(1)
+            if (listFirst && ask.leg == "gateway") while (count("list") == 0 && postQuantumAsks.isEmpty()) kotlinx.coroutines.delay(1)
             return answer(ask, before)
         }
         val http: AttestationHttp = { url, headers -> take(url, headers) }
-        val transport: (VerifyLeg, FetchLegLog?) -> ai.teemoon.nearai.HttpTransport = { _, _ -> object : ai.teemoon.nearai.HttpTransport {
+        val transport: (VerifyLeg, FetchLegLog?) -> ai.near.inference.HttpTransport = { _, _ -> object : ai.near.inference.HttpTransport {
             override suspend fun stream(request: TransportRequest) = error("nothing here streams")
-            override suspend fun send(request: TransportRequest): ai.teemoon.nearai.TransportResponse {
+            override suspend fun send(request: TransportRequest): ai.near.inference.TransportResponse {
                 val pin = request.pinnedSpkiSha256?.toHex(); val key = peer()
                 if (pin != null && pin != key) { refused += Ask("list", request.url, request.headers.associate { it.first to it.second }); throw NearAIException(ErrorCode.BINDING_SPKI_FINGERPRINT_MISMATCH) }
-                return SeamTransport { u, h -> take(u, h, pin).let { Triple(it.first, it.second, key) } }.send(TransportRequest(request.method, request.url, request.headers, request.body, request.timeout, request.maxResponseBytes, null, request.purpose))
+                return SeamTransport { u, h -> take(u, h, pin).let { Triple(it.first, it.second, key) } }.send(TransportRequest(request.method, request.url, request.headers, request.body, request.timeout, request.maxResponseBytes, null))
             }
         } }
     }
+
+    val NOT_OFFERED = 400 to """{"error":{"message":"key_mode is not supported for this model","type":"invalid_request_error","param":"key_mode","code":null}}""".toByteArray()
 
     fun answers(ask: Ask): Pair<Int, ByteArray> = when (ask.leg) { "gateway" -> 200 to gateway.body; "list" -> 200 to list.body; else -> 404 to ByteArray(0) }
 
@@ -151,6 +158,11 @@ internal object NearKit {
 
     /** The recorded list with [edit] made to its entries. */
     fun listBody(edit: (MutableList<JsonObject>) -> Unit): ByteArray = JsonObject(mapOf("model_attestations" to JsonArray(list.list.toMutableList().also(edit)))).toString().toByteArray()
+
+    fun behindTheGateway(base: String, http: AttestationHttp): AttestationHttpCapturing = { url, headers ->
+        val own = url.startsWith("$base/attestation/report") && "model=" !in url
+        (if (own) 200 to gateway.body else http(url, headers)).let { Triple(it.first, it.second, gateway.peerSPKI) }
+    }
 
     suspend fun fetch(near: Near, reports: NearReports = reports(), key: String = "sk", model: String = MODEL, node: String? = null, log: (String) -> Unit = { if (System.getenv("NEARKIT_LOG") != null) println(it) }): AttestationRecord =
         AttestationService.fetch(GATEWAY, key, model, "id", node, http = near.http, directBase = { NODE }, reports = reports, transport = near.transport, log = log)

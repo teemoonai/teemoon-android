@@ -1,9 +1,9 @@
 // ports: teemoon/Views/Chat/FirstRunCardView.swift @ iOS port pending (1.3)
 // ports: teemoon/Views/Chat/KeyFixCard.swift @ iOS port pending (1.3)
-// ports: teemoon/Views/Chat/ChatView.swift @ iOS port pending (1.3) (#65: composerNotices' held-send line)
-// ports: teemoon/Views/Settings/ProviderConnectionSection.swift @ iOS port pending (1.3) (#65: paste chip, B3 checklist, engine picker, 2c checklist)
+// ports: teemoon/Views/Chat/ChatView.swift @ iOS port pending (1.3) (composerNotices' held-send line)
+// ports: teemoon/Views/Settings/ProviderConnectionSection.swift @ iOS port pending (1.3) (paste chip, B3 checklist, engine picker, 2c checklist)
 //
-// #65's chat-side and form-side pieces: layout over FirstRunCard, KeyFixModel, HeldSendMachine's line and the form's
+// The chat-side and form-side pieces: layout over FirstRunCard, KeyFixModel, HeldSendMachine's line and the form's
 // computer-setup state. No decisions here (docs/ARCHITECTURE.md's layering rule): every branch is the pure object's, every
 // duration and haptic OnboardingMotion's. Built from the kit (DesignKit.kt): InsetGroup, InsetRow, InsetField, Capsule,
 // PrimaryPill, GroupFooter, MoonGlyph. All copy is DRAFT and comes from the copy objects.
@@ -71,7 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * One TalkBack sentence for a result (#65: "found 4 keys: …", "connected to ollama at …", "gemma 4 e2b is ready."),
+ * One TalkBack sentence for a result ("found 4 keys: …", "connected to ollama at …", "gemma 4 e2b is ready."),
  * through a polite live region: View.announceForAccessibility is deprecated. Null says nothing.
  */
 @Composable
@@ -96,7 +96,7 @@ fun rememberOnboardingHaptic(enabled: Boolean): (OnboardingMotion.Haptic?) -> Un
     return remember(view, enabled) { { h -> if (enabled && h != null) view.performHapticFeedback(h.constant()) } }
 }
 
-// ── the held send's line (#65 4a, MOTION-first-run 3b/3c) ───────────────────────────────────────────────────────────
+// ── the held send's line (4a, MOTION-first-run 3b/3c) ───────────────────────────────────────────────────────────
 
 /** "sends when gemma is ready · 37%", a clock badge; "gemma is ready — sending", a check. The text rolls as it changes. */
 @Composable

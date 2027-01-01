@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
 /**
  * The root screen's store work, off the main thread: settings › chats' "delete all", "new chat", and opening a search hit.
  *
- * NOTHING HERE MAKES THE SCREEN WAIT ON THE DATABASE (1.2.2, the maintainer's item "main-thread work that makes the screen
- * wait", 2026-12-17). Each of these ran under `runBlocking` in MainActivity, so the frame was held for the whole store
+ * NOTHING HERE MAKES THE SCREEN WAIT ON THE DATABASE (1.2.2: main-thread work made the screen
+ * wait). Each of these ran under `runBlocking` in MainActivity, so the frame was held for the whole store
  * call: "delete all" for the wipe of every message and image row (secure_delete zeroing each freed page) and the sweep of
  * the image directory; "new chat" for a read of the current chat's messages and a thread insert; a search hit for a read
  * of EVERY message in the chat, to find one. Now the screen-side call returns at once and the store work runs on [io].
@@ -136,6 +136,13 @@ class ChatStoreWork(private val scope: CoroutineScope, private val io: Coroutine
         return scope.launch {
             val text = try { withContext(io) { content(hit.messageID) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             open(TranscriptDeepLink.matchFraction(hit.snippet, text ?: ""))
+        }.also { hitJob = it }
+    }
+
+    fun openFirstMatch(query: String, messages: suspend () -> List<Pair<String, String>>, open: (TranscriptDeepLink.Match?) -> Unit): Job {
+        hitJob?.cancel()
+        return scope.launch {
+            open(try { withContext(io) { TranscriptDeepLink.firstMatch(query, messages()) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null })
         }.also { hitJob = it }
     }
 

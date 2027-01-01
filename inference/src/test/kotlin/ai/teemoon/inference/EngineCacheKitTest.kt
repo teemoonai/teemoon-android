@@ -1,6 +1,6 @@
 package ai.teemoon.inference
 
-// conformance/reply-machine.json's engineCache (G8), replayed against the real LocalEngineCache: an eviction while an
+// conformance/reply-machine.json's engineCache, replayed against the real LocalEngineCache: an eviction while an
 // engine builds bumps the epoch, so the engine that build finishes with is released, never kept; a second request for the
 // same engine while it builds joins that build. Android's epoch is LocalEngineCache.evictions (A5, 42d5671).
 

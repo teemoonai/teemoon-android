@@ -1,9 +1,9 @@
-// Android merge of (perf/121-attest-latency bd52951, perf/121-collateral-disk 6168769) onto part 2
-// (line/121 a7b5f04c1). No Swift source of its own: it pins what the merge must keep from both sides.
+// The attest head start (bd52951, collateral disk 6168769) merged with the leg log
+// (a7b5f04c1). No Swift source of its own: it pins what the merge must keep from both sides.
 //
-//  moves the enclave list off the end of the fetch (asked the moment the model key arrives) and starts the TLS probe beside
-// the fetch. part 2 records every fetch leg while a FetchLegLog is bound, and its typed TLS seam (checkTls) is the one the
-// app wires. A naive merge takes 's lines as written: the list then rides the unwrapped client and is never recorded, and the
+// The head start moves the enclave list off the end of the fetch (asked the moment the model key arrives) and starts the TLS probe beside
+// the fetch. The leg log records every fetch leg while a FetchLegLog is bound, and its typed TLS seam (checkTls) is the one the
+// app wires. A naive merge takes the head start's lines as written: the list then rides the unwrapped client and is never recorded, and the
 // head start keys on the legacy verifyTls seam, so the app never gets one. Both tests fail on that merge.
 package ai.teemoon.confidential
 

@@ -1,6 +1,6 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.0; the scenarios: one request after the first complete reply, its prompt, the stored
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.2; the scenarios: one request after the first complete reply, its prompt, the stored
 //        title and its source, everything that must not produce one, the rename race, the title's own card; first ported) and the
-//        on-device chat that gets no title in 1.2.0 (the maintainer 2026-12-10, both apps; the (iOS v1.3.0) hold removed), + teemoonTests/TitleRequestRowTests.swift (iOS v1.3.0; the title row on the
+//        on-device chat that gets no title in 1.2.0 (both apps; the (iOS v1.3.2) hold removed), + teemoonTests/TitleRequestRowTests.swift (iOS v1.3.2; the title row on the
 //        card of the turn that fired it; ANDROID LEADS: 2efb0c86's three cases, iOS ported them).
 //        Written red first: with ChatViewModel.requestTitleIfDue disabled every test below that expects a request fails.
 //
@@ -69,8 +69,8 @@ class ChatTitleRequestTest {
         // clock two sends with only advanceUntilIdle between them landed in the SAME millisecond once the JVM was warm (the
         // full suite; never alone, cold): turn 2's reply took turn 1's id, so titleRequestFor(turn 2) found turn 1's row.
         val clock = java.util.concurrent.atomic.AtomicLong(1_756_900_000_000L)
-        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, session = session, now = { clock.addAndGet(1_000) }, makeTransport = { _, _, _, _, _, _, _ -> turn },
-            generatedTitlesEnabled = { on }, makeTitleTransport = { p, c -> made += p to c; title })
+        val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, session = session, now = { clock.addAndGet(1_000) }, makeTransport = { _, _, _, _ -> turn },
+            generatedTitlesEnabled = { on }, makeTitleTransport = { permit -> val p = permit.place; val c = permit.seal?.context; made += p to c; title })
         return Rig(dao, vm, title, made)
     }
     private fun FakeChatDao.thread() = threads.single()
@@ -175,13 +175,13 @@ class ChatTitleRequestTest {
         assertTrue(r.made.isEmpty()); assertTrue(r.title.sent.isEmpty()); assertNull(r.dao.thread().title)
     }
 
-    // ── on-device: no title in 1.2.0 (the maintainer 2026-12-10, both apps) ─────────────────────────────────────────────────
+    // ── on-device: no title in 1.2.0 (both apps) ─────────────────────────────────────────────────
 
     private val onDevice = Provider.fireworks.copy(localModelID = "gemma-4-e2b")
 
     /**
-     * 1.2.0 generates no title for an on-device chat; it keeps its first-words title (the maintainer, in review and ios, 2026-12-10: "No
-     * on-device titles in 1.2.0 … Both apps, for parity"). On the shared engine a title run cost the chat's next turn (+26% turn
+     * 1.2.0 generates no title for an on-device chat; it keeps its first-words title (deliberately, on both apps).
+     * On the shared engine a title run cost the chat's next turn (+26% turn
      * end on a return, Pixel 10 Pro), and the aside conversation that avoided it leaked on the iPhone (+~90 MB a title).
      * Nothing is asked of the model, not even held for later; cloud titles are unchanged.
      */

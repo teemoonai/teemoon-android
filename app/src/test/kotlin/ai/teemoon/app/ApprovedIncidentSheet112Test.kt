@@ -9,8 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The one-time incident sheet's wording, word for word: approved by the maintainer 2026-11-27 in review ("Approve"),
- * the planning notes. The rest of the sheet reuses strings approved before. A change here is a new go.
+ * The one-time incident sheet's wording, word for word: approved.
+ * The rest of the sheet reuses strings approved before. A change here needs a new approval.
  */
 class ApprovedIncidentSheet112Test {
     @Test fun theNewStrings() {

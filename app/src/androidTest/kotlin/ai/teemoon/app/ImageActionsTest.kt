@@ -1,4 +1,4 @@
-// iOS S42 (c14aaa4e; the maintainer 2026-11-11, "operate like messages app"): a chat image's long press opens copy / save /
+// iOS S42 (c14aaa4e): a chat image's long press opens copy / save /
 // share and never the viewer; a tap still opens the viewer. The composer's remove control is a 48dp target around a
 // 24dp circle riding past the thumbnail's corner (ChatImageActionsUITests' Android half).
 package ai.teemoon.app

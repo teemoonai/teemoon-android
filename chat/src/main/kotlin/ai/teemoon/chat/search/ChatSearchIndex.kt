@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.3.0)
+// ports: teemoon/Chat/Search/ChatSearchIndex.swift (iOS v1.3.2)
 //
 // Full-text search over stored chat messages, backed by an FTS5 sidecar
 // database beside the Room store.
@@ -96,7 +96,7 @@ class ChatSearchIndex(
             CREATE INDEX IF NOT EXISTS docs_thread ON docs(thread_id)
         """.trimIndent(), "create schema")
         runCatching { db.exec("PRAGMA user_version = $SCHEMA_VERSION") }
-        // DELETED TEXT MUST NOT STAY READABLE (the maintainer, 2026-10-19: "yes residue fix"). This file is a full plaintext copy of
+        // DELETED TEXT MUST NOT STAY READABLE. This file is a full plaintext copy of
         // every message. secure_delete zeroes the pages a delete frees (per connection, so on every open); FTS5's own
         // 'secure-delete' option removes a deleted row's terms from the index segments at once instead of at the next
         // merge (SQLite 3.42+; where it is refused, a delete falls back to 'optimize' — see [scrub]).

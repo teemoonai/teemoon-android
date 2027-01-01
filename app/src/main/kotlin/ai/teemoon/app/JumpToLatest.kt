@@ -1,5 +1,5 @@
-// Jump to the latest message (1.1.2; the planning notes). The maintainer 2026-11-26 picked variant B from the rendered
-// variants (throwaway/jump-variants (iOS v1.3.0), never merged): a round chevron button centred 8dp above the composer,
+// Jump to the latest message (1.1.2). Variant B of the rendered
+// variants (throwaway/jump-variants (iOS v1.3.2), never merged): a round chevron button centred 8dp above the composer,
 // 44dp growing to 56dp at font 2.0, the transcript fading into the ground under it while it shows, no dot. Android
 // leads this visible change (the 2026-11-20 trial); iOS ports it from this commit and settles its own motion.
 package ai.teemoon.app
@@ -38,12 +38,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// approved: the maintainer 2026-11-27, in pm ("jump to latest", final both apps; the planning notes DECISION, one-go rule)
+// approved wording, both apps
 const val JUMP_TO_LATEST_LABEL = "jump to latest"
 
 /**
- * When the button shows (pm: "appears when the last message's bottom is more than about one screen below the
- * viewport; hides at the bottom"). One step of hysteresis so it does not flicker on the way down: it APPEARS past one
+ * When the button shows (it appears when the last message's bottom is more than about one screen below the
+ * viewport and hides at the bottom). One step of hysteresis so it does not flicker on the way down: it APPEARS past one
  * viewport and, once up, STAYS until the end is back in view — within the follow's own 50dp interruption threshold
  * (TranscriptFollow.INTERRUPTION_THRESHOLD), which is also where the follow re-attaches — so a reader scrolling back
  * down can still take the jump.
@@ -93,7 +93,7 @@ object JumpToLatestGeometry {
     val GAP = 8.dp
     /**
      * The disc's right edge from the screen's right: the composer block's 16dp side padding + the row's 8dp edge, so it
-     * lines up with the send button's (the maintainer's pick, pm 2026-11-28, "Right-aligned (Recommended)").
+     * lines up with the send button's.
      */
     val RIGHT_INSET = 16.dp + ComposerSpacing.ROW_EDGE
 
@@ -118,7 +118,7 @@ object JumpDark {
  * The button, laid at the bottom of the chat's root box with its disc [GAP] above [bottom] (the composer panel's top),
  * at the right, its right edge on the send button's. It FLOATS over the transcript: no band behind it, the text runs on
  * around and behind it, and its own solid surface keeps it legible (Lift's floating surface in light, [JumpDark] in dark).
- * The maintainer's pick, pm 2026-11-28 ("Right-aligned (Recommended)", the jump-float variants). Before it, a solid band with a
+ * Right-aligned, floating. Before it, a solid band with a
  * 32dp gradient sat under a centred button; the chat's own 12dp edge fade above the composer is separate and stays.
  */
 @Composable

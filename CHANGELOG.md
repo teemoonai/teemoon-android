@@ -2,6 +2,33 @@
 
 Every public release of teemoon for Android, newest first. Each GitHub release is the source of the Google Play build with the same number, rebuilt from its tag on a clean GitHub Actions runner; the reproducibility line says whether that rebuild matched the published APK. Full detail for 1.1.1 is in [docs/releases/1.1.1.md](docs/releases/1.1.1.md), and for 1.1.0 in [docs/releases/1.1.0.md](docs/releases/1.1.0.md).
 
+## 1.3.2 (3924) — 2027-01-01
+
+teemoon 1.3.2 runs on the newest version of our Kotlin SDK for near.ai, now with post-quantum encryption. It strengthens blocks on failed near.ai signature checks.
+
+### Changed
+
+- The near.ai checks and encryption run on the newest version of our Kotlin SDK, now with post-quantum encryption. If near.ai offers no post-quantum key for a model, teemoon uses the earlier end-to-end encryption and the trust page says so. The SDK also adds image generation and embeddings for other developers; teemoon doesn't use them.
+- A failed signature check on a near.ai reply now blocks that model until near.ai passes a new check and you choose to send. Before, only the lock turned red. This covers messages, retries and chat titles.
+- If a second reply fails before one checks out, the model stays blocked until the app is restarted.
+- Privacy: teemoon uses sigstore's keys to check who built near.ai's images. If sigstore withdraws those keys, teemoon may ask its server once a minute until new ones arrive.
+
+### Fixed
+
+- A sound reply could be marked as failing its signature check, for example when near.ai had just added an enclave. A signature teemoon can't read or can't check now counts as missing: not verified, and not failed.
+- When the connection closes before a reply's signature has arrived, teemoon asks for the signature once more. Before, the reply stayed unverified.
+- The list of places shows a home server's new state as soon as its check ends. Before, it could show an old one.
+- When the phone slept during a near.ai check, the check could count as new for up to an hour after it ended. Its age now counts from its start.
+- A chat opened from a search result could show another part of the chat instead of the passage you searched for.
+- The trust page could name a different model from the one you picked, when near.ai runs several models on one machine.
+
+### Known limits
+
+- A reply's signature arrives after the reply. If you send again before it is checked, that message still goes out, and the block starts with the one after it.
+- The block isn't saved. It ends when the app is restarted.
+- A reply that was cut off has no signature to check, so it doesn't block anything.
+- If near.ai sends an out-of-date startup log for an enclave, teemoon can block sending to that model even though nothing is wrong with the enclave.
+
 ## 1.3.1 (3923) — 2026-12-29
 
 teemoon 1.3.1 fixes one thing.

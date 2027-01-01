@@ -1,5 +1,5 @@
-// ports: teemoonTests/ChatFilterListHostedTests.swift (iOS v1.3.0; the "what happened" link and the empty result; iOS merge 4631e8f7)
-// android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in review): the chats list's filter button, its menu, the
+// ports: teemoonTests/ChatFilterListHostedTests.swift (iOS v1.3.1; the "what happened" link and the empty result; iOS merge 4631e8f7)
+// android leads (1.2.0 chat filter, variant B): the chats list's filter button, its menu, the
 // token in search, as a user meets them; the incident sheet's link still opens the list filtered; the row badges stay. TalkBack
 // names the button and the token, and the token's remove is an action. Robolectric (the motion package: its own JVM).
 package ai.teemoon.app.motion
@@ -121,7 +121,7 @@ class ChatFilterBTest {
         assertEquals(e.count, rule.onAllNodesWithTag("threads.exposedBadge", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
-    // ── "what happened" and the empty result (iOS ChatFilterListHostedTests; 2026-12-06) ───────────────────────
+    // ── "what happened" and the empty result (iOS ChatFilterListHostedTests) ───────────────────────
 
     /** Filtered with matches: the qualifier ends with the divider's "what happened". */
     @Test fun theQualifierEndsWithWhatHappened() {
@@ -160,7 +160,7 @@ class ChatFilterBTest {
     }
 
     /**
-     * "delete these chats" is iOS's red row in a grouped card (the maintainer 2026-12-09: "iOS's red row in a group"; iOS ChatsListView.swift:271,
+     * "delete these chats" is iOS's red row in a grouped card (iOS ChatsListView.swift:271,
      * a destructive Button in its own Section): the same words, drawn in the palette's red, inside an inset group; a tap still asks first.
      */
     @Test fun deleteTheseIsARedRowInAGroupedCardThatStillAsks() {
@@ -223,7 +223,7 @@ class ChatFilterBTest {
         assertTrue("every row is filtered out", unmarked.all { row(it).fetchSemanticsNodes().isEmpty() })
     }
 
-    /** The incident sheet's "show chats that may have been exposed" opens the list filtered (Q1), through the app's ChatsListEntry. */
+    /** The incident sheet's "show chats that may have been exposed" opens the list filtered, through the app's ChatsListEntry. */
     @Test fun theIncidentLinkOpensTheListFiltered() {
         val entry = ChatsListEntry()
         rule.setContent {

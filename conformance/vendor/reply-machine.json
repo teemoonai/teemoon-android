@@ -2,7 +2,7 @@
   "fixtureClass": "reply-machine",
   "kitVersion": "0.6.8",
   "sourceOfTruth": "teemoon-ios",
-  "rule": "A reply (turn) has one explicit lifecycle. Every turn gets a generation id when it starts (send, retry, think harder, re-verify retry, auto resume); the chat has at most one live generation and the app one live reply. The transition table is the only writer of reply state and of Message.statusRaw. Any engine, gate or tool event whose generation is not the live one (a stale id, or a generation that already ended) changes nothing: ignore: stale generation. A plain turn writes its reply row with statusRaw=interrupted before the request goes out and rewrites it once, when it ends; a think-harder turn writes nothing until its outcome. A row still reading interrupted when no generation owns it (always so at launch) is a turn that did not finish: marker.didntFinish + retry, never an automatic re-ask after a launch. Markers are ids; their words are not decided here. Decided 2026-11-06.",
+  "rule": "A reply (turn) has one explicit lifecycle. Every turn gets a generation id when it starts (send, retry, think harder, re-verify retry, auto resume); the chat has at most one live generation and the app one live reply. The transition table is the only writer of reply state and of Message.statusRaw. Any engine, gate or tool event whose generation is not the live one (a stale id, or a generation that already ended) changes nothing: ignore: stale generation. A plain turn writes its reply row with statusRaw=interrupted before the request goes out and rewrites it once, when it ends; a think-harder turn writes nothing until its outcome. A row still reading interrupted when no generation owns it (always so at launch) is a turn that did not finish: marker.didntFinish + retry, never an automatic re-ask after a launch. Markers are ids; their words are not decided here.",
   "persistedFields": {
     "statusRaw": {
       "type": "String?",
@@ -73,7 +73,7 @@
       ]
     },
     "lines": {
-      "rule": "0.6.7: the line under a reply, by its stored value. sentUnconfirmed is a draft, the maintainer sets the final words. red is the trust screens' hard-failure colour, secondary the grey of every other marker.",
+      "rule": "0.6.7: the line under a reply, by its stored value. sentUnconfirmed is a draft. red is the trust screens' hard-failure colour, secondary the grey of every other marker.",
       "vectors": [
         {"value": null, "mark": null, "line": null, "color": null, "countsAsE2EE": true},
         {"value": "pending|1730851200000|n0", "mark": "mark.sentWhileChecking", "line": "sent while near.ai's hardware was still being checked", "color": "secondary", "countsAsE2EE": false},

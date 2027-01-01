@@ -1,13 +1,14 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; design review: the expert bound node takes TrustVerdict.sealedStatus)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; 1.1.1 audit A9: the ladder step 'sealed to <model>'s enclave key')
-// ports: teemoon/Views/Chat/TrustLadder.swift (iOS v1.3.0; ChainNode, TrustRung), teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; design review: the expert bound node takes TrustVerdict.sealedStatus)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; the ladder step 'sealed to <model>'s enclave key')
+// ports: teemoon/Views/Chat/TrustLadder.swift (iOS v1.3.2; ChainNode, TrustRung), teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2)
 //        (everydayChain, expertChain, dimDownstream, metaLine) — the ladder's chain as data, pure over the session's record.
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; 1.1.1 audit A7: the bound node reads summary.listedEnclaves); TrustLadder.swift, TrustLadderView+Hero.swift (iOS v1.3.0; key-custody copy: KeyCustodyCopy.kt)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; the bound node reads summary.listedEnclaves); TrustLadder.swift, TrustLadderView+Hero.swift (iOS v1.3.2; key-custody copy: KeyCustodyCopy.kt)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord
 import ai.teemoon.confidential.AttestationState
 import ai.teemoon.confidential.AttestationSummary
+import ai.teemoon.confidential.NearEncryption
 import ai.teemoon.confidential.E2EEVersionCopy
 import ai.teemoon.confidential.KeyCustodyCopy
 import ai.teemoon.confidential.NearFailure
@@ -61,7 +62,7 @@ object TrustChain {
         val nodes = dimDownstream(claims.map { c ->
             ChainNode(id = c.id, status = status(c.status), title = c.title, detail = c.detail, jumpTitle = c.jumpTitle, jumpTarget = c.jumpTarget, jumpAtEveryday = c.jumpAtEveryday, part = c.part)
         })
-        // trust-blocked-chain-and-gateway-row (a), the maintainer 2026-11-06: nothing green under a block or a stale record, nor (2026-12-25) a pause. A
+        // trust-blocked-chain-and-gateway-row: nothing green under a block or a stale record, nor a pause. A
         // failing step already greys what follows it; a hold whose cause isn't on this chain greys everything after
         // the message.
         if (!halted || nodes.any { it.status == ChainNode.Status.FAIL }) return nodes
@@ -100,47 +101,56 @@ object TrustChain {
         /** A step that only depends on another check, never red: which one, and the way there. */
         fun ChainNode.dependsOn(home: NearHome, resolves: Boolean = home in sections.resolving, failed: Boolean = sections.raised[home] == StepState.STUCK, named: NearHome = home) = copy(status = ChainNode.Status.ALERT, detail = NearFailureCopy.depends(named, resolves, failed), line = null, errors = emptyList(), part = null,
             jumpTitle = home.title, jumpTarget = home.title, jumpUp = home == NearHome.TARGET || home == NearHome.KEY)
-        val key = attestation?.modelEd25519PubKey
+        val key = attestation?.sealedKey
+        val keyName = AttestationSummary.keyName(key?.encryption)
+        val isPostQuantum = key?.encryption == NearEncryption.POST_QUANTUM
+        val keyTitle = when (key?.encryption) {
+            NearEncryption.POST_QUANTUM -> "$modelName's key digest · ${KeyCustodyCopy.POST_QUANTUM_KEY_ON_ONE_LINE}"
+            NearEncryption.TODAY -> "$modelName's public key · $keyName"
+            null -> "$modelName's public key"
+        }
         val target = sections.errors[NearHome.TARGET]
         if (target != null) {
-            nodes += ChainNode("target", mark(target.state), "$modelName's public key · Ed25519", text(target.sentence), line = target.line, errors = target.entries,
+            nodes += ChainNode("target", mark(target.state), keyTitle, text(target.sentence), line = target.line, errors = target.entries,
                 everydayTitle = "couldn't lock this chat", everydayDetail = "$modelName's key wasn't available, so nothing was sealed to it.")
         } else if (key != null) {
-            val hex = key.toHex()
+            val hex = key.id
             // the seal is not proven until DCAP and NVIDIA answer (trust-pending-state Q4, iOS hardwareChecksPending)
-            nodes += ChainNode("target", if (summary.hardwareChecksPending) ChainNode.Status.PENDING else ChainNode.Status.OK, "$modelName's public key · Ed25519",
+            nodes += ChainNode("target", if (summary.hardwareChecksPending) ChainNode.Status.PENDING else ChainNode.Status.OK, keyTitle,
                 "$deviceSubject encrypts this chat to $modelName's public key before sending." +
+                    "\n" + (if (isPostQuantum) KeyCustodyCopy.postQuantumExpert(summary.listedEnclaves) else KeyCustodyCopy.NOT_POST_QUANTUM) +
                     (E2EEVersionCopy.expertLine(sealedVersion)?.let { "\n$it" } ?: ""),
-                value = "ed25519:${hex.take(12)}…", copyValue = hex,
+                value = "${keyName.lowercase()}:${hex.take(12)}…", copyValue = hex,
                 everydayTitle = "$deviceSubject locks this chat to $modelName", everydayDetail = "before anything leaves your device, it's sealed to $modelName's enclave key.")
         } else {
             // no key is what a check nobody could make leaves: red only where something was found (2026-12-25)
-            nodes += ChainNode("target", if (verifying) ChainNode.Status.PENDING else if (summary.degradeIsHardFailure && !summary.couldntCheck) ChainNode.Status.FAIL else ChainNode.Status.ALERT, "$modelName's public key · Ed25519",
-                if (verifying) "fetching the model's public key…" else "no Ed25519 key — the model's public key is unavailable, so this chat can't be sealed to it.",
+            nodes += ChainNode("target", if (verifying) ChainNode.Status.PENDING else if (summary.degradeIsHardFailure && !summary.couldntCheck) ChainNode.Status.FAIL else ChainNode.Status.ALERT, keyTitle,
+                if (verifying) "fetching the model's public key…" else "no key — the model's public key is unavailable, so this chat can't be sealed to it.",
                 everydayTitle = if (verifying) "locking this chat…" else "couldn't lock this chat",
                 everydayDetail = if (verifying) "getting $modelName's key…" else "$modelName's key wasn't available, so nothing was sealed to it.")
         }
-        // an AMD SEV-SNP guest's key is in AMD's report, never "the TDX quote" (1.2.2; wording approved, final: the maintainer's decision 2026-12-17; iOS port pending (1.2.2))
+        // an AMD SEV-SNP guest's key is in AMD's report, never "the TDX quote" (1.2.2; wording approved, final; iOS port pending (1.2.2))
         val boundTitle = KeyCustodyCopy.keyInQuoteTitle(summary.modelOnSevSnp)
         val checkingQuote = if (summary.modelOnSevSnp) KEY_BOUND_CHECKING_AMD else "checking the model quote…"
         val bound = when (summary.e2eeKeyBound) {
             true -> status(TrustVerdict.sealedStatus(summary.hardwareChecksPending, summary.listedEnclaves)).let { mark ->
                 // "a genuine chip" is said only once the quote stands: until its maker answers, the step says what is being checked
                 val stands = summary.keyProven || mark == ChainNode.Status.OK
-                ChainNode("bound", mark, boundTitle, if (stands) KeyCustodyCopy.keyInQuoteExpert(modelName, summary.modelOnSevSnp) else checkingQuote,
-                part = if (stands) KeyCustodyCopy.whoGetsTheKeyExpert(summary.listedEnclaves, held = isHeld) else null,
-                everydayTitle = KeyCustodyCopy.keyHeldEverydayTitle, everydayDetail = KeyCustodyCopy.keyHeldEveryday(summary.listedEnclaves, held = isHeld)) }
+                ChainNode("bound", mark, boundTitle, if (stands) KeyCustodyCopy.keyInQuoteExpert(modelName, summary.modelOnSevSnp, key?.encryption) else checkingQuote,
+                part = if (stands && !isPostQuantum) KeyCustodyCopy.whoGetsTheKeyExpert(summary.listedEnclaves, held = isHeld) else null,
+                everydayTitle = KeyCustodyCopy.keyHeldEverydayTitle,
+                everydayDetail = if (isPostQuantum) KeyCustodyCopy.postQuantum(summary.listedEnclaves) else KeyCustodyCopy.keyHeldEveryday(summary.listedEnclaves, held = isHeld)) }
             // AMD's report nobody could check: no evidence against the key, and no proof
             false -> if (summary.keyUncheckedLine != null) ChainNode("bound", ChainNode.Status.ALERT, NearFailureCopy.KEY_UNPROVEN, summary.keyUncheckedLine!!,
                 everydayTitle = "couldn't lock this chat", everydayDetail = summary.keyUncheckedLine!!)
-            // the key IS in report_data; the quote that carries it didn't verify (trust-quote-failed, the maintainer 2026-11-06)
+            // the key IS in report_data; the quote that carries it didn't verify (trust-quote-failed)
             else if (summary.keyInUnverifiedQuote) ChainNode("bound", ChainNode.Status.FAIL, KeyCustodyCopy.quoteFailedTitle(summary.modelOnSevSnp),
                 KeyCustodyCopy.quoteFailed(summary.modelOnSevSnp, chain = true),
                 everydayTitle = "couldn't lock this chat", everydayDetail = KeyCustodyCopy.lockRefused(deviceSubject, modelName))
             else ChainNode("bound", ChainNode.Status.FAIL, KeyCustodyCopy.keyNotFoundTitle(summary.modelOnSevSnp),
                 "this chat isn't end-to-end encrypted. the encryption key wasn't in $modelName's `report_data`.",
                 everydayTitle = "couldn't lock this chat", everydayDetail = KeyCustodyCopy.lockRefused(deviceSubject, modelName))
-            // the key came with no TDX quote: nothing is being checked, so never a spinner (1.2.2, the maintainer's report 2026-12-17; iOS port pending (1.2.2))
+            // the key came with no TDX quote: nothing is being checked, so never a spinner (1.2.2, report; iOS port pending (1.2.2))
             null -> if (summary.modelQuoteAbsent) ChainNode("bound", ChainNode.Status.FAIL, NearFailureCopy.KEY_UNPROVEN,
                 "$modelName's key isn't tied to hardware. near.ai sent no Intel TDX quote.",
                 everydayTitle = "couldn't lock this chat", everydayDetail = KeyCustodyCopy.lockRefused(deviceSubject, modelName))
@@ -186,7 +196,7 @@ object TrustChain {
                 else -> node
             }
         }
-        // Rule A's stated limit (1.2.2, the maintainer's decision 2026-12-17): the AMD guests passed every check and nothing signed names their
+        // Rule A's stated limit: the AMD guests passed every check and nothing signed names their
         // key service. Its own row, expert view only (the everyday chain is the verdict's claims, which read verified). iOS port pending (1.2.2).
         summary.keyServiceLimit?.let { limit ->
             nodes += ChainNode("keyservice", ChainNode.Status.INFO, KeyCustodyCopy.keyServiceLimitTitle, limit)
@@ -223,7 +233,12 @@ object TrustChain {
                 everydayTitle = "checking the code against its published source", everydayDetail = "checking the software against its published source…")
         }
         val addr = attestation?.signingAddress
-        if (addr != null) {
+        val shown = addr?.let { "${it.take(6)}…${it.takeLast(4)}" }.orEmpty()
+        if (summary.heldReplies > 0) {
+            // held: the failed replies are the step, with or without a record in hand
+            nodes += ChainNode("signed", ChainNode.Status.FAIL, ai.teemoon.confidential.TrustVerdict.repliesDidNotCheckOut(summary.heldReplies), KeyCustodyCopy.replySignatureFailed(modelName, summary.heldReplies),
+                value = shown, copyValue = addr.orEmpty())
+        } else if (addr != null) {
             nodes += if (summary.signedStep == StepState.STUCK) ChainNode("signed", ChainNode.Status.FAIL, "a reply's signature didn't match", summary.responseSigDetail,
                 value = "${addr.take(6)}…${addr.takeLast(4)}", copyValue = addr)
             // passed only once the open chat's replies were all verified, as in the everyday view (2026-12-27)

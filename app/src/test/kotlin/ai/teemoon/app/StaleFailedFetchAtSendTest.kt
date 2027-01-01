@@ -70,7 +70,7 @@ class StaleFailedFetchAtSendTest {
     }
 
     /**
-     * The same sequence through prepareTurn (iOS SendRefetchAfterUnreachableTests.theFirstSendOnlineGetsTheFixKeyAsk (iOS v1.3.0)): the
+     * The same sequence through prepareTurn (iOS SendRefetchAfterUnreachableTests.theFirstSendOnlineGetsTheFixKeyAsk (iOS v1.3.2)): the
      * failed fetch is seconds old, so the 60 s interval kept the send from asking near.ai again; and the key wait ran its full 15 s.
      */
     @Test fun prepareTurnAsksNearAIAgainAfterAnUnreachableFetch() = runTest {

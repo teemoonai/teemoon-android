@@ -1,0 +1,17 @@
+{
+ "refused-a-line-separator-in-a-comment": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  # x\u2028  b:\u2028    image: ghcr.io/example/app:evil\n",
+ "refused-a-paragraph-separator-in-a-comment": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  # x\u2029  b:\u2029    image: ghcr.io/example/app:evil\n",
+ "refused-a-next-line-character-in-a-comment": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  # x\u0085  b:\u0085    image: ghcr.io/example/app:evil\n",
+ "refused-a-line-separator-after-the-image-key": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    image: #\u2028      ghcr.io/example/app:evil\n",
+ "refused-a-tab-before-the-image": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    image: \tghcr.io/example/app:evil\n",
+ "refused-a-tab-after-the-image-key": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    image\t: ghcr.io/example/app:evil\n",
+ "refused-a-tab-after-an-anchor": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    image: &x\tghcr.io/example/app:evil\n",
+ "refused-a-tab-after-a-bare-repository": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    image: ghcr.io/example/app\t\n",
+ "refused-a-tab-before-a-comment-after-a-bare-repository": "services:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    image: ghcr.io/example/app\t#c\n",
+ "refused-a-tab-in-a-merge-key": "x-base: &base\n  image: ghcr.io/example/app:evil\nservices:\n  a:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n  b:\n    <<\t: *base\n",
+ "refused-a-document-start-with-content-inside": "x: 1\n--- y: 2\nservices:\n  app:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n",
+ "refused-a-document-end-with-content-inside": "x: 1\n... y: 2\nservices:\n  app:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n",
+ "refused-a-control-character": "services:\n  app:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n    x: \"a\u0001b\"\n",
+ "refused-a-delete-character": "services:\n  app:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n    x: \"a\u007fb\"\n",
+ "refused-a-c1-control-character": "services:\n  app:\n    image: ghcr.io/example/app:v1@sha256:5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b\n    x: \"a\u0080b\"\n"
+}

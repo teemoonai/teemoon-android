@@ -1,5 +1,5 @@
-//  round 4 (kit sendgate 0.9.11 `relaunched`; Android audit round 3, M1). Android's counterpart of iOS's KnownMismatches store tests, written
-// from handoff/108/108-android.md: the Swift was not read here.
+// kit sendgate 0.9.11 `relaunched`; Android. Android's counterpart of iOS's KnownMismatches store tests, written
+// from the Android handoff note: the Swift was not read here.
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -11,7 +11,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * protects: one unbound-log rule on both platforms (the ), round 4: the known mismatch survives an app restart. It is kept
+ * protects: one unbound-log rule on both platforms: the known mismatch survives an app restart. It is kept
  * per provider id and model in a file of its own (not Room), capped at 200 contexts, and a file that can't be read is moved aside and said
  * out loud, never read as "nothing known" in silence.
  */
@@ -66,8 +66,8 @@ class KnownMismatchStoreTest {
     }
 
     /**
-     * Round 5 L1 (kit sendgate 0.9.13 unboundCasesRule: "A stored entry that fails to decode is kept under a backup key and never
-     * overwritten by the next save"): the FIRST unreadable file is the one kept. Until round 5 a second unreadable file replaced the
+     * The kit (sendgate 0.9.13 unboundCasesRule: "A stored entry that fails to decode is kept under a backup key and never
+     * overwritten by the next save"): the FIRST unreadable file is the one kept. Before, a second unreadable file replaced the
      * first beside it.
      */
     @Test fun theFirstUnreadableFileIsKeptAndALaterOneNeverReplacesIt() {
@@ -95,7 +95,7 @@ class KnownMismatchStoreTest {
     }
 
     /**
-     * Round 5 M1 (kit: the store "bounds the files kept per context without ever dropping a block (past the bound the context stays
+     * The kit (the store "bounds the files kept per context without ever dropping a block (past the bound the context stays
      * blocked until a whole clean comparison)"; iOS KnownMismatches.maxRunning 64, `overflow`). Whoever serves an unbound log chooses how
      * many files it names: the list is bounded, and what doesn't fit is remembered as one fact that only every log seen and every row
      * read and matching ends.

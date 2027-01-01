@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * protects: (the 1.2.2 emulator run, 2026-12-22, `i6-…png`): on the web search key page the key field sat under the keyboard.
+ * protects: (from the 1.2.2 emulator run, `i6-…png`) on the web search key page the key field sat under the keyboard.
  * The field in use must end above the keyboard on every sheet with a text field near its bottom.
  */
 @RunWith(AndroidJUnit4::class)

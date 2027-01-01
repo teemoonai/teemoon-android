@@ -2,8 +2,8 @@
 // airplane mode both read "verification failed" and stayed so for as long as anyone looked). The block itself never moves: nothing here may send.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
 import ai.teemoon.providers.EndpointDirectory
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
@@ -86,7 +86,7 @@ class CheckAgainTest {
         assertBlockedNotFailed("Intel out of reach for the list", checked { listing(intel(NearSdk.Leg.LISTED)) }, "couldn't reach Intel")
         // airplane mode in the middle of a first check, as it was logged: the gateway's report came, Intel's answer and the list did not
         tls = TlsAttestation.Inconclusive("TLS attestation request failed")
-        assertBlockedNotFailed("airplane mode", checked { clean.copy(gatewayCheck = intel(NearSdk.Leg.GATEWAY), modelCandidatesListFailed = true, modelEd25519PubKey = null,
+        assertBlockedNotFailed("airplane mode", checked { clean.copy(gatewayCheck = intel(NearSdk.Leg.GATEWAY), modelCandidatesListFailed = true, sealedKey = null,
             modelQuoteVerification = null, modelIntelQuote = null, nvidiaPayload = null) }, "couldn't reach Intel")
     }
 

@@ -1,6 +1,6 @@
 // ports: teemoonTests/AnthropicMessagesKitTests.swift @ iOS port pending (1.2.2)
 //
-//  (1.2.2; the maintainer's call, 2026-12-16). Every vector of conformance/anthropicmessages.json (kit 0.1.0,
+// 1.2.2. Every vector of conformance/anthropicmessages.json (kit 0.1.0,
 // teemoon-ios docs/ANTHROPIC_MESSAGES.md) against the production mapper, checker, decoder and SSE parser. The kit is
 // Python-generated in teemoon-ios; this is the "Android JVM test that runs every vector" its status line names.
 package ai.teemoon.inference

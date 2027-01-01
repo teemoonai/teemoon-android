@@ -1,8 +1,8 @@
-// design: Android leads (1.2.0 themes; the maintainer, 2026-11-29: "Lets include themes in 1.2"; scope the planning notes,
-//         "themes are the 1.3 headline" and its DECISION lines; the token roles and R1 in the planning notes).
+// design: Android leads (1.2.0 themes).
+//
 //         iOS ports from this commit. No Swift source yet: this file is the definition.
-// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.3.0; previewing(colorsFrom:)),
-//         teemoon/Settings/AppSettings.swift (iOS v1.3.0; shownTokens: the saved theme, or the preview's colours over it).
+// ports (the row's slide preview only): teemoon/Settings/ThemeTokens.swift (iOS v1.3.2; previewing(colorsFrom:)),
+//         teemoon/Settings/AppSettings.swift (iOS v1.3.2; shownTokens: the saved theme, or the preview's colours over it).
 //
 // A theme is the unit of the whole look: values on independent axes (ThemeSpec) — palette (a light and a dark token set on
 // the existing roles), typography (a display and a body face), shape (the radii, the outline, the bubble and the send),
@@ -10,9 +10,9 @@
 // engine reads fields only: no theme id is ever checked, and any theme may take any value on any axis (ThemeAxesTest
 // proves it with two themes that exist only in the tests). The trust rules are the engine's, not a theme's
 // (drawnTitle and its kin). The poster layout, the banner title, the reply treatments, the hero art, the block face and
-// square / flat shapes were the coconut can's alone and were deleted with the hidden themes (the maintainer 2026-12-09: "Delete
-// them"; the tag archive/hidden-themes holds them). Themes are data (Themes.kt). There is no accent override inside a theme: it would break the theme's tuned
-// contrast (pm DECISION 2026-11-29, "one picker, theme cards only").
+// square / flat shapes were the coconut can's alone and were deleted with the hidden themes
+// (the tag archive/hidden-themes holds them). Themes are data (Themes.kt). There is no accent override inside a theme: it would break the theme's tuned
+// contrast (DECISION).
 package ai.teemoon.app
 
 import androidx.annotation.DrawableRes
@@ -37,9 +37,9 @@ import kotlin.math.hypot
 import kotlin.math.pow
 
 /**
- * The stored id ("appTheme") and the theme's name on its card ([label]). The names are the maintainer's WORDING GO (pm
- * private notes, 2026-11-29, "Yes, as written": teemoon, mochi, nap cat, cloud sheep; lowercase), and the round-2
- * cute themes' (WORDING GO 2026-12-01, themes-1.1.md line 476: pond, slow sloth, axolotl, shiba). ApprovedThemeWording120Test
+ * The stored id ("appTheme") and the theme's name on its card ([label]). The names are approved wording (teemoon, mochi,
+ * nap cat, cloud sheep; lowercase), and the round-2
+ * cute themes' (pond, slow sloth, axolotl, shiba). ApprovedThemeWording120Test
  * pins them.
  *
  * A class, not an enum (a stored value is read through [from], never by name). Equal by [stored].
@@ -52,8 +52,8 @@ class ThemeId internal constructor(val stored: String, val label: String) {
     companion object {
         val TEEMOON = ThemeId("teemoon", "teemoon"); val MOCHI = ThemeId("mochi", "mochi")
         val NAP_CAT = ThemeId("napCat", "nap cat")
-        // cloud sheep's id left 2026-12-03 (kept for later: the maintainer, "with the body its the odd man out"); deleted 2026-12-09
-        // the cute themes of round 2: WORDING GO 2026-12-01 (the maintainer, "Yes, as written"; themes-1.1.md line 476)
+        // cloud sheep's id left 2026-12-03 (kept for later); deleted 2026-12-09
+        // the cute themes of round 2: WORDING GO 2026-12-01 (themes-1.1.md line 476)
         val POND = ThemeId("pond", "pond"); val SLOW_SLOTH = ThemeId("slowSloth", "slow sloth")
         val AXOLOTL = ThemeId("axolotl", "axolotl"); val SHIBA = ThemeId("shiba", "shiba")
 
@@ -84,9 +84,9 @@ class ThemeId internal constructor(val stored: String, val label: String) {
  * - accent (R1: only what you can act on): [accentFill] under [onAccent] (send, primary pills, toggles on),
  *   [accentText] (text actions), [accentOnFill] (the same as text on [bubble] and [fill]), [link] (always underlined);
  * - [title]: the display title's colour;
- * - [placeholder]: the composer's hint ("message"): a hint, not content (the maintainer 2026-11-30: "is the message placeholder in
- *   composer too visible?"): ~3.1:1 over the composer's bare fill (light: [liftStyle]'s surface; dark: [panel]) — the
- *   composer is opaque, so the pattern never draws under it (pm 2026-11-30) — never under 3:1, and always dimmer than
+ * - [placeholder]: the composer's hint ("message"): a hint, not content (it
+ *   must not read as too visible): ~3.1:1 over the composer's bare fill (light: [liftStyle]'s surface; dark: [panel]) — the
+ *   composer is opaque, so the pattern never draws under it — never under 3:1, and always dimmer than
  *   [ink2]; ink2's hue, dimmed (Apple's placeholderText);
  * - trust: [ok], [warning], [danger] — hue fixed, lightness re-solved per theme only where a ground needs it;
  * - dark sheets: [sheetGround], [sheetCard], [sheetRaised] ([elevated]); [raisedEdge] (a raised disc's 3:1 edge),
@@ -137,14 +137,14 @@ enum class SendShape { DISC, RINGED }
 /**
  * The title axis: how a title is lettered. [PLAIN] (the display face, word-art where the palette has a cycle), [STICKER]
  * (a stroke under the fill, and a soft shadow in light). The kit's `banner` title left with the coconut can, its only theme
- * (deleted with the hidden themes, the maintainer 2026-12-09: "Delete them"; archive/hidden-themes holds it).
+ * (deleted with the hidden themes; archive/hidden-themes holds it).
  */
 enum class TitleStyle { PLAIN, STICKER }
 
 /**
  * The shape axis: the radii, the outline and the two shaped controls. The default's values are today's (bubble 24, composer
  * 30). Every corner is round and every chrome floats: the kit's `corners: square` and `flat: true` were the coconut can's
- * alone and left with it (the maintainer 2026-12-09: "Delete them"; DesignTokensKitTest holds every theme here at round / not flat).
+ * alone and left with it (DesignTokensKitTest holds every theme here at round / not flat).
  */
 data class ThemeShape(
     val bubbleRadius: Dp = 24.dp, val panelRadius: Dp = ComposerSpacing.PANEL_RADIUS,
@@ -202,7 +202,7 @@ data class ArtPlace(val width: Float, val overhang: Float, val bottom: Float, va
 
     /**
      * How far up a mark whose top is [markTop] and height [mark] (root px) moves so its bottom stands at least [gap] above
-     * the element's top on a [root]-sized screen; 0 when it is clear already. The empty chat's moon (pm 2026-11-30: the
+     * the element's top on a [root]-sized screen; 0 when it is clear already. The empty chat's moon (the
      * moon touching a frond tip read as accidental; a moon-width gap above the palm, both modes).
      */
     fun lift(root: androidx.compose.ui.geometry.Size, aspect: Float, markTop: Float, mark: Float, gap: Float): Float =
@@ -221,17 +221,17 @@ object MascotFit {
 /**
  * A character's mascot slots (kit "mascotSlots"): it peeks over the composer at [peek], in a chat and on the empty chat alike,
  * and shows on its theme's card. A character without them is an object at its own [ThemeCharacter.size]. One size
- * everywhere (pm 2026-12-05; kit 0.2.7, iOS: mascotSlots.empty = peek for every theme): the empty chat's larger
+ * everywhere (kit 0.2.7, iOS: mascotSlots.empty = peek for every theme): the empty chat's larger
  * slot (96dp) is gone from the kit and from here.
  */
 data class MascotSlots(val peek: Dp = 62.dp)
 
 /**
- * What the jump character does when tapped (1.2.0 jump characters; the maintainer 2026-11-30: "have the cat or other icon
- * act as the scroll to latest button instead and provide a cute animation when pressed", then "we would need something
- * similar to the cat in all themes"). A theme picks one; the poses are [JumpReactions]'s, the time a motion token
+ * What the jump character does when tapped (1.2.0 jump characters; the cat or other icon
+ * acts as the scroll-to-latest button, with a cute animation when pressed, and something
+ * similar to the cat in all themes). A theme picks one; the poses are [JumpReactions]'s, the time a motion token
  * (MotionSpecs.reaction). Every reaction ends where it began: the character is always there. None takes the box below its
- * foot (the maintainer 2026-12-01): where one dropped behind the composer, it presses down instead. A stander's foot is the edge; a
+ * foot: where one dropped behind the composer, it presses down instead. A stander's foot is the edge; a
  * peeker's ([CharacterSeat.PEEK]) is behind the composer, so its hidden part stays hidden through the reaction.
  * The names keep the first set's words.
  */
@@ -268,21 +268,21 @@ enum class JumpReaction {
 }
 
 /**
- * How the character sits on the composer's top edge (kit 0.2.1 proposal, character.seat; the maintainer 2026-12-01 via pm: "animals
- * PEEK, objects stand WHOLE", and of the creatures' old look: "It used to be half hidden by the composer which was nice").
+ * How the character sits on the composer's top edge (kit 0.2.1 proposal, character.seat): animals
+ * PEEK, keeping the creatures' old half-hidden look, which was nice; objects stand WHOLE.
  * [PEEK]: a creature peeks over the edge, its top MascotPlacement.PEEK (the kit's mascot.peekFraction, 0.78: the face
  * shows) above it and the rest BEHIND the opaque composer, drawn beneath it; never clipped by a frame of its own. [STAND]:
- * an object stands whole on the edge, in front of the composer (the maintainer 2026-12-01: "some of the character like the moon are
- * covered by the composer ... it looks weird"). Either way the touch target is the part above the edge.
- * Then (the maintainer 2026-12-03 via pm, "ok lets do b3"): teemoon's moon is a full moon that PEEKS too, deeper, like a moonrise: a
+ * an object stands whole on the edge, in front of the composer (a moon partly
+ * covered by the composer looks wrong). Either way the touch target is the part above the edge.
+ * Then: teemoon's moon is a full moon that PEEKS too, deeper, like a moonrise: a
  * peeker's depth is its own (ThemeCharacter.peek, the box's share above the edge; the animals keep the kit's 0.78).
  */
 enum class CharacterSeat { PEEK, STAND }
 
 /**
- * A dark-mode glow behind the character (teemoon's full moon B3, the maintainer 2026-12-03 via pm: "ok lets do b3"; the art's note:
+ * A dark-mode glow behind the character (teemoon's full moon B3, the art's note:
  * "a faint glow = this disc filled #eef0f2, Gaussian blur 1.5 (viewBox units), opacity 0.32, drawn behind. No glow in light
- * mode"; the maintainer earlier: "dark mode blur looks weird" of a round halo, so the glow follows the lit disc only). A disc at
+ * mode"; a round halo's blur looked wrong in dark mode, so the glow follows the lit disc only). A disc at
  * ([centerX], [centerY]) of radius [radius] (fractions of the character's box), filled [color], blurred by [blur] (a
  * Gaussian's standard deviation, a fraction of the box) at [opacity]. Never drawn in light mode (JumpCharacterArt).
  */
@@ -301,8 +301,8 @@ data class ThemeCharacter(@DrawableRes val drawable: Int, val reaction: JumpReac
     @DrawableRes val part: Int = 0, val size: Dp = 40.dp, val mascot: MascotSlots? = null, val seat: CharacterSeat = CharacterSeat.STAND,
     val peek: Float = MascotPlacement.PEEK, val glow: CharacterGlow? = null) {
     /**
-     * The one size it is drawn at, in every state: the mascot's peek (chat) size, else its own. One size everywhere (pm
-     * 2026-12-05, after the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing"): an empty
+     * The one size it is drawn at, in every state: the mascot's peek (chat) size, else its own. One size everywhere
+     * (a mascot looked oversized with the keyboard up): an empty
      * chat draws it at the chat's size too, with the keyboard down or up, so nothing resizes it. Kit 0.2.7 (iOS)
      * agrees: its mascotSlots.empty is each theme's peek (animals 62, teemoon 76), held by DesignTokensKitTest.
      */
@@ -314,7 +314,7 @@ data class ThemeCharacter(@DrawableRes val drawable: Int, val reaction: JumpReac
  * [title], [character] and [motion]. The engine reads only these fields: nothing anywhere asks which theme is in force, and
  * any theme may take any value on any axis. What a theme never sets are the trust rules ([themeDecorAllowed], [drawnTitle]
  * and their kin): those are the engine's. [identity] is the colour a theme reads as, which the tint migration matches
- * against. Every theme defined is offered: the kit's `hidden` themes were deleted (the maintainer 2026-12-09: "Delete them"), and a
+ * against. Every theme defined is offered: the kit's `hidden` themes were deleted, and a
  * saved one reads as [ThemeMigration.hidden] says.
  */
 @Stable
@@ -329,8 +329,8 @@ data class ThemeSpec(
     /** The jump character (JumpCharacter.kt); null keeps the plain jump button. */
     val character: ThemeCharacter? = null,
     /**
-     * The theme's motion tokens (Motion.kt). Every theme ships teemoon's set in 1.2.0 (pm 2026-11-30, after the maintainer on the feel
-     * clips: "I honestly cant tell much difference"): the plumbing lets a theme set motion; personality comes later as
+     * The theme's motion tokens (Motion.kt). Every theme ships teemoon's set in 1.2.0 (in clips of the
+     * tried feels they could hardly be told apart): the plumbing lets a theme set motion; personality comes later as
      * signature moments. Trust surfaces and the chat title's lock always take teemoon's (TrustMotion); Reduce Motion moves nothing.
      */
     val motion: ThemeMotion = ThemeMotion.STANDARD,
@@ -342,14 +342,14 @@ data class ThemeSpec(
     fun palette(dark: Boolean) = colors(dark).toPalette(dark)
     /** The character has mascot slots (kit "mascot"): it shows on the card. */
     val characterIsMascot: Boolean get() = character?.mascot != null
-    /** The character's size, the same in every state (pm 2026-12-05; [ThemeCharacter.drawn]), or null without one. */
+    /** The character's size, the same in every state ([ThemeCharacter.drawn]), or null without one. */
     fun characterSize(): Dp? = character?.drawn
 
     /**
-     * The row's slide preview (the maintainer 2026-12-03, "they shouldt distort the screen when changing"): [colorsFrom]'s colours,
+     * The row's slide preview: [colorsFrom]'s colours,
      * identity and ground over this theme's fonts, shape, title, character and motion, so a slide never
-     * re-wraps the transcript. Port of iOS ThemeTokens.previewing(colorsFrom:) at 1b95aace (2026-12-06: "Each slot change
-     * re-themed fonts too and the 0.2 s crossfade dissolved two wraps of the transcript"); the fonts change once, on the
+     * re-wraps the transcript. Port of iOS ThemeTokens.previewing(colorsFrom:) at 1b95aace (each slot change once
+     * re-themed fonts too and the 0.2 s crossfade dissolved two wraps of the transcript); the fonts change once, on the
      * lift that keeps a pick. The colour axis here is [light] / [dark], light's chrome ([lightStyle], derived from the light
      * set) and the ground ([background]); the id stays this theme's, as on iOS. On a Pixel at 120 Hz each slot's new fonts
      * re-laid out every visible message: ~134 ms frames (ThemeRowSlideJankTest, fix/120-row-frame-cost).
@@ -400,7 +400,7 @@ fun themeDecorAllowed(): Boolean = !LocalOnTrustSurface.current && LocalTrustPre
  */
 
 /**
- * The composer as it is drawn, so its inks are measured against the fill actually under them (pm 2026-12-01: a check read
+ * The composer as it is drawn, so its inks are measured against the fill actually under them (a check once read
  * the dark set's ink2 against a fill that was not under it). The mode's own set; the fill is that set's composer surface:
  * light, the light style's surface (white in every theme); dark, the panel.
  */
@@ -427,7 +427,7 @@ fun drawnTitle(): TitleStyle = if (LocalOnTrustSurface.current) TitleStyle.PLAIN
 fun drawnShape(): ThemeShape = LocalThemeAxes.current.shape.let { if (LocalOnTrustSurface.current) it.copy(outlineWidth = 0.dp) else it }
 
 /**
- * A card's, group's, menu's or alert's corner of radius [r]. Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (the planning notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md).
+ * A card's, group's, menu's or alert's corner of radius [r]. Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (docs/ANDROID_NATIVE.md: native primitives where a corner costs frames).
  */
 fun themeCorners(r: Dp): androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(r)
 
@@ -583,7 +583,7 @@ object ThemeFonts {
      * The faces whose U+2026 is the Japanese one: three dots at mid-height across a full em, not on the baseline (measured
      * from the files: M PLUS Rounded 1c's ellipsis ink 285..435 of 1000 above the baseline, its period 0..150; Mochiy Pop
      * One's 279..481, its period -81..150). In these a label's "…" is drawn as three of the face's own periods, so the
-     * dots sit where iOS's do (the maintainer 2026-12-09: "not at period height. Theyre verically centered"). See [drawnEllipsis].
+     * dots sit where iOS's do. See [drawnEllipsis].
      */
     val centredEllipsis: Set<FontFamily> = setOf(mochiyPopOne, mPlusRounded1c)
 

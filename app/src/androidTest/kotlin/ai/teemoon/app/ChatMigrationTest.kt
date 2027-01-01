@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// IMAGES.md §1 and §6 (iOS; schema approved by the maintainer 2026-10-25): the store's first migration, 1 → 2. A
+// IMAGES.md §1 and §6 (iOS; schema): the store's first migration, 1 → 2. A
 // version-1 store with chats opens under version 2 with every row as it was, the new table matches Room's own schema,
 // and an attachment goes with its message. the data-safety rule: a migration that cannot be written crashes; it never wipes.
 
@@ -52,7 +52,7 @@ class ChatMigrationTest {
     }
 
     /**
-     * G3 (the maintainer approved 2026-11-06): 2 → 3 adds `messages.status` and touches nothing else. A version-2 store with a
+     * G3: 2 → 3 adds `messages.status` and touches nothing else. A version-2 store with a
      * chat, a sealed reply with sources and an attachment opens under 3 with every field as it was, and status null —
      * which reads as complete. Room validates the result against 3.json.
      */
@@ -97,7 +97,7 @@ class ChatMigrationTest {
     }
 
     /**
-     * 1.2.0 generated titles (iOS's lightweight V3 → V4; the maintainer approved 2026-11-30): 3 → 4 adds the nullable
+     * 1.2.0 generated titles (iOS's lightweight V3 → V4): 3 → 4 adds the nullable
      * `threads.titleSource` and touches nothing else. A version-3 store with titled, untitled and imported chats and a
      * message with a status opens under 4 with every field as it was and titleSource null on every thread (a title with no
      * source reads as imported); the new column then holds what a write stores. Room validates the result against 4.json.
@@ -154,7 +154,7 @@ class ChatMigrationTest {
     }
 
     /**
-     * Installing an older build over a newer store (review, for what the maintainer was told 2026-11-06): it must stop, never wipe.
+     * Installing an older build over a newer store (for what was told): it must stop, never wipe.
      * The real builder opens a store whose file is one version NEWER than the code — the same path an older build
      * takes on a v4 file — and Room, with no destructive (downgrade) fallback, throws for the missing migration. The
      * rows are still on disk afterwards. A second @Database class at version 2 would need Room's processor in this

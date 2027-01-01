@@ -2,14 +2,14 @@
 //        verified by near.ai's shared SDK (NearReports.kt). The separate request for the model's key, raced over the direct host and the
 //        gateway, is gone: the key comes from the list, and from a report that verified. What stays here is the order of a fetch, the
 //        direct node's own leg, the record it makes, and the context a request is sealed with.
-// ports: teemoon/Confidential/AttestationService+GPU.swift (iOS v1.3.0; status before decode; a 4xx is final), (iOS port pending (1.2.2); cause 5:
-//        the GPU leg's failure kind); Inference/HTTPClient.swift (iOS port pending (1.2.2); backlog #78 cause 1: a fresh client per fetch)
-//        teemoon/Confidential/AttestationService.swift (iOS v1.3.0; fetch: independent legs; only a blackout throws), (C3a)
+// ports: teemoon/Confidential/AttestationService+GPU.swift (iOS v1.3.2; status before decode; a 4xx is final), (iOS port pending (1.2.2); cause 5:
+//        the GPU leg's failure kind); Inference/HTTPClient.swift (iOS port pending (1.2.2); a fresh client per fetch)
+//        teemoon/Confidential/AttestationService.swift (iOS v1.3.2; fetch: independent legs; only a blackout throws)
 //        (each leg's answers noted while a FetchLegLog is bound)
 //        teemoon/Confidential/AttestationService+Model.swift (iOS v1.2.1; sendgate 0.9.3 modelNameRule: a key with a missing or empty
 //        model_name gives no key; another model's name is rejected)
-//        teemoon/Confidential/AttestationService+Routing.swift (iOS v1.3.0)
-//        teemoon/Inference/ConfidentialLanguageModel.swift (iOS v1.3.0; TEEContext only; sealedModels + noteSealedRequest (iOS v1.3.0))
+//        teemoon/Confidential/AttestationService+Routing.swift (iOS v1.3.2)
+//        teemoon/Inference/ConfidentialLanguageModel.swift (iOS v1.3.2; TEEContext only; sealedModels + noteSealedRequest (iOS v1.3.2))
 //
 // Orchestrates the near.ai remote attestation report: wire envelopes, host
 // routing, the GPU node fetch, and the model Ed25519 race. The resulting data
@@ -43,8 +43,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.okhttp.OkHttpTransport
+import ai.near.inference.HttpTransport
+import ai.near.inference.okhttp.OkHttpTransport
 import java.net.URI
 import java.security.SecureRandom
 import java.time.Instant
@@ -54,17 +54,17 @@ import java.net.URLEncoder
 
 /**
  * [AttestationHttp] for a request that goes out on a FRESH connection, whose leaf SPKI hash (hex) comes back as the third
- * value: the gateway leg's TLS evidence (C1). A seam with no connection returns null for the peer.
+ * value: the gateway leg's TLS evidence. A seam with no connection returns null for the peer.
  */
 typealias AttestationHttpCapturing = suspend (url: String, headers: Map<String, String>) -> Triple<Int, ByteArray, String?>
 /** GET [url] with [headers] → (status, body). Throws on transport failure. */
 typealias AttestationHttp = suspend (url: String, headers: Map<String, String>) -> Pair<Int, ByteArray>
 
-/** A body that passed its limit while it streamed (1.1.1 audit A11; iOS HTTPBodyTooLarge). */
+/** A body that passed its limit while it streamed (iOS HTTPBodyTooLarge). */
 class HttpBodyTooLarge : IOException("body past its limit")
 
 /**
- * Why a near.ai attestation or enclave-list fetch gave nothing (1.1.2, the maintainer 2026-11-26). A 401/403 to a request that carried a key
+ * Why a near.ai attestation or enclave-list fetch gave nothing. A 401/403 to a request that carried a key
  * is the key, not the enclaves: near.ai refuses a wrong one, and the send then asked "couldn't load near.ai's list of enclaves … retry
  * verification", which could never pass with the same key. To a request without one it says nothing about the key (the reports are served to
  * anyone, 2026-12-22). Everything else (a 5xx, a 404, a thrown transport error) is UNAVAILABLE and keeps that ask.
@@ -75,7 +75,7 @@ enum class AttestationFetchFailure {
 
     companion object {
         fun of(status: Int): AttestationFetchFailure = if (status == 401 || status == 403) KEY_REJECTED else UNAVAILABLE
-        /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.3.0): only a request that carried a key can have it rejected; a keyless 401 is unavailable. */
+        /** iOS AttestationFetchFailure(status:keyed:) (iOS v1.3.2): only a request that carried a key can have it rejected; a keyless 401 is unavailable. */
         fun of(status: Int, keyed: Boolean): AttestationFetchFailure = if (keyed) of(status) else UNAVAILABLE
         fun of(error: Throwable): AttestationFetchFailure = if (error is AttestationKeyRejected) KEY_REJECTED else UNAVAILABLE
     }
@@ -87,13 +87,13 @@ class AttestationKeyRejected(val status: Int) : IOException("near.ai rejected th
 object AttestationService {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    /** Test seams (#148): where a fetch's pool is evicted and a call is cancelled, so a test can see the thread. Production: OkHttp's own. */
+    /** Test seams: where a fetch's pool is evicted and a call is cancelled, so a test can see the thread. Production: OkHttp's own. */
     internal var evictPool: (okhttp3.ConnectionPool) -> Unit = { it.evictAll() }
     internal var cancelCall: (okhttp3.Call) -> Unit = { it.cancel() }
 
     private val liveClient: OkHttpClient by lazy { TeemoonHttp.builder().callTimeout(15, TimeUnit.SECONDS).build() }   // lazy: class-init OkHttp fails under layoutlib (see EndpointDirectory.liveClient)
 
-    /** The production client of the direct node's leg: plain GETs over one OkHttp client. No redirect (D13), and no key ([NearKeyWire.noKeyToNear]). */
+    /** The production client of the direct node's leg: plain GETs over one OkHttp client. No redirect, and no key ([NearKeyWire.noKeyToNear]). */
     class OkHttpAttestation(private val client: () -> OkHttpClient) : suspend (String, Map<String, String>) -> Pair<Int, ByteArray> {
         // LegConnectionTap.forCall() is null outside a recorded attestation fetch: the client is then the one it always was.
         override suspend fun invoke(url: String, headers: Map<String, String>): Pair<Int, ByteArray> =
@@ -103,7 +103,7 @@ object AttestationService {
     val okHttp: AttestationHttp = OkHttpAttestation { liveClient }
 
     /**
-     * One attestation fetch's HTTP (backlog #78): the client its legs share, and what ends it. [close] runs when the fetch
+     * One attestation fetch's HTTP: the client its legs share, and what ends it. [close] runs when the fetch
      * ends, success, failure or cancel alike.
      */
     class FetchHttp(val http: AttestationHttp, /** What near.ai's SDK asks one leg's reports over: a client of its own, so the gateway's certificate is the one that answered. */
@@ -112,7 +112,7 @@ object AttestationService {
     }
 
     /**
-     * A client for ONE attestation fetch (backlog #78, iOS port pending (1.2.2)): [base]'s settings (the cleartext gate, the key-header
+     * A client for ONE attestation fetch (iOS port pending (1.2.2)): [base]'s settings (the cleartext gate, the key-header
      * guard, the 15 s call cap) over a connection pool of its own, evicted when the fetch closes it.
      *
      * Why: one pooled client carried every attestation fetch, and OkHttp hands a new request to an idle kept-alive connection to the
@@ -132,19 +132,19 @@ object AttestationService {
     val liveFetchHttp: () -> FetchHttp = { openFetchHttp(liveClient) }
 
     /**
-     * One GET that ends WITH its coroutine (1.1.1 audit integ read, item 1; iOS ModelCandidates.candidateList (iOS v1.3.0): "the
+     * One GET that ends WITH its coroutine (1.1.1 audit integ read, item 1; iOS ModelCandidates.candidateList (iOS v1.3.2): "the
      * request is cancelled at the cap and when the caller is"). A blocking execute() inside withContext(IO) cannot be cancelled:
      * withTimeoutOrNull waited out OkHttp's own timeouts, so a stalled key-bearing request outlived the 15 s cap and a model
      * switch. enqueue + invokeOnCancellation { call.cancel() } closes the connection the moment the coroutine is cancelled; the
      * body is read on OkHttp's thread, where the same cancel makes the read throw. The request bytes are the caller's, unchanged.
      */
     private suspend fun <T> callCancellable(client: OkHttpClient, url: String, headers: Map<String, String>, read: (okhttp3.Response, okhttp3.Call) -> T): T {
-        // a refused answer's retry hint (#155 round 2), noted for the leg that asked ([RetryHint]); read on the callback's thread
+        // a refused answer's retry hint, noted for the leg that asked ([RetryHint]); read on the callback's thread
         var hint: RetryAfter = RetryAfter.Absent
         val answer = suspendCancellableCoroutine { cont ->
             val b = Request.Builder().url(url).get(); headers.forEach { (k, v) -> b.header(k, v) }
             val call = client.newCall(b.build())
-            // #148 round 2: a model switch cancels from the main thread, and OkHttp's cancel can close the connection's socket. It is
+            // A model switch cancels from the main thread, and OkHttp's cancel can close the connection's socket. It is
             // handed to IO at once; the coroutine is already cancelled, so a reply that lands meanwhile is dropped (its body closed by use).
             cont.invokeOnCancellation { Dispatchers.IO.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable { cancelCall(call) }) }
             call.enqueue(object : okhttp3.Callback {
@@ -166,24 +166,24 @@ object AttestationService {
      */
     const val MAX_LIST_BYTES = 4_000_000
     /**
-     * The retry hint a near.ai attestation leg waits for only when shorter (#155 round 2; round 4, F10: a hint of exactly 15 s was
+     * The retry hint a near.ai attestation leg waits for only when shorter (a hint of exactly 15 s was
      * waited, and can't finish inside them either): the list's and the model leg's own caps are 15 s, so a wait this long can't land
      * inside them. This long or longer, or over two minutes ([RetryAfter.TooLong]): final, as before.
      */
     const val MAX_HINTED_WAIT_MS = 15_000L
-    /** The refusals a near.ai attestation leg retries (#155 round 2): request timeout, too early, too many requests. Any other 4xx is final. */
+    /** The refusals a near.ai attestation leg retries: request timeout, too early, too many requests. Any other 4xx is final. */
     val RETRYABLE_4XX = setOf(408, 425, 429)
 
     /**
-     * The wait before retrying a refused attestation answer, or null when [status] is final (#155 round 2; near.ai's inference SDK,
+     * The wait before retrying a refused attestation answer, or null when [status] is final (near.ai's inference SDK,
      * go/api.go get and go/retry.go responseRetryDelay, read 2026-12-19): 408, 425 and 429 are retried after their hint, or the leg's
      * own backoff ([backoffMs]) when they name none; a hint over [MAX_HINTED_WAIT_MS] or over two minutes, one that is there but
-     * unreadable (round 4), and every other 4xx, are final, as every 4xx was. A leg asks only when it has an attempt left, so its last answer ends it as before.
+     * unreadable, and every other 4xx, are final, as every 4xx was. A leg asks only when it has an attempt left, so its last answer ends it as before.
      */
     fun hintedRetryWait(status: Int, hint: RetryAfter, backoffMs: Long): Long? {
         if (status !in RETRYABLE_4XX) return null
-        // a hint that is there but unreadable is final, as upstream reads it and as AMD's legs do (round 4 of the security review of #155,
-        // F7, pm's call: follow upstream); before, it took the leg's own backoff
+        // a hint that is there but unreadable is final, as upstream reads it and as AMD's legs do (as
+        // upstream does); before, it took the leg's own backoff
         return when (hint) { is RetryAfter.Delay -> hint.ms.takeIf { it < MAX_HINTED_WAIT_MS }; RetryAfter.Absent -> backoffMs; RetryAfter.TooLong, RetryAfter.Unreadable -> null }
     }
     /** The entry-count half of the same cap (iOS maxListedEnclaves, 6c23e9bf): over it the list counts as failed (listFailed). */
@@ -197,7 +197,7 @@ object AttestationService {
         val params = buildList {
             if (model != null) add("model=" + URLEncoder.encode(model, "UTF-8"))
             add("signing_algo=$signingAlgo"); add("nonce=$nonce")
-            // The gateway's report_data then commits to its TLS key (C1): SHA256(signer ‖ fingerprint) ‖ nonce.
+            // The gateway's report_data then commits to its TLS key: SHA256(signer ‖ fingerprint) ‖ nonce.
             if (includeTlsFingerprint) add("include_tls_fingerprint=true")
         }
         return base + "?" + params.joinToString("&")
@@ -267,10 +267,10 @@ object AttestationService {
     // Main-safe: every decode and check runs off the caller's thread (its scope, as coroutineScope gave, for the legs' async)
     ): AttestationRecord = withContext(Dispatchers.Default) {
         // Each leg's answers are noted only while a FetchLegLog is bound; otherwise nothing is wrapped.
-        val legLog = FetchLegLog.current(); val front = AppFront.current(); val links = FetchLinks.current()
+        val legLog = FetchLegLog.current(); val front = AppFront.current(); val links = FetchLinks.current(); val askedAt = now()
         val over = transport ?: { _, _ -> SeamTransport(gatewayHttp ?: http.uncaptured()) }
         fun leg(leg: VerifyLeg): HttpTransport = TimedTransport(over(leg, legLog)).let { if (legLog == null) it else RecordingTransport(it, leg, legLog) }
-        // why the GPU leg gave no report (backlog #78): written by the GPU task alone, read after its await
+        // why the GPU leg gave no report: written by the GPU task alone, read after its await
         var gpuFailure: GpuLegFailure? = null
         val asksNode = gpuNodeUrl != null || links?.nodeHost != null
         // The node's leg, when an SEV-SNP guest answered it (1.2.2), checked under AMD's signature for what its TDX quote would bind: the ECDSA
@@ -291,7 +291,7 @@ object AttestationService {
         val gatewayTask = async { front.leg({ it == null || it.check.unanswered }) { reports.gateway(baseUrl, leg(VerifyLeg.Gateway)) } }
         val listTask = if (model.isEmpty()) null else async {
             front.leg({ it is NearReports.Listed.None && it.unanswered }) {
-                withTimeoutOrNull(LIST_MS) { reports.list(baseUrl, model, apiKey, leg(VerifyLeg.EnclaveList), links?.onList) { gatewayTask.await()?.keyPin } }
+                withTimeoutOrNull(LIST_MS) { reports.list(baseUrl, model, apiKey, leg(VerifyLeg.EnclaveList), links?.onList, confirmOver = TimedTransport(over(VerifyLeg.EnclaveList, legLog))) { gatewayTask.await()?.keyPin } }
                     ?: NearReports.Listed.None(true)
             }
         }
@@ -318,15 +318,18 @@ object AttestationService {
         // leave them null/empty — never verify or report a quote it did not serve.
         val gw = gateway?.leg?.let(::Leg)
         // C3a: every enclave near.ai lists for the model holds the key a request is sealed to; the key is the list's own, and only for the model asked for
-        val key = list?.let { ModelCandidates.sealedKey(it.entries, model) ?: run { log("[list] no key for $model beside its reports"); null } }
-        val candidates = if (list == null || key == null) null else ModelCandidates.enclaves(list.entries, list.nonce, key, if (snp == null) null else emptyMap(), checks)
+        val listKey = list?.let { ModelCandidates.sealedKey(it.entries, model, it.encryption) ?: run { log("[list] no key for $model beside its reports"); null } }
+        val candidates = if (list == null || listKey == null) null else ModelCandidates.enclaves(list.entries, list.nonce, listKey, model, if (snp == null) null else emptyMap(), checks)
         legLog?.settleListFailure(listLoaded = list != null)
         // The entry whose quote, compose and evidence the record carries as the model's: the read enclave's own, else one that passed, else the first.
         val readID = gpu?.report?.let { r -> Rtmr3Replay.instanceID(r, Leg(r).str("intel_quote")) } ?: gpuSnp?.instanceId
         val at = candidates?.enclaves?.let { es -> es.indexOfFirst { readID != null && it.instanceID == readID && it.result == ModelCandidates.Result.Clean }.takeIf { it >= 0 }
             ?: es.indexOfFirst { it.result == ModelCandidates.Result.Clean }.takeIf { it >= 0 } ?: 0 }
         val chosen = at?.let { candidates.enclaves[it] }; val entry = at?.let { Leg(list!!.entries[it]) }
-        val modelSnp = chosen?.snp?.let { auth -> ModelCandidates.snpLeg(list!!.entries[at], key, list.nonce, auth) }
+        val key = if (listKey?.encryption == NearEncryption.POST_QUANTUM) chosen?.sealedKey else listKey
+        val keyReportData = if (chosen == null || key == null) null else ModelCandidates.reportData(list!!.entries[at], key, model, list.nonce)
+        val modelSnp = chosen?.snp?.let { auth -> ModelCandidates.snpLeg(list!!.entries[at], key?.takeIf { it.encryption == NearEncryption.TODAY }?.id?.hexToBytesOrNull(), list.nonce, auth,
+            keyReportData.takeIf { key?.encryption == NearEncryption.POST_QUANTUM }) }
         fun parsed(quote: String?) = quote?.takeIf { it.isNotEmpty() }?.let { runCatching { TdxQuoteVerifier.verify(it) }.getOrNull() }
         AttestationRecord(
             composeHash = gw?.info("compose_hash") ?: "", mrtd = gw?.tcb?.str("mrtd") ?: "", osImageHash = gw?.info("os_image_hash") ?: "",
@@ -335,18 +338,18 @@ object AttestationService {
             gpuArch = chosen?.nvidiaPayload?.let(::arch) ?: gpu?.arch,
             gpuNodeComposeHash = gpu?.composeHash, modelFileHash = gpu?.modelFileHash,
             gpuNodeHost = if (gpu == null) null else runCatching { URI(nodeUrl).host }.getOrNull(),
-            signingAddress = gw?.str("signing_address"), gpuSigningAddress = gpu?.signingAddress, modelEd25519PubKey = key,
+            signingAddress = gw?.str("signing_address"), gpuSigningAddress = gpu?.signingAddress, sealedKey = key, modelKeyReportData = keyReportData,
             // an SNP leg in the shape the gates read ([SnpLeg.verification]): verified only when every SNP check held
             quoteVerification = parsed(gw?.str("intel_quote")), gpuQuoteVerification = gpu?.quoteVerification ?: gpuSnp?.verification,
             modelQuoteVerification = parsed(chosen?.quoteHex) ?: modelSnp?.verification, modelSnp = modelSnp, gpuSnp = gpuSnp,
-            fetchedAt = now(), providerID = providerID,
+            fetchedAt = askedAt, providerID = providerID,
             // The gateway's own report never carries the model node's hash; only a listed report can supply it.
             modelOSImageHash = entry?.info("os_image_hash"), modelIntelQuote = chosen?.quoteHex?.takeIf { it.isNotEmpty() }, gpuIntelQuote = gpu?.intelQuote,
             gatewayNonce = gateway?.nonce, modelNonce = list?.nonce?.takeIf { chosen != null }, gpuNonce = gpu?.nonce, nvidiaPayload = chosen?.nvidiaPayload,
             gpuNodeComposeManifest = gpu?.composeManifest, modelComposePath = gpu?.modelComposePath, modelComposeCommit = gpu?.modelComposeCommit,
             modelComposeTag = gpu?.modelComposeTag, modelDeployedAt = gpu?.modelDeployedAt, modelPreviouslyDeployedAt = gpu?.modelPreviouslyDeployedAt, model = model,
             gpuNodeReport = gpu?.report,
-            // kept for the record's readers; the gate reads readReportUnreached whatever the kind (backlog #78)
+            // kept for the record's readers; the gate reads readReportUnreached whatever the kind
             gpuNodeFailure = if (asksNode && gpu == null) gpuFailure ?: GpuLegFailure.Unreachable else null,
             // S37 B2/B3: what each leg advertises beside its quote, and the listed report's own measured compose
             gatewayAdvertisedReportData = gw?.str("report_data"), modelAdvertisedReportData = chosen?.advertisedReportData, attestedModelName = entry?.str("model_name"),
@@ -394,7 +397,7 @@ object AttestationService {
         if (check == null) return null
         val hex = ModelCandidates.snpEvidenceHex(leg) ?: return null
         val auth = runCatching { SnpEvidence.decode(hex) }.fold({ check.check(it, nowSecs) }, { SnpAuth.Failed(it.message ?: "invalid dstack attestation") })
-            // verify_deployment asked here, interruptibly, for the compose this leg serves; checkSnp reads the answer (round 4, L3)
+            // verify_deployment asked here, interruptibly, for the compose this leg serves; checkSnp reads the answer
             .withDeployment(ModelCandidates.snpCompose(leg))
         return ModelCandidates.snpLeg(leg, bound, nonceHex, auth)
     }
@@ -411,7 +414,7 @@ object AttestationService {
     }
 
     /**
-     * The check of an SEV-SNP report against AMD's key server: switched ON (1.2.2, the maintainer's call 2026-12-17). The app replaces
+     * The check of an SEV-SNP report against AMD's key server: switched ON. The app replaces
      * it at launch with the same check keeping its certificates across launches (AppState); tests plant their own. Null wires no
      * check: an SEV-SNP report is then not read, and its enclave stays blocked as one with no Intel TDX quote.
      */
@@ -421,7 +424,7 @@ object AttestationService {
      * The shape ConfidentialSession.Services.fetchRecord takes. Main-safe, open to close: the session calls it from the app's main
      * scope.
      *
-     * #148 (android-only; threading only, nothing verified or asked differs): the fetch's own client is opened, used and CLOSED on
+     * Android-only (threading only, nothing verified or asked differs): the fetch's own client is opened, used and CLOSED on
      * [Dispatchers.IO]. Closing it evicts its pool ([openFetchHttp]), and evicting closes the TLS sockets the legs left idle: a
      * close_notify write, which Android counts as network. `use` ran that close in the caller's context, the main thread, so every
      * fetch on a phone ended in NetworkOnMainThreadException (OkHttp's closeQuietly rethrows a RuntimeException), and the record every
@@ -433,7 +436,7 @@ object AttestationService {
         { baseUrl, apiKey, model, providerID, gpuNodeUrl ->
             // a saved key that is not one key goes nowhere: it is the rejected key it would be
             if (apiKey.isNotBlank() && !ai.teemoon.providers.CredentialHeaders.isSendable(apiKey.trim())) throw AttestationKeyRejected(401)
-            // A planted seam is the caller's to manage; otherwise this fetch's own client, closed when the fetch ends (backlog #78).
+            // A planted seam is the caller's to manage; otherwise this fetch's own client, closed when the fetch ends.
             if (http != null) fetch(baseUrl, apiKey, model, providerID, gpuNodeUrl.ifEmpty { null }, http = http, log = log)
             else withContext(Dispatchers.IO) {
                 val transport = openHttp()
@@ -443,7 +446,7 @@ object AttestationService {
                     runCatching { transport.close() }.exceptionOrNull()?.let(e::addSuppressed)
                     throw e
                 }
-                // a record every leg answered stands: the pool's eviction is housekeeping, never evidence (round 2)
+                // a record every leg answered stands: the pool's eviction is housekeeping, never evidence
                 try { transport.close() } catch (e: Exception) { log("[attest] closing the fetch's connections failed after a record: $e") }
                 record
             }
@@ -461,11 +464,11 @@ object AttestationService {
 
     /**
      * Fetches GPU attestation data from a direct model inference node, without the API key: the node answers anyone (measured 2026-12-22 and 23),
-     * and nothing has verified it when it is asked (the maintainer's rule, 2026-12-22). Retries up to 3 times (1s, 2s, 4s) to handle cold-start delays.
+     * and nothing has verified it when it is asked (rule). Retries up to 3 times (1s, 2s, 4s) to handle cold-start delays.
      */
     suspend fun fetchGpuData(nodeUrl: String, expectedModel: String, http: AttestationHttp, directBase: suspend (String) -> String?, log: (String) -> Unit = {},
                              onFailure: (GpuLegFailure) -> Unit = {}): GpuNodeData? {
-        // The last try's kind (backlog #78): a 4xx ends at once as rejected; otherwise what the last try met.
+        // The last try's kind: a 4xx ends at once as rejected; otherwise what the last try met.
         var failure: GpuLegFailure = GpuLegFailure.Unreachable
         var hintedWait: Long? = null
         for (attempt in 0 until 3) {
@@ -476,7 +479,7 @@ object AttestationService {
                 log("GPU fetch attempt ${attempt + 1} failed for ${host(nodeUrl)}: ${e.message}"); failure = GpuLegFailure.Unreachable; continue
             }
             val (status, data) = answer
-            // 408/425/429 with an attempt left: retried after its hint (#155 round 2)
+            // 408/425/429 with an attempt left: retried after its hint
             if (attempt < 2) hintedRetryWait(status, hint, 1_000L shl attempt)?.let { log("GPU fetch attempt ${attempt + 1} HTTP $status: retrying in ${it}ms"); hintedWait = it; continue }
             // Same taxonomy as the gateway and model legs. Check the status BEFORE decoding: every field of
             // GpuNodeReport is optional, so an error body decodes cleanly into empty "evidence".
@@ -589,6 +592,8 @@ class TeeContext(
     fun refusalBeforeTheFirstByte(earlier: Boolean): SealRevoked? =
         (stoppedBecause ?: tryStoppedBecause ?: atTheConnection?.invoke(earlier))?.let { SealRevoked(it, afterARequest = earlier) }
 
+    var staleKeys = StaleKeys()
+
     /** The transport hands a request to the network. */
     fun noteRequestLeaves() { requestLeft = true }
 
@@ -601,7 +606,7 @@ class TeeContext(
         fun from(provider: Provider, apiKey: String, attestation: AttestationRecord, log: (String) -> Unit = {}): TeeContext? {
             val gwBase = provider.openAIBaseUrl ?: return null
             val peer = E2EEPeer.of(attestation)
-            if (peer == null && attestation.modelEd25519PubKey != null) log("[E2EE] the record's key has no verified report to seal with")
+            if (peer == null && attestation.sealedKey != null) log("[E2EE] the record's key has no verified report to seal with")
             return TeeContext(gwBase, provider.model, apiKey, attestation, provider.directGPUNodeUrl, peer)
         }
     }

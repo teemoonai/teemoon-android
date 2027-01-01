@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.3.0; the browser; the equipped marking d7a30c9 added and
-//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.3.0; + the providers section (iOS v1.3.0)),
-//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.3.0) — REBUILD in Compose (one screen: the search field
+// ports: teemoon/Views/Settings/ModelBrowserView.swift (iOS v1.3.2; the browser; the equipped marking d7a30c9 added and
+//        bf7a86e removed is not here), teemoon/Views/Settings/ModelDetailView.swift (iOS v1.3.2; + the providers section (iOS v1.3.2)),
+//        teemoon/Presentation/ModelBrowserQuery.swift (iOS v1.3.2) — REBUILD in Compose (one screen: the search field
 //        is always there; a large catalogue simply starts empty until the live list lands)
 //
 // ONE BROWSER, and this port chose that first. iOS had two — a search-only one for OpenRouter whose rows arrived
@@ -99,18 +99,18 @@ fun ModelBrowserScreen(
      * snapshot taken under load drew the empty list instead (ModelBrowserSnapshotTest, 2026-11-06).
      */
     initialLoadFailed: Boolean = false,
-    /** #65: the haptics switch, for the star's tick. */
+    /** The haptics switch, for the star's tick. */
     hapticsEnabled: Boolean = false,
     /** Developer mode: a model's card lists its reasoning levels (read-only); off, no reasoning row at all. */
     developerMode: Boolean = false,
     /**
      * Set when the browser is PUSHED from another screen (the where sheet, §4e): it leads with the back control "‹" and
      * no "cancel" — ModelBrowserView's `embedsNavigationStack: false` ("no stack of its own, the back arrow, no cancel",
-     * ModelBrowserView.swift:20-21, :116-119 (iOS v1.3.0); pushed by WhereSheetView.swift:350). Null when it is the root of
+     * ModelBrowserView.swift:20-21, :116-119 (iOS v1.3.2); pushed by WhereSheetView.swift:350). Null when it is the root of
      * its own sheet (the trust ladder's encrypted picker, TrustLadderView+None.swift:266-270): the shared X closes it,
      * as every other sheet root here (the trust sheet it is opened from, where, settings, chats, sources). It was the
-     * text pill "cancel" until backlog #62 (the maintainer, Pixel a7b5f04c1, 2026-12-13: "the browse models has cancel button
-     * instead of X"). Closing picks nothing: [onCancel] only, never [onSelect].
+     * text pill "cancel" until it became an X like theirs.
+     * Closing picks nothing: [onCancel] only, never [onSelect].
      */
     onBack: (() -> Unit)? = null,
 ) {
@@ -124,8 +124,8 @@ fun ModelBrowserScreen(
     val pillPx = with(LocalDensity.current) { 52.dp.roundToPx() }
     // HOISTED above the card: iOS pushes the card over the list (`.navigationDestination`, ModelBrowserView.swift:90 @
     // cb2e4518), which stays alive with its offset. Here the card replaces the list, and the state remembered inside the
-    // list went with it: back landed at the top (the maintainer, Pixel 4d7bec30, 2026-12-09: "Back doesn't go back to where I was
-    // scrolled to in model browser"). The query is above the card too, so the search and filters come back with it.
+    // list went with it: back landed at the top (seen on a Pixel: back did not return to the place
+    // scrolled to). The query is above the card too, so the search and filters come back with it.
     val listScroll = rememberScrollState(initial = pillPx)
     // A model's card is a push inside the browser: system back returns to the list, not out of the browser
     BackHandler(enabled = detail != null) { detail = null }
@@ -169,7 +169,7 @@ fun ModelBrowserScreen(
             }
             GroupFooter("no match in the list — sends the typed id as-is.")
         }
-        // #65 E2: what a star means, said once
+        // What a star means, said once
         if (door.stars != null && listing.sections.isNotEmpty()) GroupFooter(ai.teemoon.providers.KeyAddCopy.STAR_NOTE)
         EmptyState(listing, effective, loading, loadFailed, mayHaveNoList = door.mayHaveNoList, onRetry = { reloads++ })
         listing.sections.forEach { section ->
@@ -255,13 +255,13 @@ private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit,
         row.tier?.label?.takeIf { row.showsTier },
     ).joinToString(" · ").ifEmpty { null }
     // At the accessibility sizes the price and context go under the name: beside it they took the row and left the
-    // name "ki…" (pm 2026-11-04, the same squeeze on iOS's browser at AX5).
+    // name "ki…" (the same squeeze on iOS's browser at AX5).
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val stacked = fontScale >= 1.5f
     Box {
         InsetRow(m.displayName.lowercase(), subtitle = if (stacked) listOfNotNull(second, m.metaLabel.ifEmpty { null }).joinToString(" · ").ifEmpty { null } else second, modifier = Modifier.heightIn(min = 50.dp), onClick = { onPick(m) }, onLongClick = { rowMenu = true },
             leading = if (row.isSelected) ({ Text("✓", color = TeemoonColors.label, style = MaterialTheme.typography.bodyMedium) }) else null,
-            // an eye after the name of a model whose list says it reads images (iOS SF "eye"; the maintainer 2026-11-07,
+            // an eye after the name of a model whose list says it reads images (iOS SF "eye",
             // in place of the photo glyph); the filter and the "· images" captions are unchanged
             titleTags = if (m.capabilities?.contains(ai.teemoon.providers.ModelCapability.VISION) == true) ({
                 Box(Modifier.semantics { contentDescription = ai.teemoon.app.imaging.ImageModelChoice.MARKER }.testTag("browser.readsImages")) { EyeGlyph(TeemoonColors.secondaryLabel, 16.dp * fontScale.coerceAtMost(2f)) }
@@ -271,7 +271,7 @@ private fun ModelRow(row: ModelBrowserListing.Row, onPick: (KnownModel) -> Unit,
                 // decision-relevant fact, and two badges is where the name starts truncating.
                 if (m.isRetiring) Tag("retiring", warn = true) else if (m.isNew) Tag("new")
                 if (!stacked) Text(m.metaLabel, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, maxLines = 1)   // reference data — quiet gray; the name yields first
-                // #65 E2: the star is the shipped equipped set; the model in use stays starred. No tick: the chip names the model in use.
+                // The star is the shipped equipped set; the model in use stays starred. No tick: the chip names the model in use.
                 stars?.let { h ->
                     var starred by remember(m.id) { mutableStateOf(h.isStarred(m.id)) }
                     StarButton(starred, enabled = h.canToggle(m.id), onToggle = { h.toggle(m.id); starred = h.isStarred(m.id) }, hapticsEnabled = hapticsEnabled)
@@ -289,7 +289,7 @@ private fun Tag(text: String, warn: Boolean = false) = Text(text, style = Materi
 
 /**
  * The chat's model card (the active model's info): a sheet of its own at the large detent (ChatView.swift:812-825), with
- * the system's grabber at that detent too (the ios session's still, c6cc0f7f: ~60 x 3.5pt, ~6pt under the top).
+ * the system's grabber at that detent too (from an iOS still, c6cc0f7f: ~60 x 3.5pt, ~6pt under the top).
  */
 @Composable
 fun ModelCardSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) =
@@ -303,7 +303,7 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
     offersLoader: (suspend () -> List<ModelOffer>)? = null,
     /** Preview/test seam: the providers table already in hand, so a snapshot never races [offersLoader]. */
     initialOffers: List<ModelOffer> = emptyList(),
-    /** Developer mode: the model's reasoning levels, read-only (ReasoningUi.modelInfoRow); off, no reasoning row (the maintainer 2026-11-13). */
+    /** Developer mode: the model's reasoning levels, read-only (ReasoningUi.modelInfoRow); off, no reasoning row. */
     developerMode: Boolean = false) {
     val uri = LocalUriHandler.current
     var live by remember { mutableStateOf<KnownModel?>(null) }
@@ -321,19 +321,19 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
     }
     @Composable fun section(title: String) = Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
     @Composable fun chips(items: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { Capsule(it, tint = TeemoonColors.secondaryLabel) } }
-    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.3.0)): the grouped
+    // A page of ours on the SHEET's ground (iOS: Form + .themePage(), ModelDetailView.swift:217-232 (iOS v1.3.2)): the grouped
     // ground and the theme's pattern, one surface to the sheet's rounded edge. It drew MaterialTheme's background, the base
     // palette's and not the sheet's elevated one, so in dark the sheet's 16dp top strip showed as a lighter band above a
-    // darker body with no pattern, the band's lower edge a square second layer inside the corners (the maintainer, Pixel 4d7bec30,
-    // 2026-12-09: "Corners and design"). The bar is pinned; the content starts Form's inset (35) below it, not flush under
-    // the pill. The back control stood 16 from the sheet's side until #63, as iOS's (frame 16,78 under a sheet top at 62: the ios session's
-    // still, the planning notes): NavBar's own 8 put the pill in the full-height sheet's curve.
-    // iOS's header and first Section (the maintainer 2026-12-09 in pm: "Yes match ios"; ModelDetailView.swift:65-74 (iOS v1.3.0)): back
+    // darker body with no pattern, the band's lower edge a square second layer inside the corners (seen on a
+    // Pixel). The bar is pinned; the content starts Form's inset (35) below it, not flush under
+    // the pill. The back control stood 16 from the sheet's side before, as iOS's (frame 16,78 under a sheet top at 62:
+    // measured from an iOS still): NavBar's own 8 put the pill in the full-height sheet's curve.
+    // iOS's header and first Section (ModelDetailView.swift:65-74 (iOS v1.3.2)): back
     // is the round chevron button (BackButton, TalkBack "back"), not a "back" text pill; the title is the system's, in the
     // text colour, not the theme's accent title; the name (title3 semibold), the host 4 under it, a divider and the id in
     // mono with the copy icon at its trailing edge sit in ONE grouped card, which covers the page's pattern (ModelCardSheetTest).
     // the first card 45.7 pt under the back disc on iOS (SheetHeaderGapTest); Form's default 35 drew 35
-    // Backlog #63 (pm 2026-12-14): the back disc now nests in the sheet's corner like every sheet's buttons (SheetButtons: the
+    // The back disc now nests in the sheet's corner like every sheet's buttons (SheetButtons: the
     // corner less 22 from the top and the side, NavBar in a sheet), which also keeps it out of the full-height curve; the
     // 16 dp of its own above is gone.
     GroupedPage(header = { NavBar("model", leading = { BackButton(onBack) }, plainTitle = true) }, topInset = 46.dp) {
@@ -370,7 +370,7 @@ fun ModelDetailScreen(model: KnownModel, confidentiality: String?, onCopyID: (St
         val features = ReasoningUi.modelInfoFeatures(developerMode, shown.features)
         if (features.isNotEmpty() || shown.inputModalities.isNotEmpty() || reasoningLevels != null || shown.knowledgeCutoff != null) {
             section("what it can do"); if (features.isNotEmpty()) chips(features); if (shown.inputModalities.isNotEmpty()) row("accepts", shown.inputModalities.joinToString(", "))
-            // read-only: the level is picked from the where sheet's reasoning bar (the maintainer 2026-11-13)
+            // read-only: the level is picked from the where sheet's reasoning bar
             reasoningLevels?.let { row(ReasoningLevel.TITLE, it) }
             shown.knowledgeCutoff?.let { row("knows up to", it) }
         }

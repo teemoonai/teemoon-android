@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.3.0)
+// ports: teemoon/Inference/GenerationEngine.swift (iOS v1.3.2)
 //        + the provider wait of 9e090f8 (onAwaitingResponse, the headers-aware runTurn)
-// ports: teemoon/Inference/GenerationEngine.swift + GenerationTransport.swift @ iOS port pending (1.2.2) (backlog #23: TurnOutput.assistantBlocks,
+// ports: teemoon/Inference/GenerationEngine.swift + GenerationTransport.swift @ iOS port pending (1.2.2) (TurnOutput.assistantBlocks,
 //        appendFollowUpMessages copies them onto the assistant message for the Messages wire's echo)
 package ai.teemoon.inference
 
@@ -208,7 +208,7 @@ class GenerationEngine(
 
     // MARK: - The loop
 
-    /** The last round's result once [run] returns: how the reply ended (G4), read by the reply machine. */
+    /** The last round's result once [run] returns: how the reply ended, read by the reply machine. */
     var lastTurn: TurnResult? = null
         private set
 
@@ -368,7 +368,7 @@ class GenerationEngine(
             // Containment net: strip any residual tool-call markup recovery didn't
             // consume (unregistered tool, no handler yet, truncated call) so it can
             // never leak into the answer. Log removals — never a silent drop — as COUNTS, as iOS does: the fragments
-            // are model text that can echo the user's question, and a warning goes to the log (audit gardener #1).
+            // are model text that can echo the user's question, and a warning goes to the log (audit gardener).
             val sanitized = ToolMarkupContainment.sanitize(textSoFar)
             if (sanitized.removed.isNotEmpty()) {
                 events.onWarning(
@@ -453,6 +453,8 @@ class GenerationEngine(
                 // "not yet available" is an info-level line on iOS; it is
                 // carried by the result, not raised as a warning.
                 ResponseVerification.UnverifiedReason.SignatureUnavailable -> Unit
+                is ResponseVerification.UnverifiedReason.Unreadable -> events.onWarning(
+                    "[TEE] Signature unreadable (${reason.code}): counted as unavailable")
                 is ResponseVerification.UnverifiedReason.FetchFailed -> events.onWarning(
                     "[TEE] Signature fetch failed: ${reason.error}")
             }

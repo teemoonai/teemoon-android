@@ -1,5 +1,5 @@
 // ports: teemoonTests/StartOverTests.swift @ iOS port pending (1.3)
-//  teemoon play: settings › start over wipes this app's chats, settings, keys and setups and returns it to first launch;
+// teemoon play: settings › start over wipes this app's chats, settings, keys and setups and returns it to first launch;
 // "keep downloaded gemma" (on by default) keeps the multi-gigabyte weights. The wipe runs at the next launch, before any
 // store opens, from a marker the row writes. StartOver lives in src/playOnly, which the store build never compiles; the JVM
 // suite compiles it on every non-play run (app/build.gradle.kts), as src/play-review is tested whichever store a build is for.

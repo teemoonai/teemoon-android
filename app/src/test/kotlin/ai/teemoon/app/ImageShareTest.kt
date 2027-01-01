@@ -1,4 +1,4 @@
-// android-only: the share sheet's intent for an image (the maintainer's Pixel, 2026-11-07: no "Copy", no preview).
+// android-only: the share sheet's intent for an image (Pixel: no, no preview).
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ImageShare
@@ -22,7 +22,7 @@ class ImageShareTest {
     }
 
     /**
-     * The viewer's "copy" (review item android-viewer-copy, the maintainer 2026-11-07): the current image on the clipboard
+     * The viewer's "copy" (review item android-viewer-copy): the current image on the clipboard
      * as an image clip — its content URI with its own MIME type — so a paste into another app takes the image.
      */
     @Test fun aCopiedImageIsAnImageClip() {
@@ -43,7 +43,7 @@ class ImageShareTest {
     }
 
     /**
-     * The viewer's "save" (review item android-viewer-save-zoom, the maintainer 2026-11-07): the image goes to
+     * The viewer's "save" (review item android-viewer-save-zoom): the image goes to
      * Pictures/teemoon through MediaStore — no storage permission (API 29+) — named for the image, with its own type.
      */
     @Test fun aSavedImageGoesToPicturesTeemoonWithItsOwnType() {
@@ -57,7 +57,7 @@ class ImageShareTest {
     }
 
     /**
-     * After a save (the maintainer 2026-11-07, via review): a brief toast "saved to photos" when the gallery took the image; a
+     * After a save: a brief toast "saved to photos" when the gallery took the image; a
      * failed save shows nothing new.
      */
     @Test fun aSaveSaysSoOnlyWhenItSaved() {
@@ -66,7 +66,7 @@ class ImageShareTest {
     }
 
     /**
-     * The maintainer 2026-11-12, second pass: "copy and share dont belong in the share view". Share is the plain system
+     * Copy and share do not belong in the share view. Share is the plain system
      * sheet on every Android: the image, its ClipData, type and read grant, and nothing else (e0735cfb's custom copy and
      * save actions are gone, with the API-34 split).
      */

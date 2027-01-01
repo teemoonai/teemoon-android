@@ -4,18 +4,17 @@
 // own SDKs keep nothing between launches, and it is being cut down to what they have.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
-import ai.teemoon.nearai.verifier.RejectionCode
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.AttestationReport
+import ai.near.inference.ErrorCode
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
+import ai.near.inference.verifier.RejectionCode
+import ai.near.inference.verifier.VerifierException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The rule (the maintainer's, 2026-12-17 and 2026-12-22; the iPhone's NearKept.swift has the same): a kept document is asked for again once it is an hour old (AMD's certificates: thirty
+ * The rule (the iPhone's NearKept.swift has the same): a kept document is asked for again once it is an hour old (AMD's certificates: thirty
  * days); while its service cannot be reached, does not answer in time or says 429, the kept copy stands in, however old. Any other answer is the
  * service's answer (403, 404, 5xx) and is handed on. Nothing here decides whether a document is good: the SDK hands every one to near.ai's
  * verifier module on every use, and the module holds it to its signature and to its own end date at that moment.
@@ -49,7 +48,7 @@ import kotlin.time.Duration.Companion.seconds
  * Several checks run at once and share documents: nothing here is cleared when a check begins.
  *
  * near.ai's verifiers remember a document for 30 seconds after a check passed with it. A copy that stood in is remembered like any other: within
- * those 30 seconds the next check asks nobody (the maintainer's side, 2026-12-24), and [Checked.stoodIn] still names it.
+ * those 30 seconds the next check asks nobody (side), and [Checked.stoodIn] still names it.
  */
 class KeptDocuments internal constructor(
     private val network: HttpTransport,
@@ -96,15 +95,13 @@ class KeptDocuments internal constructor(
     /** The service said "wait": until when, and how often in a row. */
     private class Hold(val until: Instant, val strikes: Int)
     private val holds = HashMap<String, Hold>()
-    private val quietUntil = HashMap<Service, Long>()
+    private val quietUntil = HashMap<DocumentService, Long>()
 
     /** How many running checks use a document, and what arrived for one of them that no check has passed with yet. */
     private val inUse = HashMap<String, Int>()
     private val arrived = HashMap<String, Kept>()
 
-    /** Intel's two hosts are one service. */
-    private enum class Service { INTEL, AMD }
-    private fun service(url: String) = if (url.startsWith("${NearAIHosts.AMD_KDS}/")) Service.AMD else Service.INTEL
+    private fun service(url: String) = DocumentService.of(url) ?: DocumentService.INTEL
 
     override suspend fun stream(request: TransportRequest): TransportStreamingResponse = network.stream(request)
 
@@ -275,22 +272,22 @@ class KeptDocuments internal constructor(
         private fun busy(e: NearAIException) = e.code == ErrorCode.QUOTE_COLLATERAL_UNAVAILABLE && e.details["reason"] == "busy"
 
         /** Intel's and AMD's documents by their address; every other request is nobody's document. */
-        fun kindOf(url: String): Kind? = when {
-            url.startsWith("${NearAIHosts.INTEL_PCS}/") || url.startsWith("${NearAIHosts.INTEL_CERTIFICATES}/") -> Kind.REVOCABLE
-            url.startsWith("${NearAIHosts.AMD_KDS}/") -> if (url.endsWith("/crl")) Kind.REVOCABLE else Kind.CERTIFICATE
-            else -> null
+        fun kindOf(url: String): Kind? = when (DocumentService.of(url)) {
+            DocumentService.INTEL -> Kind.REVOCABLE
+            DocumentService.AMD -> if (url.endsWith("/crl")) Kind.REVOCABLE else Kind.CERTIFICATE
+            null -> null
         }
 
         /** The documents Intel is asked for to check a quote of this platform, as near.ai's SDK asks (S/IntelPcs.kt, `urls`; go/internal/dcap/collateral.go). */
         internal fun intels(pck: PckCertInfo): Set<String> = setOf(
-            "${NearAIHosts.INTEL_PCS}/sgx/certification/v4/pckcrl?ca=${pck.ca}&encoding=der",
-            "${NearAIHosts.INTEL_PCS}/tdx/certification/v4/tcb?fmspc=${pck.fmspc.uppercase()}",
-            "${NearAIHosts.INTEL_PCS}/tdx/certification/v4/qe/identity?update=standard",
-            "${NearAIHosts.INTEL_CERTIFICATES}/IntelSGXRootCA.der")
+            "${DocumentService.INTEL_PCS}/sgx/certification/v4/pckcrl?ca=${pck.ca}&encoding=der",
+            "${DocumentService.INTEL_PCS}/tdx/certification/v4/tcb?fmspc=${pck.fmspc.uppercase()}",
+            "${DocumentService.INTEL_PCS}/tdx/certification/v4/qe/identity?update=standard",
+            "${DocumentService.INTEL_CERTIFICATES}/IntelSGXRootCA.der")
 
         /** AMD's for one report: the revocation list; with no certificates attached also the chip's certificate and the chain. */
         internal fun amds(vcekPath: String, attached: Boolean): Set<String> =
-            (listOf(NearSdkAmd.CRL_PATH) + if (attached) emptyList() else listOf(vcekPath, NearSdkAmd.CHAIN_PATH)).mapTo(HashSet()) { NearAIHosts.AMD_KDS + it }
+            (listOf(NearSdkAmd.CRL_PATH) + if (attached) emptyList() else listOf(vcekPath, NearSdkAmd.CHAIN_PATH)).mapTo(HashSet()) { DocumentService.AMD_KDS + it }
 
         /** Those of an SEV-SNP [report]; none when it can't be read. */
         internal fun amds(report: AttestationReport): Set<String> =

@@ -4,6 +4,7 @@
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.ActivityState
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.app.ChatUiState
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.FakeChatDao
@@ -89,7 +90,7 @@ class TurnEndsScreenTest {
         answer.code(200).header("Content-Type", "$sse").body(if (++asked != 2) ModelEnclave.sse(listOf(words, finish), opened.session).toResponseBody(sse)
             else keptAlive(ModelEnclave.sse(listOf(words) + after, opened.session, end = end, done = false), chain.call())).build()
     }).build())
-    private fun rekey(c: TeeContext) = TeeContext(c.baseUrl, c.model, c.apiKey, c.attestation.copy(modelEd25519PubKey = enclave.edPub), c.gpuNodeUrl, enclave.peer()).also { it.sealedModels = c.sealedModels }
+    private fun rekey(c: TeeContext) = TeeContext(c.baseUrl, c.model, c.apiKey, c.attestation.copy(sealedKey = NearSealedKey.today(enclave.edPub)), c.gpuNodeUrl, enclave.peer()).also { it.sealedModels = c.sealedModels }
 
     /** The chip under words that stand still, as ChatScreen and the row draw it. */
     private fun chip(s: ChatUiState, seconds: Double): String? = if (!s.isStreaming || s.isReplyFinished) null
@@ -118,7 +119,7 @@ class TurnEndsScreenTest {
         runCurrent()
         val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = "t", timestamp = 0)
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, endpoint, m, tee, events, _, _ -> OpenAiTransport(endpoint, m, apiKey = "sk-test", teeContext = tee?.let(::rekey), nearWire = stub.wire, providerName = place.name,
+            makeTransport = { permit, events, _, _ -> val endpoint = permit.place.chatCompletionsUrl; val m = permit.place.model; val tee = permit.seal?.context; OpenAiTransport(endpoint, m, apiKey = "sk-test", teeContext = tee?.let(::rekey), nearWire = stub.wire, providerName = place.name,
                 newProgress = { StreamTimeouts.Progress(noProgressMs) }, onReasoningStarted = events::onModelStarted, onReplyFinished = events::onReplyFinished) }).also { vms += it }
         vm.send("what should i see in paris?"); assertTrue("precondition: the first turn ends", until(10_000) { asked == 1 && !vm.state.value.isStreaming })
         vm.send("and then?")

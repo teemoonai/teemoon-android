@@ -1,13 +1,13 @@
-package ai.teemoon.nearai.examples.gateway
+package ai.near.inference.examples.gateway
 
-import ai.teemoon.nearai.MessageParam
-import ai.teemoon.nearai.android.InferenceClient
-import ai.teemoon.nearai.examples.utils.Terminal
-import ai.teemoon.nearai.examples.utils.apiKey
-import ai.teemoon.nearai.examples.utils.baseUrl
-import ai.teemoon.nearai.examples.utils.model
-import ai.teemoon.nearai.examples.utils.ohttp
-import ai.teemoon.nearai.examples.utils.signingAlgorithm
+import ai.near.inference.MessageParam
+import ai.near.inference.android.InferenceClient
+import ai.near.inference.examples.utils.Terminal
+import ai.near.inference.examples.utils.apiKey
+import ai.near.inference.examples.utils.baseUrl
+import ai.near.inference.examples.utils.model
+import ai.near.inference.examples.utils.ohttp
+import ai.near.inference.examples.utils.signingAlgorithm
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.seconds
 

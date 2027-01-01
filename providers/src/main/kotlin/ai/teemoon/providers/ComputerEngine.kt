@@ -2,7 +2,7 @@
 package ai.teemoon.providers
 
 /**
- * "what's running on it?" for connect a computer (#65 2a): the pick fills the port. Never probe other ports or hosts
+ * "what's running on it?" for connect a computer: the pick fills the port. Never probe other ports or hosts
  * from this — teemoon only asks the address typed (2b's port probing is not picked: it is new network behaviour worth
  * its own review, the design notes say). See ComputerSetupTest.
  */

@@ -5,8 +5,8 @@ import java.io.IOException
 import okhttp3.Interceptor
 
 /**
- * How a near.ai key is asked about when it is saved: on a connection pinned to a near.ai gateway this app has verified, or not at all (the
- * maintainer's rule, 2026-12-22). This module can't verify a gateway, so the app hands it what can (:confidential's NearKeyCheck, planted by
+ * How a near.ai key is asked about when it is saved: on a connection pinned to a near.ai gateway this app has verified, or not at all (a
+ * deliberate rule). This module can't verify a gateway, so the app hands it what can (:confidential's NearKeyCheck, planted by
  * AppState); with nothing planted nothing is asked.
  */
 fun interface NearKeyWire {

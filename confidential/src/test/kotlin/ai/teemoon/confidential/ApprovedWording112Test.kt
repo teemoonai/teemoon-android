@@ -1,11 +1,11 @@
-// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.3.0; ApprovedWording112EnclaveTests.enclaveLines, and trustStrings' enclaveFailed;
+// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.3.2; ApprovedWording112EnclaveTests.enclaveLines, and trustStrings' enclaveFailed;
 //        the other trustStrings rows are KeyCustodyListedStatesTest, TrustScopeLineTest and TrustVerdictTest, 5419869b)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 1.1.2 final wording: approved by the maintainer 2026-11-26 ("All ok" and "Text ok", android session); iOS ships the same. */
+/** 1.1.2 final wording: approved; iOS ships the same. */
 class ApprovedWording112Test {
     @Test fun enclaveLines() {
         assertEquals("an enclave near.ai lists for this model failed verification.", ListedEnclaveReason.ENCLAVE_FAILED)

@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.3.0), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.3.0; the card),
-//        teemoon/Views/Chat/ConversationView.swift (iOS v1.3.0; the developer-mode 'title request', folded into the turn's card as a row: pm 2026-11-30)
-//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.3.0), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.3.0),
-//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.3.0; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.0),
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.3.0; chipState)
+// ports: teemoon/Views/Chat/ErrorMessageView.swift (iOS v1.3.2), teemoon/Views/Chat/RequestDebugView.swift (iOS v1.3.2; the card),
+//        teemoon/Views/Chat/ConversationView.swift (iOS v1.3.2; the developer-mode 'title request', folded into the turn's card as a row)
+//        teemoon/Views/Chat/DebugComponents.swift (iOS v1.3.2), teemoon/Views/Chat/GroundingSourcesView.swift (iOS v1.3.2),
+//        teemoon/Views/Chat/GenerationActivityChipView.swift (iOS v1.3.2; + the provider wait of 9e090f8, the load line's loadingModel of afc4327), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.2),
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; webSearchState), teemoon/Views/Chat/StreamingMessageView.swift (iOS v1.3.2; chipState)
 //
 // The cards and chips that sit in the transcript. Every string they show is
 // either a value's own copy (LlmError.userMessage, the console recovery) or a
@@ -175,7 +175,7 @@ object TrailingActivityChip {
  * at 75.43 s; sampled 507 times, normal static periods were median 0.18 s, p99 0.20 s, max 0.37 s. That held for
  * providers that stream tokens. It did not for one that streams CHUNKS slowly: near.ai at ~10 tok/s sends 24-character
  * chunks 0.5–1.3 s apart, and every gap over 1 s put a breathing "thinking… Ns" row under the reply and took it away
- * again — every few seconds, for the whole reply (the maintainer, 2026-10-25). A false positive is not benign when it repeats.
+ * again — every few seconds, for the whole reply. A false positive is not benign when it repeats.
  *
  * So a pause earns nothing until [SHOW_AFTER_MS] of silence — past any chunk cadence, well inside the pauses it exists
  * for (tool rounds show the chip at once anyway, through executingTools / awaitingModel). Once shown it stays at least
@@ -217,7 +217,7 @@ sealed interface ActivityState {
     data class WaitingForProvider(val providerName: String) : ActivityState
     /** An on-device engine loading for this turn: the load line's own words (EngineLoadLine), in place of thinking. */
     data class LoadingModel(val line: String) : ActivityState
-    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.3.0)). */
+    /** The attestation gate holds the send: nothing has left yet (S32; iOS GenerationActivityChipView (iOS v1.3.2)). */
     data object WaitingForVerification : ActivityState
     /** near.ai was too busy, and the message is being tried again (BusyRetry). */
     data object Busy : ActivityState
@@ -241,7 +241,7 @@ sealed interface ActivityState {
 }
 
 /**
- * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.3.0)). Nothing has been sent while
+ * What the reply placeholder says before any text arrives (iOS PendingReplyPhase (iOS v1.3.2)). Nothing has been sent while
  * the gate waits, so it never reads thinking then (TLA+ ThinkingOnlyAfterSend); nor before the model's first text (2026-12-26, android leads).
  * [ActivityState.of] draws it.
  */
@@ -260,16 +260,16 @@ enum class PendingReplyPhase {
     }
 }
 
-/** The approved words (the maintainer 2026-11-07T22:37:08Z; the ellipsis character 22:46Z, as every chip label). */
+/** The approved words (T22:37:08Z; the ellipsis character 22:46Z, as every chip label). */
 const val WAITING_FOR_VERIFICATION_LABEL = "waiting for verification\u2026"
 
 fun activityLabel(state: ActivityState, elapsedSeconds: Double?): String = when (state) {
-    // the ellipsis character (the maintainer 2026-11-07T22:46Z, iOS S32): every chip label, the thinking header and the provider wait
+    // the ellipsis character (T22:46Z, iOS S32): every chip label, the thinking header and the provider wait
     ActivityState.Thinking -> if (elapsedSeconds != null && elapsedSeconds >= 1) "thinking\u2026 ${elapsedSeconds.toInt()}s" else "thinking\u2026"
     ActivityState.ThinkingHarder -> if (elapsedSeconds != null && elapsedSeconds >= 1) "thinking harder\u2026 ${elapsedSeconds.toInt()}s" else "thinking harder\u2026"
     ActivityState.Searching -> "searching\u2026"
     is ActivityState.SourcesFound -> "${state.count} source${if (state.count == 1) "" else "s"}"
-    // The counter is the whole turn's (the maintainer), in every state.
+    // The counter is the whole turn's, in every state.
     is ActivityState.WaitingForProvider -> ProviderWait.label(state.providerName, (elapsedSeconds ?: 0.0).toInt())
     is ActivityState.LoadingModel -> state.line
     // no clock: the wait is for the checks, not the model
@@ -291,8 +291,8 @@ fun sourcePathCrumb(url: String): String? {
 
 private val mono = FontFamily.Monospace
 
-// Light (1.1.2 light polish, the maintainer 2026-11-28, "Park themes, fix light"; variant "1 white card", picked from
-// the planning notes): the developer card is a white card with a 1 dp edge on the grey ground,
+// Light (1.1.2 light polish): the developer
+// card is a white card with a 1 dp edge on the grey ground,
 // not a grey panel on it; row labels are sans in the label ink, subtitles sans in the secondary; monospace stays only on
 // data (the url, the stats, header / body / json). Dark ([LocalLightStyle] null) draws every row as it did through 1.1.1.
 
@@ -383,7 +383,7 @@ private fun InlineRow(label: String, value: String) {
 
 /** The request body under E2EE: what went over the wire, and what this device held and never sent in that form. */
 // "encrypted", "on the wire" and the header's "E2EE" are the trust.ok role, the verified green, as iOS draws them: a claim the
-// session established, never the tint (pm 2026-11-29, from iOS's design inventory).
+// session established, never the tint (from iOS's design inventory).
 @Composable
 private fun EncryptedBodyRow(body: String, sealed: String?) {
     val content = remember(body) { ai.teemoon.app.imaging.ImageBodyText.summarize(body) }
@@ -441,7 +441,7 @@ enum class RequestHeaderLayout {
 
 /**
  * The developer card under the last reply: the turn's, with the chat's title request folded in as one collapsed row ("Bug debug
- * shows twice", the maintainer's iPhone 2026-11-30; pm's call for both platforms). The title never takes the turn's place or its figures.
+ * shows twice" was the report; both platforms do this). The title never takes the turn's place or its figures.
  */
 @Composable
 fun LastReplyDebugCards(turn: LastRequestDebugInfo?, title: LastRequestDebugInfo?, onCopy: (String) -> Unit) {
@@ -463,7 +463,7 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
     val light = LocalLightStyle.current != null
     DebugPanel(modifier.testTag(tag)) {
     Column {
-        // The header both apps agreed (pm 2026-11-13, after the maintainer's Pixel: a long near.ai id broke "HTTP 200" into
+        // The header both apps agreed on (a long near.ai id broke "HTTP 200" into
         // "HTT / P / 200" and stood "E2EE" one letter a line), in iOS's three layouts (RequestHeaderLayout): the
         // provider and the status tokens keep their own width and one line; the model id is cut in the middle. The full
         // id is in the body and the copied text.
@@ -513,7 +513,7 @@ fun RequestDebugCard(info: LastRequestDebugInfo, onCopy: (String) -> Unit, modif
         info.url?.let { InlineRow("url", it) }
         info.cardTimingLine?.let { timing ->
             HorizontalDivider(Modifier.padding(horizontal = 12.dp))
-            // Timing chain, then effort and cache (the maintainer, card-one-line; iOS). It WRAPS to a second line
+            // Timing chain, then effort and cache (card-one-line; iOS). It WRAPS to a second line
             // rather than truncating; only when two lines are not enough does it scale down, floored at 0.75 of its
             // size, as iOS's `.lineLimit(2)` with `.minimumScaleFactor(0.75)`. (Before: one line that scaled to fit —
             // a long chain was once clipped, near.ai's "… · 11282tok · " losing its tok/s, user-reported 2026-09-23.)
@@ -583,8 +583,8 @@ private fun TitleRequestRow(title: LastRequestDebugInfo) {
 }
 
 /**
- * ErrorMessageView: what went wrong in one line, what to do about it, and everything technical folded under "details" (the maintainer's call,
- * 2026-12-23; iOS port pending (1.2.2)): the status, the request and the provider's own answer, as the developer wants to read them.
+ * ErrorMessageView: what went wrong in one line, what to do about it, and everything technical folded under "details"
+ * (iOS port pending (1.2.2)): the status, the request and the provider's own answer, as the developer wants to read them.
  *
  * THE ONE FAILURE BLOCK of a turn: with [onRetry] it carries the turn's retry, and the ring under the question and the reply's "didn't
  * finish" line are not drawn beside it ([ai.teemoon.app.TranscriptRow]). A chat opened again later has no card, and that line has the retry.
@@ -692,7 +692,7 @@ fun ActivityChip(state: ActivityState, elapsedSeconds: Double?, modifier: Modifi
 @Composable
 fun SourcesChip(sources: List<GroundingSource>, modifier: Modifier = Modifier) {
     val present = LocalSourcesPresenter.current
-    // The QUIET chip (1.2.0, pm 2026-11-29): the activity chips' style in both modes — the fill, the secondary ink for the
+    // The QUIET chip: the activity chips' style in both modes — the fill, the secondary ink for the
     // words, the ink for the globe — one capsule, no stack. It was iOS's SourceStackChipView: white on blue at 75% (3.72:1
     // in light) with peeks at 45% and 25% in dark; a count of sources is information, not an action or a link.
     TranscriptChip(sourcesChipLabel(sources.size), foreground = SourcesChipColours.text(TeemoonColors.palette), background = SourcesChipColours.fill(TeemoonColors.palette),
@@ -748,7 +748,7 @@ private fun FaviconTile(domain: String) {
 fun GroundingSourcesView(sources: List<GroundingSource>, onClose: () -> Unit) {
     val uri = LocalUriHandler.current
     val base = MaterialTheme.typography.bodyMedium
-    // every view is themed but trust surfaces (pm 2026-11-30): the sheet's tiled pattern behind the list, over the sheet's whole
+    // every view is themed but trust surfaces: the sheet's tiled pattern behind the list, over the sheet's whole
     // frame; a theme without a pattern keeps the sheet sized to its list, as it was
     Box((if (LocalTheme.current.background.pattern != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).themePattern(art = false)) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("chat.sourcesSheet")) {

@@ -1,10 +1,10 @@
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation

@@ -1,6 +1,6 @@
-// ports: teemoonTests/OnDeviceCardToolsTests.swift (iOS v1.3.0)
+// ports: teemoonTests/OnDeviceCardToolsTests.swift (iOS v1.3.2)
 //
-// the maintainer, 2026-10-22: Gemma 4 E2B's card said "tools-offered: 1" but showed no tool. The on-device card's request body
+// Gemma 4 E2B's card said "tools-offered: 1" but showed no tool. The on-device card's request body
 // carries the tools in the cloud card's shape.
 package ai.teemoon.inference
 

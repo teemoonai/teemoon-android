@@ -1,0 +1,361 @@
+{
+ "fixtureClass": "replysignature",
+ "sourceOfTruth": "teemoon-ios",
+ "rule": "A sound reply never reads as a mismatch. 'mismatch' is a signature that says the request, the reply or the signer is not the one teemoon has: different hashes, a signature that does not verify, malformed signature bytes, a signer no verified report or list names. 'unavailable' says nothing of the reply: no signature, one of a kind, algorithm or signed-text form teemoon does not know, a signature by an attested key over this request and reply under another spelling of the model, or a response hash alone when the stream held a plain line. 'signerUnattested': there is no report to hold the signer to, because none came or it could not be checked. A report that was refused is evidence and stays one. Neither 'unavailable' nor 'signerUnattested' is ever shown as verified.",
+ "body": "{\"model\":\"z-ai/glm\"}",
+ "reply": "data: {\"a\":1}\n\ndata: [DONE]\n\n",
+ "plainLinesRule": "A plain line is a comment, any field other than data or event, or a blank line that ends no event. A body with no data line is no stream and has none.",
+ "plainLines": [
+  {
+   "name": "records alone",
+   "stream": "data: {\"a\":1}\n\ndata: [DONE]\n\n",
+   "plain": false
+  },
+  {
+   "name": "the event lines of a Messages stream",
+   "stream": "event: message_start\ndata: {}\n\nevent: message_stop\ndata: {}\n\n",
+   "plain": false
+  },
+  {
+   "name": "a body that is no stream",
+   "stream": "{\n\n  \"choices\": []\n}",
+   "plain": false
+  },
+  {
+   "name": "a comment before a record",
+   "stream": ": keep-alive\n\ndata: {\"a\":1}\n\ndata: [DONE]\n\n",
+   "plain": true
+  },
+  {
+   "name": "a comment inside an event",
+   "stream": "data: {\"a\":1}\n: ping\n\ndata: [DONE]\n\n",
+   "plain": true
+  },
+  {
+   "name": "a blank line that ends nothing",
+   "stream": "data: {\"a\":1}\n\n\ndata: [DONE]\n\n",
+   "plain": true
+  },
+  {
+   "name": "another field",
+   "stream": "retry: 5\ndata: {\"a\":1}\n\ndata: [DONE]\n\n",
+   "plain": true
+  }
+ ],
+ "modelKeyRule": "An ed25519 signature by the test's own model key. Placeholders in signedText: {request} and {response} are the lowercase hex sha256 of body and reply, {REQUEST} and {RESPONSE} the same in capitals, {other} the sha256 of the text 'other'. Defaults: received = reply, kind provider_tee, algorithm ed25519, signature genuine, report verified.",
+ "modelKey": [
+  {
+   "name": "the control",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "outcome": "verified"
+  },
+  {
+   "name": "a comment before the end",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "received": ": keep-alive\n\ndata: {\"a\":1}\n\ndata: [DONE]\n\n",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "a blank line that ends nothing",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "received": "data: {\"a\":1}\n\n\ndata: [DONE]\n\n",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "another reply, no plain line",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "received": "data: {\"a\":2}\n\ndata: [DONE]\n\n",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "a plain line and another request",
+   "signedText": "z-ai/glm:{other}:{response}",
+   "received": ": keep-alive\n\ndata: {\"a\":1}\n\ndata: [DONE]\n\n",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "no report of the model's key came",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "report": "none",
+   "outcome": "signerUnattested"
+  },
+  {
+   "name": "the model's report could not be checked",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "report": "uncheckable",
+   "outcome": "signerUnattested"
+  },
+  {
+   "name": "the model's report was refused",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "report": "refused",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "the model's name in another case",
+   "signedText": "Z-AI/GLM:{request}:{response}",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "another name for the model",
+   "signedText": "z-ai/glm-fp8:{request}:{response}",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "another name, a forged signature",
+   "signedText": "z-ai/glm-fp8:{request}:{response}",
+   "signature": "forged",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "another name and another reply",
+   "signedText": "z-ai/glm-fp8:{request}:{other}",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "another name, no report",
+   "signedText": "z-ai/glm-fp8:{request}:{response}",
+   "report": "none",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "a kind teemoon does not know",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "kind": "proxy",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "an algorithm teemoon does not know",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "algorithm": "ml-dsa",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "an unknown algorithm over another reply",
+   "signedText": "z-ai/glm:{request}:{other}",
+   "algorithm": "ml-dsa",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "a text form teemoon does not know",
+   "signedText": "v2|{request}|{response}",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "hashes in another encoding",
+   "signedText": "z-ai/glm:sha256-abc=:sha256-def=",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "hashes in capitals",
+   "signedText": "z-ai/glm:{REQUEST}:{RESPONSE}",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "the model's name left off",
+   "signedText": "{request}:{response}",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "another request",
+   "signedText": "z-ai/glm:{other}:{response}",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "a forged signature",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "signature": "forged",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "signature bytes that are not hex",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "signature": "malformed",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "a text that is no list of parts",
+   "signedText": "{}",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "an empty text",
+   "signedText": "",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "more parts than the layout has",
+   "signedText": "v2:z-ai/glm:{request}:{response}:more",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "kind, algorithm and layout all unknown",
+   "signedText": "x:y",
+   "kind": "new",
+   "algorithm": "ml-dsa",
+   "outcome": "unavailable"
+  },
+  {
+   "name": "a signature of the wrong length",
+   "signedText": "z-ai/glm:{request}:{response}",
+   "signature": "short",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "the reply's hash is no hash",
+   "signedText": "z-ai/glm:{request}:none",
+   "outcome": "mismatch"
+  },
+  {
+   "name": "no model name and another reply",
+   "signedText": "{request}:{other}",
+   "outcome": "mismatch"
+  }
+ ],
+ "gatewayRule": "The recorded gateway capture, its ecdsa signature.",
+ "gateway": [
+  {
+   "name": "the gateway's report verified",
+   "report": "verified",
+   "outcome": "gatewayTrustOnly"
+  },
+  {
+   "name": "no gateway report came",
+   "report": "none",
+   "outcome": "signerUnattested"
+  },
+  {
+   "name": "the gateway's report could not be checked",
+   "report": "uncheckable",
+   "outcome": "signerUnattested"
+  },
+  {
+   "name": "the gateway's report was refused",
+   "report": "refused",
+   "outcome": "mismatch"
+  }
+ ],
+ "signerListRule": "The recorded model capture, its ecdsa signature by 'signer'. Each answer is what near.ai's list of signers gives when asked, in turn (the last repeats): 'listed' verified, 'unchecked' listed but not checkable just then. A signer the held answer does not name is asked for once more. An answer with an unchecked machine, or with nothing verified, is not held.",
+ "signerList": [
+  {
+   "name": "listed",
+   "answers": [
+    {
+     "listed": [
+      "signer"
+     ]
+    }
+   ],
+   "outcome": "verified",
+   "asks": 1
+  },
+  {
+   "name": "joined after the list was asked for",
+   "answers": [
+    {
+     "listed": [
+      "another"
+     ]
+    },
+    {
+     "listed": [
+      "another",
+      "signer"
+     ]
+    }
+   ],
+   "outcome": "verified",
+   "asks": 2
+  },
+  {
+   "name": "in no list",
+   "answers": [
+    {
+     "listed": [
+      "another"
+     ]
+    }
+   ],
+   "outcome": "mismatch",
+   "asks": 2
+  },
+  {
+   "name": "its report could not be checked",
+   "answers": [
+    {
+     "listed": [
+      "another"
+     ],
+     "unchecked": [
+      "signer"
+     ]
+    }
+   ],
+   "outcome": "signerUnattested",
+   "asks": 1
+  },
+  {
+   "name": "another's report could not be checked",
+   "answers": [
+    {
+     "listed": [
+      "another"
+     ],
+     "unchecked": [
+      "third"
+     ]
+    }
+   ],
+   "outcome": "mismatch",
+   "asks": 2
+  },
+  {
+   "name": "the second ask gives nothing",
+   "answers": [
+    {
+     "listed": [
+      "another"
+     ]
+    },
+    {
+     "listed": []
+    }
+   ],
+   "outcome": "signerUnattested",
+   "asks": 2
+  }
+ ],
+ "layoutRule": "A signed text is known when it has two or three colon-separated parts, or this request's model name, which may hold colons, followed by two. Anything else is unreadable: 'unavailable', which near.ai's SDK calls api.invalid_response. So is an unknown kind or algorithm, whatever the text says. Hashes are compared as written: another encoding or capitals in a known layout is a mismatch.",
+ "layouts": [
+  {
+   "name": "a model name with colons",
+   "body": "{\"model\":\"vendor:z:free\"}",
+   "signedText": "vendor:z:free:{request}:{response}",
+   "known": true
+  },
+  {
+   "name": "its name before other hashes",
+   "body": "{\"model\":\"vendor:z:free\"}",
+   "signedText": "vendor:z:free:{request}:{other}",
+   "known": true
+  },
+  {
+   "name": "something before its name",
+   "body": "{\"model\":\"vendor:z:free\"}",
+   "signedText": "v2:vendor:z:free:{request}:{response}",
+   "known": false
+  },
+  {
+   "name": "two parts",
+   "body": "{\"model\":\"vendor:z:free\"}",
+   "signedText": "x:y",
+   "known": true
+  },
+  {
+   "name": "one part",
+   "body": "{\"model\":\"vendor:z:free\"}",
+   "signedText": "x",
+   "known": false
+  }
+ ]
+}

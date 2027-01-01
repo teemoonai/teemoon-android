@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: the send glide (2026-12-06). The maintainer saw a stutter on iOS as a send's scroll glide (ChatScreen's pin: the prompt
+// android-only: the send glide. There was a stutter on iOS as a send's scroll glide (ChatScreen's pin: the prompt
 // travels to the top, animateScrollBy over 0.40 s) overlapped the near.ai trust work the send starts (prepareTurn →
 // refreshAttestationIfStale → the record, DCAP, (a)/(b)/(c)'s compose files, the model layer's parse). On Android the session's
 // scope is the main thread: the scopes' derivation (fromDcap: tcb_info, the boot-log replay, the binding check, per enclave) ran

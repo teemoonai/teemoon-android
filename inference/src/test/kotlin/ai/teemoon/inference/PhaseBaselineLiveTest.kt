@@ -1,6 +1,6 @@
 // Opt-in baseline for the 1.0.6 phase timings over REAL HTTP servers, through the app's own OpenAiTransport and
-// GenerationEngine: one model per provider, two short prompts, once each — a baseline, not a sweep (the maintainer: "dont waste
-// any tokens"). Skipped unless asked for:
+// GenerationEngine: one model per provider, two short prompts, once each — a baseline, not a sweep (so as not to waste
+// any tokens). Skipped unless asked for:
 //   TEEMOON_BASELINE_OLLAMA=gemma4:e4b      the Mac's Ollama (the "home" path); keyless, local, the web tool keyless too
 //   TEEMOON_BASELINE_CLOUD=1                the BYOK clouds and near.ai, keys from the host's ~/.<NAME>_API_KEY files;
 //                                           also needs TEEMOON_LIVE=1, as every real-key path does (docs/CI.md "Real keys")

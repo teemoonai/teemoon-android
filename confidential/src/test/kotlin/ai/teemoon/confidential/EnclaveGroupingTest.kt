@@ -1,5 +1,5 @@
-// ports: teemoonTests/EnclaveGroupingTests.swift (iOS v1.3.0)
-//        + anUnverifiedRowLinksEveryRepoTheAppAsked (Android-only pin of EnclaveGrouping.swift (iOS v1.3.0); iOS has none)
+// ports: teemoonTests/EnclaveGroupingTests.swift (iOS v1.3.2)
+//        + anUnverifiedRowLinksEveryRepoTheAppAsked (Android-only pin of EnclaveGrouping.swift (iOS v1.3.2); iOS has none)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -21,7 +21,7 @@ class EnclaveGroupingTest {
     private fun record(gpuHash: String? = "gpu-hash", osHash: String? = null) = AttestationRecord(
         composeHash = "gateway-hash", mrtd = "mrtd", osImageHash = "gateway-os", intelQuote = "",
         composeManifest = null, gpuArch = null, gpuNodeComposeHash = gpuHash, modelFileHash = null,
-        signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
+        signingAddress = null, gpuSigningAddress = null, sealedKey = null,
         quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null,
         fetchedAt = Instant.now(), providerID = "p", modelOSImageHash = osHash)
 
@@ -154,7 +154,7 @@ services:
         val dcgm = byName.getValue("nvcr.io/nvidia/k8s/dcgm-exporter")
         assertEquals(ImageEntry.Kind.TAG_PINNED, dcgm.kind); assertEquals("4.5.2-4.8.1-distroless", dcgm.tag)
         assertEquals(PlaintextExposure.Capability.DEVICE_PRIVILEGE, dcgm.capability)
-        // no tag-page link (trust-audit-tag-pages, the maintainer 2026-11-06): a tag page reviews what the tag named then
+        // no tag-page link (trust-audit-tag-pages): a tag page reviews what the tag named then
         assertNull(dcgm.auditURL); assertEquals("NVIDIA/dcgm-exporter", dcgm.projectPointer?.repo); assertTrue(dcgm.isRecipe)
         // Guest OS first, then the bands: terminator, model server, then device privilege.
         assertEquals(ImageEntry.Kind.GUEST_OS, model.images.first().kind)

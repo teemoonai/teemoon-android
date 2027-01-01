@@ -1,7 +1,7 @@
 // android-first: iOS port pending (1.2.2)
 //
 // protects: "autodetect keys" takes a paste and nothing else, and a key shown in full is masked again when the app leaves the foreground, with
-// the window kept out of captures while one is shown, there and on the key form (the maintainer's call, 2026-12-23). Robolectric (the motion
+// the window kept out of captures while one is shown, there and on the key form. Robolectric (the motion
 // package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 
@@ -228,7 +228,7 @@ class RevealedKeyTest {
         assertTrue("the sheet closed from the list: nothing is kept", model.rows.isEmpty())
     }
 
-    /** protects: a provider with no rule waits for the user's model: its row asks, save is off and TalkBack says why there; no line on the page does (the maintainer, 2026-12-26). */
+    /** protects: a provider with no rule waits for the user's model: its row asks, save is off and TalkBack says why there; no line on the page does. */
     @Test fun aKeyWithNoModelWaitsForThePick() {
         copy(ClipData.newPlainText("k", "MISTRAL_API_KEY=TESTtest01abcdef0123456789aa\n")); val list = ProbeResult.Connected(listOf("model-a", "model-b").map { ai.teemoon.providers.KnownModel(it, it, "v", "") }); var saved: Provider? = null
         val model = AddKeysModel(catalog.copy(askServer = { _, key, known, header -> ai.teemoon.providers.ServerApi.Answer(known ?: Provider.WireFormat.OPENAI_CHAT, header, if (key.isEmpty()) ProbeResult.Failed(FailureKind.UNAUTHORIZED) else list) }))

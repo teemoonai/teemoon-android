@@ -2,10 +2,13 @@
 // what the app makes of them: its file, its connection, whom it asks and what the reader is told. The repository is Sigstore's own as it was on 2026-12-24.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.okhttp.OkHttpTransport
+import ai.near.inference.HttpTransport
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.okhttp.OkHttpTransport
+import ai.near.sigstore.TrustedRoot
+import ai.near.sigstore.TrustedRootUpdateException
+import ai.near.sigstore.TrustedRootUpdateFailure
 import ai.teemoon.providers.TeemoonHttp
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
@@ -41,7 +44,7 @@ class SigstoreKeysTest {
         override suspend fun stream(request: TransportRequest) = error("nothing here streams")
         override suspend fun send(request: TransportRequest): TransportResponse { asked += request; return answer(request.url) }
     }
-    private fun recorded(url: String): TransportResponse = File(sdk, "verifier-fixtures/sigstore-root-signing/${url.removePrefix(cdn)}").let {
+    private fun recorded(url: String): TransportResponse = File(sdk, "test-fixtures/mobile/sigstore-root-signing/${url.removePrefix(cdn)}").let {
         if (url.startsWith(cdn) && it.isFile) TransportResponse(200, body = it.readBytes()) else TransportResponse(404) }
 
     private val file get() = File(tmp.root, CurrentSigstoreKeys.FILE)
@@ -61,6 +64,28 @@ class SigstoreKeysTest {
         assertTrue(service(keys).verifyManifest(compose).isFullyVerified)
         assertTrue("not asked for a proof", sigstore.asked.isNotEmpty())
         assertTrue(sigstore.asked.all { it.url.startsWith(cdn) && it.method == "GET" && it.body == null })
+    }
+
+    // protects: between two of Sigstore's key rotations there may be no keys to check with: that says nothing against an image, is asked again, and ends no check
+    @Test fun withNoKeysToUseAProofCouldntBeChecked() = runBlocking {
+        var none = true
+        val between = object : SigstoreKeys {
+            override suspend fun <T> withKeys(check: (TrustedRoot, Boolean) -> T): T =
+                if (none) throw TrustedRootUpdateException(TrustedRootUpdateFailure.TRUSTED_ROOT_WITHDRAWN, "trusted_root.json") else SigstoreKeys.BuiltIn.withKeys(check)
+        }
+        val proofs = InMemoryProvenanceProofStore().also { it.save(kit.expectedDigest, kit.attestationJson) }
+        for (service in listOf(service(between), ProvenanceService(ProvenanceVerifier(keys = between), http = { _, _ -> error("the proof is kept") }, proofs = proofs))) {
+            none = true
+            val unchecked = service.verifyManifest(compose)
+            assertTrue("$unchecked", unchecked.isInconclusive)
+            none = false
+            assertTrue("checked again", service.verifyManifest(compose).isFullyVerified)
+        }
+        none = true
+        val launcher = ProvenanceService(ProvenanceVerifier(keys = between), http = { _, _ -> error("the proof is kept") }, proofs = proofs)
+            .verify(ImageRef("nearaidev/compose-manager-launcher", kit.expectedDigest)) as ImageProvenance.Unverified
+        assertEquals(ImageProvenance.TransientSource.SIGSTORE, (launcher.reason as ImageProvenance.Reason.FetchTransient).from)
+        assertTrue("the proof is kept for when there are keys again", proofs.load(kit.expectedDigest).contentEquals(kit.attestationJson))
     }
 
     /** protects: once a week, the next launch included, and once for the app's check and the SDK's: they share the file by its name. */
@@ -116,7 +141,7 @@ class SigstoreKeysTest {
     @Test fun aProofIsLookedAtAgainAfterADayAndWhileTheKeysWereOld() = runBlocking {
         var older = true; var looks = 0
         val changing = object : SigstoreKeys {
-            override suspend fun <T> withKeys(check: (ai.teemoon.sigstore.TrustedRoot, Boolean) -> T): T { looks++; return SigstoreKeys.BuiltIn.withKeys { root, _ -> check(root, older) } }
+            override suspend fun <T> withKeys(check: (ai.near.sigstore.TrustedRoot, Boolean) -> T): T { looks++; return SigstoreKeys.BuiltIn.withKeys { root, _ -> check(root, older) } }
         }
         val service = service(changing); val image = ImageRef("nearaidev/cloud-api", kit.expectedDigest)
         suspend fun look() = (service.verify(image) as ImageProvenance.Verified).usedOlderKeys to looks

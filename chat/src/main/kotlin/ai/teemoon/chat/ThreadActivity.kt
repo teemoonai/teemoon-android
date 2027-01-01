@@ -1,4 +1,4 @@
-// android leads (1.2.2, the maintainer's call 2026-12-17): the chats list sorts by last activity, not by when a chat was made.
+// android leads: the chats list sorts by last activity, not by when a chat was made.
 // iOS port pending (1.2.2).
 package ai.teemoon.chat
 
@@ -6,8 +6,8 @@ package ai.teemoon.chat
  * A thread's `timestamp` is its LAST ACTIVITY (1.2.2). It used to be set once, when the chat was made, so a chat you
  * replied in stayed buried under newer ones. Activity is a reply that ends `complete` or `cutOff`, and nothing else: a
  * reply the user stopped, one that failed, one that could not be decrypted, and `interrupted` (the placeholder a turn
- * writes when it starts and keeps while it streams) are not (iOS moves a chat only on those two; the maintainer's decision,
- * 2026-12-17). Sending the question is not activity (the iOS rule, the maintainer's call 2026-12-17: the list does not reorder at send start or on a
+ * writes when it starts and keeps while it streams) are not (iOS moves a chat only on those two).
+ * Sending the question is not activity (the iOS rule: the list does not reorder at send start or on a
  * streamed token, only when the reply ends), and neither is opening, reading or renaming a chat.
  *
  * The same column, bumped, rather than a new one: no reader needs the creation time (the inventory is in the 1.2.2

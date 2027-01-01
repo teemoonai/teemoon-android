@@ -1,4 +1,4 @@
-//  round 4 (Android audit round 3, M2 and L5): the compose-file path through the REAL http client. android-only: iOS has no OkHttp.
+// Android: the compose-file path through the REAL http client. android-only: iOS has no OkHttp.
 package ai.teemoon.confidential
 
 import com.sun.net.httpserver.HttpExchange
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.GZIPOutputStream
 
 /**
- * protects: one unbound-log rule on both platforms (the ). Audit M2: every compose file depends on a 206 the code had only
+ * protects: one unbound-log rule on both platforms. Audit M2: every compose file depends on a 206 the code had only
  * seen from a hand-built fake. Here [OkHttpProvenanceHttp] itself asks a server in this JVM (127.0.0.1; the request's host is rewritten
  * before any lookup, so nothing reaches raw.githubusercontent.com) that answers as GitHub's edge does: a 206 with Content-Range for a Range
  * request, the body gzip-encoded with Content-Range counting the COMPRESSED bytes when the request accepts gzip, a 200 that ignores Range.

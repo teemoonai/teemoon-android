@@ -108,7 +108,7 @@ object TurnChannels {
 }
 
 /**
- * How many turns are running across the app's chats (A1, pm sweep 2026-11-06). View models are per chat, so two can
+ * How many turns are running across the app's chats (A1, sweep). View models are per chat, so two can
  * answer at once; the service and its ongoing notification end with the LAST one, not the first. Main thread only, as
  * TurnService's start/finish are.
  */

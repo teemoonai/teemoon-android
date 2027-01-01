@@ -1,14 +1,14 @@
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; healAutoLabels, generatedLabelPlace,
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; healAutoLabels, generatedLabelPlace,
 //        isGeneratedLabel, looksLikeAModelRef, fuzzyModelKey, healSelfHostedKeyFlags, mergeDuplicateEndpoints,
-//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS v1.3.0; machineIdentity,
+//        mergeDuplicateMachines, noteMerge) and teemoon/Providers/Provider.swift (iOS v1.3.2; machineIdentity,
 //        unequipping). Pure functions over the provider list; the app's store applies the results and owns the log.
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; isGeneratedLabel's catalogue words: the saved live list)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; nearAIProvider: the active near.ai setup first)
-// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.0; addProvider: the fold, the on-device exemption, the union)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
-// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.0; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; isGeneratedLabel's catalogue words: the saved live list)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; healRetiredNearAIModels(served:), 4b9d154's step in main's shape)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; nearAIProvider: the active near.ai setup first)
+// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.2; addProvider: the fold, the on-device exemption, the union)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; fireworksRetirements: kimi k2.6 → k3 and nemotron 3 super → 3.5 lightning, healRetiredFireworksModels)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; fix/nearai-successor: nearAIRetirements, the notice on every near.ai move, the shared retirementNotice)
+// ports: teemoon/Providers/ProviderStore+Healing.swift (iOS v1.3.2; FireworksRetirement, fireworksRetirements, healRetiredFireworksModels)
 package ai.teemoon.providers
 
 import java.net.URI
@@ -45,7 +45,7 @@ object ProviderHealing {
      * ProviderStore.nearAIProvider: the near.ai setup the trust sheet's "add the key" / "switch model" act on — the
      * ACTIVE one when it is near.ai, else the first. With two near.ai setups, the first-in-list pick edited the one
      * the user was not talking to. ONLY a setup on the chat wire: one posting to /v1/messages seals nothing, so "switch to an end-to-end
-     * encrypted model" must never land on it (1.2.2 security review, backlog #23); with none, the ladder offers to add near.ai.
+     * encrypted model" must never land on it (1.2.2 security review); with none, the ladder offers to add near.ai.
      */
     fun nearAIProvider(providers: List<Provider>, activeId: String?): Provider? {
         fun isNearAI(p: Provider) = ProviderPresets.matching(p.endpoint)?.id == Provider.nearAI.id && p.wireFormat == Provider.WireFormat.OPENAI_CHAT
@@ -279,7 +279,7 @@ object ProviderHealing {
      */
     data class NearAIHeal(val providers: List<Provider>, val moved: List<Provider>, val notices: List<String>, val replaced: Map<String, String> = emptyMap())
 
-    /** The approved retirement wording (iOS retirementNotice). Do not reword without the maintainer's go: it is user-visible copy. */
+    /** The approved retirement wording (iOS retirementNotice). Do not reword without approval: it is user-visible copy. */
     fun retirementNotice(retiredName: String, successorName: String, place: String): String =
         "$retiredName is no longer on $place, so your $place setup now uses $successorName."
 
@@ -313,7 +313,7 @@ object ProviderHealing {
     val fireworksRetirements: List<FireworksRetirement> = listOf(
         FireworksRetirement(retired = "accounts/fireworks/models/kimi-k2p6", successor = "accounts/fireworks/models/kimi-k3",
             retiredName = "kimi k2.6", successorName = "kimi k3", retiredPrice = "$0.95/$4.00"),
-        // 404 on NVIDIA since 2026-10 (the maintainer picked lightning, 2026-10-22; iOS).
+        // 404 on NVIDIA since 2026-10 (lightning; iOS).
         FireworksRetirement(retired = "nvidia/nemotron-3-super-120b-a12b", successor = "nvidia/nemotron-3.5-lightning-30b-a3b",
             retiredName = "nemotron 3 super", successorName = "nemotron 3.5 lightning", retiredPrice = "",
             source = EndpointModelCatalog.Source.NVIDIA, place = "nvidia"),

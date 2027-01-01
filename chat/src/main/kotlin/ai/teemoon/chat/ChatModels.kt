@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatModels.swift (iOS v1.3.0), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
+// ports: teemoon/Chat/ChatModels.swift (iOS v1.3.2), titleSource from aa379d46 (SwiftData @Model → Room @Entity); AttachmentEntity: IMAGES.md §1 (iOS)
 package ai.teemoon.chat
 
 import androidx.room.ColumnInfo
@@ -40,13 +40,13 @@ data class MessageEntity(
     val sourcesJson: String? = null,
     val generatingTimeMs: Long? = null,
     /**
-     * How the reply's turn ended (G3, migration 2 → 3, the maintainer approved 2026-11-06): one of [MessageStatus]. Null reads as
+     * How the reply's turn ended (G3, migration 2 → 3): one of [MessageStatus]. Null reads as
      * complete — every row from before the column, and every user message. A turn writes INTERRUPTED at its start and
      * its final status at its end, so a row still INTERRUPTED at launch is a turn the app was killed in.
      */
     val status: String? = null,
     /**
-     * The sent-before-confirmed mark (the maintainer approved 2026-11-06; iOS's field shape): null — no mark; "pending|<recordKey>"
+     * The sent-before-confirmed mark (iOS's field shape): null — no mark; "pending|<recordKey>"
      * — sent sealed while DCAP/NRAS/TLS were pending for that record; "unconfirmed|<recordKey>" — sent anyway over a check
      * that ended without an answer; "failed|<recordKey>" — those checks then failed hard (terminal). On the question and its
      * reply, stored as the message leaves (ChatDao.gateSave). recordKey = "<fetchedAt epoch ms>|<gatewayNonce ?: gpuNonce, lowercase hex>". A pass clears it
@@ -75,7 +75,7 @@ object MessageStatus {
 }
 
 /**
- * An image in a message (IMAGES.md §1, the maintainer approved 2026-10-25): the pixels re-encoded from a decode in the isolated
+ * An image in a message (IMAGES.md §1): the pixels re-encoded from a decode in the isolated
  * process — never the bytes as they arrived, so no EXIF/XMP/ICC — as a file in app-private storage ([path], relative to
  * the attachments directory), with a small JPEG [thumbnail] for the bubble. A NEW table, Room 1→2, and nothing else:
  * `threads` and `messages` are untouched. The row goes with its message (ON DELETE CASCADE); the file goes through

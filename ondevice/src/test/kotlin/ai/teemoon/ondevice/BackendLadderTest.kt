@@ -21,7 +21,7 @@ class BackendLadderTest {
     }
 
     /**
-     * The Pixel 10's PowerVR (Tensor G5) runs the general file on the CPU (the maintainer 2026-10-26): cached GPU kernels decode
+     * The Pixel 10's PowerVR (Tensor G5) runs the general file on the CPU: cached GPU kernels decode
      * at half speed there and GPU loads take 13.7 s cached / 56.5 s cold, against the CPU's 5.3 / 13.2 s and ~13.5 tok/s.
      */
     @Test fun thePixel10sPowerVrRunsTheGeneralFileOnTheCpu() {
@@ -31,7 +31,7 @@ class BackendLadderTest {
     }
 
     /**
-     * The CPU rung runs a 4096 window whatever is asked (the maintainer 2026-10-26, "processor only": long reply 7.8 s against
+     * The CPU rung runs a 4096 window whatever is asked (processor only: long reply 7.8 s against
      * 10.4 s on the Pixel 10 Pro's CPU); the GPU keeps what it was asked until measured, and nothing is ever raised.
      */
     @Test fun onlyTheCpuRungTakesTheSmallWindow() {
@@ -144,7 +144,7 @@ class BackendLadderTest {
 
     /**
      * An image turn tries only the rungs that run a vision encoder; on an NPU bundle that carries one (the Snapdragon
-     * 8 Elite's, the maintainer 2026-11-12) that is the NPU itself, with the GPU encoder beside it.
+     * 8 Elite's) that is the NPU itself, with the GPU encoder beside it.
      */
     @Test fun anImageTurnKeepsTheNpuOnlyOnABundleThatSeesImages() {
         assertEquals(listOf(BackendKind.NPU), BackendLadder.visionLadder(listOf(BackendKind.NPU), requireNpu = true))
@@ -153,7 +153,7 @@ class BackendLadderTest {
     }
 
     /**
-     * The maintainer 2026-11-12 ("yes": image turns on the Pixel 10 move to the GPU if the measurement says so). Pixel 10 Pro,
+     * Image turns on the Pixel 10 move to the GPU if the measurement says so. Pixel 10 Pro,
      * E2B, three cached GPU runs against the CPU, every answer right: first token 0.72 / 1.50 / 4.15 s for 1 / 4 / 10
      * pictures against 2.09 / 6.31 / 14.37 s, turns 3.9 / 11.7 / 26.8 s against 5.4 / 15.1 / 36.5 s, no slowdown from run
      * to run (the 10-26 cached-kernel halving was text decode). Text on the general file stays on the CPU there.
@@ -166,9 +166,9 @@ class BackendLadderTest {
     }
 
     /**
-     * The maintainer 2026-11-12: "we should have in code a simple way of deciding whether to use gpu or cpu … use the data
-     * you gathered to come up with a rule". docs/bench/2026-11-12-images: flagship GPUs named all 10 pictures right
-     * (Snapdragon 8 Elite SM8750 and 8 Elite Gen 5 SM8850; Tensor G2 GS201, G4, G5), the mid-range ones did not, with no
+     * The code decides between GPU and CPU by a simple rule drawn from the data
+     * gathered. docs/bench/2026-11-12-images: flagship GPUs named all 10 pictures right
+     * (Snapdragon 8 Elite SM8750 and 8 Elite Gen 5 SM8850; Tensor G2 GS201, G4 and G5), the mid-range ones did not, with no
      * error (Galaxy A25, Exynos 1280: 2 of 10; Moto g54, Dimensity 7020: 0 of 10), and the CPU named every one right on
      * every phone. So an image turn uses the GPU only on a Google Tensor or a Snapdragon 8-series chip; anywhere else it
      * runs on the CPU. Text keeps its own ladder.

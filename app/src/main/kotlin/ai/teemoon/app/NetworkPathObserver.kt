@@ -1,4 +1,4 @@
-// ports: teemoon/App/NetworkPathObserver.swift (iOS v1.3.0) — REBUILD over ConnectivityManager
+// ports: teemoon/App/NetworkPathObserver.swift (iOS v1.3.2) — REBUILD over ConnectivityManager
 //        (+isMobileData / +isConstrained, the two the download gate switches on)
 package ai.teemoon.app
 
@@ -40,7 +40,7 @@ class NetworkPathObserver private constructor(initial: Boolean, metered: Boolean
     fun uiTestOverrideMobileData(value: Boolean?) { override = value; recompute(); if (value != null) _isConstrained.value = false }
     private fun recompute() { _mobileData.value = override ?: (_isCellular.value || _isMetered.value) }
 
-    /** Debug-only (journeys, C9): pin the path offline or online, or null to follow the system again. A callback cannot undo it. */
+    /** Debug-only (journeys): pin the path offline or online, or null to follow the system again. A callback cannot undo it. */
     private var satisfiedOverride: Boolean? = null
     private var systemSatisfied = initial
     fun uiTestOverrideSatisfied(value: Boolean?) { satisfiedOverride = value; _isSatisfied.value = value ?: systemSatisfied }

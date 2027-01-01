@@ -1,5 +1,5 @@
 // ports: teemoon/App/PlayBuild.swift @ iOS port pending (1.3)
-// The teemoon play half of the seam (#65), src/playOn: compiled only under `-Pteemoon.playId=true` (app/build.gradle.kts),
+// The teemoon play half of the seam, src/playOn: compiled only under `-Pteemoon.playId=true` (app/build.gradle.kts),
 // the Android form of iOS's `#if PLAY`. src/playOff holds the store's half, the same API doing nothing; main code reaches
 // start over only through these members (PlayBuildGuardTest).
 package ai.teemoon.app

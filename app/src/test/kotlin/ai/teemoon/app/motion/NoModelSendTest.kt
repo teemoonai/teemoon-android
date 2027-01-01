@@ -1,5 +1,5 @@
 // protects: a send to a place saved without a model opens that place's models, sends nothing and keeps the message; after the pick the same
-// message goes, once, by the user's own tap (the maintainer, 2026-12-26; iOS blockedNoModel).
+// message goes, once, by the user's own tap (iOS blockedNoModel).
 // Robolectric, so it lives in the motion package (its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 
@@ -55,7 +55,7 @@ class NoModelSendTest {
         val dao = FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }; lateinit var vm: ChatViewModel
         rule.runOnUiThread {
             vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, canSeeImages = { false },
-                makeTransport = { to, _, model, _, _, _, _ -> object : GenerationTransport {
+                makeTransport = { permit, _, _, _ -> val to = permit.place; val model = permit.place.model; object : GenerationTransport {
                     override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
                         sent += to.id to model; onPartial("an answer"); return TurnResult(content = "an answer")
                     }

@@ -10,25 +10,24 @@
 // evidence to the nonce ([GpuBeside]) and hands the report over without it, and the session asks NVIDIA beside this ([FetchLinks.onList]).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationClient
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.AttestationVerifier
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.FetchedGatewayAttestation
-import ai.teemoon.nearai.FetchedModelAttestations
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.PinnedTransport
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.SdkTimeouts
-import ai.teemoon.nearai.SigningAlgorithm
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
-import ai.teemoon.nearai.VerifiedAttestation
-import ai.teemoon.nearai.verifier.RuntimeMeasurements
+import ai.near.inference.AttestationClient
+import ai.near.inference.AttestationReport
+import ai.near.inference.AttestationVerifier
+import ai.near.inference.ClientBinding
+import ai.near.inference.ErrorCode
+import ai.near.inference.FetchedGatewayAttestation
+import ai.near.inference.FetchedModelAttestations
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.NearAIException
+import ai.near.inference.PinnedTransport
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.SigningAlgorithm
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
+import ai.near.inference.VerifiedAttestation
+import ai.near.inference.verifier.RuntimeMeasurements
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -67,7 +66,7 @@ class ReportCheck internal constructor(
     val unanswered: Boolean = false,
     /** A busy service named this wait (HTTP 429, or its hold after one); null: it wasn't busy. */
     val retryAfterMs: Long? = null,
-    /** Intel's or AMD's documents that stood in because their service couldn't be reached, by address. Nothing on screen reads it (the maintainer's call: such a check passes like any other). */
+    /** Intel's or AMD's documents that stood in because their service couldn't be reached, by address. Nothing on screen reads it (such a check passes like any other). */
     internal val stoodIn: Set<String> = emptySet(),
     /** What the SDK, or a rule of teemoon's, said of a check that didn't pass. For the trust page alone: never read it in a gate. */
     val failures: List<NearFailure> = emptyList(),
@@ -85,8 +84,15 @@ class ReportCheck internal constructor(
  * and this list's GPU evidence is never sent there. [checked]: the machines the record's own list names, whose evidence NVIDIA is asked
  * about under the record. [gpuUnasked]: a machine near.ai lists only now; its signature is neither verified nor a mismatch.
  */
-internal class EcdsaSigners(val checked: List<VerifiedAttestation>, val gpuUnasked: List<VerifiedAttestation>) {
-    companion object { val NONE = EcdsaSigners(emptyList(), emptyList()) }
+internal class EcdsaSigners(val checked: List<VerifiedAttestation>, val gpuUnasked: List<VerifiedAttestation>,
+                            /** The addresses of listed machines whose report couldn't be checked just then: no signer, and no evidence either. */
+                            val unchecked: Set<String> = emptySet()) {
+    /** Whether the list this came from held [address]. */
+    fun names(address: String): Boolean = bare(address).let { a -> a in unchecked || (checked + gpuUnasked).any { bare(it.signer.signingAddress) == a } }
+    companion object {
+        val NONE = EcdsaSigners(emptyList(), emptyList())
+        fun bare(address: String) = address.lowercase().removePrefix("0x")
+    }
 }
 
 /** An AMD SEV-SNP guest's report: no TDX quote, and an envelope ([ModelCandidates.snpEvidenceHex]). */
@@ -110,17 +116,24 @@ internal interface ReportVerifier {
     class Sdk(private val environment: SdkEnvironment, private val log: (String) -> Unit = {}, private val over: (AttestationReport, SeenHardware) -> AttestationVerifier = { _, _ -> AttestationVerifier(environment) }) : ReportVerifier {
         private val tcb = NearSdk.APP_TCB.acceptedStatuses.toList()
         override suspend fun gateway(report: AttestationReport, binding: ClientBinding): VerifiedReport {
+            requireAnAlgorithmTheAppAsksFor(report, CLASSIC)
             val seen = SeenHardware()
             return VerifiedReport(over(report, seen).verifyGatewayAttestation(report, binding, tcb, cpu = watching(report, environment, seen, log)), seen)
         }
-        // NVIDIA being unreachable must not cost the verified key; GPU evidence that is absent is teemoon's own soft line (D2)
+        private fun requireAnAlgorithmTheAppAsksFor(report: AttestationReport, asked: Set<SigningAlgorithm>) {
+            val algorithm = report.signer?.signingAlgorithm ?: return
+            if (algorithm !in asked) throw teemoonsRule(ErrorCode.INPUT_INVALID)
+        }
+        // NVIDIA being unreachable must not cost the verified key; GPU evidence that is absent is teemoon's own soft line
         override suspend fun model(report: AttestationReport, binding: ClientBinding): VerifiedReport {
+            requireAnAlgorithmTheAppAsksFor(report, CLASSIC + NearEncryption.POST_QUANTUM.signingAlgorithm)
             GpuBeside.requireThisRequests(report, binding)
             val seen = SeenHardware()
             return VerifiedReport(over(report, seen).verifyModelAttestation(GpuBeside.without(report), binding, tcb, requireGpuEvidence = false, cpu = watching(report, environment, seen, log)).also(GpuBeside::requireNotVouchedFor), seen)
         }
         override suspend fun unlikeTeemoons(evidence: SnpEvidence): SnpAuth? =
             try { NearSdkAmd.readAlike(evidence); null } catch (e: CancellationException) { throw e } catch (e: Exception) { NearSdkAmd.unread(e) }
+        private companion object { val CLASSIC = setOf(SigningAlgorithm.ED25519, SigningAlgorithm.ECDSA) }
     }
 }
 
@@ -176,7 +189,7 @@ class NearReports internal constructor(
 
     /**
      * [send], a request with the key, on a connection pinned to a verified gateway: the one verified under an hour ago, else one verified here
-     * first, in one attempt (the maintainer's rule, 2026-12-22). Null: none verified, and [send] was not called. A pin refused within the hour
+     * first, in one attempt (rule). Null: none verified, and [send] was not called. A pin refused within the hour
      * wrote no byte (near.ai renewed its certificate): the gateway is verified again; one refused right after that is thrown, with no byte
      * written either.
      */
@@ -194,7 +207,7 @@ class NearReports internal constructor(
 
     sealed interface Listed {
         /** [entries] as served and [reports] as the SDK read them, in one order, asked with [nonce]. */
-        class Given(val entries: List<JsonObject>, val reports: List<AttestationReport>, val binding: ClientBinding) : Listed { val nonce: String get() = binding.nonce }
+        class Given(val entries: List<JsonObject>, val reports: List<AttestationReport>, val binding: ClientBinding, val encryption: NearEncryption) : Listed { val nonce: String get() = binding.nonce }
         /** near.ai rejected the API key on a request that carried it. */
         class KeyRejected(val status: Int) : Listed
         /** No list: an outage, an answer that is none, or one over the limits. Never a verdict. */
@@ -207,7 +220,7 @@ class NearReports internal constructor(
      * decided from it: NVIDIA's answers are read under the record the list ends up in, for the very evidence and nonce it holds, or not at all.
      */
     suspend fun list(baseUrl: String, model: String, apiKey: String, over: HttpTransport, onList: ((payloads: List<String>, nonce: String) -> Unit)? = null,
-                     verifiedGateway: suspend () -> ByteArray?): Listed {
+                     confirmOver: HttpTransport = over, verifiedGateway: suspend () -> ByteArray?): Listed {
         val legs = FetchLegLog.current()
         // teemoon's reading of each answer, made as it lands and before the SDK's: NVIDIA is asked from it, and its checks and screens read it
         var read: Pair<ByteArray, List<JsonObject>> = ByteArray(0) to emptyList()
@@ -217,7 +230,19 @@ class NearReports internal constructor(
         }
         val subject = NearFailureLog.Subject.ListOf(baseUrl, model)
         fun rule(why: String) = failures.note(subject, listOf(NearFailure.teemoons(why, NearFailure.Sentence.LIST_UNREAD, isUnfinished = true)))
-        return when (val asked = CheckTimes.timed("the list asked for and read") { listAsked(baseUrl, model, apiKey, over, ::landed, verifiedGateway) }) {
+        var encryption = NearEncryption.POST_QUANTUM
+        val first = CheckTimes.timed("the list asked for and read") { listAsked(encryption, knownGateway(baseUrl), baseUrl, model, apiKey, over, ::landed, verifiedGateway) }
+        var asked = first.answer
+        if (notOffered(asked)) {
+            val todays = CheckTimes.timed("today's list asked for and read") {
+                listAsked(NearEncryption.TODAY, first.pin?.let { knownGateway(baseUrl) }, baseUrl, model, apiKey, over, ::landed, verifiedGateway) }
+            val pin = first.pin ?: verifiedGateway()
+            val saidByTheGateway = pin != null && (first.pin != null ||
+                notOffered(CheckTimes.timed("the list asked for again, pinned") { listFetched(encryption, null, baseUrl, model, PinnedTransport(confirmOver, pin), { _, _ -> }) }))
+            if (saidByTheGateway) { log("[list] near.ai offers no post-quantum key for this model"); encryption = NearEncryption.TODAY; asked = todays.answer }
+            else { log("[list] \"not offered\" is not the verified gateway's own answer: not taken"); read = ByteArray(0) to emptyList() }
+        }
+        return when (asked) {
             is Asked.Refused -> { failures.note(subject, listOf(NearFailure.of(asked.e, NearSdk.Leg.LISTED))); when {
                 asked.keyed && NearSdk.outcome(asked.e, NearSdk.Leg.LISTED) == NearSdk.Outcome.KEY -> Listed.KeyRejected((asked.e.details["status"] as Number).toInt())
                 else -> Listed.None(unanswered = asked.e.code == ErrorCode.API_TRANSPORT_FAILED)
@@ -232,14 +257,14 @@ class NearReports internal constructor(
                     reports.size > AttestationService.MAX_LISTED_ENCLAVES -> { legs?.note(ListFailure.OVER8); rule("near.ai's list names more than ${AttestationService.MAX_LISTED_ENCLAVES} machines"); Listed.None(false) }
                     // teemoon's own reading of the same bytes must be the same entries, or its checks would speak of another report
                     entries.size != reports.size || entries.indices.any { !sameEntry(entries[it], reports[it]) } -> { log("[list] teemoon and the SDK read different entries"); rule("teemoon and near.ai's sdk read different entries in near.ai's list"); Listed.None(false) }
-                    else -> Listed.Given(entries, reports, asked.value.clientBinding)
+                    else -> Listed.Given(entries, reports, asked.value.clientBinding, encryption)
                 }
             }
         }
     }
 
     /**
-     * THE API KEY NEVER GOES TO A GATEWAY THAT ISN'T VERIFIED (the maintainer's call, 2026-12-22), and this is the one place that decides it:
+     * THE API KEY NEVER GOES TO A GATEWAY THAT ISN'T VERIFIED, and this is the one place that decides it:
      *
      *  1. a gateway verified under an hour ago: the key goes at once, on a connection pinned to that gateway's attested TLS key. A refused
      *     pin wrote no byte (near.ai renewed its key): on to 2.
@@ -251,43 +276,52 @@ class NearReports internal constructor(
      * What each costs in seconds is in docs/SDK_ADOPTION.md, section 3.2. The other requests that carry the key: [toVerifiedGateway] for the
      * check of a key when it is saved, [ecdsaSigners], and the chat's own ([NearWire]).
      */
-    private suspend fun listAsked(baseUrl: String, model: String, apiKey: String, over: HttpTransport,
-                                  landed: (ByteArray, String?) -> Unit, verifiedGateway: suspend () -> ByteArray?): Asked<FetchedModelAttestations> {
-        suspend fun fetch(key: String?, over: HttpTransport) =
-            ask("list", over, keyed = key != null, landed = landed) { client(NearSdk.Leg.LISTED, key, baseUrl, it).fetchModelAttestations(model, signingAlgorithm = SigningAlgorithm.ED25519) }
+    private class ListAnswer(val answer: Asked<FetchedModelAttestations>, val pin: ByteArray?)
+
+    private fun notOffered(asked: Asked<FetchedModelAttestations>) = asked is Asked.Refused && NearKeyOffer.isNotOffered(asked.e, asked.said)
+
+    private suspend fun listFetched(encryption: NearEncryption, key: String?, baseUrl: String, model: String, over: HttpTransport, landed: (ByteArray, String?) -> Unit) =
+        ask("list", over, keyed = key != null, landed = landed) { client(NearSdk.Leg.LISTED, key, baseUrl, it).fetchModelAttestations(model, signingAlgorithm = encryption.signingAlgorithm) }
+
+    private suspend fun listAsked(encryption: NearEncryption, known: ByteArray?, baseUrl: String, model: String, apiKey: String, over: HttpTransport,
+                                  landed: (ByteArray, String?) -> Unit, verifiedGateway: suspend () -> ByteArray?): ListAnswer {
+        suspend fun fetch(key: String?, over: HttpTransport) = listFetched(encryption, key, baseUrl, model, over, landed)
         val key = apiKey.takeIf { it.isNotEmpty() }
-        val known = knownGateway(baseUrl)
         if (key != null && known != null) {
             val answer = fetch(key, PinnedTransport(over, known))
-            if ((answer as? Asked.Refused)?.e?.code != ErrorCode.BINDING_SPKI_FINGERPRINT_MISMATCH) return answer
+            if ((answer as? Asked.Refused)?.e?.code != ErrorCode.BINDING_SPKI_FINGERPRINT_MISMATCH) return ListAnswer(answer, known)
             log("[list] the gateway's key is not the one verified before"); lastGateway.remove(baseUrl)
         }
         val open = fetch(null, over)
         val refused = (open as? Asked.Refused)?.e?.takeIf { it.code == ErrorCode.API_HTTP_STATUS && (it.details["status"] as? Number)?.toInt() in setOf(401, 403) }
-        if (refused == null || key == null) return open
-        val pin = verifiedGateway() ?: return open.also { log("[list] near.ai wants a key and its gateway isn't verified: not sent") }
-        return fetch(key, PinnedTransport(over, pin))
+        if (refused == null || key == null) return ListAnswer(open, null)
+        val pin = verifiedGateway() ?: return ListAnswer(open, null).also { log("[list] near.ai wants a key and its gateway isn't verified: not sent") }
+        return ListAnswer(fetch(key, PinnedTransport(over, pin)), pin)
     }
 
     /**
      * The enclaves near.ai lists for the turn's model, by the key they sign answers with in ECDSA: asked for once for a record, on the first
-     * answer signed that way, and verified like any report (docs/SDK_ADOPTION.md, D19). With the key, so only pinned to the record's gateway.
+     * answer signed that way, and verified like any report (docs/SDK_ADOPTION.md). With the key, so only pinned to the record's gateway.
      * None when there is no pin, no answer or none verified: the signature then reads "signer unattested"; it never gates a send.
      * Which machine an entry is, is read from what its hardware measured ([ModelCandidates.instanceID]), never from the name it gives itself.
      */
-    internal suspend fun ecdsaSigners(context: TeeContext): EcdsaSigners {
+    internal suspend fun ecdsaSigners(context: TeeContext, /** Ask even when a list is held: a signer it does not name may have joined since. */ again: Boolean = false): EcdsaSigners {
         val held = context.attestation.modelCheck ?: return EcdsaSigners.NONE
-        held.ecdsa?.let { return it }
+        if (!again) held.ecdsa?.let { return it }
         val pin = context.pinnedFingerprint?.hexToBytesOrNull() ?: return EcdsaSigners.NONE
         val asked = ask("receipt", PinnedTransport(environment().transport, pin), keyed = context.apiKey.isNotEmpty()) {
             client(NearSdk.Leg.LISTED, context.apiKey.takeIf { k -> k.isNotEmpty() }, context.baseUrl, it).fetchModelAttestations(context.model, signingAlgorithm = SigningAlgorithm.ECDSA) }
         val given = (asked as? Asked.Given)?.value?.takeIf { it.attestations.size in 1..AttestationService.MAX_LISTED_ENCLAVES } ?: return EcdsaSigners.NONE
         val entries = ModelCandidates.list(asked.body)
         val known = context.attestation.modelCandidates?.enclaves.orEmpty().map { it.instanceID }.filter { it.isNotEmpty() }.toSet()
-        val verified = coroutineScope { given.attestations.map { async { check(it, given.clientBinding).verified } }.awaitAll() }
+        val checks = coroutineScope { given.attestations.map { async { check(it, given.clientBinding) } }.awaitAll() }
+        val verified = checks.map { it.verified }
+        val unchecked = checks.indices.filter { checks[it].verified == null && checks[it].outcome != NearSdk.Outcome.HARD }
+            .mapNotNull { given.attestations[it].signer?.signingAddress?.let(EcdsaSigners::bare) }.toSet()
         val (checked, unasked) = verified.withIndex().filter { it.value != null }.partition { (i, _) ->
             entries.getOrNull(i)?.takeIf { entries.size == given.attestations.size && sameEntry(it, given.attestations[i]) }?.let(ModelCandidates::instanceID) in known }
-        return EcdsaSigners(checked.mapNotNull { it.value }, unasked.mapNotNull { it.value }).also { if (checked.isNotEmpty()) held.ecdsa = it }
+        // held only when every report was checked: one that couldn't be is asked for again with the next signature
+        return EcdsaSigners(checked.mapNotNull { it.value }, unasked.mapNotNull { it.value }, unchecked).also { if (checked.isNotEmpty() && unchecked.isEmpty()) held.ecdsa = it }
     }
 
     private fun sameEntry(entry: JsonObject, report: AttestationReport): Boolean {
@@ -299,7 +333,7 @@ class NearReports internal constructor(
 
     private sealed interface Asked<out T> {
         class Given<T>(val value: T, val body: ByteArray) : Asked<T>
-        class Refused(val e: NearAIException, val keyed: Boolean) : Asked<Nothing>
+        class Refused(val e: NearAIException, val keyed: Boolean, val said: ByteArray? = null) : Asked<Nothing>
     }
 
     /**
@@ -311,26 +345,27 @@ class NearReports internal constructor(
                                             landed: ((ByteArray, String?) -> Unit)? = null, fetch: suspend (SdkEnvironment) -> T): Asked<T> {
         var last = NearAIException(ErrorCode.API_TRANSPORT_FAILED, isRetryable = true)
         var hinted: Long? = null
+        var said: ByteArray? = null
         for (attempt in 0 until attempts) {
             if (attempt > 0) delay(hinted ?: (1_000L shl (attempt - 1)))
             hinted = null
             val tap = Tap(over, landed)
             try {
-                withTimeoutOrNull(CALL_MS) { fetch(SdkEnvironment(tap, timeouts = SdkTimeouts(attestation = CALL_MS.milliseconds))) }?.let { return Asked.Given(it, tap.body()) }
+                withTimeoutOrNull(CALL_MS) { fetch(SdkEnvironment(tap)) }?.let { return Asked.Given(it, tap.body()) }
                 last = NearAIException(ErrorCode.API_TRANSPORT_FAILED, mapOf("reason" to "timeout"), isRetryable = true)
             } catch (e: CancellationException) {
                 currentCoroutineContext().ensureActive()   // this fetch's own cancel; a call stopped by anything else gave no answer
                 last = NearAIException(ErrorCode.API_TRANSPORT_FAILED, mapOf("reason" to "cancelled"), isRetryable = true)
-            } catch (e: NearAIException) { last = e }
+            } catch (e: NearAIException) { last = e; said = tap.body() }
             val status = (last.details["status"] as? Number)?.toInt().takeIf { last.code == ErrorCode.API_HTTP_STATUS }
             log("[$label] attempt ${attempt + 1}: ${last.code}${status?.let { " HTTP $it" } ?: last.cause?.let { " ${it::class.simpleName}" } ?: ""}")
             when {
                 last.code == ErrorCode.API_TRANSPORT_FAILED || (status != null && status >= 500) -> Unit
-                status != null && attempt < attempts - 1 -> hinted = AttestationService.hintedRetryWait(status, tap.hint(), 1_000L shl attempt) ?: return Asked.Refused(last, keyed)
-                else -> return Asked.Refused(last, keyed)
+                status != null && attempt < attempts - 1 -> hinted = AttestationService.hintedRetryWait(status, tap.hint(), 1_000L shl attempt) ?: return Asked.Refused(last, keyed, said)
+                else -> return Asked.Refused(last, keyed, said)
             }
         }
-        return Asked.Refused(last, keyed)
+        return Asked.Refused(last, keyed, said)
     }
 
     /** Keeps the answer the SDK was handed: its bytes, which teemoon reads its own fields from, and its retry hint. */
@@ -338,7 +373,7 @@ class NearReports internal constructor(
         @Volatile private var last: TransportResponse? = null
         private val body: ByteArray by lazy(::read)
         override suspend fun send(request: TransportRequest): TransportResponse =
-            over.send(request.copy(maxResponseBytes = minOf(request.maxResponseBytes, AttestationService.MAX_LIST_BYTES))).also {
+            over.send(request.copy(timeout = minOf(request.timeout, CALL_MS.milliseconds), maxResponseBytes = minOf(request.maxResponseBytes, AttestationService.MAX_LIST_BYTES))).also {
                 last = it; if (it.status in 200..299) landed?.invoke(body, NONCE.find(request.url)?.groupValues?.get(1)) }
         override suspend fun stream(request: TransportRequest): TransportStreamingResponse = over.stream(request)
         fun hint(): RetryAfter = last?.let { RetryAfter.read(it.headers["Retry-After-Ms"], it.headers["Retry-After"], System.currentTimeMillis()) } ?: RetryAfter.Absent
@@ -384,7 +419,7 @@ class NearReports internal constructor(
             return@withContext localFault("cancelled", report)
         } catch (e: NearAIException) {
             log("[reports] $leg $e: ${e.cause?.message}")
-            // a refused set of documents must not be served to the re-verify (iOS backlog #48, row 36); a genuine quote's status says nothing about it
+            // a refused set of documents must not be served to the re-verify (iOS, row 36); a genuine quote's status says nothing about it
             if (e.code == ErrorCode.QUOTE_VERIFICATION_FAILED && !NearSdk.couldntRun(e)) forget()
             return@withContext failed(e, report, leg)
         }
@@ -504,6 +539,17 @@ class NearReports internal constructor(
                 else -> ModelCandidates.Why.QUOTE_INVALID
             })
         }
+    }
+}
+
+object NearKeyOffer {
+    private val REFUSED_PARAMETERS = setOf("key_mode", "signing_algo")
+
+    fun isNotOffered(e: NearAIException, said: ByteArray?): Boolean {
+        if (e.code != ErrorCode.API_HTTP_STATUS || (e.details["status"] as? Number)?.toInt() != 400 || said == null) return false
+        val error = runCatching { Json.parseToJsonElement(String(said, Charsets.UTF_8)).jsonObject["error"] as? JsonObject }.getOrNull() ?: return false
+        fun s(k: String) = (error[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+        return s("type") == "invalid_request_error" && s("param") in REFUSED_PARAMETERS
     }
 }
 

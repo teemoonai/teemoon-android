@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/KeyPaste.swift @ iOS port pending (1.3) (#65 onboarding, the iOS play line)
+// ports: teemoon/Providers/KeyPaste.swift @ iOS port pending (1.3) (onboarding, the iOS play line)
 package ai.teemoon.providers
 
 /**
@@ -6,8 +6,8 @@ package ai.teemoon.providers
  * conformance/vendor/keypaste.json, its providers beside the presets keyproviders.json (KeyPasteKitTest, KeyProviderTableTest); iOS
  * ports nothing from here — Android parses as those files say.
  * Never return, store or log the raw text — the result holds only the keys found and a count of the other lines
- * (#65 spec: "everything else is dropped and never shown, stored or sent … the screen says only 'ignored N other
- * lines'"). [Found.toString] prints a key's last four only, and never the variable's name
+ * (everything else is dropped and never shown, stored or sent; the screen says only "ignored N other
+ * lines"). [Found.toString] prints a key's last four only, and never the variable's name
  * or the address (another key can stand in either), so a row in a log or a crash report carries no key.
  *
  * Offsets are UTF-16 units, as NSString's are on iOS, so a range found here is the range the Swift found.

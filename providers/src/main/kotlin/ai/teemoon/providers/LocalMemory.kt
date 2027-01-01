@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.0; LocalMemory only), (the memory-fit rule)
+// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.2; LocalMemory only), (the memory-fit rule)
 package ai.teemoon.providers
 
 import java.util.Locale
@@ -32,7 +32,7 @@ object LocalMemory {
     fun loadNeedMB(sizeMB: Int, peakFootprintMB: Int?): Int = (peakFootprintMB ?: sizeMB) + headroomMB
 
     /**
-     * Android-only (pm 2026-10-30, within the maintainer's "Yes" to fixing the false warnings): the headroom the load gate adds.
+     * Android-only (within to fixing the false warnings): the headroom the load gate adds.
      * At or above the model's RAM floor, none — a load takes availMem down by its file size within 1% (Pixel 8a and 6a,
      * Test Lab 2026-10-30), and a 6 GB phone still had ~600 MB after three image turns; with 512 the gate declined both
      * phones in the first seconds after launch (availMem 2645 / 2539 MB against 2980). Below the floor, [headroomMB].

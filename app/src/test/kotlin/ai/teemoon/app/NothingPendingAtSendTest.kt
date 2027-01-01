@@ -1,8 +1,8 @@
-// ports: teemoonTests/NothingPendingAtSendTests.swift (iOS v1.3.0; all 7)
+// ports: teemoonTests/NothingPendingAtSendTests.swift (iOS v1.3.2; all 7)
 //
-// S30 (the maintainer 2026-11-07): "the user feels like the e2ee is theater if status show verifying and the message still
+// S30: "the user feels like the e2ee is theater if status show verifying and the message still
 // goes out". Nothing leaves while anything is pending: a hard verdict, a stale record's refetch, image provenance, the near.ai
-// tier. At the settle timeout the send asks; provenance alone asks its own question. An inconclusive provenance lookup (T2b)
+// tier. At the settle timeout the send asks; provenance alone asks its own question. An inconclusive provenance lookup
 // asks too. TLA+ NothingPendingAtSend, ChipNeverVerifyingAtSend.
 //
 // The Pixel log behind it (2026-11-07 15:07:30): a record 82 min past attestationMaxAge sent at once, sealed to the old key,
@@ -90,7 +90,7 @@ class NothingPendingAtSendTest {
         val sent = mutableListOf<Sent>()
         val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(storeOver(dao)), threadId = "t", provider = { near }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, _, _, tee, _, _, _ -> sent += Sent(tee?.attestation?.gpuNonce, tee?.e2eePeer != null, session.chipState, session.sealedButHardwareUnconfirmed); transport })
+            makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; sent += Sent(tee?.attestation?.gpuNonce, tee?.e2eePeer != null, session.chipState, session.sealedButHardwareUnconfirmed); transport })
         return Chat(vm, session, transport, sent, dao)
     }
 
@@ -164,9 +164,9 @@ class NothingPendingAtSendTest {
             as kotlinx.serialization.json.JsonObject).let { ((it["vectors"] as kotlinx.serialization.json.JsonObject)["positives"] as kotlinx.serialization.json.JsonArray)[0] as kotlinx.serialization.json.JsonObject }
         fun text(name: String) = (kit[name] as kotlinx.serialization.json.JsonPrimitive).content
         val asked = java.util.concurrent.CountDownLatch(1); val folder = java.nio.file.Files.createTempDirectory("sigstore").toFile()
-        val silent = object : ai.teemoon.nearai.HttpTransport {
-            override suspend fun stream(request: ai.teemoon.nearai.TransportRequest) = error("nothing here streams")
-            override suspend fun send(request: ai.teemoon.nearai.TransportRequest): ai.teemoon.nearai.TransportResponse { asked.countDown(); awaitCancellation() }
+        val silent = object : ai.near.inference.HttpTransport {
+            override suspend fun stream(request: ai.near.inference.TransportRequest) = error("nothing here streams")
+            override suspend fun send(request: ai.near.inference.TransportRequest): ai.near.inference.TransportResponse { asked.countDown(); awaitCancellation() }
         }
         val verifier = ai.teemoon.confidential.ProvenanceVerifier(keys = ai.teemoon.confidential.CurrentSigstoreKeys(java.io.File(folder, "keys"), silent))
         val c = chat("zai-org/S30-SIGSTORE-PROBE", settleMs = 300, services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true,
@@ -397,7 +397,7 @@ class NothingPendingAtSendTest {
                 assertEquals("precondition: the reply streams", 1, c.transport.calls)
                 val kept = c.dao.messages.sortedBy { it.timestamp }   // what a kill now leaves
                 assertEquals("$how", listOf("user" to how, "assistant" to how), marks(kept)); assertTrue(kept.all { it.isE2EE })
-                val next = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(c.dao), threadId = "t", provider = { null }, makeTransport = { _, _, _, _, _, _, _ -> error("nothing is sent") })
+                val next = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(c.dao), threadId = "t", provider = { null }, makeTransport = { _, _, _, _ -> error("nothing is sent") })
                 next.restore(kept)
                 val reply = next.state.value.messages.last()
                 val line = when (how) { "pending" -> ReplyMarkerCopy.SENT_WHILE_CHECKING; "unconfirmed" -> ReplyMarkerCopy.SENT_UNCONFIRMED; else -> null }
@@ -434,7 +434,7 @@ class NothingPendingAtSendTest {
                 fun settle() { s.gpuAttestation = if (end == "pass") NrasVerification.Verified else NrasVerification.Failed("NVIDIA attestation verdict: FAIL") }
                 val want: Pair<List<String?>, Int> = when (end) {
                     "kill" -> {
-                        val next = ChatViewModel(repo = repo, threadId = "t", provider = { null }, makeTransport = { _, _, _, _, _, _, _ -> error("nothing is sent") })
+                        val next = ChatViewModel(repo = repo, threadId = "t", provider = { null }, makeTransport = { _, _, _, _ -> error("nothing is sent") })
                         next.restore(c.dao.messages.sortedBy { it.timestamp }); val reply = next.state.value.messages.last()
                         assertEquals("marker.didntFinish" to ReplyMarkerCopy.SENT_UNCONFIRMED, reply.marker to sentMarkOf(reply.sentBeforeConfirmed)?.let { ReplyMarkerCopy.text(it.first) })
                         listOf("unconfirmed", "unconfirmed") to counted

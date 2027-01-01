@@ -5,7 +5,7 @@
 // Fixtures: the four 1214 guests of 2026-12-17 (LiveDsv41.snpAbliterated) and AMD KDS's answers of the same day (AmdFixtures).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.verifier.VerifierException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -116,7 +116,7 @@ class SnpGluePairingTest {
         assertEquals(listOf(NearSdkAmd.CRL_PATH), asks.answers.paths)
     }
 
-    /** Round 2 (L4): attached certificates are read only as ASK then VCEK. One entry, or three, is evidence, refused before any request. */
+    /** Attached certificates are read only as ASK then VCEK. One entry, or three, is evidence, refused before any request. */
     @Test fun aCertificateTableThatIsNotAPairIsEvidence() = runTest {
         val none = TestSdk({ url -> throw AssertionError("nothing is fetched for $url") }, AmdFixtures.CAPTURED_AT)
         val amd = none.amd

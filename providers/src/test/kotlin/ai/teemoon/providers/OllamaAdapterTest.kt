@@ -1,5 +1,5 @@
-// ports: teemoonTests/OllamaAdapterTests.swift (iOS v1.3.0)
-// ports: teemoonTests/OllamaShortlistTests.swift (iOS v1.3.0; refProblem + installedMatch suites)
+// ports: teemoonTests/OllamaAdapterTests.swift (iOS v1.3.2)
+// ports: teemoonTests/OllamaShortlistTests.swift (iOS v1.3.2; refProblem + installedMatch suites)
 package ai.teemoon.providers
 
 import kotlinx.serialization.json.Json

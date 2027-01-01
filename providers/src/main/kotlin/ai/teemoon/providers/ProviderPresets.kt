@@ -1,9 +1,9 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the preset facts and helpers that Provider.kt's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the preset facts and helpers that Provider.kt's
 //        preset table lacks: signup URLs, descriptions, default-model rules, key-gated hosts, console recovery;
 //        the KnownModel tables are KnownModelNearAI.kt). The four presets themselves are Provider.presets.
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; open-weight default rules for fireworks/openrouter/nvidia,
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; open-weight default rules for fireworks/openrouter/nvidia,
 //        defaultModelRule through matchingPreset, nvidia's 40-per-minute caption). keyValidationEndpoint's OpenRouter
-//        case (iOS v1.3.0).
+//        case (iOS v1.3.2).
 package ai.teemoon.providers
 
 import java.net.URI
@@ -36,7 +36,7 @@ object ProviderPresets {
     val modelListRequiresKeyHosts: Set<String> = setOf("api.x.ai", "api.fireworks.ai", "api.anthropic.com")
 
     val defaultModelRules: Map<String, ModelDefaultRule> = mapOf(
-        // The model a provider starts with (the maintainer, 2026-12-27) is its preset's own; the rule after it is for a list that no longer has it.
+        // The model a provider starts with is its preset's own; the rule after it is for a list that no longer has it.
         Provider.nearAI.id to ModelDefaultRule.Preferring(Provider.nearAI.model, ModelDefaultRule.MostExpensive(e2eeOnly = true)),
         Provider.grok.id to ModelDefaultRule.First,          // closed weights; the list is newest-first
         // Open-weight hosts: the strongest published model wins, by price tier, then parameter count, then recency —

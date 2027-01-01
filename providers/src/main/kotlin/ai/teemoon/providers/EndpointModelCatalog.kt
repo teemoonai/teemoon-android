@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.3.0; FailureKind, ProbeResult, failureKind,
+// ports: teemoon/Providers/EndpointModelCatalog.swift (iOS v1.3.2; FailureKind, ProbeResult, failureKind,
 //        Source, probe, fetchList, OpenAIModelsResponse. LocalServerKind is its own file.)
 package ai.teemoon.providers
 
@@ -77,7 +77,7 @@ object EndpointModelCatalog {
         NVIDIA,
         /**
          * Anthropic's own /v1/models (x-api-key, paged; [AnthropicAdapter]). Only for api.anthropic.com: a Messages endpoint
-         * elsewhere lists through its host's own catalogue (near.ai's, OpenRouter's). iOS port pending (1.2.2), backlog #23.
+         * elsewhere lists through its host's own catalogue (near.ai's, OpenRouter's). iOS port pending (1.2.2).
          */
         ANTHROPIC,
         /** Plain `GET {base}/models` — a self-hosted server or an unknown cloud. */

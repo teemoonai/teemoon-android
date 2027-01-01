@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; incidentWarning, incidentKnownImages)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; incidentWarning, incidentKnownImages)
 //
 // An extension in its own file, as iOS has it in +Verdict: SendGateTimeoutTest.theGateNeverReadsTheAuditsIndex (iOS's tripwire, "the audits
 // can't block a send") keeps ConfidentialSession.kt itself free of the audits index.
@@ -21,12 +21,12 @@ val ConfidentialSession.incidentKnownImages: IncidentWarning.KnownImages?
         listFailed = attestation?.modelCandidatesListFailed == true, listedScopes = listedNearScopes)
 
 /**
- * What the screens show of [incidentWarning] (1.1.2 trust UI, android leads): every matched incident, open ones included (the maintainer's
- * rule: an open incident warns everyday), strongest first, on the session's clock. Every view reads this, never [incidentWarning].
+ * What the screens show of [incidentWarning] (1.1.2 trust UI, Android leads): every matched incident, open ones included (the
+ * rule is that an open incident warns everyday), strongest first, on the session's clock. Every view reads this, never [incidentWarning].
  */
 fun ConfidentialSession.incidentNotices(audit: AuditIndex, firstSeen: (AuditIndex.Incident) -> Long? = IncidentFirstSeen.device): List<IncidentNotice.Notice> {
     val now = clockNow().toEpochMilli()
-    // A CHAT WITH NOTHING TO ATTEST IS STILL ON ITS PROVIDER (the maintainer 2026-11-27: "it doesn't appear when model is near kimi k3").
+    // A CHAT WITH NOTHING TO ATTEST IS STILL ON ITS PROVIDER.
     // A plain near.ai model (attested 3p, no confidential endpoint: Kimi K3) has AttestationState.NONE, and the screens dropped
     // every incident for it, but a provider:nearai record covers it as much as a sealed chat. Matched on the provider and model
     // alone: its path and images are not read for this chat, so the session's (possibly an earlier sealed model's) are not used,

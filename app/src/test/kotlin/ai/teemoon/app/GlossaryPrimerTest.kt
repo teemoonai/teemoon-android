@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.3.0; GlossaryEntry.primer, GlossarySheet, primerSection)
+// ports: teemoon/Views/Chat/VerificationRunView.swift (iOS v1.3.2; GlossaryEntry.primer, GlossarySheet, primerSection)
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -77,13 +77,13 @@ class GlossaryPrimerTest {
         }
     }
 
-    /** Audit 2026-10-30 (the maintainer): the phone checks the images the launch config names, not what the enclave booted (1.2). */
+    /** Audit 2026-10-30: the phone checks the images the launch config names, not what the enclave booted (1.2). */
     @Test fun thePrimerDoesNotClaimWhatTheEnclaveBooted() {
         assertFalse(primer.definition.contains("booted"))
         assertTrue(primer.definition.contains("the images named at launch"))
     }
 
-    /** The maintainer, 2026-12-26, character for character (curly apostrophes as the sheet draws them). */
+    /** Approved wording, character for character (curly apostrophes as the sheet draws them). */
     @Test fun theBeatsAreTheApprovedCopy() {
         assertEquals(listOf(
             "the model reads your messages inside a secure enclave, a sealed part of the chip. the machine’s operator can’t read enclave memory from outside. " +

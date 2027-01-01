@@ -1,7 +1,7 @@
-// ports: teemoonTests/IncidentExposureTests.swift, ApprovedWording112Tests.swift (iOS v1.3.0; the open-incident wording pinned and guarded; the entry points pick open vs dated)
-// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.3.0; IncidentExposureCopyTests: audit's condition 3, the string guard; the qualifier list, the
+// ports: teemoonTests/IncidentExposureTests.swift, ApprovedWording112Tests.swift (iOS v1.3.2; the open-incident wording pinned and guarded; the entry points pick open vs dated)
+// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.3.2; IncidentExposureCopyTests: audit's condition 3, the string guard; the qualifier list, the
 //        empty state's pin, rendered literals); before that
-// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.3.0; ApprovedWording112EnclaveTests.exposureCopy, datesComeFromTheIncidentWindow)
+// ports: teemoonTests/ApprovedWording112Tests.swift (iOS v1.3.2; ApprovedWording112EnclaveTests.exposureCopy, datesComeFromTheIncidentWindow)
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals
@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * Audit's condition (3), pinned on every string the filter, badge, divider, incident rows and empty state can show: no
- * string says or implies that an unmarked chat was not exposed. The wording is final (the maintainer 2026-11-26, "Text ok", android session);
+ * string says or implies that an unmarked chat was not exposed. The wording is final;
  * no screen shows it yet.
  */
 class IncidentExposureCopyTest {
@@ -66,21 +66,21 @@ class IncidentExposureCopyTest {
     }
 
     /**
-     * The exposure copy is shown by the 1.1.2 trust UI only (the maintainer's picks 4A / D1 / Q1, 2026-11-26): the list's chips, badge and
+     * The exposure copy is shown by the 1.1.2 trust UI only: the list's chips, badge and
      * qualifier, the transcript's divider, the incident card and band's "what happened". A new reader is a decision, not a drift.
      */
     @Test fun onlyThePickedSurfacesReadTheExposureCopy() {
         val readers = File("..").walkTopDown().onEnter { it.name != "build" && it.name != ".git" && it.name != ".gradle" }
             .filter { it.isFile && it.extension == "kt" && "/src/main/" in it.path && it.name != "IncidentExposureCopy.kt" && "IncidentExposureCopy" in it.readText() }
             .map { it.name }.toSortedSet()
-        // IncidentSheet.kt: the one-time sheet's "what happened" (the maintainer's pick "B + lock tweak", 2026-11-27, incident-exposure-filter.md:43)
+        // IncidentSheet.kt: the one-time sheet's "what happened" (incident-exposure-filter.md:43)
         assertEquals(sortedSetOf("ExposureFilter.kt", "ExpertViews.kt", "IncidentSheet.kt", "TrustScreen.kt"), readers)
     }
 
     /** The new placeholder wording around the filter passes the same guard. */
     @Test fun theFiltersNewWordingPassesTheGuard() { for (s in ExposureFilterCopy.all) assertEquals(s, emptyList<String>(), violations(s)) }
 
-    /** iOS ApprovedWording112EnclaveTests.exposureCopy, with 578acaed's divider (the maintainer's pick). */
+    /** iOS ApprovedWording112EnclaveTests.exposureCopy, with 578acaed's divider. */
     @Test fun exposureCopy() {
         val d = "6\u20138 november"
         assertEquals("may have been exposed", IncidentExposureCopy.FILTER_LABEL)
@@ -112,7 +112,7 @@ class IncidentExposureCopyTest {
         assertEquals("unreadable start", "", IncidentExposureCopy.dates(w("soon", "2026-11-08")))
     }
 
-    /** iOS (the maintainer's version 2, typed in ios 2026-11-26): the open-incident wording, word for word, under the condition-3 guard. */
+    /** iOS (version 2, typed in ios): the open-incident wording, word for word, under the condition-3 guard. */
     @Test fun openIncidentWording() {
         val f = IncidentExposureCopy.SAMPLE_FROM
         assertEquals("encrypted near.ai messages sent since the incident began on 6 november. it isn't over, so new near.ai messages may be seen too. teemoon can't tell which unencrypted near.ai messages were sent, so other chats may also have been seen.",

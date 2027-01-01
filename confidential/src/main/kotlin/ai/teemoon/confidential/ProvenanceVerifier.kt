@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.3.0; BuildIdentityPolicy, ProvenanceVerifier;
+// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.3.2; BuildIdentityPolicy, ProvenanceVerifier;
 //        the ImageProvenance value type is ImageProvenance.kt)
 //
 // Verifies that a container image running inside the enclave was built and
@@ -14,12 +14,13 @@
 // whose signature counts, for which digest, and what the reader is told.
 package ai.teemoon.confidential
 
-import ai.teemoon.sigstore.BundleRefusal
-import ai.teemoon.sigstore.BundleRefusedException
-import ai.teemoon.sigstore.SigstoreBundle
-import ai.teemoon.sigstore.VerificationPolicy
-import ai.teemoon.sigstore.VerifiedBundle
-import ai.teemoon.sigstore.Verifier
+import ai.near.sigstore.BundleRefusal
+import ai.near.sigstore.BundleRefusedException
+import ai.near.sigstore.SigstoreBundle
+import ai.near.sigstore.TrustedRootUpdateException
+import ai.near.sigstore.VerificationPolicy
+import ai.near.sigstore.VerifiedBundle
+import ai.near.sigstore.Verifier
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -63,6 +64,7 @@ class ProvenanceVerifier(val policies: List<BuildIdentityPolicy> = BuildIdentity
     suspend fun verify(attestationJson: ByteArray, expectedDigest: String): ImageProvenance = try {
         checked(attestationJson, expectedDigest)
     } catch (e: Refused) { ImageProvenance.Unverified(e.reason, e.usedOlderKeys) }
+    catch (e: TrustedRootUpdateException) { ImageProvenance.Unverified(ImageProvenance.Reason.FetchTransient(e.reason.code, ImageProvenance.TransientSource.SIGSTORE)) }
 
     private class Refused(val reason: ImageProvenance.Reason, val usedOlderKeys: Boolean = false) : Exception(null, null, false, false)
     private fun malformed(detail: String): Nothing = throw Refused(ImageProvenance.Reason.MalformedBundle(detail))

@@ -1,5 +1,5 @@
-// android leads; iOS ports from this commit (1.1.2 incident warning: the maintainer's pick "B + lock tweak", 2026-11-27 in review,
-// the planning notes). The sheet as the trust state holder derives it; since (2026-12-12) the lock is not the incident's.
+// android leads; iOS ports from this commit (1.1.2 incident warning).
+// The sheet as the trust state holder derives it; the lock is not the incident's.
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex
@@ -25,9 +25,9 @@ import java.time.Instant
 
 class IncidentSheetTest {
     /**
-     * (the maintainer 2026-12-12 via review: "the hack notice is informational and shouldn't change to orange. the attestation lock and the
-     * title lock should have same color"): the incident adds no tint. The hero (and so the title lock) is the record's own: green on this
-     * verified fixture, neutral on a plain chat. These rows asserted the lock orange while open or unseen until then (the maintainer 2026-11-27).
+     * The notice is informational and does not turn the lock orange; the attestation lock and the
+     * title lock have the same colour: the incident adds no tint. The hero (and so the title lock) is the record's own: green on this
+     * verified fixture, neutral on a plain chat. These rows asserted the lock orange while open or unseen until then.
      */
     private fun noIncidentTint(t: TrustSnapshot) = t.heroTone == (if (t.state == AttestationState.NONE) TrustTone.NEUTRAL else TrustTone.OK)
 
@@ -134,7 +134,7 @@ class IncidentSheetTest {
         assertNull(after.incidentSheet)
         assertTrue(noIncidentTint(after))
         assertTrue("the expert row still lists it", after.incidents.isNotEmpty())
-        // The maintainer 2026-12-08: "The incident screen should stay for a month after launch, not dismiss tomorrow." A device that first
+        // The incident screen stays for a month after a late first launch too. A device that first
         // loads the record on 2026-12-11 shows the sheet on 2026-12-12, past the window's own 30 days (the lock stays untinted).
         val launched = trustSnapshot(s, p, audit = f.audit(), incidentSeen = seen::isSeen,
             firstSeen = { java.time.Instant.parse("2026-12-11T00:00:00Z").toEpochMilli() })

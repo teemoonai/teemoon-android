@@ -1,7 +1,7 @@
 // ports: teemoonTests/KeyFixTests.swift @ iOS port pending (1.3)
 // ports: teemoonTests/ModelStarsTests.swift @ iOS port pending (1.3)
 //
-//  F1 + F2. A key the provider rejects at send (401/403) gets a fix-it card in the transcript under the unsent
+// A key the provider rejects at send (401/403) gets a fix-it card in the transcript under the unsent
 // message: key field, key page, "save and send". No key saved at all: the same card as a panel over the
 // composer (it replaces the "no api key" alert and the jump to the key form), plus "send with something else".
 // The message is kept; the card saves the key through the shipped save check and the chat resends.

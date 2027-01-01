@@ -1,14 +1,14 @@
 // android leads (docs/SDK_ADOPTION.md, section 15.4, 2026-12-24); iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AmdCpuVerifier
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.CpuVerifiers
-import ai.teemoon.nearai.IntelCpuVerifier
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.VerifiedAttestation
-import ai.teemoon.nearai.VerifierFailure
+import ai.near.inference.AmdCpuVerifier
+import ai.near.inference.AttestationReport
+import ai.near.inference.CpuVerifiers
+import ai.near.inference.IntelCpuVerifier
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.VerifiedAttestation
+import ai.near.inference.VerifierFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

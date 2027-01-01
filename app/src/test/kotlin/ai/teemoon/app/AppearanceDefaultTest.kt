@@ -1,4 +1,4 @@
-// Android leads (1.1.2); iOS ports from this commit. The maintainer 2026-10-30 ("Your rec", the planning notes): settings →
+// Android leads (1.1.2); iOS ports from this commit. Settings →
 // appearance → mode = automatic / dark / light. An install that has run teemoon before keeps dark after the update until
 // the user changes the mode; a new install takes automatic, which follows the phone. The key and its values are iOS's
 // (75682e84, `appColorScheme` = "automatic" | "dark" | "light"; reverted there in 941da701 for 1.1.0), so the two apps
@@ -74,7 +74,7 @@ class AppearanceDefaultTest {
     }
 
     @Test fun theRowsWordsAreTheApprovedOnes() {
-        // theme-strings, approved on the review page 2026-10-30 22:45Z: "mode", "automatic · dark · light"
+        // approved wording: "mode", "automatic · dark · light"
         assertEquals("mode", AppearanceCopy.MODE)
         assertEquals(listOf("automatic", "dark", "light"), AppAppearanceMode.entries.map { it.label })
     }

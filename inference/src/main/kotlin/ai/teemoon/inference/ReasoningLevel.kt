@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/ReasoningLevel.swift (iOS v1.3.0)
+// ports: teemoon/Inference/ReasoningLevel.swift (iOS v1.3.2)
 //
-// Developer mode's reasoning level per model (docs/REASONING_LEVEL.md upstream, the maintainer 2026-11-13). Read per request
+// Developer mode's reasoning level per model (docs/REASONING_LEVEL.md upstream). Read per request
 // by the transport, so the app hands it a [chooser] (iOS reads UserDefaults here; this module has no settings). Never a
 // compiled list of levels: the model's own, or the control's.
 package ai.teemoon.inference
@@ -58,13 +58,13 @@ object ReasoningLevel {
     }
 
     /**
-     * What the row and its footer say after a refusal, in one place (pm's wording, card approved 2026-11-13). No field
+     * What the row and its footer say after a refusal, in one place (wording, card approved). No field
      * is sent then, so the row says the model's own default: not "none", which is a level some models list.
      */
     const val REFUSED_VALUE = "model's default"
-    /** The where sheet's bar and the levels page's title (the maintainer 2026-11-13, card composer-reasoning-chip; draft words). */
+    /** The where sheet's bar and the levels page's title (card composer-reasoning-chip; draft words). */
     const val TITLE = "reasoning"
-    /** The levels page's footer (pm's draft, 2026-11-13); a refusal note follows it. */
+    /** The levels page's footer (draft); a refusal note follows it. */
     const val LEVELS_FOOTER = "higher levels think longer before answering, so replies take longer and can cost more."
     fun refusedFooter(level: String) = "the server refused $level, so teemoon leaves the setting out and this model uses its own default for now."
 

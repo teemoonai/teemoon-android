@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS port pending (1.2.2); backlog #78 cause 3: the re-verify's small progress indicator, disabled while it runs)
-// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.0; 1.1.1 audit A9: the ladder intro)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS port pending (1.2.2); cause 3: the re-verify's small progress indicator, disabled while it runs)
+// ports: teemoon/Views/Chat/TrustLadderView+Hero.swift (iOS v1.3.2; the ladder intro)
 // Renders a TrustSnapshot: the hero verdict, then the everyday chain and
 // pillars or the expert evidence — what you still trust, and the self-verify
 // script. (The documented verification run itself is VerificationRun.kt's
@@ -83,9 +83,9 @@ fun TrustTone.color(palette: TeemoonPalette): Color = when (this) {
 }
 
 /**
- * The tone as a MARK — the hero's shield, the title lock, a warning triangle — rather than text (backlog #9, pm's call for 1.2.1
- * after the maintainer 2026-12-10 "Why is the color that awful" and 2026-12-12 "the attestation lock and the title lock should have same
- * color"): the orange state is the one warning orange, [Palette.warningMark] (systemOrange #FF9500 / #FF9F0A); orange TEXT keeps
+ * The tone as a MARK — the hero's shield, the title lock, a warning triangle — rather than text (changed for 1.2.1
+ * because the old colour looked awful, and the attestation lock and the title lock have the same
+ * colour): the orange state is the one warning orange, [Palette.warningMark] (systemOrange #FF9500 / #FF9F0A); orange TEXT keeps
  * [color] (#A84D08 in light, for contrast). The title lock is this colour of the hero (TitleLockTint), so lock == hero holds.
  */
 fun TrustTone.markColor(palette: TeemoonPalette): Color = if (this == TrustTone.ADVISORY) Palette.warningMark.of(palette.dark) else color(palette)
@@ -118,8 +118,8 @@ fun TrustScreen(
     /** Q1: the expert view's incidents row opens the chats list filtered to the chats that may have been exposed; null hides it. */
     onShowExposed: (() -> Unit)? = null,
     /**
-     * The everyday incident card (3A) to draw: the root passes the dismissal rule's card (the strongest everyday notice not dismissed,
-     * backlog #60). The default is the snapshot's own, undismissable; the expert incidents card always reads [TrustSnapshot.incidents].
+     * The everyday incident card to draw: the root passes the dismissal rule's card (the strongest everyday notice not dismissed,
+     * so a dismissal holds). The default is the snapshot's own, undismissable; the expert incidents card always reads [TrustSnapshot.incidents].
      */
     incidentCard: ai.teemoon.confidential.IncidentNotice.Notice? = snapshot.everydayIncident,
     /** The card's X; null draws none. */
@@ -177,10 +177,10 @@ fun TrustScreen(
                     TrustRow("shield.lefthalf.filled", snapshot.expert.residualEveryday)
                 }
             } else {
-                // The expert rung as 1.1.1 shipped it (the maintainer 2026-11-28, the planning notes: "i didnt want
-                // attesrstion expert to chabge"): the expert chain, known code, genuine hardware, the model node's tls key,
-                // disclosed limits, what you still trust, re-check. One addition, the incidents card (the maintainer "Yes to all three",
-                // 2026-11-25; "trust card + expert row stay", 2026-11-27): a closed incident is expert-only after its 30 days.
+                // The expert rung as 1.1.1 shipped it (deliberately
+                // unchanged): the expert chain, known code, genuine hardware, the model node's tls key,
+                // disclosed limits, what you still trust, re-check. One addition, the incidents card (a closed incident
+                // is expert-only after its 30 days).
                 Column(spots.at(SectionSpots.CHAIN), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("how your message reaches ${snapshot.modelName}", style = MaterialTheme.typography.titleSmall)
                     ChainRail(snapshot.expertNodes, rung, onJump = jump, onCopy = copy)
@@ -232,11 +232,11 @@ internal fun RungPicker(rung: TrustRung, onPick: (TrustRung) -> Unit) {
 @Composable
 internal fun Hero(s: TrustSnapshot, onReverify: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HeroGlyph(s.summary.headerIcon, s.heroTone.markColor())   // a mark: the warning orange when orange (backlog #9)
+        HeroGlyph(s.heroIcon, s.heroTone.markColor())   // a mark: the warning orange when orange
         Text(s.verdict.heroTitle, style = MaterialTheme.typography.headlineLarge)   // TrustLadderView+Hero: .title.weight(.bold), 28pt
         Text(s.verdict.heroSubtitle, style = MaterialTheme.typography.bodyMedium, color = TeemoonColors.secondaryLabel)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-            // #131: the status line is the stamp, or the re-verify's own state: "checking again…" while its fetch runs, then the attempt
+            // The status line is the stamp, or the re-verify's own state: "checking again…" while its fetch runs, then the attempt
             // and its time while a check still fails, so a second failure doesn't look like nothing happened. The words are ReverifyStatus's;
             // only the clock time is formatted here, in the device's own 12/24-hour format. The line may wrap under itself (three rows at most);
             // the button keeps its place at the line's end.
@@ -250,7 +250,7 @@ internal fun Hero(s: TrustSnapshot, onReverify: () -> Unit) {
             }
             if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.labelSmall, color = TeemoonColors.secondaryLabel, maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag(tag))
-            // backlog #78: while a re-verify's fetch runs, the small progress indicator the ladder already draws ("verifying recipe…") in
+            // While a re-verify's fetch runs, the small progress indicator the ladder already draws ("verifying recipe…") in
             // place of the arrow, and the button is disabled (iOS port pending (1.2.2)). The gate reads nothing of it.
             val running = s.reverifying
             Row(Modifier.testTag("trust.reverify").clickable(enabled = !running, onClick = onReverify)
@@ -278,7 +278,7 @@ fun HeroGlyph(symbol: String, color: Color, modifier: Modifier = Modifier) {
     // SF's laptopcomputer at 40pt is a wide glyph (~56pt across on the tag's capture); the others are square
     val wide = "laptop" in symbol || "desktopcomputer" in symbol
     // the mark is text and grows with the reader's text size, so the shape grows with it: at 200% a fixed 44dp shield
-    // had the ✓ spilling out of it (A6 screen check, pm 2026-11-06)
+    // had the ✓ spilling out of it (A6 screen check)
     val grow = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(modifier.size((if (wide) 60.dp else 48.dp) * grow), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size((if (wide) 60.dp else 44.dp) * grow)) {
@@ -371,7 +371,7 @@ internal fun ChainRail(nodes: List<ChainNode>, rung: TrustRung, onJump: (ChainNo
 private fun StatusIcon(node: ChainNode) {
     val size = 26.dp
     // a step greyed by a block, a stale record or an earlier failure was not checked: an empty grey ring — a ✓ reads as
-    // passed (pm on trust-blocked-chain-and-gateway-row, 2026-11-06)
+    // passed (on trust-blocked-chain-and-gateway-row)
     if (node.status == ChainNode.Status.NOT_CHECKED || node.dimmed && node.status != ChainNode.Status.ORIGIN && node.status != ChainNode.Status.FAIL) {
         Box(Modifier.size(size).padding(3.dp).border(1.5.dp, TeemoonColors.secondaryLabel, CircleShape))
         return
@@ -384,7 +384,7 @@ private fun StatusIcon(node: ChainNode) {
         ChainNode.Status.ALERT -> Text("⚠", color = TeemoonColors.warningMark, style = MaterialTheme.typography.titleMedium)
         ChainNode.Status.INFO -> FilledCircleGlyph("i", TeemoonColors.secondaryLabel)
         ChainNode.Status.FAIL -> FilledCircleGlyph("×", TeemoonColors.red)
-        // the spoke wheel, whole in every frame: Material's arc is a "," in a still (trust-pending-state Q5, the maintainer 2026-11-06)
+        // the spoke wheel, whole in every frame: Material's arc is a "," in a still (trust-pending-state Q5)
         ChainNode.Status.NOT_CHECKED -> Unit   // the ring above
         ChainNode.Status.PENDING -> SpokeSpinner(TeemoonColors.secondaryLabel, Modifier.size(16.dp))
     }
@@ -395,7 +395,7 @@ private fun StatusIcon(node: ChainNode) {
 fun FilledCircleGlyph(mark: String, color: Color, size: Dp = 22.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
         // The mark is sized to the disc, not the font scale: at 200% a text-sized "✓" outgrew the 22 dp disc and was
-        // clipped to a stroke (pm, trust-pending goldens 2026-11-06).
+        // clipped to a stroke (trust-pending goldens).
         val markSize = with(androidx.compose.ui.platform.LocalDensity.current) { (size * 0.6f).toSp() }
         Text(mark, color = TeemoonColors.groupedBackground, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = markSize, lineHeight = markSize))
     }

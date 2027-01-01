@@ -4,10 +4,10 @@
 // key onto the page or into the copied text. conformance/vendor/sdkerrors.json, the iPhone's table.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.verifier.TcbStatus
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
+import ai.near.inference.verifier.TcbStatus
+import ai.near.inference.verifier.VerifierException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

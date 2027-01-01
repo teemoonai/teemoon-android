@@ -2,18 +2,18 @@
 
 `InferenceClient` verifies Gateway and model deployments before sending inference requests.
 
-[Chat Completions](#chat-completions) · [Responses](#responses) · [Messages](#messages) · [System One](#system-one)
+[Chat Completions](#chat-completions) · [Embeddings](#embeddings) · [Images](#images) · [Responses](#responses) · [Messages](#messages) · [System One](#system-one)
 
 ## Client setup
 
 ```kotlin
-import ai.teemoon.nearai.android.InferenceClient
+import ai.near.inference.android.InferenceClient
 
 val client = InferenceClient(context, apiKey)
 ```
 
-`ai.teemoon.nearai.android.InferenceClient` makes the client with the device's verifier engine. It
-returns an `ai.teemoon.nearai.InferenceClient`, whose package holds the other types on this page.
+`ai.near.inference.android.InferenceClient` makes the client with the device's verifier engine. It
+returns an `ai.near.inference.InferenceClient`, whose package holds the other types on this page.
 From Java, call `InferenceClients.create(context, apiKey)`. Keep one client for the life of the
 app and call `close()` when you are done with it.
 
@@ -39,6 +39,36 @@ Returns a `ChatCompletion`. Chat supports optional E2EE to a verified model key.
 call `chat.completions.stream`, collect its `ChatCompletionChunk` values, and pass the stream
 itself to `verifyResponse`.
 [Chat example](../../examples/example-kotlin/src/main/kotlin/gateway/ChatCompletions.kt)
+
+## Embeddings
+
+`POST /v1/embeddings`
+
+```kotlin
+val list = client.embeddings.create(model, JsonNode.arr(JsonNode.of("hello"), JsonNode.of("world")))
+client.verifyResponse(list)
+println(list.embeddings.map { it.vector?.size })
+```
+
+Returns a `CreateEmbeddingResponse` with `id`, `model`, `embeddings` (each with `index` and either `vector` or `encoded`) and `usage`.
+Embeddings are never streamed. E2EE needs v4 and the default model key, or ML-DSA. With Ed25519 or ECDSA,
+the model signs the receipt with or without E2EE. With ML-DSA, the Gateway signs plaintext replies, whose `id` is the
+`Inference-Id` header, and the model signs E2EE v4 replies.
+[Embeddings example](../../examples/example-kotlin/src/main/kotlin/gateway/Embeddings.kt)
+
+## Images
+
+`POST /v1/images/generations`
+
+```kotlin
+val list = client.images.generate(model, "A sailboat")
+client.verifyResponse(list)
+println(list.images.map { it.url ?: it.base64 })
+```
+
+Returns an `ImagesResponse` with `id`, `created` and `images` (each with `url` or `base64`, and `revisedPrompt`). The rules of
+Embeddings above apply.
+[Image generation example](../../examples/example-kotlin/src/main/kotlin/gateway/ImageGeneration.kt)
 
 ## Responses
 
@@ -104,8 +134,8 @@ Every option is a parameter with a default.
 | `maxRetries` | Extra inference attempts (default `0`). Every `create`, `stream`, `systemOne` and `send` call also takes its own `maxRetries`. |
 | `apiKey`, `headers` | Bearer credential and additional request headers. |
 | `baseUrl` | API root. Defaults to `https://cloud-api.near.ai/v1`. |
-| `signingAlgorithm` | `ED25519` by default, or `ECDSA`. |
-| `e2ee`, `e2eeVersion` | Chat E2EE is off by default. When enabled, v4 encrypts the full payload. Set `e2eeVersion = E2eeVersion.V3` to use v3 field encryption. |
+| `signingAlgorithm` | `ED25519` by default, or `ECDSA`, `ML_DSA_65`, `ML_DSA_87`. ML-DSA refuses `ohttp` and `E2eeVersion.V3`. [Post-quantum inference](../../docs/post-quantum.md) |
+| `e2ee`, `e2eeVersion` | E2EE for Chat, Embeddings and images is off by default. When enabled, v4 encrypts the full payload. Set `e2eeVersion = E2eeVersion.V3` to use v3 field encryption. |
 | `modelKeyMode` | `EPHEMERAL` asks for process-scoped model keys. Needs `e2ee` and v4. At least one model report must verify; others are skipped. |
 | `ohttp` | Encrypt supported HTTP exchanges to the Gateway. Defaults to `false` and requires Ed25519. |
 | `attestationTtl` | How long verified deployments can be reused. Defaults to one hour. `Duration.ZERO` verifies each request. |
@@ -115,13 +145,13 @@ Every option is a parameter with a default.
 | `modelDeploymentVerifier`, `gatewayDeploymentVerifier` | Check the measured deployment of each model report, or of the Gateway. Throw to reject it. |
 | `deploymentPolicy` | Check the requested model and its measured deployment. Throw to reject it. |
 | `transport` | The network path. Defaults to `UrlConnectionTransport()`. [OkHttp](./verification-guide.md#use-okhttp) is a separate library. One of your own can [keep collateral between launches](./verification-guide.md#retention-and-lifecycle). |
-| `timeouts`, `verifierLimits` | Limits on requests and on each verifier call. Connecting is limited to 15 seconds within a request's. |
+| `verifierLimits` | Limits on each verifier call. |
 
 Gateway TLS binding is enabled by default. For a proxy that terminates TLS or an
 HTTP endpoint, set `tlsBinding` to `false`. [Verification guide](./verification-guide.md)
 
-The other classes take the last five as one `SdkEnvironment`. On Android it also needs the engine,
-which `SdkEnvironment(context, …)` from `ai.teemoon.nearai.android` supplies:
+The other classes take `transport` and `verifierLimits` as one `SdkEnvironment`. On Android it also needs the engine,
+which `SdkEnvironment(context, …)` from `ai.near.inference.android` supplies:
 
 ```kotlin
 val environment = SdkEnvironment(context)
@@ -130,6 +160,9 @@ val environment = SdkEnvironment(context)
 It takes the same settings as the core constructor and is the same as
 `SdkEnvironment(verifierEngine = AndroidVerifierEngine.create(context))`; the engine is one per
 process. From Java it is `InferenceClients.createEnvironment(context)`.
+
+A call to a model waits two minutes for the reply to begin, and then for each next piece of it. The other SDKs have no such limit.
+To wait longer, wrap the transport and change `TransportRequest.timeout`. Connecting is limited to 15 seconds.
 
 ## Deployments and receipts
 
@@ -161,6 +194,9 @@ yourself. Use the same signing algorithm for evidence and signature lookups.
 2. Pass each report and its matching `clientBinding` to `verifyGatewayAttestation` or `verifyModelAttestation` on an `AttestationVerifier(environment)`. The `VerifiedAttestation` they return includes the signer, TCB status, and measured deployment.
 3. After inference, call `fetchCompletionSignature(id, signingAlgorithm)`. For `provider_tee`, `signature.modelAttestations(models)` selects verified reports with the same signing algorithm and address.
 4. Call `verifyModelResponse(request, response, signature)` or `verifyGatewayResponse(request, response, signature)` on the corresponding verified attestation. Each throws if verification fails. For E2EE, supply the encrypted wire bytes. To check a long stream without keeping it, pass SHA-256 digests to `verifyModelResponseDigests` or `verifyGatewayResponseDigests`.
+
+An ML-DSA receipt covers more: pass `context` (the prepared request's `responseContext`) to `verifyModelResponse`, or `responseId` to
+`verifyGatewayResponse`. The digest forms refuse an ML-DSA signer.
 
 Signature lookup requires a bearer credential with access to the completion.
 The SDK's transports follow no redirects.
@@ -195,9 +231,9 @@ To ask NVIDIA yourself, beside the check, hand `verifyModelAttestation` a copy o
 `nvidiaPayload`. `gpuEvidence` is then `NOT_PROVIDED`. You owe two checks: that the evidence's `nonce` is your
 request's, and `NvidiaGpuVerifier` on exactly that payload before you treat the GPU as verified.
 
-### Golden Measurements
+### Which release is running
 
-This SDK has no Golden Measurements. Verification shows a genuine enclave and what it measured,
+Verification shows a genuine enclave and what it measured,
 not that NEAR AI published that release. Use a [deployment policy](./verification-guide.md#configure-verification-and-deployment-policies)
 to restrict what you accept.
 
@@ -215,7 +251,7 @@ See the [model attestation example](../../examples/example-kotlin/src/main/kotli
 - **Intel TDX** — For quotes with an embedded PCK chain, the parameters are the FMSPC and CA type. Keep the original PCS response bodies and issuer-chain headers. If the quote omits the chain, supply the PCK certificate separately.
 - **AMD SEV-SNP** — For model reports, supply `CpuCollateral.Amd(SnpCollateral(crl, vcek, chain))`. Always include the CRL. Add the VCEK and signing chain only when the report lacks certificates. Use the raw response bytes from the returned AMD KDS paths.
 - **NVIDIA** — Keep each NRAS request body with its signed verdict because reports can share a nonce. Supply independently trusted public keys. The SDK checks the signature, issuer, validity period, nonce and verdict.
-- **Compose Manager** — The report already contains the manager's quote and action log. Omitting `composeManager` skips this check even when the report includes the evidence. `verified.deployment.composeManagerEvidence` is then `NOT_CHECKED`.
+- **Compose Manager** — The report already contains the manager's quote and action log. Omitting `composeManager` skips this check even when the report includes the evidence. `verified.deployment.composeManager` is then `null`.
 
 ## Encryption and transport
 
@@ -251,5 +287,5 @@ Every failure of these classes is a `NearAIException`, except cancellation, whic
 `isRetryable` indicates whether retrying the operation may succeed. Nothing was
 decided about the evidence, as with an unreachable service or a device without a usable WebView, when
 `verifierFailure` is set or `code` is `VERIFIER_ENGINE_UNAVAILABLE`, `QUOTE_COLLATERAL_UNAVAILABLE` or
-`GPU_NRAS_REQUEST_FAILED`. Treat it as not verified, and don't report it as refused. `engineUnavailableReason` says why
+`GPU_NRAS_REQUEST_FAILED`, or `details["trusted_root"]` is `withdrawn`. Treat it as not verified, and don't report it as refused. `engineUnavailableReason` says why
 the engine can't run.

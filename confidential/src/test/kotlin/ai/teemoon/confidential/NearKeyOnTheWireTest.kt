@@ -1,15 +1,15 @@
-// protects: "the near.ai API key never goes to a near.ai server that this app hasn't verified yet" (the maintainer's rule, 2026-12-22), read off
+// protects: "the near.ai API key never goes to a near.ai server that this app hasn't verified yet" (rule), read off
 // real TLS connections: what each server was sent, for a first check, a re-verify, a key save and the model list. The other server is what an
 // interceptor has: a certificate the phone trusts for near.ai's names, and another key than near.ai's gateway attests. iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.FixedIntelQuote
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.okhttp.OkHttpTransport
-import ai.teemoon.nearai.testing.TestCertificate
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
+import ai.near.inference.FixedIntelQuote
+import ai.near.inference.HttpTransport
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.okhttp.OkHttpTransport
+import ai.near.inference.testing.TestCertificate
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.AddEditProviderModel.SaveKeyCheck
 import ai.teemoon.providers.EndpointModelCatalog
@@ -77,6 +77,7 @@ class NearKeyOnTheWireTest {
                     uri.endsWith("/messages") -> 400 to ByteArray(0)
                     uri.endsWith("/models") -> 200 to """{"object":"list","data":[]}""".toByteArray()
                     host.endsWith("completions.near.ai") -> 404 to ByteArray(0)
+                    "signing_algo=ml-dsa-65" in uri -> NearKit.NOT_OFFERED
                     "signing_algo=ed25519" in uri -> if (wantsAKey && shown == null) 401 to ByteArray(0) else 200 to NearKit.list.body
                     else -> 200 to NearKit.gateway.body
                 }

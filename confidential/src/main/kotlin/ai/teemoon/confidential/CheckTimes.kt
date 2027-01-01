@@ -2,8 +2,8 @@
 // answers alone). Debug builds only: AppState sets [log] there and nowhere else, and with none every call runs its block and nothing more.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.TransportRequest
+import ai.near.inference.HttpTransport
+import ai.near.inference.TransportRequest
 import java.net.URI
 
 /**

@@ -16,15 +16,15 @@ sealed interface KeyChoice {
     data class Region(val address: KeyServer.Address) : KeyChoice
     /** Yes to the provider the pasted words name ([KeyPaste.Found.hint]). */
     data object Hinted : KeyChoice
-    /** Brave's one key for its search and its answers: saved in both places (the maintainer's call, 2026-12-22). */
+    /** Brave's one key for its search and its answers: saved in both places. */
     data object BothBrave : KeyChoice
 }
 
 /**
- * "add several keys" (#65 D1/D2): the found rows of one paste, each checked only with its own provider by the shipped
+ * "add several keys" (D1/D2): the found rows of one paste, each checked only with its own provider by the shipped
  * save check ([SaveKeyProbe]), a replace ask for a provider that already has a key, and one save.
- * Never keep the pasted text: [paste] parses and drops it (the #65 spec: "the raw pasted text lives only in memory for
- * the parse … nothing logged"). Never try one key against several providers.
+ * Never keep the pasted text: [paste] parses and drops it (the raw pasted text lives only in memory for
+ * the parse and nothing is logged). Never try one key against several providers.
  *
  * Plain state, no Android imports: the screen bumps a version on [onChange], as AddEditProviderScreen does.
  */
@@ -47,7 +47,7 @@ class AddKeysModel(
         data object Works : Check
         data object Rejected : Check
         /**
-         * Android: a 402 is a real key with no credit (#66). iOS reads it as `works`; Android's key form saves it with
+         * Android: a 402 is a real key with no credit. iOS reads it as `works`; Android's key form saves it with
          * the out-of-credit warning (AddEditProviderModel.KeySaveCopy.NO_CREDIT), so this row says the same and saves.
          */
         data object NoCredit : Check
@@ -460,8 +460,8 @@ class AddKeysModel(
 
     /**
      * The model a setup of the app's own with no compiled one starts with (Anthropic's address, [Provider.anthropic]): the first of its
-     * key's own list, by its [ModelDefaultRule]. Its key form used to fetch it; since Anthropic is in no list (the maintainer's call,
-     * 2026-12-22) this is the only door that saves it without a form, and it saved a setup with no model: at first run the save ended in
+     * key's own list, by its [ModelDefaultRule]. Its key form used to fetch it; since Anthropic is in no list
+     * this is the only door that saves it without a form, and it saved a setup with no model: at first run the save ended in
      * a chat whose place had nothing to send to. Asked only for a key the check accepted (a 402 is this same list's answer already), of the key's own address, as its sends ask
      * ([ServerApi.ask]: x-api-key, no redirect): the URL the check itself asked, so no new destination. Never for a key that replaces
      * a saved one: that setup keeps the model it was running ([ProviderHealing.addProvider]), so its key brings none. With no list
@@ -485,7 +485,7 @@ class AddKeysModel(
         val needsPick: Boolean get() = id.isEmpty()
     }
 
-    /** The model a setup takes with nobody asked: its provider's rule, or the only one there is. Never the first of several (the maintainer, 2026-12-26). */
+    /** The model a setup takes with nobody asked: its provider's rule, or the only one there is. Never the first of several. */
     private fun unasked(setup: Provider, models: List<KnownModel>): String? =
         (setup.defaultModelRule?.resolve(models) ?: models.singleOrNull()?.id)?.takeIf { it.isNotBlank() }
 
@@ -705,7 +705,7 @@ class AddKeysModel(
             }
             saved += 1
         }
-        // With nothing in use yet the store starts on the first it is given: that is the first WITH a model (the maintainer, 2026-12-26).
+        // With nothing in use yet the store starts on the first it is given: that is the first WITH a model.
         val start = setups.firstOrNull { it.first.model.isNotBlank() }
         for ((setup, key, picked) in listOfNotNull(start) + setups.filter { it !== start }) s.connect(setup, key, pickedModel = picked)
         lists.forEach { it() }   // after every key: a key that replaces another drops the old one's lists

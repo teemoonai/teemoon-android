@@ -82,7 +82,7 @@ class PickedImagesTest {
     }
 
     /**
-     * 2026-11-12 (iOS found ImageIO writing a small Exif block on its re-encode): the README says a sent photo's
+     * (iOS found ImageIO writing a small Exif block on its re-encode): the README says a sent photo's
      * location and camera details are removed. A camera photo with every identifying tag — make, model, software,
      * artist, dates, description, user comment, GPS — and a JPEG comment comes back, as the stored image, its thumbnail
      * AND the phone model's re-encode (OnDeviceImage), with no APP1 (Exif/XMP) and no COM segment at all — only JFIF and,

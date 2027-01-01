@@ -1,6 +1,6 @@
-// spec: IMAGES.md draft 1 §2 (teemoon-ios b2c2ea2) with pm's defaults of 2026-10-25 (rounding half up; the untrusted set
-// is what the memory-safe decoder covers: JPEG, PNG, GIF). the maintainer, 2026-10-25: "I dont want parsing errors to throw
-// access to process." Everything here runs BEFORE a decoder sees a byte, and is plain bounds-checked Kotlin: it reads
+// spec: IMAGES.md draft 1 §2 (teemoon-ios b2c2ea2) with these defaults (rounding half up; the untrusted set
+// is what the memory-safe decoder covers: JPEG, PNG, GIF). A parsing error must not give
+// access to the app's process. Everything here runs BEFORE a decoder sees a byte, and is plain bounds-checked Kotlin: it reads
 // magic numbers and lengths, never pixels.
 package ai.teemoon.app.imaging
 
@@ -19,16 +19,16 @@ object ImageCaps {
     /** The thumbnail's long side (bubble, list). */
     const val THUMB_LONG_SIDE = 256
     const val JPEG_QUALITY = 85
-    /** The importer's own cap (NearChatImport), the same as [CLOUD_PER_SEND] (the maintainer 2026-11-07). */
+    /** The importer's own cap (NearChatImport), the same as [CLOUD_PER_SEND]. */
     const val PER_IMPORTED_MESSAGE = ai.teemoon.chat.imports.NearChatImport.IMAGES_PER_MESSAGE
     /**
-     * IMAGES.md draft 3 §4 (teemoon-ios 67b39a4; the maintainer 2026-10-28): 10 per message to a cloud model, one value that feeds
+     * IMAGES.md draft 3 §4 (teemoon-ios 67b39a4): 10 per message to a cloud model, one value that feeds
      * the composer, the picker's remaining count and the history budget ([ImageHistory.MAX_IMAGES]), with the 8 MiB
      * request cap kept.
      */
     const val CLOUD_PER_SEND = 10
     /**
-     * §4b, the maintainer 2026-11-12: up to 10 on the phone where the memory check passes; where it fails, images are off
+     * §4b: up to 10 on the phone where the memory check passes; where it fails, images are off
      * on that phone (no smaller number).
      */
     const val ON_DEVICE_PER_SEND = ai.teemoon.inference.LocalConversationSpec.MAX_IMAGES_PER_TURN
@@ -53,7 +53,7 @@ object ImageCaps {
 
 /**
  * The formats the memory-safe decoder (Wuffs) reads. The import takes only JPEG, PNG and GIF ([DataUrl]'s declared
- * types); BMP is a picked or pasted image's (the maintainer 2026-11-11).
+ * types); BMP is a picked or pasted image's.
  */
 enum class ImageFormat(val mime: String) {
     JPEG("image/jpeg"), PNG("image/png"), GIF("image/gif"), BMP("image/bmp");
@@ -72,7 +72,7 @@ enum class ImageFormat(val mime: String) {
 }
 
 /**
- * The maintainer, 2026-11-11 (iOS S42): a picked or pasted WebP (any kind), HEIC/HEIF, AVIF or TIFF is read too — by Android's ImageDecoder, in
+ * iOS does the same: a picked or pasted WebP (any kind), HEIC/HEIF, AVIF or TIFF is read too — by Android's ImageDecoder, in
  * the same isolated process, after the same byte cap, with the pixel caps checked from its header before any pixel is
  * allocated, and re-encoded to JPEG or PNG as Wuffs' output is. It is not memory-safe as Wuffs is; the isolated process
  * (its own UID, no permissions, no files, no network) is what holds a parser bug. Never the import's: [DataUrl] refuses

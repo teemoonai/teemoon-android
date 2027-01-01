@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.0; the can't-see state's words, 1.1.0 image flow; the maintainer 2026-11-11)
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2; the can't-see state's words, 1.1.0 image flow)
 package ai.teemoon.app.imaging
 
 /**
@@ -11,19 +11,19 @@ object CantSeeRoute {
     fun sheetLine(model: String?): String = "${model ?: "this model"} can't see images."
     /** ChatUiState.imageRefusal's value while the send-refused alert is up (its words are [alertTitle] / [alertMessage]). */
     const val REFUSED = "refused"
-    /** DRAFT (the maintainer 2026-11-11, replacing "switch to …"): the alert's first button, which opens the filtered sheet. */
+    /** DRAFT (replacing): the alert's first button, which opens the filtered sheet. */
     const val CHOOSE = "choose an image-capable model"
-    /** The alert's last button (teemoon-ios e350ce46, the maintainer 2026-11-12; it read "ok"). */
+    /** The alert's last button (teemoon-ios e350ce46; it read "ok"). */
     const val CANCEL = "cancel"
     /**
-     * The send-refused alert, short (the maintainer 2026-11-12, via pm; all DRAFT, behaviour unchanged): the title names
+     * The send-refused alert, short (all DRAFT, behaviour unchanged): the title names
      * the model, the message says the message wasn't sent, "send text only" only when there is text.
      */
     fun alertTitle(model: String?): String = "${model ?: "this model"} can't see images"
     fun alertMessage(hasText: Boolean): String =
         if (hasText) "your message wasn't sent. pick a model that can, or send just the text." else "your message wasn't sent. pick a model that can."
     /**
-     * IMAGES.md §4b (the maintainer 2026-11-12, run time): a phone model this phone can never give the memory images need
+     * IMAGES.md §4b (run time): a phone model this phone can never give the memory images need
      * (or whose image turn the OS killed here) — the permanent line, never "close some apps". DRAFT
      * (wherefilter.json phoneImages.refusals.permanent): "use <smaller model>" only where a smaller phone model fits.
      */

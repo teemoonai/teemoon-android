@@ -1,18 +1,17 @@
 // docs/SDK_ADOPTION.md, step 7 (android leads, 2026-12-22; iOS port pending (1.2.2)): what near.ai's shared SDK seals and opens for teemoon.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.E2eeKey
-import ai.teemoon.nearai.E2eeModelKey
-import ai.teemoon.nearai.E2eeV4
-import ai.teemoon.nearai.crypto.Entropy
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.PreparedE2eeChatRequest
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.SdkClockApi
-import ai.teemoon.nearai.SigningAlgorithm
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.crypto.Ed25519
-import ai.teemoon.nearai.testing.FixedClock
+import ai.near.inference.E2eeKey
+import ai.near.inference.E2eeModelKey
+import ai.near.inference.E2eeV4
+import ai.near.inference.crypto.Entropy
+import ai.near.inference.HttpHeaders
+import ai.near.inference.PreparedE2eeChatRequest
+import ai.near.inference.SdkClockApi
+import ai.near.inference.SigningAlgorithm
+import ai.near.inference.TransportRequest
+import ai.near.inference.crypto.Ed25519
+import ai.near.inference.testing.FixedClock
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -52,7 +51,7 @@ class E2EESealTest {
             val req = s.o(which); val inner = req.o("inner_json").toString().toByteArray()
             // in the order the SDK draws: the client's key, the request's nonce, then the envelope's own
             val drawn = ArrayDeque(listOf(s.hex("client_private_key_hex"), s.hex("request_nonce_hex"), ByteArray(32) { 7 }, ByteArray(24) { 9 }))
-            val sealed = SealedChat(PreparedE2eeChatRequest.prepareV4(TransportRequest("POST", url, HttpHeaders(), inner, purpose = RequestPurpose.INFERENCE),
+            val sealed = SealedChat(PreparedE2eeChatRequest.prepareV4(TransportRequest("POST", url, HttpHeaders(), inner),
                 E2eeModelKey.of(SigningAlgorithm.ED25519, s.s("model_public_key_hex")), "", null, FixedClock(Instant.ofEpochSecond(s.getValue("unix_secs").jsonPrimitive.long)),
                 Entropy { n -> drawn.removeFirst().also { assertEquals("bytes asked for", it.size, n) } }))
             assertEquals(which, mapOf("Content-Type" to "application/json", "X-Signing-Algo" to "ed25519", "X-Client-Pub-Key" to s.s("client_public_key_header_hex"),
@@ -117,15 +116,15 @@ class E2EESealTest {
     /** Only a record's own verified report gives a key that seals: not its key field alone, not another report's, not one whose check failed. */
     @Test fun onlyAVerifiedReportsKeySeals() {
         val key = ModelEnclave().edPub
-        val plain = AttestationRecord.preview.copy(modelEd25519PubKey = key)
+        val plain = AttestationRecord.preview.copy(sealedKey = NearSealedKey.today(key))
         val unverified = E2EEPeer.of(plain)
         assertNotNull("a record with a key and no check still reads as sealable (previews)", unverified)
         assertTrue("and seals nothing", runCatching { unverified!!.seal(url, chat("x")) }.exceptionOrNull() === E2EEError.EncryptionFailed)
         val failed = ReportCheck(null, NearSdk.Outcome.HARD, DcapOutcome.CrossCheck, why = ModelCandidates.Why.QUOTE_POLICY)
         assertNull("a report that failed gives no peer", E2EEPeer.of(plain.copy(modelCheck = failed)))
-        assertNull("no key, no peer", E2EEPeer.of(plain.copy(modelEd25519PubKey = null)))
-        // the record's own report, and another's (security review, 2026-12-23: "not another report's" was said above and held by nothing)
-        fun passed(of: ByteArray) = ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(SigningAlgorithm.ED25519, of.toHex()), signingPublicKey = of.toHex()), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
+        assertNull("no key, no peer", E2EEPeer.of(plain.copy(sealedKey = null)))
+        // the record's own report, and another's (once "not another report's" was said above and held by nothing)
+        fun passed(of: ByteArray) = ReportCheck(verifiedReport(ai.near.inference.SigningIdentity(SigningAlgorithm.ED25519, of.toHex()), signingPublicKey = of.toHex()), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         val own = E2EEPeer.of(plain.copy(modelCheck = passed(key)))
         assertEquals("the record's verified report gives its key", key.toHex(), own?.modelPubKeyHex)
         assertTrue("and seals", runCatching { own!!.seal(url, chat("x")) }.isSuccess)
@@ -141,7 +140,7 @@ class E2EESealTest {
         for (bad in lowOrder + listOf(ByteArray(31), ByteArray(0))) {
             assertFalse(bad.toHex(), E2EEPeer.keyUsable(bad))
             assertTrue("as teemoon's earlier conversion had it", runCatching { Ed25519ToX25519.publicKey(bad) }.isFailure)
-            assertNull(bad.toHex(), E2EEPeer.of(AttestationRecord.preview.copy(modelEd25519PubKey = bad)))
+            assertNull(bad.toHex(), E2EEPeer.of(AttestationRecord.preview.copy(sealedKey = NearSealedKey.today(bad))))
         }
     }
 }

@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.3.0; ChatGlassFade's composer edge v3) and the way
-//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0) lays its two edge bands over the transcript
-//        (the maintainer 2026-12-04 via pm: sharp to the panel's top, a plain 2 dp blur under it; ref the planning notes)
-//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0; the top is the system's soft scroll-edge effect: TitleEdge.kt; the maintainer 2026-12-05 "Good", the planning notes line 248)
+// ports: teemoon/Views/Chat/ChatFadeBand.swift (iOS v1.3.2; ChatGlassFade's composer edge v3) and the way
+//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.2) lays its two edge bands over the transcript
+//        (sharp to the panel's top, a plain 2 dp blur under it)
+//        teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.2; the top is the system's soft scroll-edge effect: TitleEdge.kt)
 package ai.teemoon.app
 
 import androidx.compose.foundation.layout.Box
@@ -148,8 +148,8 @@ internal class EdgeGeometry(
 internal class PanelFrost(val sidePx: Float, val footPx: Float, val cornerPx: Float)
 
 /**
- * iOS's dark composer, as Android draws it (the maintainer 2026-12-04 on the Pixel smoke sheets: "the composer is too transparent"; his pick
- * 2026-11-14, an 85% fill). iOS (ChatComposer.swift ComposerSurface): Liquid Glass `.regular` over the SYSTEM's secondary
+ * iOS's dark composer, as Android draws it (a lighter fill read as too transparent on a Pixel; the fill
+ * is 85%). iOS (ChatComposer.swift ComposerSurface): Liquid Glass `.regular` over the SYSTEM's secondary
  * background (UIColor.secondarySystemBackground, dark #1C1C1E, the same in every theme) at [ChatGlassFade.PANEL_FILL]. The glass blurs ALL of
  * its backdrop, the ground's dots included, and lightens it. Compose has no backdrop blur and no glass, so Android draws the two parts:
  *  - the backdrop: [ComposerEdgeHost] lays the plain ground under the panel's shape (the dots are the screen's background, under the host:
@@ -157,12 +157,12 @@ internal class PanelFrost(val sidePx: Float, val footPx: Float, val cornerPx: Fl
  *  - the fill: [fill] at PANEL_FILL, the colour that lands on what iOS renders ([ios]).
  * Until 2026-12-04 the panel was the theme's panel token at 85% over the sharp dots: 19-34/255 darker than iOS and theme-hued.
  *
- * fix/120-composer-fill (the maintainer 2026-12-09 on his Pixel at 2ae6845c, via pm: "Composer still shows alot though", then his iPhone shot,
- * the planning notes): until this the backdrop also held the transcript blurred 18 dp, and a
- * bright line half under the panel's top drew soft light streaks across its upper half (0.019 of the text's contrast in his scrolled2
- * frame); on his iPhone the glass shows none (0.007, flat to 1-2 levels with a line half under the top), so the transcript is gone from
- * under the panel. And the colour: pm's brief read the iOS tint as the theme's ground at 0.85; iOS's source tints with the SYSTEM's
- * #1C1C1E (ChatComposer.swift ComposerSurface) and his iPhone renders sloth dark's panel #2D3132 (45.0, 49.4, 50.2 in sRGB, from the
+ * Too much still showed through on a Pixel, where an iPhone showed none:
+ * until this the backdrop also held the transcript blurred 18 dp, and a
+ * bright line half under the panel's top drew soft light streaks across its upper half (0.019 of the text's contrast in a scrolled
+ * frame); on an iPhone the glass shows none (0.007, flat to 1-2 levels with a line half under the top), so the transcript is gone from
+ * under the panel. And the colour: the iOS tint was first read as the theme's ground at 0.85; iOS's source tints with the SYSTEM's
+ * #1C1C1E (ChatComposer.swift ComposerSurface) and an iPhone renders sloth dark's panel #2D3132 (45.0, 49.4, 50.2 in sRGB, from the
  * Display P3 shot), a neutral grey well above the ground #15211F (the ground at 0.85 would draw ~#172422, dE76 8.7 from it). So the
  * colour follows the iPhone: the simulator's glass ([simulator], the 15 renders) is 7-10/255 lighter than the device's, and [DEVICE]
  * is that step, read on sloth dark (ComposerBleedTest holds sloth, shiba dark and nap cat light to dE76 <= 3 on the AVD).
@@ -179,7 +179,7 @@ internal object ComposerGlass {
     private val B = doubleArrayOf(0.763, 0.758, 0.997)
 
     /**
-     * The device's glass against the simulator's, per channel (r, g, b, 0-255): the maintainer's iPhone (2026-12-09, sloth dark, the body rows 4-18 pt
+     * The device's glass against the simulator's, per channel (r, g, b, 0-255): an iPhone (sloth dark, the body rows 4-18 pt
      * under the panel's top, P3 -> sRGB) reads (45.0, 49.4, 50.2); [simulator] over sloth's ground #15211F gives (55.3, 56.7, 58.4).
      */
     internal val DEVICE = doubleArrayOf(-10.3, -7.3, -8.2)
@@ -221,11 +221,11 @@ object ComposerEdgeHostDraws {
 }
 
 /**
- * The transcript with its two edges (the maintainer 2026-12-04). The content is recorded ONCE per draw into a graphics layer and drawn from it:
+ * The transcript with its two edges. The content is recorded ONCE per draw into a graphics layer and drawn from it:
  *  - fully sharp, between the title bar's run-out and the panel's top: nothing is drawn over it, no band, tint or ground;
  *  - blurred at the top in [TitleEdgeBands]' blend, strongest behind the pills and running out to sharp by 45 dp below them (iOS 26's soft
  *    scroll-edge effect, TitleEdge.kt), under a faint dim; and from the panel's middle down (a 7 dp blur under the ground's wash, rising with the blur:
- *    the strip under the panel is faint, the maintainer 2026-12-05 "Match" Claude iOS), to the screen's edge;
+ *    the strip under the panel is faint, to match Claude iOS), to the screen's edge;
  *  - the bottom's ramp (hidden under the panel) as a cross-fade of the sharp copy and the blur.
  * No hole under the panel: the panel is glass over the blurred band ([LocalEdgeMode]), and where it is iOS's glass ([ComposerGlass]) over its own frosted backdrop ([panelBackdrop]). The blur is the graphicsLayer's, drawn in
  * the draw phase: scrolling re-records the layers and nothing recomposes (IdlePerFrameTest).
@@ -243,8 +243,8 @@ object ComposerEdgeHostDraws {
  *
  * [extendPx] runs the transcript through the screen's bottom edge (the navigation bar), where the host's padding ends: the
  * list is laid out that much taller (its bottom content padding is that much more, so every end rule is where it was).
- * [extendTopPx] runs it up through the status bar the same way (fix/120-title-band-top, the maintainer 2026-12-09 via pm: "Android the blurred text doent
- * reach above the top of the title bar whereas it does in ios"): iOS 26's soft scroll-edge effect starts at the screen's top and blurs the chat
+ * [extendTopPx] runs it up through the status bar the same way (on Android the blurred text did not
+ * reach above the top of the title bar, which it does on iOS): iOS 26's soft scroll-edge effect starts at the screen's top and blurs the chat
  * through the status bar's strip (iOS, TranscriptCollectionView.swift:797-800). The list is laid out that much taller upward, its top
  * content padding that much more, and the picture is drawn from the screen's top, so the title edge's layers and the host's top fade
  * ([TitleEdgeBands.topFade]) run from there; every y below is in the picture's rows.
@@ -310,13 +310,13 @@ internal fun ComposerEdgeHost(
  * takes its share BEFORE its blur (its layer draws the picture, then its weights as a DstIn gradient, and the RenderEffect blurs the result): no mask
  * pass of its own, and its edges fade with the weights. The ground's dim is a gradient over the group. [TitleEdgeBands.PASSES] offscreen passes.
  *
- * TileMode.Decal, never Clamp (fix/120-title-edge-rect, the maintainer's Pixel 2026-12-06: a hard-edged rectangle behind the pills): the blur's source is
+ * TileMode.Decal, never Clamp (fix/120-title-edge-rect, Pixel: a hard-edged rectangle behind the pills): the blur's source is
  * bounded by what the layer actually draws, the text's own extent, and Clamp repeats that bound's edge pixels outward, so the blurred text ended in a
  * hard rectangle at the text block's sides and at the host's top. Decal reads nothing past the bound, and the copy's weights and the host's top fade
  * ([TitleEdgeBands.topFade]) take the text to nothing before any bound, so no edge of it shows.
  *
- * [fromScreenTop]: the picture runs from the screen's top (ComposerEdgeHost's extendTopPx, fix/120-title-band-top). Then there is no host's top
- * to fade from: the maintainer 2026-12-09 via pm, "Android blurred text doesnt extend to top of screen while ios does" (87beb09b kept the 16 dp fade,
+ * [fromScreenTop]: the picture runs from the screen's top (ComposerEdgeHost's extendTopPx). Then there is no host's top
+ * to fade from: iOS's blurred text extends to the top of the screen (87beb09b kept the 16 dp fade,
  * so the status bar's top rows showed the ground and its dots, and the blur was one band low in it; iOS 26's blurred chat reaches the top pixel
  * row behind the clock). So no top fade, and the copies that reach row 0 read a mirror of the picture's top rows above it: Decal reads
  * nothing past row 0, so the blur would pull transparency into the top rows and leave them half the ground. The screen's top is a real
@@ -328,7 +328,7 @@ private fun DrawScope.titleEdge(picture: GraphicsLayer, layers: List<GraphicsLay
     val iw = ceil(w).toInt()
     // every bound a WHOLE row (fix/120-title-blur-image): a stop's dp lands between rows (18 dp is 47.25 px at 2.625), and a DstIn mask whose top is a
     // fraction into a row covers that row only partly, so the row keeps (1 - coverage) of the sharp picture under the mask: added (Plus) to the blurred
-    // copies, it drew a one-row bright line across a photo 18 dp under the pills (the maintainer 2026-12-08, +27 luma), and the group's last row and the sharp
+    // copies, it drew a one-row bright line across a photo 18 dp under the pills (+27 luma), and the group's last row and the sharp
     // picture's first overlapped at 30 dp (+4). Text has too little ink in one row to show it. The weights still read each row's own y.
     fun px(dp: Double): Float = edgeRow(pillsBottom, dp, density)
     // a layer's weights (and the host's top fade) as a vertical gradient over [y0, y1], sampled every 2 dp: the stops are linear, so the samples are exact at them
@@ -483,7 +483,7 @@ private fun DrawScope.band(
         if (topStops) { if (m0 > y0) clipRect(0f, y0, w, m0) { translate(0f, srcTop) { drawLayer(blur) } } }
         else if (y1 > m1) clipRect(0f, m1, w, y1) { translate(0f, srcTop) { drawLayer(blur) } }
         if (masked) clipRect(0f, m0, w, m1) { translate(0f, m0) { drawLayer(mask) } }
-        // the bottom's ground wash (the maintainer 2026-12-05, "Match" Claude iOS's faint strip): the stops' dim, which rises with the blur weight, as a
+        // the bottom's ground wash (Claude iOS's faint strip): the stops' dim, which rises with the blur weight, as a
         // plain gradient over the blur — no offscreen pass, no tint. ComposerEdgeMarginTest holds what it leaves (at most 0.12 of the text).
         if (!topStops) {
             val wash = ComposerEdgeBands.bottomStops(bh / d).map { it.location.toFloat() to ground.copy(alpha = it.dim.toFloat().coerceIn(0f, 1f)) }.toTypedArray()
@@ -502,8 +502,8 @@ private fun DrawScope.band(
 
 /**
  * The glass panel's backdrop ([ComposerGlass]): inside the panel's rounded shape, the plain ground, over the screen's own dots (which lie
- * under this host) and the band's blurred rows. No transcript under it since fix/120-composer-fill (the maintainer 2026-12-09, "Composer still shows
- * alot though"): the 18 dp frost of it drew bright text as light streaks through the 15% the fill leaves; his iPhone's glass shows none.
+ * under this host) and the band's blurred rows. No transcript under it:
+ * the 18 dp frost of it drew bright text as light streaks through the 15% the fill leaves; an iPhone's glass shows none.
  * No offscreen pass.
  */
 private fun DrawScope.panelBackdrop(f: PanelFrost, w: Float, top: Float, bottom: Float, ground: Color) {
@@ -523,9 +523,9 @@ internal class EdgeListPadding(private val start: Dp, private val end: Dp, priva
 
 /**
  * A peeker under the glass panel: only its part above the panel's top edge is drawn; the part below it is not drawn at all, so the
- * panel hides it as it hides the transcript (fix/120-peek-hidden, the maintainer 2026-12-09 on his Pixel at 452f4720, via pm: "I can clearly
- * see the moon in the composer blurred but visible"; his iPhone shot the planning notes shows
- * none of the sloth through the panel). This replaces peekFrost (d943b487, pm 2026-12-04), which drew the hidden part blurred 18 dp
+ * panel hides it as it hides the transcript (on a Pixel the moon was clearly
+ * visible, blurred, in the composer, and an iPhone shows
+ * none of the sloth through the panel). This replaces peekFrost (d943b487), which drew the hidden part blurred 18 dp
  * under the 85% fill on the premise that iOS's glass frosts the character too; 18f444e4 took the transcript out from under the panel
  * (the plain ground under it), and the frosted character was the last thing showing through. iOS hides it completely (teemoon-ios
  * 09461509, ChatView.swift:445-455 `peekerCover`, drawn at :693-694 between the peeker and the glass: the chat's ground in the panel's

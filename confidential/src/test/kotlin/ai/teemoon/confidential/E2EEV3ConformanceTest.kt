@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EEV3ConformanceTests.swift (iOS v1.3.0; kit conformance/e2ee-v3.json 1.0.0 from 1d049468)
+// ports: teemoonTests/E2EEV3ConformanceTests.swift (iOS v1.3.2; kit conformance/e2ee-v3.json 1.0.0 from 1d049468)
 //
 // conformance/e2ee-v3.json (teemoon-ios docs/E2EE_V3.md (iOS, not in its public tree)): near.ai's own v3 vectors (conformance/e2ee-v3.sdk.json, inference-sdk
 // v0.3.0 ff591054, byte-identical) and teemoon's request, reply and negative vectors, generated independently by iOS's
@@ -7,7 +7,7 @@
 // Android differs from the Swift suite in three spellings only: a protected request field of the wrong type is
 // ReferenceE2EEError.EncryptionFailed here (Android's existing spelling of iOS's unsealableContent); the allow-list check lives in
 // :inference (OpenAiTransportE2EEV3Test); the cache of the kit bytes is the classpath resource, not the source tree.
-// Run against teemoon's own reading of the format (testFixtures, ReferenceE2EE.kt) until the kit retires it (docs/SDK_ADOPTION.md, Q5); what ships is near.ai's SDK, held to the kit in E2EESealTest.
+// Run against teemoon's own reading of the format (testFixtures, ReferenceE2EE.kt) until the kit retires it (docs/SDK_ADOPTION.md); what ships is near.ai's SDK, held to the kit in E2EESealTest.
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.Json

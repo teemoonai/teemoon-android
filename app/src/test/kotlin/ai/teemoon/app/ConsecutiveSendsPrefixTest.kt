@@ -5,10 +5,10 @@
 // give extending bytes, keys sorted) is ConformanceRequestsTest's, on the plain JVM; here OkHttp would pick its Android
 // platform once Paparazzi has run in the same JVM. A guard only: the live three-send cache check is the gate.
 //
-// The three cases below (the maintainer via 2026-10-22, for 1.0.6) measure the rule where a chat's history is not plain
+// The three cases below (for 1.0.6) measure the rule where a chat's history is not plain
 // text: a turn that searched, a reply re-asked with Think Harder, a reply that came with thinking. Each compares the
 // sorted-key JSON of request N's `messages`, its closing `]` dropped, against request N+1's: a byte prefix or not, and
-// where not, the first byte offset, message index and role that differ (the shape review handed iOS).
+// where not, the first byte offset, message index and role that differ (the shape handed iOS).
 package ai.teemoon.app
 
 import ai.teemoon.inference.GenerationTransport
@@ -68,7 +68,7 @@ class ConsecutiveSendsPrefixTest {
         var lastEffort: ReasoningEffort? = null
         val wire = Wire { lastEffort }
         val vm = ChatViewModel(provider = { place }, credential = { "k" }, groundingKey = { "b" }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, _, effort, _ -> lastEffort = effort; wire })
+            now = { clock }, makeTransport = { _, _, effort, _ -> lastEffort = effort; wire })
         vm.send("why is the sky blue?"); advanceUntilIdle(); clock += 60_000
         vm.send("and sunsets?"); advanceUntilIdle()
         assertEquals(2, wire.turns.size)
@@ -131,7 +131,7 @@ class ConsecutiveSendsPrefixTest {
             else TurnResult(content = "Rayleigh scattering.")
         }
         val vm = ChatViewModel(provider = { fireworks }, credential = { "k" }, groundingKey = { null }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> wire })
+            now = { clock }, makeTransport = { _, _, _, _ -> wire })
         vm.send("why is the sky blue?"); advanceUntilIdle(); clock += 60_000
         vm.send("and sunsets?"); advanceUntilIdle()
         assertEquals("search round, answer round, send 2", 3, wire.requests.size)
@@ -152,7 +152,7 @@ class ConsecutiveSendsPrefixTest {
         val efforts = ArrayList<ReasoningEffort?>()
         val wire = Script { n, _ -> TurnResult(content = "answer $n") }
         val vm = ChatViewModel(provider = { fireworks }, credential = { "k" }, groundingKey = { "b" }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, _, effort, _ -> efforts += effort; wire })
+            now = { clock }, makeTransport = { _, _, effort, _ -> efforts += effort; wire })
         vm.send("17 × 24?"); advanceUntilIdle(); clock += 60_000
         assertTrue(vm.canThinkHarder(vm.state.value.messages.last().id))
         vm.thinkHarder(vm.state.value.messages.last().id); advanceUntilIdle(); clock += 60_000
@@ -174,7 +174,7 @@ class ConsecutiveSendsPrefixTest {
         var clock = 1_770_000_000_000L
         val wire = Script { n, _ -> TurnResult(content = "answer $n", reasoning = "SENTINEL-THOUGHT-$n") }
         val vm = ChatViewModel(provider = { fireworks }, credential = { "k" }, groundingKey = { "b" }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT },
-            now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> wire })
+            now = { clock }, makeTransport = { _, _, _, _ -> wire })
         for (q in listOf("q1", "q2", "q3")) { vm.send(q); advanceUntilIdle(); clock += 60_000 }
         val (one, two, three) = wire.requests
         println("(3) cloud thinking: 1 → 2: ${prefixBreak(one, two)}; 2 → 3: ${prefixBreak(two, three)}")
@@ -210,7 +210,7 @@ class ConsecutiveSendsPrefixTest {
         }
         val gemma = Provider(id = "g", name = "Gemma 4 E2B", endpoint = "on-device", model = "litert-community/gemma-4-E2B-it-litert-lm",
             requiresAPIKey = false, supportsModelBrowsing = false, localModelID = "litert-community/gemma-4-E2B-it-litert-lm")
-        val vm = ChatViewModel(provider = { gemma }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> recording })
+        val vm = ChatViewModel(provider = { gemma }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _ -> recording })
         for (q in listOf("q1", "q2", "q3")) { vm.send(q); advanceUntilIdle(); clock += 60_000 }
         assertEquals(3, wire.requests.size)
         val (one, two, three) = wire.requests

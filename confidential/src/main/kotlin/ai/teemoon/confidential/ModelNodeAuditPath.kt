@@ -1,10 +1,10 @@
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; ModelNodeAudit.onPath's wholeHost, 1.1.1 audit A5); (iOS v1.3.0; ModelNodeAudit.onPath)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; ModelNodeAudit.onPath's recipe-scoped image page and recipeCarries, iOS, kit exposurescope 0.1.0)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; backlog #7, kit exposurescope 0.3.0: recipeCarries' no-runner drop through Hop.named
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.onPath's wholeHost); (iOS v1.3.2; ModelNodeAudit.onPath)
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.onPath's recipe-scoped image page and recipeCarries, iOS, kit exposurescope 0.1.0)
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; kit exposurescope 0.3.0: recipeCarries' no-runner drop through Hop.named
 //        (iOS, kit 0.2.0 cases 5-6); ModelNodeAudit.leaksQuote and pathScoped, the quoteRule)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; iOS, the 0.9.6 onPath lock fix, kit sendgate lockScope review-caveat/other and
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; iOS, the 0.9.6 onPath lock fix, kit sendgate lockScope review-caveat/other and
 //        image-page/other: onPath's filter drops a page of any class scoped off a resolved path; pathRuns; formal LockOnlyForOwnRouteStrict)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; round 3, audit of record M1: ModelNodeAudit.onPath(_:trace:): untraceable adds every
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; ModelNodeAudit.onPath(_:trace:): untraceable adds every
 //        running revision's page, pending none; no code change here, the caller's sources now come from an unbound log too)
 package ai.teemoon.confidential
 
@@ -16,12 +16,12 @@ object ModelNodeAuditPath {
      *
      * Only a traced path reaches the filter: the caller walks an untraceable record as Ambiguous (1.2.1 audit FIX 2, kit sendgate 0.9.7), so
      * every running revision's page counts there and nothing is off it; a pending path is null and drops nothing here, and adds no running
-     * revision's page (iOS ModelNodeAudit.onPath(_:trace:) (iOS v1.3.0): `.traced(.ambiguous), .untraceable` add them, `.pending` none).
+     * revision's page (iOS ModelNodeAudit.onPath(_:trace:) (iOS v1.3.2): `.traced(.ambiguous), .untraceable` add them, `.pending` none).
      * [runningSources] is NearTrustScope.runningSources, which an unbound log still fills (audit of record M1).
      */
     fun onPath(urls: List<String>, chatPath: ChatPath.Result?, runningSources: List<DeployLog.Source>, audit: AuditIndex, wholeHost: Boolean = false): List<String> {
         var out = urls.toMutableList()
-        // [wholeHost] (a listed enclave, 1.1.1 audit A5): every running revision's page counts too, before the off-path filter below.
+        // [wholeHost] (a listed enclave): every running revision's page counts too, before the off-path filter below.
         if (wholeHost) for (source in runningSources) audit.manifestAuditURL(source.file, source.fileSha256)?.let { out += it }
         when (chatPath) {
             is ChatPath.Result.Path -> {
@@ -50,7 +50,7 @@ object ModelNodeAuditPath {
      * A recipe-scoped image page (index.json exposure scoped_by "recipe": the leak lives in one program of the image) judges the path
      * through a hop on that image whose creating revision (the hop's attributing up entry) has a gated LEAKS page naming the hop's
      * service, or no gated page at all (fail toward warning). A recipe page that is not LEAKS does not carry it. A resolved path none of whose
-     * hops runs the image, and none of whose hops names a service that runs it, is off it (the maintainer 2026-12-09, kit exposurescope 0.2.0
+     * hops runs the image, and none of whose hops names a service that runs it, is off it (kit exposurescope 0.2.0
      * cases 5 and 6); only reached for a Path, so an ambiguous or unknown path still counts the page.
      */
     internal fun recipeCarries(image: String, hops: List<ChatPath.Hop>, audit: AuditIndex): Boolean {

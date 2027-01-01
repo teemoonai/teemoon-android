@@ -1,13 +1,13 @@
-// protects (round 2): near.ai's verifier failing on this phone (not loaded, its pin refused, out of time or memory, trapped, an
+// protects: near.ai's verifier failing on this phone (not loaded, its pin refused, out of time or memory, trapped, an
 // unreadable reply) is its own outcome. It blocks, it is said as a fault here and never as failed hardware, it keeps Intel's
 // collateral, a cancelled check frees the one verification worker, and a heap that runs out at load does not crash the app.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.verifier.EngineUnavailableReason
-import ai.teemoon.nearai.verifier.RejectionCode
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.NearAIException
+import ai.near.inference.verifier.EngineUnavailableReason
+import ai.near.inference.verifier.RejectionCode
+import ai.near.inference.verifier.TeemoonTestEngines
+import ai.near.inference.verifier.VerifierException
 import ai.teemoon.providers.EndpointDirectory
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
@@ -66,7 +66,7 @@ class NearSdkLocalFaultTest {
         assertEquals(DcapOutcome.VerifyFailed("TCBInfo expired"), refused)
         assertFalse((refused.verification as DcapVerification.Failed).localFault)
         assertFalse(NearSdkVerifiers.isLocalFault(VerifierException.Check("policy.debug_enabled")))
-        // a request over the phone's limit is not the node's evidence: the verifier could not be asked (security review of, 2026-12-19)
+        // a request over the phone's limit is not the node's evidence: the verifier could not be asked
         assertTrue(NearSdkVerifiers.isLocalFault(VerifierException.InputTooLarge(1, 2)))
     }
 
@@ -76,7 +76,7 @@ class NearSdkLocalFaultTest {
         assertTrue(RecordDcapVerification(gateway = fault).hasHardFailure)
         assertFalse(RecordDcapVerification(gateway = fault, model = DcapVerification.Failed("Signature is invalid")).hardFailuresAreLocalFaults)
         assertFalse(RecordDcapVerification(gateway = DcapVerification.Unchecked("collateral")).hardFailuresAreLocalFaults)
-        // the SDK's words stay in the log and the outcome's detail, never in the reason (security review of, 2026-12-19)
+        // the SDK's words stay in the log and the outcome's detail, never in the reason
         assertEquals("gateway quote — couldn't check this Intel hardware quote on this phone", RecordDcapVerification(gateway = fault).failureReason)
     }
 
@@ -235,10 +235,10 @@ class NearSdkLocalFaultTest {
         assertTrue(sdk.amd.check(evidence, AmdFixtures.CAPTURED_AT) is SnpAuth.Failed)
     }
 
-    // MARK: - bounds (M3, L1)
+    // MARK: - bounds
 
     @Test fun everyCallHasTheSdksMobileLimits() {
-        assertEquals(ai.teemoon.nearai.verifier.VerifierLimits.MOBILE, NearSdkVerifiers.LIMITS)
+        assertEquals(ai.near.inference.verifier.VerifierLimits.MOBILE, NearSdkVerifiers.LIMITS)
         assertEquals(15.seconds, NearSdkVerifiers.LIMITS.deadline)
         // the SDK's other defaults stand
         assertEquals(4 shl 20, NearSdkVerifiers.LIMITS.maxInputBytes)
@@ -261,7 +261,7 @@ class NearSdkLocalFaultTest {
      * All eight of the module's coded refusals of verify_snp_report, decided one by one, for certificates the phone fetched from AMD and for
      * certificates that came with the report. A list outside its window is revocation unchecked. Of the report itself (its signature, a VLEK
      * or masked report, a revoked chain): evidence. Any other refusal of fetched certificates is about what AMD served. All block. The codes
-     * are read on that call alone (round 4, L4): the same words from another call are a plain refusal, evidence.
+     * are read on that call alone: the same words from another call are a plain refusal, evidence.
      */
     @Test fun everyRejectionCodeIsMappedAndReadOnTheSnpReportPathAlone() {
         val messages = mapOf(

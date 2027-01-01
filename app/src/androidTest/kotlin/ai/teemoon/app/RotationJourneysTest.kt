@@ -8,7 +8,7 @@ package ai.teemoon.app
 // resumes ChatScreen's keyboard-room collector right there, its listState.scrollBy forces a remeasure, and Compose throws
 // "performMeasureAndLayout called during measure layout" (ChatScreen.kt, the keyboard-room LaunchedEffect). The app's own
 // dispatcher (AndroidUiDispatcher) posts that resume to the next frame instead, so the throw was the harness's, not the
-// app's: rotatingMidStreamKeepsTheStream threw it in UserJourneysTest on every sha back to 9b383267. Here the screen is
+// app's: rotatingMidStreamKeepsTheStream threw it under the journeys' rule (Journey.kt) on every sha back to 9b383267. Here the screen is
 // read through the semantics owner of the activity's compose views and driven by semantics actions, on the main thread,
 // with no rule installed — the same dispatch a user's phone has. (Scrolling one frame later in the app is a 1.2.1 item.)
 //
@@ -61,7 +61,7 @@ class RotationJourneysTest {
     @Before fun grantNotifications() { ins.uiAutomation.grantRuntimePermission(ctx.packageName, android.Manifest.permission.POST_NOTIFICATIONS) }
     @After fun tearDown() { scenario?.close(); server?.close() }
 
-    /** I5 (moved from UserJourneysTest): rotating the phone mid-stream — the stream continues to its end, and the reply lands. */
+    /** I5 (here, not with the other journeys): rotating the phone mid-stream — the stream continues to its end, and the reply lands. */
     @Test fun rotatingMidStreamKeepsTheStream() {
         val s = FakeSseServer(lines = 40, delayMs = 30).also { server = it }
         launch(s)
@@ -79,7 +79,7 @@ class RotationJourneysTest {
     }
 
     /**
-     * The smoke tour's rotation check (2026-12-06): in a chat with a reply and the keyboard up, rotate to landscape and back.
+     * The smoke tour's rotation check: in a chat with a reply and the keyboard up, rotate to landscape and back.
      * The keyboard is still up, the last message the reader saw is where it was, and the run logged no "performMeasureAndLayout
      * called during measure layout".
      *

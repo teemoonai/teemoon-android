@@ -1,5 +1,5 @@
-// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.3.0; the incident warning beyond the kit; iOS release/1.1.2)
-//        teemoon/Confidential/TrustScope.swift (iOS v1.3.0; runningImages)
+// ports: teemoonTests/IncidentWarningTests.swift (iOS v1.3.2; the incident warning beyond the kit; iOS release/1.1.2)
+//        teemoon/Confidential/TrustScope.swift (iOS v1.3.2; runningImages)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -139,7 +139,7 @@ class IncidentWarningTest {
         assertEquals(IncidentWarning.Level.EVERYDAY, session.incidentWarning(audit, seenLongAgo).level)
         now = Instant.parse("2026-12-10T00:00:00Z")
         assertEquals(IncidentWarning.Level.EXPERT_ONLY, session.incidentWarning(audit, seenLongAgo).level)
-        // first loaded on this device the day before: its month runs from then (the maintainer 2026-12-08)
+        // first loaded on this device the day before: its month runs from then
         assertEquals(IncidentWarning.Level.EVERYDAY, session.incidentWarning(audit) { Instant.parse("2026-12-09T00:00:00Z").toEpochMilli() }.level)
     }
 

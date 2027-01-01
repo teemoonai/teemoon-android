@@ -1,4 +1,4 @@
-// protects: a seeded launch's near.ai catalogue is the fixed /v1/models body, never near.ai's real one (1.2.2), and
+// protects: a seeded launch's near.ai catalogue is the fixed /v1/models body, never near.ai's real one, and
 // the chip names the seeded model; an instrumented run refuses every live host unless it is the live suite.
 package ai.teemoon.app
 

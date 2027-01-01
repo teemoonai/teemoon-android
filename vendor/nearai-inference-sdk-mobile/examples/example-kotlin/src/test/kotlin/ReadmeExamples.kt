@@ -1,38 +1,37 @@
-package ai.teemoon.nearai.examples
+package ai.near.inference.examples
 
-import ai.teemoon.nearai.AmdCpuVerifier
-import ai.teemoon.nearai.AttestationClient
-import ai.teemoon.nearai.AttestationVerifier
-import ai.teemoon.nearai.ChatMessage
-import ai.teemoon.nearai.ComposeManagerImagePolicy
-import ai.teemoon.nearai.CpuVerifiers
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.GpuVerifiers
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.ImageProvenancePolicy
-import ai.teemoon.nearai.ImageProvenanceVerifier
-import ai.teemoon.nearai.InferenceClient
-import ai.teemoon.nearai.IntelCpuVerifier
-import ai.teemoon.nearai.JsonNode
-import ai.teemoon.nearai.MessageParam
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.NvidiaGpuVerifier
-import ai.teemoon.nearai.PinnedTransport
-import ai.teemoon.nearai.PreparedE2eeChatRequest
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.SignatureKind
-import ai.teemoon.nearai.SigningAlgorithm
-import ai.teemoon.nearai.SystemOneDecisionAnswer
-import ai.teemoon.nearai.SystemOneDecisionQuestion
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.UrlConnectionTransport
-import ai.teemoon.nearai.android.InferenceClient
-import ai.teemoon.nearai.android.SdkEnvironment
-import ai.teemoon.nearai.okhttp.OkHttpTransport
-import ai.teemoon.nearai.verifier.EngineUnavailableReason
-import ai.teemoon.nearai.verifier.TcbStatus
-import ai.teemoon.nearai.verifier.android.AndroidVerifierEngine
+import ai.near.inference.AmdCpuVerifier
+import ai.near.inference.AttestationClient
+import ai.near.inference.AttestationVerifier
+import ai.near.inference.ChatMessage
+import ai.near.inference.ComposeManagerImagePolicy
+import ai.near.inference.CpuVerifiers
+import ai.near.inference.ErrorCode
+import ai.near.inference.GpuVerifiers
+import ai.near.inference.HttpHeaders
+import ai.near.inference.ImageProvenancePolicy
+import ai.near.inference.ImageProvenanceVerifier
+import ai.near.inference.InferenceClient
+import ai.near.inference.IntelCpuVerifier
+import ai.near.inference.JsonNode
+import ai.near.inference.MessageParam
+import ai.near.inference.NearAIException
+import ai.near.inference.NvidiaGpuVerifier
+import ai.near.inference.PinnedTransport
+import ai.near.inference.PreparedE2eeChatRequest
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.SignatureKind
+import ai.near.inference.SigningAlgorithm
+import ai.near.inference.SystemOneDecisionAnswer
+import ai.near.inference.SystemOneDecisionQuestion
+import ai.near.inference.TransportRequest
+import ai.near.inference.UrlConnectionTransport
+import ai.near.inference.android.InferenceClient
+import ai.near.inference.android.SdkEnvironment
+import ai.near.inference.okhttp.OkHttpTransport
+import ai.near.inference.verifier.EngineUnavailableReason
+import ai.near.inference.verifier.TcbStatus
+import ai.near.inference.verifier.android.AndroidVerifierEngine
 import android.content.Context
 import kotlin.time.Duration.Companion.seconds
 import okhttp3.OkHttpClient
@@ -54,6 +53,20 @@ suspend fun readmeSendAndVerifyAChatCompletion(context: Context, apiKey: String)
         println("Verified ${verified.signatureKind} response")
         println(completion.choices.firstOrNull()?.message?.content)
     }
+}
+
+/** kotlin/README.md, "Create embeddings". */
+suspend fun readmeCreateEmbeddings(client: InferenceClient) {
+    val list = client.embeddings.create(model = "Qwen/Qwen3-Embedding-0.6B", input = JsonNode.of("hello"))
+    client.verifyResponse(list)
+    println(list.embeddings.firstOrNull()?.vector?.size)
+}
+
+/** kotlin/README.md, "Generate images". */
+suspend fun readmeGenerateImages(client: InferenceClient) {
+    val list = client.images.generate(model = "black-forest-labs/FLUX.2-klein-4B", prompt = "A sailboat on a calm lake")
+    client.verifyResponse(list)
+    val image = list.images.firstOrNull()?.base64
 }
 
 /** kotlin/docs/verification-guide.md, "The verifier engine". */
@@ -245,7 +258,6 @@ suspend fun guideManualVerification(context: Context, apiKey: String, model: Str
             headers = HttpHeaders.of("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"),
             body = body.toBytes(),
             timeout = 120.seconds,
-            purpose = RequestPurpose.INFERENCE,
         ),
         selected.e2eeModelKey(),
     )
@@ -286,6 +298,20 @@ suspend fun referenceClientSetup(context: Context, apiKey: String) {
 suspend fun referenceChatCompletions(client: InferenceClient, model: String) {
     val completion = client.chat.completions.create(model, listOf(ChatMessage.user("Hello")))
     client.verifyResponse(completion)
+}
+
+/** kotlin/docs/api-reference.md, "Embeddings". */
+suspend fun referenceEmbeddings(client: InferenceClient, model: String) {
+    val list = client.embeddings.create(model, JsonNode.arr(JsonNode.of("hello"), JsonNode.of("world")))
+    client.verifyResponse(list)
+    println(list.embeddings.map { it.vector?.size })
+}
+
+/** kotlin/docs/api-reference.md, "Images". */
+suspend fun referenceImages(client: InferenceClient, model: String) {
+    val list = client.images.generate(model, "A sailboat")
+    client.verifyResponse(list)
+    println(list.images.map { it.url ?: it.base64 })
 }
 
 /** kotlin/docs/api-reference.md, "Responses". */

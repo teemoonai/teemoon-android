@@ -1,7 +1,7 @@
-// The 1.1.2 re-cut restores the expert rung 1.1.1 shipped (the maintainer 2026-11-28 in review: "Also i didnt want attesrstion expert to
-// chabge"; the planning notes). Red first on line/112 (2A): near.ai's checks, who can read your message,
-// details collapsed, a copy-script button. Kept from 1.1.2, by decision: (a) the incidents card (the maintainer "Yes to all three",
-// 2026-11-25, the planning notes; "trust card + expert row stay", 2026-11-27, incident-exposure-filter.md:43).
+// The 1.1.2 re-cut restores the expert rung 1.1.1 shipped (it was not
+// to change). Red first on line/112 (2A): near.ai's checks, who can read your message,
+// details collapsed, a copy-script button. Kept from 1.1.2, by decision: (a) the incidents card (a kept decision),
+// with the trust card and the expert row.
 // Robolectric (the motion package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 

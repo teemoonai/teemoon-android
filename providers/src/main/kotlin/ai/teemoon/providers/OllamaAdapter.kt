@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Adapters/OllamaAdapter.swift (iOS v1.3.0; pullModel + OllamaPullProgress added 2026-09-02; deleteModel ported with the add/edit form)
+// ports: teemoon/Providers/Adapters/OllamaAdapter.swift (iOS v1.3.2; pullModel + OllamaPullProgress added 2026-09-02; deleteModel ported with the add/edit form)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers

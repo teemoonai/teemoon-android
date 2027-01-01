@@ -1,5 +1,5 @@
 // android leads (1.1.2 trust UI): the everyday slot, the incident across the rungs, the hero tint, the confirmed delete.
-// 2A's "who can read your message" tests left with 2A on 2026-11-28 (the planning notes).
+// 2A's "who can read your message" tests left with 2A.
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex
@@ -38,7 +38,7 @@ class ExpertPresentationTest {
 
     /**
      * iOS (TrustLadderView+Hero): the encryption target's detail gains a second line, "encryption · near.ai E2EE v3"
-     * (the planning notes, 2026-11-29), only after a sealed send and only on the expert chain.
+     * only after a sealed send and only on the expert chain.
      */
     @Test fun theTargetNodeCarriesTheVersionLineOnlyAfterASealedSend() {
         fun target(version: String?): ChainNode {
@@ -78,7 +78,7 @@ class ExpertPresentationTest {
         assertEquals(TrustTone.OK, after.heroTone)
     }
 
-    /** An open incident (window.to null) warns on every rung: the card and band, the expert row (the maintainer's rule); the shield no longer turns orange. */
+    /** An open incident (window.to null) warns on every rung: the card and band, the expert row (rule); the shield no longer turns orange. */
     @Test fun anOpenIncidentReachesEveryView() {
         val open = AuditIndex(fixedIndex = f.audit().index!!.copy(incidents = AuditIndex.Incidents(mapOf("incidents/open.md" to f.incident.copy(status = "open", window = AuditIndex.Incident.Window("2026-11-20", null))))))
         val (s, p) = f.settled()
@@ -103,7 +103,7 @@ class ExpertPresentationTest {
     }
 
     /**
-     * lows2, INFO: a delete that fails mid-list. The chats it never reached (and the failed one, still stored) are handed
+     * A delete that fails mid-list. The chats it never reached (and the failed one, still stored) are handed
      * back before the error goes on, so the caller lifts their "being deleted" mark: they can send again without a relaunch.
      * The ones that landed stay marked; the error is not swallowed.
      */
@@ -119,7 +119,7 @@ class ExpertPresentationTest {
     }
 
     /**
-     * lows3, item 4: a multi-delete that fails mid-list still hands the caller the chats that DID go ([deleted]), before
+     * A multi-delete that fails mid-list still hands the caller the chats that DID go ([deleted]), before
      * the error goes on, so their holds are forgotten and an open deleted chat is replaced; a clean run hands back every one.
      */
     @Test fun aFailedDeleteStillHandsBackTheChatsThatWent() = kotlinx.coroutines.test.runTest {
@@ -137,7 +137,7 @@ class ExpertPresentationTest {
     }
 
     /**
-     * lows4, item 2: a multi-delete CANCELLED mid-list (the screen left, the scope ended) still hands the caller the chats
+     * A multi-delete CANCELLED mid-list (the screen left, the scope ended) still hands the caller the chats
      * already deleted ([deleted]) — their holds and marks forgotten — before the cancellation goes on.
      */
     @Test fun aCancelledDeleteStillHandsBackTheChatsThatWent() = kotlinx.coroutines.test.runTest {
@@ -155,7 +155,7 @@ class ExpertPresentationTest {
         assertEquals("the chat already deleted is handed back", setOf("t1"), deleted)
     }
 
-    /** The hero shield is orange for a COMPROMISABLE review, green over a clean seal (coordinator 2026-11-26), an open incident or not (the maintainer 2026-12-12: informational). */
+    /** The hero shield is orange for a COMPROMISABLE review, green over a clean seal, an open incident or not (informational). */
     @Test fun theHeroTintPerState() {
         val ok = ai.teemoon.confidential.AttestationSummary.HeaderSeverity.OK
         assertEquals("COMPROMISABLE", TrustTone.ADVISORY, heroTone(ok, EverydayAuditState.REVIEWED_WITH_CAVEAT))
@@ -163,14 +163,14 @@ class ExpertPresentationTest {
         assertEquals("clean", TrustTone.OK, heroTone(ok, EverydayAuditState.REVIEWED))
         assertEquals(TrustTone.OK, heroTone(ok, EverydayAuditState.INCOMPLETE))
         assertEquals("a failure stays red", TrustTone.FAILED, heroTone(ai.teemoon.confidential.AttestationSummary.HeaderSeverity.FAILED, EverydayAuditState.REVIEWED_WITH_CAVEAT))
-        // an open incident is everyday by construction: through the production snapshot, its shield stays the record's green (it was orange until )
+        // an open incident is everyday by construction: through the production snapshot, its shield stays the record's green (it was orange until)
         val open = AuditIndex(fixedIndex = f.audit().index!!.copy(incidents = AuditIndex.Incidents(mapOf("incidents/open.md" to f.incident.copy(status = "open", window = AuditIndex.Incident.Window("2026-11-20", null))))))
         val (s, p) = f.settled(TrustUi112Fixtures.AFTER)
         assertEquals(TrustTone.OK, trustSnapshot(s, p, audit = open).heroTone)
     }
 
     /**
-     * iOS (wording go: the maintainer 2026-12-06 in review, private notes): the everyday sealed step names the version
+     * iOS (wording go: private notes): the everyday sealed step names the version
      * actually sent (ConfidentialSession.lastSealedE2EEVersion), "...using near.ai's encryption (v<N>).", never "latest";
      * nothing when no version is known.
      */

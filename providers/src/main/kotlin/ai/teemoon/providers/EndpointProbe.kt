@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.3.0)
-// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.3.0; runCatalog asks a real key endpoint before listing)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.3.2)
+// ports: teemoon/Providers/EndpointProbe.swift (iOS v1.3.2; runCatalog asks a real key endpoint before listing)
 package ai.teemoon.providers
 
 /**
@@ -27,7 +27,7 @@ object EndpointProbe {
         val defaultModelRule: ModelDefaultRule?,
         /** [currentModel] is only the preset's own, on a setup being added: its rule picks from the live list, not a compiled model that is merely still listed. */
         val currentIsThePresets: Boolean = false,
-        /** With no rule and no model yet: the list's first one. Off for a cloud server, where the user picks (the maintainer, 2026-12-26). */
+        /** With no rule and no model yet: the list's first one. Off for a cloud server, where the user picks. */
         val guessesFirst: Boolean = true,
         val keyValidationEndpoint: ProviderKeyValidator.Endpoint?,
         /** Set by the custom server form: which API the server speaks is part of the question ([ServerApi.ask]). */
@@ -81,14 +81,14 @@ object EndpointProbe {
         /** GET → status, for near.ai's save check (the attestation report, asked with the key): of a verified gateway only ([NearKeyWire]). */
         val checkAttestation: suspend (url: String, headers: Map<String, String>) -> Int = NearKeyWire.report,
         /**
-         * GET → status, for a Messages key's save check (backlog #23): Anthropic's own `/v1/models?limit=1000` with `x-api-key` and
+         * GET → status, for a Messages key's save check: Anthropic's own `/v1/models?limit=1000` with `x-api-key` and
          * `anthropic-version`, the list the catalogue already asks, so no new destination (iOS SaveKeyProbe, iOS port pending (1.2.2)).
          */
         val checkKeyStatus: suspend (url: String, headers: Map<String, String>) -> Int = liveStatusFetch,
-        /** POST `{}` → status, for a near.ai Messages key's save check (D3): the setup's own `/v1/messages`, no redirects, of a verified gateway only ([NearKeyWire]). */
+        /** POST `{}` → status, for a near.ai Messages key's save check: the setup's own `/v1/messages`, no redirects, of a verified gateway only ([NearKeyWire]). */
         val checkMessagesKey: suspend (url: String, headers: Map<String, String>) -> Int = NearKeyWire.messages,
         /**
-         * POST `{}` → status and body, for a custom server's key after its list accepted it ([SaveKeyProbe.wireKeyCheck], #211): the setup's
+         * POST `{}` → status and body, for a custom server's key after its list accepted it ([SaveKeyProbe.wireKeyCheck]): the setup's
          * own chat path with the headers a send carries, no redirects. The same request shape as [checkMessagesKey].
          */
         val checkWireKey: AnswerFetch = liveMessagesKeyCheck,

@@ -1,5 +1,5 @@
-// android leads; iOS ports from this commit (1.1.2 incident sheet, the maintainer's pick "B + lock tweak", 2026-11-27 in review,
-// the planning notes). The sheet as a user meets it: every way out counts as seen, across a restart.
+// android leads; iOS ports from this commit (1.1.2 incident sheet).
+// The sheet as a user meets it: every way out counts as seen, across a restart.
 // Robolectric (the motion package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 
@@ -128,7 +128,7 @@ class IncidentSheetHostTest {
     }
 
     /**
-     * 2026-12-09, match iOS: the sheet is IosSheet, as every other sheet (iOS draws a system half sheet,
+     * Matching iOS: the sheet is IosSheet, as every other sheet (iOS draws a system half sheet,
      * TrustUi112Views.swift:170, `.presentationDetents([.medium])`): floating, its corners concentric with the screen.
      */
     @Test fun theSheetIsHostedByIosSheet() {

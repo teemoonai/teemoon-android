@@ -2,7 +2,7 @@
 //        stubs URLSession; here a loopback keep-alive socket counts the connections a plain OkHttpClient opens (the cleartext gate
 //        is the app's client's; this test reads the pool, not the gate).
 //
-// : on near.ai "couldn't reach the attestation server" appeared and re-verify never cleared it, only a relaunch did.
+// On near.ai "couldn't reach the attestation server" appeared and re-verify never cleared it, only a relaunch did.
 // One pooled client carried every attestation fetch, so a retry rode the same kept-alive connection to the same bad replica.
 // Each fetch now opens its own pool, used by every leg of that fetch and evicted when the fetch ends.
 package ai.teemoon.confidential
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class AttestationFreshClientTest {
     @Before fun offline() = NoNetwork.install()
-    // : a fallback to a live client fails the test (testFixtures NoNetwork)
+    // A fallback to a live client fails the test (testFixtures NoNetwork)
     @After fun noNetwork() = NoNetwork.check()
     /** A keep-alive HTTP/1.1 server: answers every request on a connection with `{}`, and counts connections opened and closed. */
     private class KeepAliveServer : AutoCloseable {

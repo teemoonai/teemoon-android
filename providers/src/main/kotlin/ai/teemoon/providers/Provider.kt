@@ -1,9 +1,9 @@
-// ports: teemoon/Providers/Provider.swift (iOS v1.3.0)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the four presets + presets array; Fireworks leads with kimi-k3)
-// ports: teemoon/Providers/WhereLocality.swift (iOS v1.3.0; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the grok and openrouter fallback models; matchingPreset by match key)
-// ports: teemoon/Providers/Provider.swift @ iOS port pending (1.2.2) (backlog #23: WireFormat, wireFormat, isAnthropicHost,
+// ports: teemoon/Providers/Provider.swift (iOS v1.3.2)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the four presets + presets array; Fireworks leads with kimi-k3)
+// ports: teemoon/Providers/WhereLocality.swift (iOS v1.3.2; isFixedAnswerService; prefersSearchFirstBrowse is gone, df74f65)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; inferenceBaseUrl only: the host from EndpointDirectory, c93914c)
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the grok and openrouter fallback models; matchingPreset by match key)
+// ports: teemoon/Providers/Provider.swift @ iOS port pending (1.2.2) (WireFormat, wireFormat, isAnthropicHost,
 //        messagesPath, the Messages base in openAIBaseUrl, no attestation/E2EE capability on the Messages wire)
 package ai.teemoon.providers
 
@@ -73,7 +73,7 @@ data class Provider(
     fun sameEndpoint(asOther: Provider): Boolean = presetMatchKey == asOther.presetMatchKey
 
     /**
-     * Which request format this place speaks (teemoon-ios docs/ANTHROPIC_MESSAGES.md §6; iOS §13.2, Q6). From the endpoint alone
+     * Which request format this place speaks (teemoon-ios docs/ANTHROPIC_MESSAGES.md §6; iOS §13.2). From the endpoint alone
      * ([ServerApi.fromAddress]), so no stored config changes: an endpoint saved ending `/messages` (near.ai's non-TEE Claude, OpenRouter,
      * any Messages-compatible server) or Anthropic's own host; one saved ending `/chat/completions` never. The add form saves
      * `<base>/messages` or `<base>/chat/completions` for what it found or the user chose ([AddEditProviderModel.savedEndpoint]), so the
@@ -237,7 +237,7 @@ data class Provider(
             // UNKNOWN too (an own-fleet guess before the tier list is seen, iOS): not knowing the tier must not
             // send plain TLS without asking. The attested path proves it or degrades and the gate asks. What the screens
             // CLAIM is [claimsEndToEndEncryption], not this.
-            // The Messages wire is plain TLS on every host, near.ai's /v1/messages included: never attested, never sealed (backlog #23;
+            // The Messages wire is plain TLS on every host, near.ai's /v1/messages included: never attested, never sealed (
             // near.ai answers it `x-serving-provider: non-attested`, and the gateway signature it returns says nothing about where the
             // model ran — conformance/anthropic-wire-via-nearai-nontee). Every lock, verdict and seal reads ATTESTATION.
             if (isNearAI && wireFormat == WireFormat.OPENAI_CHAT && NearAIModelCatalog.confidentiality(model).let {
@@ -314,7 +314,7 @@ data class Provider(
 
         /**
          * An endpoint whose PATH ends `/messages` (any case, trailing slashes ignored), read from OkHttp's parsed `encodedPath` — the
-         * path the request will carry — never the string's tail (review N4, round 2). The tail read `…/chat?u=/v1/messages` and
+         * path the request will carry — never the string's tail. The tail read `…/chat?u=/v1/messages` and
          * `…/chat#/v1/messages` as the Messages wire while the request went to /chat, and `…/v1/messages?x` as the chat wire. A query
          * or fragment is not the path; `;x` and an encoded slash (`%2F`) are part of it, so neither ends in `/messages`.
          */
@@ -331,7 +331,7 @@ data class Provider(
         fun baseUrlOf(endpoint: String): String? {
             var s = endpoint.trim()
             if (s.endsWith("/chat/completions")) s = s.removeSuffix("/chat/completions")
-            // the Messages base from the parsed URL: its path minus `/messages`, never the query or fragment (N4)
+            // the Messages base from the parsed URL: its path minus `/messages`, never the query or fragment
             else if (messagesPath(s)) s = messagesUrl(s)!!.let { u ->
                 u.newBuilder().encodedPath(u.encodedPath.trimEnd('/').dropLast("/messages".length).ifEmpty { "/" }).query(null).fragment(null).build().toString().trimEnd('/')
             }
@@ -397,7 +397,7 @@ data class Provider(
             id = "A0000000-0000-0000-0000-000000000001",
             name = "near.ai",
             endpoint = "https://cloud-api.near.ai/v1/chat/completions",
-            // The maintainer's pick (2026-12-27; conformance/vendor/startingmodels.json). near.ai's own fleet, sealed to its enclave (classify() reads
+            // The chosen starting model (conformance/vendor/startingmodels.json). near.ai's own fleet, sealed to its enclave (classify() reads
             // TEE_OWN); the direct host resolves live from /endpoints, not from the shipped snapshot, so this is one line.
             model = "deepseek-ai/DeepSeek-V4.1-Flash-1214",
             supportsModelBrowsing = true,
@@ -445,14 +445,14 @@ data class Provider(
             id = "A0000000-0000-0000-0000-000000000006",
             name = "NVIDIA",
             endpoint = "https://integrate.api.nvidia.com/v1/chat/completions",
-            // nemotron-3-super 404s on NVIDIA; the maintainer picked lightning (iOS). Saved setups move at launch
+            // nemotron-3-super 404s on NVIDIA; lightning replaces it (iOS). Saved setups move at launch
             // (ProviderHealing.fireworksRetirements).
             model = "nvidia/nemotron-3.5-lightning-30b-a3b",
             supportsModelBrowsing = true,
         )
 
         /**
-         * Anthropic's own address. NOT A LISTED PROVIDER (the maintainer's call, 2026-12-22): it is in no list the user picks from
+         * Anthropic's own address. NOT A LISTED PROVIDER: it is in no list the user picks from
          * ([presets]), and a key for it is saved as a custom server here, labelled "anthropic" (autodetect, or pasted into the custom
          * server form). What it is stays known ([known]): its key page, its list's order, its name on a saved setup. The Messages wire
          * (`/v1/messages`, x-api-key + anthropic-version, [wireFormat]), plain TLS — no attestation, no seal, no lock. No compiled

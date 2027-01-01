@@ -1,4 +1,4 @@
-// Android-only, test-only (no Swift source; 1.2.2, #109's Android half): no JVM test reaches a live host.
+// Android-only, test-only (no Swift source; 1.2.2, Android half): no JVM test reaches a live host.
 package ai.teemoon.netguard
 
 import java.net.InetAddress
@@ -16,7 +16,7 @@ import java.util.stream.Stream
  * still turns the gate red, naming the test.
  *
  * Why the resolver: a ChatViewModel built with a thread row and no title transport sent its title to the place's real
- * endpoint (#109), and the where sheet's refresh fetched near.ai's real /models (#100). Both went through OkHttp's
+ * endpoint, and the where sheet's refresh fetched near.ai's real /models. Both went through OkHttp's
  * system DNS. The test JVM is given no HTTP proxy (the same block in build.gradle.kts), so a proxied request cannot
  * slip past the resolver by asking the proxy for the host instead.
  *

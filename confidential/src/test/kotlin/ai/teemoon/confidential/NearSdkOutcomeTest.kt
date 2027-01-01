@@ -5,14 +5,14 @@ package ai.teemoon.confidential
 
 import ai.teemoon.confidential.NearSdk.Leg
 import ai.teemoon.confidential.NearSdk.Outcome
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.CollateralUnavailableReason
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.VerifierFailure
-import ai.teemoon.nearai.verifier.EngineUnavailableReason
-import ai.teemoon.nearai.verifier.RejectionCode
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.AttestationReport
+import ai.near.inference.CollateralUnavailableReason
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
+import ai.near.inference.VerifierFailure
+import ai.near.inference.verifier.EngineUnavailableReason
+import ai.near.inference.verifier.RejectionCode
+import ai.near.inference.verifier.VerifierException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -156,7 +156,7 @@ class NearSdkOutcomeTest {
         for (reason in listOf("invalid_signature", "invalid_claims", "nonce_mismatch", "unsupported_algorithm", "signature", "shape", "issued_in_future", "anything else"))
             assertEquals(reason, Outcome.HARD, NearSdk.outcome(NearAIException.detail(ErrorCode.GPU_JWT_VERIFICATION_FAILED, "reason", reason), Leg.NVIDIA))
         assertEquals("every reason of the SDK is decided here", setOf("not_yet_valid", "expired", "invalid_signature", "invalid_claims", "nonce_mismatch", "key_not_found", "unsupported_algorithm"),
-            ai.teemoon.nearai.NvidiaVerdictFailure.entries.map { it.code }.toSet())
+            ai.near.inference.NvidiaVerdictFailure.entries.map { it.code }.toSet())
         // a key NVIDIA is changing asks; a token that names no key has the same reason and is evidence. The detail `kid` alone tells them apart, never the cause's words
         fun kid(kid: String?, words: String?) = NearSdk.outcome(NearAIException(ErrorCode.GPU_JWT_VERIFICATION_FAILED, mapOf("reason" to "key_not_found") + (kid?.let { mapOf("kid" to it) } ?: emptyMap()), cause = words?.let(::Exception)), Leg.NVIDIA)
         for (words in listOf("no key for the kid", "no kid", null)) {

@@ -1,4 +1,4 @@
-// ports: teemoonTests/BraveWebSearchToolTests.swift (iOS v1.3.0)
+// ports: teemoonTests/BraveWebSearchToolTests.swift (iOS v1.3.2)
 //        + UnconfiguredSearchTests.swift (the keyless-tool suite only)
 //        + HTTPSeamTests.swift (BraveKeyCheckTests)
 //        + LLMErrorTests.swift (groundingMessage)
@@ -356,7 +356,7 @@ class BraveWebSearchToolTest {
     }
 
     /**
-     * 1.1.1 audit B18: the on-device offer tool's schema requires exactly `query`, and requires only what it declares.
+     * The on-device offer tool's schema requires exactly `query`, and requires only what it declares.
      * A required list that drifts from the properties makes a strict template reject every call (or the model invent
      * an argument), and the offer never fires.
      */

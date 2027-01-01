@@ -34,7 +34,7 @@ class MessageIdsNeverCollideTest {
     @Test fun twoSendsInOneMillisecondGetTwoQuestionsAndTwoReplies() = runTest(dispatcher) {
         // a clock that never moves: every send starts in the same millisecond
         val vm = ChatViewModel(threadId = "t1", provider = { Provider.fireworks }, credential = { "sk-test" }, groundingKey = { null },
-            makeTransport = { _, _, _, _, _, _, _ -> Echo }, now = { 1_766_000_000_000L })
+            makeTransport = { _, _, _, _ -> Echo }, now = { 1_766_000_000_000L })
         vm.send("one"); advanceUntilIdle()
         vm.send("two"); advanceUntilIdle()
         val messages = vm.state.value.messages

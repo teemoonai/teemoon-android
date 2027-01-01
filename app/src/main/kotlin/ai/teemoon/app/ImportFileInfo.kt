@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: the file card's name, size and date (the Safari-style import page, pm 2026-11-01) as the file's
+// android-only: the file card's name, size and date (the Safari-style import page) as the file's
 // provider reports them, and whether the done step may offer to delete it. iOS reads the same from the file's URL
 // resource values (isWritable) and deletes it coordinated (478b3bc3).
 
@@ -25,7 +25,7 @@ object ImportFileInfo {
     /**
      * The delete for a file the user PICKED (ACTION_OPEN_DOCUMENT), or null when it may not be offered: not a document
      * URI, its provider doesn't support delete, or no write grant. An export that arrived by share or open-with is never
-     * asked (pm 2026-11-01): the caller doesn't. The delete reports false when it didn't happen, so the page says so.
+     * asked: the caller doesn't. The delete reports false when it didn't happen, so the page says so.
      */
     fun deleter(context: Context, uri: Uri): (() -> Boolean)? {
         if (!runCatching { DocumentsContract.isDocumentUri(context, uri) }.getOrDefault(false)) return null

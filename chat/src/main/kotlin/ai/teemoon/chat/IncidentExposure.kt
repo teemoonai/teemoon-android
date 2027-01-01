@@ -1,6 +1,6 @@
-// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.3.0; isOpen; an open record marks up to now whatever its window.to says; exposure kit 0.4.0)
-// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.3.0; iOS release/1.1.2, the merge of feature/exposure-filter: 1f8e88a2 of 1565906a, then 49259b8d red + 12919d94, audit 2026-11-25; the file is byte-identical to 12919d94)
-//        teemoon/Confidential/AuditIndex.swift (iOS v1.3.0; Incident, Incidents.unreadable: see ai.teemoon.confidential.AuditIndex)
+// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.3.2; isOpen; an open record marks up to now whatever its window.to says; exposure kit 0.4.0)
+// ports: teemoon/Chat/IncidentExposure.swift (iOS v1.3.2; iOS release/1.1.2, the merge of feature/exposure-filter: 1f8e88a2 of 1565906a, then 49259b8d red + 12919d94, audit 2026-11-25; the file is byte-identical to 12919d94)
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.3.2; Incident, Incidents.unreadable: see ai.teemoon.confidential.AuditIndex)
 // Android difference (the only one): iOS tells an imported row by its v5 UUID id (ImportKey); Android's import row id IS the key string
 // "<source>:<chat sourceId>:<message sourceId>" (ChatImportWriter), so [wasImported] reads the id's shape instead.
 package ai.teemoon.chat
@@ -12,11 +12,11 @@ import ai.teemoon.confidential.IncidentWindow
 /**
  * Which messages of a chat MAY have been seen during a published near.ai incident, from stored history and index.json
  * `incidents` only (1.1.2 spec INCIDENT_EXPOSURE_FILTER, audit read 2026-11-25). Vectors: conformance/vendor/exposure.json.
- * Logic only: nothing on screen reads this yet (the UI waits for variants and the maintainer's wording).
+ * Logic only: nothing on screen reads this yet (the UI waits for variants and ing).
  *
  * Why it is shaped this way (the rationale, carried from iOS):
  *  - Neither app stores the provider or model a message went to. isE2EE = true proves the turn was sealed to near.ai's
- *    enclave key, so only sealed turns are matched ("encrypted only", the maintainer 2026-11-25); a plain-TLS near.ai send can't be told
+ *    enclave key, so only sealed turns are matched; a plain-TLS near.ai send can't be told
  *    apart from any other provider's and is not marked.
  *  - The request carried the whole conversation, so everything up to the last sealed in-window turn is marked, earlier
  *    plain turns and imported rows included, in CONVERSATION order, never by timestamp (the timestamp only tests the window).

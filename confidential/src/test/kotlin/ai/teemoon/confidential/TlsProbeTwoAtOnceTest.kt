@@ -2,8 +2,8 @@
 // OkHttpTlsProbe the app shares kept the last handshake's certificate in a field, whichever check's handshake that was.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.testing.LocalTestServer
-import ai.teemoon.nearai.testing.TestCertificate
+import ai.near.inference.testing.LocalTestServer
+import ai.near.inference.testing.TestCertificate
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import kotlinx.coroutines.Dispatchers

@@ -1,6 +1,6 @@
 // The message a composer send was gated on: iOS ChatView.generateBypassing → performGenerate(acceptedDegrade:), which
-// reads the composer at the tap. That is the bug pm's state-machine sweep found on both (Tier 3, "send anyway re-sends
-// the current draft"): this holds the message instead.
+// reads the composer at the tap. That was a bug on both ("send anyway" re-sent
+// the current draft): this holds the message instead.
 package ai.teemoon.app
 
 /**

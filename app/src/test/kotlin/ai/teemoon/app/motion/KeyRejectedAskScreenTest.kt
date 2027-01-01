@@ -1,4 +1,4 @@
-// The key-rejected ask on screen (1.1.2, the maintainer 2026-11-26): two actions, fix key and don't send, and no retry. Drawn
+// The key-rejected ask on screen: two actions, fix key and don't send, and no retry. Drawn
 // through SendAskAlert, the composable ChatScreen draws every send-gate question with.
 package ai.teemoon.app.motion
 

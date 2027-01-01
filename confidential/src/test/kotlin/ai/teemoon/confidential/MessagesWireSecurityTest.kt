@@ -1,9 +1,9 @@
-// android-side red tests for the 1.2.2 security review of (iOS port pending (1.2.2)).
+// android-side red tests for the 1.2.2 security review of the Messages wire (iOS port pending (1.2.2)).
 //
 // The Messages wire is plain TLS on every host, near.ai's /v1/messages included. So the trust ladder's "switch to an end-to-end
 // encrypted model" never resolves to a setup on that wire (with none on the chat wire it offers to add near.ai), a pick from the
 // encrypted-only picker is never written onto one, a near.ai Messages setup owes the downgrade ask for any model in the sealed record
-// (round 2, D1: keyed by model, not setup) in its own words (D4), deleting one setup keeps another's record (D2), and a near.ai TEE model id over /v1/messages — on the gateway or a model's
+// (keyed by model, not setup) in its own words, deleting one setup keeps another's record, and a near.ai TEE model id over /v1/messages — on the gateway or a model's
 // direct host — never starts an attestation or signature request.
 package ai.teemoon.confidential
 
@@ -56,7 +56,7 @@ class MessagesWireSecurityTest {
     // MARK: 8. the downgrade ask on a near.ai Messages setup
 
     /**
-     * D1 (the maintainer's process: 2026-12-18): the seal rule is keyed by MODEL, not by setup. Any near.ai setup that will send
+     * D1 (process): the seal rule is keyed by MODEL, not by setup. Any near.ai setup that will send
      * plain owes the ask for a model in the sealed-models record, whether or not this setup ever sealed it. Until round 2 a Messages setup
      * asked only for a model sealed through that same setup id; this test pinned that (it asserted NO ask here) and is flipped.
      */
@@ -98,7 +98,7 @@ class MessagesWireSecurityTest {
         session.acceptPlainModel()
         assertFalse("answered once, it doesn't ask again", session.sealedModelWentPlain)
         assertFalse(TierDowngrade.owed(nearMessages(id = "m"), sealed.read, sealed.setupsRead, sealed.acceptedRead))
-        // R1 (review round 3): flipped from assertFalse — a Messages setup's answer is its own; the model stays armed for the others
+        // Flipped from assertFalse — a Messages setup's answer is its own; the model stays armed for the others
         assertTrue("answered on this setup: the other setup still asks", TierDowngrade.owed(nearMessages(id = "other"), sealed.read, sealed.setupsRead, sealed.acceptedRead))
     }
 
@@ -121,7 +121,7 @@ class MessagesWireSecurityTest {
         val name = ai.teemoon.providers.ModelCatalog.compactName(ownFleet)
         assertEquals(TierDowngrade.DOWNGRADE_ASK_MESSAGES_ROUTE_TITLE, ask.title)
         assertEquals(TierDowngrade.messagesRouteMessage(name), ask.message)
-        // approved: the maintainer, 2026-12-26
+        // approved wording
         assertEquals("send without end-to-end encryption?", ask.title)
         assertEquals("this setup uses near.ai's Messages API, which isn't end-to-end encrypted. near.ai can read this message. earlier messages to $name were end-to-end encrypted.", ask.message)
         assertFalse("never the enclave-move words", ask.message.contains("enclaves"))
@@ -136,7 +136,7 @@ class MessagesWireSecurityTest {
     // MARK: R1. "send without encryption" on a Messages setup is that setup's consent, not the model's
 
     /**
-     * R1 (review round 3, MEDIUM; the maintainer's process: 2026-12-18: per-setup consent). Accepting the route ask on Messages
+     * Per-setup consent. Accepting the route ask on Messages
      * setup B removed model M from `nearai.sealedModels` for EVERY setup: if near.ai later moved M out of its enclaves, chat setup A's
      * next turn went plain with no ask; and A re-armed M on each sealed send, so alternating A and B re-asked on B every time.
      */
@@ -193,7 +193,7 @@ class MessagesWireSecurityTest {
         assertTrue(TierDowngrade.owed(nearMessages(id = "b"), SealedModels.Read.Ids(setOf(ownFleet)), SealedModels.Read.Ids(emptySet()), SealedModels.Read.Unreadable))
     }
 
-    /** Deleting a setup takes its own acceptance entries with it, and only its own; the last near.ai setup clears them all (D2). */
+    /** Deleting a setup takes its own acceptance entries with it, and only its own; the last near.ai setup clears them all. */
     @Test fun deletingASetupRemovesItsOwnAcceptance() {
         val store = InMemorySealedModelStore()
         val sealed = SealedModels(store)
@@ -360,7 +360,7 @@ class MessagesWireSecurityTest {
     }
 
     /**
-     * D2 (the maintainer's process: 2026-12-18; review N3): deleting a setup never wipes another setup's seal record. Only the
+     * Deleting a setup never wipes another setup's seal record. Only the
      * deleted setup's own marks go, until the last near.ai setup goes, which clears the record.
      */
     @Test fun deletingOneNearAISetupKeepsTheOthersRecord() {

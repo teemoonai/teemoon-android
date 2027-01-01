@@ -1,6 +1,6 @@
-// near.ai's shared SDK, the high-level layer (ai.teemoon.nearai): the vendored vendor/nearai-inference-sdk-mobile/kotlin/sdk, compiled
+// near.ai's shared SDK, the high-level layer (ai.near.inference): the vendored vendor/nearai-inference-sdk-mobile/kotlin/sdk, compiled
 // here as it is, against this app's versions. It carries no module and no engine of its own (:nearai-verifier does), touches the network
-// only through the transport it is given, and names every host it can reach in NearAIHosts. In the app one file of :confidential
+// only through the transport it is given. In the app one file of :confidential
 // (NearSdk.kt) and, from the seal's step on, OpenAiTransport name it. docs/SDK_ADOPTION.md.
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -28,23 +28,24 @@ dependencies {
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
 kotlin {
-    compilerOptions { optIn.add("ai.teemoon.nearai.SdkClockApi") }
+    compilerOptions { optIn.add("ai.near.inference.SdkClockApi") }
     sourceSets.named("main") { kotlin.srcDir(sdk.resolve("kotlin/sdk/src/main/kotlin")) }
     sourceSets.named("test") { kotlin.srcDir(sdk.resolve("kotlin/sdk/src/test/kotlin")) }
 }
+sourceSets.test { resources.srcDir(sdk.resolve("test-fixtures/mobile/vectors")) }
 
 tasks.test {
     useJUnitPlatform()
     systemProperty("repo.root", sdk.absolutePath)
     // the fixtures and cases the SDK's tests read, so a re-vendoring runs them again
-    inputs.dir(sdk.resolve("verifier-fixtures")); inputs.dir(sdk.resolve("test-fixtures"))
-    inputs.file(sdk.resolve("README.md"))
+    for (path in listOf("test-fixtures", "go", "rs", "kotlin/docs", "examples")) inputs.dir(sdk.resolve(path))
+    inputs.file(sdk.resolve("kotlin/README.md"))
 }
 // The SDK's Android API scan on this library's jar and the classes it reaches of :sigstore, Bouncy Castle, Nimbus JOSE+JWT and snakeyaml-engine, against the app's minSdk, as :nearai-verifier
 // scans its own (kotlin/android/build.gradle.kts, sdkApiScan): a class that references an API above minSdk fails to link on an older
 // phone, and every check there with it. Before this module's tests, so `./gradlew test` holds it.
 val androidApiScan = tasks.register<Exec>("androidApiScan") {
-    val script = sdk.resolve("ci/android-api-scan.py")
+    val script = sdk.resolve("kotlin/scripts/android-api-scan.py")
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     val libs: FileCollection = configurations.getByName("runtimeClasspath").filter { listOf("bcprov-", "snakeyaml-engine-", "nimbus-jose-jwt-", "sigstore").any(it.name::startsWith) }
     val appMinSdk = Regex("""minSdk = (\d+)""").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]

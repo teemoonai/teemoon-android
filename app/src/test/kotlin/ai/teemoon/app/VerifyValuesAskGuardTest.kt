@@ -2,12 +2,13 @@
 //        snapshot's, E2EEAsk in SendChoices.kt) and teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; onlyAPassingVerdictIsWritten, through the
 //        snapshot that reads the verdict, as iOS's goes through ConfidentialSession.trustVerdict)
 //
-//  part 2's trust rule on the app side: with every recorded value planted (all failing, then all passing) the ask
+// The trust rule on the app side: with every recorded value planted (all failing, then all passing) the ask
 // the composer shows, the verdict, the proof and the policy are exactly what they were. The full sendgate sweep of the ask's
 // inputs is :confidential's VerifyValuesGateGuardTest; this one compares the ask itself on the sessions the app tests build.
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.ConfidentialSession
 import ai.teemoon.confidential.DcapOutcome
 import ai.teemoon.confidential.DcapTcbStatus
@@ -106,7 +107,7 @@ class VerifyValuesAskGuardTest {
         Triple("tls failed", AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now())) { s -> s.tlsAttestation = TlsAttestation.Failed("live TLS certificate does not match the attested fingerprint") },
         Triple("list failed", AttestationRecord.preview.copy(modelCandidates = null, modelCandidatesListFailed = true, fetchedAt = java.time.Instant.now())) { _ -> },
         Triple("read node unreached", unreachedRecord) { _ -> },
-        Triple("key absent", AttestationRecord.preview.copy(modelOSImageHash = null, modelEd25519PubKey = null, modelQuoteVerification = null, modelIntelQuote = null,
+        Triple("key absent", AttestationRecord.preview.copy(modelOSImageHash = null, sealedKey = null, modelQuoteVerification = null, modelIntelQuote = null,
             modelCandidates = null, modelCandidatesListFailed = false, fetchedAt = java.time.Instant.now())) { _ -> },
         Triple("pending", AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now())) { s -> s.gpuAttestation = null },
     )

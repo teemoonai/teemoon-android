@@ -47,7 +47,7 @@ class ComputerPortTest {
     }
 
     /**
-     * protects: (the 1.2.2 emulator run, 2026-12-22): the picker said "ollama" while the note said "connected to lm studio".
+     * protects: (from the 1.2.2 emulator run) the picker said "ollama" while the note said "connected to lm studio".
      * When the check finds which program answers and the person did not pick one, the picker follows it, and the address asked
      * and saved stays the one that answered. A pick of their own stands.
      */

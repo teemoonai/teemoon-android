@@ -1,7 +1,7 @@
-// ports: teemoonTests/EquippedCapabilityRefreshTests.swift (iOS v1.3.0; 3 of 4: the launch pass is AppState.followCapabilities,
+// ports: teemoonTests/EquippedCapabilityRefreshTests.swift (iOS v1.3.2; 3 of 4: the launch pass is AppState.followCapabilities,
 //        which needs an Android context — its parts are the store adoption below and LiveCatalogStore.onRecorded)
 //
-// the maintainer 2026-10-28: "Fireworks 5.3 flash says can't use images" after an upgrade. An equipped model's capabilities were
+// Reported: Fireworks 5.3 flash said it could not use images, after an upgrade. An equipped model's capabilities were
 // copied when it was equipped and never read again, so a model the vendor later lists with image input stayed "can't see
 // images" for good. A fresh /models answer now rewrites them.
 package ai.teemoon.providers

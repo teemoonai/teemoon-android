@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelArtifactTests.swift (iOS v1.3.0; + hfCachePathNamesTheRepoNotTheSnapshot d1ac2be, realGLM53FlashComposeNamesTheModel 3936c43)
+// ports: teemoonTests/ModelArtifactTests.swift (iOS v1.3.2; + hfCachePathNamesTheRepoNotTheSnapshot d1ac2be, realGLM53FlashComposeNamesTheModel 3936c43)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -116,15 +116,27 @@ class ModelArtifactTest {
         assertEquals("deepseek-ai/DeepSeek-V4-Flash", ModelArtifact.parse(combinedYAML, servingModel = "deepseek-ai/DeepSeek-V4-Flash")!!.modelPath)
     }
 
-    @Test fun selectionToleratesAliasByVendorAndFallsBack() {
-        // Alias spelling still selects the right server (same vendor).
+    @Test fun selectionToleratesAnotherSpellingOfTheSameModel() {
         assertEquals("Qwen/Qwen3.6-27B", ModelArtifact.parse(combinedYAML, servingModel = "qwen/qwen3.6-27b")!!.modelPath)
-        // A model not in the compose falls back to the first server (never worse
-        // than the old parse — the reused-node guard drops it downstream).
-        assertEquals("deepseek-ai/DeepSeek-V4-Flash", ModelArtifact.parse(combinedYAML, servingModel = "meta/llama-9")!!.modelPath)
+        assertNull(ModelArtifact.parse(combinedYAML, servingModel = "meta/llama-9"))
         // Single-model GLM-5.1: requantized path, served as the near.ai id.
         val glm = ModelArtifact.parse("services:\n  m:\n    image: engine\n    command: [--model-path, QuantTrio/GLM-5.1-AWQ, --served-model-name, zai-org/GLM-5.1-FP8]", servingModel = "zai-org/GLM-5.1-FP8")!!
         assertEquals("zai-org/GLM-5.1-FP8", glm.servedName)
+    }
+
+    /** protects: the trust page never names another model of the same vendor that shares the machine. */
+    @Test fun aModelServedAsAnAdapterIsNotNamedAfterItsNeighbour() {
+        val packed = """
+            services:
+              qwen36:
+                image: engine
+                command: [--model-path, Qwen/Qwen3.6-35B-A3B-FP8, --served-model-name, Qwen/Qwen3.6-35B-A3B-FP8]
+              qwen38:
+                image: engine
+                command: [--model-path, Qwen/Qwen3.8-27B-FP8, --served-model-name, Qwen/Qwen3.8-27B, --enable-lora, --lora-paths, Qwen/Qwen3.8-27B-abliterated=/adapters/abliterated]
+        """.trimIndent()
+        assertNull(ModelArtifact.parse(packed, servingModel = "Qwen/Qwen3.8-27B-abliterated"))
+        assertEquals("Qwen3.8-27B", ModelArtifact.parse(packed, servingModel = "Qwen/Qwen3.8-27B")!!.baseModelName)
     }
 
     @Test fun detectsPositionalVllmServeForm() {

@@ -34,11 +34,11 @@
   "enumTopLevelKeys": {
     "tool_choice": ["auto", "none"]
   },
-  "numericAndEnumRule": "0.6.1 (B14 option 1, the maintainer): a sealed body may also carry numericTopLevelKeys, each only as a JSON number (not a string, bool, array, object or null), and enumTopLevelKeys, each only as one of its listed strings (tool_choice: an object naming a function, \"required\" or any other value is refused). Text-bearing fields (stop, logit_bias, response_format, user, n, echo) and unknown keys stay refused.",
+  "numericAndEnumRule": "0.6.1: a sealed body may also carry numericTopLevelKeys, each only as a JSON number (not a string, bool, array, object or null), and enumTopLevelKeys, each only as one of its listed strings (tool_choice: an object naming a function, \"required\" or any other value is refused). Text-bearing fields (stop, logit_bias, response_format, user, n, echo) and unknown keys stay refused.",
   "allowedTopLevelKeysRule": "0.6.0 (audit 1.1.1 B14): a sealed body's top-level keys are an allow-list — what the request builder sends to near.ai (model, messages, stream, stream_options; tools when tools are on; reasoning_effort, plus max_tokens on Think Harder). Any other top-level key is refused before the wire. forbiddenKeys still apply at every depth.",
   "allowedPathSuffix": "/chat/completions",
   "extraParamsVectors": {
-    "note": "a place whose extra parameters carry one of these keys: the sealed body must not carry it (near-extra-params-refuse, held for the maintainer). top_logprobs rides with logprobs.",
+    "note": "a place whose extra parameters carry one of these keys: the sealed body must not carry it (near-extra-params-refuse, not decided yet). top_logprobs rides with logprobs.",
     "keys": [
       "prompt_logprobs",
       "return_token_ids",

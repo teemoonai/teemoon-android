@@ -1,5 +1,5 @@
 // android-only (MainActivity's settings pages; iOS presents settings as one sheet and re-asks on its dismissal —
-// teemoon/Inference/SearchKeyRetry.swift on iOS fix/121-search-retry-place). 1.2.1 audit F1: the add-place and edit-place
+// teemoon/Inference/SearchKeyRetry.swift on iOS fix/121-search-retry-place). 1.2.1: the add-place and edit-place
 // forms were not among the settings pages, so a key accepted first was re-asked the moment the add-place form opened,
 // with the user still in settings — and the form's save makes the new setup current.
 package ai.teemoon.app
@@ -26,7 +26,7 @@ class SearchKeyRetrySettingsPagesTest {
     }
 
     /**
-     * 2026-12-16: the edit form's "download" and the model browser are pages over the form, still in settings. They
+     * The edit form's "download" and the model browser are pages over the form, still in settings. They
      * were not settings pages, so a key accepted first was re-asked when one opened.
      */
     private val overTheForm = listOf(Route.Download("p1"), Route.Browse("p1"), Route.Browse("p1", imagesOnly = true),

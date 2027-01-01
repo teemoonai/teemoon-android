@@ -2,8 +2,8 @@
 // becomes. The answers are recorded ones, decoded and checked by the SDK ([NearKit]). iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -48,6 +48,58 @@ class NearFetchTest {
         assertEquals(DcapTcbStatus.UP_TO_DATE, dcap.worstTcbStatus)
     }
 
+    // protects: near.ai gets 15 seconds for each try, and the list is asked for with post-quantum keys before today's
+    @Test fun eachRequestForEvidenceHasFifteenSecondsAndAsksForPostQuantumKeysFirst() = runBlocking {
+        val near = NearKit.Near(); val sent = java.util.Collections.synchronizedList(ArrayList<ai.near.inference.TransportRequest>())
+        val reports = NearKit.reports()
+        fun over(leg: VerifyLeg) = near.transport(leg, null).let { net -> object : ai.near.inference.HttpTransport by net {
+            override suspend fun send(request: ai.near.inference.TransportRequest) = net.send(request.also(sent::add)) } }
+        reports.gateway(NearKit.GATEWAY, over(VerifyLeg.Gateway))
+        val listed = reports.list(NearKit.GATEWAY, NearKit.MODEL, "sk", over(VerifyLeg.EnclaveList)) { null } as NearReports.Listed.Given
+        assertEquals(setOf(15_000L), sent.map { it.timeout.inWholeMilliseconds }.toSet())
+        assertEquals(listOf("ecdsa", "ml-dsa-65", "ed25519"), sent.map { it.url.substringAfter("signing_algo=").substringBefore('&') })
+        assertEquals(listOf(false, true, false), sent.map { "key_mode=ephemeral" in it.url })
+        assertEquals(NearEncryption.TODAY, listed.encryption)
+    }
+
+    // protects: today's encryption is used only after near.ai said it has no post-quantum key; any other answer to that request is never a reason
+    @Test fun onlyNotOfferedMovesTheListToTodaysKeys() = runBlocking {
+        val notOffered = String(NearKit.NOT_OFFERED.second)
+        val others = listOf(
+            400 to notOffered.replace("key_mode", "model"), 400 to notOffered.replace("invalid_request_error", "server_error"), 400 to "{}", 400 to "not json",
+            401 to notOffered, 403 to notOffered, 404 to notOffered, 408 to notOffered, 409 to notOffered, 422 to notOffered, 500 to notOffered, 503 to notOffered,
+            200 to String(NearKit.list.body), 200 to "{}")
+        for ((status, body) in others) {
+            val near = NearKit.Near().apply { postQuantum = { status to body.toByteArray() } }
+            val listed = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", near.transport(VerifyLeg.EnclaveList, null)) { null }
+            assertEquals("$status $body".take(60), 0, near.count("list"))
+            assertTrue("$status $body".take(60), (listed as? NearReports.Listed.Given)?.encryption != NearEncryption.TODAY)
+        }
+        val verified = NearKit.gateway.peerSPKI.hexToBytes()
+        for (parameter in listOf("key_mode", "signing_algo")) {
+            val near = NearKit.Near().apply { postQuantum = { 400 to notOffered.replace("key_mode", parameter).toByteArray() } }
+            val listed = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", near.transport(VerifyLeg.EnclaveList, null)) { verified }
+            assertEquals(parameter, NearEncryption.TODAY, (listed as NearReports.Listed.Given).encryption)
+            assertEquals("asked openly, then once more over the verified gateway's pin", listOf(null, NearKit.gateway.peerSPKI), near.postQuantumAsks.map { it.pin?.lowercase() })
+        }
+    }
+
+    // protects: "not offered" from an answer nobody vouches for never moves a chat to today's encryption
+    @Test fun notOfferedCountsOnlyFromAVerifiedGateway() = runBlocking {
+        val unverified = NearKit.Near()
+        val held = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", unverified.transport(VerifyLeg.EnclaveList, null)) { null }
+        assertTrue("no verified gateway: no list", held is NearReports.Listed.None)
+
+        val verified = NearKit.gateway.peerSPKI.hexToBytes()
+        val honest = NearKit.Near().apply { postQuantum = { ask -> if (ask.pin == null) NearKit.NOT_OFFERED else 200 to "{}".toByteArray() } }
+        val listed = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", honest.transport(VerifyLeg.EnclaveList, null)) { verified }
+        assertTrue("the gateway itself offers post-quantum keys: the open answer was not its own", listed is NearReports.Listed.None)
+
+        val other = NearKit.Near(peer = { "cd".repeat(32) })
+        val refused = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", other.transport(VerifyLeg.EnclaveList, null)) { verified }
+        assertTrue("another certificate answers for the pin: nothing falls back", refused is NearReports.Listed.None)
+    }
+
     // MARK: who sees the key
 
     /**
@@ -60,15 +112,15 @@ class NearFetchTest {
         val yes = NearKit.reports().let { r -> r.gateway(NearKit.GATEWAY, NearKit.Near().transport(VerifyLeg.Gateway, null))!!.check.verified!! }
         val whole = NearKit.gateway.body
         // the gateway's answer, and what the SDK says of it: teemoon's two checks are asked about with the SDK's yes given
-        val cases = mapOf<String, Pair<ByteArray, (() -> ai.teemoon.nearai.VerifiedAttestation)?>>("all three pass" to (whole to null),
+        val cases = mapOf<String, Pair<ByteArray, (() -> ai.near.inference.VerifiedAttestation)?>>("all three pass" to (whole to null),
             "the SDK refuses it" to (whole to { throw NearAIException(ErrorCode.QUOTE_VERIFICATION_FAILED) }), "Intel can't be reached" to (whole to { throw NearKit.intelUnreachable() }),
             "another boot log" to (leg(NearKit::otherBootLog) to { yes }), "another TLS key" to (leg { JsonObject(it + ("tls_cert_fingerprint" to JsonPrimitive("ab".repeat(32)))) } to { yes }))
         for ((what, case) in cases) for (wantsAKey in listOf(false, true)) for (heldBack in listOf(true, false)) {
             val name = "$what, wants a key: $wantsAKey, held back: $heldBack"
-            val reports = NearReports({ ai.teemoon.nearai.SdkEnvironment() }, client = NearKit.asking(), bootClockMs = { 0 }, wallClockMs = { 0 }, verifier = { env ->
+            val reports = NearReports({ ai.near.inference.SdkEnvironment() }, client = NearKit.asking(), bootClockMs = { 0 }, wallClockMs = { 0 }, verifier = { env ->
                 val sdk = NearKit.Verifier(env, NearKit::intel)
                 object : ReportVerifier by sdk {
-                    override suspend fun gateway(report: ai.teemoon.nearai.AttestationReport, binding: ai.teemoon.nearai.ClientBinding) = case.second?.invoke()?.let { VerifiedReport(it, NearKit.signed(report)) } ?: sdk.gateway(report, binding)
+                    override suspend fun gateway(report: ai.near.inference.AttestationReport, binding: ai.near.inference.ClientBinding) = case.second?.invoke()?.let { VerifiedReport(it, NearKit.signed(report)) } ?: sdk.gateway(report, binding)
                 }
             })
             val near = NearKit.Near { ask, _ -> when {
@@ -87,7 +139,7 @@ class NearFetchTest {
         }
     }
 
-    // protects: "the API key never goes to a gateway that isn't verified" (the maintainer's call, 2026-12-22)
+    // protects: "the API key never goes to a gateway that isn't verified"
     @Test fun aListAnsweredWithoutTheKeyNeverSeesIt() = runBlocking {
         val near = NearKit.Near(listFirst = true); NearKit.fetch(near)
         assertTrue(near.legs().toString(), near.asks.none { it.keyed })
@@ -135,15 +187,15 @@ class NearFetchTest {
     @Test fun withinTheHourTheKeyGoesPinnedToTheGatewayVerifiedLast() = runBlocking {
         var now = 0L; var peer = NearKit.gateway.peerSPKI
         val near = NearKit.Near(peer = { peer }, listFirst = true); val reports = NearKit.reports(clock = { now })
-        NearKit.fetch(near, reports); near.asks.clear()
+        NearKit.fetch(near, reports); near.forgetAsks()
         val hour = ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS * 1000
         now = hour - 1_000
         NearKit.fetch(near, reports)
-        assertEquals(listOf("list+key"), near.legs().filter { it.startsWith("list") }); near.asks.clear()
+        assertEquals(listOf("list+key"), near.legs().filter { it.startsWith("list") }); near.forgetAsks()
         // the hour is over: keyless again
         now = 2 * hour
         NearKit.fetch(near, reports)
-        assertEquals(listOf("list"), near.legs().filter { it.startsWith("list") }); near.asks.clear()
+        assertEquals(listOf("list"), near.legs().filter { it.startsWith("list") }); near.forgetAsks()
         // near.ai renewed its certificate: refused before a byte, then asked without the key
         peer = "cd".repeat(32)
         NearKit.fetch(near, reports)
@@ -158,8 +210,8 @@ class NearFetchTest {
         val cases = listOf(Triple(hour - 1_000, hour - 1_000, true), Triple(2 * hour, hour - 1_000, false), Triple(hour - 1_000, 2 * hour, false), Triple(1_000L, -1_000L, false))
         for ((bootAt, wallAt, atOnce) in cases) {
             var boot = 0L; var wall = 0L
-            val reports = NearReports({ ai.teemoon.nearai.SdkEnvironment() }, client = NearKit.asking(), bootClockMs = { boot }, wallClockMs = { wall }, verifier = { NearKit.Verifier(it, NearKit::intel) })
-            val near = NearKit.Near(listFirst = true); NearKit.fetch(near, reports); near.asks.clear()
+            val reports = NearReports({ ai.near.inference.SdkEnvironment() }, client = NearKit.asking(), bootClockMs = { boot }, wallClockMs = { wall }, verifier = { NearKit.Verifier(it, NearKit::intel) })
+            val near = NearKit.Near(listFirst = true); NearKit.fetch(near, reports); near.forgetAsks()
             boot = bootAt; wall = wallAt
             NearKit.fetch(near, reports)
             assertEquals("boot clock $bootAt ms, wall clock $wallAt ms", listOf(if (atOnce) "list+key" else "list"), near.legs().filter { it.startsWith("list") })
@@ -175,7 +227,7 @@ class NearFetchTest {
         refused = true
         val failed = NearKit.fetch(near, reports)
         assertTrue("precondition: the gateway's report failed as evidence", failed.gatewayEvidenceBroken && failed.gatewayCheck?.outcome == NearSdk.Outcome.HARD)
-        refused = false; near.asks.clear()
+        refused = false; near.forgetAsks()
         NearKit.fetch(near, reports)
         assertEquals(listOf("list"), near.legs().filter { it.startsWith("list") })
     }
@@ -197,7 +249,7 @@ class NearFetchTest {
     @Test fun whatIsAskedAgainAndWhen() = runTest {
         suspend fun tries(answer: suspend (Int) -> Pair<Int, ByteArray>): Triple<Int, Long, Boolean> {
             val near = NearKit.Near { _, n -> answer(n) }; val t0 = testScheduler.currentTime
-            val got = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", near.transport(VerifyLeg.EnclaveList, null)) { null }
+            val got = NearKit.reports().list(NearKit.GATEWAY, NearKit.MODEL, "", near.transport(VerifyLeg.EnclaveList, null)) { NearKit.gateway.peerSPKI.hexToBytes() }
             return Triple(near.asks.size, testScheduler.currentTime - t0, got is NearReports.Listed.Given)
         }
         val ok = 200 to NearKit.list.body; val nothing = ByteArray(0)
@@ -296,7 +348,7 @@ class NearFetchTest {
         for (r in rows("entries")) assertEquals(r["name"].toString(), r.takes(), ModelCandidates.nvidiaPayload(JsonObject(r.getValue("members").jsonArray.associate { it.jsonPrimitive.content to JsonPrimitive("{}") })) != null)
     }
 
-    // protects: "teemoon only seals to enclaves serving the model you chose" (sendgate modelNameRule; F3) and the limits on a list (F2)
+    // protects: "teemoon only seals to enclaves serving the model you chose" (sendgate modelNameRule) and the limits on a list
     @Test fun aListThatIsNotThisModelsGivesNoKey() = runBlocking {
         suspend fun record(edit: (MutableList<JsonObject>) -> Unit) = NearKit.fetch(NearKit.Near { ask, _ -> if (ask.leg == "list") 200 to NearKit.listBody(edit) else NearKit.answers(ask) })
         for (name in listOf(JsonPrimitive("z-ai/glm-5.2"), JsonPrimitive(""), null)) {
@@ -324,7 +376,7 @@ class NearFetchTest {
         }
     }
 
-    // protects: "near.ai's gateway certificate doesn't match its attestation" blocks (C1), now from the SDK's binding too
+    // protects: "near.ai's gateway certificate doesn't match its attestation" blocks, now from the SDK's binding too
     @Test fun aGatewayRefusalBlocksUnderItsOwnLine() = runBlocking {
         val r = NearKit.fetch(NearKit.Near(peer = { "ab".repeat(32) }))
         assertNull(r.gatewayCheck!!.verified); assertEquals(ErrorCode.BINDING_SPKI_FINGERPRINT_MISMATCH, r.gatewayCheck.code)
@@ -348,8 +400,7 @@ class NearFetchTest {
     @Test fun eachPartStandsWithoutTheOthers() = runTest {
         suspend fun fetch(down: Set<String>, node: String? = null, status: Int = 404) = NearKit.fetch(NearKit.Near { ask, _ ->
             if (ask.leg in down) status to """{"error":{"message":"Missing authorization header"}}""".toByteArray() else if (ask.leg == "node") 200 to """{"signing_address":"0xgpu"}""".toByteArray() else NearKit.answers(ask) }, node = node)
-        val noGateway = fetch(setOf("gateway"))
-        assertTrue(NearKit.list.key.contentEquals(noGateway.modelEd25519PubKey)); assertNull(noGateway.gatewayCheck); assertEquals("", noGateway.composeHash); assertNull(noGateway.gatewayTLSBinding)
+        assertTrue("today's list is taken only from a verified gateway", runCatching { fetch(setOf("gateway")) }.exceptionOrNull() is IOException)
         val noList = fetch(setOf("list"))
         assertNotNull(noList.gatewayCheck!!.verified); assertNull(noList.modelEd25519PubKey); assertTrue(noList.modelCandidatesListFailed)
         assertEquals("teemoon couldn't load near.ai's list of enclaves for this model.", session(noList).e2eeDegradedReason)
@@ -363,7 +414,7 @@ class NearFetchTest {
         assertEquals(listOf("gateway"), near.legs()); assertNull(r.modelCandidates); assertFalse(r.modelCandidatesListFailed)
     }
 
-    /** Each part's answer is noted for the re-verify card ( part 2). */
+    /** Each part's answer is noted for the re-verify card (part 2). */
     @Test fun eachPartIsRecorded() = runBlocking {
         val r = kotlinx.coroutines.withContext(FetchLegLog()) { NearKit.fetch(NearKit.Near { ask, _ -> if (ask.leg == "node") 401 to ByteArray(0) else NearKit.answers(ask) }, node = NearKit.NODE) }
         assertEquals(mapOf(VerifyLeg.Gateway to 200, VerifyLeg.EnclaveList to 200, VerifyLeg.GpuNode to 401), r.fetchValues!!.legs.associate { it.leg to (it.status as TransportStatus.Http).status })
@@ -375,7 +426,7 @@ class NearFetchTest {
     /** A code of the SDK this build does not know, on either report: it blocks, said as a check that couldn't be done. */
     @Test fun anUnknownCodeNeverSends() = runBlocking {
         val r = NearKit.fetch(NearKit.Near(), NearKit.reports { throw NearAIException(ErrorCode("policy.of_tomorrow")) })
-        assertTrue(r.gatewayReportBroken && r.candidatesBroken)
+        assertTrue(r.gatewayReportBroken)
         assertEquals(TrustSendPolicy.BLOCK, session(r).sendPolicy)
         assertEquals(FailedCheck.CHECK_UNFINISHED, r.gatewayReportFailure!!.check)
     }

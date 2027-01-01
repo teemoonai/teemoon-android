@@ -1,4 +1,4 @@
-// Android-only, test-only (1.2.2): the guard's own pin. Each case tries a live host the app really talks to and must
+// Android-only, test-only: the guard's own pin. Each case tries a live host the app really talks to and must
 // fail before a socket opens; written red first (without the resolver every one of them reached the host).
 package ai.teemoon.netguard
 

@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; residentServes; EngineCache.engine(vision:) and build's eviction)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; residentServes; EngineCache.engine(vision:) and build's eviction)
 //
-// IMAGES.md §4b (2026-10-26: align Android to it): the vision executor is created only for a turn with an image, so
+// IMAGES.md §4b (align Android to it): the vision executor is created only for a turn with an image, so
 // text-only turns keep today's memory. A vision engine then serves text turns too; only an image turn on a text-only
 // engine rebuilds it.
 package ai.teemoon.inference
@@ -61,7 +61,7 @@ class VisionOnDemandTest {
         assertEquals(listOf(false), f.opens)
     }
 
-    /** the maintainer 2026-10-26 (a): on a Tensor phone text runs the NPU bundle and an image turn the general file beside it. */
+    /** On a Tensor phone text runs the NPU bundle and an image turn the general file beside it. */
     @Test fun aTensorPhonesImageTurnRunsTheGeneralFileAndTextStaysOnTheNpu() = runTest {
         val f = Factory()
         val t = LiteRTTransport("/models/gemma-4-E2B-it_Google_Tensor_G5.litertlm", 2970, contextTokens = 4096, cache = cache(f), gate = LocalGenerationGate(),
@@ -76,7 +76,7 @@ class VisionOnDemandTest {
     }
 
     /**
-     * IMAGES.md §4b: up to 10 images in one phone message (the maintainer 2026-11-12, 10-or-off) — every one reaches the
+     * IMAGES.md §4b: up to 10 images in one phone message (10-or-off) — every one reaches the
      * model, in the order attached. Only the first did: the rest were dropped without a word.
      */
     @Test fun everyAttachedImageReachesTheModelInOrder() = runTest {

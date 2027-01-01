@@ -1,5 +1,5 @@
 // ports: teemoon/App/StartOver.swift @ iOS port pending (1.3)
-// teemoon play only (#65): settings › start over. This file is in src/playOnly, which only `-Pteemoon.playId=true` compiles
+// teemoon play only: settings › start over. This file is in src/playOnly, which only `-Pteemoon.playId=true` compiles
 // into the app (app/build.gradle.kts); iOS keeps it behind `#if PLAY`. Never move it to src/main: it deletes every chat and
 // key. The row writes a marker and quits; the wipe runs at the next launch, before any store is open (StartOverTest).
 package ai.teemoon.app

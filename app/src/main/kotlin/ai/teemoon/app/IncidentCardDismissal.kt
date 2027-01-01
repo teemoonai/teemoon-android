@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/IncidentCardDismissal.swift (iOS, not in its public tree; the iOS repo, backlog #60)
+// ports: teemoon/Views/Chat/IncidentCardDismissal.swift (iOS, not in its public tree; the iOS repo)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AuditIndex
@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The X on the trust sheet's near.ai incident card (backlog #60). One place for the whole rule: the key, the revision and which card shows.
+ * The X on the trust sheet's near.ai incident card. One place for the whole rule: the key, the revision and which card shows.
  *
  * A SETTINGS KEY, NEVER THE CHAT DB: tapping the X stores `true` in prefs (iOS UserDefaults) under
  * `incidentCardDismissed.<page>|<revision>`. Room holds the user's messages and nothing about them depends on this.

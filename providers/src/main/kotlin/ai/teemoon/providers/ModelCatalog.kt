@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.3.0)
+// ports: teemoon/Providers/ModelCatalog.swift (iOS v1.3.2)
 package ai.teemoon.providers
 
 import java.time.Instant
@@ -421,7 +421,7 @@ object ModelCatalog {
             EndpointModelCatalog.Source.NVIDIA -> publicList(apiKey) {
                 NVIDIAAdapter.listModels(baseUrl, it, fetch)
             }
-            // The live /v1/models, paged, x-api-key: no compiled catalogue (backlog #23). Never the generic Bearer probe.
+            // The live /v1/models, paged, x-api-key: no compiled catalogue. Never the generic Bearer probe.
             EndpointModelCatalog.Source.ANTHROPIC -> AnthropicAdapter.listModels(baseUrl, apiKey, fetch)
             EndpointModelCatalog.Source.GENERIC -> genericProbe()
         }

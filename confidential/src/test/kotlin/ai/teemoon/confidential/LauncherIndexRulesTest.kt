@@ -1,9 +1,9 @@
-// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.3.0; the rules of conformance/nearai-trust/launcher-index-rules.json:
+// ports: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.3.2; the rules of conformance/nearai-trust/launcher-index-rules.json:
 //        the signer, the child's linux/amd64 entry, the bytes' hash, a registry that does not answer; and the search order);
-//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.3.0), the rules file at its bytes there
+//        each refusal's and outage's words: teemoonTests/LauncherIndexWiringTests.swift (iOS v1.3.2), the rules file at its bytes there
 //
 // Trust scope (d): the launcher's measured child has no attestation of its own; its multi-platform index does. The
-// same inputs give iOS's answer (the maintainer 2026-11-07: "1.1 must match").
+// same inputs give iOS's answer.
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.runTest
@@ -159,7 +159,7 @@ class LauncherIndexRulesTest {
         assertTrue("$miss", (miss as ImageProvenance.Unverified).reason is ImageProvenance.Reason.FetchFailed)
     }
 
-    /** Rule d: Docker Hub not answering is GitHub not answering (T2b) — never unpublished, and no miss is remembered. */
+    /** Rule d: Docker Hub not answering is GitHub not answering — never unpublished, and no miss is remembered. */
     @Test fun ruleD_aRegistryThatDoesNotAnswerIsInconclusive() = runTest {
         for (c in cases("rule_d_registry_no_answer")) {
             val hub = Hub(tags = null, digestOf = { null }, bodies = emptyMap(), attestation = attestation, index = index, tokenStatus = 503)
@@ -167,7 +167,7 @@ class LauncherIndexRulesTest {
             val got = service.verify(launcher)
             assertTrue("${c.s("name")}: $got", (got as ImageProvenance.Unverified).reason is ImageProvenance.Reason.FetchTransient)
             assertFalse("a registry outage was remembered as a miss", service.recentlyMissed(child))
-            // iOS provenance-dockerhub-unreachable (cf8002d5): the outage is worded as Docker Hub's, and stays inconclusive (T2b)
+            // iOS provenance-dockerhub-unreachable (cf8002d5): the outage is worded as Docker Hub's, and stays inconclusive
             assertEquals("fetchTransient_dockerHub", c.s("reason"))
             assertEquals("couldn\u2019t reach Docker Hub (rate-limited or offline)", reason("fetchTransient_dockerHub"))
             assertEquals(c.s("name"), reason("fetchTransient_dockerHub"), got.failureReason)

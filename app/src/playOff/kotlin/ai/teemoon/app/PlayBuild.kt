@@ -1,4 +1,4 @@
-// android-only: the store and dev builds' half of the teemoon play seam (#65), which is nothing. iOS compiles start over in
+// android-only: the store and dev builds' half of the teemoon play seam, which is nothing. iOS compiles start over in
 // under `#if PLAY` (teemoon/App/PlayBuild.swift); Android compiles src/playOn + src/playOnly instead of this file only under
 // `-Pteemoon.playId=true` (app/build.gradle.kts, docs/ANDROID_NATIVE.md). Keep it free of start over's names and strings:
 // PlayBuildGuardTest scans it, and tools/check_play_build.py reads the packaged store APK for the classes.

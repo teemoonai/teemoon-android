@@ -1,4 +1,4 @@
-// Android-only (no Swift source): the held-send machine over its real storage adapter (security check of the write-ahead round, F5) —
+// Android-only (no Swift source): the held-send machine over its real storage adapter —
 // Robolectric SharedPreferences and real files, the same class AppState builds. Robolectric, so it lives in the motion
 // package (its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion

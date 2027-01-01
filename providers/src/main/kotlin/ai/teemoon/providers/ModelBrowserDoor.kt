@@ -1,9 +1,9 @@
-// ports: teemoon/Presentation/ModelBrowserDoor.swift (iOS v1.3.0; the value, browsing, encryptedPicker; no equipped
+// ports: teemoon/Presentation/ModelBrowserDoor.swift (iOS v1.3.2; the value, browsing, encryptedPicker; no equipped
 //        set — iOS added one in d7a30c9 and took it out again in bf7a86e)
 package ai.teemoon.providers
 
 /**
- * What a model list is called: the provider it belongs to (the maintainer, 2026-12-26). The rule, for every door
+ * What a model list is called: the provider it belongs to. The rule, for every door
  * (iOS ModelListTitle, teemoon/Presentation/ModelBrowserDoor.swift).
  */
 object ModelListTitle {
@@ -52,7 +52,7 @@ data class ModelBrowserDoor(
      * publishes no such list — an empty table would imply it does.
      */
     val offersLoader: (suspend (String) -> List<ModelOffer>)? = null,
-    /** A setup's equipped set as a star per row (#65 E2); null where there is no setup to star on. */
+    /** A setup's equipped set as a star per row (E2); null where there is no setup to star on. */
     val stars: ModelStars.Hooks? = null,
     /** Whose list it is ([ModelListTitle.name]); null where no one provider is known. */
     val title: String? = null,
@@ -94,7 +94,7 @@ data class ModelBrowserDoor(
             refresh: (suspend () -> List<KnownModel>?)? = null,
         ): ModelBrowserDoor = if (!WhereProviderPresentation.showsConfidentialityTags(provider)) {
             // Only near.ai on the chat wire can seal: opened on any other setup (a Messages one, by a restored route), the picker offers
-            // nothing and fetches nothing, so no pick can be written onto it (1.2.2 security review, backlog #23).
+            // nothing and fetches nothing, so no pick can be written onto it (1.2.2 security review).
             ModelBrowserDoor()
         } else ModelBrowserDoor(title = ModelListTitle.name(provider),
             models = NearAIModelCatalog.encryptedChoices(store.models(provider, apiKey)),

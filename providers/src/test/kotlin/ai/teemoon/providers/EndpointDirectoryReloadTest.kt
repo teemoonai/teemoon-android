@@ -1,6 +1,6 @@
 // ports: teemoonTests (iOS port pending (1.2.2); cause 2: the endpoint directory reloads on a user re-verify)
 //
-// : the model → host directory was cached for an hour, and re-verify read the same cache, so a host near.ai had moved
+// The model → host directory was cached for an hour, and re-verify read the same cache, so a host near.ai had moved
 // kept being asked until a relaunch. [EndpointDirectory.reload] asks near.ai again now; the minute's floor after a failed fetch
 // still holds, so a re-verify on a dead network costs one request a minute, not one per tap.
 package ai.teemoon.providers

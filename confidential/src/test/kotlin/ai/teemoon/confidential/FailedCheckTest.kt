@@ -1,7 +1,7 @@
-// android-only for now: Android leads (1.2.2; the maintainer's call, 2026-12-17). iOS port pending (1.2.2).
+// android-only for now: Android leads this (1.2.2). iOS port pending (1.2.2).
 //
-// protects: — the everyday header and the step under "your message" named different causes at once (header: a listed enclave
-// failed verification; step: the model's key wasn't available), seen by the maintainer on a near.ai model. One failure, one sentence,
+// protects: the everyday header and the step under "your message" named different causes at once (header: a listed enclave
+// failed verification; step: the model's key wasn't available), seen on a near.ai model. One failure, one sentence,
 // said in both places. The kinds and the eight everyday sentences are iOS's table (teemoon/Confidential/VerifyFailure.swift, iOS port
 // pending (1.2.2)): one reason table on both platforms, and every kind without a sentence shows the ask's own line.
 package ai.teemoon.confidential
@@ -27,7 +27,7 @@ class FailedCheckTest {
         providerDisplayName = "near.ai", e2eeKeyBound = keyBound, deviceBoundary = "your phone", deviceSubject = "your phone",
         e2eeDegradedReason = failure.line, failure = failure))
 
-    /** iOS's table, word for word, full stop included; final (the maintainer's wording, 2026-12-17). A change here is a change on both platforms. */
+    /** iOS's table, word for word, full stop included; final (ing). A change here is a change on both platforms. */
     private val sentences = mapOf(
         FailedCheck.NEAR_UNREACHABLE to "couldn't reach near.ai to check this model.",
         FailedCheck.NODE_REFUSED to "near.ai's enclave for this model turned the check away.",
@@ -50,7 +50,7 @@ class FailedCheckTest {
     }
 
     @Test fun theHeaderAndTheStepNameTheSameCheck() {
-        // the pair the maintainer saw: a listed enclave failed, and the read report carried no key binding
+        // the pair seen: a listed enclave failed, and the read report carried no key binding
         val failure = CheckFailure(FailedCheck.LISTED_QUOTE, ListedEnclaveReason.ENCLAVE_FAILED)
         val v = paused(failure, keyBound = null)
         val step = v.everydayLadder.single { it.id == "sealed" }
@@ -65,7 +65,7 @@ class FailedCheckTest {
             val v = paused(failure, keyBound)
             val step = v.everydayLadder.single { it.id == "sealed" }
             assertEquals("$check header", "sending is blocked. ${failure.plain}", v.heroSubtitle)
-            // a key that isn't in its quote has the step's own words, which name no other check (the maintainer 2026-12-26)
+            // a key that isn't in its quote has the step's own words, which name no other check
             assertEquals("$check step", if (keyBound == false) "nothing was sent. your phone couldn't confirm DeepSeek-V4.1's key." else failure.plain, step.detail)
         }
     }
@@ -80,10 +80,10 @@ class FailedCheckTest {
     }
 
     /**
-     * beside (1.2.2, where the two lines met; iOS port pending (1.2.2)): an unconfirmed block, and one whose log's check is
+     * 1.2.2, where the two lines met (iOS port pending (1.2.2)): an unconfirmed block, and one whose log's check is
      * still out, have ONE wording on every surface (kit sendgate unboundCasesRule). Their kind therefore has no sentence of its own, so the
      * header and the step show the gate's line. CODE_MISMATCH's sentence would say the enclave "doesn't match its own record", which is
-     * what an unconfirmed block may not claim. Red on the merge until the kind was chosen: the table still named the line removed.
+     * what an unconfirmed block may not claim. Red on the merge until the kind was chosen: the table still named the removed line.
      */
     @Test fun anUnconfirmedOrCheckingBlockKeepsItsOneWording() {
         for ((line, framing, tail) in listOf(
@@ -111,7 +111,7 @@ class FailedCheckTest {
     }
 
     /**
-     * beside : when a listed entry fails its own check, the gate names that entry's line and leaves a listed log's
+     * When a listed entry fails its own check, the gate names that entry's line and leaves a listed log's
      * unconfirmed running mismatch out (e2eeDegradedReason, countUnconfirmedRunning = false). The kind must follow the same reading, or
      * the unconfirmed mismatch renames the failed check: a listed quote that failed read as the generic listed-enclave kind.
      */
@@ -185,13 +185,13 @@ class FailedCheckTest {
             ModelCandidates.Why.NO_QUOTE to (FailedCheck.LISTED_ENCLAVE to FailedCheck.LISTED_ENCLAVE),
             ModelCandidates.Why.HARDWARE_UNREACHABLE to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED),
             ModelCandidates.Why.UNKNOWN_CPU to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED),
-            // near.ai's verifier could not run on this phone (round 2): a check that couldn't run, never a failed quote
+            // near.ai's verifier could not run on this phone: a check that couldn't run, never a failed quote
             ModelCandidates.Why.LOCAL_FAULT to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED),
             // near.ai's verifier cannot run on this phone at all (§11): the same, under the phone's own line
             ModelCandidates.Why.ENGINE_UNAVAILABLE to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED),
-            // AMD's revocation list outside its window after a fresh fetch (round 4): a check that couldn't finish
+            // AMD's revocation list outside its window after a fresh fetch: a check that couldn't finish
             ModelCandidates.Why.REVOCATION_UNCHECKED to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED),
-            // AMD's list or a certificate the phone fetched could not be used (security review of, 2026-12-19): couldn't finish
+            // AMD's list or a certificate the phone fetched could not be used: couldn't finish
             ModelCandidates.Why.COLLATERAL_UNUSABLE to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED),
             ModelCandidates.Why.HARDWARE_BUSY to (FailedCheck.CHECK_UNFINISHED to FailedCheck.CHECK_UNFINISHED))
         for (why in ModelCandidates.Why.entries) {
@@ -222,7 +222,7 @@ class FailedCheckTest {
     @Test fun anAmdFailureIsOneCheckInTheHeaderAndTheStep() {
         val cases = listOf(
             Triple(snpLeg(SnpAuth.Unreachable("no response"), ModelCandidates.Why.HARDWARE_UNREACHABLE), FailedCheck.CHECK_UNFINISHED, ListedEnclaveReason.AMD_UNREACHABLE),
-            // : AMD reached but rate-limiting the chip's certificate: its own line, the same kind, and it blocks
+            // AMD reached but rate-limiting the chip's certificate: its own line, the same kind, and it blocks
             Triple(snpLeg(SnpAuth.Busy("HTTP 429 from kdsintf.amd.com"), ModelCandidates.Why.HARDWARE_BUSY), FailedCheck.CHECK_UNFINISHED, ListedEnclaveReason.AMD_BUSY),
             Triple(snpLeg(SnpAuth.Failed("invalid SNP report signature"), ModelCandidates.Why.QUOTE_INVALID), FailedCheck.READ_QUOTE, ListedEnclaveReason.AMD_REPORT_FAILED),
             Triple(snpLeg(SnpAuth.Failed(SnpReport.UNKNOWN_CPU), ModelCandidates.Why.UNKNOWN_CPU), FailedCheck.CHECK_UNFINISHED, ListedEnclaveReason.AMD_UNKNOWN_CPU))

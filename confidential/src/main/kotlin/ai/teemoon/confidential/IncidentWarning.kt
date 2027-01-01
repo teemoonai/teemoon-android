@@ -1,14 +1,14 @@
-// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.3.0; the month from this device's first load, kit 0.4.0; iOS feat/incident-month-per-device)
+// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.3.2; the month from this device's first load, kit 0.4.0; iOS feat/incident-month-per-device)
 //        before it (iOS release/1.1.2; red-first d8cf0c01, a354747b, 7d073e88, 2bc95fd0, 87fd63be)
-//        teemoon/Confidential/TrustScope.swift (iOS v1.3.0; runningImages: see NearTrustScope)
+//        teemoon/Confidential/TrustScope.swift (iOS v1.3.2; runningImages: see NearTrustScope)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
 
 /**
  * Whether a published provider incident (audits index.json `incidents`) warns on this chat, and where: the everyday screen or the
- * expert view only (the maintainer 2026-11-25). Vectors: conformance/vendor/incidentwarning.json (kit 0.3.0). STATE ONLY: nothing renders
- * this yet; the trust screen will switch on [Level] and show each incident's summary verbatim once the variants and the wording are his.
+ * expert view only. Vectors: conformance/vendor/incidentwarning.json (kit 0.3.0). STATE ONLY: nothing renders
+ * this yet; the trust screen will switch on [Level] and show each incident's summary verbatim once the variants and the wording are decided.
  */
 object IncidentWarning {
     /** Ordered: the strongest of several incidents wins. */
@@ -51,8 +51,8 @@ object IncidentWarning {
 
     /**
      * A closed incident stays on the everyday screen this long after the LATER of its window's end (the widened end of window.to) and
-     * this device's first load of it ([IncidentFirstSeen]; kit 0.4.0). The maintainer 2026-12-08: "The incident screen should stay for a month
-     * after launch, not dismiss tomorrow." pm's definition of first seen (both apps): the first time the app evaluates the incident on
+     * this device's first load of it ([IncidentFirstSeen]; kit 0.4.0). The incident screen stays for a month
+     * after launch, so a late first launch still shows it. First seen (both apps): the first time the app evaluates the incident on
      * this device, i.e. the first launch of a build whose index contains it; not tied to the sheet or any surface.
      */
     const val EVERYDAY_AFTER_CLOSE_MS: Long = 30L * 24 * 3600 * 1000

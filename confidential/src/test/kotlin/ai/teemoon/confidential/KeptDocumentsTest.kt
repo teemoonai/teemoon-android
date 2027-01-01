@@ -1,9 +1,9 @@
-// What a check costs Intel and AMD, and what it does when they can't be reached (docs/SDK_ADOPTION.md, D5, D6; the maintainer's calls of
-// 2026-12-17 and 2026-12-22). iOS port pending (1.2.2).
+// What a check costs Intel and AMD, and what it does when they can't be reached (docs/SDK_ADOPTION.md).
+// iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationDecoding
-import ai.teemoon.nearai.ClientBinding
+import ai.near.inference.AttestationDecoding
+import ai.near.inference.ClientBinding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +29,7 @@ class KeptDocumentsTest {
     init { TestEngine.install() }
     @get:Rule val tmp = TemporaryFolder()
 
-    // protects: "eight listed reports must not cost eight sets of requests" (the maintainer's call, 2026-12-22): Intel's documents are a platform's
+    // protects: "eight listed reports must not cost eight sets of requests": Intel's documents are a platform's
     @Test fun eightMachinesOfOnePlatformCostIntelFourRequests() = runBlocking {
         val kit = KitFixtures.StubHttp(); val three = CompletableDeferred<Unit>()
         // Intel answers nothing until every report has asked, and the root list, asked for last, never: what is counted is what eight reports ask for
@@ -51,7 +51,7 @@ class KeptDocumentsTest {
     private val chip = LiveDsv41.snpAbliterated.list[0].let(AmdFixtures::evidence)
     private fun crlEnds(): Instant = (java.security.cert.CertificateFactory.getInstance("X.509").generateCRL(AmdFixtures.crl.inputStream()) as java.security.cert.X509CRL).nextUpdate.toInstant()
 
-    // protects: AMD's revocation list is asked for again every hour, and counts to its own end date while AMD can't be reached (the maintainer's call, 2026-12-17)
+    // protects: AMD's revocation list is asked for again every hour, and counts to its own end date while AMD can't be reached
     @Test fun amdsListIsAskedForHourlyAndCountsToItsEndDateInAnOutage() = runBlocking {
         val at = AmdFixtures.CAPTURED_AT; var up = true
         val kds = KdsFixtures(); val sdk = TestSdk({ url -> if (up) kds.get(url) else throw IOException("offline") }, at)
@@ -98,12 +98,12 @@ class KeptDocumentsTest {
     // gives its checks the clock that counts sleep; the shared answers are a minute old on that one.
     @Test fun aSharedAnswerIsAMinuteOldOnTheClockThatCountsSleep() = runBlocking {
         var boot = 0L; var sent = 0
-        val network = object : ai.teemoon.nearai.HttpTransport {
-            override suspend fun stream(request: ai.teemoon.nearai.TransportRequest) = error("nothing here streams")
-            override suspend fun send(request: ai.teemoon.nearai.TransportRequest): ai.teemoon.nearai.TransportResponse { sent++; return ai.teemoon.nearai.TransportResponse(200, ai.teemoon.nearai.HttpHeaders(), ByteArray(0)) }
+        val network = object : ai.near.inference.HttpTransport {
+            override suspend fun stream(request: ai.near.inference.TransportRequest) = error("nothing here streams")
+            override suspend fun send(request: ai.near.inference.TransportRequest): ai.near.inference.TransportResponse { sent++; return ai.near.inference.TransportResponse(200, ai.near.inference.HttpHeaders(), ByteArray(0)) }
         }
-        val shared = NearSdkHardware({ ai.teemoon.nearai.SdkEnvironment(network) }, bootClockMs = { boot }).environment().transport
-        val list = ai.teemoon.nearai.TransportRequest("GET", "https://kdsintf.amd.com/vcek/v1/Turin/crl", purpose = ai.teemoon.nearai.RequestPurpose.AMD_KDS)
+        val shared = NearSdkHardware({ ai.near.inference.SdkEnvironment(network) }, bootClockMs = { boot }).environment().transport
+        val list = ai.near.inference.TransportRequest("GET", "https://kdsintf.amd.com/vcek/v1/Turin/crl")
         shared.send(list); shared.send(list)
         assertEquals("precondition: one answer serves the reports of one check", 1, sent)
         boot = AskedOnce.REUSE_MS   // the phone slept: for the process itself no time passed
@@ -114,33 +114,34 @@ class KeptDocumentsTest {
     /** One answer serves who asks at the same time and for a minute after; a refusal, a failure and a refused document do not stay. */
     @Test fun oneAnswerServesOneCheckAndNoMore() = runBlocking {
         var now = 0L; val asked = ArrayList<String>(); var status = 200
-        val once = AskedOnce(object : ai.teemoon.nearai.HttpTransport {
-            override suspend fun stream(request: ai.teemoon.nearai.TransportRequest) = error("nothing here streams")
-            override suspend fun send(request: ai.teemoon.nearai.TransportRequest): ai.teemoon.nearai.TransportResponse { asked += request.url; if (status < 0) throw IOException("offline"); return ai.teemoon.nearai.TransportResponse(status, ai.teemoon.nearai.HttpHeaders(), ByteArray(0)) }
+        val once = AskedOnce(object : ai.near.inference.HttpTransport {
+            override suspend fun stream(request: ai.near.inference.TransportRequest) = error("nothing here streams")
+            override suspend fun send(request: ai.near.inference.TransportRequest): ai.near.inference.TransportResponse { asked += request.url; if (status < 0) throw IOException("offline"); return ai.near.inference.TransportResponse(status, ai.near.inference.HttpHeaders(), ByteArray(0)) }
         }) { now }
-        suspend fun ask(url: String = "https://a.invalid/1", purpose: ai.teemoon.nearai.RequestPurpose = ai.teemoon.nearai.RequestPurpose.INTEL_PCS) = runCatching { once.send(ai.teemoon.nearai.TransportRequest("GET", url, purpose = purpose)).status }.getOrNull()
+        suspend fun ask(url: String = intel) = runCatching { once.send(ai.near.inference.TransportRequest("GET", url)).status }.getOrNull()
         ask(); ask(); assertEquals(1, asked.size)
         now = AskedOnce.REUSE_MS; ask(); assertEquals("a minute, no more", 2, asked.size)
         once.forget(); ask(); assertEquals(3, asked.size)
         once.forget(); status = 503; ask(); ask(); assertEquals("a refusal is not kept", 5, asked.size)
         status = -1; assertNull(ask()); assertNull(ask()); assertEquals(7, asked.size)
-        status = 200; asked.clear(); repeat(2) { ask(purpose = ai.teemoon.nearai.RequestPurpose.ATTESTATION) }; assertEquals("near.ai's own requests are never answered from memory", 2, asked.size)
+        status = 200; asked.clear(); for (url in listOf("https://cloud-api.near.ai/v1/attestation/report", "https://api.trustedservices.intel.com.evil.example/tdx", "https://a.invalid/?${DocumentService.AMD_KDS}/")) repeat(2) { ask(url) }
+        assertEquals("only Intel's and AMD's own hosts are ever answered from memory: never near.ai", 6, asked.size)
     }
 
-    private class Net(val answer: suspend (Int, ai.teemoon.nearai.TransportRequest) -> Int) : ai.teemoon.nearai.HttpTransport {
+    private class Net(val answer: suspend (Int, ai.near.inference.TransportRequest) -> Int) : ai.near.inference.HttpTransport {
         val asked = java.util.concurrent.atomic.AtomicInteger()
-        override suspend fun stream(request: ai.teemoon.nearai.TransportRequest) = error("nothing here streams")
-        override suspend fun send(request: ai.teemoon.nearai.TransportRequest): ai.teemoon.nearai.TransportResponse {
-            val n = asked.incrementAndGet(); return ai.teemoon.nearai.TransportResponse(answer(n, request), ai.teemoon.nearai.HttpHeaders(), byteArrayOf(n.toByte())) }
+        override suspend fun stream(request: ai.near.inference.TransportRequest) = error("nothing here streams")
+        override suspend fun send(request: ai.near.inference.TransportRequest): ai.near.inference.TransportResponse {
+            val n = asked.incrementAndGet(); return ai.near.inference.TransportResponse(answer(n, request), ai.near.inference.HttpHeaders(), byteArrayOf(n.toByte())) }
     }
-    private fun get(purpose: ai.teemoon.nearai.RequestPurpose) = ai.teemoon.nearai.TransportRequest("GET", "https://a.invalid/1", purpose = purpose)
+    private val intel = DocumentService.INTEL_PCS + "/1"
+    private fun get(url: String) = ai.near.inference.TransportRequest("GET", url)
 
     /** protects: a request whose connection lost its packets does not hold the check for as long as they take: Intel is asked once more beside it, and the first answer counts. */
     @Test fun aSlowIntelRequestIsAskedOnceMoreBesideIt() = runBlocking {
-        val intel = ai.teemoon.nearai.RequestPurpose.INTEL_PCS
-        suspend fun sent(purpose: ai.teemoon.nearai.RequestPurpose, answer: suspend (Int, ai.teemoon.nearai.TransportRequest) -> Int): Pair<Any?, Int> {
+        suspend fun sent(url: String, answer: suspend (Int, ai.near.inference.TransportRequest) -> Int): Pair<Any?, Int> {
             val net = Net(answer); val once = AskedOnce(net, slowMs = 20)
-            val got = kotlinx.coroutines.withTimeoutOrNull(5_000) { runCatching { once.send(get(purpose)).body[0].toInt() }.getOrElse { it.message } }
+            val got = kotlinx.coroutines.withTimeoutOrNull(5_000) { runCatching { once.send(get(url)).body[0].toInt() }.getOrElse { it.message } }
             return got to net.asked.get()
         }
         assertEquals("the second answer, the first never came", 2 to 2, sent(intel) { n, _ -> if (n == 1) kotlinx.coroutines.awaitCancellation() else 200 })
@@ -149,24 +150,25 @@ class KeptDocumentsTest {
         assertEquals("an answer in time is asked for once", 1 to 1, sent(intel) { _, _ -> 200 })
         assertEquals("a failure in time too", "offline" to 1, sent(intel) { _, _ -> throw IOException("offline") })
         assertEquals("both failed", "2" to 2, sent(intel) { n, _ -> if (n == 1) { kotlinx.coroutines.delay(60); throw IOException("1") } else { kotlinx.coroutines.delay(60); throw IOException("2") } }.let { if (it.first == "1") "2" to it.second else it })
-        assertEquals("AMD counts requests: never twice", 1 to 1, sent(ai.teemoon.nearai.RequestPurpose.AMD_KDS) { _, _ -> kotlinx.coroutines.delay(60); 200 })
+        assertEquals("Intel's certificates too", 2 to 2, sent(DocumentService.INTEL_CERTIFICATES + "/1") { n, _ -> if (n == 1) kotlinx.coroutines.awaitCancellation() else 200 })
+        assertEquals("AMD counts requests: never twice", 1 to 1, sent(DocumentService.AMD_KDS + "/1") { _, _ -> kotlinx.coroutines.delay(60); 200 })
     }
 
     /** protects: keys asked for ahead serve one check's verdicts: one that asks again once NVIDIA has answered (its keys changed) gets NVIDIA's answer and not that one. */
     @Test fun anAnswerSentForAheadServesUntilItsHostHasAnsweredAVerdict() = runBlocking {
-        val nvidia = ai.teemoon.nearai.RequestPurpose.NVIDIA_NRAS
+        val nvidia = "https://a.invalid/1"
         var now = 0L; var status = 200; val net = Net { _, _ -> status }; val once = AskedOnce(net) { now }
         suspend fun ask() = once.send(get(nvidia)).body[0].toInt()
         once.ahead(get(nvidia)); once.ahead(get(nvidia))
         assertEquals("the answer sent for ahead", listOf(1, 1), listOf(ask(), ask()))
-        assertEquals(2, once.send(ai.teemoon.nearai.TransportRequest("POST", "https://a.invalid/verdict", purpose = nvidia)).body[0].toInt())
+        assertEquals(2, once.send(ai.near.inference.TransportRequest("POST", "https://a.invalid/verdict")).body[0].toInt())
         assertEquals("asked again after a verdict", listOf(3, 4), listOf(ask(), ask()))
         once.ahead(get(nvidia)); now += AskedOnce.AHEAD_MS; val before = net.asked.get(); assertEquals("too old", before + 1, ask())
         status = 503; once.ahead(get(nvidia)); kotlinx.coroutines.delay(50); status = 200; assertEquals("a refusal is not the answer", net.asked.get() + 1, ask())
     }
 
     // protects: a kept document that stood in is not taken for a fresh one: AMD is asked again by the next check. "Next" is one over 30 seconds later:
-    // near.ai's verifiers remember for that long what a check passed with, and are not told that this copy stood in (the maintainer's side, 2026-12-24)
+    // near.ai's verifiers remember for that long what a check passed with, and are not told that this copy stood in (side)
     @Test fun aDocumentThatStoodInIsAskedForAgainAtTheNextCheck() = runBlocking {
         val at = AmdFixtures.CAPTURED_AT; var up = true; val kds = KdsFixtures()
         val sdk = TestSdk({ url -> if (up) kds.get(url) else throw IOException("offline") }, at)
@@ -189,15 +191,15 @@ class KeptDocumentsTest {
         assertEquals("AMD's list was asked for once: $tried", 1, tried.size)
     }
 
-    /** A check says which kept documents stood in; nothing on screen reads it (the maintainer's call: today's meaning). */
+    /** A check says which kept documents stood in; nothing on screen reads it (today's meaning). */
     @Test fun theOriginOfAStandInIsOnTheResult() = runBlocking {
         val c = LiveDsv41.snpAbliterated; val at = AmdFixtures.CAPTURED_AT; var up = true; val kds = KdsFixtures()
         val sdk = TestSdk({ url -> if (up) kds.get(url) else throw IOException("offline") }, at)
-        val report = AttestationDecoding.decode(ai.teemoon.nearai.json.GoJson.read(c.list[0].toString().toByteArray()), model = true)
+        val report = AttestationDecoding.decode(ai.near.inference.json.GoJson.read(c.list[0].toString().toByteArray()), model = true)
         suspend fun check() = NearKit.reports(env = sdk.env).check(report, ClientBinding(c.nonce)).also { assertNotNull("${sdk.log}", it.verified) }.stoodIn
         assertEquals(emptySet<String>(), check())
         up = false; sdk.setTime(at + 2 * 3600); sdk.launch()
-        assertEquals(setOf(ai.teemoon.nearai.NearAIHosts.AMD_KDS + NearSdkAmd.CRL_PATH), check())
+        assertEquals(setOf(DocumentService.AMD_KDS + NearSdkAmd.CRL_PATH), check())
     }
 }
 

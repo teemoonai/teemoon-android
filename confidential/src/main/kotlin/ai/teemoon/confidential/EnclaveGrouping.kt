@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.0)
-// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.0; unverifiedEntry: one attestation-api link per repo asked)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.2)
+// ports: teemoon/Confidential/EnclaveGrouping.swift (iOS v1.3.2; unverifiedEntry: one attestation-api link per repo asked)
 package ai.teemoon.confidential
 
 /**
@@ -17,7 +17,7 @@ class EnclaveGrouping(
     val actionLogBound: Boolean = true,
     /** Intel's DCAP verdict is still out: a locally checked quote's seal waits in the pending style (trust-pending-state). */
     val hardwarePending: Boolean = false,
-    /** The recipe card's mismatch row, worded by the session's one framing value (backlog #108 round 4). */
+    /** The recipe card's mismatch row, worded by the session's one framing value. */
     val recipeRow: RecipeRow = RecipeRow(),
     /** [modelLayerManifest] is a longer file cut to the requested model ([PlaintextExposure.scoped]). */
     val modelLayerIsCut: Boolean = false,
@@ -115,8 +115,8 @@ class EnclaveGrouping(
         for (e in entries) {
             if (e.kind == ImageEntry.Kind.LOCAL) continue
             e.auditURL = audit.scopedImageAuditURL(inScope = exposure != null, image = e.name, digestFull = e.digestFull)
-            // no tag-page link: a tag page reviews whatever the tag named then, not the bytes running (trust-audit-tag-pages,
-            // the maintainer 2026-11-06)
+            // no tag-page link: a tag page reviews whatever the tag named then, not the bytes running (a
+            // tag can move)
             if (exposure != null) {
                 e.digestFull?.let { df -> audit.imageSourceLink(e.name, df)?.let { src -> e.links = e.links + RunLink(src.title, src.url) } }
                 if (e.kind == ImageEntry.Kind.THIRD_PARTY || e.kind == ImageEntry.Kind.TAG_PINNED) {
@@ -151,7 +151,7 @@ class EnclaveGrouping(
         }
         if (entries.isEmpty() && mrConfig == null) return null
         val measurementCaption = if (exposure != null) attestation?.gpuNodeComposeManifest?.let { MeasuredConfig.allowedEnvsCaption(it) } else null
-        // the measurement's review only over a quote that verified (trust-audit-links-gated, the maintainer 2026-11-06)
+        // the measurement's review only over a quote that verified (trust-audit-links-gated)
         val configAuditURL = mrConfig?.takeIf { quoteVerified == true }?.let { audit.measuredAuditURL(it) }
         val recipeCard: EnclaveGroup.RecipeCard?
         if (exposure != null) {
@@ -169,7 +169,7 @@ class EnclaveGrouping(
                 yamlLink = modelComposeYamlLink(),
                 verification = modelLayerVerification,
                 row = recipeRow,
-                // "this exact file" only for a recipe that hashed to it (trust-audit-links-gated, the maintainer 2026-11-06)
+                // "this exact file" only for a recipe that hashed to it (trust-audit-links-gated)
                 auditURL = if (modelLayerVerification != ModelLayerVerification.VERIFIED) null
                     else attestation?.modelComposePath?.let { p -> attestation.modelFileHash?.let { audit.manifestAuditURL(p, it) } })
         } else recipeCard = null
@@ -214,7 +214,7 @@ class EnclaveGrouping(
     fun modelComposeYamlLink(): RunLink? {
         val path = attestation?.modelComposePath ?: return null
         val commit = attestation.modelComposeCommit ?: return null
-        val url = ComposeFiles.blobUrl(commit, path) ?: return null   // 1.1.1 audit B15: only a plain commit and path become a link
+        val url = ComposeFiles.blobUrl(commit, path) ?: return null   // only a plain commit and path become a link
         return RunLink("yaml @ ${commit.take(7)}", url)
     }
 
@@ -225,7 +225,7 @@ class EnclaveGrouping(
         if (!ProvenanceParsing.hasInEnclaveEngineBuild(inner)) return null
         val base = ProvenanceParsing.dockerfileBaseImage(inner)
         val name = base?.image ?: (path.split('/').lastOrNull { it.isNotEmpty() } ?: path)
-        val composeURL = ComposeFiles.blobUrl(commit, path)   // 1.1.1 audit B15: null — the row stays, unlinked
+        val composeURL = ComposeFiles.blobUrl(commit, path)   // null — the row stays, unlinked
         val versionLabel = attestation.modelComposeTag?.let { "$it → ${commit.take(7)}" } ?: commit.take(7)
         val links = ArrayList<RunLink>()
         base?.let { b -> audit.imageSourceLink(b.image, b.digest)?.let { links.add(RunLink(it.title, it.url)) } }

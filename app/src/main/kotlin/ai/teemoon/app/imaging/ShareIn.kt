@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/SHARE_IN.md (iOS, not in its public tree; the maintainer 2026-11-12, "I want in 1.1.0")
+// spec: teemoon-ios docs/SHARE_IN.md (iOS, not in its public tree)
 package ai.teemoon.app.imaging
 
 /**
@@ -14,7 +14,7 @@ object ShareIn {
     /**
      * The caps, checked before anything is read: 10 images, each at most 20 MB as shared, 100,000 characters. 20 MB is
      * the picker's and the paste's own cap (ImageCaps.MAX_BYTES, which readCapped enforces anyway): at 50 MB a 30 MB
-     * photo passed this check and then landed as "couldn't read" (pm for the maintainer, 2026-11-14).
+     * photo passed this check and then landed as "couldn't read" (for).
      */
     const val MAX_IMAGES = 10
     const val MAX_BYTES_AS_SHARED = ImageCaps.MAX_BYTES.toLong()
@@ -23,10 +23,10 @@ object ShareIn {
     /** DRAFT strings, card share-to-teemoon. */
     const val OVER_CAP = "that's more than teemoon can take at once: up to 10 photos, 20 MB each."
     const val UNREADABLE = "teemoon couldn't read what was shared."
-    /** Over the text cap alone (pm 2026-11-14, DRAFT): the photo line named caps the share never met. */
+    /** Over the text cap alone (DRAFT): the photo line named caps the share never met. */
     const val TEXT_OVER_CAP = "that's more text than teemoon can take at once: up to 100,000 characters."
     /**
-     * Some photos landed and [n] didn't (pm 2026-11-14, DRAFT): the whole-share line read as if nothing arrived. In the
+     * Some photos landed and [n] didn't (DRAFT): the whole-share line read as if nothing arrived. In the
      * composer note's own voice, as "this image couldn't be read" is: "image", no full stop.
      */
     fun notRead(n: Int): String = if (n == 1) "1 image couldn't be read" else "$n images couldn't be read"

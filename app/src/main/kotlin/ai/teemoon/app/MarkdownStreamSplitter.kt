@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MarkdownStreamSplitter.swift (iOS v1.3.0)
+// ports: teemoon/Views/Chat/MarkdownStreamSplitter.swift (iOS v1.3.2)
 //
 // Splits streaming markdown into SETTLED blocks (never re-rendered) and a
 // TAIL that changes every frame, and stabilises the tail so half-typed links,
@@ -70,7 +70,7 @@ object MarkdownStreamSplitter {
     /**
      * An unclosed `*` / `_` opener in the last paragraph loses its marker, as an incomplete link shows its label: the
      * words show plain and turn italic or bold when the closer arrives. `*Have a good` painted its literal asterisk
-     * until then (the maintainer 2026-10-25, via pm; iOS does the same). A run opens when a non-space follows it and closes when
+     * until then (iOS does the same). A run opens when a non-space follows it and closes when
      * a non-space precedes it; `_` inside a word (snake_case) and a run between spaces (`2 * 3`) are not emphasis, and
      * a run at the very end is a marker still arriving, so it is held too. Code spans are skipped.
      */

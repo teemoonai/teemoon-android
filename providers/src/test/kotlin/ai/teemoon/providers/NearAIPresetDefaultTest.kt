@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; the near.ai preset default only — unchanged since 5567da4;
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; the near.ai preset default only — unchanged since 5567da4;
 //        the other presets' defaults and ModelDefaultRule.strongestOpenWeight are ProviderPresets.kt / ModelDefaultRule.kt)
 package ai.teemoon.providers
 
@@ -33,13 +33,13 @@ class NearAIPresetDefaultTest {
         assertEquals(TEE_OWN, NearAIModelCatalog.classify(Provider.nearAI.model))
     }
 
-    /** Pinned, so a future edit is a decision: the maintainer's pick, 2026-12-27; near.ai refused the one before it (GLM 5.3 flash). */
+    /** Pinned, so a future edit is a decision: the chosen model; near.ai refused the one before it (GLM 5.3 flash). */
     @Test fun theDefaultIsDeepSeekV41Flash1214() {
         assertEquals("deepseek-ai/DeepSeek-V4.1-Flash-1214", Provider.nearAI.model)
         assertTrue(Provider.nearAI.supportsModelBrowsing)
     }
 
-    /** The maintainer's approved near.ai preset description (2026-11-21), character for character: the Where line is separate and unchanged. */
+    /** The approved near.ai preset description, character for character: the Where line is separate and unchanged. */
     @Test fun thePresetDescriptionIsTheApprovedCopy() {
         assertEquals("open models running inside attested secure enclaves. for its attested models, your chats are sealed to the model's enclave key, and teemoon checks the proof on the device.",
             ProviderPresets.description(Provider.nearAI.id))

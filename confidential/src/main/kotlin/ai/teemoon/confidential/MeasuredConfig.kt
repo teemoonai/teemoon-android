@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/MeasuredConfig.swift (iOS v1.3.0)
+// ports: teemoon/Confidential/MeasuredConfig.swift (iOS v1.3.2)
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.JsonArray

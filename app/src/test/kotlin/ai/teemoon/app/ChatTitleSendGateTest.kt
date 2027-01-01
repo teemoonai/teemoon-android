@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.0; "The send gate at an attested place": anAttestedChatsTitleGoesSealed,
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.2; "The send gate at an attested place": anAttestedChatsTitleGoesSealed,
 //        anAttestedChatsTitleIsNeverPlain, noTitleWhenTheSendPolicyNoLongerAllows, noTitleWhileASendWouldWait,
 //        noTitleWhenTheTurnNoLongerOwnsTheSession). TLA+ TeemoonTrust `RequestTitle` (docs/TLA_MAPPING.md, "RequestTitle").
 //
@@ -29,6 +29,7 @@ import ai.teemoon.inference.TurnResult
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -100,8 +101,8 @@ class ChatTitleSendGateTest {
         val made = ArrayList<TeeContext?>()
         val title = Title()
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, _, _, tee, _, _, _ -> Turn(tee?.e2eePeer != null) { midTurn(session) } },
-            generatedTitlesEnabled = { true }, makeTitleTransport = { _, c -> made += c; title })
+            makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; Turn(tee?.e2eePeer != null) { midTurn(session) } },
+            generatedTitlesEnabled = { true }, makeTitleTransport = { permit -> val c = permit.seal?.context; made += c; title })
         vm.send("a private question"); advanceUntilIdle()
         assertEquals("precondition: the turn went out and was answered", "The Louvre.",
             dao.messages.lastOrNull { it.role == "assistant" }?.content)
@@ -144,8 +145,8 @@ class ChatTitleSendGateTest {
             var stands = true; var key = 1; val title = Title()
             val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
             val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, credential = { "sk-test" },
-                keyRevision = { key }, placeStands = { stands }, generatedTitlesEnabled = { true }, makeTitleTransport = { _, _ -> title },
-                makeTransport = { _, _, _, _, _, _, _ -> Turn(false) { when (what) { "another key" -> key = 2; "deleted or moved" -> stands = false } } })
+                keyRevision = { key }, placeStands = { stands }, generatedTitlesEnabled = { true }, makeTitleTransport = { _ -> title },
+                makeTransport = { _, _, _, _ -> Turn(false) { when (what) { "another key" -> key = 2; "deleted or moved" -> stands = false } } })
             vm.send("a private question"); advanceUntilIdle()
             assertEquals("precondition: answered", "The Louvre.", dao.messages.last { it.role == "assistant" }.content)
             assertEquals(what, if (what == "nothing changed") 1 else 0, title.sent)
@@ -167,7 +168,7 @@ class ChatTitleSendGateTest {
         assertTrue(run.made.isEmpty())
     }
 
-    // protects: the same for a record whose gateway pin a send refused (N3): it is asked for again before anything is sealed to it
+    // protects: the same for a record whose gateway pin a send refused: it is asked for again before anything is sealed to it
     @Test fun noTitleOnARecordWhosePinWasRefused() = runTest(dispatcher) {
         val run = turn(near("zai-org/TITLE-GATE-PIN-PROBE")) { s -> s.gatewayPinRefused(requestBytesWritten = true) }
         assertTrue("precondition: the record is marked for a refetch", run.session.heldRecordPinRefused)
@@ -180,10 +181,10 @@ class ChatTitleSendGateTest {
     // read before the coroutine that sends was started; one that has to wait for the main thread sent on what had stood before the wait. Each
     // case changes one thing in that gap, after the guards were read and before the request.
     @Test fun aChangeBeforeTheTitlesCoroutineRunsSendsNothing() = runTest(dispatcher) {
-        for (what in listOf("nothing changed", "the place deleted or moved", "another key", "the chat deleted", "titles turned off", "a record past its hour", "a refused pin", "a check that began", "a failed check")) {
+        for (what in listOf("nothing changed", "the place deleted or moved", "another key", "the chat deleted", "titles turned off", "a record past its hour", "a refused pin", "a check that began", "a failed check", "a reply with a wrong signature")) {
             ChatTitlesThisLaunch.reset(); ChatTitlesOwed.reset()
             val model = "zai-org/TITLE-GATE-GAP-PROBE"; val place = near(model); val record = AttestationRecord.preview.copy(model = model); var at = record.fetchedAt
-            val session = ConfidentialSession(this, { place }, credentialFor = { "" }, sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()),
+            val session = ConfidentialSession(this, { place }, credentialFor = { "" }, signatureHolds = ai.teemoon.confidential.SignatureHolds(), sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()),
                 services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, directBase = { "https://model.example" }, verifyTls = { awaitCancellation() }, now = { at }))
             session.attestation = record; session.lastRequestUsedE2EE = true; session.imageProvenance = ManifestProvenance.AllVerified(emptyList(), emptyList())
             session.dcapVerification = RecordDcapVerification(gateway = upToDate, model = upToDate); session.gpuAttestation = NrasVerification.Verified; session.tlsAttestation = TlsAttestation.Verified
@@ -191,13 +192,14 @@ class ChatTitleSendGateTest {
             var stands = true; var key = 1; var on = true; val title = Title(); val made = ArrayList<TeeContext?>(); lateinit var vm: ChatViewModel
             val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
             vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session,
-                keyRevision = { key }, placeStands = { stands }, generatedTitlesEnabled = { on }, makeTitleTransport = { _, c -> made += c; title },
-                makeTransport = { _, _, _, tee, _, _, _ -> Turn(tee?.e2eePeer != null) {} })
+                keyRevision = { key }, placeStands = { stands }, generatedTitlesEnabled = { on }, makeTitleTransport = { permit -> val c = permit.seal?.context; made += c; title },
+                makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; Turn(tee?.e2eePeer != null) {} })
             // told as the request's work starts, which is after the guards were read and before its coroutine runs
             vm.onTitleWork = { starts -> if (starts) when (what) {
                 "the place deleted or moved" -> stands = false; "another key" -> key = 2; "the chat deleted" -> vm.threadDeleted(); "titles turned off" -> on = false
                 "a record past its hour" -> at = at.plusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 60); "a refused pin" -> session.gatewayPinRefused(requestBytesWritten = true)
-                "a check that began" -> session.verifyTls(place); "a failed check" -> session.tlsAttestation = TlsAttestation.Failed("fingerprint mismatch") } }
+                "a check that began" -> session.verifyTls(place); "a reply with a wrong signature" -> session.signatureHolds.note(ai.teemoon.confidential.ResponseVerification.Unverified(ai.teemoon.confidential.ResponseVerification.UnverifiedReason.SignatureMismatch("a key", "0x11")), model, 0).also { assertTrue("precondition: held", session.signatureHold != null) }
+                "a failed check" -> session.tlsAttestation = TlsAttestation.Failed("fingerprint mismatch") } }
             vm.send("a private question"); advanceUntilIdle()
             // (a deleted chat's reply is written nowhere)
             if (what != "the chat deleted") assertEquals("$what, precondition: answered", "The Louvre.", dao.messages.last { it.role == "assistant" }.content)
@@ -213,7 +215,7 @@ class ChatTitleSendGateTest {
      * context, which the transport reads last thing before the request. The title is owed, not tried.
      */
     @Test fun aChangeWhileTheTitleIsSealedSendsNothing() = runTest(dispatcher) {
-        for (what in listOf("nothing changed", "a newer record", "a failed check", "a refused pin")) {
+        for (what in listOf("nothing changed", "a newer record", "a failed check", "a refused pin", "a second new record, while the title is sealed again")) {
             ChatTitlesThisLaunch.reset(); ChatTitlesOwed.reset()
             val model = "zai-org/TITLE-SEAL-GAP-PROBE"; val place = near(model); val record = AttestationRecord.preview.copy(model = model)
             fun pass(s: ConfidentialSession, r: AttestationRecord) {
@@ -223,14 +225,20 @@ class ChatTitleSendGateTest {
             val session = ConfidentialSession(this, { place }, credentialFor = { "" }, sealedModels = ai.teemoon.confidential.SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()),
                 services = ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, now = { record.fetchedAt }))
             pass(session, record); runCurrent()
-            var sent = 0
+            var sent = 0; var built = 0
+            fun newer(n: Int) = record.copy(gpuNonce = "newer $n", fetchedAt = record.fetchedAt.plusSeconds(30L * n))
             val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
             val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session, generatedTitlesEnabled = { true },
-                makeTransport = { _, _, _, tee, _, _, _ -> Turn(tee?.e2eePeer != null) {} },
+                makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; Turn(tee?.e2eePeer != null) {} },
                 // as OpenAiTransport: the body is built, then the context's word is read, then the request leaves
-                makeTitleTransport = { _, tee -> object : GenerationTransport {
+                makeTitleTransport = { permit -> val tee = permit.seal?.context; val nth = ++built; object : GenerationTransport {
                     override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
-                        when (what) { "a newer record" -> pass(session, record.copy(gpuNonce = "newer", fetchedAt = record.fetchedAt.plusSeconds(30)))
+                        if (what.startsWith("a second")) {
+                            pass(session, newer(nth))
+                            if (nth == 1) tee!!.noteRequestLeaves()
+                            if (nth == 1) return currentCoroutineContext()[ai.teemoon.inference.Resend]!!.next().runTurn(messages, includeTools, tools, onPartial)
+                        }
+                        when (what) { "a newer record" -> pass(session, newer(1))
                             "a failed check" -> session.tlsAttestation = TlsAttestation.Failed("fingerprint mismatch"); "a refused pin" -> session.gatewayPinRefused(requestBytesWritten = true) }
                         kotlinx.coroutines.yield()
                         tee!!.refusalAtSeal()?.let { throw ai.teemoon.inference.LlmError(ai.teemoon.inference.LlmError.Source.Provider(place.name), it.reason, underlyingError = it) }
@@ -239,7 +247,7 @@ class ChatTitleSendGateTest {
                 } })
             vm.send("a private question"); advanceUntilIdle()
             assertEquals(what, if (what == "nothing changed") 1 else 0, sent)
-            assertEquals("$what: owed", what != "nothing changed", ChatTitlesOwed.contains("t"))
+            assertEquals("$what: owed while nothing of it has left", what != "nothing changed" && built == 1, ChatTitlesOwed.contains("t"))
             session.clearDerivedState(resetCounts = true)
         }
     }

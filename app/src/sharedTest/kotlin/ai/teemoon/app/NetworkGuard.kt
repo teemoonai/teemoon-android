@@ -1,4 +1,4 @@
-// Android-only, test-only (1.2.2, 's Android half): an instrumented run reaches no live host unless it is the live suite.
+// Android-only, test-only (1.2.2, Android half): an instrumented run reaches no live host unless it is the live suite.
 package ai.teemoon.app
 
 import ai.teemoon.providers.Provider

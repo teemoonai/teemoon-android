@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.3.0; maxTokens, lowestEffort) + teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.0)
+// ports: teemoon/Inference/HTTPTransport.swift (iOS v1.3.2; maxTokens, lowestEffort) + teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.2)
 //        (theHTTPBodyCarriesMaxTokensAndNoTools, anAttestedProvidersTitleGoesSealed; the title's body as the transport builds it)
 //
 // The chat-title request (CHAT_TITLES.md) is one transport call with two optional knobs: a token cap and the lowest reasoning level.
@@ -6,6 +6,7 @@
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.TeeContext
 import ai.teemoon.providers.Provider
@@ -94,7 +95,7 @@ class OpenAiTransportTitleTest {
         ReasoningControl.note(ReasoningControl.Effort(THINK_CAP), near)
         val key = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().public.encoded.takeLast(32).toByteArray()
         val record = AttestationRecord(composeHash = "test", mrtd = "test", osImageHash = "test", intelQuote = "", composeManifest = null, gpuArch = null,
-            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key,
+            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = NearSealedKey.today(key),
             quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "n")
         val context = TeeContext(near.openAIBaseUrl!!, near.model, "key-123", record, null, E2EEPeer(key))
         val c = Capture(); send(transport(c, maxTokens = 1024, lowestEffort = true, context = context, provider = near))

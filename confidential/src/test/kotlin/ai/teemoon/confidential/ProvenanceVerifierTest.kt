@@ -1,10 +1,10 @@
-// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.3.0) — the "ImageProvenance" suite. Its fixture
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.3.2) — the "ImageProvenance" suite. Its fixture
 //        (nearai_cloudapi_attestation.json) crosses only as the kit's sigstore class, so realAttestation_verifies,
 //        wrongDigest, untrustedRepo, tamperedSignature and emptyBundle are the kit's positive + four negatives;
 //        orgPolicy and sanExtraction are portable.
 package ai.teemoon.confidential
 
-import ai.teemoon.sigstore.TrustedRoot
+import ai.near.sigstore.TrustedRoot
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -106,7 +106,7 @@ class ProvenanceVerifierTest {
 
     /** protects: what the reader is told of each of the SDK's made bundles, under its test root. Asked for near.ai's rule: any workflow of any repository of the organization. */
     @Test fun everyMadeBundleGivesItsReason() {
-        val folder = File("../vendor/nearai-inference-sdk-mobile/verifier-fixtures/derived/provenance")
+        val folder = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/derived/provenance")
         val expected = mapOf(
         "VERIFIED" to """
             good good-slsa-v02 good-legacy-extensions good-no-eku wrong-workflow statement-type predicate-unknown
@@ -144,7 +144,7 @@ class ProvenanceVerifierTest {
     }
 
     /**
-     * protects: a DELIBERATE CHANGE OF VERDICT (2026-12-24, the maintainer): a proof dated by a timestamp authority of the trusted root alone verifies, as near.ai's SDKs have it.
+     * protects: a DELIBERATE CHANGE OF VERDICT: a proof dated by a timestamp authority of the trusted root alone verifies, as near.ai's SDKs have it.
      * Until then teemoon wanted the log's own time and refused all three. An authority the root doesn't name, or a timestamp over another signature, dates nothing.
      */
     @Test fun aTimestampOfATrustedAuthorityDatesAProof() {
@@ -155,7 +155,7 @@ class ProvenanceVerifierTest {
     }
 
     /**
-     * protects: a DELIBERATE CHANGE OF VERDICT (2026-12-24, the maintainer): the log entry's two numbers may be written without quotes, which the format allows. Until then teemoon
+     * protects: a DELIBERATE CHANGE OF VERDICT: the log entry's two numbers may be written without quotes, which the format allows. Until then teemoon
      * read them as text only. The number is still the one the log signed: a fraction, or one no double holds exactly, is refused.
      */
     @Test fun theLogEntrysNumbersMayBeWrittenAsNumbers() {
@@ -183,7 +183,7 @@ class ProvenanceVerifierTest {
 
     /** protects: a statement that names a second image proves the first alone; the module takes any of them. */
     @Test fun onlyTheFirstImageOfAStatementIsProved() {
-        val folder = File("../vendor/nearai-inference-sdk-mobile/verifier-fixtures/derived/provenance")
+        val folder = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/derived/provenance")
         assertEquals("DigestMismatch", answered(folder.resolve("good-two-subjects.bundle.json").readText(), folder.resolve("trusted-root.json")))
     }
 }

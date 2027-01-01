@@ -35,7 +35,7 @@ class ShownTextIsSavedTest {
 
     private val dao = FakeChatDao().also { it.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = "t", timestamp = 0) }
     private fun chat(run: suspend (request: Int, onPartial: (String) -> Unit) -> TurnResult): ChatViewModel { var request = 0
-        return ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _, _, _, _ -> object : GenerationTransport {
+        return ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _ -> object : GenerationTransport {
             override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit) = run(++request, onPartial)
         } }).also { vms += it } }
 

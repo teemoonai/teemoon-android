@@ -1,5 +1,5 @@
 // ports: teemoon/Views/Settings/StartOverView.swift @ iOS port pending (1.3), teemoon/Views/Settings/SettingsView.swift @ iOS port pending (1.3) (the start-over row in its `#if PLAY` section)
-// teemoon play only (#65), src/playOnly: never in the store build (PlayBuildGuardTest, tools/check_play_build.py).
+// teemoon play only, src/playOnly: never in the store build (PlayBuildGuardTest, tools/check_play_build.py).
 package ai.teemoon.app
 
 import androidx.activity.compose.BackHandler
@@ -24,7 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
 
-/** The play build's words. Every one is DRAFT: the maintainer sets the final wording (iOS DRAFT_STRINGS.md, "Play build"). */
+/** The play build's words. Every one is DRAFT: the final wording is not yet approved (iOS DRAFT_STRINGS.md, "Play build"). */
 object StartOverCopy {
     /** DRAFT: the settings section header (Play only). */
     const val SECTION = "teemoon play"

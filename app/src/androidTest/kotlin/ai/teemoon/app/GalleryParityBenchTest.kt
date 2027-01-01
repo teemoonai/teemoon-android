@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
 // android-only: no Swift counterpart. The teemoon half of the on-device performance gate against Google AI Edge Gallery
-// (the planning notes; the maintainer 2026-10-26, standing: every handoff that changes on-device inference).
+// (standing: every handoff that changes on-device inference).
 // Same runtime, same Gemma 4 E2B file, the GPU rung, the app's own LiteRtLmEngineFactory and engine handle — the path a
 // teemoon turn takes, minus the UI. One instrumentation run is one fresh process (run it 5 times for the medians):
 //   -e mode cold    the LiteRT caches deleted first: cold text load, short + ~1,000-token turns, cold vision load, image turn
@@ -128,7 +128,7 @@ class GalleryParityBenchTest {
     @Test fun t4_gpuFileCached() { mode = "cached"; bundle = GPU_FILE; parity() }
 
     /**
-     * (B), the maintainer 2026-10-26: the CPU rung's thread count, prefill against decode. A cold CPU load first (builds the
+     * The CPU rung's thread count, prefill against decode. A cold CPU load first (builds the
      * XNNPack cache), then cached runs at 4, 6 and 8 threads and the runtime's default (0), text and an image each.
      */
     @Test fun t5_cpuColdBuild() { mode = "cpucold"; threads = 4; parity() }

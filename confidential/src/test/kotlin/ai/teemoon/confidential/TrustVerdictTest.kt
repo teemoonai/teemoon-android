@@ -1,7 +1,7 @@
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.0; theQuantFollowsTheModelsEnclaveKey)
-// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.0), (trust-leaks-wording: leaksReviewQualifiesTheHero,
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.2; theQuantFollowsTheModelsEnclaveKey)
+// ports: teemoonTests/TrustVerdictTests.swift (iOS v1.3.2), (trust-leaks-wording: leaksReviewQualifiesTheHero,
 //        theReadingClaimNeedsAReviewedBuild, aReviewedLeakOutranksAnUnpublishedImage)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; everydayRollupWorstClassWins only)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; everydayRollupWorstClassWins only)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AuditVerdictClass.COMPROMISABLE
@@ -38,7 +38,7 @@ class TrustVerdictTest {
         assertEquals("end-to-end encrypted", v.chipCaption)
     }
 
-    /** trust-leaks-wording (the maintainer 2026-11-06), row 3: the reviewer's own sentence, never a fixed one. */
+    /** trust-leaks-wording, row 3: the reviewer's own sentence, never a fixed one. */
     @Test fun leaksReviewQualifiesTheHero() {
         val found = "every prompt is written to the container log and shipped to telemetry."
         val v = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS, leaksExposure = found) })
@@ -46,7 +46,7 @@ class TrustVerdictTest {
         assertEquals("sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit of this exact build found: $found", v.heroSubtitle)
         assertTrue(v.everydayClaims.any { it.id == "audit" && it.status == TrustClaim.Status.ALERT && it.title == found })
         assertFalse("the fixed sentence is gone", v.everydayClaims.any { it.title.contains("copies what you type") })
-        // nor the blanket claim in its detail: untrue where chat never passes the leaking service (review, FLUX-only pages)
+        // nor the blanket claim in its detail: untrue where chat never passes the leaking service (FLUX-only pages)
         assertEquals("The seal still protects your message on the way in; this is about what happens after it's unlocked.",
             v.everydayClaims.first { it.id == "audit" }.detail)
         val bare = TrustVerdict.make(input { copy(auditState = EverydayAuditState.LEAKS) })
@@ -55,7 +55,7 @@ class TrustVerdictTest {
     }
 
     /**
-     * (iOS, TrustVerdictTests.theAmbiguousCopyIsNotIntroducedAsAFinding, its three checks plus the exact hero): AmbiguousPathCopy is no reviewer's finding, so the
+     * iOS, TrustVerdictTests.theAmbiguousCopyIsNotIntroducedAsAFinding, its three checks plus the exact hero: AmbiguousPathCopy is no reviewer's finding, so the
      * hero never puts it after "a review of this exact build found:"; the audit row carries it as its title, still an alert.
      */
     @Test fun theAmbiguousCopyIsNotIntroducedAsAFinding() {
@@ -75,7 +75,7 @@ class TrustVerdictTest {
     @Test fun theHeadlineReadsOnlyAWarningReview() {
         val caveat = TrustVerdict.make(input { copy(auditState = EverydayAuditState.REVIEWED_WITH_CAVEAT) })
         assertEquals("encrypted to glm-5.2", caveat.heroTitle)
-        // COMPROMISABLE (iOS reviewedWithCaveat) names the review's finding, not "not everything … reviewed"; approved by the maintainer 2026-11-26 ("All ok", android session)
+        // COMPROMISABLE (iOS reviewedWithCaveat) names the review's finding, not "not everything … reviewed"; approved wording
         assertEquals("sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit found code inside that could expose it — see below.", caveat.heroSubtitle)
         assertEquals("row 5: the chip is unchanged", "end-to-end encrypted", caveat.chipCaption)
         val reviewed = TrustVerdict.make(input())
@@ -132,7 +132,7 @@ class TrustVerdictTest {
         assertEquals(EverydayAuditState.LEAKS, everydayAuditState(listOf(LEAKS), allTouchersCovered = false))
         // Full coverage, every class private or a qualified pass → reviewed.
         assertEquals(EverydayAuditState.REVIEWED, everydayAuditState(listOf(PRIVATE_REVIEW, QUALIFIED_PASS), allTouchersCovered = true))
-        // trust-audit-claim (the maintainer 2026-11-06): a compromisable page is the caveat, not green — the old rule let it pass…
+        // trust-audit-claim: a compromisable page is the caveat, not green — the old rule let it pass…
         assertEquals(EverydayAuditState.REVIEWED_WITH_CAVEAT,
             everydayAuditState(listOf(PRIVATE_REVIEW, QUALIFIED_PASS, COMPROMISABLE), allTouchersCovered = true))
         // …and a page with no class, or one this build doesn't know, is a gap — it used to be dropped.
@@ -246,7 +246,7 @@ class TrustVerdictTest {
     }
 
     /**
-     * Paused with no send on offer, whatever the check (2026-12-17; DRAFT wording pending the maintainer): the header says the
+     * Paused with no send on offer, whatever the check (DRAFT wording pending): the header says the
      * send waits for the check. Every kind of check, and a paused state that names none. Rewritten: it was
      * pausedOnAnyOtherCheckKeepsTheConfirmationLine, which kept "without your confirmation" for every check outside the five unfinished
      * ones even where the question had no row that sends (key rejected, no host, no key).
@@ -279,7 +279,7 @@ class TrustVerdictTest {
     }
 
     /**
-     * iOS round 5 of (kit sendgate 0.9.13 `ask: cannotRecheck`; iOS TrustVerdict.heroSubtitle, E2EESendChoice.blockedCaption):
+     * iOS (kit sendgate 0.9.13 `ask: cannotRecheck`; iOS TrustVerdict.heroSubtitle, E2EESendChoice.blockedCaption):
      * a known mismatch on a model near.ai no longer serves attested. The hero is the block's, its line is the kit's and nothing follows it
      * (the line already says sending is blocked and names the way out), and the chip carries the ask's title. Also with the state a
      * demoted model has: NONE.
@@ -307,7 +307,7 @@ class TrustVerdictTest {
         assertEquals("encrypted to glm-5.2's enclave key · fp8", q.heroTitle)
     }
 
-    /** iOS (the maintainer 2026-11-20): the quant follows the model's enclave key ("GLM-5.1 · AWQ's enclave key" read as the quant's key). */
+    /** iOS: the quant follows the model's enclave key ("GLM-5.1 · AWQ's enclave key" read as the quant's key). */
     @Test fun theQuantFollowsTheModelsEnclaveKey() {
         fun make(mutate: TrustVerdict.Input.() -> TrustVerdict.Input) = TrustVerdict.make(input { copy(modelName = "GLM-5.1").mutate() })
         assertEquals("encrypted to GLM-5.1's enclave key · AWQ", make { copy(quant = "AWQ") }.heroTitle)
@@ -333,7 +333,7 @@ class TrustVerdictTest {
         assertEquals(TrustClaim.Status.FAIL, byId.getValue("sealed").status)
         assertEquals("nothing was sent. your phone couldn't confirm glm-5.2's key.", byId.getValue("sealed").detail)
         assertEquals(TrustClaim.Status.FAIL, byId.getValue("identity").status)
-        //  (Android leads; iOS port pending (1.2.2)): the everyday step says the one not-traced sentence; the image and the reason stay in the expert chain
+        // (Android leads; iOS port pending (1.2.2)): the everyday step says the one not-traced sentence; the image and the reason stay in the expert chain
         assertEquals(FailedCheck.CODE_NOT_TRACED, byId.getValue("identity").detail)
         assertEquals(TrustClaim.Status.INFO, byId.getValue("audit").status)
         assertEquals(TrustClaim.Status.INFO, byId.getValue("drift").status)

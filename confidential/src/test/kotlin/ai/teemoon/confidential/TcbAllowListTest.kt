@@ -1,7 +1,7 @@
-// ports: teemoonTests/TcbAllowListTests.swift (iOS v1.3.0)
+// ports: teemoonTests/TcbAllowListTests.swift (iOS v1.3.2)
 //
 // near.ai inference-sdk (core/dstack_attestation.py) accepts UpToDate and
-// OutOfDate only; the maintainer adopted that 2026-10-19. Before, only Revoked failed.
+// OutOfDate only; adopted here. Before, only Revoked failed.
 // Live 2026-10-19: glm-5.3-flash gateway OutOfDate, model + GPU UpToDate;
 // Qwen3.6-35B OutOfDate on all three — all pass.
 package ai.teemoon.confidential

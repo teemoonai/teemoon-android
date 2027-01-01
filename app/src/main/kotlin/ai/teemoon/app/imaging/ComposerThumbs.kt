@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.0; arrival and removal motion, identity by image; the maintainer 2026-11-12)
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2; arrival and removal motion, identity by image)
 package ai.teemoon.app.imaging
 
 /**
@@ -29,7 +29,7 @@ object ComposerThumbs {
 
     /**
      * What the strip lays out: [shown] — or, when a send cleared every image at once, the [lastRow] it had, which keeps its
-     * place while the panel's height closes with the keyboard (the maintainer 2026-11-12: every send dismisses the keyboard,
+     * place while the panel's height closes with the keyboard (every send dismisses the keyboard,
      * and the photo send is one motion). It is not drawn then ([sent]). A row whose last image the x took is not kept.
      */
     fun drawn(shown: List<Shown>, lastRow: List<Shown>): List<Shown> =
@@ -37,7 +37,7 @@ object ComposerThumbs {
 
     /**
      * A send took every photo at once (no x): the strip is not drawn from that frame, as the text goes — the iOS way, as
-     * Messages and Google Messages do (the maintainer 2026-11-13); only the panel's height animates, on the keyboard's frames.
+     * Messages and Google Messages do; only the panel's height animates, on the keyboard's frames.
      * becd1277 folded the drawn strip with the keyboard instead.
      */
     fun sent(shown: List<Shown>, lastRow: List<Shown>): Boolean = shown.isEmpty() && lastRow.isNotEmpty() && lastRow.none { it.leaving }

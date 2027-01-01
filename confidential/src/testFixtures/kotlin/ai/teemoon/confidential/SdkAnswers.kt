@@ -2,19 +2,18 @@
 
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.SdkClockApi
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
-import ai.teemoon.nearai.VerifiedCaches
-import ai.teemoon.nearai.testing.FixedClock
-import ai.teemoon.nearai.verifier.VerifierEngine
+import ai.near.inference.ErrorCode
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkClock
+import ai.near.inference.SdkClockApi
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
+import ai.near.inference.testing.FixedClock
+import ai.near.inference.verifier.VerifierEngine
 import java.time.Instant
 import java.util.Collections
 
@@ -32,7 +31,7 @@ class Throttled(val headers: Map<String, String> = emptyMap()) : Exception("HTTP
 class Answers(private val client: CollateralHttpClient) : HttpTransport {
     val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
     /** What AMD was asked for, without its host. */
-    val paths: List<String> get() = synchronized(asked) { asked.map { it.removePrefix(NearAIHosts.AMD_KDS) } }
+    val paths: List<String> get() = synchronized(asked) { asked.map { it.removePrefix(DocumentService.AMD_KDS) } }
     fun count(part: String): Int = synchronized(asked) { asked.count { part in it } }
 
     override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
@@ -47,15 +46,20 @@ class Answers(private val client: CollateralHttpClient) : HttpTransport {
     }
 }
 
+fun underClock(transport: HttpTransport, clock: SdkClock, engine: () -> VerifierEngine? = { NearSdkVerifiers.engine }): () -> SdkEnvironment {
+    var made: SdkEnvironment? = null
+    return { engine().let { now -> synchronized(clock) { made?.takeIf { it.verifierEngine === now } ?: SdkEnvironment(transport, clock, NearSdkVerifiers.LIMITS, now).also { made = it } } } }
+}
+
 /** teemoon's two hardware checks as the app makes them, over [client] at [atSeconds], with what [shelf] keeps from before, or nothing: near.ai's SDK, on [engine] or the installed one. */
 fun hardwareAt(client: CollateralHttpClient, atSeconds: Long, shelf: KeptDocuments.Shelf? = null, engine: () -> VerifierEngine? = { NearSdkVerifiers.engine }): NearSdkHardware {
-    val clock = FixedClock(Instant.ofEpochSecond(atSeconds)); val caches = VerifiedCaches(clock); val answers = Answers(client)
-    val env = { SdkEnvironment(answers, clock = clock, caches = caches, verifierLimits = NearSdkVerifiers.LIMITS, verifierEngine = engine()) }
+    val clock = FixedClock(Instant.ofEpochSecond(atSeconds)); val answers = Answers(client)
+    val env = underClock(answers, clock, engine)
     return if (shelf == null) NearSdkHardware(env) else NearSdkHardware(env, shelf = shelf)
 }
 
 /** teemoon's question to NVIDIA as the app makes it, over [client] at [atSeconds]. */
 fun nvidiaAt(client: CollateralHttpClient, atSeconds: Long): NearSdkNvidia {
     val clock = FixedClock(Instant.ofEpochSecond(atSeconds))
-    return NearSdkNvidia(SdkEnvironment(Answers(client), clock = clock, caches = VerifiedCaches(clock)))
+    return NearSdkNvidia(SdkEnvironment(Answers(client), clock))
 }

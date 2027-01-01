@@ -1,6 +1,6 @@
-// ports: the open span of teemoon/Chat/IncidentExposure.swift (iOS v1.3.0; windows() reads IncidentExposure.markingWindow)
-// ports: teemoon/Chat/ExposureFilter.swift (iOS v1.3.0; and 6a6840f1; the show rule: nearaiUser, isNearAIUser, NearAIHistory, the filter's link; iOS merge 4631e8f7)
-// android leads (1.1.2 exposure filter UI, the maintainer's picks 4A / D1 / Q1, 2026-11-26): iOS ports this file from the commit that adds it.
+// ports: the open span of teemoon/Chat/IncidentExposure.swift (iOS v1.3.2; windows() reads IncidentExposure.markingWindow)
+// ports: teemoon/Chat/ExposureFilter.swift (iOS v1.3.2; and 6a6840f1; the show rule: nearaiUser, isNearAIUser, NearAIHistory, the filter's link; iOS merge 4631e8f7)
+// Android leads (1.1.2 exposure filter UI): iOS ports this file from the commit that adds it.
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.AuditIndex
@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.first
  * What the chats list and the transcript show of the exposure filter ([IncidentExposure] decides which messages; this decides
  * where it is drawn). Pure: the caller hands it each candidate chat's stored messages.
  *
- *  - The incidents read are the index's published provider:nearai records, open ones included: an open incident warns (the maintainer
- *    2026-11-25) and marks up to now, as iOS IncidentExposure.window and the exposure kit's "open-incident" vector have it.
+ *  - The incidents read are the index's published provider:nearai records, open ones included: an open incident warns
+ *    and marks up to now, as iOS IncidentExposure.window and the exposure kit's "open-incident" vector have it.
  *  - Each marked chat names the incident that marked it ([State.byChat], [Divider]): the one whose reach is furthest in that chat,
  *    the later window on a tie. A chat marked by an older incident never borrows the latest one's dates.
  *  - The chip "may have been exposed (n)" shows on the list to any near.ai user ([isNearAIUser]) while a published incident exists, at
- *    any count and after the everyday period (iOS, the maintainer pm 2026-12-06 12:30); each marked chat's capsule shows only
+ *    any count and after the everyday period (iOS, 12:30); each marked chat's capsule shows only
  *    while any of those incidents is in its everyday period (open, or closed + 30 days, [IncidentWarning.level]). Anyone else reaches
  *    the filter from the expert view's incidents row (Q1, [State.reachableFromExpert]).
  *  - Deleting the marked chats is never a default and never automatic: the list offers it only while filtered, behind a confirm.
@@ -57,11 +57,11 @@ object ExposureFilter {
         val filter: IncidentExposure.Filter get() = if (marked.isEmpty()) IncidentExposure.Filter.QualifiedEmpty else IncidentExposure.Filter.Affected(marked.size)
         /**
          * Whether the list draws the chips: any published incident and a near.ai user, at any count and after the everyday period, where
-         * 0 marked is the qualified empty state (iOS; the maintainer, pm 2026-12-06 12:30: it replaces "B + lock tweak"'s hidden-at-0),
+         * 0 marked is the qualified empty state (iOS; 12:30: it replaces's hidden-at-0),
          * or because the user asked for the filter (the expert row, the incident sheet). Never tie it back to [onList] or [count].
          */
         fun chipsShown(filtering: Boolean) = (reachableFromExpert && nearaiUser) || filtering
-        /** A marked chat's capsule; never on an unmarked one, and gone with the warning (Q1). */
+        /** A marked chat's capsule; never on an unmarked one, and gone with the warning. */
         fun badge(threadId: String, filtering: Boolean) = (onList || filtering) && threadId in marked
 
         /**
@@ -105,11 +105,11 @@ object ExposureFilter {
             reachableFromExpert = true, nearaiUser = nearaiUser)
     }
 
-    /** A near.ai place or key, a sealed message, or an imported near.ai chat (iOS ExposureFilter.isNearAIUser (iOS v1.3.0); the maintainer, pm 2026-12-06 12:30). */
+    /** A near.ai place or key, a sealed message, or an imported near.ai chat (iOS ExposureFilter.isNearAIUser (iOS v1.3.2)). */
     fun isNearAIUser(configured: Boolean, sealedHistory: Boolean, importedHistory: Boolean): Boolean = configured || sealedHistory || importedHistory
 
     /**
-     * The transcript's divider (D1): after the LAST message the rule marks, in conversation order; null when nothing in this chat is
+     * The transcript's divider: after the LAST message the rule marks, in conversation order; null when nothing in this chat is
      * marked. Messages after it were sent later and sit below the rule. It names the incident whose reach that is.
      */
     fun divider(messages: List<MessageEntity>, incidents: Map<String, AuditIndex.Incident>, nowMs: Long): Divider? {
@@ -124,7 +124,7 @@ object ExposureFilter {
 }
 
 /**
- * What the store says of near.ai use: any sealed message, any imported near.ai chat (iOS NearAIHistory (iOS v1.3.0)). No schema change, so
+ * What the store says of near.ai use: any sealed message, any imported near.ai chat (iOS NearAIHistory (iOS v1.3.2)). No schema change, so
  * an untitled import (no title source) is not seen; near.ai is the only import source. An imported chat is one the importer titled, or a
  * stored title with no source, which predates titles and came from the importer ([ChatTitleWrite.effectiveSource]). Read through the
  * DAO's existing queries (a sealed message anywhere, the threads), so no Room query or schema moves.
@@ -140,7 +140,7 @@ object NearAIHistory {
 }
 
 /**
- * The exposure filter's new wording on the chats list. approved: the maintainer 2026-11-27, typed in android ("go on the strings, orange for both"; review entry trust-ui-strings-112 with his edits). Guarded with the approved
+ * The exposure filter's new wording on the chats list. Approved wording, orange for both. Guarded with the approved
  * copy (the exposure copy test): nothing may say or imply an unmarked chat wasn't exposed.
  */
 object ExposureFilterCopy {

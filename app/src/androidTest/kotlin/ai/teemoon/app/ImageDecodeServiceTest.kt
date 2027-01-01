@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// IMAGES.md §2/§6 (iOS) and the maintainer's requirement of 2026-10-25 — a malformed image must never get code execution
+// IMAGES.md §2/§6 (iOS) and the requirement that a malformed image must never get code execution
 // in, or crash, the app: the decoder is an isolated process, and its death is a placeholder here.
 
 import ai.teemoon.app.imaging.ImageDecodeFrame
@@ -125,7 +125,7 @@ class ImageDecodeServiceTest {
         assertTrue(decoder.decode(jpeg) is ImageDecodeFrame.Decoded)
     }
 
-    // The maintainer, 2026-11-11: a picked or pasted WebP or HEIC is read by Android's ImageDecoder in the isolated process,
+    // A picked or pasted WebP or HEIC is read by Android's ImageDecoder in the isolated process,
     // a BMP by Wuffs; each comes out re-encoded, like a JPEG.
 
     private fun isJpeg(b: ByteArray) = b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()
@@ -157,7 +157,7 @@ class ImageDecodeServiceTest {
 
     /**
      * The note, whichever reason the platform gives: the composer shows "this image couldn't be read" for every refusal
-     * (ComposerImages). The AVD's decoder said UNREADABLE (2026-11-11); the maintainer's Pixel (Android 17, GrapheneOS)
+     * (ComposerImages). The AVD's decoder said UNREADABLE; a Pixel (Android 17, GrapheneOS)
      * says DECODER_FAILED for the same file (2026-11-12) — the same note to the user, never the bytes.
      */
     private fun assertNote(out: ImageDecodeFrame) {
@@ -199,7 +199,7 @@ class ImageDecodeServiceTest {
     /**
      * An AVIF made by macOS `sips` from the same 64 × 48 PNG. Measured on the AVD, 2026-11-11: as HEIC, Android decodes
      * AVIF through HeifDecoderImpl and the media.player service, which the isolated process can't reach — the note
-     * (the maintainer's choice (a) for HEIC). If this starts decoding, check the output is re-encoded.
+     * (choice (a) for HEIC). If this starts decoding, check the output is re-encoded.
      */
     @Test fun anAvifInTheIsolatedProcessIsTheNote() = runBlocking {
         assertNote(IsolatedImageDecoder(ctx).decode(asset("decode-64x48.avif")))

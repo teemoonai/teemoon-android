@@ -1,10 +1,10 @@
 // Round 3 (kit sendgate 0.9.10, the iOS repo, an earlier commit): the session's one value is blockFraming; another listed enclave's unbound mismatch is unconfirmed too.
-//  (1.2.2), kit sendgate 0.9.9 `unboundRunningRule` and its seven `unbound/` vectors (the iOS repo, an earlier commit).
-// Android's counterpart of iOS teemoonTests/UnboundRunningGateTests.swift (iOS v1.3.0), written from handoff/108-android.md: the Swift file was not read here.
+// 1.2.2, kit sendgate 0.9.9 `unboundRunningRule` and its seven `unbound/` vectors (the iOS repo, an earlier commit).
+// Android's counterpart of iOS teemoonTests/UnboundRunningGateTests.swift (iOS v1.3.2), written from handoff/108-android.md: the Swift file was not read here.
 //
-// protects: one unbound-log rule on both platforms (the )
+// protects: one unbound-log rule on both platforms
 //
-// The rule (2026-12-16): a running file that doesn't hash to what an UNBOUND action log says ran blocks the send, as iOS does, and the
+// The rule: a running file that doesn't hash to what an UNBOUND action log says ran blocks the send, as iOS does, and the
 // reason says the evidence is unconfirmed, not that verification failed. A forged unbound log can at worst cause a refusal, never a send to
 // an enclave nobody confirmed. Android 1.2.1 never fetched or hash-checked the running files of a log that wasn't bound, so it could not find
 // the mismatch and the send went out; and SendGateRuleTest set its mismatches on a scope it made itself, past NearTrustScope.from(), which is
@@ -96,7 +96,7 @@ class UnboundRunningGateTest {
                 if (checks.count { it == "mismatch" } != minOf(checks.size, ComposeFiles.CAP) || checks.isEmpty()) wrong += "${v.name}: compared $checks"
             } else if (checks.sorted() != want.sorted()) wrong += "${v.name}: compared $checks, the fetcher's answers give $want"
             if (e.running != null && e.asked.isEmpty()) wrong += "${v.name}: no file was asked for"
-            // Audit round 3, L7 item 4 ("an eleventh file is not fetched" was said and not asserted). What holds: the cap is the PAIRS'. Every
+            // ("an eleventh file is not fetched" was said and not asserted). What holds: the cap is the PAIRS'. Every
             // whole file is asked for once, for its service names (ComposeFiles' rule A: the walk reads them), so the eleventh is asked for
             // too; it is its PAIR that is not compared — its row reads notFetched above, and it neither ends nor creates a block.
             if (e.running == "notFetched" && e.asked.size != ComposeFiles.CAP + 1) wrong += "${v.name}: ${e.asked.size} files were asked for, the log names ${ComposeFiles.CAP + 1}"
@@ -166,7 +166,7 @@ class UnboundRunningGateTest {
 
     /**
      * A LISTED enclave's unbound mismatch is unconfirmed evidence, on the read enclave's own listed copy and on ANOTHER listed enclave alike
-     * (kit 0.9.10 listed/read-copy-unbound-mismatch, listed/other-unbound-mismatch; Android audit L4). Rewritten for round 3: it was
+     * (kit 0.9.10 listed/read-copy-unbound-mismatch, listed/other-unbound-mismatch; Android). Rewritten for round 3: it was
      * aListedCopysUnboundMismatchIsUnconfirmedOnlyOnTheReadEnclavesOwnCopy, which pinned 0.9.9's reading — another enclave's kept "an enclave
      * near.ai lists for this model failed verification." and the verification-failed ask, though no hardware confirms that enclave's log either.
      */
@@ -202,7 +202,7 @@ class UnboundRunningGateTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 3 F1 (kit unboundCasesRule `known` + `after`: "Only
+     * protects: one unbound-log rule on both platforms (kit unboundCasesRule `known` + `after`: "Only
      * verified ends the block; nothing else ever does"): what ends a mismatch already found, and what never does. The kit's refresh rows run
      * the session; this is the rule itself (ConfidentialSession.stillKnown), cell by cell, with the cases a row can't reach: logs that name
      * nothing, a file past the pair cap, a list that didn't load.

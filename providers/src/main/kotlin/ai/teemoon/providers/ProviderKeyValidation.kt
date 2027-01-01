@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ProviderKeyValidator.swift (iOS v1.3.0; validate; the URLs and enums are ProviderKeyValidator.kt)
+// ports: teemoon/Providers/ProviderKeyValidator.swift (iOS v1.3.2; validate; the URLs and enums are ProviderKeyValidator.kt)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.CancellationException
@@ -30,8 +30,8 @@ val liveStatusFetch: StatusFetch = { url, headers ->
 }
 
 /**
- * POST `{}` → HTTP status and the body's first [ANSWER_BYTES]: a custom server's key check (#211), and the request [NearKeyWire.messages] makes of a verified gateway for a near.ai
- * Messages key (D3, the maintainer's process: pm's call, 2026-12-18; review N2): near.ai's `/v1/models` answers any key, so it vouched for
+ * POST `{}` → HTTP status and the body's first [ANSWER_BYTES]: a custom server's key check, and the request [NearKeyWire.messages] makes of a verified gateway for a near.ai
+ * Messages key: near.ai's `/v1/models` answers any key, so it vouched for
  * nothing; its `/v1/messages` reads the key first, and a body with no `model` and no `messages` is a 400 for a key it accepts, so nothing is
  * billed. Never follows a redirect, whatever the headers: a 3xx is the answer.
  */

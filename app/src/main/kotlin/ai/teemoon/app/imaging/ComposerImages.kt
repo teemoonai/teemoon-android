@@ -11,13 +11,13 @@ object ComposerImages {
      */
     /**
      * The composer already holds more than [limit] (a question returned to it, or a switch to a place with a lower
-     * limit): every image is kept, this note shows, and send waits until enough are removed — never dropped (pm, 2026-11-06).
+     * limit): every image is kept, this note shows, and send waits until enough are removed — never dropped.
      */
     fun overLimitNote(count: Int, limit: Int): String? = if (count > limit) ImageCopy.upTo(limit) else null
 
     /**
-     * Whether send is enabled: something to send, nothing over the limit, and — the maintainer 2026-11-14, after the
-     * pending-photo prototype, "Yes" — no photo still being read or decoded ([pending]): a send in that window went out
+     * Whether send is enabled: something to send, nothing over the limit, and
+     * no photo still being read or decoded ([pending]): a send in that window went out
      * without the photo, which then landed in the emptied composer.
      */
     /**

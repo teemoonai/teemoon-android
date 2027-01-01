@@ -1,8 +1,8 @@
-// protects: a failed example prints the same plain sentence as the Swift examples, not a dump of Kotlin values (live run, 2026-12-23).
-package ai.teemoon.nearai.examples.utils
+// protects: a failed example prints the same plain sentence as the Swift examples, not a dump of Kotlin values.
+package ai.near.inference.examples.utils
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
 import java.net.SocketException
 import kotlin.test.Test
 import kotlin.test.assertEquals

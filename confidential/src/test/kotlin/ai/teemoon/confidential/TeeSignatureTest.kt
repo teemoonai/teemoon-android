@@ -1,7 +1,7 @@
-// ports: teemoonTests/ResponseSignatureTests.swift (iOS v1.3.0; Keccak256 and the ContentBinding shape; the ecrecover suite and
+// ports: teemoonTests/ResponseSignatureTests.swift (iOS v1.3.2; Keccak256 and the ContentBinding shape; the ecrecover suite and
 //        the production-exchange binding tests are byte-locked by crypto.json where the kit carries them — the exchange itself
 //        (nearai_signed_response.json) is not vendored, so those four run over synthetic exchanges here)
-//        teemoonTests/TEESignatureVerifierTests.swift (iOS v1.3.0), rewritten for the 1.0.6 verifier (iOS: the
+//        teemoonTests/TEESignatureVerifierTests.swift (iOS v1.3.2), rewritten for the 1.0.6 verifier (iOS: the
 //        non-ECDSA and rotation passes are gone; their negatives are SignatureVerdictTest)
 package ai.teemoon.confidential
 
@@ -72,10 +72,10 @@ class TeeSignatureTest {
         }
     }
 
-    /** No captured exchange means nothing to bind: never a verdict from the signature alone (iOS). */
-    @Test fun noExchangeIsAContentMismatch_beforeAnyFetch() = runTest {
+    /** No captured exchange means nothing to check: no verdict from the signature alone, and no evidence against the reply. */
+    @Test fun noExchangeIsUnavailable_beforeAnyFetch() = runTest {
         val r = TEESignatureVerifier.verify("id", record(gpu = "0xabc"), null, fetchSignature = { _, _ -> error("must not fetch") }, sleepMs = {})
-        assertEquals("no captured exchange to bind", ((r as ResponseVerification.Unverified).reason as UnverifiedReason.ContentMismatch).detail)
+        assertEquals(ResponseVerification.Unverified(UnverifiedReason.SignatureUnavailable), r)
     }
 
     @Test fun a404TwiceIsUnavailable_andTheSecondAttemptWaits() = runTest {
@@ -95,7 +95,7 @@ class TeeSignatureTest {
     /** The signer is RECOVERED from the signature; a forged response quoting a trusted address does not pass. */
     @Test fun forgedSignatureQuotingATrustedAddress_isRejected() = runTest {
         val addr = "0x4a8b3f2e9d1c7a5e2b0f8d3c6e1a4b7f2e9d1c7a"
-        val r = TEESignatureVerifier.verify("id", record(gpu = addr), exchange,
+        val r = TEESignatureVerifier.verify("id", SignatureVerdictTest.record(gateway = addr).copy(gatewayCheck = ReportCheck(null, NearSdk.Outcome.HARD, DcapOutcome.OtherCheckFailed("refused"))), exchange,
             fetchSignature = { _, _ -> 200 to body("${sha("req")}:${sha("resp")}", "0x" + "11".repeat(64) + "1b", addr).let { String(it).replace("\"signing_algo\"", "\"signature_kind\":\"gateway\",\"signing_algo\"").toByteArray() } }, sleepMs = {})
         assertTrue(r is ResponseVerification.Unverified && r.reason is UnverifiedReason.SignatureMismatch)
     }

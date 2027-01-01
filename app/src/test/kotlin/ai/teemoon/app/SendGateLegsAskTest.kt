@@ -33,11 +33,11 @@ class SendGateLegsAskTest {
     @Test fun aHeldMessageSaysFailedOnlyOfEvidence() {
         for (row in SendGateLegs.rows) {
             val s = SendGateLegs.session(row)
-            val said = postPrepareRefusal(s.sendPolicy, acceptedDegrade = false, verdictsPending = false, framing = s.blockFraming)
+            val said = refusalAfterPrepare(s.sendPolicy, acceptedDegrade = false, verdictsPending = false, framing = s.blockFraming)
             assertEquals(row.name, row.gate == "allow", said == null)
             assertEquals("${row.name}: $said", row.evidence, said?.contains("verification failed") == true)
         }
-        assertEquals("the list or the read node didn't answer, or near.ai refused the key: a block with no framing", COULDNT_CHECK_REFUSAL, postPrepareRefusal(TrustSendPolicy.BLOCK, acceptedDegrade = false, verdictsPending = false))
+        assertEquals("the list or the read node didn't answer, or near.ai refused the key: a block with no framing", SendRefusalCopy.COULDNT_CHECK, refusalAfterPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = false, verdictsPending = false))
     }
 
     /** protects: the title, the question and the trust page name the refusal, never the service that was busy beside it. */

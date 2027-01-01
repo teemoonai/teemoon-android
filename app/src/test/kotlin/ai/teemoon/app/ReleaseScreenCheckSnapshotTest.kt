@@ -1,4 +1,4 @@
-// The 1.1.0 release screen check: every trust state the maintainer approved on the review page on 2026-11-06 (near-trust-scope,
+// The 1.1.0 release screen check: every trust state approved (near-trust-scope,
 // trust-pending-state q1–q5, trust-quote-failed, trust-stale-record, trust-verifier-error, trust-hardware-fail-lines,
 // trust-audit-claim, trust-audit-links-gated, trust-running-undecidable) and every state of the near.ai import page
 // (import-page-strings v5–v9, its own full-height sheet), dark at text 100%, on a 411 dp phone. One golden per state,

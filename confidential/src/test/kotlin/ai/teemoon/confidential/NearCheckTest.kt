@@ -53,7 +53,7 @@ class NearCheckTest {
     private val ok = RecordDcapOutcome(gateway = passed, model = passed)
     private companion object { const val HOST = "https://node.example/v1"; const val MOVED = "https://moved.example/v1" }
 
-    // MARK: NVIDIA (the maintainer's call, 2026-12-22)
+    // MARK: NVIDIA
 
     // protects: verifying is faster: NVIDIA is asked while the reports' own checks run, and each piece of evidence once
     @Test fun nvidiaIsAskedWhenTheListLandsAndOncePerEvidence() = runTest {
@@ -97,7 +97,7 @@ class NearCheckTest {
         assertTrue(s.attestationFetchFailed); assertEquals(0, running)
     }
 
-    // MARK: another app in front (the maintainer's call, 2026-12-22)
+    // MARK: another app in front
 
     // protects: nine seconds in another app left "nvidia couldn't be reached" until the person re-verified (seen on an emulator, 2026-12-22)
     @Test fun aPartCutOffWhileAwayRunsAgainOnReturnAndReadsCheckingUntilThen() = runTest {
@@ -146,6 +146,27 @@ class NearCheckTest {
         front.returned()
         val r = withTimeout(20_000) { fetch.await() }
         assertFalse(r.modelCandidatesListFailed); assertEquals(1, near.count("gateway")); assertEquals(NearReports.ATTEMPTS + 1, near.count("list"))
+    }
+
+    // protects: a check counts for one hour from when it was asked, so one the phone slept through never reads as new
+    @Test fun aCheckThePhoneSleptThroughIsAsOldAsItsQuestion() = runBlocking {
+        val asked = record.fetchedAt; var clock = asked
+        val near = NearKit.Near { ask, _ -> if (ask.leg == "list") clock = asked.plusSeconds(7_200); NearKit.answers(ask) }
+        val r = AttestationService.fetch(NearKit.GATEWAY, "", NearKit.MODEL, "p", http = near.http, now = { clock }, snp = null, reports = NearKit.reports(), transport = near.transport)
+        assertEquals("precondition: the phone slept", asked.plusSeconds(7_200), clock)
+        assertEquals(asked, r.fetchedAt)
+    }
+
+    // protects: the hour is read on a clock nobody can set back, from when the check was asked
+    @Test fun aWallClockSetBackWhileACheckSleepsDoesNotMakeItNew() = runTest {
+        for ((sleptS, past) in listOf(60L to false, 7_200L to true)) {
+            var wallS = 0L; var bootS = 0L; val answer = record.copy()
+            val s = session(backgroundScope, ConfidentialSession.Services(directBase = { HOST }, savedDirectBase = { HOST }, fetchModelLayerManifest = null, verifyManifests = null, tierDeadlineMs = null,
+                fetchRecord = { _, _, _, _, _ -> bootS = sleptS; wallS = -7_200; answer }, now = { record.fetchedAt.plusSeconds(wallS) }, bootClockMs = { bootS * 1000 }))
+            s.refreshAttestation(); runCurrent()
+            assertTrue("precondition: the check landed", s.attestation === answer)
+            assertEquals("asleep for $sleptS s", past, s.heldRecordExpired)
+        }
     }
 
     // MARK: the saved directory (section 3.1, wait 3)

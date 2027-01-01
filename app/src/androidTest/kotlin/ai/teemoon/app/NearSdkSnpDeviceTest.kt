@@ -7,7 +7,7 @@ import ai.teemoon.confidential.SnpEvidence
 import ai.teemoon.confidential.hardwareAt
 import ai.teemoon.confidential.hexToBytes
 import ai.teemoon.confidential.toHex
-import ai.teemoon.nearai.NearAIHosts
+import ai.teemoon.confidential.DocumentService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -31,7 +31,7 @@ class NearSdkSnpDeviceTest {
     // the engine on the phone, as AppState installs it: JavaScriptEngine in WebView's sandbox process
     init {
         if (ai.teemoon.confidential.NearSdkVerifiers.engine == null) ai.teemoon.confidential.NearSdkVerifiers.engine =
-            ai.teemoon.nearai.verifier.android.AndroidVerifierEngine.create(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
+            ai.near.inference.verifier.android.AndroidVerifierEngine.create(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
     }
 
     private val assets = InstrumentationRegistry.getInstrumentation().context.assets
@@ -42,7 +42,7 @@ class NearSdkSnpDeviceTest {
     private val capturedAt = 1_797_498_480L
 
     private val kds = CollateralHttpClient { url ->
-        when (val path = url.removePrefix(NearAIHosts.AMD_KDS)) {
+        when (val path = url.removePrefix(DocumentService.AMD_KDS)) {
             "/vcek/v1/Turin/crl" -> bytes("fixtures/amd-snp/kds_turin_crl_20261217.der")
             "/vcek/v1/Turin/cert_chain" -> bytes("fixtures/amd-snp/kds_turin_cert_chain_20261217.pem")
             else -> bytes("fixtures/amd-snp/kds_turin_vcek_${path.removePrefix("/vcek/v1/Turin/").substringBefore('?')}.der")

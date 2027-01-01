@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.3.0; buildModels, listModels,
+// ports: teemoon/Providers/Adapters/FireworksAdapter.swift (iOS v1.3.2; buildModels, listModels,
 //        control-plane paging, generic-probe fallback)
-// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.0; fireworksPrices, 1.2.1 refresh; before it d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
+// ports: teemoon/Providers/Provider+Presets.swift (iOS v1.3.2; fireworksPrices, 1.3.2 refresh; before it c83b6036, 28bddc17, d78ce9d0, 5b40a389 — iOS release-1.0.6's table: 54617ce's
 //        serverless refresh, cddc5e6's 1.0.6 prices)
 package ai.teemoon.providers
 
@@ -237,7 +237,7 @@ object FireworksAdapter {
         "accounts/fireworks/models/minimax-m3" to "$0.30/$1.20",
         "accounts/fireworks/models/minimax-m3p1-flash" to "$0.15/$0.60",   // iOS (1.1.0 price refresh)
         "accounts/fireworks/models/kimi-k3p1-pro" to "$2.00/$10.00",          // iOS
-        // iOS (1.2.0 price refresh, re-read 2026-12-09; the maintainer: "Fireworks pricing is old"): the eleven rows above
+        // iOS (1.2.0 price refresh, re-read): the eleven rows above
         // unchanged, four new (iOS dropped rune again: an input-only decision model that never writes output, and no
         // live record field tells it apart from a chat model, so it lists blank, not chat-priced). Still no row: rune; qwen3p8-2p4t-a95b (unpublished); nemotron-3-ultra-nvfp4 and nemotron-lightning-3p5-30b-a3b
         // (past their 2026-11-07 deprecation, listed as retired). FireworksPriceParityTest holds the table to iOS's.
@@ -245,6 +245,11 @@ object FireworksAdapter {
         "accounts/fireworks/models/inkling-2-small" to "$0.30/$1.00",
         "accounts/fireworks/models/inkling-2-mini" to "$0.15/$0.50",
         "accounts/fireworks/models/hy4-flash" to "$0.07/$0.281",
+        "accounts/fireworks/models/hy4p1-flash" to "$0.07/$0.281",
+        "accounts/fireworks/models/glm-5p4" to "$1.40/$4.40",
+        "accounts/fireworks/models/kimi-k3p2-flash" to "$0.30/$1.20",
+        "accounts/fireworks/models/minimax-m4" to "$0.80/$3.10",
+        "accounts/fireworks/models/nemotron-3p5-super-vl" to "$0.20/$0.50",
     )
 
     @Serializable
@@ -263,7 +268,7 @@ object FireworksAdapter {
             val state: String? = null,
             // A string until 2026-10; since then a google.type.Date object, {"year":2026,"month":11,"day":7}. Typed as a
             // String, ONE such row failed the whole list's decode — BAD_RESPONSE, then the generic /models probe, whose
-            // rows carry no capabilities — so no Fireworks model could take images (the maintainer's Pixel, 2026-10-28).
+            // rows carry no capabilities — so no Fireworks model could take images (Pixel).
             @SerialName("deprecationDate") val deprecationDateRaw: JsonElement? = null,
             val contextLength: Int? = null,
             val supportsServerless: Boolean? = null,

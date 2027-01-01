@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; 1.1.2: iOS removed aRunningFileThatCouldntBeComparedIsUnfinished, a port of cb690537; its
 //        listedStates table in sendgate.json 0.7.0 says every running outcome leaves CHECKED), on real sessions
 //
 // History: the 1.1.1 audit (LOW, on 9951e20d) made KeyCustodyCopy.listed read UNFINISHED while a listed enclave's scope had running compose rows teemoon
@@ -33,7 +33,7 @@ class KeyCustodyListedUnfinishedRowsTest {
     private fun sha(tag: String) = java.security.MessageDigest.getInstance("SHA-256").digest(tag.toByteArray()).toHex()
 
     /** One compose_up naming its service, its own (commit, file) and a pinned hash; newer [i] is newer in the log. */
-    /** A plain 40-hex commit for a short test tag: 1.1.1 audit B15 fetches only a plain commit and path (ComposeFiles.fetchable). */
+    /** A plain 40-hex commit for a short test tag: the app fetches only a plain commit and path (ComposeFiles.fetchable). */
     private fun hex40(tag: String) = java.security.MessageDigest.getInstance("SHA-1").digest(tag.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun up(enclave: Int, i: Int) = buildJsonObject {
         put("action", JsonPrimitive("compose_up")); put("commit", JsonPrimitive(hex40("e${enclave}c$i")))
@@ -111,7 +111,7 @@ class KeyCustodyListedUnfinishedRowsTest {
     }
 
     /**
-     * Kit sendgate 0.9.13 `beside: logAbsent` (round 5, H1): a two-entry live list whose first log is bound with every file fetched and
+     * Kit sendgate 0.9.13 `beside: logAbsent`: a two-entry live list whose first log is bound with every file fetched and
      * matching, and whose second entry serves no compose-manager attestation, so no action log at all; [dcap] answers for both node quotes
      * and for the one manager there is.
      */
@@ -155,7 +155,7 @@ class KeyCustodyListedUnfinishedRowsTest {
     }
 
     /**
-     * Android only (the maintainer's call, 2026-11-22): Android can publish a listed scope while one of its running files is still being
+     * Android only: Android can publish a listed scope while one of its running files is still being
      * fetched (no entry yet, so the pair reads Checking); iOS awaits every fetch before it publishes a scope. Still being
      * compared is not "checked every enclave".
      */

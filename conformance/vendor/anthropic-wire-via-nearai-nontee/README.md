@@ -1,6 +1,6 @@
 # Anthropic Messages wire, recorded via near.ai (non-TEE)
 
-Recorded 2026-12-12 by the Mac for (the maintainer's go, 2026-12-12). POST https://cloud-api.near.ai/v1/messages,
+Recorded 2026-12-12 against the live service. POST https://cloud-api.near.ai/v1/messages,
 `anthropic-version: 2023-06-01`, `stream: true`, model `anthropic/claude-haiku-5-5` (near.ai's id; the stream reports
 `claude-haiku-5-5`). Cost about $0.0035 at near.ai's listed rates (it returns no cost field). Auth: `x-api-key` and
 `Authorization: Bearer` are both accepted (200 each).

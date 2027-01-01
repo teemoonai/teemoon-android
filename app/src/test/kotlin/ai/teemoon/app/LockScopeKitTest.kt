@@ -1,6 +1,6 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; everyLockVectorTakesItsColourOnlyFromItsOwnRoute, auditLock,
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; everyLockVectorTakesItsColourOnlyFromItsOwnRoute, auditLock,
 //        the lockScope structure checks; kit sendgate 0.9.6 lockScopeRule / lockNode / lockScope and 0.9.7's pair untraceable-path)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; iOS's red tests: offPathPagesStillCountOnAnUntracedPath; theLockNodeWalksToThisChatsEngine is
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; iOS's red tests: offPathPagesStillCountOnAnUntracedPath; theLockNodeWalksToThisChatsEngine is
 //        theWalkOfTheLockNodeIsItsPath here; every lockScope row at the kit's colour, none held)
 //
 // conformance/vendor/sendgate.json lockScope, every row: a warning colour reaches the trust page's hero or the title lock only for a condition
@@ -130,7 +130,7 @@ class LockScopeKitTest {
                 s.clearDerivedState(resetCounts = true)
                 fillBaseline(s, r)
             }
-            // kit 0.9.13 (backlog #120; iOS SendGateRuleTests, iOS port pending (1.2.2)): a same-model re-verify whose fetch succeeded adopts a
+            // kit 0.9.13 (iOS SendGateRuleTests, iOS port pending (1.2.2)): a same-model re-verify whose fetch succeeded adopts a
             // fresh record, through the session's own adopt(). iOS freezes its fixtures so adopt() keeps the planted verdicts; here they are
             // put back after it, every verdict of the baseline in again (UnsealedTurnReverifyTest.adoptFrozen). mismatchesAfter: replies that
             // failed after that adoption.
@@ -218,7 +218,7 @@ class LockScopeKitTest {
 
     @Test fun theLockVectorsAreTheKits() {
         // 0.9.13: 0.9.12 (the and lines in one file, which leave the lock rows as 0.9.7 has them) plus the two reply-mismatch rows of
-        // iOS's cut, `reverified` and `mismatchesAfter` (iOS port pending (1.2.2))
+        // iOS's reply-mismatch cut, `reverified` and `mismatchesAfter` (iOS port pending (1.2.2))
         assertEquals("0.9.15", str(kit, "kitVersion"))
         assertEquals(27, rows.size)
         assertEquals("the #120 rows are in the vendored kit", setOf("other/a-reply-failed-under-the-record-before-a-reverify", "own/a-reply-failed-after-the-reverify"),
@@ -227,7 +227,7 @@ class LockScopeKitTest {
             val scopes = rows.filter { str(it, "pair") == pair }.map { str(it, "scope") }.toSet()
             assertTrue("$pair: $scopes", "own" in scopes && ("other" in scopes || "none" in scopes))
         }
-        assertEquals(setOf("case 7", "case 8", "case 44"), rows.mapNotNull { opt(it, "historical") }.toSet())
+        assertEquals(setOf("other-model-leak", "incident-elsewhere", "other-model-caveat"), rows.mapNotNull { opt(it, "historical") }.toSet())
         assertEquals("pending is no lockScope value", setOf("path", "ambiguous", "untraceable"), rows.mapNotNull { opt(it, "chatPath") }.toSet())
     }
 
@@ -252,7 +252,7 @@ class LockScopeKitTest {
     }
 
     /**
-     *, beside the kit's reverified row (Android adds; iOS port pending (1.2.2)): the lock is the new record's, and the reply
+     * Beside the kit's reverified row (Android adds; iOS port pending (1.2.2)): the lock is the new record's, and the reply
      * that failed under the record before it is still counted where the failure is kept. The shared report counts it for the session
      * (iOS VerificationRunView.reportText, sessionMismatchTotal); the expert chain's signed row claims nothing: this chat has no verified reply.
      */
@@ -262,7 +262,7 @@ class LockScopeKitTest {
         assertTrue(t.reportText, "Signature mismatches this session: 1" in t.reportText.lines())
         val signed = t.expertNodes.single { it.id == "signed" }
         assertEquals(ChainNode.Status.NOT_CHECKED, signed.status)
-        // 1.2.2 parity (the maintainer's call, 2026-12-17): the expert row says nothing of the record before, as on iOS; the report's count above keeps it
+        // 1.2.2 parity: the expert row says nothing of the record before, as on iOS; the report's count above keeps it
         assertEquals(ai.teemoon.confidential.KeyCustodyCopy.noSignedReplies, signed.detail)
         assertTrue("the expert view speaks of an earlier record", t.expertNodes.none { "earlier record" in it.detail || "earlier record" in it.title })
     }

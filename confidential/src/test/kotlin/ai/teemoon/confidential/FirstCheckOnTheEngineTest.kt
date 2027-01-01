@@ -5,21 +5,18 @@
 //
 // Stood in: Intel's verdict on a quote (NearKit.intel) after the engine calls and the four requests it takes; NVIDIA's token, signed by a key
 // of this test. TEEMOON_PRINT_TIMELINE=1 runs it at the emulator's delays and prints the tables of docs/SDK_ADOPTION.md, section 3.5.
-@file:OptIn(ai.teemoon.nearai.SdkClockApi::class)
+@file:OptIn(ai.near.inference.SdkClockApi::class)
 
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.VerifiedCaches
-import ai.teemoon.nearai.testing.FixedClock
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
-import ai.teemoon.nearai.verifier.VerifierEngine
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.testing.FixedClock
+import ai.near.inference.verifier.TeemoonTestEngines
+import ai.near.inference.verifier.VerifierEngine
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
 import kotlinx.coroutines.CoroutineScope
@@ -141,22 +138,22 @@ class FirstCheckOnTheEngineTest {
             override suspend fun stream(request: TransportRequest) = error("nothing here streams")
             override suspend fun send(request: TransportRequest): TransportResponse {
                 val piece = request.url.substringBefore('?').substringAfterLast('/')
-                return when (request.purpose) {
-                    RequestPurpose.NVIDIA_NRAS -> { onNvidia(); line.timed("nvidia $piece", "nvidia") { TransportResponse(200, HttpHeaders(), if (request.method == "GET") jwks() else token(request.body!!, fleet.at)) } }
-                    RequestPurpose.AMD_KDS -> line.timed("amd ${piece.take(12)}", "amd") { TransportResponse(200, HttpHeaders(), kds.get(request.url).first) }
+                return when (CheckTimes.host(request.url)) {
+                    "nras.attestation.nvidia.com" -> { onNvidia(); line.timed("nvidia $piece", "nvidia") { TransportResponse(200, HttpHeaders(), if (request.method == "GET") jwks() else token(request.body!!, fleet.at)) } }
+                    "kdsintf.amd.com" -> line.timed("amd ${piece.take(12)}", "amd") { TransportResponse(200, HttpHeaders(), kds.get(request.url).first) }
                     else -> line.timed("intel $piece", "intel") { TransportResponse(200, HttpHeaders(), ByteArray(1)) }
                 }
             }
         }
-        val clock = FixedClock(fleet.at); val caches = VerifiedCaches(clock)
-        val hardware = NearSdkHardware({ SdkEnvironment(hosts, clock = clock, caches = caches, verifierLimits = NearSdkVerifiers.LIMITS, verifierEngine = NearSdkVerifiers.engine) })
+        val clock = FixedClock(fleet.at)
+        val hardware = NearSdkHardware(underClock(hosts, clock))
         // the SDK's order for one quote: the module reads it, Intel's three documents and the root list, the module verifies it. Off the shared threads, as there
         suspend fun <T> verified(quote: () -> T): T {
             suspend fun module() = withContext(Dispatchers.IO) { phone.call {} }
-            suspend fun ask(url: String) = hardware.environment().transport.send(TransportRequest("GET", url, purpose = RequestPurpose.INTEL_PCS))
+            suspend fun ask(url: String) = hardware.environment().transport.send(TransportRequest("GET", url))
             module()
-            coroutineScope { listOf("pckcrl", "tcb", "identity").map { async { ask("${NearAIHosts.INTEL_PCS}/$it") } }.awaitAll() }
-            ask("${NearAIHosts.INTEL_CERTIFICATES}/IntelSGXRootCA.der")
+            coroutineScope { listOf("pckcrl", "tcb", "identity").map { async { ask("${DocumentService.INTEL_PCS}/$it") } }.awaitAll() }
+            ask("${DocumentService.INTEL_CERTIFICATES}/IntelSGXRootCA.der")
             module()
             return quote()
         }

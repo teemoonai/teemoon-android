@@ -1,4 +1,4 @@
-// ports: teemoonTests/EndpointDirectoryTests.swift (iOS v1.3.0; incl. the host-rule and
+// ports: teemoonTests/EndpointDirectoryTests.swift (iOS v1.3.2; incl. the host-rule and
 //        failure-remembered suites; the URLProtocol stub is a fetch lambda here)
 package ai.teemoon.providers
 
@@ -196,7 +196,7 @@ class EndpointDirectoryTest {
     }
 
     /**
-     * A cancel is not a failure (review ios-state-machines, Tier 3: iOS's cancelled fetch starts the minute's backoff). A
+     * A cancel is not a failure (ios-state-machines, Tier 3: iOS's cancelled fetch starts the minute's backoff). A
      * fetch whose caller went away is asked again by the next caller, not refused for sixty seconds.
      */
     @Test fun aCancelledFetchIsNotRememberedAsAFailure() = runTest {

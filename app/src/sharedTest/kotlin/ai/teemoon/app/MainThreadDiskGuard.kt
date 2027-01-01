@@ -1,5 +1,5 @@
 // Android-only, test-only: a main-thread disk read or write fails the test (1.2.2). The debug app keeps penaltyLog
-// (DebugDiagnostics): the maintainer's dev phone must never crash on a violation. Tests are where one should fail.
+// (DebugDiagnostics): a developer's phone must never crash on a violation. Tests are where one should fail.
 package ai.teemoon.app
 
 import android.os.StrictMode

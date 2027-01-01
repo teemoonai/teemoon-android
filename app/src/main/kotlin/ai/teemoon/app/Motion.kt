@@ -1,15 +1,15 @@
-// The app's motion, by job (card motion-pass item 9; the planning notes §3, the maintainer 2026-11-14 "do all for
-// 1.1.0"). Every animation in app/ takes one of these; none is tuned at its call site (MotionTokensTest holds that).
+// The app's motion, by job (1.1.0).
+// Every animation in app/ takes one of these; none is tuned at its call site (MotionTokensTest holds that).
 //
-// The numbers are THEME DATA: a [ThemeMotion] on each ThemeSpec (feat/120-motion-tokens; the maintainer 2026-11-30: "Yes
-// include motion settings"). For 1.2.0 every theme ships teemoon's set — Material 3's own tokens, exactly as before — and
-// per-theme personality waits for signature moments (pm's call after the feel clips: "I honestly cant tell much
-// difference with the sheet animations"); the feel table that was tried is kept in pm's evidence, motion/TOKENS.md. A call
+// The numbers are THEME DATA: a [ThemeMotion] on each ThemeSpec (motion settings are part
+// of a theme). For 1.2.0 every theme ships teemoon's set — Material 3's own tokens, exactly as before — and
+// per-theme personality waits for signature moments (in clips of the tried feels
+// the sheet animations could hardly be told apart). A call
 // site never names a theme: it asks [Motion] (the theme's set; teemoon's on a trust surface; under Reduce Motion, no
 // movement at all — fades only) or [TrustMotion] (teemoon's, always: the chat title's E2EE lock and its caption).
 //
 // iOS keeps the same jobs in Views/Motion.swift with the platform's own values; a job, not a number, is what the two apps
-// share (the planning notes).
+// share.
 package ai.teemoon.app
 
 import androidx.compose.animation.EnterTransition
@@ -170,7 +170,7 @@ class MotionSpecs private constructor(val t: ThemeMotion) {
     /** The reaction's length in ms (for a test or a seam that must wait it out); 0 under Reduce Motion. */
     val reactionMs: Int get() = if (t.still) 0 else t.longMs * 2
 
-    // The theme row (ThemeRow.kt; the row picker v3, the maintainer's pick 2026-12-03): a signature moment, so its numbers are the
+    // The theme row (ThemeRow.kt; the row picker v3): a signature moment, so its numbers are the
     // picked mock's own (its CSS keyframes' ms and cubic-bezier curves), named in ThemeRowMotion, not the theme's set. Under
     // Reduce Motion the row only fades (ThemeRowMotion.FADE_IN_MS / FADE_OUT_MS) and nothing pops, hops, leans or bobs.
     /** One of the row's motions: [ms] on [curve], after [delayMs] (the mock's fill-backwards: the start pose holds through the delay). */
@@ -211,7 +211,7 @@ fun systemReducesMotion(): Boolean {
 }
 
 /**
- * #65 onboarding's specs (OnboardingMotion reads these; docs/flows/65-onboarding-android/MOTION.md). iOS's `.snappy` /
+ * Onboarding's specs (OnboardingMotion reads these; docs/flows/65-onboarding-android/MOTION.md). iOS's `.snappy` /
  * `.smooth` as no-bounce springs; Reduce Motion's crossfade a short ease that moves nothing; a row's entrance a fade with its
  * stagger delay and a rise; the detection sweep its 0.5 s.
  */
@@ -231,7 +231,7 @@ object OnboardingSpecs {
 }
 
 /**
- * #35 unfolded variants (a design study, debug only; UnfoldedVariants.kt): the inspector slides in from the trailing edge,
+ * Unfolded variants (a design study, debug only; UnfoldedVariants.kt): the inspector slides in from the trailing edge,
  * ~400 ms in all, decelerating with no overshoot; the curve puts most of the move in the first ~170 ms (Apple's at regular
  * width, measured for the study).
  */

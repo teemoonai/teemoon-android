@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.0; LocalInferenceError, LocalGenerationGate, LocalEngineResidency;
+// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.2; LocalInferenceError, LocalGenerationGate, LocalEngineResidency;
 //        LocalMemory lives in :providers, LocalMemoryPressure is the app's onTrimMemory hook),
-//        teemoon/Inference/LocalLanguageModel.swift (iOS v1.3.0; LocalModelRef, the defaults)
+//        teemoon/Inference/LocalLanguageModel.swift (iOS v1.3.2; LocalModelRef, the defaults)
 //
 // The parts of on-device inference that are not specific to one runtime: the
 // error type, the one-generation-at-a-time lock, the residency mirror, and the
@@ -21,7 +21,7 @@ sealed class LocalInferenceError(message: String) : Exception(message) {
     class InsufficientMemory(val needMB: Int, val availableMB: Int) : LocalInferenceError("not enough free memory to load this model (needs about $needMB mb, $availableMB mb free). close some apps, or pick a smaller model.")
     class LoadFailed(val detail: String) : LocalInferenceError("the model couldn't be loaded: $detail")
     /**
-     * IMAGES.md §4b (the maintainer 2026-11-12, run time): an image turn short of memory right now, on a phone that could
+     * IMAGES.md §4b (run time): an image turn short of memory right now, on a phone that could
      * have the room ("now"; never on a phone that can't — that is refused before the turn, permanently). [needMB] is what
      * the gate asked for, [availableMB] what it read. DRAFT (wherefilter.json phoneImages.refusals.now).
      */
@@ -83,7 +83,7 @@ class LocalEngineResidency {
  * off loses nothing measured. The flags stay so a test can pin them and a later iOS change has one place to land.
  *
  * No temperature: nothing passes a SamplerConfig, so LiteRT runs its own sampler, as on iOS. The 0.7 that sat here
- * never reached the engine and is gone (the maintainer 2026-10-28, the Gallery-gap accepts). A greedy run builds its own
+ * never reached the engine and is gone (the Gallery-gap accepts). A greedy run builds its own
  * SamplerConfig (rawGreedySpeculativeCompare); a spec field carried the old decodeGreedy's 0 nowhere.
  */
 object LocalDefaults {
@@ -113,9 +113,9 @@ data class LocalConversationSpec(
      */
     val userImages: List<ByteArray> = emptyList(),
     /**
-     * IMAGES.md §4b (iOS v1.3.0): each [history] turn's images, same order and length as [history] (empty for a turn with
+     * IMAGES.md §4b (iOS v1.3.2): each [history] turn's images, same order and length as [history] (empty for a turn with
      * none) — the chat's earlier images, seeded with their turns so the model still has them (it kept text only, and a
-     * question about two earlier photos found neither: the maintainer's Pixel, 2026-11-12).
+     * question about two earlier photos found neither: seen on a Pixel).
      */
     val historyImages: List<List<ByteArray>> = emptyList(),
 ) {
@@ -124,7 +124,7 @@ data class LocalConversationSpec(
 
     companion object {
         /**
-         * Up to 10 images in one phone message (the maintainer 2026-11-12: pass the memory check → 10, fail → images off).
+         * Up to 10 images in one phone message (pass the memory check → 10, fail → images off).
          * The vision engine is built for this many (maxNumImages), so any count up to it runs on one engine. Pixel 10
          * Pro, 2026-10-30 (854cae21): 2–10 images all named right, peak PSS 3.29–3.47 GB, flat from 4 to 10.
          */

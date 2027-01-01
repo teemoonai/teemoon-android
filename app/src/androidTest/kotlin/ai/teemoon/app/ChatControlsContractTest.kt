@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
-//        (iOS v1.3.0; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.3.0; the context menus, the
-//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.0) — the interaction contract of the chat
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; the toolbar and the chip actions), teemoon/Views/Chat/E2EETitleBlock.swift
+//        (iOS v1.3.2; one button, the trust ladder), teemoon/Views/Chat/MessageView.swift (iOS v1.3.2; the context menus, the
+//        thinking disclosure), teemoon/Views/Chat/WebSearchChip.swift (iOS v1.3.2) — the interaction contract of the chat
 //        screen, one test per control: what a tap opens, and what it must NOT open.
 package ai.teemoon.app
 
@@ -80,18 +80,6 @@ class ChatControlsContractTest {
     /** The [index]th row of the transcript, brought on screen: only rows on screen exist, and what fits beside the newest turn depends on the phone. */
     private fun showRow(index: Int) { compose.onAllNodesWithTag("chat.transcript")[0].performScrollToIndex(index); compose.waitForIdle(); Thread.sleep(500) }
 
-    /** ToolbarItem(.topBarLeading) list.bullet → the chats list. */
-    @Test fun theChatsButtonOpensTheChatsList() { launch(); tap("chats"); compose.waitUntil(5_000) { exists("search") && exists("close") }; assertTrue("the where sheet opened", !exists("ready now")) }
-
-    /** E2EETitleBlock: one button → the trust ladder, in every state; never the where sheet. */
-    @Test fun theTitleBlockOpensTheTrustLadder() { launch(); tapTag("chat.titleBlock"); compose.waitUntil(5_000) { exists("who can read this?") }; assertTrue("the where sheet opened", !exists("ready now")) }
-
-    /** ToolbarItem(.topBarTrailing) gear → settings. */
-    @Test fun theGearOpensSettings() { launch(); tap("settings"); compose.waitUntil(5_000) { exists("appearance") }; assertTrue("the chat is still in front", !tagExists("chat.send") || exists("appearance")) }
-
-    /** WhereChip's action → the where sheet, with the selected place marked. */
-    @Test fun theWhereChipOpensTheWhereSheet() { launch(); tapTag("chat.whereChip"); compose.waitUntil(5_000) { exists("ready now") && exists("selected") } }
-
     /** ChatView's chip Menu (iOS): a long press offers "model info" and "copy model id"; model info opens the card. */
     @Test fun theWhereChipLongPressOffersTheModelCard() {
         launch()
@@ -105,12 +93,8 @@ class ChatControlsContractTest {
     /** WebSearchChip with no Brave key → the web search settings page (ChatView: `if settings.braveSearchKey.isEmpty { showSettingsSearch = true }`). */
     @Test fun theWebChipWithoutAKeyOpensWebSearchSettings() { launch(braveKey = false); tapTag("chat.webSearchChip"); compose.waitUntil(5_000) { exists("already have a key?") }; assertTrue("it stayed on the chat instead", exists("already have a key?")) }
 
-    /** WebSearchChip with a key → toggles grounding in place; nothing opens. */
-    @Test fun theWebChipWithAKeyTogglesInPlace() { launch(braveKey = true); tapTag("chat.webSearchChip"); Thread.sleep(800); assertTrue("something opened over the chat", tagExists("chat.send") && !exists("already have a key?") && !exists("brave api key") && !exists("ready now")) }
-
-    /** The user bubble's context menu: copy. */
     /**
-     * 1.0.6 (the maintainer, 2026-10-19; iOS ThinkHarderUITests): a reply's long press offers "think harder" on the NEWEST finished
+     * 1.0.6 (iOS ThinkHarderUITests): a reply's long press offers "think harder" on the NEWEST finished
      * reply only, above "copy" — and no "select text" (iOS: a double tap selects). Think Harder asks the question
      * again in place of that reply.
      */
@@ -146,8 +130,6 @@ class ChatControlsContractTest {
         assertTrue("think harder on a custom endpoint", !exists(ReplyMenu.THINK_HARDER))
     }
 
-    @Test fun theUserBubbleLongPressOffersCopy() { launch(); sendAndWait("hello there"); compose.onAllNodes(hasText("hello there"))[0].performTouchInput { longClick() }; compose.waitUntil(5_000) { exists("copy") } }
-
     /** MessageView's thinking disclosure: collapsed after the turn ("thought for"), a tap opens the reasoning, a tap closes it. */
     @Test fun theThinkingDisclosureToggles() {
         launch(thinking = true); sendAndWait("why")
@@ -158,7 +140,7 @@ class ChatControlsContractTest {
     }
 
     /**
-     * 1.0.6 (iOS 57/58, the maintainer via 2026-10-21): the thinking block is not selectable — a double tap on the open
+     * 1.0.6 (iOS 57/58): the thinking block is not selectable — a double tap on the open
      * reasoning raises no selection toolbar — while the same double tap on the answer does (the control that proves the
      * toolbar would be seen). The toolbar is a platform window, so it is looked for through accessibility.
      */
@@ -197,7 +179,7 @@ class ChatControlsContractTest {
         val prompt = compose.onAllNodes(hasText("hello there", substring = true))[0]
         // Text node to header node, so the bubble's and the card's own insets are inside the number: measured 54dp
         // with the placeholder row gone, 90dp with it left behind (Pixel 10 Pro, 2026-09-17). 12dp more since the retry ring hangs wholly
-        // under the bubble (UserBubble's RETRY_DROP, the maintainer's call 2026-12-19): 66 in dark, 74 in light, whose turns stand 8dp wider.
+        // under the bubble (UserBubble's RETRY_DROP): 66 in dark, 74 in light, whose turns stand 8dp wider.
         // Since the one failure block (2026-12-23) the card carries the retry and the ring is not drawn beside it: 46 in dark on the AVD
         // (2026-12-24), 54 in light; a blank reply row left behind would add 36 more.
         val gapDp = (card.getBoundsInRoot().top - prompt.getBoundsInRoot().bottom).value

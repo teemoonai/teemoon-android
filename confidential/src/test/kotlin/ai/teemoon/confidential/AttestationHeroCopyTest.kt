@@ -1,5 +1,5 @@
-// ports: teemoonTests/AttestationHeroCopyTests.swift (iOS v1.3.0), (okState_claimsReadingOnlyOverAReviewedBuild)
-//        1.2.0 (2026-12-02): headerTitle/headerSubtitle deleted on Android, so their assertions are gone; severity and glyph stay.
+// ports: teemoonTests/AttestationHeroCopyTests.swift (iOS v1.3.2), (okState_claimsReadingOnlyOverAReviewedBuild)
+//        1.2.0: headerTitle/headerSubtitle deleted on Android, so their assertions are gone; severity and glyph stay.
 //        The no-claim rule they were held to is DegradedClaimsTest; the hero words are TrustVerdictTest's.
 package ai.teemoon.confidential
 
@@ -112,7 +112,7 @@ class AttestationHeroCopyTest {
         assertEquals("globe", none.headerIcon)
     }
 
-    /** 1.1.1 audit A9 (iOS): the private pillar says what the quote holds and what the messages are sealed to,
+    /** iOS: the private pillar says what the quote holds and what the messages are sealed to,
      *  never that the key was made in or lives in an enclave, or that only it can read them. */
     @Test fun privacyPillar_saysTheKeyIsInTheQuote() {
         val p = summary(state = AttestationState.OK).pillars.first { it.id == "private" }

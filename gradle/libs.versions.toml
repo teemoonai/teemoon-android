@@ -9,8 +9,8 @@
 # Compiler Gradle plugin. Omitting it fails configuration of :app outright.
 #
 # The four spike-gated artifacts are absent by design, not oversight:
-# dcap-qvl-android (S1), litertlm-android (S2), a markdown renderer (S3), and
-# the libsodium binding (S4). §11 says resolve the spike, do not guess.
+# dcap-qvl-android, litertlm-android, a markdown renderer and
+# the libsodium binding. §11 says resolve the spike, do not guess.
 #
 # Adding anything here that is not on CONTRIBUTING.md's allowlist requires
 # justification in the PR. Forbidden outright: Firebase, any analytics or
@@ -38,12 +38,12 @@ secp256k1 = "0.24.0"
 junit = "4.13.2"
 androidxTestJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
-# near.ai's verifier modules run in Jetpack JavaScriptEngine (the maintainer's call 2026-12-20; :nearai-verifier-android).
+# near.ai's verifier modules run in Jetpack JavaScriptEngine (:nearai-verifier-android).
 # Pinned by exact version and by sha256 with what it pulls (gradle/verification-metadata.xml): trust-path code, a bump is reviewed.
 javascriptengine = "1.0.0"
 kotlinxCoroutinesTest = "1.11.0"
 paparazzi = "2.0.0-alpha05"
-# test only (approved via 2026-11-14): the motion check steps Compose's clock frame by frame on the JVM.
+# test only: the motion check steps Compose's clock frame by frame on the JVM.
 # Pinned with every artifact it pulls in: gradle/robolectric-pins.txt, checked by :app:verifyRobolectricPins.
 robolectric = "4.18"
 # the Android runtime Robolectric 4.18 runs SDK 36 on (its DefaultSdkProvider: BAKLAVA "16", "13921718-2", i7), resolved
@@ -65,7 +65,7 @@ compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeB
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
-#  (A2, the maintainer "Accept a2" 2026-12-15): ListDetailPaneScaffold for expanded width (Compose/AndroidX, on the allowlist).
+# ListDetailPaneScaffold for expanded width (Compose/AndroidX, on the allowlist).
 # Not in the Compose BOM; 1.3.0 is the stable line and asks for Compose 1.9/1.10, under the BOM's 1.12, so nothing moves.
 # It brings androidx.window, whose WindowInfoTracker reports the hinge (FoldingFeature).
 compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout", version = "1.3.0" }
@@ -104,7 +104,7 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.3.0" }
 # Installs the Baseline Profile on devices without Play's cloud profiles (sideloads, the GitHub APK). AndroidX.
-# Play In-App Review: the Play bundle only (`-Pteemoon.store=play`); the GitHub APK carries no Google Play libraries (the maintainer 2026-11-01).
+# Play In-App Review: the Play bundle only (`-Pteemoon.store=play`); the GitHub APK carries no Google Play libraries.
 play-review = { module = "com.google.android.play:review", version = "2.0.2" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version = "1.4.1" }
 androidx-metrics-performance = { module = "androidx.metrics:metrics-performance", version = "1.0.0" }

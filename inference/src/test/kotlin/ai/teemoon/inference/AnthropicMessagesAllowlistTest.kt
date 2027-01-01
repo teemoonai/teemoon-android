@@ -1,4 +1,4 @@
-// android-side red tests for the 1.2.2 security review of (iOS port pending (1.2.2)): the allowlist checker's gaps.
+// android-side red tests for the 1.2.2 security review of the Messages wire (iOS port pending (1.2.2)): the allowlist checker's gaps.
 // An echoed tool_use's `caller` is only `{"type":"direct"}`; an echoed text block's `citations` are a list of flat citation
 // objects; a `messages` / `system` / `content` of the wrong shape is a violation, never skipped; and cache breakpoints are counted
 // where the API reads them (block, tool, system and top level), never inside a tool's schema or a tool_use's input.

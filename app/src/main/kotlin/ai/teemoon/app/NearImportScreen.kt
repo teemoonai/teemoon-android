@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.3.0) — REBUILD in Compose, and AHEAD OF iOS (below)
+// ports: teemoon/Views/Settings/NearImportView.swift (iOS v1.3.2) — REBUILD in Compose, and AHEAD OF iOS (below)
 package ai.teemoon.app
 
-// The import page, Safari style: the maintainer approved pm's mapping of iOS Safari's import onto ours (pm canvas
-// L4jWEVeC8Mte2ipnkSsHKB, 2026-11-01). AHEAD OF iOS — built from the canvas in the 1.0.6 look before iOS lands its
+// The import page, Safari style: an approved mapping of iOS Safari's import onto ours.
+// AHEAD OF iOS — built from the canvas in the 1.0.6 look before iOS lands its
 // NearImportView; reconcile with that commit. One page, one shape for every state: the hero tiles, a big title, the
 // state's own middle, and one full-width action pinned at the bottom. The words are ImportCopy's v2 placeholders.
 
@@ -60,12 +60,12 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The page's buttons for a state: the bar's (leading) and the one pinned at the bottom. Finished has one prominent
- * "done" at the bottom and nothing in the bar (the maintainer 2026-11-07, "match safari"): "show chats" and the bar's
+ * "done" at the bottom and nothing in the bar: "show chats" and the bar's
  * "done" are gone, and "done" closes the flow back to its opener (ChatImportRunner.done).
  */
 /**
- * Where the page's one action stands, as iOS's matches Safari (teemoon-ios a919ff53, S26): its bottom 34 above the
- * screen's edge, 30 in from each side, iOS's 54 pill (the maintainer: "pill is fine"), in the same place on every step;
+ * Where the page's one action stands, as iOS's matches Safari (teemoon-ios a919ff53): its bottom 34 above the
+ * screen's edge, 30 in from each side, iOS's 54 pill, in the same place on every step;
  * the importing progress takes the same slot. D7's tiles are outlined 1.5 in the accent, inside their edge (iOS's width).
  */
 internal object ImportLayout {
@@ -163,14 +163,14 @@ fun NearImportScreen(
 
 /**
  * The offer to delete the export and its failure, over whatever the page closed to (the chats settings, or the chat
- * a shared file arrived over), never over "import finished" (v9, D4). The red delete names the file and comes first, then
- * "not now"; dismissing the alert is "not now" (D5).
+ * a shared file arrived over), never over "import finished". The red delete names the file and comes first, then
+ * "not now"; dismissing the alert is "not now".
  */
 @Composable
 fun ExportDeleteAlert(exportDelete: ExportDelete?, onDelete: () -> Unit, onNotNow: () -> Unit, onDismissFailure: () -> Unit) {
     when (exportDelete) {
         is ExportDelete.Offer -> {
-            // a long name wraps after a hyphen, in the button and the body, never splitting off ".json" (pm 2026-11-01): Android's line breaker
+            // a long name wraps after a hyphen, in the button and the body, never splitting off ".json": Android's line breaker
             // doesn't break at a hyphen, so a name wider than the button broke by character; a zero-width space after
             // each hyphen is the break it takes instead
             val delete = ImportCopy.deleteButton(exportDelete.name).replace("-", "-\u200B")
@@ -223,7 +223,7 @@ private fun HeroTiles(done: Boolean, modifier: Modifier = Modifier) = Box(modifi
     @Composable fun tile(x: Dp, y: Dp, side: Dp, corner: Dp, fill: Color = TeemoonColors.secondaryBackground, glyph: (@Composable () -> Unit)? = null) =
         Box(Modifier.offset(x, y).size(side).clip(ContinuousCornerShape(corner)).background(fill)
             .border(ImportLayout.TILE_OUTLINE, accent, ContinuousCornerShape(corner)), contentAlignment = Alignment.Center) { glyph?.invoke() }
-    // a glyph on every tile, in every state, outlined in the accent (v9, D7): lock, image, moon, file; the chat in front
+    // a glyph on every tile, in every state, outlined in the accent: lock, image, moon, file; the chat in front
     tile(0.dp, 52.dp, 44.dp, 12.dp) { LockGlyph(open = false, tint = accent, sizeDp = 22.dp) }
     tile(52.dp, 8.dp, 54.dp, 14.dp) { PhotoGlyph(accent, 26.dp) }
     tile(178.dp, 4.dp, 50.dp, 14.dp) { CrescentGlyph(accent, 24.dp) }
@@ -234,7 +234,7 @@ private fun HeroTiles(done: Boolean, modifier: Modifier = Modifier) = Box(modifi
 
 /**
  * iOS's small `ProgressView()`: eight spokes, the lit one stepping round. Material's indeterminate arc starts as a sliver,
- * which a still frame (a golden, a screenshot) shows as a lone "," under the name (pm 2026-11-02); every frame of this
+ * which a still frame (a golden, a screenshot) shows as a lone "," under the name; every frame of this
  * one is the whole wheel.
  */
 @Composable

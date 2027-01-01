@@ -1,10 +1,9 @@
-package ai.teemoon.nearai.examples.utils
+package ai.near.inference.examples.utils
 
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.JsonNode
-import ai.teemoon.nearai.PreparedE2eeChatRequest
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.TransportRequest
+import ai.near.inference.HttpHeaders
+import ai.near.inference.JsonNode
+import ai.near.inference.PreparedE2eeChatRequest
+import ai.near.inference.TransportRequest
 import kotlin.time.Duration.Companion.seconds
 
 /** The Chat request the bare examples send with their own transport. */
@@ -27,6 +26,5 @@ fun chatRequest(baseUrl: String, apiKey: String, model: String, stream: Boolean)
         ),
         body = body.toBytes(),
         timeout = 120.seconds,
-        purpose = RequestPurpose.INFERENCE,
     )
 }

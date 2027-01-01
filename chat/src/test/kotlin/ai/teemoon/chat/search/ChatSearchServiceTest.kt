@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatSearchServiceTests.swift (iOS v1.3.0; Message/ModelContext become ChatMessageRecord + the
+// ports: teemoonTests/ChatSearchServiceTests.swift (iOS v1.3.2; Message/ModelContext become ChatMessageRecord + the
 //        isPersisted flag; backup exclusion becomes the injected harden callback)
 package ai.teemoon.chat.search
 
@@ -140,7 +140,7 @@ class ChatSearchServiceTest {
     }
 
     /**
-     * 1.1.1 audit B12: the reconcile-failure line names the exception's class only. Its message (and a stack) can quote
+     * The reconcile-failure line names the exception's class only. Its message (and a stack) can quote
      * what the store was reading — SQLite errors quote indexed text — and this line goes to the system log.
      */
     @Test fun reconcile_failureLogsTheExceptionClassNotItsMessage() = runTest {
@@ -158,7 +158,7 @@ class ChatSearchServiceTest {
     }
 
     /**
-     * A8 (review sweep 2026-11-06): reconcile ran outside the hook queue. A delete that landed while it was reading the
+     * A8 (sweep): reconcile ran outside the hook queue. A delete that landed while it was reading the
      * store applied first, then reconcile wrote back the snapshot it had read — the deleted message stayed searchable
      * until the next launch. Reconcile now takes its turn in the queue, so the delete applies after it.
      */

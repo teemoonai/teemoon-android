@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/GenerationTransport.swift (iOS v1.3.0; TurnReport)
-//        teemoon/Inference/GenerationEvents.swift (iOS v1.3.0; RequestResult)
-//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.3.0; ToolCallRecord)
+// ports: teemoon/Inference/GenerationTransport.swift (iOS v1.3.2; TurnReport)
+//        teemoon/Inference/GenerationEvents.swift (iOS v1.3.2; RequestResult)
+//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.3.2; ToolCallRecord)
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.ResponseVerification

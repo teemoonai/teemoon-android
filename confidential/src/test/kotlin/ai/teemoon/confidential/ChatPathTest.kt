@@ -1,9 +1,9 @@
-// ports: teemoonTests/ChatPathTests.swift (iOS v1.3.0)
-//         (iOS on fix/121-ambiguous-path): the router-hop and nginx tests the iOS worker named
+// ports: teemoonTests/ChatPathTests.swift (iOS v1.3.2)
+//        iOS on fix/121-ambiguous-path: the router-hop and nginx tests iOS named
 //        (serverNamesFollowNginxRules, aQuotedRegexNameKeepsItsBraces, theServerBlockIsChosenAsNginxDoes, aCommentOrAQuotedBraceOpensNoBlock,
 //        anUnattributedIngressThatServesTheHostSaysSo, aRoutersEngineIsAHopOnItsOwnRevision, anEntrypointNamesEnginesLikeACommand,
-//        namedServicesAreFollowedTransitively), first written from the Swift diff and the kit's walkRule; then ChatPathTests.swift (iOS v1.3.0; the review's
-//        input/121-ios7 full/): every iOS case carried — each test below holds iOS's assertions, with Android's own checks beside them — plus
+//        namedServicesAreFollowedTransitively), first written from the Swift diff and the kit's walkRule; then ChatPathTests.swift (iOS v1.3.2; the
+//        full file): every iOS case carried — each test below holds iOS's assertions, with Android's own checks beside them — plus
 //        anotherLocationThatProxiesMakesThePathUnproven and aServiceNameIsMatchedAsAWholeToken.
 //        android-only since 2026-12-23: the nginx cases ask NginxText (iOS port pending (1.2.2)), so iOS's asserts on the old helpers (blocks, tokens,
 //        serverNames, decommented) are asked of the path they led to.
@@ -157,7 +157,7 @@ class ChatPathTest {
         assertNull(target(conf, "b.completions.near.ai"))
     }
 
-    // MARK: — a router's engines are hops; nginx's server_name as nginx reads it
+    // MARK: a router's engines are hops; nginx's server_name as nginx reads it
 
     private val rev = DeployLog.Source("c0ffee", "prod/r.yaml", "ab".repeat(32))
     private fun resolveOver(compose: String, host: String, running: List<String>, others: Map<DeployLog.Source, Pair<String, List<String>>> = emptyMap()): ChatPath.Result {

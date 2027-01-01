@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustLadderSupport.swift (iOS v1.3.0; the value types and pure rules only —
+// ports: teemoon/Views/Chat/TrustLadderSupport.swift (iOS v1.3.2; the value types and pure rules only —
 //        EnclaveGroup, ImageEntry, ProjectLink, NodeFinding, severityRank, splitNodeFindings, isRecipeImage,
 //        partitionRecipeRows. The SwiftUI rows and cards are Compose's to rebuild; URLs are Strings.)
 package ai.teemoon.confidential
@@ -37,13 +37,13 @@ data class EnclaveGroup(
         val yamlLink: RunLink?,
         val verification: ModelLayerVerification?,
         val auditURL: String? = null,
-        /** How the card's mismatch row is worded (backlog #108 round 4). */
+        /** How the card's mismatch row is worded. */
         val row: RecipeRow = RecipeRow(),
     )
 }
 
 /**
- * How the recipe card words a mismatch (backlog #108 round 4, kit sendgate 0.9.11: "The trust sheet's recipe row is worded by the same
+ * How the recipe card words a mismatch (kit sendgate 0.9.11: "The trust sheet's recipe row is worded by the same
  * framing, a known mismatch is its own row"). [framing]: ConfidentialSession.blockFraming, the one value the ask, the chip, the hero and
  * the refusal read. [knownMismatch]: ConfidentialSession.recipeMismatchCarried — the mismatch stands from before a refresh or a restart
  * and this record's own comparison has not found it again.
@@ -125,7 +125,7 @@ data class NodeFindingSplit(val live: List<NodeFinding>, val latent: List<NodeFi
  */
 fun splitNodeFindings(findings: List<NodeFinding>): NodeFindingSplit {
     val sorted = findings.sortedBy { severityRank(it.severity.lowercase()) }
-    // the reviewer's words matched in any case: "ON" sank a live finding to latent (trust-audit-links-gated)
+    // the review's words matched in any case: "ON" sank a live finding to latent
     fun on(f: NodeFinding) = f.deployed.equals("on", ignoreCase = true)
     fun info(f: NodeFinding) = f.severity.equals("info", ignoreCase = true)
     return NodeFindingSplit(

@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/SelfVerifyScript.swift (iOS v1.3.0; the script body matches iOS main: 4b9d154/dfc528b's
+// ports: teemoon/Confidential/SelfVerifyScript.swift (iOS v1.3.2; the script body matches iOS main: 4b9d154/dfc528b's
 //        nearai_repos + FALLBACK_REPOS loop — on GLM-5.3 flash the app showed verified and the script exited 1 — and
 //        c9498d5's keyless "nothing failed")
-//        + a5a3f6d3 (1.1.1 audit C5: REPO_ALIASES gains compose-manager-otelcol, python lines byte-identical to iOS)
-// android leads (the maintainer's side's call, 2026-12-23): no key on a report request, the start script, compose_images, the launcher's index as the app looks it up; iOS port pending (1.2.2)
+//        + a5a3f6d3 (REPO_ALIASES gains compose-manager-otelcol, python lines byte-identical to iOS)
+// android leads (side's call): no key on a report request, the start script, compose_images, the launcher's index as the app looks it up; iOS port pending (1.2.2)
 package ai.teemoon.confidential
 
 import java.time.format.DateTimeFormatter
@@ -109,7 +109,8 @@ SESSION = {
     "gpu_signing_address":     ${py(att.gpuSigningAddress)},
     "compose_hash":            ${py(att.composeHash)},
     "gpu_node_compose_hash":   ${py(att.gpuNodeComposeHash)},
-    "model_ed25519_pubkey":    ${py(att.modelEd25519PubKey?.toHex())},
+    "model_ed25519_pubkey":    ${py(att.sealedKey?.takeIf { it.encryption == NearEncryption.TODAY }?.id)},
+    "model_pq_key":            ${py(att.sealedKey?.takeIf { it.encryption == NearEncryption.POST_QUANTUM }?.id)},
     "mrtd":                    ${py(att.mrtd)},
     "os_image_hash":           ${py(att.osImageHash)},
 }
@@ -199,6 +200,22 @@ def fetch_report(base, algo="ecdsa", extra=""):
     nonce = secrets.token_hex(32)
     return fetch_json(f"{base}/attestation/report?signing_algo={algo}"
                       f"&nonce={nonce}{extra}"), nonce
+
+def pq_key(entry, nonce):
+    ${q3}The digest naming a machine's post-quantum keys, or None unless its
+    hardware report binds those keys, the model's name and this nonce.${q3}
+    try:
+        keys = bytes.fromhex(entry["encryption_public_key"]) + bytes.fromhex(entry["signing_public_key"])
+        name = entry["model_name"].encode()
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    bound = (b"nearai-ephemeral-xwing-ml-dsa-65-model-key-v1\0" + keys
+             + len(name).to_bytes(4, "big") + name)
+    want = hashlib.sha512(bound + b"\0" + bytes.fromhex(nonce)).hexdigest()
+    evidence = json.dumps([entry.get("intel_quote"), entry.get("dstack_attestation")])
+    if want not in evidence.lower():
+        return None
+    return "03" + hashlib.sha512(b"nearai-e2ee-bundle-v1\0" + bound).hexdigest()
 
 # ---- reading an attested manifest ------------------------------------------
 # A manifest is dstack's JSON with the compose file inside, or a compose file
@@ -703,6 +720,24 @@ def main():
             skip("could not fetch every ed25519 attestation, so the E2EE key is "
                  "not checked", unchecked=True)
 
+    if SESSION["model_pq_key"] and SESSION["gateway_base"]:
+        try:
+            listed, nonce = fetch_report(SESSION["gateway_base"], "ml-dsa-65",
+                                         f"&model={model_q}&key_mode=ephemeral")
+            keys = [pq_key(e, nonce) for e in listed["model_attestations"]]
+        except Exception:
+            keys = None
+        if not keys:
+            skip("could not fetch the post-quantum attestation, so the E2EE key is "
+                 "not checked", unchecked=True)
+        elif None in keys:
+            bad("a listed machine's post-quantum key is not in its hardware report")
+        elif SESSION["model_pq_key"].lower() in keys:
+            ok("model's post-quantum E2EE key is the one your session encrypted to")
+        else:
+            warn("the machine your session encrypted to is no longer listed: each "
+                 "machine makes a new post-quantum key when it restarts")
+
     # the model name is self-reported from inside the attested enclave
     # (docs: TLS page, "Verify Model Name") — it should be the model
     # your session was talking to.
@@ -1068,6 +1103,9 @@ def run_full_suite():
                          "E2EE chat (the encrypted path teemoon actually uses)",
                          extra_env={"API_KEY": API_KEY, "BASE_URL":
                                     SESSION["gateway_base"].removesuffix("/v1")})
+        elif SESSION["model_pq_key"]:
+            skip("your session used post-quantum encryption, and this script does not "
+                 "run a post-quantum chat", unchecked=True)
     else:
         skip("chat + E2EE signature verification needs NEARAI_CLOUD_API_KEY "
              "(your normal inference key) — each makes one small live chat request",

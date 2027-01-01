@@ -2,9 +2,9 @@
 // through the app's own mapping, onto a session whose every other check passed. The gate is asked in this module's tests, the question on screen in the app's.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
+import ai.near.inference.AttestationReport
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
 import ai.teemoon.providers.Provider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

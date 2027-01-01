@@ -13,7 +13,7 @@ import ai.teemoon.providers.Provider.WireFormat
 private typealias Fetch = suspend (url: String, headers: Map<String, String>, timeoutMs: Long) -> Pair<Int, ByteArray>
 
 /**
- * WHICH API A CUSTOM SERVER SPEAKS, and which header its key goes in (the maintainer's call, 2026-12-22): the form asks for an
+ * WHICH API A CUSTOM SERVER SPEAKS, and which header its key goes in: the form asks for an
  * address and a key, never for a format. This is the one place that decides, and three readers take its answer: the form's
  * "connect" and its save check ([ask]), and the address the setup is saved with ([Provider.wireFormatOf], which reads
  * [fromAddress]; every send reads it back from there).
@@ -129,7 +129,7 @@ object ServerApi {
 
     /**
      * Whether a list request with no key was REFUSED, which is what makes the same list, answered to a key, say that the key works: any 4xx (google
-     * answers 404) but a time-out (408) and a busy server (429). A 5xx, a redirect or no answer proves nothing (the maintainer, 2026-12-27).
+     * answers 404) but a time-out (408) and a busy server (429). A 5xx, a redirect or no answer proves nothing.
      */
     fun refusesWithNoKey(list: ProbeResult?): Boolean = list is ProbeResult.Failed &&
         (list.kind == FailureKind.UNAUTHORIZED || list.kind == FailureKind.FORBIDDEN || list.status.let { it != null && it in 400..499 && it != 408 && it != 429 })

@@ -1,6 +1,6 @@
-// ports: teemoonTests/NearAIQuotePolicyTests.swift (iOS v1.3.0)
+// ports: teemoonTests/NearAIQuotePolicyTests.swift (iOS v1.3.2)
 //
-// Four checks from near.ai's inference-sdk ff591054 policies (freeze item B, the maintainer 2026-11-08), run through the
+// Four checks from near.ai's inference-sdk ff591054 policies (freeze item B), run through the
 // real fetch on today's glm-5.3-flash reports (iOS's captured fixtures, 2026-11-08T14:51-14:55Z, byte-identical):
 // B1 a TD whose TDATTRIBUTES debug bit (byte 0, bit 0, TUD.DEBUG) is set is evidence, on every quote, decided by teemoon
 //    itself (dcap-qvl rejects it too, but the outcome must not hang on that);
@@ -73,7 +73,7 @@ internal class LiveGlm53Reports(var gateway: JsonObject, var model: JsonObject, 
         return AttestationService.fetch(GATEWAY, "", "", "p", NODE, http = http, directBase = { NODE }, now = { Instant.ofEpochSecond(1_762_600_000) }).copy(
             model = MODEL, composeHash = str(o(g, "info"), "compose_hash").orEmpty(), intelQuote = str(g, "intel_quote").orEmpty(), quoteVerification = parsed(str(g, "intel_quote")),
             composeManifest = str(o(g, "info", "tcb_info"), "app_compose"), signingAddress = str(g, "signing_address"), gatewayAdvertisedReportData = str(g, "report_data"),
-            modelEd25519PubKey = key, modelIntelQuote = str(model, "intel_quote"), modelQuoteVerification = parsed(str(model, "intel_quote")), nvidiaPayload = str(model, "nvidia_payload"),
+            sealedKey = key?.let(NearSealedKey::today), modelIntelQuote = str(model, "intel_quote"), modelQuoteVerification = parsed(str(model, "intel_quote")), nvidiaPayload = str(model, "nvidia_payload"),
             modelAdvertisedReportData = str(model, "report_data"), modelComposeManifest = str(o(model, "info", "tcb_info"), "app_compose"))
     }
 }
@@ -153,7 +153,7 @@ class NearAIQuotePolicyTest {
         val service = DcapService(kitQuotes())
         val parse = TdxQuoteVerifier.verify(KitFixtures.quoteHex)
         fun record(advertised: String) = AttestationRecord(composeHash = "", mrtd = "", osImageHash = "", intelQuote = KitFixtures.quoteHex, composeManifest = null,
-            gpuArch = null, gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
+            gpuArch = null, gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = null,
             quoteVerification = parse, gpuQuoteVerification = null, modelQuoteVerification = null,
             fetchedAt = Instant.ofEpochSecond(KitFixtures.nowSecs), providerID = "p", gatewayAdvertisedReportData = advertised)
         val rd = parse.measurements.reportData.toHex()

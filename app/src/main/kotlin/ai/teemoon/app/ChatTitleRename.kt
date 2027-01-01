@@ -1,6 +1,6 @@
-// Android leads (the maintainer's pick, via pm, 2026-11-30; iOS ports the design from this file): renaming a chat from the chats list's row
+// Android leads (iOS ports the design from this file): renaming a chat from the chats list's row
 // menu and from the chat title's long-press, one shared sheet. Built for production from the throwaway variants/120-title-rename
-// (25e438ac). The words are final (the maintainer, 2026-11-30); the rules it writes under are iOS docs/CHAT_TITLES.md (iOS, not in its public tree).
+// (25e438ac). The words are final; the rules it writes under are iOS docs/CHAT_TITLES.md (iOS, not in its public tree).
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitleSource
@@ -41,7 +41,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 
-/** The words, final (the maintainer, 2026-11-30): change them only with his go. */
+/** The words, final: change them only with a new approval. */
 object TitleCopy {
     const val SETTING = "generate chat titles"
     const val FOOTER = "after the first reply, the app asks your chosen model for a short title."
@@ -63,7 +63,7 @@ data class RenameSaved(val title: String?, val source: ChatTitleSource = ChatTit
  */
 class RenameState(initial: String?) {
     /**
-     * The field opens on the name the chat shows, all of it selected (pm 2026-11-30: the platform's convention, so a small
+     * The field opens on the name the chat shows, all of it selected (the platform's convention, so a small
      * edit is not a retype and typing replaces it outright). iOS builds it the same way.
      */
     var input by mutableStateOf(initial.orEmpty().let { TextFieldValue(it, TextRange(0, it.length)) })

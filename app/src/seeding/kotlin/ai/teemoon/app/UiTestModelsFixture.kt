@@ -1,4 +1,4 @@
-// Android-only (1.2.2, #100): the seeded launch's near.ai /v1/models, a fixed body in place of near.ai's real one.
+// Android-only: the seeded launch's near.ai /v1/models, a fixed body in place of near.ai's real one.
 package ai.teemoon.app
 
 import ai.teemoon.providers.EndpointModelCatalog
@@ -14,7 +14,7 @@ import ai.teemoon.providers.Provider
  * one (NearAIModelCatalog.fetchLive: its `owned_by` records the tiers, its `name` is the chip's words), so the rest of
  * the app sees a real-shaped list. Every other CLOUD catalogue (Fireworks, OpenRouter, xAI, NVIDIA, Anthropic, an unknown
  * cloud) is a fixture failure, a refused key, with no wire at all: C7's "couldn't load models" and its "try again" run offline
- * on it (UserJourneysTest), and nothing a journey does reaches a provider's catalogue. A private host (the fake SSE server,
+ * on it (Journey), and nothing a journey does reaches a provider's catalogue. A private host (the fake SSE server,
  * the Mac's Ollama) is the journey's own server and is listed by the store as usual. A test that needs a provider's real
  * list belongs to the live suite, which (UiTestSeeding.liveRun) gets the real lists.
  */

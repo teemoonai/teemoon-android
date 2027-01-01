@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/DebugHeaderRedaction.swift (iOS v1.3.0; iOS took this file's rule there: stored keys and a provider's auth header name)
+// ports: teemoon/Views/Chat/DebugHeaderRedaction.swift (iOS v1.3.2; iOS took this file's rule there: stored keys and a provider's auth header name)
 //
 // Credentials never leave the device through a copied debug card, and the card on
 // the screen shows a key as a saved one is drawn (KeyMask), never whole.
@@ -32,7 +32,7 @@ object DebugHeaderRedaction {
 
     /**
      * The on-screen value: a credential keeps its scheme, and of the key what [KeyMask] shows of a saved one: the first six and last four of a
-     * long key, nothing of a short one (the maintainer's call, 2026-12-23; it was whole). By the header's name alone: [storedSecrets]
+     * long key, nothing of a short one (it was whole). By the header's name alone: [storedSecrets]
      * reads the key store, which a drawing never does.
      */
     fun value(value: String, forName: String): String {

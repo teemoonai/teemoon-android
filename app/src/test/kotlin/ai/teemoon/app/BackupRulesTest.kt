@@ -1,4 +1,4 @@
-// android-only: 1.1.1 audit B1 read (3) — nothing of the app's leaves the device by backup or transfer.
+// android-only: nothing of the app's leaves the device by backup or transfer.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals

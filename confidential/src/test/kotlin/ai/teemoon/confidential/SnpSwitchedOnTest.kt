@@ -1,4 +1,4 @@
-// protects: SEV-SNP checking ships switched ON (the maintainer's calls, 2026-12-17): the app asks AMD's key server
+// protects: SEV-SNP checking ships switched ON (s): the app asks AMD's key server
 // (NearSdkAmdTest), and reads the read enclave's own legs when an SEV-SNP guest answers them. A captured leg replayed to
 // a fresh fetch is read and still fails: it echoes another request's nonce. iOS port pending (1.2.2).
 package ai.teemoon.confidential
@@ -34,11 +34,12 @@ class SnpSwitchedOnTest {
             when {
                 url.startsWith("https://direct.invalid/") && url.contains("signing_algo=ed25519") -> 200 to leg("model")
                 url.startsWith("https://direct.invalid/") -> 200 to leg("gpu")
+                url.contains("signing_algo=ml-dsa-65") -> NearKit.NOT_OFFERED
                 url.contains("model=") -> 200 to c.body
                 else -> 404 to ByteArray(0)
             }
         }
-        val record = AttestationService.fetch("https://gw.invalid/v1", "", model, "p", gpuNodeUrl = "https://direct.invalid/v1", http = http,
+        val record = AttestationService.fetch("https://gw.invalid/v1", "", model, "p", gpuNodeUrl = "https://direct.invalid/v1", http = http, gatewayHttp = NearKit.behindTheGateway("https://gw.invalid/v1", http),
             directBase = { "https://direct.invalid/v1" }, now = { Instant.ofEpochSecond(1_797_502_080L) }, snp = amd, reports = NearKit.reports(listNonce = c.nonce, amd = amd))
         // read: each has a verdict, where a TDX-only read had none. The list is asked at the nonce it was recorded with, and is clean
         assertTrue("${record.modelCandidates!!.enclaves.map { it.result }}", record.modelCandidates.enclaves.all { it.result == ModelCandidates.Result.Clean })

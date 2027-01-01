@@ -37,9 +37,9 @@ internal object LaunchSeeding {
     /** The seeding that runs before the chat repository exists: places, keys, network pins, a planted config. */
     fun beforeRepo(activity: MainActivity, app: AppState, intent: Intent?) {
         val extras = intent?.extras?.let { b -> b.keySet().associateWith { k -> @Suppress("DEPRECATION") b.get(k) } }.orEmpty()
-        // near.ai's verifiers timed in this process (#137): on a thread of its own, whatever else the launch seeds
+        // near.ai's verifiers timed in this process: on a thread of its own, whatever else the launch seeds
         (extras[UiTestSeeding.EXTRA_VERIFIER_TIMING] as? Int)?.let { VerifierTiming.start(activity, it) }
-        // near.ai's /v1/models is a fixed body under ui-testing, never near.ai's real one (#100); the live suite keeps the real list
+        // near.ai's /v1/models is a fixed body under ui-testing, never near.ai's real one; the live suite keeps the real list
         UiTestModelsFixture.install(app.catalogStore, on = extras[UiTestSeeding.EXTRA_FLAG] == true && !UiTestSeeding.liveRun)
         UiTestSeeding.plan(extras)?.let { plan ->
             // Off the main thread, as iOS's `.task` is: five Keystore writes and the attestation refreshes they

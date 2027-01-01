@@ -1,6 +1,6 @@
-// ports: teemoonTests/PendingReplyPhaseTests.swift (iOS v1.3.0)
+// ports: teemoonTests/PendingReplyPhaseTests.swift (iOS v1.3.2)
 //
-// S32 (the maintainer 2026-11-07, seen on this Pixel): since S30 prepareTurn can hold a send up to 15 s, and the reply
+// S32 (seen on this Pixel): since S30 prepareTurn can hold a send up to 15 s, and the reply
 // placeholder read "thinking…" the whole time although nothing had been sent — the log showed the tap at 28.796, the
 // last check at 30.626 and the request's first bytes at 30.791. While the gate holds the send it reads "waiting for
 // verification…"; then "waiting for <provider>…" until the model's first text, and "thinking…" only from there (2026-12-26). A plain-TLS or on-device turn never waits at the gate
@@ -69,7 +69,7 @@ class PendingReplyPhaseTest {
         assertEquals(ActivityState.LoadingModel("loading"), ActivityState.of(false, 0, loadLine = "loading", gateWaiting = true))
     }
 
-    /** The approved words (the maintainer 2026-11-07T22:37:08Z, the ellipsis 22:46Z), with U+2026. No clock. */
+    /** The approved words (T22:37:08Z, the ellipsis 22:46Z), with U+2026. No clock. */
     @Test fun theWaitingLabelSaysExactlyThis() {
         assertEquals("waiting for verification…", activityLabel(ActivityState.WaitingForVerification, null))
         assertEquals("waiting for verification…", activityLabel(ActivityState.WaitingForVerification, 9.0))
@@ -101,7 +101,7 @@ class PendingReplyPhaseTest {
         session.dcapVerification = RecordDcapVerification(gateway = upToDate, model = upToDate)
         session.gpuAttestation = NrasVerification.Verified
         session.verifyTls(near)
-        return ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, _, _, _, events, _, _ -> transport(events) })
+        return ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, events, _, _ -> transport(events) })
     }
     private fun kotlinx.coroutines.test.TestScope.held(tls: CompletableDeferred<TlsAttestation>, atSend: MutableList<Boolean>): Pair<ChatViewModel, Recorder> {
         lateinit var vm: ChatViewModel
@@ -111,7 +111,7 @@ class PendingReplyPhaseTest {
     }
 
     /**
-     * protects: the maintainer, 2026-12-26: the chip says "thinking…" only once the model has really started. Every label the turn shows, in
+     * protects: the chip says "thinking…" only once the model has really started. Every label the turn shows, in
      * order: the gate, the request out, its headers (no change), the first reasoning, a stall, a search, the follow-up request, its reasoning.
      */
     @Test fun thinkingShowsOnlyFromTheModelsFirstText() = runTest(dispatcher) {
@@ -155,7 +155,7 @@ class PendingReplyPhaseTest {
         val kit = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResourceAsStream("/turnends.json")!!.reader().readText()).jsonObject
         for (case in kit["chip"]!!.jsonObject["cases"]!!.jsonArray.map { it.jsonObject }) {
             val wrote = case["wrote"]!!.jsonArray.map { it.jsonPrimitive.content }; val drawn = case["textDrawn"]!!.jsonPrimitive.content == "true"; val end = CompletableDeferred<Unit>()
-            val vm = ChatViewModel(provider = { Provider.fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _, events, _, _ -> object : GenerationTransport {
+            val vm = ChatViewModel(provider = { Provider.fireworks }, credential = { "sk-test" }, makeTransport = { _, events, _, _ -> object : GenerationTransport {
                 override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
                     var text = ""
                     for (w in wrote) if (w == "reasoning") events.onModelStarted() else { text += "word "; if (drawn) onPartial(text) }
@@ -202,7 +202,7 @@ class PendingReplyPhaseTest {
                     override val verdict = ai.teemoon.confidential.TrustSeedSource.Verdict(ai.teemoon.confidential.AttestationState.OK, suppressLiveAttestation = true)
                 })
             val transport = Recorder {}
-            val vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, _, _, _, _, _, _ -> transport })
+            val vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, _, _, _ -> transport })
             vm.send("seal-me-or-refuse")
             dispatcher.scheduler.advanceTimeBy(14_900); runCurrent()
             assertTrue("precondition: still waiting for the key", vm.state.value.waitingForVerification)
@@ -221,7 +221,7 @@ class PendingReplyPhaseTest {
         lateinit var vm: ChatViewModel
         val transport = Recorder { atSend += vm.state.value.waitingForVerification }
         val fireworks = Provider.fireworks.copy(endpoint = "https://api.example.com/v1")
-        vm = ChatViewModel(provider = { fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _, _, _, _ -> transport })
+        vm = ChatViewModel(provider = { fireworks }, credential = { "sk-test" }, makeTransport = { _, _, _, _ -> transport })
         vm.send("hello")
         assertFalse("a plain-TLS send showed the waiting label", vm.state.value.waitingForVerification)
         advanceUntilIdle()
@@ -235,7 +235,7 @@ class PendingReplyPhaseTest {
         val transport = Recorder { atSend += vm.state.value.waitingForVerification }
         val phone = Provider.fireworks.copy(id = "on-device-probe", localModelID = "gemma-probe")
         assertTrue("precondition: on-device", phone.isLocal)
-        vm = ChatViewModel(provider = { phone }, credential = { "" }, makeTransport = { _, _, _, _, _, _, _ -> transport })
+        vm = ChatViewModel(provider = { phone }, credential = { "" }, makeTransport = { _, _, _, _ -> transport })
         vm.send("hello")
         assertFalse("an on-device send showed the waiting label", vm.state.value.waitingForVerification)
         assertEquals("the phone's own model has no provider to wait for", null, vm.state.value.waitingOn)

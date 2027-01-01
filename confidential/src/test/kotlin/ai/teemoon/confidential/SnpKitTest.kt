@@ -42,7 +42,7 @@ class SnpKitTest {
         assertEquals(ListedEnclaveReason.KEY_SERVICE_REPORTS_DISAGREE, reasons.s("keyServicesDisagree"))
         assertEquals("a line Android has no constant for", setOf("note", "amdUnreachable", "amdFailed", "tcbNotJudged", "otherKeyService", "keyServicesDisagree"), reasons.keys)
         assertEquals(KeyCustodyCopy.keyServiceLimit, snp.getValue("limits").jsonObject.getValue("keyServiceUnnamed").jsonObject.s("line"))
-        assertEquals("the one host AMD's check asks", "https://" + snp.getValue("privacy").jsonObject.s("host"), ai.teemoon.nearai.NearAIHosts.AMD_KDS)
+        assertEquals("the one host AMD's check asks", "https://" + snp.getValue("privacy").jsonObject.s("host"), DocumentService.AMD_KDS)
     }
 
     /** Each outcome's policy: only verified allows; an outage blocks with retry or don't send, never send anyway. */
@@ -58,7 +58,7 @@ class SnpKitTest {
      *
      * KNOWN DIFFERENCE, pinned here so it is seen: where a row's outcomes are all `evidence` ("leaves NO entry verified"), Android marks
      * the entries unlike the first and the first keeps its own result. The list is broken and nothing is sent either way; what differs is
-     * the per-entry result the expert view shows for the first entry. Reported to review for the maintainer and iOS to settle
+     * the per-entry result the expert view shows for the first entry. Open with iOS
      * (ModelCandidates.sameKeyService says why it was not changed with the kit).
      */
     @Test fun everyKeyServiceRowGivesItsOutcomesPolicyAndLine() {

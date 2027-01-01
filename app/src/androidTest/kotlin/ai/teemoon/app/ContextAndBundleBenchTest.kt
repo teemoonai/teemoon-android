@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart. Two one-off measurements for 1.0.6 (the maintainer, 2026-10-19), reported through
+// android-only: no Swift counterpart. Two one-off measurements for 1.0.6, reported through
 // sendStatus, not asserted:
 //   gpuContextSizes       the general bundle on GPU at 4k/8k/16k/32k: load, first token, prefill and decode for one
 //                         ~1k-token prompt, memory (PSS, its graphics share, peak RSS) and what the app's memory gate
@@ -321,7 +321,7 @@ class ContextAndBundleBenchTest {
         scenario.close()
     }
 
-    /** The same on the chip's NPU bundle (the maintainer, 2026-10-21, via review: keep and delete-clears on the NPU), skipped without one. */
+    /** The same on the chip's NPU bundle (keep and delete-clears on the NPU), skipped without one. */
     @Test fun npuDeletingAChatDropsTheKeptConversation() = runBlocking {
         log("device ${Build.MANUFACTURER} ${Build.MODEL} soc=${Build.SOC_MODEL} sdk=${Build.VERSION.SDK_INT}")
         val scenario = launch()

@@ -5,6 +5,10 @@ names that mislead, and what guards it. Read this before `grep`. Each file
 names the teemoon-ios source it ports in a `// ports:` header, and `ports.json`
 is the same map as data.
 
+The app module is tested by user flows (`app/src/sharedTest`, `*JourneysTest`) plus the tests of trust, saved data and
+what is sent. The screen and layout tests were removed on 2026-12-31: a test named below that is not in the tree is in the
+git history, and the behaviour it describes is held by a flow or by nothing.
+
 ## Modules
 
 ```
@@ -18,9 +22,8 @@ conformance                     vendored byte fixtures from iOS; test-only, not 
 
 Every module is one flat package. File names are keys in `ports.json`, so
 renaming or moving a file costs a map edit; prefer moving a body between
-existing files. Rationale comments (the ones that cite an iOS commit, a
-measurement or a bug) are load-bearing: a port that drops them re-buys the
-bug.
+existing files. The reason for a behavior lives in a name, a type or a test,
+not in a comment: a port brings the test that holds it.
 
 Conventions that hold everywhere: Kotlin warnings are errors (root
 `build.gradle.kts`); user-visible strings are lowercase; trust copy is data
@@ -47,7 +50,7 @@ Routes (`MainActivity.kt`, `sealed interface Route`) and how they present:
 | 3, 4, 5 | `PlacesManage`, `CloudKeyPicker`, `AddKeys` | pushes; the level decides the slide direction |
 | 6 | `AddPlace`, `EditPlace` | a push inside whatever sheet is up; the sheet itself when the chat asked |
 
-One sheet at a time (the maintainer's call, 2026-12-22; both platforms): adding or editing a place, a key or a server never opens a
+One sheet at a time (both platforms): adding or editing a place, a key or a server never opens a
 second sheet. `Root.openForm(form, from)` is the one way to a form and records who asked; `FormOpener` holds the rest: back goes to that
 page, `afterAdding` says where a new setup's save ends, `surface` gives the form its opener's presentation at expanded width. The form
 raises the sheet to full height and the page under it finds the sheet where it left it (`IosSheet`, `RaisedFrom`; from the settings
@@ -59,9 +62,9 @@ a sheet sent to a height is not `SheetLeaving`: `motion/SheetReleaseTest`, on a 
 `sheetA` / `sheetB` are derived from the route in `Root`; the chat under a
 sheet is hidden from accessibility, as UIKit's presentation does.
 
-At expanded width (≥ 840 dp;, A2) `DuoLayout.presentation` changes how level 1
+At expanded width (≥ 840 dp; A2) `DuoLayout.presentation` changes how level 1
 presents: the chats list is a sidebar beside the chat (`DuoPanes`, ListDetailPaneScaffold;
-`Route.Threads` redirects to the chat with the sidebar unfolded), V2 (2026-12-19): `Where` and `Trust`
+`Route.Threads` redirects to the chat with the sidebar unfolded), V2: `Where` and `Trust`
 share the trailing inspector beside the chat (`DuoSurfaces.kt`; forms stay sheets over it), browse models is a popover off
 the chip (`WherePopover`), settings and its pages two columns, attach a card above "+"; the rest stay sheets. The fold is `SidebarFold`, saved; back from the chat is the activity's.
 Below 840 dp every function answers today's value (`DuoLayoutTest`).
@@ -71,30 +74,31 @@ File → screen (the names that mislead):
 | file | holds |
 |---|---|
 | `SettingsScreen.kt` | the **Where** sheet (`WhereSheet` composable, `WhereRowView`). Not settings. |
-| `AppSettingsScreens.kt` | the real settings pages (appearance, chats, search, credits); the root's foot is the version line (`VersionLine.kt`, /#138: "teemoon 1.3.0" and the build number in a store build; "teemoon 1.3.0 beta", the date and the commit on debug and dev builds, the sha from `BuildConfig.DEV_SHA` (null in release) and the date, in the phone's zone and 12/24 h, from `DevBuildStamp` (the dev app's `DEV_BUILD_TIME`; src/buildStampOff elsewhere, so a debug build on the AVD reads no date); long press copies the same string) |
+| `AppSettingsScreens.kt` | the real settings pages (appearance, chats, search, credits); the root's foot is the version line (`VersionLine.kt`, "teemoon 1.3.0" and the build number in a store build; "teemoon 1.3.0 beta", the date and the commit on debug and dev builds, the sha from `BuildConfig.DEV_SHA` (null in release) and the date, in the phone's zone and 12/24 h, from `DevBuildStamp` (the dev app's `DEV_BUILD_TIME`; src/buildStampOff elsewhere, so a debug build on the AVD reads no date); long press copies the same string) |
 | `PlacesKeysScreens.kt` | places hub, manage, cloud-key picker |
 | `TrustScreen.kt`, `TrustLadderViews.kt`, `TrustPresentation.kt` | the trust sheet: presentation (pure) → screen |
-| `ExpertPresentation.kt`, `ExpertViews.kt` | 1.1.2 (android leads): the expert rung after the review's mock (2A: near.ai's checks, who can read your message, incidents, details), the incident card (3A), the chats list's exposure capsule (4A), the transcript's exposure divider (D1); `TrustUi112Layout` holds the picked gaps |
-| `ChatFilterBar.kt` | 1.2.0 (android leads, the maintainer's pick B 2026-12-01): the chats list's filters over `ChatFilter` (chat module): the top bar's filter button, its menu, the active filter as a token in search (it replaced 4A's chips); `ChatsListEntry` is how the incident sheet and the expert row open the list filtered |
+| `ExpertPresentation.kt`, `ExpertViews.kt` | 1.1.2 (Android leads): the expert rung after the mock (near.ai's checks, who can read your message, incidents, details), the incident card (3A), the chats list's exposure capsule, the transcript's exposure divider; `TrustUi112Layout` holds the picked gaps |
+| `ChatFilterBar.kt` | 1.2.0 (Android leads): the chats list's filters over `ChatFilter` (chat module): the top bar's filter button, its menu, the active filter as a token in search (it replaced 4A's chips); `ChatsListEntry` is how the incident sheet and the expert row open the list filtered |
 | `ChatDeletion.kt` | 1.3.0 (android leads): the chats list's single delete. The row leaves on the tap (`hidden`, drawn through `shown`); the store delete runs on IO; a failed delete brings the row back with an alert (`failed`). App-level in `AppState.chatDeletion`. Guarded by `ChatDeleteLatencyTest` (Robolectric, the shipped Room store) |
 | `IncidentCardDismissal.kt` | (iOS): the X on the trust sheet's incident card. A prefs key `incidentCardDismissed.<page>|<revision>` (revision: `updated`, else status, window end, FNV-1a-64 of the summary); the root (`MainActivity`) hands `TrustScreen` the strongest everyday notice not dismissed. The snapshot, locks, tint, verdicts, the one-time sheet and the send gate never read it (`IncidentCardDismissalTest`'s scan) |
-| `IncidentSheet.kt` | 1.1.2 (android leads, the maintainer's pick "B + lock tweak" 2026-11-27): the near.ai incident's one-time half sheet over a near.ai chat (no band under the title any more). `IncidentSheetSeen` keeps "seen" per incident record (page, status, window) in a settings key; `IncidentSheetRule` reads every everyday record for `TrustSnapshot.incidentSheet` (first unseen, open first); the incident no longer colours the title lock, the hero or the stamp (the maintainer 2026-12-12: informational); the root (`MainActivity`) presents it and every way out counts as seen; its triangle, every orange MARK (the trust hero's shield, the title lock, the other warning triangles) is `Palette.warningMark` (systemOrange, one token; `TrustTone.markColor`), orange text keeps #A84D08, its link the theme's link colour |
+| `IncidentSheet.kt` | 1.1.2 (Android leads): the near.ai incident's one-time half sheet over a near.ai chat (no band under the title any more). `IncidentSheetSeen` keeps "seen" per incident record (page, status, window) in a settings key; `IncidentSheetRule` reads every everyday record for `TrustSnapshot.incidentSheet` (first unseen, open first); the incident no longer colours the title lock, the hero or the stamp (it is informational); the root (`MainActivity`) presents it and every way out counts as seen; its triangle, every orange MARK (the trust hero's shield, the title lock, the other warning triangles) is `Palette.warningMark` (systemOrange, one token; `TrustTone.markColor`), orange text keeps #A84D08, its link the theme's link colour |
 | `ChatScreen.kt`, `ChatCards.kt`, `MessageViews.kt`, `ChatViewModel.kt`, `ChatGeneration.kt` | the chat |
-| `BusyCopy.kt` | 1.3.0 (android leads): near.ai is busy (429, 503). `CountingTransport` in `ChatViewModel.kt` waits and tries again (`BusyRetry`, inference), `nextTry` reads everything a first send reads; the words are here. TLA+ busy-retry; guards `BusyRetryTest`, `BusyRetryWireTest`, `OneFailureBlockTest` |
-| `DuoLayout.kt`, `DuoScaffold.kt` | (A2, android leads): expanded width — the pure rules (width class, hinge split, the 375/320 dp sidebar, the 58 dp band, reading gutter, presentation, back), `SidebarFold` and `SidebarSelection` (the open chat's accent fill, white at 4.5:1); the scaffold, the sidebar toggle and compose glyphs, the where popover (V2's inspector, columns and attach card: `DuoSurfaces.kt`); the composer is the phone's card at the chat's width. The sidebar list itself is `ThreadsScreen(sidebar = true)`. Guarded by `DuoBandAlignmentTest` (every bar item on the band's line), `SidebarSelectionContrastTest`, `WideComposerTest`, `VqaUnfoldedLayoutTest` (the chip's middle cut, peekers behind the field), `SidebarListFootTest`, `SidebarComposeShadowTest`, `DuoPolishSnapshotTest` |
-| `DuoSurfaces.kt` | V2 (the design lead's pick of the unfolded variants, 2026-12-19; design/35-variants/, built stills in final/): `DuoChatFrame` (the chat is composed once, outside the split, and laid over the place its pane leaves, so a fold or a turn keeps its state and its running effects; `ComposerTurn` gives the field its focus, selection and keyboard back: `motion/TurnKeepsTheComposerTest`; every phone's chat is hosted this way, and what a key, a scroll step and a streamed partial cost through it is held by `motion/ChatFrameCostTest`), `ChatWithInspector`/`InspectorColumn` (the trailing 390 dp inspector where and trust share; `UnfoldedMotion` in Motion.kt), `TwoColumnSettings` (`LocalSettingsColumnRoot` drops a page's "‹"), `AttachCard` (above "+" via `LocalPlusAnchor`). The rules are DuoLayout's (`presentation`, `presentationB`, `inspectorFoldsSidebar`, `keepsFocus`, `chatIsScenery`, `settingsCategory`/`settingsPage`/`settingsColumnRoot`). Guarded by `DuoV2RulesTest`, `DuoV2StateTest`, `DuoV2SnapshotTest` |
-| `PaneTone.kt` | sidebar tone (android leads; the design call, 2026-12-20): at expanded width the list pane — the chats sidebar (`ThreadsScreen(sidebar = true)`) and the settings list column (`TwoColumnSettings`) — draws `palette.pane()`: the detail's ground with CIELAB L\* −4 in light, +6 in dark (Material's surface → surfaceContainer step), a\* b\* kept so each theme keeps its hue; in dark the rungs on the pane step too. The hairline between the panes only under `PaneTone.VISIBLE_STEP` (never, under this rule). The inspector keeps the chat's tone; compact width is untouched. Guarded by `PaneToneTest` (every theme, light and dark: the step, the hue, 4.5:1), `SidebarToneSnapshotTest` (951 dp and a phone, the phone stills byte-identical) |
-| `SendTap.kt`, `SendRefetchGate.kt`, `ReverifyGate.kt`, `GatedSend.kt` | what a tap chose (place, model, address, key revision, message) and every wait on the chat screen that compares it when it ends: the refetch before the ask, a re-verify, the home model's image recheck, the key card's save. A tap that no longer stands sends nothing (1.3.0, android leads); a turn of the phone is no change, and the wait goes on through it (`motion/DelayedSendScreenTest`, in the real `DuoChatFrame`). The key card stores its key only while its setup is at the address the card names, and closes when it isn't (`KeyFixModel.Store.stands`). In the turn itself the counterpart is `ChatViewModel.send`: `TappedPlace` across the stop window, `lastGate` just before the request, the word it leaves for the thread that seals (`TeeContext.refusalAtSeal`), and `roundGate` before each follow-up request of a tool round (a hard failure stops the turn; iOS: `TurnGates.beforeNext`). A send follows no redirect off its own scheme, host and port (`TeemoonHttp.sendStaysOnOrigin`; iOS: `KeyedRedirectGuard.sendDelegate`) |
+| `BusyCopy.kt` | 1.3.0 (android leads): near.ai is busy (429, 503). `CountingTransport` in `ChatViewModel.kt` waits and tries again (`BusyRetry`, inference), `SendClearance.beforeRetry` reads everything a first send reads; the words are here. TLA+ busy-retry; guards `BusyRetryTest`, `BusyRetryWireTest`, `OneFailureBlockTest` |
+| `DuoLayout.kt`, `DuoScaffold.kt` | A2 (Android leads): expanded width — the pure rules (width class, hinge split, the 375/320 dp sidebar, the 58 dp band, reading gutter, presentation, back), `SidebarFold` and `SidebarSelection` (the open chat's accent fill, white at 4.5:1); the scaffold, the sidebar toggle and compose glyphs, the where popover (V2's inspector, columns and attach card: `DuoSurfaces.kt`); the composer is the phone's card at the chat's width. The sidebar list itself is `ThreadsScreen(sidebar = true)`. Guarded by `DuoBandAlignmentTest` (every bar item on the band's line), `SidebarSelectionContrastTest`, `WideComposerTest`, `VqaUnfoldedLayoutTest` (the chip's middle cut, peekers behind the field), `SidebarListFootTest`, `SidebarComposeShadowTest`, `DuoPolishSnapshotTest` |
+| `DuoSurfaces.kt` | V2 (the chosen one of the unfolded variants, 2026-12-19; design/35-variants/, built stills in final/): `DuoChatFrame` (the chat is composed once, outside the split, and laid over the place its pane leaves, so a fold or a turn keeps its state and its running effects; `ComposerTurn` gives the field its focus, selection and keyboard back: `motion/TurnKeepsTheComposerTest`; every phone's chat is hosted this way, and what a key, a scroll step and a streamed partial cost through it is held by `motion/ChatFrameCostTest`), `ChatWithInspector`/`InspectorColumn` (the trailing 390 dp inspector where and trust share; `UnfoldedMotion` in Motion.kt), `TwoColumnSettings` (`LocalSettingsColumnRoot` drops a page's "‹"), `AttachCard` (above "+" via `LocalPlusAnchor`). The rules are DuoLayout's (`presentation`, `presentationB`, `inspectorFoldsSidebar`, `keepsFocus`, `chatIsScenery`, `settingsCategory`/`settingsPage`/`settingsColumnRoot`). Guarded by `DuoV2RulesTest`, `DuoV2StateTest`, `DuoV2SnapshotTest` |
+| `PaneTone.kt` | sidebar tone (Android leads; the design call): at expanded width the list pane — the chats sidebar (`ThreadsScreen(sidebar = true)`) and the settings list column (`TwoColumnSettings`) — draws `palette.pane()`: the detail's ground with CIELAB L\* −4 in light, +6 in dark (Material's surface → surfaceContainer step), a\* b\* kept so each theme keeps its hue; in dark the rungs on the pane step too. The hairline between the panes only under `PaneTone.VISIBLE_STEP` (never, under this rule). The inspector keeps the chat's tone; compact width is untouched. Guarded by `PaneToneTest` (every theme, light and dark: the step, the hue, 4.5:1), `SidebarToneSnapshotTest` (951 dp and a phone, the phone stills byte-identical) |
+| `SendRefusalCopy.kt` | the words of every refused send, by the gate's reason and moment (`SendGate.kt`, confidential). A `when` with no `else`: a new reason does not compile until it has words. |
+| `SendTap.kt`, `SendRefetchGate.kt`, `ReverifyGate.kt`, `GatedSend.kt` | what a tap chose (place, model, address, key revision, message) and every wait on the chat screen that compares it when it ends: the refetch before the ask, a re-verify, the home model's image recheck, the key card's save. A tap that no longer stands sends nothing (1.3.0, android leads); a turn of the phone is no change, and the wait goes on through it (`motion/DelayedSendScreenTest`, in the real `DuoChatFrame`). The key card stores its key only while its setup is at the address the card names, and closes when it isn't (`KeyFixModel.Store.stands`). In the turn itself the counterpart is `ChatViewModel.send`: `TappedPlace` across the stop window, `SendClearance.beforeFirst` just before the request, the word it leaves for the thread that seals (`TeeContext.refusalAtSeal`), and `SendClearance.running` before each follow-up request of a tool round (a hard failure stops the turn; iOS: `TurnGates.beforeNext`). A send follows no redirect off its own scheme, host and port (`TeemoonHttp.sendStaysOnOrigin`; iOS: `KeyedRedirectGuard.sendDelegate`) |
 | `ChatStoreWork.kt` | 1.3.0 (android leads): settings › chats' delete all, new chat and a search hit's landing, off the main thread (each ran under `runBlocking` in `MainActivity`). One ordered queue on IO: the wipe hides every row at the tap (`wiping`, drawn through `shown`), a failed one says how many chats are left (`wipeFailed`); new chat returns its id at once and `ChatViewModel` writes wait on `ready`. App-level in `AppState.chatStoreWork`. Guarded by `ChatStoreWorkTest` under `MainThreadDiskGuard` (StrictMode fails a test that touches the disk on the main thread) |
-| `SearchKeyRetry.kt` | 1.2.1 (android leads): the web-search offer's question, re-asked once when a key Brave accepted arrives from settings › search (the card re-asks on its own); AppState holds the one instance, MainActivity calls `returnedToChat` when a settings page closes. Only a key added or changed during the settings visit is saved, checked and re-asked for (`SearchKeyVisit` in `AppSettingsScreens.kt`, 2026-12-16): an unchanged stored key with search off stays off |
+| `SearchKeyRetry.kt` | 1.2.1 (Android leads): the web-search offer's question, re-asked once when a key Brave accepted arrives from settings › search (the card re-asks on its own); AppState holds the one instance, MainActivity calls `returnedToChat` when a settings page closes. Only a key added or changed during the settings visit is saved, checked and re-asked for (`SearchKeyVisit` in `AppSettingsScreens.kt`): an unchanged stored key with search off stays off |
 | `AppState.kt` | the process's one state holder: providers, keys, session, catalogues, downloads, engines |
 | `DesignKit.kt`, `Theme.kt`, `IosSheet.kt` | the iOS design system in Compose; sheets that track the finger |
-| `ThemeEngine.kt`, `Themes.kt`, `ThemeDecor.kt`, `ThemeCards.kt`, `JumpCharacter.kt`, `ThemeRow.kt` | 1.2.0 themes (android leads): `ThemeSpec` is values on seven independent axes — palette (light/dark → `TeemoonPalette`), typography (display, body), shape (radii, outline, bubble, send), background (pattern + art layer), title (plain / sticker), character, motion — as data in `Themes.kt` (the poster layout, banner title, reply treatments, hero art, block face and square / flat shapes were the hidden coconut can's alone and were deleted with the hidden themes, the maintainer 2026-12-09: "Delete them"; tag `archive/hidden-themes`; a saved hidden id still reads through `ThemeMigration.hidden`); the engine reads fields only and names no theme (`ThemeAxesTest`). `ThemeDecor.kt`: the title, background and placement drawing; `ThemeCards.kt`: the theme page's words. The trust rules are the engine's (`drawnTitle`/`drawnShape`, `themeDecorAllowed`): trust screens mark themselves (`TrustSurface`). `JumpCharacter.kt`: the theme's jump character (`ThemeSpec.character`, data) at the composer's corner — the jump to latest on every tap (the beckon only while the jump button would show; a reaction from `JumpReactions`), the quick theme switch on a long press (`ThemeSwitcher`, provided by `MainActivity`, saving through `AppSettings.appTheme` as the theme cards do; the long press opens `ThemeRow.kt`'s row: every theme's character pops up from behind the composer in equal slots along its top edge, the slot nearest the finger re-themes live through a colour crossfade, the lift keeps it; drawn over the whole app by `ThemeRowHost` at the root, clipped to what the opaque panel leaves, from the panel and seat `ThemeRowAnchor` holds; a TAP always jumps, at the end too (the maintainer's call, 2026-12-20, undoing 's tap-opens-the-row there; `ThemeRowTapTest`); the sticky row added is TalkBack's: activating the character at the end opens it, up until a pick, the character again, Back or a tap outside, which `ThemeRowHost`'s catcher swallows so nothing under it fires); a character with mascot slots is the mascot; never hidden by the keyboard (`JumpCharacterGeometry.fit`) |
+| `ThemeEngine.kt`, `Themes.kt`, `ThemeDecor.kt`, `ThemeCards.kt`, `JumpCharacter.kt`, `ThemeRow.kt` | 1.2.0 themes (android leads): `ThemeSpec` is values on seven independent axes — palette (light/dark → `TeemoonPalette`), typography (display, body), shape (radii, outline, bubble, send), background (pattern + art layer), title (plain / sticker), character, motion — as data in `Themes.kt` (the poster layout, banner title, reply treatments, hero art, block face and square / flat shapes were the hidden coconut can's alone and were deleted with the hidden themes; tag `archive/hidden-themes`; a saved hidden id still reads through `ThemeMigration.hidden`); the engine reads fields only and names no theme (`ThemeAxesTest`). `ThemeDecor.kt`: the title, background and placement drawing; `ThemeCards.kt`: the theme page's words. The trust rules are the engine's (`drawnTitle`/`drawnShape`, `themeDecorAllowed`): trust screens mark themselves (`TrustSurface`). `JumpCharacter.kt`: the theme's jump character (`ThemeSpec.character`, data) at the composer's corner — the jump to latest on every tap (the beckon only while the jump button would show; a reaction from `JumpReactions`), the quick theme switch on a long press (`ThemeSwitcher`, provided by `MainActivity`, saving through `AppSettings.appTheme` as the theme cards do; the long press opens `ThemeRow.kt`'s row: every theme's character pops up from behind the composer in equal slots along its top edge, the slot nearest the finger re-themes live through a colour crossfade, the lift keeps it; drawn over the whole app by `ThemeRowHost` at the root, clipped to what the opaque panel leaves, from the panel and seat `ThemeRowAnchor` holds; a TAP always jumps, at the end too (undoing the earlier tap-opens-the-row there; `ThemeRowTapTest`); the sticky row added earlier is TalkBack's: activating the character at the end opens it, up until a pick, the character again, Back or a tap outside, which `ThemeRowHost`'s catcher swallows so nothing under it fires); a character with mascot slots is the mascot; never hidden by the keyboard (`JumpCharacterGeometry.fit`) |
 | `DevPage.kt` (main), `DevPages.kt` (src/devToolsOff: an empty list) | the seam for a dev build's own settings pages; a store build has none (tools/check_release_devtools.py, run inside the build on its artifacts) |
 | `UiTestSeeding.kt`, `LaunchSeeding.kt` (src/seeding; a no-op `LaunchSeeding` in src/seedingOff for release) | what an armed debuggable launch may plant (journeys only); not compiled into the store build (tools/check_release_seeds.py) |
 | `PlayBuild.kt` (src/playOn; a no-op one in src/playOff), `StartOver.kt`, `StartOverLaunch.kt`, `StartOverScreen.kt` (src/playOnly) | teemoon play: `-Pteemoon.playId=true` builds `ai.teemoon.app.play`, labelled "teemoon play", with settings › start over (a "teemoon play" section at the root's foot; its page opens in place of the root). The row writes a marker and closes the app; `TeemoonApplication.onCreate` → `PlayBuild.beforeStores` wipes before any store opens. Main reaches it only through `PlayBuild`; the store build compiles none of it (`PlayBuildGuardTest`, `tools/check_play_build.py`; docs/ANDROID_NATIVE.md) |
 
-First run (1.3.0, the maintainer's call, 2026-12-22; iOS: `AddSetupForm.swift`): the 1.2.1 flow with better screens. `AddPlaceForms.kt` holds the
+First run (1.3.0, iOS: `AddSetupForm.swift`): the 1.2.1 flow with better screens. `AddPlaceForms.kt` holds the
 three add forms (a provider's key, a computer, a custom server; `AddEditProviderModel.form` picks) and their small pieces;
 `AddEditProviderScreen.kt` is the full form, a saved setup's edit (a custom server's is the custom server form), and hosts them. Words: `FirstRunScreensCopy` (DRAFT). Guards:
 `AddFormsTest`, `ComputerPortTest`, `KeySaveCheckTest`, `FirstRunScreensSnapshotTest`, `motion/FirstRunMotionScreensTest`. The two
@@ -105,11 +109,11 @@ every screen that checks a key takes its wire from `AppState.probeCatalog()`, wh
 (the setup and download cards, holding a message until a download ends) is off behind `FirstRunRedesign.ON` in
 `FirstRunCard.kt`; `HeldSendMachine.mayHold` ends what an earlier beta held (`HeldSendOffTest`, `HeldSendOffChatTest`).
 
- onboarding (1.3.0): `FirstRunCard.kt` (the empty chat's setup / download card, pure) and
+onboarding (1.3.0): `FirstRunCard.kt` (the empty chat's setup / download card, pure) and
 `OnboardingViews.kt` (that card, the fix-it card `KeyFixCard`, the held line, the paste chip, the B3 checklist (edit form),
 the star); `AddKeysScreen.kt` is "autodetect keys", paste only: `KeyPasteCard`, on places & keys (`PlacesKeysScreen`, one page) and on "add cloud key", and what a
 paste held (Route.AddKeys), handed over in memory; `RevealedKey.kt` masks a shown key when the app is left; `OnboardingMotion.kt` holds every
- duration, Reduce Motion path, haptic and TalkBack line. The held send's state is chat's `HeldSendMachine` alone
+duration, Reduce Motion path, haptic and TalkBack line. The held send's state is chat's `HeldSendMachine` alone
 (AppState.heldSends); `ChatScreen` holds on SendPrep.HOLD_UNTIL_DOWNLOADED and releases through the ordinary retry.
 Providers: `KeyPaste` / `KeyPrefix` (kit `keypaste`), `SaveKeyProbe`, `AddKeysModel`, `AddKeyEntry` + `CloudProviderSearch`,
 `KeyFixModel` + `ModelStars`, `ComputerEngine`, copy in `KeyAddCopy`. Guards: `KeyPasteKitTest`, `AddKeysModelTest`,
@@ -119,7 +123,7 @@ Providers: `KeyPaste` / `KeyPrefix` (kit `keypaste`), `SaveKeyProbe`, `AddKeysMo
 
 CompositionLocals: `LocalTeemoonPalette` (DesignKit), `LocalTheme`, `LocalOnTrustSurface`, `LocalTrustPresence` (ThemeEngine), `LocalSheetBottomInset`,
 `LocalOnGroupedGround`, `LocalSheetLeaving` (IosSheet), `LocalChipLanded` (snapshots),
-`LocalRenderRecorder`, `LocalSourcesPresenter` (ChatCards), `LocalSidebarToggle`, `LocalReadingGutter`, `LocalWhereAnchor` (DuoScaffold), `LocalPlusAnchor`, `LocalSettingsColumnRoot`, `LocalUnfoldedProbe` (DuoSurfaces, V2).
+`LocalRenderRecorder`, `LocalSourcesPresenter` (ChatCards), `LocalSidebarToggle`, `LocalReadingGutter`, `LocalWhereAnchor` (DuoScaffold, the sidebar layout), `LocalPlusAnchor`, `LocalSettingsColumnRoot`, `LocalUnfoldedProbe` (DuoSurfaces, V2).
 
 `TeemoonApplication.onCreate` and `AppState`'s construction do no file work on the main thread (1.3.0): each store takes
 a `DiskLane` (providers) from `AppState`, and `ProcessStartDiskTest` / `MainThreadDiskSitesTest` hold the start and each
@@ -151,7 +155,7 @@ The seam rule: every network call sits behind an injected
 is the live one and `ModelCatalog.liveCatalog` passes it. Tests never open a
 socket.
 
-Which API a custom server speaks (the maintainer's call, 2026-12-22; iOS: `ServerAPI.swift`): `ServerApi.kt` alone decides, and the form's
+Which API a custom server speaks (iOS: `ServerAPI.swift`): `ServerApi.kt` alone decides, and the form's
 "connect", its save check and the saved address read it. The choice under "advanced", then the address, then the shape of the model
 list, then chat completions. The saved address's path is the record (`Provider.wireFormat`); `Provider.apiChoice` only remembers that it was
 chosen. A key refused in one header is tried once in the other, on the same address, never after a redirect; a list that answers the
@@ -159,7 +163,7 @@ other header counts only if the same list, asked with no key, is not shown (one 
 "autodetect keys" both ask through `ServerApi.ask`, so the guard is there once). `Provider.presets` is what is
 offered; `Provider.known` adds Anthropic's address, recognised and never listed ("autodetect keys" saves it with the model its
 rule picks from the key's own list, `AddKeysModel.learnStartingModel`; `AnthropicKeyDetectTest`). A provider with no rule is never saved with a
-guess (the maintainer, 2026-12-26): its row says "choose a model" and save waits; one whose list couldn't be read is saved without a model, and
+guess (no guess is made): its row says "choose a model" and save waits; one whose list couldn't be read is saved without a model, and
 the first send opens its list and keeps the message (`SendPrep.BLOCKED_NO_MODEL`, and `ChatViewModel.send` for itself; `NoModelSendTest`). An answer counts only for the whole address, key and
 choice it was asked with, and for the visit of the form that asked (`AddEditProviderModel.saveChecked`, `leave`). "Connected" means the key
 was right (the send-path security review, 2026-12-23; on iOS the save asks this, "connect" doesn't yet: iOS port pending (1.3.0)): on every server that is no known provider, a home server
@@ -168,7 +172,7 @@ and one that is ollama or LM Studio included, a typed key is tried once at the a
 rest leaves the list's answer. A key refused there stays refused until the address takes it (`KeyCheckAtTheSendAddressTest`). Guards:
 `CustomServerFormTest` (stored shapes included), inference `CustomServerApiWireTest` (loopback servers).
 
-"autodetect keys" beyond the presets (the maintainer's call, 2026-12-22; both platforms): `KeyProviderTable` (kit `keyproviders`) says
+"autodetect keys" beyond the presets (both platforms): `KeyProviderTable` (kit `keyproviders`) says
 which provider a key is for by its prefix, then its variable's name; `PastedAddress` and `KeyPairing` read an address pasted with it, which
 wins; `PasteLine` makes a line of any language readable; `KeyHint` only orders a question's answers, and a suggested region gives a reason only when the text says that region in words (`KeyPaste.Found.regionSaid`). `AddKeysModel.Row` is what the screen
 draws: `notice`, `question`, `choices`, `preselected`, `places`. A provider that is no preset is saved as a custom server
@@ -237,7 +241,7 @@ downgrade ask on a near.ai Messages setup needs a seal through that setup (`Seal
 Messages setup; and Anthropic's own address (`Provider.anthropic`; a preset until 2026-12-22, in no list since). Guards: providers `AnthropicMessagesSecurityTest`, inference
 `AnthropicMessagesAllowlistTest`, confidential `MessagesWireSecurityTest`.
 
-Round 2 of that review (the maintainer's process: 2026-12-18) changed four rules. D1: the seal rule is keyed by
+A later round of that review changed four rules. First: the seal rule is keyed by
 model, not by setup — any near.ai setup that sends plain (the /v1/messages route, or a chat-wire model that left the enclaves)
 owes the downgrade ask for a model in `nearai.sealedModels`, whether or not that setup sealed it; the setup marks are extra data
 that can add an ask, never turn one off (`TierDowngrade.owed`). D2: deleting a setup drops only its own marks; the record is
@@ -256,10 +260,15 @@ keys and first-token timing; `OpenAiTransportE2EETest` pins that a decrypt
 failure kills the stream and never renders ciphertext. A sealed near.ai send is v4, sealed and opened by near.ai's
 shared SDK (`E2EEPeer.seal`, `SealedChat.open` in `E2EESeal.kt`; the model named by `AttestationRecord.attestedModelName`):
 one network read at a time is opened, handed to the parser and drawn. No answer sends a request again; HTTP 400
-`unsupported_encryption_version` fails the turn like any 400 (iOS, the maintainer 2026-12-08).
+`unsupported_encryption_version` fails the turn like any 400 (iOS).
 `OpenAiTransportE2EEV4SendTest` pins it.
 
 ## confidential — attestation, E2EE, the verdict
+
+**`SendGate.kt` is the only way out for a message.** `SendGate.decide` (a chat) and `decideNow` (a title) answer send, ask or refuse. A send is a
+`SendClearance`; its reads just before each request (`beforeFirst`, `beforeNext`, `beforeRetry`) give the `SendPermit`, the only thing
+`OpenAiTransport` can be built with. A permit is `Sealed`, `Plain` or `OnDevice`, and only the gate makes one: a place that promises
+encryption never gets `Plain`. Tests make theirs with `permitForTests` (testFixtures).
 
 The pipeline a near.ai session runs, and where each step lives:
 
@@ -286,8 +295,8 @@ AMD SEV-SNP (1.3.0, android leads): a listed entry or a read leg with no TDX quo
 (`SnpLeg.verification`) plus `AttestationRecord.snpLegBroken`.
 Key service: rule A; the stated limit is `AttestationSummary.keyServiceLimit`, drawn by `TrustChain.expert`.
 Guards: `SnpVerifierTest`, `SnpListedEnclaveTest`, `SnpReadNodeCaptureTest`, `SnpReadLegTest`, `SnpSwitchedOnTest`,
-`TrustChainKeyServiceLimitTest`. The modules run in Jetpack JavaScriptEngine (V8 in WebView's sandbox process;, the
-maintainer's call 2026-12-20, design `docs/JSENGINE_VERIFIER_DESIGN.md`): the SDK's `JsSandboxEngine` (in `:nearai-verifier`, pure
+`TrustChainKeyServiceLimitTest`. The modules run in Jetpack JavaScriptEngine (V8 in WebView's sandbox process; the
+design `docs/JSENGINE_VERIFIER_DESIGN.md`): the SDK's `JsSandboxEngine` (in `:nearai-verifier`, pure
 Kotlin over a sandbox seam) runs the pinned glue, probe and self-test, and `:nearai-verifier-android` implements the seam with
 androidx.javascriptengine; `AppState` installs it as `NearSdkVerifiers.engine`. The JVM suites run the same engine, glue and modules
 under `node` (`NodeEngine`, the SDK's test fixtures; `TestEngine` in `:confidential`'s tests), so `node` 22+ is a build tool. An engine
@@ -300,8 +309,8 @@ Writes that belong together (an adopted record, Intel's answer) are made in one 
 derives one (`ScopesAtAdoptionTest`). `CheckTimes.kt` logs where a check's seconds go, in debug builds.
 Device proof and timing: `JsEngineVerifierDeviceTest` (the engine, as the app gets it) and `VerifierTiming`; the glue on the real
 sandbox through the seam: `SandboxSeamDeviceTest` (`:nearai-verifier-android`'s own instrumented test, `connectedDebugAndroidTest`);
-drift after warm-up, per WebView version: `JsEngineDriftDeviceTest` (`device-drift.yml`). The engine is the verifier's alone: only
-`ai.teemoon.nearai.verifier.android` may reference androidx.javascriptengine, the seam and `AndroidSandboxConnector` are internal
+drift after warm-up, per WebView version: `JsEngineDriftDeviceTest`. The engine is the verifier's alone: only
+`ai.near.inference.verifier.android` may reference androidx.javascriptengine, the seam and `AndroidSandboxConnector` are internal
 (the adapter compiles as the core's friend), and only `AppState` calls `AndroidVerifierEngine.create` (`JsEngineConfinementTest`,
 `SECURITY.md`). `NearSdkVerifiers.engine` is set once. A heap-limit hit, or any sandbox death while the real request runs, ends the
 check as a local fault, not retried in it, reconnected by the next (`JsSandboxEngineTest`, `MemoryDeathBlocksTest`); a deadline or
@@ -309,7 +318,7 @@ cancel drops the whole sandbox, and a synchronous seam call is bounded by the de
 gave up on is kept for the next call, and `AndroidVerifierEngine.create` returns the process's one engine (the library allows one
 connection per process). The glue is platform-neutral; iOS runs
 the modules in WasmKit (design §1).
-Couldn't-check verdicts (security review of, 2026-12-19): `DcapVerification.Failed.couldntCheck` (the verifier failing
+Couldn't-check verdicts (from a security review): `DcapVerification.Failed.couldntCheck` (the verifier failing
 here, a revocation list outside its window, AMD's collateral unusable) blocks but reads as a flag and names what couldn't be
 checked (`RecordDcapVerification.couldntCheckLine`); guard `CouldntCheckParityTest`. A compose-manager quote that
 couldn't be checked is `DeployLogBinding.CouldntCheck`: a hard block with no send-anyway and the same lines, read and listed
@@ -344,7 +353,7 @@ Guards: `ConfidentialSessionTest` (three Swift suites in one file),
 (`CryptoKitVectorsTest`, quotes, collateral, sigstore, NRAS).
 The real engine runs in the JVM suite (`NearSdkDcapKitTest`, `CollateralTest`, `DcapServiceTest`) and on the device (`DcapQvlDeviceTest` in `:app`).
 
-Re-verify values ( part 2, iOS; display only): `VerifyOutcome.kt` types each verifier's answer by catalogue row
+Re-verify values (iOS; display only): `VerifyOutcome.kt` types each verifier's answer by catalogue row
 (docs/VERIFY_FAILURES.md in teemoon-ios, rows 31-39 `DcapOutcome`, 47-56 `NrasOutcome`, 57-69 `TlsProbeOutcome` in `TlsProbeCheck`);
 `verification` is the verdict the gates read, byte for byte what the verifier returned before (`VerifyOutcomeTest` freezes the strings).
 Match on the case or on `row`, never on a reason string. `VerifyValues.kt` holds what one context recorded (`ConfidentialSession.verifyValues`,
@@ -358,40 +367,40 @@ them again, and what did not verify is not kept. Every check of a quote or repor
 NVIDIA's keys stay in memory. `AppState.remove` clears all of it with the last near.ai setup.
 Guards: `KeptDocumentsRuleTest`, `KeptDocumentsTest`, `:app` `AppStateClearsAttestationCacheTest`, `UpgradeFrom121Test`.
 
-'s head starts on top of the re-verify values: since step 5 the enclave list is
+The head starts on top of the re-verify values: since step 5 the enclave list is
 asked at the start, beside the gateway's report, and a bound `FetchLegLog` still records it; the TLS head start runs through `ConfidentialSession.tlsSeam()` (the typed
 `checkTls` the app wires, else `verifyTls`) and hands `verifyTls` a `TlsProbeRun`, so the probe values land as they would at adopt.
 Guard: `AttestLegLogParallelTest`.
 
- (both platforms), the stuck "couldn't reach the attestation server": each record fetch opens its own client
+Both platforms, the stuck "couldn't reach the attestation server": each record fetch opens its own client
 (`AttestationService.openFetchHttp`, a fresh connection pool evicted when the fetch ends; the chat client is not touched); a user
 re-verify, or a refetch replacing a record with no GPU-node report, reloads near.ai's directory first (`EndpointDirectory.reload`, the
 60 s failure floor kept; `Services.reloadDirectory`); the alert's re-verify waits for its fetch with no cap of its own (`reverifyOutcome`; Android
-had 10 s; the fetch's timeouts bound it, 2026-12-15) and `reverifying` drives the title lock's breath and the trust page's re-verify
+had 10 s; the fetch's timeouts bound it) and `reverifying` drives the title lock's breath and the trust page's re-verify
 progress, a retry that joins a fetch in flight included; a return refetches after any failed fetch (`returnRefetches`); the GPU
-leg's failure kind is kept on the record (`gpuNodeFailure`), and the gate still reads only `readReportUnreached` (the vectors of iOS's own kit cut, carried in the merged sendgate kit, `conformance/VENDOR.md`). The tests run under
+leg's failure kind is kept on the record (`gpuNodeFailure`), and the gate still reads only `readReportUnreached` (the stale-host vectors of iOS's own kit cut, carried in the merged sendgate kit, `conformance/VENDOR.md`). The stale-host tests run under
 `NoNetwork` (confidential testFixtures): a fallback to a live client fails the test.
- (1.3.0, android-only, threading only): that per-fetch client is opened, used and closed on `Dispatchers.IO` (`recordFetcher`):
+(1.3.0, android-only, threading only): that per-fetch client is opened, used and closed on `Dispatchers.IO` (`recordFetcher`):
 closing it evicts its pool, socket work Android refuses on the main thread, and the refusal used to replace a verified record with
 "can't verify". Guard: `AttestMainThreadTest` under `MainThreadNetwork` (confidential testFixtures: a main thread shaped as AppState's
 `Main.immediate` that throws on a route or socket work, as the platform does).
 
- (1.3.0; both platforms), a failed reply's red lock: `mismatchedResponseCount` belongs to the record the reply was
+(1.3.0; both platforms), a failed reply's red lock: `mismatchedResponseCount` belongs to the record the reply was
 checked under. `adopt` (a re-verify or a stale refetch whose fetch succeeded) moves it into `clearedMismatchCount`, so the lock and the
 hero read the new record's own verdicts, verifying first; only that and a switch end it. The send gate never read it. The shared report
 counts `sessionMismatchTotal`.
 Guard: `ReplyMismatchReverifyTest`, and the two `reverified` rows of the sendgate kit through `LockScopeKitTest`.
 
- (1.3.0; both platforms), re-verify you can see. Display only: no gate reads any of it. `FailedCheck.kt` is
+(1.3.0; both platforms), re-verify you can see. Display only: no gate reads any of it. `FailedCheck.kt` is
 iOS's reason table (`teemoon/Confidential/VerifyFailure.swift`): nineteen kinds, eight with an everyday
-sentence (the maintainer's wording, 2026-12-17); every other kind shows the ask's own line. `ConfidentialSession.checkFailure()` is the only place a failure is chosen: the kind
+sentence (approved wording); every other kind shows the ask's own line. `ConfidentialSession.checkFailure()` is the only place a failure is chosen: the kind
 follows the gate's reason line (`FailedCheck.ofLine`), and the two lines that stand for more than one kind are read off the record (the
 unreached line by the GPU-node leg's kept kind, `ofGpuLeg`; the listed-enclave line by a failed DCAP quote, else the first failing listed
 entry, `ofCandidates`). It is read once per snapshot (`TrustSnapshot.failure`) and passed to the verdict (`TrustVerdict.Input.failure`), so
 the held header ("sending is blocked. <sentence>") and the step under "your message" (the same sentence) cannot name
 two checks. A paused header starts "nothing is sent without your confirmation." (`TrustVerdict.PAUSED_LEAD`), except where the question
 drawn under it offers no send (`E2EEAsk.offersSend` → `TrustVerdict.Input.sendOffered`), whatever the check: then "nothing is sent
-yet." (`UNFINISHED_LEAD`, the maintainer 2026-12-26), as over a block with nothing found against near.ai — key rejected, the list not
+yet." (`UNFINISHED_LEAD`), as over a block with nothing found against near.ai — key rejected, the list not
 loaded, near.ai or the read node unreached, no confidential host, no model key. Held over every kind of check by `TrustVerdictTest` and per
 state through the snapshot by `PausedHeaderFollowsTheAskTest`. The alert keeps the ask's line, which the sendgate kit pins, and the expert rung shows every error once, in the
 section whose check raised it, in place of that section's general text (`TrustPageErrors.sections`; the shared table `conformance/vendor/sdkerrors.json`, `homes`). A step that only
@@ -412,10 +421,10 @@ extension in `ConfidentialSessionIncidentWarning.kt` so the session itself never
 
 1.1.2 trust UI (android leads; iOS ports from the commit): `IncidentNotice.kt` is what the screens may show of an incident (the
 summary verbatim, its audits page, the level). An OPEN incident (no `window.to`, or not closed) warns on every view with its own
-"since <day>" phrase and marks chats up to now (the maintainer's rule; audit corrected 459e5e12's hold, 2026-11-26); every view reads
+"since <day>" phrase and marks chats up to now (a deliberate rule; 459e5e12's hold was corrected); every view reads
 `ConfidentialSession.incidentNotices`, never the warning itself.
 `IncidentDates` is the one window formatter (the exposure copy delegates). The expert rung is 1.1.1's (restored 2026-11-28,
-the planning notes: 2A's "near.ai's checks" and NearChecks.kt are gone); its one 1.1.2 addition is the incidents
+"near.ai's checks" and NearChecks.kt are gone); its one 1.1.2 addition is the incidents
 card (`app` `ExpertViews.kt` `ExpertIncidentsCard`). `TrustVerdict.everydayLadder` / `everydayFoot` are the 1B everyday rung: the chain without the running-code comparison (a
 failed code check stays), and the one slot under it (a warning review, else the pointer; an incident is the card above the proof, shown once).
 In a chat the incident is a one-time sheet, not a band (`app` `IncidentSheet.kt`); its title uses `IncidentSheetCopy` with
@@ -446,9 +455,9 @@ read it; no reader needs the creation time. Guarded by `ThreadActivityTest` (the
 `IncidentExposure.kt` is the incident exposure filter (1.1.2): which messages of a chat may have
 been seen in a published provider:nearai incident, from `isE2EE` rows and the audits index's `incidents` (decoded in
 `confidential` `AuditIndex.Incidents`, no new host). Kit `conformance/vendor/exposure.json` (`ExposureKitTest`). An imported row
-is told by its id's import-key shape (`wasImported`). `IncidentExposureCopy.kt` is the maintainer's approved copy, under a string guard;
+is told by its id's import-key shape (`wasImported`). `IncidentExposureCopy.kt` is approved copy, under a string guard;
 `ExposureFilter.kt` (android leads) is where it is drawn: the chats list's chip and capsules while an incident warns everyday (the chip only with a marked chat), the
-filter reached from the expert view after (Q1), the transcript divider's message, and "delete these chats" behind a confirm
+filter reached from the expert view after, the transcript divider's message, and "delete these chats" behind a confirm
 (`ChatRepository.exposureCandidates` reads only the chats with a sealed message inside a window; no schema change).
 
 ## ondevice — the LiteRT-LM binding

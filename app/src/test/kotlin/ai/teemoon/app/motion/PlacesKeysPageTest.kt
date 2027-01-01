@@ -1,4 +1,4 @@
-// protects: the maintainer, 2026-12-26: places & keys is one page with one paste, and its note, "teemoon checks keys with their provider. nothing else
+// protects: places & keys is one page with one paste, and its note, "teemoon checks keys with their provider. nothing else
 // leaves your phone." Robolectric (the motion package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
 

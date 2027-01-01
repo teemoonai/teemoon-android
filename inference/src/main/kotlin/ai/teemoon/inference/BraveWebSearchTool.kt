@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.0; the tool, GroundingBudget,
+// ports: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.2; the tool, GroundingBudget,
 //        BraveGroundingResponse, parseSources, parseMarkdownLinks, contextXML, checkKey. AHEAD of iOS: the result
 //        carries CITATION_ASK after the sources (2026-10-02; near.ai's GLM ignored the description-only ask).
 //        NOT here: ChatGeneration offer lifetime; GenerationEngine.sourcesInToolResult now IS parseSources, as iOS —
 //        the wiring seam lives in that file.)
-//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.0)
+//        WebSearchOfferTool: teemoon/Inference/BraveWebSearchTool.swift (iOS v1.3.2)
 package ai.teemoon.inference
 
 import ai.teemoon.providers.CredentialHeaders

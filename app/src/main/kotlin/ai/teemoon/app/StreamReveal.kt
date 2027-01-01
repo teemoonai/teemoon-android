@@ -1,15 +1,15 @@
 package ai.teemoon.app
 
-// android-first while iOS ports the same rule (the maintainer 2026-10-25, via pm: "whole if quick", picked in the canvas lab).
-// The first paragraph's 250 ms hold is iOS teemoon/Views/Chat/StreamReveal.swift (iOS v1.3.0; firstHoldMs, kit 0.5.1);
-// none on the phone, and the reveal made at the answer's first character (Origin, StreamRevealFeed) (iOS v1.3.0), kit 0.5.4.
+// android-first while iOS ports the same rule (picked in the canvas lab).
+// The first paragraph's 250 ms hold is iOS teemoon/Views/Chat/StreamReveal.swift (iOS v1.3.2; firstHoldMs, kit 0.5.1);
+// none on the phone, and the reveal made at the answer's first character (Origin, StreamRevealFeed) (iOS v1.3.2), kit 0.5.4.
 // Display only: what is SHOWN of a streaming reply, given what has ARRIVED and when.
 
 /**
  * "Whole if quick". A paragraph — the text between blank lines; a fence or a table is one — is held up to [HOLD_MS]
- * from its first arrived character; the reply's FIRST paragraph only [FIRST_HOLD_MS] (the maintainer 2026-10-26: the first
+ * from its first arrived character; the reply's FIRST paragraph only [FIRST_HOLD_MS] (the first
  * words should not wait 600 ms, on-device replies start in half a second) — and an ON-DEVICE reply's first paragraph not
- * at all ([ON_DEVICE_FIRST_HOLD_MS]; the maintainer 2026-10-31, "drop it on device", after the Pixel clip: first words at 0.80 s
+ * at all ([ON_DEVICE_FIRST_HOLD_MS]; dropped on device after a Pixel clip: first words at 0.80 s
  * with the hold, 0.55 s without, Gallery 0.45 s). If it completes in that time it appears whole, fading in over [FADE_MS]. If not,
  * it is revealed smoothly from then on: every [STEP_MS] of elapsed time the shown end moves ceil(deficit / [DIVISOR])
  * characters toward what has arrived, snapped to a word's end that has arrived (a trailing partial word waits at most
@@ -148,7 +148,7 @@ class StreamReveal(origin: Origin = Origin.CLOUD) {
     companion object {
         const val HOLD_MS = 600L
         const val FIRST_HOLD_MS = 250L
-        /** On the phone the first paragraph is not held at all (the maintainer, 2026-10-31). */
+        /** On the phone the first paragraph is not held at all. */
         const val ON_DEVICE_FIRST_HOLD_MS = 0L
         const val FADE_MS = 300L
         const val STEP_MS = 1000.0 / 60
@@ -158,7 +158,7 @@ class StreamReveal(origin: Origin = Origin.CLOUD) {
 }
 
 /**
- * The reveal for one streaming answer, MADE AT ITS FIRST CHARACTER (iOS StreamRevealFeed (iOS v1.3.0)): only then is the
+ * The reveal for one streaming answer, MADE AT ITS FIRST CHARACTER (iOS StreamRevealFeed (iOS v1.3.2)): only then is the
  * turn's origin known for certain, so the first paragraph's hold is chosen there, not when the row first draws.
  */
 class StreamRevealFeed {

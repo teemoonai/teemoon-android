@@ -1,6 +1,6 @@
 // ports: teemoonTests/HeldSendTests.swift @ iOS port pending (1.2.2) (the view-model half)
 //
-//  4a on the send path: a held question is an ordinary saved user message with NO reply row and nothing on the wire;
+// The held send on the send path: a held question is an ordinary saved user message with NO reply row and nothing on the wire;
 // when its file lands the release asks it through the ordinary retry and it is answered; a fresh send in the chat ends
 // the hold; a new process (a relaunch) releases it only if its file landed — a relaunch mid-download ends it, as the
 // download is not restarted. The machine's own transitions are chat HeldSendTest.
@@ -49,7 +49,7 @@ class HeldSendChatTest {
 
     private fun vm(dao: FakeChatDao, machine: HeldSendMachine, transport: Answering) =
         // the held phone model is the active place: a release goes nowhere else (HeldSendRulesTest rule 1)
-        ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { phone }, makeTransport = { _, _, _, _, _, _, _ -> transport }, heldSends = machine)
+        ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { phone }, makeTransport = { _, _, _, _ -> transport }, heldSends = machine)
 
     private fun dao() = FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
 

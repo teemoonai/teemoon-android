@@ -1,5 +1,5 @@
-// NEAR AI's examples in Kotlin. The verifier engine runs only on Android, so they are programs inside a small app.
-// The app is a module of the bindings' Gradle build so that it compiles against the Android library in this tree. Nothing
+// The Kotlin examples. The verifier engine runs only on Android, so they are programs inside a small app.
+// The app is a module of the SDK's Gradle build so that it compiles against the Android library in this tree. Nothing
 // depends on it, it is not published, and it is not part of the AAR.
 plugins {
     id("com.android.application")
@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "ai.teemoon.nearai.examples"
+    namespace = "ai.near.inference.examples"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ai.teemoon.nearai.examples"
+        applicationId = "ai.near.inference.examples"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

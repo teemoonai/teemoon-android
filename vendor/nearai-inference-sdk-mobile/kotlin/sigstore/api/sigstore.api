@@ -1,212 +1,213 @@
-public final class ai/teemoon/sigstore/BundleRefusal : java/lang/Enum {
-	public static final field BUNDLE_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field BUNDLE_UNSUPPORTED Lai/teemoon/sigstore/BundleRefusal;
-	public static final field CERTIFICATE_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field CERTIFICATE_UNTRUSTED Lai/teemoon/sigstore/BundleRefusal;
-	public static final field IDENTITY_MISMATCH Lai/teemoon/sigstore/BundleRefusal;
-	public static final field INCLUSION_PROOF_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field LOG_ENTRY_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field LOG_UNKNOWN Lai/teemoon/sigstore/BundleRefusal;
-	public static final field SCT_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field SIGNATURE_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field SOURCE_MISMATCH Lai/teemoon/sigstore/BundleRefusal;
-	public static final field STATEMENT_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field SUBJECT_MISMATCH Lai/teemoon/sigstore/BundleRefusal;
-	public static final field TIMESTAMP_INVALID Lai/teemoon/sigstore/BundleRefusal;
-	public static final field TRUSTED_ROOT_INVALID Lai/teemoon/sigstore/BundleRefusal;
+public final class ai/near/sigstore/BundleRefusal : java/lang/Enum {
+	public static final field BUNDLE_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field BUNDLE_UNSUPPORTED Lai/near/sigstore/BundleRefusal;
+	public static final field CERTIFICATE_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field CERTIFICATE_UNTRUSTED Lai/near/sigstore/BundleRefusal;
+	public static final field IDENTITY_MISMATCH Lai/near/sigstore/BundleRefusal;
+	public static final field INCLUSION_PROOF_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field LOG_ENTRY_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field LOG_UNKNOWN Lai/near/sigstore/BundleRefusal;
+	public static final field SCT_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field SIGNATURE_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field SOURCE_MISMATCH Lai/near/sigstore/BundleRefusal;
+	public static final field STATEMENT_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field SUBJECT_MISMATCH Lai/near/sigstore/BundleRefusal;
+	public static final field TIMESTAMP_INVALID Lai/near/sigstore/BundleRefusal;
+	public static final field TRUSTED_ROOT_INVALID Lai/near/sigstore/BundleRefusal;
 	public final fun getCode ()Ljava/lang/String;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/sigstore/BundleRefusal;
-	public static fun values ()[Lai/teemoon/sigstore/BundleRefusal;
+	public static fun valueOf (Ljava/lang/String;)Lai/near/sigstore/BundleRefusal;
+	public static fun values ()[Lai/near/sigstore/BundleRefusal;
 }
 
-public final class ai/teemoon/sigstore/BundleRefusedException : java/lang/Exception {
-	public fun <init> (Lai/teemoon/sigstore/BundleRefusal;)V
-	public final fun getRefusal ()Lai/teemoon/sigstore/BundleRefusal;
+public final class ai/near/sigstore/BundleRefusedException : java/lang/Exception {
+	public fun <init> (Lai/near/sigstore/BundleRefusal;)V
+	public final fun getRefusal ()Lai/near/sigstore/BundleRefusal;
 }
 
-public final class ai/teemoon/sigstore/CurrentTrustedRoot {
-	public final fun getSource ()Lai/teemoon/sigstore/CurrentTrustedRoot$Source;
-	public final fun getTrustedRoot ()Lai/teemoon/sigstore/TrustedRoot;
+public final class ai/near/sigstore/CurrentTrustedRoot {
+	public final fun getSource ()Lai/near/sigstore/CurrentTrustedRoot$Source;
+	public final fun getTrustedRoot ()Lai/near/sigstore/TrustedRoot;
 	public final fun isStale ()Z
 	public final fun isStoreFailing ()Z
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/CurrentTrustedRoot$Source : java/lang/Enum {
-	public static final field BUILT_IN Lai/teemoon/sigstore/CurrentTrustedRoot$Source;
-	public static final field UPDATED Lai/teemoon/sigstore/CurrentTrustedRoot$Source;
+public final class ai/near/sigstore/CurrentTrustedRoot$Source : java/lang/Enum {
+	public static final field BUILT_IN Lai/near/sigstore/CurrentTrustedRoot$Source;
+	public static final field UPDATED Lai/near/sigstore/CurrentTrustedRoot$Source;
 	public final fun getCode ()Ljava/lang/String;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/sigstore/CurrentTrustedRoot$Source;
-	public static fun values ()[Lai/teemoon/sigstore/CurrentTrustedRoot$Source;
+	public static fun valueOf (Ljava/lang/String;)Lai/near/sigstore/CurrentTrustedRoot$Source;
+	public static fun values ()[Lai/near/sigstore/CurrentTrustedRoot$Source;
 }
 
-public final class ai/teemoon/sigstore/SigstoreBundle {
-	public static final field Companion Lai/teemoon/sigstore/SigstoreBundle$Companion;
-	public static final fun fromJson ([B)Lai/teemoon/sigstore/SigstoreBundle;
+public final class ai/near/sigstore/SigstoreBundle {
+	public static final field Companion Lai/near/sigstore/SigstoreBundle$Companion;
+	public static final fun fromJson ([B)Lai/near/sigstore/SigstoreBundle;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/SigstoreBundle$Companion {
-	public final fun fromJson ([B)Lai/teemoon/sigstore/SigstoreBundle;
+public final class ai/near/sigstore/SigstoreBundle$Companion {
+	public final fun fromJson ([B)Lai/near/sigstore/SigstoreBundle;
 }
 
-public final class ai/teemoon/sigstore/TrustedRoot {
-	public static final field Companion Lai/teemoon/sigstore/TrustedRoot$Companion;
-	public static final fun fromJson ([B)Lai/teemoon/sigstore/TrustedRoot;
+public final class ai/near/sigstore/TrustedRoot {
+	public static final field Companion Lai/near/sigstore/TrustedRoot$Companion;
+	public static final fun fromJson ([B)Lai/near/sigstore/TrustedRoot;
 	public static final fun getBuiltInJson ()[B
 	public final fun getSkippedEntries ()Ljava/util/List;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/TrustedRoot$Companion {
-	public final fun fromJson ([B)Lai/teemoon/sigstore/TrustedRoot;
+public final class ai/near/sigstore/TrustedRoot$Companion {
+	public final fun fromJson ([B)Lai/near/sigstore/TrustedRoot;
 	public final fun getBuiltInJson ()[B
 }
 
-public final class ai/teemoon/sigstore/TrustedRoot$SkippedEntry {
+public final class ai/near/sigstore/TrustedRoot$SkippedEntry {
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getKind ()Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
+	public final fun getKind ()Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
 	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind : java/lang/Enum {
-	public static final field CERTIFICATE_AUTHORITY Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
-	public static final field CERTIFICATE_TRANSPARENCY_LOG Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
-	public static final field LOG Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
-	public static final field TIMESTAMP_AUTHORITY Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
+public final class ai/near/sigstore/TrustedRoot$SkippedEntry$Kind : java/lang/Enum {
+	public static final field CERTIFICATE_AUTHORITY Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
+	public static final field CERTIFICATE_TRANSPARENCY_LOG Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
+	public static final field LOG Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
+	public static final field TIMESTAMP_AUTHORITY Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
 	public final fun getCode ()Ljava/lang/String;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
-	public static fun values ()[Lai/teemoon/sigstore/TrustedRoot$SkippedEntry$Kind;
+	public static fun valueOf (Ljava/lang/String;)Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
+	public static fun values ()[Lai/near/sigstore/TrustedRoot$SkippedEntry$Kind;
 }
 
-public final class ai/teemoon/sigstore/TrustedRootKeeper {
-	public fun <init> (Lai/teemoon/sigstore/TrustedRootTransport;Lai/teemoon/sigstore/TrustedRootStore;)V
+public final class ai/near/sigstore/TrustedRootKeeper {
+	public fun <init> (Lai/near/sigstore/TrustedRootTransport;Lai/near/sigstore/TrustedRootStore;)V
 	public final fun withRoot (Ljava/time/Instant;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class ai/teemoon/sigstore/TrustedRootRepository {
-	public static final field Companion Lai/teemoon/sigstore/TrustedRootRepository$Companion;
-	public static final field SIGSTORE Lai/teemoon/sigstore/TrustedRootRepository;
+public final class ai/near/sigstore/TrustedRootRepository {
+	public static final field Companion Lai/near/sigstore/TrustedRootRepository$Companion;
+	public static final field SIGSTORE Lai/near/sigstore/TrustedRootRepository;
 	public fun <init> (Ljava/lang/String;[B)V
 	public final fun getUrl ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/TrustedRootRepository$Companion {
+public final class ai/near/sigstore/TrustedRootRepository$Companion {
 }
 
-public abstract interface class ai/teemoon/sigstore/TrustedRootStore {
+public abstract interface class ai/near/sigstore/TrustedRootStore {
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun save ([BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public abstract interface class ai/teemoon/sigstore/TrustedRootTransport {
+public abstract interface class ai/near/sigstore/TrustedRootTransport {
 	public abstract fun contents (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class ai/teemoon/sigstore/TrustedRootUpdateException : java/lang/Exception {
-	public fun <init> (Lai/teemoon/sigstore/TrustedRootUpdateFailure;Ljava/lang/String;)V
-	public fun <init> (Lai/teemoon/sigstore/TrustedRootUpdateFailure;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Lai/teemoon/sigstore/TrustedRootUpdateFailure;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class ai/near/sigstore/TrustedRootUpdateException : java/lang/Exception {
+	public fun <init> (Lai/near/sigstore/TrustedRootUpdateFailure;Ljava/lang/String;)V
+	public fun <init> (Lai/near/sigstore/TrustedRootUpdateFailure;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lai/near/sigstore/TrustedRootUpdateFailure;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getFile ()Ljava/lang/String;
-	public final fun getReason ()Lai/teemoon/sigstore/TrustedRootUpdateFailure;
+	public final fun getReason ()Lai/near/sigstore/TrustedRootUpdateFailure;
 }
 
-public final class ai/teemoon/sigstore/TrustedRootUpdateFailure : java/lang/Enum {
-	public static final field CONTENT_MISMATCH Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field FILE_MISSING Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field FILE_TOO_LARGE Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field METADATA_EXPIRED Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field METADATA_INVALID Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field SIGNATURES_INSUFFICIENT Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field STORE_FAILED Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field TRANSPORT_FAILED Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field TRUSTED_ROOT_INVALID Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static final field VERSION_INVALID Lai/teemoon/sigstore/TrustedRootUpdateFailure;
+public final class ai/near/sigstore/TrustedRootUpdateFailure : java/lang/Enum {
+	public static final field CONTENT_MISMATCH Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field FILE_MISSING Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field FILE_TOO_LARGE Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field METADATA_EXPIRED Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field METADATA_INVALID Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field SIGNATURES_INSUFFICIENT Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field STORE_FAILED Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field TRANSPORT_FAILED Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field TRUSTED_ROOT_INVALID Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field TRUSTED_ROOT_WITHDRAWN Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static final field VERSION_INVALID Lai/near/sigstore/TrustedRootUpdateFailure;
 	public final fun getCode ()Ljava/lang/String;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lai/teemoon/sigstore/TrustedRootUpdateFailure;
-	public static fun values ()[Lai/teemoon/sigstore/TrustedRootUpdateFailure;
+	public static fun valueOf (Ljava/lang/String;)Lai/near/sigstore/TrustedRootUpdateFailure;
+	public static fun values ()[Lai/near/sigstore/TrustedRootUpdateFailure;
 }
 
-public final class ai/teemoon/sigstore/TrustedRootUpdater {
-	public synthetic fun <init> (Lai/teemoon/sigstore/TrustedRootTransport;Lai/teemoon/sigstore/TrustedRootStore;Lai/teemoon/sigstore/TrustedRootRepository;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lai/teemoon/sigstore/TrustedRootTransport;Lai/teemoon/sigstore/TrustedRootStore;Lai/teemoon/sigstore/TrustedRootRepository;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class ai/near/sigstore/TrustedRootUpdater {
+	public synthetic fun <init> (Lai/near/sigstore/TrustedRootTransport;Lai/near/sigstore/TrustedRootStore;Lai/near/sigstore/TrustedRootRepository;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lai/near/sigstore/TrustedRootTransport;Lai/near/sigstore/TrustedRootStore;Lai/near/sigstore/TrustedRootRepository;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun isLastGoodWithdrawn (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun lastGood (Ljava/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun update (Ljava/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public final class ai/teemoon/sigstore/UpdatedTrustedRoot {
+public final class ai/near/sigstore/UpdatedTrustedRoot {
 	public final fun getExpiration ()Ljava/time/Instant;
 	public final fun getJson ()Ljava/lang/String;
-	public final fun getTrustedRoot ()Lai/teemoon/sigstore/TrustedRoot;
+	public final fun getTrustedRoot ()Lai/near/sigstore/TrustedRoot;
 	public final fun isExpired ()Z
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/VerificationPolicy {
-	public static final field Companion Lai/teemoon/sigstore/VerificationPolicy$Companion;
+public final class ai/near/sigstore/VerificationPolicy {
+	public static final field Companion Lai/near/sigstore/VerificationPolicy$Companion;
 	public static final field GITHUB_ACTIONS_ISSUER Ljava/lang/String;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
+	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public static final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/VerificationPolicy$Companion {
-	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/teemoon/sigstore/VerificationPolicy;
-	public static synthetic fun gitHubWorkflow$default (Lai/teemoon/sigstore/VerificationPolicy$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/teemoon/sigstore/VerificationPolicy;
+public final class ai/near/sigstore/VerificationPolicy$Companion {
+	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public final fun gitHubWorkflow (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lai/near/sigstore/VerificationPolicy;
+	public static synthetic fun gitHubWorkflow$default (Lai/near/sigstore/VerificationPolicy$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lai/near/sigstore/VerificationPolicy;
 }
 
-public final class ai/teemoon/sigstore/VerifiedBundle {
+public final class ai/near/sigstore/VerifiedBundle {
 	public final fun getCertificateIdentity ()Ljava/lang/String;
-	public final fun getContent ()Lai/teemoon/sigstore/VerifiedBundle$Content;
+	public final fun getContent ()Lai/near/sigstore/VerifiedBundle$Content;
 	public final fun getIssuer ()Ljava/lang/String;
-	public final fun getSource ()Lai/teemoon/sigstore/VerifiedBundle$Source;
+	public final fun getSource ()Lai/near/sigstore/VerifiedBundle$Source;
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class ai/teemoon/sigstore/VerifiedBundle$Content {
+public abstract interface class ai/near/sigstore/VerifiedBundle$Content {
 }
 
-public final class ai/teemoon/sigstore/VerifiedBundle$Content$ArtifactSignature : ai/teemoon/sigstore/VerifiedBundle$Content {
-	public static final field INSTANCE Lai/teemoon/sigstore/VerifiedBundle$Content$ArtifactSignature;
+public final class ai/near/sigstore/VerifiedBundle$Content$ArtifactSignature : ai/near/sigstore/VerifiedBundle$Content {
+	public static final field INSTANCE Lai/near/sigstore/VerifiedBundle$Content$ArtifactSignature;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/VerifiedBundle$Content$Statement : ai/teemoon/sigstore/VerifiedBundle$Content {
+public final class ai/near/sigstore/VerifiedBundle$Content$Statement : ai/near/sigstore/VerifiedBundle$Content {
 	public final fun getJson ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/VerifiedBundle$Source {
+public final class ai/near/sigstore/VerifiedBundle$Source {
 	public final fun getCommit ()Ljava/lang/String;
 	public final fun getRef ()Ljava/lang/String;
 	public final fun getRepository ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ai/teemoon/sigstore/Verifier {
-	public fun <init> (Lai/teemoon/sigstore/TrustedRoot;)V
-	public fun <init> (Lai/teemoon/sigstore/TrustedRoot;Z)V
-	public synthetic fun <init> (Lai/teemoon/sigstore/TrustedRoot;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class ai/near/sigstore/Verifier {
+	public fun <init> (Lai/near/sigstore/TrustedRoot;)V
+	public fun <init> (Lai/near/sigstore/TrustedRoot;Z)V
+	public synthetic fun <init> (Lai/near/sigstore/TrustedRoot;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getRequiresLogTime ()Z
-	public final fun getTrustedRoot ()Lai/teemoon/sigstore/TrustedRoot;
-	public final fun verifyArtifact (Lai/teemoon/sigstore/SigstoreBundle;[BLai/teemoon/sigstore/VerificationPolicy;)Lai/teemoon/sigstore/VerifiedBundle;
-	public final fun verifyDigest (Lai/teemoon/sigstore/SigstoreBundle;[BLai/teemoon/sigstore/VerificationPolicy;)Lai/teemoon/sigstore/VerifiedBundle;
+	public final fun getTrustedRoot ()Lai/near/sigstore/TrustedRoot;
+	public final fun verifyArtifact (Lai/near/sigstore/SigstoreBundle;[BLai/near/sigstore/VerificationPolicy;)Lai/near/sigstore/VerifiedBundle;
+	public final fun verifyDigest (Lai/near/sigstore/SigstoreBundle;[BLai/near/sigstore/VerificationPolicy;)Lai/near/sigstore/VerifiedBundle;
 }
 

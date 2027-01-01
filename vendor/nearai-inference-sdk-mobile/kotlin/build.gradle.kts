@@ -1,9 +1,9 @@
-// The Gradle build of the Kotlin bindings (design section 3.0):
-//   :verifier  ai.teemoon.nearai:inference-sdk-verifier   the verifier core: loaders, engine, pinned glue and modules
-//   :sigstore  ai.teemoon.sigstore:sigstore-bundle-verification   Sigstore bundles, verified offline; knows nothing of the SDK
-//   :sdk       ai.teemoon.nearai:inference-sdk            the high-level layer; re-exports the core
-//   :testing   ai.teemoon.nearai:inference-sdk-testing    test support for the SDK and for apps' own tests
-//   :okhttp    ai.teemoon.nearai:inference-sdk-okhttp    an optional transport on OkHttp
+// The Gradle build of the Kotlin SDK:
+//   :verifier  ai.near:inference-sdk-verifier   the verifier core: loaders, engine, pinned glue and modules
+//   :sigstore  ai.near:sigstore-bundle-verification   Sigstore bundles, verified offline; knows nothing of the SDK
+//   :sdk       ai.near:inference-sdk            the high-level layer; re-exports the core
+//   :testing   ai.near:inference-sdk-testing    test support for the SDK and for apps' own tests
+//   :okhttp    ai.near:inference-sdk-okhttp    an optional transport on OkHttp
 //   :android   the AAR: the core plus the engine's seam over Jetpack JavaScriptEngine
 plugins {
     kotlin("jvm") version "2.5.0" apply false

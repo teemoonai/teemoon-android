@@ -49,7 +49,7 @@ class BraveAnswersReplyTest {
 
     @Test fun everyWayToAskGetsProseAndSources() = runTest(dispatcher) {
         val dao = FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
-        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _, _, _, _ -> transport { if (place.id == "brave") raw else "ok" } })
+        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _ -> transport { if (place.id == "brave") raw else "ok" } })
         fun check(how: String) { val reply = vm.state.value.messages.last()
             assertEquals(how, clean, reply.text); assertEquals(how, listOf("https://a.example.org/page", "https://b.example.org/page"), reply.sources.map { it.url })
             seen.firstOrNull { !isClean(it) }?.let { throw AssertionError("$how: seen while it streamed: $it") }
@@ -67,7 +67,7 @@ class BraveAnswersReplyTest {
         place = Provider.fireworks.copy(id = "next")
         val dao = FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = "a chat", timestamp = 0) }
         val rows = listOf(MessageEntity("q", "t", "user", "what is $cost", 1), MessageEntity("a", "t", "assistant", raw, 2)); dao.messages += rows
-        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _, _, _, _ -> transport { "ok" } })
+        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _ -> transport { "ok" } })
         vm.restore(rows); assertEquals(listOf("what is $cost", clean), vm.state.value.messages.map { it.text })
         assertTrue("a copied block names made-up sources: none are shown", vm.state.value.messages.last().sources.isEmpty())
         vm.send("go on"); advanceUntilIdle()
@@ -82,7 +82,7 @@ class BraveAnswersReplyTest {
             val wire = object : GenerationTransport { override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
                 onPartial("The tag is"); onPartial("The tag is $tail"); streamed = vm.state.value.messages.last().text
                 kotlinx.coroutines.awaitCancellation() } }
-            vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _, _, _, _ -> wire })
+            vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _ -> wire })
             vm.send("how is it written"); advanceUntilIdle(); vm.stop(); advanceUntilIdle()
             val how = "stopped at $tail"
             assertEquals("$how: held back while it streams", "The tag is ", streamed)

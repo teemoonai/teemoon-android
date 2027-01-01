@@ -1,6 +1,6 @@
 // Records a transition for MotionRules: Compose's clock stepped by hand, 16 ms a frame, and in each frame the root
 // bounds (dp) and opacity (MotionAlpha) of every named node, plus a picture of the screen for the frame strip a person reviews.
-// Runs under Robolectric (test only; the maintainer "Yes", 2026-11-14) with native graphics, so the pictures are real renders.
+// Runs under Robolectric (test only) with native graphics, so the pictures are real renders.
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.MotionAlpha

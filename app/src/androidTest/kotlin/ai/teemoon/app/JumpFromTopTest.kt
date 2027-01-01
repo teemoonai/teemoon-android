@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
 // android-only: does "scroll to the top of a long chat, then tap jump to latest" stutter? The iOS parity check of 1.2.0
-// (the maintainer sees a stutter doing exactly this on iOS). Driven by tools/jump_from_top.sh, which installs the e2e app, runs
+// (sees a stutter doing exactly this on iOS). Driven by tools/jump_from_top.sh, which installs the e2e app, runs
 // this once, pulls what it wrote and cuts the clip.
 //
 // WHY NO COMPOSE TEST RULE. A compose rule swaps every window's Recomposer for one on the TEST frame clock: animations

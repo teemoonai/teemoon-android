@@ -1,7 +1,7 @@
-// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.0)
+// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.2)
 //
-// Freeze item A, "honesty" (the maintainer, 2026-11-08). Each test pins the CONDITION a line must meet in the state that
-// shows it, not its words: the words went through the review page.
+// Freeze item A, "honesty". Each test pins the CONDITION a line must meet in the state that
+// shows it, not its words: the words were approved separately.
 //
 // A1: the TLS probe (TlsAttestationVerifier) is a separate, unauthenticated connection to the model node's direct host. The
 // chat itself goes to near.ai's gateway, and that connection is not pinned. A line that says the chat's connection ends
@@ -77,7 +77,7 @@ class HonestyFreezeTest {
     }
 
     /**
-     * The gateway pin lines, approved word for word (the maintainer 2026-12-26): the chat is pinned to the key the gateway's attestation
+     * The gateway pin lines, approved word for word: the chat is pinned to the key the gateway's attestation
      * binds (TeeContext.pinnedFingerprint) only when that binding holds, so the probe row says "pinned" only then; the limits row names
      * what rides standard WebPKI.
      */

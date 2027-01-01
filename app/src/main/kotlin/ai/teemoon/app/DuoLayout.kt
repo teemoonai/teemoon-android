@@ -1,11 +1,11 @@
-// design: #35 A2, "the sidebar idiom" (docs/design/35-unfolded-videos/A2/README.md on design/35-unfolded-variants (iOS v1.3.0);
-// The maintainer "Accept a2", 2026-12-15) — ANDROID LEADS. iOS is building the same spec in parallel as a NavigationSplitView; the
+// design: A2, "the sidebar idiom" (docs/design/35-unfolded-videos/A2/README.md on design/35-unfolded-variants (iOS v1.3.2)) —
+// ANDROID LEADS. iOS is building the same spec in parallel as a NavigationSplitView; the
 // Swift files this will track are named in ports.json.
 //
 // At EXPANDED width (the Duo unfolded, 951×669 dp; tablets and other foldables at ≥ 840 dp and 600 dp on the short side) the chats list is a sidebar
 // beside the chat, folded and unfolded by a toggle in the chat's leading slot; the where sheet is a popover off the where
-// chip; #35 V2: where and trust ("who can read this?") share the trailing inspector, settings are two columns (#35 V2, the design lead's pick
-// 2026-12-19; design/35-variants/). Compact and medium width keep the phone layout exactly: every function here answers
+// chip; where and trust ("who can read this?") share the trailing inspector, settings are two columns (the chosen variant;
+// design/35-variants/). Compact and medium width keep the phone layout exactly: every function here answers
 // today's value when `expanded` is false (DuoLayoutTest.belowExpandedEverySheetIsTodaysSheetAndBackIsTodays).
 package ai.teemoon.app
 
@@ -42,17 +42,17 @@ internal object DuoLayout {
     val POPOVER_WIDTH: Dp = 400.dp
     val POPOVER_MAX_HEIGHT: Dp = 460.dp
     /**
-     * #35 polish (pm's design calls, 2026-12-18; measured on the iPhone Duo simulator unfolded, 951 x 669 pt, the same day):
+     * Polish (design calls; measured on the iPhone Duo simulator unfolded, 951 x 669 pt, the same day):
      * ONE top band across both panes, 58 dp below the status bar, and every bar item in it — the sidebar's toggle, title,
      * filter and compose, the chat's title block, settings and (folded) toggle and compose — centred on the band's one line
      * (Apple Messages and teemoon iOS: 58 pt, every item on y 48). DuoBandAlignmentTest reads the bounds and holds ±0.5 dp.
      */
     val BAR: Dp = 58.dp
-    /** The sidebar widens to Messages' 375 dp once the window is at least 900 dp wide (pm call 3); below, [LIST] as before. */
+    /** The sidebar widens to Messages' 375 dp once the window is at least 900 dp wide; below, [LIST] as before. */
     const val WIDE_LIST_MIN_WIDTH_DP = 900f
     val LIST_WIDE: Dp = 375.dp
     /**
-     * The open chat's row (pm call 4, replacing A2's 20 % wash): the accent as a fill, inset 20 dp from each side of the
+     * The open chat's row (call 4, replacing A2's 20 % wash): the accent as a fill, inset 20 dp from each side of the
      * sidebar, white title and meta text on it. The rows' text keeps one leading edge whether selected or not
      * ([SELECTION_INSET] + [ROW_PADDING]); the section headers start there too.
      */
@@ -71,7 +71,7 @@ internal object DuoLayout {
 
     /**
      * A vertical hinge inside the window carries the split: the list is the screen left of it and the chat starts after
-     * it, so no row is cut by the Duo's gap (pm 2026-12-15). With no hinge, or a horizontal one, the list is [listWidth].
+     * it, so no row is cut by the Duo's gap. With no hinge, or a horizontal one, the list is [listWidth].
      */
     fun split(windowWidthDp: Float, hinge: Hinge?): Split {
         if (hinge == null || !hinge.vertical || hinge.leftDp <= 0f || hinge.rightDp >= windowWidthDp) return Split(listWidth(windowWidthDp), 0.dp)
@@ -86,7 +86,7 @@ internal object DuoLayout {
 
     /**
      * How sheet A (and B over it) presents. Below expanded width every sheet is today's sheet.
-     * #35 V2 (the design lead's pick, 2026-12-19): at expanded width "who can read this?" (trust) is the trailing
+     * At expanded width "who can read this?" (trust) is the trailing
      * [INSPECTOR] — the conversation narrows in place, nothing dimmed (it replaced A2's centred dialog) — and so is the where
      * sheet off the composer chip (A2's popover); settings take the window as two [COLUMNS] (categories | page). A
      * [POPOVER] is for small pickers only: browse models ([presentationB]) and attach.
@@ -108,7 +108,7 @@ internal object DuoLayout {
         sheetA == null -> Presentation.NONE
         !expanded -> Presentation.SHEET
         sheetA == Route.Threads -> Presentation.SIDEBAR
-        // #35 V2 (2026-12-19, matching the approved stills and iOS): where (A2's popover) and trust (A2's dialog) share the
+        // Matching the approved stills and iOS: where (A2's popover) and trust (A2's dialog) share the
         // trailing inspector; the column swaps its content when the other opens. Browse models is a popover ([presentationB]).
         sheetA == Route.Where || sheetA == Route.ReasoningLevels || sheetA == Route.Trust -> Presentation.INSPECTOR
         (sheetA == Route.CloudKeyPicker || sheetA == Route.AddKeys) && firstRunPush -> Presentation.SHEET
@@ -118,7 +118,7 @@ internal object DuoLayout {
 
     /**
      * How sheet B (over sheet A) presents: today's sheet, except "browse models" at expanded width, a small picker, which is
-     * the popover off the chip (#35 V2: popovers are for small pickers only — browse models and attach).
+     * the popover off the chip (V2: popovers are for small pickers only — browse models and attach).
      */
     fun presentationB(sheetB: Route?, expanded: Boolean): Presentation = when {
         sheetB == null -> Presentation.NONE
@@ -172,7 +172,7 @@ internal object DuoLayout {
     /**
      * Whether the root's back handler takes back. Below expanded width: today's rule (`route != null && route != Threads`).
      * At expanded width the chat is the root of a split, and back from it is the activity's: it never reopens a folded
-     * list (pm 2026-12-15), and with the list shown there is nothing to go back to.
+     * list, and with the list shown there is nothing to go back to.
      */
     fun backEnabled(route: Route?, expanded: Boolean): Boolean = route != null && route != Route.Threads && !(expanded && route is Route.Chat)
 
@@ -209,7 +209,7 @@ internal class ColumnSlide {
 }
 
 /**
- * The selected sidebar row's look (pm call 4, revised the same day for every theme): the theme's accent as a solid fill
+ * The selected sidebar row's look (call 4, revised the same day for every theme): the theme's accent as a solid fill
  * with WHITE title and meta text only where white on that accent reads at 4.5:1 or better. Where it doesn't (dark orange
  * #FF7A1A is 2.9:1; most dark accents and several themes' accents are light), the row is the accent at 18 % over the
  * sidebar's ground with the theme's normal ink, and a 3 dp accent bar at its leading edge carries the selection.

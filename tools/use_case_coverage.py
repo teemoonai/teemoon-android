@@ -7,7 +7,7 @@
     python3 tools/use_case_coverage.py --gaps                         # list every uncovered case per platform
 
 A cell names tests as `Class#method`, comma-separated, each optionally followed by `(part)` or `(live)`. `—` is a gap;
-`n/a: …` is a case that does not exist on that platform. Android tests are looked up in app/src/androidTest; iOS
+`n/a: …` is a case that does not exist on that platform. Android tests are looked up in app/src/androidTest, sharedTest and test; iOS
 tests in teemoonUITests/<Class>.swift at --ref (default `main`, read through git so the checkout's own branch does
 not matter — the iOS working tree is often on a bench branch).
 
@@ -23,7 +23,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs/USE_CASES.md"
-ANDROID_TESTS = ROOT / "app/src/androidTest/kotlin/ai/teemoon/app"
+ANDROID_TESTS = [ROOT / f"app/src/{s}/kotlin/ai/teemoon/app" for s in ("androidTest", "sharedTest", "test")]
 ROW = re.compile(r"^\| ([A-Z]\d+) \| (.+?) \| (sim|device|live) \| (.+?) \| (.+?) \|$")
 REF = re.compile(r"([A-Za-z0-9_]+)#([A-Za-z0-9_]+)( \((?:part|live)[^)]*\))?")
 
@@ -45,8 +45,7 @@ def refs(cell):
 
 
 def android_source(cls):
-    f = ANDROID_TESTS / f"{cls}.kt"
-    return f.read_text() if f.is_file() else None
+    return next((f.read_text() for f in (d / f"{cls}.kt" for d in ANDROID_TESTS) if f.is_file()), None)
 
 
 def ios_source(ios, ref, cls, cache={}):

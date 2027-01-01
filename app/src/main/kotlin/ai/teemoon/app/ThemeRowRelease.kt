@@ -1,12 +1,12 @@
-// ports: teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.0; ThemeRowPicker.close(at:), closesAt, sparkles(at:), Tween's
-//        peak, RowSquish.land/.duck), teemoon/Views/Chat/JumpCharacterView.swift (iOS v1.3.0; :84, the row stays up until
-//        closesAt, then the jump character draws at home), teemoon/Settings/JumpCharacter.swift (iOS v1.3.0; :423,
+// ports: teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.2; ThemeRowPicker.close(at:), closesAt, sparkles(at:), Tween's
+//        peak, RowSquish.land/.duck), teemoon/Views/Chat/JumpCharacterView.swift (iOS v1.3.2; :84, the row stays up until
+//        closesAt, then the jump character draws at home), teemoon/Settings/JumpCharacter.swift (iOS v1.3.2; :423,
 //        releaseRow: the pick is saved; back on the start the preview ends and nothing is saved). Release semantics as at
 //        iOS release/1.1.2 c406bd37 (a lift during the opening closes at once; ThemeRowFeelTests.aSlideDuringTheOpeningPicks).
 //
-// The row's close, as pure motion (ThemeRowReleaseTest): every slot's pose at each ms after the lift. The maintainer 2026-12-08 (via
-// pm): "Android also doesnt have the animation after selecting character in row where it cutely hops or moves to the correct
-// position". The motion was settled on iOS; this is its values, one for one (pt → dp).
+// The row's close, as pure motion (ThemeRowReleaseTest): every slot's pose at each ms after the lift. After a
+// pick the character cutely hops or moves to the correct
+// position. The motion was settled on iOS; this is its values, one for one (pt → dp).
 //
 // - The pick double-hops where it is (up 26, down; up 18, down: 0.71 s), lands with a squash after each descent, and
 //   sparkles from the first landing. Then, only if its seat is more than 4 dp away, it hops home along the edge in 0.42 s:

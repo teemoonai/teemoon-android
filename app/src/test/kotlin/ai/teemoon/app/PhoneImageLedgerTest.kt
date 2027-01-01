@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * IMAGES.md §4b (the maintainer 2026-11-12): the ceiling counts the most memory this app has seen free here (it only
+ * IMAGES.md §4b: the ceiling counts the most memory this app has seen free here (it only
  * rises); an image turn the OS killed is remembered for that model on this phone — the next one is refused with the
  * permanent line, never retried. A kill ends the process mid-turn, so it is found at the next launch: the turn's
  * marker is still set.

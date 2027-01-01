@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.0; the timer; iOS has no test of it — these are Android's)
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.2; the timer; iOS has no test of it — these are Android's)
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord

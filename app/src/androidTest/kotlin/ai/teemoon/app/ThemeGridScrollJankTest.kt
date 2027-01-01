@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
-// android-only: the appearance grid's frames under flings (perf/120-theme-grid-scroll, the maintainer 2026-12-08 on the Pixel:
-// "Setting appearance themes is not smoothly scrolling"). Settings → appearance, then three flings down and up the grid
+// android-only: the appearance grid's frames under flings (perf/120-theme-grid-scroll, on a Pixel
+// the grid did not scroll smoothly). Settings → appearance, then three flings down and up the grid
 // (each mini chat is the real ChatScreen in its theme: ThemeMiniChat). FrameMetrics on the activity's window collects every
 // frame from the first fling to the last one's settle; logcat (tag teemoon, "[gridscroll]") gets the frame count, frames
 // over 8.3 and 16.6 ms, p50 / p90 / p99 / max, and p50/p99 per stage. Numbers only, no gate. Modelled on

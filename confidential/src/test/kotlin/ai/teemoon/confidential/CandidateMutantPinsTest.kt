@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 1.1.1 audit A15: the four mutants of the listed-enclave check (C3a) that no test killed at f2f859bc. Each test here
+ * The four mutants of the listed-enclave check that no test killed at f2f859bc. Each test here
  * goes red under its mutant: A03 drops the key-in-quote compare (ModelCandidates.check), A05 drops QuoteChecks on a
  * sibling, A10 drops candidatesBroken from the binding rule (ConfidentialSession.e2eeBindingIntact), A19 asks the list
  * with a nonce other than the one it checks against (AttestationService.fetchCandidateList).

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.0; ChatTitleSanitiser.isEmojiPart)
+// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.2; ChatTitleSanitiser.isEmojiPart)
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals
@@ -11,7 +11,7 @@ import org.junit.Test
  * Android runtime may not (java.lang.Character.isEmoji is JDK 21+). [EmojiTable] carries it as ranges, generated from Unicode 16.
  * This holds the table to Unicode 16's published Emoji property (`unicode/emoji-16.0.txt`), scalar by scalar, and not to the
  * build JDK's: each JDK knows its own Unicode version, so a newer JDK (25.0.5 knows emoji Unicode 16 doesn't) failed a table
- * that is right (parity round, 2026-12-17: the cloud builds on JDK 25). The app's behaviour is the table's, unchanged.
+ * that is right (parity round: the cloud builds on JDK 25). The app's behaviour is the table's, unchanged.
  * The kit's emoji cases (flag-and-castle, emoji-only, keycap in ChatTitleKitTest) hold the rule's use of it.
  */
 class ChatTitleEmojiTest {

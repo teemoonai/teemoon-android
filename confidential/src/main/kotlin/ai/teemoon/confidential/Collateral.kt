@@ -1,8 +1,8 @@
 // ports: teemoon/Confidential/CollateralService.swift (iOS v1.2.1)
-//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; backlog #52: the four per-FMSPC requests at once, read in
+//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; the four per-FMSPC requests at once, read in
 //        the serial order; one fetch in flight per FMSPC)
-//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; backlog #48 only: discardCollateral, the shared cache key)
-//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; backlog #52 part 2: the per-FMSPC fields kept on disk across
+//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; only: discardCollateral, the shared cache key)
+//        teemoon/Confidential/CollateralService.swift (iOS v1.2.1; the per-FMSPC fields kept on disk across
 //        launches, CollateralDiskCache; sorted-key JSON so dcap-qvl's input is byte-identical from disk or Intel)
 //
 // What stays of teemoon's own Intel client since near.ai's shared SDK fetches the collateral (docs/SDK_ADOPTION.md step 4, 2026-12-22;
@@ -16,10 +16,10 @@ class CollateralHttpException(val status: Int, val host: String, val path: Strin
     if (status < 0) "no response from $host" else "HTTP $status from $host (${path.split('/').lastOrNull { it.isNotEmpty() } ?: path})")
 
 /**
- * A retry hint on a refused answer, read as near.ai's inference SDK reads it (go/retry.go responseRetryDelay, read 2026-12-19; #155):
+ * A retry hint on a refused answer, read as near.ai's inference SDK reads it (go/retry.go responseRetryDelay, read):
  * `Retry-After-Ms` first (milliseconds), then `Retry-After` (seconds, or an HTTP date); a number may have a fraction. Over two minutes,
  * the hint means "don't retry" ([TooLong]). A header that can't be read is skipped for the next; when a hint is there and none can be
- * read, upstream does not retry ([Unreadable]; security review of #155, F6). A date already past is "now".
+ * read, upstream does not retry ([Unreadable]). A date already past is "now".
  *
  * A number is ASCII digits with at most one dot between digits (".5" too), nothing else: Kotlin's `toDoubleOrNull` also takes "NaN",
  * "Infinity", exponents ("1e999") and type suffixes ("5d", "5f"), none of which is a delay a server meant.
@@ -30,7 +30,7 @@ sealed interface RetryAfter {
     data class Delay(val ms: Long) : RetryAfter
     /** Asked to wait longer than two minutes: upstream does not retry at all. */
     data object TooLong : RetryAfter
-    /** A hint was there but none could be read (security review of #155, F6): upstream does not retry. */
+    /** A hint was there but none could be read: upstream does not retry. */
     data object Unreadable : RetryAfter
 
     companion object {
@@ -66,7 +66,7 @@ sealed interface RetryAfter {
 }
 
 /**
- * Where an attestation request's retry hint goes (#155 round 2): the attestation seam answers only (status, body), so the production
+ * Where an attestation request's retry hint goes: the attestation seam answers only (status, body), so the production
  * client notes a refused answer's [RetryAfter] here, in the calling coroutine's context, and the leg that asked reads it
  * ([AttestationService] legs, [hinted]). Outside a [hinted] call nothing is noted. A test seam notes one the same way.
  */

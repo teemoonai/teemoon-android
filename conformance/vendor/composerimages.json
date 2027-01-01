@@ -2,7 +2,7 @@
  "fixtureClass": "composerimages",
  "kitVersion": "0.7.0",
  "sourceOfTruth": "teemoon-ios",
- "spec": "docs/IMAGES.md §4d (composer images as one state machine, the maintainer, 2026-11-11; 21:30Z attach-sheet rule)",
+ "spec": "docs/IMAGES.md §4d (composer images as one state machine, with the attach-sheet rule)",
  "rule": "Every state x event cell gives the next state and its effects, in order. A cell left out of a platform's table is a test failure. Images leave the composer only by remove or a send; sendImages only when the model reads images.",
  "states": {
   "empty": "no image in the composer",

@@ -10,7 +10,7 @@
 set -euo pipefail
 
 program="${1:?usage: ./run.sh PROGRAM}"
-app=ai.teemoon.nearai.examples
+app=ai.near.inference.examples
 
 # run-as works only for a debug build.
 write_private_file() { adb shell "run-as $app sh -c 'umask 077; mkdir -p files; cat > files/$1'"; }

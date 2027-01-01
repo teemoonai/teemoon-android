@@ -1,9 +1,9 @@
-// ports: teemoonTests/AuditIndexTests.swift (iOS v1.3.0; the AuditIndex suite; EgressRollupTests' splitNodeFindings
+// ports: teemoonTests/AuditIndexTests.swift (iOS v1.3.2; the AuditIndex suite; EgressRollupTests' splitNodeFindings
 //        belongs to TrustLadderSupport and everydayRollupWorstClassWins is in TrustVerdictTest)
-//        teemoonTests/AuditLinkScopingTests.swift (iOS v1.3.0)
-//        teemoonTests/AuditIndexStampTests.swift (iOS v1.3.0)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; exposureSummaryDecodesOptionally)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
+//        teemoonTests/AuditLinkScopingTests.swift (iOS v1.3.2)
+//        teemoonTests/AuditIndexStampTests.swift (iOS v1.3.2)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; exposureSummaryDecodesOptionally)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; AuditIndexRefreshTests: secondRefreshRevalidates, freshSnapshotSkipsTheFetch)
 package ai.teemoon.confidential
 
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -338,7 +338,7 @@ class AuditIndexTest {
     }
 
     /**
-     * review audit-index sweep 2026-11-06 (Android-only): a 304 revalidation moves the fetch time, which the stamp
+     * Android-only: a 304 revalidation moves the fetch time, which the stamp
      * reads ("refreshed …" / "cached … ago"), but bumped nothing a screen observes: the ladder kept "cached 3 days ago"
      * right after a revalidation. Any change to [AuditIndex.loadedAtMs] bumps the revision.
      */
@@ -358,7 +358,7 @@ class AuditIndexTest {
         idx.refresh()   // no index: a 304 changes nothing, and must not crash
     }
 
-    /** trust-audit-claim (the maintainer 2026-11-06): older than 7 days, the index is none for the everyday claim. */
+    /** trust-audit-claim: older than 7 days, the index is none for the everyday claim. */
     @Test fun aWeekOldIndexIsNotFreshForTheEverydayClaim() {
         var now = 0L
         val idx = AuditIndex(fixedIndex = AuditIndex.Index(schema = 1, images = emptyMap(), manifests = emptyMap(), measured = emptyList()), nowMs = { now })
@@ -388,9 +388,9 @@ class AuditIndexTest {
     }
 
     /**
-     * audit, 2026-11-06: "checked" — page path → the page's last commit date (UTC, YYYY-MM-DD). Optional: an index
+     * "checked" — page path → the page's last commit date (UTC, YYYY-MM-DD). Optional: an index
      * without it still decodes, and a page missing from it has no evidence date (never fresh). Decoded only; nothing
-     * displays it until the review's page says how.
+     * displays it until it is decided how.
      */
     @Test fun theCheckedDatesDecodeAndAreOptional() {
         val withDates = AuditIndex.decodeIndex("""{"schema":1,"images":{},"manifests":{},"measured":[],"checked":{"images/x/sha256-a.md":"2026-11-04"}}""".toByteArray())!!

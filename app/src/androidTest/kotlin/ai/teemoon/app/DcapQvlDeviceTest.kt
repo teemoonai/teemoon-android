@@ -25,14 +25,14 @@ import java.util.Base64
  * The kit's quotes and collateral classes against the REAL engine on Android's runtime: near.ai's dcap.wasm through the vendored
  * SDK (#137; in Jetpack JavaScriptEngine, the engine AppState installs). The JVM suite runs the same vectors (NearSdkDcapKitTest); this is where they
  * are proved on ART: verified with the recorded TCB status at now_secs, failed two years on, failed with a flipped MRTD.
- * (The class keeps its name from the native dcap-qvl binding it proved until : device lists name it.)
+ * (The class keeps its name from the native dcap-qvl binding it proved until: device lists name it.)
  */
 @RunWith(AndroidJUnit4::class)
 class DcapQvlDeviceTest {
     // the engine on the phone, as AppState installs it: JavaScriptEngine in WebView's sandbox process
     init {
         if (ai.teemoon.confidential.NearSdkVerifiers.engine == null) ai.teemoon.confidential.NearSdkVerifiers.engine =
-            ai.teemoon.nearai.verifier.android.AndroidVerifierEngine.create(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
+            ai.near.inference.verifier.android.AndroidVerifierEngine.create(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
     }
 
     private fun doc(name: String): JsonObject = Json.parseToJsonElement(javaClass.getResourceAsStream("/$name.json")!!.reader().readText()).jsonObject["vectors"]!!.jsonObject

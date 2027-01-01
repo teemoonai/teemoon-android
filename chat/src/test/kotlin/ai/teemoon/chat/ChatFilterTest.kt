@@ -1,5 +1,5 @@
-// android leads (1.2.0 chat filter model, the maintainer 2026-12-01 "is the filtering generalizable to other criteria?"): iOS ports these
-// tests with ChatFilter.kt, from the kit proposal the planning notes.
+// Android leads (1.2.0 chat filter model): iOS ports these
+// tests with ChatFilter.kt, from the kit proposal.
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.AuditIndex

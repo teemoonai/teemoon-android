@@ -1,4 +1,4 @@
-// android-only: no Swift counterpart. The load gate's decline-to-start, with one second look (pm 2026-10-30).
+// android-only: no Swift counterpart. The load gate's decline-to-start, with one second look.
 package ai.teemoon.app
 
 import ai.teemoon.inference.LocalInferenceError

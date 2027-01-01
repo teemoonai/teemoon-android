@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/GuestOSProvenance.swift (iOS v1.3.0)
+// ports: teemoon/Confidential/GuestOSProvenance.swift (iOS v1.3.2)
 package ai.teemoon.confidential
 
 /**
@@ -109,7 +109,7 @@ object GuestOSCopy {
     }
 }
 
-/** Draft wording, not yet signed off by the maintainer (2026-12-24). The iPhone shows the same lines. */
+/** Draft wording, not yet approved. The iPhone shows the same lines. */
 object GuestOSDraftCopy {
     /** DRAFT. */
     const val DSTACK_NAME = "dstack guest os"

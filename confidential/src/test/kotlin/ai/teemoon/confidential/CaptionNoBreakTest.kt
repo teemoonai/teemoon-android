@@ -1,11 +1,11 @@
-// ports: teemoonTests/CaptionNoBreakTests.swift (iOS v1.3.0; fix/kit-ink-rows; green at 990416cb, release/1.1.2 99a4ed54)
+// ports: teemoonTests/CaptionNoBreakTests.swift (iOS v1.3.2; fix/kit-ink-rows; green at 990416cb, release/1.1.2 99a4ed54)
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/** "end-to-end" never breaks across the pill's two caption lines (2026-12-05: U+2011, same visible text). */
+/** "end-to-end" never breaks across the pill's two caption lines (U+2011, same visible text). */
 class CaptionNoBreakTest {
     @Test fun theDrawnCaptionKeepsEndToEndWhole() {
         val drawn = TrustVerdict.drawn("not end-to-end encrypted")

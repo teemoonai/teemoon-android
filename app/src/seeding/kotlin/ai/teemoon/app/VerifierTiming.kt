@@ -1,15 +1,15 @@
 package ai.teemoon.app
 
-// Android-only (no Swift source; #137, 2026-12-19): times near.ai's two hardware verifiers in a normally launched app process.
+// Android-only (no Swift source): times near.ai's two hardware verifiers in a normally launched app process.
 
 import ai.teemoon.confidential.NearSdkVerifiers
-import ai.teemoon.nearai.verifier.SnpCollateral
+import ai.near.inference.verifier.SnpCollateral
 import android.content.Context
 import android.os.Trace
 import android.util.Log
 
 /**
- * One SNP and one DCAP verify, timed in the app's own process (#137, 2026-12-19). The instrumented suites cannot give this
+ * One SNP and one DCAP verify, timed in the app's own process. The instrumented suites cannot give this
  * number: under instrumentation ART refused the app's odex (a ClassLoaderContext mismatch) and ran everything interpreted. A
  * launch from the launcher, or `am start`, runs the app as a user gets it.
  *
@@ -23,7 +23,7 @@ import android.util.Log
  *
  * Reads its results from logcat (tag `teemoon`, lines starting `[verifier-timing]`), and, for a Macrobenchmark or Perfetto
  * trace, from the trace sections `nearai-verify-snp` / `nearai-verify-dcap` (the benchmark build is profileable). The first call of
- * each is the cold number: sandbox connect, isolate, glue, probe, compile and self-test (#137 P1).
+ * each is the cold number: sandbox connect, isolate, glue, probe, compile and self-test (P1).
  */
 internal object VerifierTiming {
     private const val TAG = "teemoon"
@@ -49,7 +49,7 @@ internal object VerifierTiming {
         val quote = bytes("tdx_quote")
         val collateral = String(bytes("tdx_quote_collateral.json"))
         Log.w(TAG, "[verifier-timing] start: $runs runs each, process ${android.os.Process.myPid()}")
-        // Since #137's JavaScriptEngine change (design docs/JSENGINE_VERIFIER_DESIGN.md, Pixel item P1) there is no separate load: the
+        // Since the JavaScriptEngine change (design docs/JSENGINE_VERIFIER_DESIGN.md, Pixel item P1) there is no separate load: the
         // first call of each module is the cold number, and it includes everything a verify after a fresh process pays when no warm-up
         // ran: the sandbox connect (once per process), the module's isolate, the pinned glue, the wasm probe, the module's compile and
         // its two self-test vectors. Each line names the WebView that ran it.
@@ -60,7 +60,7 @@ internal object VerifierTiming {
             NearSdkVerifiers.snpTdx().verifySnpReport(checkNotNull(NearSdkVerifiers.snpTdx().prepare(snpReport).snpReport), SnpCollateral(snpCrl), TURIN_NOW, ai.teemoon.confidential.NearSdk.APP_TCB)
         }
         val dcap = time("dcap", "nearai-verify-dcap", runs) {
-            check(NearSdkVerifiers.dcap().verify(quote, collateral, TDX_NOW).status == ai.teemoon.nearai.verifier.TcbStatus.UP_TO_DATE)
+            check(NearSdkVerifiers.dcap().verify(quote, collateral, TDX_NOW).status == ai.near.inference.verifier.TcbStatus.UP_TO_DATE)
         }
         Log.w(TAG, "[verifier-timing] done: load $load; snp $snp; dcap $dcap")
     }

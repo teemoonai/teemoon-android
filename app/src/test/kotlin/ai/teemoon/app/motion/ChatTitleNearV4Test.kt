@@ -12,6 +12,7 @@
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.ChatTitleRequest
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.app.ChatTitlesThisLaunch
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.FakeChatDao
@@ -99,7 +100,7 @@ class ChatTitleNearV4Test {
      * fixed pattern bound into its quote, so the gate needs it). Everything else is the context the session handed over, sealedModels included.
      */
     private fun rekey(c: TeeContext): TeeContext =
-        TeeContext(c.baseUrl, c.model, c.apiKey, c.attestation.copy(modelEd25519PubKey = enclave.edPub), c.gpuNodeUrl, enclave.peer())
+        TeeContext(c.baseUrl, c.model, c.apiKey, c.attestation.copy(sealedKey = NearSealedKey.today(enclave.edPub)), c.gpuNodeUrl, enclave.peer())
             .also { it.sealedModels = c.sealedModels }
 
     private val upToDate = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", "")
@@ -124,11 +125,11 @@ class ChatTitleNearV4Test {
 
         val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, endpoint, m, tee, _, effort, affinity ->
+            makeTransport = { permit, _, effort, affinity -> val endpoint = permit.place.chatCompletionsUrl; val m = permit.place.model; val tee = permit.seal?.context;
                 OpenAiTransport(endpoint, m, apiKey = "sk-test", authHeaderName = place.authHeaderName, teeContext = tee?.let(::rekey), nearWire = stub.wire,
                     extraParams = place.extraParams, providerName = place.name, effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinity) },
             generatedTitlesEnabled = { true },
-            makeTitleTransport = { p, c -> ChatTitleRequest.liveTransport(p, "sk-test", c?.let(::rekey), nearWire = stub.wire) }).also { vms += it }
+            makeTitleTransport = { permit -> val p = permit.place; val c = permit.seal?.context; ChatTitleRequest.liveTransport(ai.teemoon.confidential.permitForTests(p, "sk-test", c?.let(::rekey)), nearWire = stub.wire) }).also { vms += it }
         vm.send("a private question")
         // real IO dispatchers inside the transport: wait on the wall clock for the title job to land
         val deadline = System.currentTimeMillis() + 10_000
@@ -166,12 +167,12 @@ class ChatTitleNearV4Test {
         }.build()
         val dao = FakeChatDao(); dao.threads += ai.teemoon.chat.ThreadEntity(id = "t", title = null, timestamp = 0)
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { Provider.fireworks },
-            makeTransport = { _, _, _, _, _, _, _ -> object : ai.teemoon.inference.GenerationTransport {
+            makeTransport = { _, _, _, _ -> object : ai.teemoon.inference.GenerationTransport {
                 override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<ai.teemoon.inference.Tool>, onPartial: (String) -> Unit) =
                     ai.teemoon.inference.TurnResult(content = "A red bicycle.", finishReason = "stop").also { onPartial(it.content) }
             } },
             generatedTitlesEnabled = { true },
-            makeTitleTransport = { p, c -> ChatTitleRequest.liveTransport(p, "sk-test", c, client = client) }).also { vms += it }
+            makeTitleTransport = { permit -> val p = permit.place; val c = permit.seal?.context; ChatTitleRequest.liveTransport(ai.teemoon.confidential.permitForTests(p, "sk-test", c), client = client) }).also { vms += it }
         vm.send("what is this?")
         // real IO dispatchers inside the transport: wait on the wall clock until the title request has ended
         val deadline = System.currentTimeMillis() + 10_000

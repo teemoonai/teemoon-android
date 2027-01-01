@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.0; 1.2.1 audit FIX 2, 2026-12-16): the rollup half of each case —
+// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.2; 1.2.1 audit FIX 2): the rollup half of each case —
 //        orange hero, orange lock, AmbiguousPathCopy. The trace half (which records are untraceable) is confidential ChatPathUntraceableTest.
 //
 // The audit's scenario: a near.ai node whose recipe page is LEAKS and service-scoped, its log unbound, its boot log present (no hard break),
@@ -87,7 +87,7 @@ class ChatPathUntraceableRollupTest {
         expectWarning(rollup(s.pathTrace(host, walking = true)), "unbound log")
     }
 
-    // MARK: which pages reach the rollup (round 3, audit of record M1)
+    // MARK: which pages reach the rollup
 
     private fun resource(name: String) = Json.parseToJsonElement(File("../confidential/src/test/resources/fixtures/nearai-trust/$name").readText()).jsonObject
     private val report = resource("glm-5-3-flash-gpu04-5f7ebd85-2026-10-30T2241Z.json")
@@ -179,7 +179,7 @@ class ChatPathUntraceableRollupTest {
         assertEquals(TrustTone.ADVISORY, heroTone(AttestationSummary.HeaderSeverity.OK, r.state))
     }
 
-    // MARK: audit F2 (android-only)
+    // MARK: untraceable (android-only)
 
     /** A bound log with a host whose running files GitHub never served: pending while the fetch runs, the finding once it has failed. */
     @Test fun aFailedFetchShowsTheFindingOnceNothingIsInFlight() {

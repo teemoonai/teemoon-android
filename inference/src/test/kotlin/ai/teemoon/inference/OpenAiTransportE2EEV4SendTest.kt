@@ -1,14 +1,16 @@
-// ports: teemoonTests/E2EEV4SendTests.swift (iOS v1.3.0; iOS release/1.1.2, merge d26d1b8a; was 9f488328, implementation 35ee06f2)
+// ports: teemoonTests/E2EEV4SendTests.swift (iOS v1.3.2; iOS release/1.1.2, merge d26d1b8a; was 9f488328, implementation 35ee06f2)
 //
 // E2EE v4 on the send path, through OpenAiTransport: every sealed near.ai send is v4 and no answer sends it again as v3,
-// near.ai's unauthenticated `unsupported_encryption_version` (HTTP 400) included (the maintainer 2026-12-08, "Remove the fallback
-// (Recommended)": a forger's downgrade); the request names the attested model id; every reply opens through the v4 openers or the turn fails;
+// near.ai's unauthenticated `unsupported_encryption_version` (HTTP 400) included (the fallback was removed:
+// it was a forger's downgrade); the request names the attested model id; every reply opens through the v4 openers or the turn fails;
 // a seal that fails locally sends nothing. Android differs only in the harness: OkHttp interceptors stand in for iOS's
 // URLProtocol stub. theModelLegKeepsTheServedNameVerbatim lives in AttestationServiceTest and the session's version in
 // ConfidentialSessionTest (both :confidential).
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.modelPubKeyHex
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEEnvelope
 import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.E2EEV4
@@ -62,7 +64,7 @@ class OpenAiTransportE2EEV4SendTest {
         val transport: OpenAiTransport
         init {
             val record = AttestationRecord(composeHash = "t", mrtd = "t", osImageHash = "t", intelQuote = "", composeManifest = null, gpuArch = null,
-                gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key.edPub,
+                gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = NearSealedKey.today(key.edPub),
                 quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p",
                 attestedModelName = attested ?: model)
             val ctx = TeeContext(base, model, "k", record, null, peer)
@@ -284,8 +286,8 @@ class OpenAiTransportE2EEV4SendTest {
     }
 
     /**
-     * iOS unsupportedEncryptionVersionFailsTheTurnWithNoV3Resend (02b74841): 1.2.0 has no v4-to-v3 fallback (the maintainer 2026-12-08,
-     * via review and release: "Remove the fallback (Recommended)"; audit of d066d2f6, MEDIUM). The 400 is unauthenticated: anyone on the path to near.ai's gateway can forge it. It fails the turn
+     * iOS unsupportedEncryptionVersionFailsTheTurnWithNoV3Resend (02b74841): 1.2.0 has no v4-to-v3 fallback (it was a
+     * downgrade anyone could force). The 400 is unauthenticated: anyone on the path to near.ai's gateway can forge it. It fails the turn
      * closed with the error card every other 400 gets, nothing goes out as v3, and the next send is v4 again.
      */
     @Test fun aForgedUnsupportedVersionFailsClosedAndSendsNoV3() {

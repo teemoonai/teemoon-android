@@ -1,4 +1,4 @@
-// ports: teemoonTests/SignatureVerdictTests.swift (iOS v1.3.0)
+// ports: teemoonTests/SignatureVerdictTests.swift (iOS v1.3.2)
 //
 // TEESignatureVerifier.evaluate against two real captures, vendored byte-identical from iOS (teemoonTests/Fixtures):
 // nearai_signed_response.json (a provider_tee ecdsa signature with the model prefix) and
@@ -70,12 +70,15 @@ class SignatureVerdictTest {
                    gpuQuoteVerified: Boolean = true, modelKey: ByteArray? = null, modelKeyBound: Boolean = true) = AttestationRecord(
             composeHash = "", mrtd = "", osImageHash = "", intelQuote = "", composeManifest = null, gpuArch = null,
             gpuNodeComposeHash = null, modelFileHash = null,
-            signingAddress = gateway, gpuSigningAddress = gpu, modelEd25519PubKey = modelKey,
+            signingAddress = gateway, gpuSigningAddress = gpu, sealedKey = modelKey?.let(NearSealedKey::today),
             quoteVerification = gateway?.let { AttestationFixtures.verification(reportData(if (gatewayBound) hex(it) else ByteArray(20))) },
             gpuQuoteVerification = gpu?.let { AttestationFixtures.verification(reportData(if (gpuBound) hex(it) else ByteArray(20)), signatureValid = gpuQuoteVerified) },
             modelQuoteVerification = modelKey?.let { AttestationFixtures.verification(reportData(if (modelKeyBound) it else ByteArray(32))) },
             fetchedAt = Instant.now(), providerID = "test",
-        )
+        ).let {   // a report that doesn't name its key was refused: evidence, unlike none
+            val refused = ReportCheck(null, NearSdk.Outcome.HARD, DcapOutcome.OtherCheckFailed("refused"))
+            it.copy(gatewayCheck = refused.takeIf { gateway != null && !gatewayBound }, modelCheck = refused.takeIf { modelKey != null && !modelKeyBound })
+        }
     }
 
     // MARK: provider_tee (model node)
@@ -129,18 +132,19 @@ class SignatureVerdictTest {
         assertTrue("expected signatureMismatch, got $v", reasonOf(v) is UnverifiedReason.SignatureMismatch)
     }
 
-    @Test fun unknownAlgorithmOnATrustedAddressIsRejected() {
+    /** Never verified, and not called wrong either: there is nothing to check it by. */
+    @Test fun anUnknownAlgorithmOnATrustedAddressIsUnreadable() {
         val m = model()
         for (algo in listOf("rsa", "", "none")) {
             val v = evaluate(signature(m.sig, mapOf("signing_algo" to algo)), record(gpu = m.sig["signing_address"]), m.exchange)
-            assertTrue("$algo: expected signatureMismatch, got $v", reasonOf(v) is UnverifiedReason.SignatureMismatch)
+            assertTrue("$algo: expected unreadable, got $v", reasonOf(v) is UnverifiedReason.Unreadable)
         }
     }
 
-    @Test fun unknownSignatureKindIsRejected() {
+    @Test fun anUnknownSignatureKindIsUnreadable() {
         val m = model()
         val v = evaluate(signature(m.sig, mapOf("signature_kind" to "proxy")), record(gpu = m.sig["signing_address"]), m.exchange)
-        assertTrue("expected signatureMismatch, got $v", reasonOf(v) is UnverifiedReason.SignatureMismatch)
+        assertTrue("expected unreadable, got $v", reasonOf(v) is UnverifiedReason.Unreadable)
     }
 
     // MARK: gateway

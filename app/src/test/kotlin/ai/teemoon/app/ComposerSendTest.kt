@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The maintainer's Pixel, 2026-11-12: a send with images on a model that can't see them cleared the composer and then
+ * Seen on a Pixel: a send with images on a model that can't see them cleared the composer and then
  * refused in the view model — the images and the text were lost behind the alert, and "choose an image-capable model"
  * opened nothing (the machine was already empty). The composer fires send/blind first: the images stay, the alert shows,
  * and choose opens the where sheet with them still attached (composerimages.json: attached + send/blind → attached).

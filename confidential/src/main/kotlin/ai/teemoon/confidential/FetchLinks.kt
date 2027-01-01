@@ -39,7 +39,7 @@ internal class GpuAnswers<T>(private val scope: CoroutineScope, private val on: 
 }
 
 /**
- * Whether the app is in front, for the parts of a check (decision 6, the maintainer 2026-12-22). Android cuts a background app's network, so
+ * Whether the app is in front, for the parts of a check (decision 6). Android cuts a background app's network, so
  * a part that got no answer while the app was away says nothing about the service: it waits for the return and asks once more, inside the
  * same check, so its verdict stays "checking" and never becomes "couldn't be reached". A part that failed with the app in front all along
  * failed. iOS port pending (1.2.2). Nine seconds in another app left "nvidia couldn't be reached" until the person re-verified.

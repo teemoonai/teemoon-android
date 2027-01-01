@@ -1,0 +1,1178 @@
+{
+ "fixtureClass": "signaturehold",
+ "sourceOfTruth": "teemoon-ios",
+ "rule": "One place: near.ai and a model, whichever setup names them and in whatever case the model's name is typed. A setup deleted and added again is still held. A wrong signature holds every request there: send, retry, a queued message, a title, the next request of a turn. near.ai is checked again with a record asked for after the mismatch. A passed check lets one turn go after a tap (the release, which that turn's requests carry). A verified reply that left after the last wrong one clears the place, when its signature is at least as strong as both the failed one's claimed kind and the strongest kind verified for that model since the app started (gateway is weaker than enclave). A failed signature whose kind isn't known (or doesn't agree with its text's shape) claims the enclave's. So relabelling an enclave signature as the gateway's lowers nothing. Accepted: a model that moves to gateway signatures while held stays held until the app is restarted or another model is used. A second wrong signature before that blocks it, and no later check or reply lifts it. A signature that is missing, unavailable or unattested neither holds nor clears. Adopting a record, refreshing or switching changes nothing. The key check made when a key is saved is not held: it carries none of the person's words. In memory only.",
+ "stepsRule": "do: wrong (cause, signer: the failed signature's claimed kind, 'gateway' or 'enclave', absent when unknown), checkStarted, checkEnded (result), release, verified (sent: 'after' the last wrong verdict or 'before' it; by: 'enclave', the default, or 'gateway'), silent (no verdict or one that says nothing), request (ticket: 'none', 'released' the turn that took the last release; admitted). phase: what the place is in after the step; 'clear' is no hold.",
+ "cases": [
+  {
+   "name": "nothing wrong",
+   "steps": [
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": true,
+     "phase": "clear",
+     "replies": 0
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "held at once, checking holds",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": false,
+     "phase": "checking",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "a failed check holds, and can be made again",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "failed",
+     "phase": "failed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "failed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": false,
+     "phase": "failed",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "a check that didn't finish holds, and can be made again",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "unfinished",
+     "phase": "unfinished",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "unfinished",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "passed: nothing goes without a tap",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "one tap releases one turn",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "a verified reply after the release clears",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "phase": "clear",
+     "replies": 0
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": true,
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "a verified reply from before the mismatch does not",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "before",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "no signature on the released reply: held for the next tap",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "silent",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "a second wrong blocks",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "wrong",
+     "cause": "wrongSigner",
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": false,
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "checkStarted",
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "release",
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "phase": "blocked",
+     "replies": 2
+    }
+   ]
+  },
+  {
+   "name": "a second wrong during the check blocks",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "blocked",
+     "replies": 2
+    },
+    {
+     "do": "request",
+     "ticket": "none",
+     "admitted": false,
+     "phase": "blocked",
+     "replies": 2
+    }
+   ]
+  },
+  {
+   "name": "after a clear, the count starts again",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "phase": "clear",
+     "replies": 0
+    },
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "a gateway failure, cleared by a gateway signature",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "signer": "gateway",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "a gateway failure, cleared by an enclave signature",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "signer": "gateway",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "enclave",
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "an enclave failure is not cleared by a gateway signature",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "signer": "enclave",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "an enclave failure, cleared by an enclave signature",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "signer": "enclave",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "enclave",
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "an unknown kind needs the enclave's",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "an enclave was verified before: a failure that claims the gateway still needs the enclave",
+   "steps": [
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "enclave",
+     "phase": "clear",
+     "replies": 0
+    },
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "signer": "gateway",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "enclave",
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "only the gateway was verified before: its failure is cleared by the gateway",
+   "steps": [
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "clear",
+     "replies": 0
+    },
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "signer": "gateway",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "clear",
+     "replies": 0
+    }
+   ]
+  },
+  {
+   "name": "an enclave signature of an earlier reply, arriving while held, raises what is needed",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "signer": "gateway",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "before",
+     "by": "enclave",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  },
+  {
+   "name": "an enclave was verified, then cleared once: the count starts again, the bar does not",
+   "steps": [
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "signer": "enclave",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "enclave",
+     "phase": "clear",
+     "replies": 0
+    },
+    {
+     "do": "wrong",
+     "cause": "replyDiffers",
+     "signer": "gateway",
+     "phase": "due",
+     "replies": 1
+    },
+    {
+     "do": "checkStarted",
+     "phase": "checking",
+     "replies": 1
+    },
+    {
+     "do": "checkEnded",
+     "result": "passed",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "release",
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "request",
+     "ticket": "released",
+     "admitted": true,
+     "phase": "passed",
+     "replies": 1
+    },
+    {
+     "do": "verified",
+     "sent": "after",
+     "by": "gateway",
+     "phase": "passed",
+     "replies": 1
+    }
+   ]
+  }
+ ],
+ "causes": [
+  {
+   "differs": "request",
+   "cause": "questionDiffers"
+  },
+  {
+   "differs": "response",
+   "cause": "replyDiffers"
+  },
+  {
+   "differs": "both",
+   "cause": "bothDiffer"
+  },
+  {
+   "differs": "prefix",
+   "cause": "badSignature"
+  },
+  {
+   "differs": "signer",
+   "cause": "wrongSigner"
+  },
+  {
+   "differs": "signature",
+   "cause": "badSignature"
+  }
+ ],
+ "checkRule": "What the new check says once it ended. askedAfter: the record was asked for after the mismatch. policy: the send gate's own for that record; only allow passes, since confirm means a check couldn't be made. sealable: the record has a key to seal to.",
+ "checks": [
+  {
+   "askedAfter": true,
+   "fetchFailed": false,
+   "hardFailure": false,
+   "pending": false,
+   "policy": "allow",
+   "sealable": true,
+   "result": "passed"
+  },
+  {
+   "askedAfter": false,
+   "fetchFailed": false,
+   "hardFailure": false,
+   "pending": false,
+   "policy": "allow",
+   "sealable": true,
+   "result": "unfinished"
+  },
+  {
+   "askedAfter": true,
+   "fetchFailed": false,
+   "hardFailure": true,
+   "pending": false,
+   "policy": "block",
+   "sealable": true,
+   "result": "failed"
+  },
+  {
+   "askedAfter": true,
+   "fetchFailed": true,
+   "hardFailure": false,
+   "pending": false,
+   "policy": "allow",
+   "sealable": true,
+   "result": "unfinished"
+  },
+  {
+   "askedAfter": true,
+   "fetchFailed": false,
+   "hardFailure": false,
+   "pending": true,
+   "policy": "allow",
+   "sealable": true,
+   "result": "unfinished"
+  },
+  {
+   "askedAfter": true,
+   "fetchFailed": false,
+   "hardFailure": false,
+   "pending": false,
+   "policy": "confirm",
+   "sealable": true,
+   "result": "unfinished"
+  },
+  {
+   "askedAfter": true,
+   "fetchFailed": false,
+   "hardFailure": false,
+   "pending": false,
+   "policy": "block",
+   "sealable": true,
+   "result": "unfinished"
+  },
+  {
+   "askedAfter": true,
+   "fetchFailed": false,
+   "hardFailure": false,
+   "pending": false,
+   "policy": "allow",
+   "sealable": false,
+   "result": "unfinished"
+  }
+ ],
+ "claimedRule": "Whose signature a failed one claims to be: kind and parts of the signed text must agree.",
+ "claimed": [
+  {
+   "kind": "gateway",
+   "parts": 2,
+   "signer": "gateway"
+  },
+  {
+   "kind": "gateway",
+   "parts": 3,
+   "signer": null
+  },
+  {
+   "kind": "provider_tee",
+   "parts": 3,
+   "signer": "enclave"
+  },
+  {
+   "kind": "provider_tee",
+   "parts": 2,
+   "signer": "enclave"
+  },
+  {
+   "kind": "proxy",
+   "parts": 2,
+   "signer": null
+  }
+ ],
+ "notHeld": [
+  {
+   "name": "the key check when a key is saved, while a place is held",
+   "why": "it carries none of the person's words",
+   "admitted": true
+  }
+ ],
+ "wordsRule": "The approved words, word for word. {device} is the device's own name (iOS: iphone or ipad; Android: phone). The card: title, then one message of the paragraphs in card.order with card.separator between them: the state (it changes, so it comes first and is on screen at the largest text), then the cause, then 'why' in the states of card.whyIn. Buttons by state, in order: card.buttons. In 'blocked', closing the card any other way (back, escape, outside the sheet) does what 'dontSend' does: it closes and keeps the typed text. lock: the chat's lock and the trust page's title while held. refused: what Shortcuts says and a refused turn shows. stopped: a turn cut between two of its requests.",
+ "words": {
+  "title": "a reply failed its signature check",
+  "cause": {
+   "replyDiffers": "the signature near.ai sent doesn't match the reply that reached this {device}.",
+   "questionDiffers": "the signature near.ai sent doesn't match the message this {device} sent.",
+   "bothDiffer": "the signature near.ai sent matches neither your message nor the reply.",
+   "wrongSigner": "the reply was signed by a key teemoon didn't find in any enclave it checked.",
+   "badSignature": "the signature on the reply doesn't check out."
+  },
+  "why": "something may have been changed on the way, or near.ai or teemoon made a mistake. teemoon can't tell which, so it paused sending to this model.",
+  "state": {
+   "checking": "checking near.ai's secure enclaves again.",
+   "passed": "near.ai passed a new check. that doesn't explain the reply.",
+   "failed": "the new check failed. sending stays blocked.",
+   "unfinished": "the new check didn't finish. sending stays blocked.",
+   "blocked": "a second reply failed its signature check. teemoon stopped sending to this model."
+  },
+  "button": {
+   "send": "send",
+   "dontSend": "don't send",
+   "checkAgain": "check again",
+   "changeModel": "change model"
+  },
+  "lock": "sending blocked",
+  "refused": "not sent. a reply from this model failed its signature check. open teemoon.",
+  "stopped": "a reply failed its signature check",
+  "card": {
+   "order": [
+    "state",
+    "cause",
+    "why"
+   ],
+   "separator": "\n\n",
+   "whyIn": [
+    "checking",
+    "passed",
+    "failed",
+    "unfinished"
+   ],
+   "buttons": {
+    "checking": [
+     "dontSend"
+    ],
+    "passed": [
+     "send",
+     "dontSend"
+    ],
+    "failed": [
+     "checkAgain",
+     "changeModel"
+    ],
+    "unfinished": [
+     "checkAgain",
+     "changeModel"
+    ],
+    "blocked": [
+     "changeModel",
+     "dontSend"
+    ]
+   }
+  },
+  "replies": {
+   "one": "one reply didn't check out",
+   "many": "{count} replies didn't check out"
+  },
+  "repliesDetail": {
+   "one": "one answer didn't carry a valid signature from {model}'s enclave key.",
+   "many": "the last answer didn't carry a valid signature from {model}'s enclave key."
+  }
+ },
+ "placesRule": "Two near.ai setups' models: whether a hold made under the first name stands for the second.",
+ "places": [
+  {
+   "name": "the same model in a setup deleted and added again",
+   "first": "z-ai/glm",
+   "second": "z-ai/glm",
+   "same": true
+  },
+  {
+   "name": "the model's name in another case",
+   "first": "z-ai/glm",
+   "second": "Z-AI/GLM",
+   "same": true
+  },
+  {
+   "name": "another model",
+   "first": "z-ai/glm",
+   "second": "z-ai/glm-fp8",
+   "same": false
+  }
+ ],
+ "pageRule": "While held, the trust page's 'signed replies' step is failed, everyday and expert, titled words.replies with the step's 'replies' (the wrong replies behind the hold), whatever the record's own count says: the check's new record starts at none. The other steps keep their marks. Once the hold is cleared the step reads from the record again. The line under the title is words.repliesDetail: 'one' for one wrong reply, 'many' for more."
+}

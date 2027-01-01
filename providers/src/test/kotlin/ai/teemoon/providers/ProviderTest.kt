@@ -1,4 +1,4 @@
-// ports: teemoonTests/PrivateHostTests.swift (iOS v1.3.0) — the private-host half. That Swift suite was WRITTEN from
+// ports: teemoonTests/PrivateHostTests.swift (iOS v1.3.2) — the private-host half. That Swift suite was WRITTEN from
 //        this one: the label-count bug was reported upstream from here on 2026-09-20, and iOS then added the
 //        both-ends-of-every-range cases which were mirrored back. What it still had and this did not — the trailing
 //        root dot, `::1`, the shipped presets as public hosts — is folded in above.
@@ -68,7 +68,7 @@ class ProviderTest {
      * other way — a range that silently grows hands "stays on your own network"
      * to addresses that are not on it.
      *
-     * One address either side of each bound. Raised by the teemoon-ios session
+     * One address either side of each bound. Raised from the iOS side
      * after the 2026-09-20 exchange; mirrored here because the guard is this
      * side's and the Swift's suite is not.
      */

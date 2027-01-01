@@ -4,7 +4,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -24,12 +23,10 @@ class ComposeHiddenServiceTest {
     private val good = "nearaidev/app:v1@sha256:$digest"
     private val evil = "ghcr.io/example/app:evil"
 
-    /** The bad files of the SDK's own cross-check, with a near.ai image as the one that verifies. */
+    /** Bad files near.ai's SDK refuses, with a near.ai image as the one that verifies. */
     internal fun sdkCases(): Map<String, String> =
-        Json.parseToJsonElement(File("../vendor/nearai-inference-sdk-mobile/verifier-fixtures/high-level/cases/provenance.json").readText()).jsonObject["cases"]!!.jsonArray
-            .map { it.jsonObject }.filter { it["compose"] != null }.associate { it["id"]!!.jsonPrimitive.content to it["compose"]!!.jsonPrimitive.content }
-            .filterKeys { it.startsWith("refused-a-line-separator") || it.startsWith("refused-a-paragraph") || it.startsWith("refused-a-next-line") || it.startsWith("refused-a-tab") || "with-content-inside" in it || "character" in it }
-            .mapValues { (_, c) -> c.replace("ghcr.io/example/app:v1@sha256:$digest", good) }
+        Json.parseToJsonElement(javaClass.getResource("/fixtures/compose-hidden/refused-by-the-sdk.json")!!.readText()).jsonObject
+            .mapValues { (_, c) -> c.jsonPrimitive.content.replace("ghcr.io/example/app:v1@sha256:$digest", good) }
 
     private val a = "services:\n  a:\n    image: $good\n"
     internal val teemoons = mapOf(

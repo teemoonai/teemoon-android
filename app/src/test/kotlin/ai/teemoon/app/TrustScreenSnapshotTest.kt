@@ -92,7 +92,7 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { ChatScreen(focusOnEmpty = false, vm = vm, title = p.name, trust = trustSnapshot(s, p), hasProvider = true) } } }
     }
 
-    /** Answered DCAP and NVIDIA over the preview record, with [mutate] applied: the review page's settled states. */
+    /** Answered DCAP and NVIDIA over the preview record, with [mutate] applied: the settled states. */
     private fun settled(record: AttestationRecord = AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now()).copy(nvidiaPayload = "{}"), now: java.time.Instant? = null,
                         mutate: (ConfidentialSession) -> Unit = {}): Pair<ConfidentialSession, Provider> {
         val p = Provider.nearAI.copy(id = record.providerID, model = record.model ?: Provider.nearAI.model)
@@ -106,11 +106,33 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
         return s to p
     }
 
-    /** trust-quote-failed (T6): the model quote's signature failed; the key is still in its report_data. */
+    /** trust-quote-failed: the model quote's signature failed; the key is still in its report_data. */
     private fun quoteFailed(): Pair<ConfidentialSession, Provider> {
         val base = AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now()).copy(nvidiaPayload = "{}")
         val mqv = base.modelQuoteVerification!!
         return settled(base.copy(modelQuoteVerification = ai.teemoon.confidential.TdxVerificationResult(mqv.measurements, signatureValid = false, certChainValid = mqv.certChainValid, certChainError = null)))
+    }
+
+    private fun postQuantum(): Pair<ConfidentialSession, Provider> {
+        val base = AttestationRecord.preview.copy(fetchedAt = java.time.Instant.now()).copy(nvidiaPayload = "{}")
+        return settled(base.copy(sealedKey = ai.teemoon.confidential.NearSealedKey.named(ai.teemoon.confidential.NearEncryption.POST_QUANTUM, "03" + "5c".repeat(64)),
+            modelKeyReportData = base.modelQuoteVerification!!.measurements.reportData))
+    }
+
+    // protects: the trust page of a post-quantum chat says so in the approved sentence, and a chat on today's encryption says that instead
+    @Test fun trustPostQuantum_everyday() {
+        val (s, p) = postQuantum()
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(trustSnapshot(s, p), onBack = {}, onReverify = {}) } } }
+    }
+
+    @Test fun trustPostQuantum_expert() {
+        val (s, p) = postQuantum()
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(trustSnapshot(s, p), onBack = {}, onReverify = {}, onCopyScript = {}, initialRung = TrustRung.EXPERT) } } }
+    }
+
+    @Test fun trustTodaysEncryption_everyday() {
+        val (s, p) = settled()
+        paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(trustSnapshot(s, p), onBack = {}, onReverify = {}) } } }
     }
 
     @Test fun trustQuoteFailed_everyday() {
@@ -143,14 +165,14 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(trustSnapshot(s, p), onBack = {}, onReverify = {}, onCopyScript = {}, initialRung = TrustRung.EXPERT) } } }
     }
 
-    /** : while a user re-verify runs, the status line says so and the control shows its spinner, greyed. */
+    /** While a user re-verify runs, the status line says so and the control shows its spinner, greyed. */
     @Test fun trustReverifying_everyday() {
         val (s, p) = unreachable()
         val snap = trustSnapshot(s, p).copy(reverifying = true, reverifyStatus = ai.teemoon.confidential.ReverifyStatus.Checking)
         paparazzi.snapshot { TeemoonTheme(dark = !light) { Surface { TrustScreen(snap, onBack = {}, onReverify = {}) } } }
     }
 
-    /** : after a re-verify that failed again, the attempt and its time; a new reason is long enough to wrap, the control stays at the line's end. */
+    /** After a re-verify that failed again, the attempt and its time; a new reason is long enough to wrap, the control stays at the line's end. */
     @Test fun trustTriedAgain_everyday() {
         val (s, p) = unreachable()
         val zone = java.util.TimeZone.getDefault()
@@ -183,7 +205,7 @@ abstract class TrustScreenLooks(private val light: Boolean, private val lightSca
     }
 
     /**
-     * trust-audit-claim (the maintainer 2026-11-06): the everyday chain's audit step in its new states, over a settled record.
+     * trust-audit-claim: the everyday chain's audit step in its new states, over a settled record.
      * The claim and the hero's title and subtitle are the verdict's own (TrustVerdict.make with the rollup's state and
      * exposure; trust-leaks-wording); everything else is the session's.
      */

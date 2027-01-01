@@ -1,6 +1,6 @@
 package ai.teemoon.confidential
 
-// 1.1.1 audit B15: an action log's `commit` and `file` go into the compose-file URL
+// An action log's `commit` and `file` go into the compose-file URL
 // (raw.githubusercontent.com/<repo>/<commit>/<file>), so they are checked before they get there — commit is 40 lowercase
 // hex, file a relative path with no `..`, no leading `/`, no scheme, no `?`/`#`/`%`/backslash. A value that fails is never
 // put in a URL: the fetch ends as a failed one does, and the pair reads Inconclusive — the "no verdict" the code already

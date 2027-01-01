@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.3.0; the summary's and the confirm's
+// ports: teemoonTests/ChatImportTextTests.swift + ImportPreviewTests.swift (iOS v1.3.2; the summary's and the confirm's
 // lines, the progress line, the page's state walk), plus
 // Android's own: every failure's reason, and an imported answer's sources in the app's own encoding.
 package ai.teemoon.app
@@ -34,7 +34,7 @@ class ChatImportRunnerTest {
         val seen = ArrayList<Int>()
         val ui = ChatImportRunner.run({ fixture() }, Store(), progress = { seen += it })
         assertEquals(ChatImportUi.Finished(ImportSummary(6, 25, 0, 4)), ui)
-        // the progress is CHATS saved, once each (the Safari-style page's "4 of 6 chats", 2026-11-01): skips move nothing
+        // the progress is CHATS saved, once each (the Safari-style page's): skips move nothing
         assertEquals((1..6).toList(), seen)
     }
 
@@ -141,7 +141,7 @@ class ChatImportRunnerTest {
 
     /**
      * "done" closes the whole flow, back to what opened it (iOS NearImportView: done → dismissResult, then dismiss;
-     * the maintainer on the Pixel 2026-11-07, "shouldnt this pop the stack instead?"): after an import that wrote chats,
+     * seen on a Pixel, where the stack was expected to pop): after an import that wrote chats,
      * and on "nothing new" (chatsImported == 0, iOS isNothingNew). It used to reset the page and stay on it.
      */
     @Test fun doneClosesTheFlowBackToWhatOpenedIt() = runTest {
@@ -161,8 +161,8 @@ class ChatImportRunnerTest {
     }
 
     /**
-     * The finished page has one prominent "done" at the bottom, and nothing in the bar (the maintainer 2026-11-07, "match
-     * safari"): "show chats" and the bar's "done" are gone. "done" closes the flow back to its opener. Nothing new and an
+     * The finished page has one prominent "done" at the bottom, and nothing in the bar (to
+     * match Safari): "show chats" and the bar's "done" are gone. "done" closes the flow back to its opener. Nothing new and an
      * empty file keep their bottom "done"; choosing and confirming keep "cancel" in the bar.
      */
     @Test fun theFinishedPageHasOneDoneAtTheBottom() {
@@ -180,7 +180,7 @@ class ChatImportRunnerTest {
 
     /**
      * "cancel" and system back leave the import back to what opened it, as iOS's sheet does: Settings › chats, or the chat
-     * a shared or opened file arrived over (the maintainer's Pixel, 5824bd84: cancel from an arrival left a blank screen —
+     * a shared or opened file arrived over (seen on a Pixel, 5824bd84: cancel from an arrival left a blank screen —
      * it went to settings › chats, which the arrival never opened). At every step: start, file chosen, nothing new, an
      * error. Mid-import it still leaves (the import runs on), to the same place.
      */
@@ -205,7 +205,7 @@ class ChatImportRunnerTest {
         dir.deleteRecursively()
     }
 
-    /** The delete offer (2026-11-01, iOS): only after an import that wrote chats, only for a file we may delete. */
+    /** The delete offer (iOS): only after an import that wrote chats, only for a file we may delete. */
     @Test fun theDeleteOfferNeedsChatsWrittenAndADeletableFile() = runTest {
         assertTrue(ChatImportRunner.offersDelete(ImportSummary(2, 5), deletable = true))
         assertTrue("nothing new written", !ChatImportRunner.offersDelete(ImportSummary(chatsAlreadyHere = 3), deletable = true))
@@ -228,7 +228,7 @@ class ChatImportRunnerTest {
         runner.check({ fixture() }, store, delete = { deleted++; true }); runner.confirm()
         runner.close()
         assertEquals(null, runner.exportDelete.value)
-        // a fresh store: chats written. Nothing is asked over "import finished" (v9, D4); closing the page asks, naming
+        // a fresh store: chats written. Nothing is asked over "import finished"; closing the page asks, naming
         // the file. "not now" clears it and deletes nothing.
         val about = ImportFile("private-chat-export.json")
         runner.check({ fixture() }, Store(), about = about, delete = { deleted++; true }); runner.confirm()
@@ -259,14 +259,14 @@ class ChatImportRunnerTest {
         runner.check({ fixture() }, Store(), about = about, delete = { true }); runner.confirm()
         runner.dismiss()
         assertEquals(null, runner.exportDelete.value)
-        // v9's words (D5, D6)
+        // v9's words
         assertEquals("delete \u201Cprivate-chat-export.json\u201D", ImportCopy.deleteButton("private-chat-export.json"))
         assertEquals("private-chat-export.json holds your chats unencrypted. teemoon has its own copy now. this can't be undone.",
             ImportCopy.deleteMessage("private-chat-export.json"))
     }
 
     /**
-     * Leaving the page (back button or gesture, 2026-11-01): mid-import, the import carries on to its end and the
+     * Leaving the page (back button or gesture): mid-import, the import carries on to its end and the
      * arrival's copy stays; at the confirm, the flow ends — nothing written, the copy deleted.
      */
     @Test fun leavingMidImportFinishesItAndLeavingTheConfirmEndsTheFlow() = runTest {

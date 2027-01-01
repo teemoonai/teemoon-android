@@ -1,5 +1,5 @@
-// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.3.0; IncidentExposureReaskTests.aSealedQuestionReaskedAfterTheWindowIsStillMarked;
-//        the fix, iOS ChatViewModel.restampIfReasked (iOS v1.3.0), merged into release/1.1.2 at 6ede87df)
+// ports: teemoonTests/IncidentExposureTests.swift (iOS v1.3.2; IncidentExposureReaskTests.aSealedQuestionReaskedAfterTheWindowIsStillMarked;
+//        the fix, iOS ChatViewModel.restampIfReasked (iOS v1.3.2), merged into release/1.1.2 at 6ede87df)
 //
 // Audit 1.2.0 LOW (2026-12-09): Think Harder restamped the question to the re-ask, so a question sent sealed inside an incident window
 // left the window, and the chat went unmarked if the re-ask came after it or went plain.
@@ -32,7 +32,7 @@ class ThinkHarderReaskExposureTest {
         }
     }
 
-    /** A plain question is restamped as before: Think Harder asks again now (iOS, the maintainer 2026-10-19). */
+    /** A plain question is restamped as before: Think Harder asks again now (iOS). */
     @Test fun aPlainQuestionIsRestamped() {
         val question = ChatMessage("user", "q", id = "m-1", createdAtMs = date("2026-11-07T10:00:00Z"))
         assertEquals(afterWindow, restampIfReasked(question, ReasoningEffort.THINK_HARDER, afterWindow))

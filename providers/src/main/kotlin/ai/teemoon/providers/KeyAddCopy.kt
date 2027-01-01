@@ -3,7 +3,7 @@
 package ai.teemoon.providers
 
 /**
- * #65 key, provider and model screens, word for word iOS's KeyAddCopy, which says what was approved on 2026-12-26; the rest is
+ * Key, provider and model screens, word for word iOS's KeyAddCopy, which says what is approved; the rest is
  * DRAFT (docs/flows/65-onboarding-android/DRAFT_STRINGS.md). "End-to-end encrypted" is
  * said of near.ai only; a cloud provider is said to receive what is sent to it.
  */
@@ -30,7 +30,7 @@ object KeyAddCopy {
     const val WHICH_BRAVE = "which brave key is this?"
     const val WEB_SEARCH_NAME = KeyService.WEB_SEARCH_NAME
 
-    // Autodetect keys, most providers (1.2.2; the maintainer's call, 2026-12-22): questions, and rows that aren't saved
+    // Autodetect keys, most providers (1.2.2): questions, and rows that aren't saved
     fun hintNote(provider: String) = "your text says ${FirstRunScreensCopy.named(provider)}. teemoon can't tell from the key."
     fun hintYes(provider: String) = "yes, $provider"
     fun whichRegion(provider: String) = "which ${FirstRunScreensCopy.named(provider)} account is this for?"
@@ -89,7 +89,7 @@ object KeyAddCopy {
     const val ALREADY_SAVED = "already saved"
     const val OTHER_COMPATIBLE_NOT_HERE = "not saved here — add it as custom openai-compatible, with its address"
     fun pickOne(provider: String) = "$provider takes one key — pick the one to save"
-    /** A key whose provider teemoon has no rule for: the user picks its first model (the maintainer, 2026-12-26). */
+    /** A key whose provider teemoon has no rule for: the user picks its first model. */
     const val CHOOSE_A_MODEL = "choose a model"
     /** Why save is off, for TalkBack on the button: nothing on the page says it. [names]: the providers still without one. */
     fun chooseModelFirst(names: List<String>): String {

@@ -1,5 +1,5 @@
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; kit exposurescope 0.3.1: eachQuote passes .traced(path); ambiguousCopy final)
-//        before: (iOS v1.3.0; ConformanceExposureScopeTests.eachQuote)
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.2; kit exposurescope 0.3.1: eachQuote passes .traced(path); ambiguousCopy final)
+//        before: (iOS v1.3.2; ConformanceExposureScopeTests.eachQuote)
 //
 // Kit exposurescope 0.3.1 quoteRule through the production rollup: iOS runs each quote through ModelNodeAudit.rollup; Android's rollup is
 // modelNodeAuditOver here in :app. The image page comes in through the enclave's own image row (a plaintext toucher); the path is one hop

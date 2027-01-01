@@ -1,7 +1,7 @@
 // ports: teemoonTests/AddKeysModelTests.swift @ iOS port pending (1.3)
 //
-//  D1 + D2, "add several keys". One box takes any paste (KeyPaste); the found keys are shown in full (the maintainer
-// 2026-12-15: "we can show the keys since we are running local") and the raw paste never again. Each key is checked
+// "Add several keys". One box takes any paste (KeyPaste); the found keys are shown in full
+// (they are only on this device) and the raw paste never again. Each key is checked
 // only with its own provider, with the shipped save check (SaveKeyProbe: near.ai's attestation report, openrouter's
 // /auth/key, grok and fireworks /models; nvidia, brave answers and the web-search key not checked). A provider that
 // already has a key asks before replacing it. Nothing is saved until save.
@@ -106,7 +106,7 @@ class AddKeysModelTest {
     }
 
     /**
-     * protects: "both saves the key in both places" (the maintainer's call, 2026-12-22): brave's search and answers keys look alike. Each
+     * protects: "both saves the key in both places": brave's search and answers keys look alike. Each
      * place keeps its own saved key unless its replacing was said yes to, and a second key for one of them asks which.
      */
     @Test fun aBraveKeyForBothIsSavedInBothPlaces() = runBlocking {

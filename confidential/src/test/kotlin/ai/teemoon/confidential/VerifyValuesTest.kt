@@ -1,4 +1,4 @@
-// ports: teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; part 2: the values docs/REVERIFY.md marks newlyRecorded are kept in memory
+// ports: teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; the values docs/REVERIFY.md marks newlyRecorded are kept in memory
 //        per context, and the last passing run's compare fields go to nearai-last-passing.json)
 //
 // None of it reaches a gate: VerifyValuesGateGuardTest. Android adds the connection tap's own tests (an OkHttp EventListener,

@@ -1,4 +1,4 @@
-//  round 4: the DRAFT wording against iOS's string catalog (conformance/vendor/strings.json, kit class strings 0.1.0 at the iOS repo, an earlier commit).
+// The DRAFT wording against iOS's string catalog (conformance/vendor/strings.json, kit class strings 0.1.0 at the iOS repo, an earlier commit).
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.Json
@@ -10,9 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * protects: one unbound-log rule on both platforms (the ), round 4 (the review's brief: "Wording comes from the single framing
+ * protects: one unbound-log rule on both platforms ("Wording comes from the single framing
  * value, using the DRAFT lines in strings.json"). Every line Android shows for an unconfirmed, checking, known or too-large state is, word
- * for word, a string of iOS's catalog under the id named here. The maintainer sets the final wording: when iOS's catalog changes, this test is what
+ * for word, a string of iOS's catalog under the id named here. The final wording is not yet approved: when iOS's catalog changes, this test is what
  * says Android's copy is behind.
  */
 class UnboundRunningStringsKitTest {

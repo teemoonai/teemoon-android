@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/LastPassing.swift (iOS, not in its public tree; backlog #10 part 2: nearai-last-passing.json; pm approved the file)
-//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; isOk, the condition the write reads: LastPassingRule here, from values the snapshot already has)
-//        ANDROID LEADS (1.2.1 audit L3/L4): writes held until the card reads the file, cleared with delete all chats, serialised
+// ports: teemoon/Confidential/LastPassing.swift (iOS, not in its public tree; part 2: nearai-last-passing.json; the file)
+//        teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; isOk, the condition the write reads: LastPassingRule here, from values the snapshot already has)
+//        ANDROID LEADS (/L4): writes held until the card reads the file, cleared with delete all chats, serialised
 //        against clears, and a host's records dropped only with its last setup. iOS port pending (1.2.2).
 //
 // The last passing record per provider host and model, for the re-verify comparison (docs/REVERIFY.md "What's stored").
@@ -31,7 +31,7 @@ data class LastPassing(
         fun of(record: AttestationRecord, values: VerifyValues, dcap: RecordDcapVerification?, atEpochSeconds: Double) = LastPassing(
             gatewayQuoteKey = record.gatewayTLS?.fingerprint,
             gatewayServedKey = record.gatewayTLS?.peerSPKI,
-            modelKey = record.modelEd25519PubKey?.toHex(),
+            modelKey = record.sealedKey?.let { if (it.encryption == NearEncryption.POST_QUANTUM) RENEWED_PER_MACHINE else it.id },
             modelNodeTLSKey = values.tlsProbe?.fingerprint,
             gatewayMeasurements = record.quoteVerification?.let { measurements(it.measurements) },
             // TDX registers only: an SEV-SNP leg has none to record (1.2.2)
@@ -41,6 +41,8 @@ data class LastPassing(
             tcbStatus = dcap?.worstTcbStatus?.rawValue,
             at = atEpochSeconds,
         )
+
+        const val RENEWED_PER_MACHINE = "x-wing"
 
         fun measurements(m: TdxMeasurements): Map<String, String> = mapOf(
             "mrtd" to m.mrtd.toHex(), "rtmr0" to m.rtmr0.toHex(), "rtmr1" to m.rtmr1.toHex(), "rtmr2" to m.rtmr2.toHex(),
@@ -99,7 +101,7 @@ interface LastPassingFile {
 /**
  * `nearai-last-passing.json`: at most 64 entries keyed `⟨host⟩|⟨model id, lowercased⟩`, none older than 30 days.
  *
- * HELD (1.2.1 audit L4, privacy): the file keeps which near.ai host and model the user used, and when, for 30 days, and
+ * HELD (privacy): the file keeps which near.ai host and model the user used, and when, for 30 days, and
  * nothing reads it yet — the re-verify card that compares against it is not built. So [recording] is off by default and
  * [record] writes nothing until the card that uses it lands (it is switched on with that card, and its tests). Delete all
  * chats clears it ([clear]): a record of what was used does not outlive the chats it was used for.
@@ -129,7 +131,7 @@ class LastPassingStore(private val file: LastPassingFile, private val nowEpochSe
         fun hostOf(baseUrl: String?): String? = baseUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() }
 
         /**
-         * The host whose records go when a setup is removed (audit L3): the removed setup's, unless a setup that stays
+         * The host whose records go when a setup is removed: the removed setup's, unless a setup that stays
          * talks to the same host — two setups on one near.ai host share its records, and removing one dropped the kept
          * one's. Null: nothing to drop.
          */

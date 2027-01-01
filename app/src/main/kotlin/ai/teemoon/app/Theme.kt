@@ -1,4 +1,4 @@
-// design: teemoon-ios docs/DESIGN.md (iOS, not in its public tree), teemoon/Settings/Appearance.swift (iOS v1.3.0; PlatformColors) — REBUILD in Compose.
+// design: teemoon-ios docs/DESIGN.md (iOS, not in its public tree), teemoon/Settings/Appearance.swift (iOS v1.3.2; PlatformColors) — REBUILD in Compose.
 //         The iOS semantic palette and type scale expressed as a Material 3 color scheme plus the palette the kit reads
 //         directly. Dark-first: the chat sits on the system background (black / white), grouped screens on the grouped
 //         ground (black / #F2F2F7) with raised cards (#1C1C1E / white). The tint is the user's appearance choice; orange
@@ -36,12 +36,12 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 
 /**
- * Follow the phone's light/dark setting (the maintainer 2026-10-28: light is required, "as aesthetic as the dark mode",
+ * Follow the phone's light/dark setting (light is required, as good looking as dark,
  * because Android gives an app no way to ask for a dark keyboard and a light Gboard under a dark-only teemoon "looks
  * horrible"). Android's counterpart of iOS's `UIUserInterfaceStyle: Dark` plist key, which iOS still sets: Android leads
- * this visible change (the maintainer 2026-11-20, trial) and light is "Lift", picked 2026-11-25 ("Lift is good") from the 1.1.2
- * light round 2b. On since 1.1.2; dark draws exactly as it did through 1.1.1. Settings → appearance → mode (the maintainer
- * 2026-10-30, "Your rec") chooses: automatic follows the phone, dark and light force one ([resolvesDark]); an upgrade
+ * this visible change (trial) and light is "Lift", from the 1.1.2
+ * light round 2b. On since 1.1.2; dark draws exactly as it did through 1.1.1. Settings → appearance → mode
+ * chooses: automatic follows the phone, dark and light force one ([resolvesDark]); an upgrade
  * keeps dark until changed (AppSettings.settleAppearanceDefault).
  *
  * The appearance a mode draws: automatic is the phone's; dark and light override it. (The FOLLOWS_SYSTEM_APPEARANCE
@@ -62,10 +62,10 @@ fun splashThemeFor(mode: AppAppearanceMode): Int = when (mode) {
 }
 
 /**
- * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.3.0)).
- * Change a value here, never at a use site; PaletteContrastTest keeps every text colour at 4.5:1 on its ground. Light values are pm's, approved as final (review entry light-theme-colors, the maintainer 2026-10-28).
+ * The theme's colours that differ by role, light and dark — iOS `Palette` (teemoon/Settings/Appearance.swift (iOS v1.3.2)).
+ * Change a value here, never at a use site; PaletteContrastTest keeps every text colour at 4.5:1 on its ground. Light values are approved as final.
  * Dark values are what Android drew before, except the verified green: #5CC78C, iOS's `teeVerified` (shipped there since
- * 08-01), replacing Android's #30D158 (design-system draft, pm 2026-11-29: one value for both apps, iOS's). The green TINT
+ * 08-01), replacing Android's #30D158 (design-system draft: one value for both apps, iOS's). The green TINT
  * stays #30D158: it is a setting, not the proof.
  */
 object Palette {
@@ -80,8 +80,8 @@ object Palette {
     val warningText = Pair(light = Color(0xFFA84D08), dark = Color(0xFFFF9F0A))
     /**
      * The warning MARK: one standard warning orange for the glyphs that warn — the incident sheet's triangle and the title
-     * lock's orange state (backlog #9, pm's design call for 1.2.1 after the maintainer 2026-12-10 on the 1.2.0 sheet in light: "Why is
-     * the color that awful"; it was [warningText]'s #A84D08, a text shade, which read brown as a fill). Apple's systemOrange
+     * lock's orange state (on the 1.2.0 sheet in light
+     * the old colour looked awful: it was [warningText]'s #A84D08, a text shade, which read brown as a fill). Apple's systemOrange
      * as it renders, NOT darkened: #FF9500 light, #FF9F0A dark. One token for every theme, never per screen. A mark, not
      * text: #FF9500 is 2.0:1 on the warm ground, so warning TEXT stays [warningText]. WarningOrangeTokenTest pins it.
      */
@@ -119,7 +119,7 @@ data class TeemoonPalette(
     /** [tintOnFillColor]: the tint as TEXT on light's fills (#ECEAE6, #EEECE8); the tint itself in dark. */
     val tintOnFill: Color = tint,
     /**
-     * accent.fill (1.2.0, the maintainer's "C", pm 2026-11-29): what a FILL takes — the send, a primary pill, a toggle that is on, the
+     * accent.fill: what a FILL takes — the send, a primary pill, a toggle that is on, the
      * download pill, the "choose where" chip, a progress bar. Light orange splits: the text is #B65200, the fill the brand
      * #FF7A1A under black. Every other tint, and dark, fills with its own tint.
      */
@@ -153,7 +153,7 @@ data class TeemoonPalette(
 ) {
     /**
      * The ink on a tint fill (Material's onPrimary; [TintFill]): white where it reads at 4.5:1 or better on the tint, else
-     * black (1.2.0, pm 2026-11-29: q12's rule for every tint). Light's text shades all take white; every dark tint takes
+     * black (1.2.0, q12's rule for every tint). Light's text shades all take white; every dark tint takes
      * black (dark orange's white arrow was 2.61:1). TintFillContrastTest holds 4.5:1 for all 13 in both modes.
      */
     val onTint: Color get() = onAccentOwn ?: onTintFor(tintFill)
@@ -163,7 +163,7 @@ data class TeemoonPalette(
         fun onTintFor(fill: Color): Color = if ((1.05 / (fill.luminance() + 0.05)) >= 4.5) Color.White else Color.Black
 
         /**
-         * Light is 1.2.0's warm pair (pm 2026-11-29, the design-system default; Lift's structure, 1.1.2): a warm ground
+         * Light is 1.2.0's warm pair (the design-system default; Lift's structure, 1.1.2): a warm ground
          * #F5F4F2 under white surfaces with Lift's soft shadow ([LightStyle]), the user's bubble #ECEAE6, separators #E6E3DE.
          * Warm ink: label #17140F, secondary #68625A, tertiary #8A847B (chevrons and disabled values: 3.37:1 on the ground,
          * not a text tier; the composer's placeholder takes the secondary). It replaced Lift's cool grey (#F1F2F4, ink
@@ -192,8 +192,8 @@ data class TeemoonPalette(
 
         /**
          * Appearance.swift's tint list, as the iOS system colors render in each appearance. The tint colours text and links
-         * (and fills a button under white), so in light each takes a TEXT SHADE (1.1.2 light polish, the maintainer 2026-11-28: "Park
-         * themes, fix light", then "If you need to revise tints or redesign tints then do so"): one set, all near OKLCH
+         * (and fills a button under white), so in light each takes a TEXT SHADE (1.1.2
+         * light polish): one set, all near OKLCH
          * L 0.54, each reading as its name and at 4.5:1 on the ground (#F1F2F4) and on white, no two closer than ΔE00 10.
          * Hue and chroma moved where the plain darkening left a near-twin or a muddy colour: red leans crimson (it sat
          * 7.8 from the orange), pink raspberry, blue a step toward cyan (away from indigo), teal bluer and mint a deeper sea
@@ -204,13 +204,13 @@ data class TeemoonPalette(
          * grounds, and the ΔE00 floor.
          */
         /**
-         * The accent-on-fill tone (1.2.0, pm 2026-11-29): the tint as TEXT on light's fills — the secondary background #ECEAE6
+         * The accent-on-fill tone: the tint as TEXT on light's fills — the secondary background #ECEAE6
          * and the fill #EEECE8 — where the text shades read 4.25–4.39. The same hue, darkened in OKLCH lightness to 4.5:1 or
          * better on #ECEAE6 (so on #EEECE8 too); indigo and monochrome already passed. Dark returns the tint: its fills are the
          * panel and sheet rungs, where every dark tint holds 4.5:1 (PaletteContrastTest).
          */
         fun tintOnFillColor(tint: AppTintColor, dark: Boolean): Color = if (dark) tintColor(tint, dark = true) else when (tint) {
-            // each at its dark tint's exact OKLCH hue (the maintainer's "C", pm 2026-11-29); orange's #BD3C02 drifted 10° red and is gone
+            // each at its dark tint's exact OKLCH hue; orange's #BD3C02 drifted 10° red and is gone
             AppTintColor.ORANGE -> Color(0xFFAC4D00); AppTintColor.BLUE -> Color(0xFF0368CD); AppTintColor.GREEN -> Color(0xFF027A2A)
             AppTintColor.RED -> Color(0xFFD30C12); AppTintColor.PINK -> Color(0xFFCE1645); AppTintColor.PURPLE -> Color(0xFF9741C2)
             AppTintColor.INDIGO -> Color(0xFF5856D6); AppTintColor.TEAL -> Color(0xFF026776); AppTintColor.MINT -> Color(0xFF017674)
@@ -223,10 +223,10 @@ data class TeemoonPalette(
             // read yellower than every iOS capture until the numbers were compared (2026-09-05). The tint colours text and
             // links, so light takes the text shade (iOS: the window tint is Palette.accentText).
             AppTintColor.ORANGE -> Palette.accentText.of(dark)
-            // dark: six tints lifted in OKLCH lightness, hue kept, to 4.5:1 as text on the sheet card #2C2C2E (1.2.0, pm
-            // 2026-11-29; before: blue #0A84FF 3.82, gray #8E8E93 4.27, indigo #5E5CE6 2.75, pink #FF375F 3.96, purple
+            // dark: six tints lifted in OKLCH lightness, hue kept, to 4.5:1 as text on the sheet card #2C2C2E (1.2.0;
+            // before: blue #0A84FF 3.82, gray #8E8E93 4.27, indigo #5E5CE6 2.75, pink #FF375F 3.96, purple
             // #BF5AF2 3.96, red #FF453A 4.09). The rest already held it.
-            // light (the maintainer's "C", pm 2026-11-29): every text tone sits at its dark tint's exact OKLCH hue, re-solved to 4.5:1 on
+            // light: every text tone sits at its dark tint's exact OKLCH hue, re-solved to 4.5:1 on
             // the ground #F5F4F2 and white; before, pink drifted 20°, gray 22°, brown 18°, mint 14°, yellow 13°, teal 10°, red 6°.
             // Teal is darker than the solve's floor so it stays apart from mint (ΔE00 10.2).
             AppTintColor.BLUE -> if (dark) Color(0xFF3B93FE) else Color(0xFF066CD2)     // light: iOS #007AFF
@@ -276,7 +276,7 @@ data class LightStyle(
     val chipSelectedFill: Color,
     /**
      * The send: idle (a quiet grey), stop (an ink disc, a light square). Ready is the user's tint under a white arrow, as in
-     * dark (design-system draft, pm 2026-11-29, pick 3; it was the fixed text orange #C2410C): every light tint takes white
+     * dark (design-system draft, pick 3; it was the fixed text orange #C2410C): every light tint takes white
      * at 4.5:1 or better (PaletteContrastTest.everyTintReadsAtAAInLight).
      */
     val sendIdle: Color, val sendIdleGlyph: Color, val stopFill: Color, val stopGlyph: Color,
@@ -289,21 +289,21 @@ data class LightStyle(
 ) {
     companion object {
         /**
-         * Lift's tokens (round2b NOTES.md, "Tokens"), warmed for 1.2.0 (pm 2026-11-29): the hairline and shadow take the warm
+         * Lift's tokens (round2b NOTES.md, "Tokens"), warmed for 1.2.0: the hairline and shadow take the warm
          * ink #17140F (was the cool #1B2433) at the same 14% / 35% / 5%; the developer card's edge #DCD7CF (was #D5DAE1).
          */
         val LIFT = LightStyle(
             surface = Color(0xFFFFFFFF), hairline = Color(0x2417140F), hairlineStrong = Color(0x5917140F), hairlineWidth = 0.5.dp,
             controlElevation = 10.dp, cardElevation = 3.dp, shadowColor = Color(0xFF17140F),
             cardSurface = Color(0xFFFFFFFF), cardRadius = 14.dp, panelEdge = Color(0xFFDCD7CF), chipSelectedFill = Color(0x0D17140F),
-            // 1.1.2 light polish (the maintainer 2026-11-28, "Park themes, fix light"; agreed with iOS, pm 2026-11-28): the ready disc
+            // 1.1.2 light polish (agreed with iOS): the ready disc
             // was #E25B0B, 3.66:1 under its white arrow, then the text orange (Palette.accentText, 5.18:1), now the tint (pick 3); the idle disc was a
             // flat #E6E8EC, now the ink at 8% over the composer (its arrow 3.99:1 on it); the placeholder was the tertiary ink
             // (#6F7682, 4.08:1 on the ground), now the secondary (#5D6470, 5.32:1).
-            // 1.2.0 (pm 2026-11-29): the warm ink for idle and stop, the secondary #68625A for the placeholder, and the user's
+            // 1.2.0: the warm ink for idle and stop, the secondary #68625A for the placeholder, and the user's
             // bubble a flat warm #ECEAE6 on the ground (Lift's was white with an edge and a 2dp shadow)
             sendIdle = Color(0xFF17140F).copy(alpha = 0.08f), sendIdleGlyph = Color(0xFF6F6A62),
-            // the placeholder a hint, not content (the maintainer 2026-11-30, "is the message placeholder in composer too visible?"):
+            // the placeholder a hint, not content:
             // #989189, 3.11:1 on the white composer, ink2's hue; it was ink2 #68625A at 6.03:1 and competed with typed text
             stopFill = Color(0xFF17140F), stopGlyph = Color.White, composerPlaceholder = Color(0xFF989189),
             bubbleFill = Color(0xFFECEAE6), bubbleEdge = Color.Transparent, bubbleElevation = 0.dp,
@@ -369,10 +369,10 @@ object TeemoonColors {
     val orange: Color @Composable get() = palette.orange
     /**
      * A warning that is not about trust — context truncated, a download reconnecting, a model retiring, an error card's edge
-     * (design-system draft, pm 2026-11-29, pick 5): its own role, so the two can part later; today the same value as [orange].
+     * (design-system draft, pick 5): its own role, so the two can part later; today the same value as [orange].
      */
     val warning: Color @Composable get() = palette.orange
-    /** [Palette.warningMark]: the warning triangle's and the orange lock's colour, the same in every theme (backlog #9). */
+    /** [Palette.warningMark]: the warning triangle's and the orange lock's colour, the same in every theme. */
     val warningMark: Color @Composable get() = Palette.warningMark.of(palette.dark)
     val gray: Color @Composable get() = palette.gray
     val tint: Color @Composable get() = palette.tint
@@ -382,7 +382,7 @@ object TeemoonColors {
     val tintFill: Color @Composable get() = palette.tintFill
     /**
      * A link: the accent (the user's tint), always drawn UNDERLINED ([LinkUnderline]) so it stays apart from body text and
-     * from a text action (pm 2026-11-29, after the maintainer's "shouldnt the link color be part of the theme?" on q2; the fixed blue
+     * from a text action (the link colour is part of the theme; the fixed blue
      * #1A5FD0 / #0099FF of pick 2 is gone).
      */
     val link: Color @Composable get() = palette.link
@@ -540,7 +540,7 @@ fun TeemoonTheme(
 }
 
 /**
- * A sheet's pinned band, the where sheet's reasoning bar (the maintainer 2026-11-13, "Do 1 and 3"): part of the sheet's frame, not
+ * A sheet's pinned band, the where sheet's reasoning bar: part of the sheet's frame, not
  * another row, so neither the sheet's ground nor the groups' fill — halfway between them, one step off each (dark
  * elevated: #1C1C1E ground, #2C2C2E cards → #242426; light: #F2F2F7, white → #F9F9FB). iOS draws its band in `.bar`.
  */

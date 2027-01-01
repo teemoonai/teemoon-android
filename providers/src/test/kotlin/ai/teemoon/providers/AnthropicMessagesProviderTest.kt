@@ -1,6 +1,6 @@
 // ports: teemoonTests/AnthropicMessagesProviderTests.swift @ iOS port pending (1.2.2)
 //
-//  (1.2.2): which setups speak the Messages wire, and what every trust surface says about them. near.ai serves
+// 1.2.2: which setups speak the Messages wire, and what every trust surface says about them. near.ai serves
 // Claude over /v1/messages in "confidential non-TEE mode": plain TLS, `x-serving-provider: non-attested` on every reply
 // (conformance/anthropic-wire-via-nearai-nontee). Over this wire nothing is sealed or attested, near.ai included, so no surface
 // may say end-to-end encrypted, show its tier tags or a lock — even though near.ai's gateway signs the relayed bytes. Also the
@@ -39,7 +39,7 @@ class AnthropicMessagesProviderTest {
     }
 
     @Test fun everyOtherSetupStaysOpenAICompatible() {
-        // a path that says chat completions is chat completions, on Anthropic's host too (the maintainer's order, 2026-12-22)
+        // a path that says chat completions is chat completions, on Anthropic's host too (order)
         for (endpoint in listOf("https://api.anthropic.com/v1/chat/completions", "https://cloud-api.near.ai/v1", "https://cloud-api.near.ai/v1/chat/completions", "https://openrouter.ai/api/v1",
             "https://api.fireworks.ai/inference/v1/chat/completions", "http://100.100.1.2:11434/v1")) {
             val p = setup(endpoint)

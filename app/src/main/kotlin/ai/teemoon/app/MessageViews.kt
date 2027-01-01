@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/MessageView.swift (iOS v1.3.0) — the assistant row (the thinking disclosure, the answer, the
+// ports: teemoon/Views/Chat/MessageView.swift (iOS v1.3.2) — the assistant row (the thinking disclosure, the answer, the
 //        sources rule, copy), the user bubble's geometry and retry, TimeInterval.formatted, DisclosureState
 package ai.teemoon.app
 
@@ -157,7 +157,7 @@ fun AssistantMessageView(
     val thinking = parse.thinking
     val answer = parse.answer ?: if (thinking == null) content else null
     val isThinking = thinking != null && !content.contains("</think>")
-    // "WHOLE IF QUICK" (StreamReveal; the maintainer 2026-10-25): while streaming, the answer is shown as the reveal says — a
+    // "WHOLE IF QUICK" (StreamReveal): while streaming, the answer is shown as the reveal says — a
     // quick paragraph whole, with a fade; a slow one smoothly — not as its arrival bursts. Display only: arrivals still
     // drive the stall chip and everything else. Thinking is shown as it arrives. A finished reply shows everything.
     val pacer = remember(messageId) { StreamRevealFeed() }
@@ -187,7 +187,7 @@ fun AssistantMessageView(
     val bodyGap = with(LocalDensity.current) { 12.dp.roundToPx() }
     // iOS's persisted MessageView APPEARS after the hand-off, collapsed unless the reader opened it; this composable
     // lives across the hand-off, so the open-while-thinking state has to fold when the turn ends (2026-09-09).
-    // The transcript hears of the fold first (#113, ThinkFoldAnchor): a block wholly above the reader folds without moving
+    // The transcript hears of the fold first (ThinkFoldAnchor): a block wholly above the reader folds without moving
     // the answer they are reading.
     LaunchedEffect(isLLMRunning) {
         if (!isLLMRunning && !DisclosureState.isExpanded(messageId)) {
@@ -219,7 +219,7 @@ fun AssistantMessageView(
         }
     }
 
-    // THE LONG PRESS IS A MENU, as on iOS (the maintainer, 2026-10-19, for Think Harder): "think harder" on the newest finished
+    // THE LONG PRESS IS A MENU, as on iOS (for Think Harder): "think harder" on the newest finished
     // reply and "copy". A DOUBLE TAP selects the word under the finger, with Android's handles and copy toolbar (iOS
     // 8c19327, build 57: 56's "select text" item is gone on both). Until 1.0.6 a long press WAS the selection
     // (docs/ANDROID_NATIVE.md). A gesture, not clickable(): clickable merges the reply into one semantics node; the
@@ -249,7 +249,7 @@ fun AssistantMessageView(
                 CompositionLocalProvider(LocalContentColor provides TeemoonColors.secondaryLabel) { MarkdownBody(thinking, streaming = streaming) }
             }
         }
-        // Every reply with sources shows its chip, a thinking block or not (pm sources-ui, the maintainer 2026-10-16; iOS):
+        // Every reply with sources shows its chip, a thinking block or not (sources-ui; iOS):
         // the chip is that answer's receipt. Gating it on `thinking == null` hid the stored sources of a model that writes
         // <think> into its answer. Never while streaming, as before.
         val hasSources = sources.isNotEmpty()
@@ -271,7 +271,7 @@ fun AssistantMessageView(
 }
 
 /**
- * The transcript's ear for a reasoning block folding at the turn's end (#113, ThinkFoldAnchor): the reply's id, where the
+ * The transcript's ear for a reasoning block folding at the turn's end (ThinkFoldAnchor): the reply's id, where the
  * block's body ends (root px) and the height the fold takes away. Null outside a transcript (snapshots, the share card).
  */
 fun interface ThinkFold { fun folding(messageId: String, blockBottomInRoot: Float, lostPx: Int) }
@@ -373,7 +373,7 @@ private val RETRY_DROP = RETRY_RING + RETRY_GAP
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null, onCopy: ((String) -> Unit)? = null,
-               /** The retry control's words: "retry on gemma" on a phone-only question (#65 4a). */
+               /** The retry control's words: "retry on gemma" on a phone-only question. */
                retryLabel: String = "retry",
                /** IMAGES.md §5: thumbnails above the text, up to 4 in a 2×2 grid and "+N" on the 4th; a tap opens the viewer. */
                images: List<ChatImage> = emptyList(), onOpenImage: (Int) -> Unit = {}, imageActions: ImageActions = ImageActions(),
@@ -381,8 +381,8 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
                onMenu: (Boolean) -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
     ReportMenu(menu, onMenu)
-    // the retry ring hangs wholly under the bubble, RETRY_GAP clear of its outline (1.2.2 visual QA, the maintainer's call
-    // 2026-12-19): centred on the bottom edge as it was (8 below, half its 16), it sat on the bubble's outline at the corner
+    // the retry ring hangs wholly under the bubble, RETRY_GAP clear of its outline (1.2.2 visual QA):
+    // centred on the bottom edge as it was (8 below, half its 16), it sat on the bubble's outline at the corner
     Column(modifier.fillMaxWidth().padding(start = 48.dp, bottom = if (onRetry != null) RETRY_DROP else 0.dp), horizontalAlignment = Alignment.End) {
         if (images.isNotEmpty()) ImageThumbRow(images, onOpenImage, Modifier.padding(bottom = if (text.isNotEmpty()) 6.dp else 0.dp), imageActions)
         if (text.isNotEmpty()) Box {
@@ -417,8 +417,8 @@ fun UserBubble(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit
 }
 
 /**
- * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS v1.3.0); the grid MessageImageGrid.swift (iOS v1.3.0)),
- * sized by IMAGES.md §4d (the 1.1.0 image flow, the maintainer 2026-11-14 for both apps): at most [SHOWN] tiles, [PER_ROW] to a
+ * iOS MessageImagesRow and ImageViewer (MessageImages.swift (iOS v1.3.2); the grid MessageImageGrid.swift (iOS v1.3.2)),
+ * sized by IMAGES.md §4d (the 1.1.0 image flow, for both apps): at most [SHOWN] tiles, [PER_ROW] to a
  * row; the last carries "+(count − 3)" when there are more and opens at its own index; each is "image n of count",
  * that one "images 4 to count of count". The viewer pages through every image of the message with page dots when
  * there is more than one — no "n / N" text.
@@ -458,7 +458,7 @@ fun ImageThumbRow(images: List<ChatImage>, onOpen: (Int) -> Unit, modifier: Modi
             val img = images[tile.index]
             val bmp = remember(img.id, img.thumbnail.size) { android.graphics.BitmapFactory.decodeByteArray(img.thumbnail, 0, img.thumbnail.size)?.asImageBitmap() }
             // a tap opens the viewer; a long press opens the image's menu on the photo, with combinedClickable's long-press
-            // haptic when the setting allows it, and never the viewer too (iOS S42; the maintainer 2026-11-12: a Material menu on every Android)
+            // haptic when the setting allows it, and never the viewer too (iOS S42; a Material menu on every Android)
             val longPress: (() -> Unit)? = if (actions.any) ({ menuFor = tile.index }) else null
             Box(Modifier.size(w.dp, h.dp).clip(ContinuousCornerShape(16.dp)).background(TeemoonColors.secondaryBackground)
                 .combinedClickable(onClick = { onOpen(tile.index) }, onLongClick = longPress, hapticFeedbackEnabled = actions.haptics)
@@ -511,8 +511,8 @@ internal fun ReportMenu(open: Boolean, onMenu: (Boolean) -> Unit) {
 }
 
 /**
- * A chat image's long-press menu rows, in iOS's order (S42): copy, save, share, each with its Material icon at the
- * leading edge (the maintainer 2026-11-12, "Material menu"). A null action is left out.
+ * A chat image's long-press menu rows, in iOS's order: copy, save, share, each with its Material icon at the
+ * leading edge. A null action is left out.
  */
 object ImageMenu {
     data class Row(val title: String, val icon: String)
@@ -526,7 +526,7 @@ object ImageMenu {
 }
 
 /**
- * [ImageMenu] drawn as Material 3's own menu (the maintainer 2026-11-12: "Material menu"; the platform way, listed in
+ * [ImageMenu] drawn as Material 3's own menu (the platform way, listed in
  * ANDROID_NATIVE.md): the theme's surface container, 48dp rows, the icon leading. Copy puts the stored JPEG/PNG on the
  * clipboard as it is, save adds it to the gallery, share opens the plain system sheet.
  */
@@ -598,7 +598,7 @@ fun ChipMenu(expanded: Boolean, onDismiss: () -> Unit, onModelInfo: () -> Unit, 
 /**
  * A reply and, under it, its sent-before-confirmed mark and how its turn ended (reply-markers), in one column. The
  * transcript draws this inside AnimatedContent, whose content is a Box: as siblings there the marker sat on the
- * reply's first line (the maintainer's Pixel, 2026-11-07: "you stopped this reply." over a story's title).
+ * reply's first line (Pixel over a story's title).
  */
 @Composable
 internal fun ReplyWithMarkers(reply: @Composable () -> Unit, sentMark: Pair<String, Boolean>?, marker: String?, onRetry: (() -> Unit)?) = Column(Modifier.testTag("chat.turn.reply")) {

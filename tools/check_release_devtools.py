@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""No store build carries the dev backup or the dev app's icon, read from its bytes (the maintainer's call, 2026-12-17).
+"""No store build carries the dev backup or the dev app's icon, read from its bytes.
 
     python3 -I tools/check_release_devtools.py app/build/outputs/apk/release/app-release.apk
     python3 -I tools/check_release_devtools.py app/build/outputs/bundle/release/app-release.aab

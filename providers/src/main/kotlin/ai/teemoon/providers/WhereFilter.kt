@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.0; the where-sheet filter, 1.1.0; the maintainer 2026-11-11, image-flow
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.2; the where-sheet filter, 1.1.0, image-flow
 // mock Version 18) and conformance/wherefilter.json (kit 0.7.0), which is the contract
 package ai.teemoon.providers
 
@@ -8,7 +8,7 @@ import ai.teemoon.providers.ModelBrowserQuery.Filter
  * The where sheet's "show only" row: the tab's count on the left, the filter in words on the right. A filter combines
  * with the tab and narrows ready now, recently used and get. The words and short names are the model browser's own
  * ([Filter.label], [Filter.summary]), so the sheet and the browser it opens read as one control. Every string marked
- * DRAFT is the maintainer's to edit. See WhereFilterKitTest, which holds this to iOS's generated cells.
+ * DRAFT is not yet approved. See WhereFilterKitTest, which holds this to iOS's generated cells.
  */
 object WhereFilter {
     /** The menu's items, in its order. No "uses tools" (nearly every model takes tools), no free / open weights. */
@@ -28,8 +28,8 @@ object WhereFilter {
 
     /**
      * A phone model this phone can never give the memory images need ([Ability.imagesRefused], PhoneImageMemory): under
-     * reads images it is listed in its place with the permanent caption, and not counted (IMAGES.md §4b, the maintainer
-     * 2026-11-12). It passes the other filters as a model that read images would.
+     * reads images it is listed in its place with the permanent caption, and not counted (IMAGES.md §4b).
+     * It passes the other filters as a model that read images would.
      */
     fun refused(ability: Ability, filters: Set<Filter>): Boolean =
         Filter.VISION in filters && ability.imagesRefused && passes(ability.copy(readsImages = true), filters)

@@ -1,10 +1,10 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.0; composer images as one state machine; the maintainer 2026-11-11: "+"
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2; composer images as one state machine; "+"
 // always opens the attach sheet, a paste always attaches) and conformance/composerimages.json (kit 0.7.0), the contract
 package ai.teemoon.app.imaging
 
 /**
- * The composer's images as one state machine (IMAGES.md §4d, the maintainer 2026-11-11, after his Pixel lost attached
- * images on a model switch). The composer runs the effects in the order given; it decides nothing about images itself.
+ * The composer's images as one state machine (IMAGES.md §4d), written after a Pixel lost attached
+ * images on a model switch. The composer runs the effects in the order given; it decides nothing about images itself.
  * Invariants the kit's generator asserts: images leave only by remove or a send (with them, or "send without images"),
  * never on a model switch; images are sent only to a model that reads them. "+" always opens the attach sheet — on a
  * model that can't see images it says so there and offers the where sheet filtered to ones that can — and a paste
@@ -66,7 +66,7 @@ object ComposerImagesMachine {
 
 /**
  * The effects that open a sheet over the composer: the keyboard goes first, so the sheet rises over the composer and
- * focus can't come back to the field as the send-refused alert closes (the maintainer 2026-11-12, found on iOS: the
+ * focus can't come back to the field as the send-refused alert closes (found on iOS: the
  * composer and keyboard showed for a moment before the where sheet).
  */
 object SheetFocus {
@@ -77,7 +77,7 @@ object SheetFocus {
 
 /**
  * What a send with the composer's images fires into the machine before anything leaves: send/blind on a model that
- * can't see them, which keeps them and shows the refused alert (the maintainer's Pixel, 2026-11-12: the composer cleared
+ * can't see them, which keeps them and shows the refused alert (seen on a Pixel: the composer cleared
  * first and the view model refused after, so the images and the text were lost behind the alert, and its "choose an
  * image-capable model" opened nothing). null: no images, an ordinary send.
  */

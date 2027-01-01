@@ -1,6 +1,6 @@
-// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.0; WebSearchOfferLifetime, PendingSearchRetry, GroundingToolAttachment;
+// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.2; WebSearchOfferLifetime, PendingSearchRetry, GroundingToolAttachment;
 //        the tool-level suite is BraveWebSearchToolTest, the settings-screen suites ported with AddEditProviderModel/ProviderHealing);
-//        GroundingToolAttachment's on-device rows: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.0)
+//        GroundingToolAttachment's on-device rows: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.2)
 package ai.teemoon.app
 
 import ai.teemoon.inference.BraveWebSearchTool
@@ -80,7 +80,7 @@ class GroundingToolAttachmentTest {
         assertEquals(1, llm.makeGroundingTools(Provider.fireworks, "k", "t").size)
     }
     /**
-     * iOS GroundingToolAttachmentTests (iOS v1.3.0). Measured there on the iPhone 16 Pro: the full schema is ~400 prefill
+     * iOS GroundingToolAttachmentTests (iOS v1.3.2). Measured there on the iPhone 16 Pro: the full schema is ~400 prefill
      * tokens and put a new on-device chat's first token at 1.65 s against 0.30 s without it. Keyless it cannot search,
      * so only `query` is sent.
      */
@@ -120,7 +120,7 @@ class GroundingToolAttachmentTest {
         assertEquals("weather in tokyo", llm.unconfiguredSearchQuery); assertEquals("t", llm.unconfiguredSearchThreadID)
     }
     /**
-     * G1 (review sweep 2026-11-06): an on-device tool runs inside LiteRT's loop, not the turn's coroutine, so a stopped
+     * G1 (sweep): an on-device tool runs inside LiteRT's loop, not the turn's coroutine, so a stopped
      * turn's search can still call back during the next turn. Its keyless query must not raise an offer there.
      */
     @Test fun aStoppedTurnsToolCannotRaiseAnOfferInTheNextTurn() {
@@ -134,7 +134,7 @@ class GroundingToolAttachmentTest {
     }
 
     /**
-     * (iOS fix/121-offline-brave-card 0df3d8d): offline Gemma drew the Brave key setup card under its answer.
+     * iOS fix/121-offline-brave-card 0df3d8d: offline Gemma drew the Brave key setup card under its answer.
      * Keyless, the offer tool was attached with no network; the model called it and the card asked for a key it could
      * not use. Offline + keyless attaches no offer tool, and a drop mid-turn raises no card.
      */
@@ -341,7 +341,7 @@ class RequestDebugTextTest {
     }
 
     /**
-     * The maintainer 2026-11-12 (1.1.0, via review): the prompt's time stops leaking the time zone and the language. A
+     * The prompt's time stops leaking the time zone and the language. A
      * plain-TLS cloud gets the day in UTC and "[Sent at 16:42 UTC]"; a private destination local time with the zone named
      * once; every formatter English whatever the phone's language (conformance/disclosure.json, DisclosurePolicy).
      */

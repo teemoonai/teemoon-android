@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2; LocalModelStorage, LocalModelDownloader, ProgressReportingDownload —
 //        REBUILD over the app-private files dir and OkHttp; the catalog itself is LocalModelCatalog.kt)
 package ai.teemoon.providers
 
@@ -138,7 +138,7 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
         if (npuUnusable(repoID)) return generalRef()
         LocalModelCatalog.npuBundle(model, socModel)?.takeIf { isInstalled(model, it) }?.let { bundle ->
             // A bundle with the vision encoder (the Snapdragon 8 Elite's) runs its own image turns. Tensor's carry none
-            // (the maintainer 2026-10-26 (a)): its image turns run the general file when it is downloaded too — text stays on the NPU.
+            // ((a)): its image turns run the general file when it is downloaded too — text stays on the NPU.
             val general = if (bundle.seesImages) null else generalRef()
             return LocalRef(repoID, directory(repoID).path, bundle.sizeMB, npuFile(model, bundle).path, requiresNpu = true, contextTokens = bundle.maxTokens,
                 imageBundleFile = general?.bundleFile, imageSizeMB = general?.sizeMB, npuSeesImages = bundle.seesImages)
@@ -163,7 +163,7 @@ class LocalModelStorage(private val baseDirectory: File, private val catalog: Li
     ) {
         /** IMAGES.md §4b: this ref can run an image turn — the general file, an NPU bundle that sees images, or one with the general file beside it. */
         val seesImages: Boolean get() = !requiresNpu || npuSeesImages || imageBundleFile != null
-        /** An NPU bundle without vision, alone: images need the general file as a second download (the maintainer 2026-10-26, (a)). */
+        /** An NPU bundle without vision, alone: images need the general file as a second download ((a)). */
         val imagesNeedSecondDownload: Boolean get() = requiresNpu && !npuSeesImages && imageBundleFile == null
     }
 
@@ -215,7 +215,7 @@ class LocalModelDownloader(
     private val io: CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
 ) {
     /**
-     * Why [model] can't be downloaded now for want of room, or null when it fits (#68, onboarding map 2026-12-14). A 2.4–3.1 GB
+     * Why [model] can't be downloaded now for want of room, or null when it fits (onboarding map). A 2.4–3.1 GB
      * download started on a full phone ran for minutes and then died with ENOSPC — having first filled the disk the rest of
      * the phone needs. Needed = what is left to fetch (the file's size less any partial already on disk, which resumes) plus
      * [SPACE_HEADROOM_BYTES]. The finished file is renamed from its `.part` in the same folder, so it never needs room twice.
@@ -379,7 +379,7 @@ class LocalModelDownloader(
         /**
          * Debug-only (journeys), beside [hostOverride]: the checksum a model id's file must match when the fake host
          * serves it. A real pin cannot be matched by bytes a test can serve, so without this no journey could walk a
-         * download that FINISHES — from tap to "use" (G1). Only the instrumentation sets it; empty everywhere else.
+         * download that FINISHES — from tap to "use". Only the instrumentation sets it; empty everywhere else.
          */
         @Volatile var shaOverride: Map<String, String> = emptyMap()
 

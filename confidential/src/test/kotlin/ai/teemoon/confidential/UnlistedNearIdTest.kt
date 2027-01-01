@@ -1,6 +1,6 @@
-// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.0; anUnlistedIDIsNeverOwnFleetUntilTheCatalogueSaysSo)
+// ports: teemoonTests/NearAIModelCatalogTests.swift (iOS v1.3.2; anUnlistedIDIsNeverOwnFleetUntilTheCatalogueSaysSo)
 //
-// Audit gardener (the maintainer 2026-10-25): classify fell through to own fleet, so a new near.ai model wore "end-to-end
+// Classify fell through to own fleet, so a new near.ai model wore "end-to-end
 // encrypted" — and had the attestation and E2EE capabilities — until the catalogue's owned_by arrived. An id no rule
 // names claims nothing, still degrades a session that finds no direct host (never "ordinary"), and the catalogue
 // settles it. It lives here, beside ConfidentialSession, because the missing-host outcome is part of the rule.

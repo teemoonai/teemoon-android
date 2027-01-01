@@ -1,8 +1,8 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart. The teemoon half of the final Gallery head-to-head (the planning notes,
-// method (C) agreed 2026-10-26), driven INSIDE the app: Compose taps the composer and send, so no input can land in
-// another app on the maintainer's phone (the coordinate runner once did). One instrumentation run = one prompt on a fresh store
+// android-only: no Swift counterpart. The teemoon half of the final Gallery head-to-head
+// (method (C)), driven INSIDE the app: Compose taps the composer and send, so no input can land in
+// another app on a developer's phone (the coordinate runner once did). One instrumentation run = one prompt on a fresh store
 // with the on-device model equipped and developer mode on; the Mac records the screen around it, and this test logs
 // teemoon's own numbers — send, first reply text and last change as seen on screen (sampled every 50 ms), and the
 // developer card's speed and timing lines — so video and in-app timing can be laid side by side.

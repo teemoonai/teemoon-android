@@ -1,4 +1,4 @@
-// Android-only (1.2.2, 's Android half): a ChatViewModel built without a title transport sends no title request.
+// Android-only (1.2.2, Android half): a ChatViewModel built without a title transport sends no title request.
 //
 // The view model defaulted to the place's real HTTP path for titles (ChatTitleRequest.liveTransport), so every unit test
 // built on a repo with an untitled thread row and no makeTitleTransport sent its first reply to the place's real endpoint
@@ -44,7 +44,7 @@ class ChatTitleNoNetworkByDefaultTest {
             val clock = java.util.concurrent.atomic.AtomicLong(1_756_900_000_000L)
             // everything a title needs (a repo, an untitled row, titles on, a cloud place) but a title transport
             val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" },
-                now = { clock.addAndGet(1_000) }, makeTransport = { _, _, _, _, _, _, _ -> Turn() }, generatedTitlesEnabled = { true })
+                now = { clock.addAndGet(1_000) }, makeTransport = { _, _, _, _ -> Turn() }, generatedTitlesEnabled = { true })
             val held = mutableListOf<Boolean>()
             vm.onTitleWork = { held += it }
             vm.send("what should i see in paris?"); advanceUntilIdle()

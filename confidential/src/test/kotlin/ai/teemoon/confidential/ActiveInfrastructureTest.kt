@@ -1,6 +1,6 @@
-// ports: teemoonTests/ActiveInfrastructureTests.swift (iOS v1.3.0)
+// ports: teemoonTests/ActiveInfrastructureTests.swift (iOS v1.3.2)
 //
-// The sheet's "running now, per the action log" list shows active infrastructure only (the maintainer, 2026-11-08): the rows
+// The sheet's "running now, per the action log" list shows active infrastructure only: the rows
 // the log vouches for, plus this chat's path. Vectors: fixtures/nearai-trust expected.json sheet_rows (c8da7ccb… since 2026-12-24, with fills_in; 6e8f1e1e… before,
 // byte-identical to iOS's conformance/nearai-trust). Before this, the 2026-11-08 glm-5-3-flash sheet listed all 20
 // never-closed services, among them GLM 5.2's 2 Oct proxy and engines, the 21 Oct canary set and a 23 Sep TP4 pair, each

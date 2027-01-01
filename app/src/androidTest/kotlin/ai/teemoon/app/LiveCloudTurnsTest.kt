@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: the two 1.0.2 presets over the REAL wire, with real keys. UserJourneysTest walks the everyday paths
+// android-only: the two 1.0.2 presets over the REAL wire, with real keys. The journeys (Journey.kt) walk the everyday paths
 // over a fake server and stays offline on purpose; this class is the part a fake cannot stand in for — a key the host
 // accepts, a list it actually answers, a reply from a model it actually runs. Added 2026-09-22, after adding the keys on
 // a Pixel found four defects no offline suite could (settings probed every cloud generically; a key field that did not
@@ -141,7 +141,7 @@ class LiveCloudTurnsTest {
     }
 
     /**
-     * The cache gate's second provider (review, adopted by the maintainer 2026-10-22): two fresh chats × four normal sends, the cache
+     * The cache gate's second provider (adopted): two fresh chats × four normal sends, the cache
      * figure read from each reply's card. A pass is any send 2–4 above 0%. `-e cache_preset grok|openrouter` and
      * `-e cache_model` pick the setup (default xAI grok-4.3, which routes a chat to one server by x-grok-conv-id).
      */
@@ -172,7 +172,7 @@ class LiveCloudTurnsTest {
     }
 
     /**
-     * The search chat's cache (2026-10-22, after the prefix cases in ConsecutiveSendsPrefixTest): one fresh chat that
+     * The search chat's cache (after the prefix cases in ConsecutiveSendsPrefixTest): one fresh chat that
      * searches on message 1, then three normal sends; with `-e cache_plain_chat true`, a second chat with a plain message 1
      * as well. Each send logs the card's figure and every request's cached/prompt tokens, which the card sums into a share.
      * The counts come from the open chat's view model (test only: the card shows the share alone, as on iOS).

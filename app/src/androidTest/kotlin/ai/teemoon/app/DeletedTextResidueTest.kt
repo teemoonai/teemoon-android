@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: no Swift counterpart (the maintainer, 2026-10-19: "yes residue fix"). Deleted chat text must not stay readable
+// android-only: no Swift counterpart. Deleted chat text must not stay readable
 // in the database files: the Room store (teemoon-chat.db, its -wal and -shm) and the search index's sidecar
 // (chat-search-index.sqlite and its -wal and -shm). A GENERATED store in a scratch directory, opened with the app's own
 // builder (ChatDatabase.builder) and search service; two chats carry a marker. After deleting one chat, then all, every

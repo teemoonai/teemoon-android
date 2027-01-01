@@ -1,4 +1,4 @@
-// Backlog #16 (2026-12-12): the bubble thumbnail's downscale. iOS makes the thumbnail with ImageIO's downsampler
+// The bubble thumbnail's downscale. iOS makes the thumbnail with ImageIO's downsampler
 // (CGImageSourceCreateThumbnailAtIndex, kCGImageSourceThumbnailMaxPixelSize), which filters; Android made it with one
 // bilinear Bitmap.createScaledBitmap — a 2-tap filter that, at the ~8× reduction from a stored 2048 to the 256 thumbnail,
 // samples instead of averaging and folds fine detail (fabric, screens, railings) into streaks: the moiré marketing saw

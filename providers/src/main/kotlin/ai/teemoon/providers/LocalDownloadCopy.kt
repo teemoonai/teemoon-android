@@ -1,12 +1,12 @@
-// Android-first (#68, onboarding map 2026-12-14). iOS followed with DownloadSpaceCheck; the sentence is the same on both:
-// ports: teemoon/Providers/DownloadSpaceCheck.swift (iOS v1.3.0; message(requiredBytes:availableBytes:), the wording only; the check itself is LocalModelDownloader.spaceShortfall)
+// Android-first (onboarding map). iOS followed with DownloadSpaceCheck; the sentence is the same on both:
+// ports: teemoon/Providers/DownloadSpaceCheck.swift (iOS v1.3.2; message(requiredBytes:availableBytes:), the wording only; the check itself is LocalModelDownloader.spaceShortfall)
 package ai.teemoon.providers
 
 import java.util.Locale
 
 /** User-visible copy for the on-device model download. */
 object LocalDownloadCopy {
-    // Final wording (#68, the maintainer 2026-12-16): change only with his go. Shown on the model's Where row; nothing was downloaded.
+    // Final wording: change only with a new approval. Shown on the model's Where row; nothing was downloaded.
     fun notEnoughSpace(needBytes: Long, freeBytes: Long): String =
         "not enough free space. this download needs about ${gb(needBytes)} free and the phone has ${gb(freeBytes)} free. free up some space, then tap download again."
 

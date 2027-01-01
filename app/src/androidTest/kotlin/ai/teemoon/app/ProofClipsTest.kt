@@ -3,7 +3,7 @@ package ai.teemoon.app
 // android-only: the 1.1.2 proof clips (the project's proof-clip rule), the Android side of
 // teemoon-ios teemoonUITests/ProofClipsUITests.swift. Each test drives one user-visible change through the action AND its
 // result while the device records itself; tools/proof_clips.sh installs the e2e app, runs one test per call, pulls the
-// recording and the tap log, and cuts the clip with the planning notes.
+// recording and the tap log, and cuts the clip.
 //
 // The recording is started from inside the test (UiAutomation's shell), only once the e2e app is in front, and it ends
 // on its own time limit while the test holds the app on screen: on the owner's phone nothing else is ever recorded, and
@@ -124,7 +124,7 @@ class ProofClipsTest {
         init {
             shell("rm -f /sdcard/proofclip-$id.mp4")
             // screenrecord takes the whole screen: on the owner's phone a notification shade left open over the app was
-            // recorded instead of the change, his quick settings and Wi-Fi name included (cd5af5f6, 2026-12-04)
+            // recorded instead of the change, the phone's quick settings and Wi-Fi name included (cd5af5f6)
             check(fromLauncher || e2eInFront()) { "the e2e app is not in front before $id's recording: nothing recorded" }
             val pfd = inst.uiAutomation.executeShellCommand("screenrecord --verbose --bit-rate 8000000 --time-limit $limitS /sdcard/proofclip-$id.mp4")
             t0 = SystemClock.uptimeMillis()
@@ -344,8 +344,8 @@ class ProofClipsTest {
     // ── 2b follow-debug-card
 
     /**
-     * The follow ends on the developer card (the maintainer on the Pixel, line/112 c3b860db: "Android near ai doesnt scroll to end of
-     * generation incl debug panel"; FollowDebugCardTest on the JVM). Developer mode on, a stand-in named near.ai on the fake
+     * The follow ends on the developer card (seen on a Pixel with near.ai and the debug card,
+     * which did not scroll to the end; FollowDebugCardTest on the JVM). Developer mode on, a stand-in named near.ai on the fake
      * SSE server (committed fixture, fake key, nothing leaves the phone): a send, the reply streams past a screen, the card lands
      * under it — and its bottom rests on the composer, followed there. ≤ 10 s.
      */
@@ -369,14 +369,14 @@ class ProofClipsTest {
     // ── 2c idle-rest
 
     /**
-     * Rest when idle (the maintainer 2026-12-07, "Ok stop bobbing after a bit"; adc3d362, port of iOS + de1e7d34; iOS clip
-     * the planning notes): shiba dark, an empty chat, the keyboard down. A tap on the character wakes
+     * Rest when idle (the bob stops after a while; adc3d362, port of iOS + de1e7d34,
+     * with an iOS clip): shiba dark, an empty chat, the keyboard down. A tap on the character wakes
      * it and it bobs; with nothing else touched it finishes its cycle on its seat ~4.8 s later and stays still; a second tap
      * wakes it and the bob starts again from the seat. The stillness is checked on the screen (the character's box, two
      * screenshots apart); the wake is read from the recording. Fake local endpoint, nothing is sent. ≤ 11 s recorded.
      *
-     * The wakes are taps where the jump to latest is offered (written when, 2026-12-12, had a tap at the end open the
-     * theme row; since 2026-12-20 a tap always jumps): a seeded 6-turn thread scrolled up (the jump), the first tap jumps to the end and wakes it; once
+     * The wakes are taps where the jump to latest is offered (written when a tap at the end opened the
+     * theme row; a tap now always jumps): a seeded 6-turn thread scrolled up (the jump), the first tap jumps to the end and wakes it; once
      * the rest is read the thread is scrolled up again (the jump offered again, itself activity) and the second tap jumps.
      */
     @Test fun idleRest() {
@@ -388,7 +388,7 @@ class ProofClipsTest {
         if (imeShown()) main?.onActivity { a -> androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
         check(until(5_000) { !imeShown() }) { "the keyboard did not go down" }
         still(1_200)
-        // away from the end, where the jump is offered (the clip's setup since )
+        // away from the end, where the jump is offered (the clip's setup since)
         val transcript = compose.onAllNodes(hasTestTag("chat.transcript"))[0]
         fun away() = transcript.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -600f * ctx.resources.displayMetrics.density) }
         away(); still(1_200)
@@ -438,7 +438,7 @@ class ProofClipsTest {
     // ── 2a composer-edge
 
     /**
-     * The composer edge (the maintainer 2026-12-04; iOS ComposerEdgeClipUITests, 6aa2bc9f): a seeded long chat dragged slowly (90 dp/s, as iOS's
+     * The composer edge (iOS ComposerEdgeClipUITests, 6aa2bc9f): a seeded long chat dragged slowly (90 dp/s, as iOS's
      * 90 pt/s) so its text passes under the composer into the margin below it: fully sharp down to the panel's top, a plain 2 dp blur
      * from there (Android 12+; the page's ground, half over the margin, on 10-11), the character sharp in front. Real frames; a 9 s recording (the proof-clip rule is 10 s), a 0.5 s lead-in. Seeded thread on
      * the fake local endpoint, nothing leaves the phone; the e2e app only. The Pixel runs the dark pass the app sets; iOS's clip
@@ -478,7 +478,7 @@ class ProofClipsTest {
     // ── 2a title-edge
 
     /**
-     * The chat's title pill and soft top edge (TitlePill.kt, TitleEdge.kt; iOS, the maintainer 2026-12-05 "Good"): the long thread in nap cat
+     * The chat's title pill and soft top edge (TitlePill.kt, TitleEdge.kt; iOS): the long thread in nap cat
      * light, dragged slowly so its text slides down out from under the title bar: it is blurred behind the pills and runs out to sharp ~46 dp below them,
      * with no band edge and no cut line. About 4 s of drag (3.4 s, 0.4 s lead-in). Seeded thread on the fake local endpoint; the e2e app only.
      */
@@ -515,8 +515,8 @@ class ProofClipsTest {
     // ── 2a' sheet-ground
 
     /**
-     * A sheet carries its own ground and pattern (the maintainer 2026-12-09: "Ios actually looks like a sheet is pulled but android
-     * doesnt"): slow sloth dark, the where sheet opened at its half detent, then dragged slowly by its top from half to full and back,
+     * A sheet carries its own ground and pattern (so it looks pulled, as iOS's
+     * does): slow sloth dark, the where sheet opened at its half detent, then dragged slowly by its top from half to full and back,
      * so the sheet's dots ride up with it while the chat's stay put behind. Real frames, a 9 s recording. The e2e app only; nothing
      * is sent.
      */
@@ -587,7 +587,7 @@ class ProofClipsTest {
     }
 
     /**
-     * The top edge mid-scroll (fix/120-title-edge-rect, the maintainer 2026-12-06 on the Pixel: a hard-edged rectangle behind the pills and the line under them cut in
+     * The top edge mid-scroll (fix/120-title-edge-rect, on a Pixel: a hard-edged rectangle behind the pills and the line under them cut in
      * half, in shiba dark): stills for the crops, not a clip. The long thread in shiba dark, teemoon dark and nap cat light, scrolled from ~190 dp below its
      * top through the edge in 6 dp steps (a scroll by the action), one whole-screen screenshot after each, to proofclips/titleedgerect/<look>-<i>.png, and
      * each still's read (TitleEdgeShape: the top and side steps, the slice, line 1's sharpness, where the text is sharp from) to reads.txt. The e2e app only;
@@ -627,7 +627,7 @@ class ProofClipsTest {
     }
 
     /**
-     * The strip under the composer (the maintainer 2026-12-05, "Match" Claude iOS's faint, heavily blurred strip): stills for the crops and the
+     * The strip under the composer (Claude iOS's faint, heavily blurred strip): stills for the crops and the
      * strip's numbers (tools/strip_measure.py), not a clip. The long thread (its plain replies ending on an underlined link) in teemoon light
      * and dark, scrolled up from its end so text runs under the panel, then down in 20 dp steps (a scroll by the action), one whole-screen
      * screenshot after each, to proofclips/strip/<mode>-<i>.png; a line seen sharp above the panel in one still is in the strip a few stills
@@ -664,8 +664,8 @@ class ProofClipsTest {
     }
 
     /**
-     * The character at one size everywhere (2026-12-05, after the maintainer: "the moon icon (and perhaps others) is still oversized
-     * when the keyboard is showing"): stills, not a clip. Every shown theme, light and dark, on an empty chat, the keyboard
+     * The character at one size everywhere (the moon and other mascots looked oversized
+     * with the keyboard up): stills, not a clip. Every shown theme, light and dark, on an empty chat, the keyboard
      * down then up (a tap on the composer; down again through the insets controller, never system back), one whole-screen
      * screenshot each, to proofclips/charsize/<theme>-<mode>-<down|up>.png; the character's laid-out box (screen px) for each
      * goes to bounds.txt. The e2e app only, a fake local endpoint: nothing is sent.
@@ -710,7 +710,7 @@ class ProofClipsTest {
     // ── 2b row-picker
 
     /**
-     * The theme row (ThemeRow.kt, the maintainer's pick 2026-12-03): long-press the character, the row pops up along the composer;
+     * The theme row (ThemeRow.kt): long-press the character, the row pops up along the composer;
      * slide across three slots (each hops, the chat re-themes); lift on the third (the double hop, home, kept); then
      * long-press again and lift on the start (nothing changes). Real frames, the finger in four parts so each is recorded
      * as a person sees it. A seeded chat on the fake local endpoint: nothing leaves the phone.
@@ -768,7 +768,7 @@ class ProofClipsTest {
     }
 
     /**
-     * The row held low (2026-12-06, the maintainer: "if i long press i have to also shift up to see the selections bounce"):
+     * The row held low (with a long press the thumb had to shift up to see the selection bounce):
      * long-press the character, the row pops up; take the finger down off the row onto the composer, so it covers none of
      * the characters; slide along the composer across three slots (each hops, the chat re-themes) and lift on the third,
      * still low: it is kept. The x alone picks (ThemeRowGeometry.slotAt). A seeded chat on the fake local endpoint.
@@ -818,7 +818,7 @@ class ProofClipsTest {
 
     /**
      * Where near.ai's answers come from: `standIn` (-e standIn true) puts [NearGatewayStandIn] in front of every client, so a
-     * 401 to the fake key is answered on the device with no network; otherwise near.ai itself answers (2026-11-28: a fake
+     * 401 to the fake key is answered on the device with no network; otherwise near.ai itself answers (a fake
      * key against live near.ai is free and approved for these clips).
      */
     private val standIn get() = args.getString("standIn") == "true"
@@ -940,8 +940,8 @@ class ProofClipsTest {
     // ── 5b green-lock
 
     /**
-     * The title lock green when verified (the maintainer 2026-12-08 via review: "Yes lock green on title"; stills
-     * the planning notes): a near.ai chat opens verifying, the lock breathing grey in the title
+     * The title lock green when verified (stills
+     * kept elsewhere): a near.ai chat opens verifying, the lock breathing grey in the title
      * pill; the verdict lands and the lock eases to the trust page's verified green. Fixtures only: the near.ai seams answer from
      * the recorded stub (seed_trust_replay=stub, nothing reaches a host), the verdict is the UiTestTrustSeeds seed (verifying, then ok), the
      * audits index the clean committed one (no sheet). Teemoon dark. <= 8 s recorded.
@@ -1032,7 +1032,7 @@ class ProofClipsTest {
     // ── 6b exposure-show-rule
 
     /**
-     * the review's re-cut (2026-12-07, after comparing with iOS's clip the planning notes): a near.ai user
+     * Re-cut after comparing with iOS's clip: a near.ai user
      * with three chats marked inside the committed fixture's window (6–8 nov, audits index 39eed56 in the cache, no fetch) picks the
      * filter from the menu ("all" first): the list WITH matches, the qualifier, its link and the badges. Then the marked chats go
      * (UiTestSeeding.dropIncidentMarkedThreads, the store's own delete) and the list turns to the empty result: the qualifier at body
@@ -1046,7 +1046,7 @@ class ProofClipsTest {
         dismissIncidentSheet()
         tapLabel(null, "chats"); still(1_000)
         waitFor(hasTestTag("threads.filterButton"), "a near.ai user with marked chats is not offered the filter", 10_000)
-        // the half-open sheet's lazy list composes only the top rows (Pixel, 2026-12-07: "summarise the lease agreement" sat below the fold
+        // the half-open sheet's lazy list composes only the top rows (Pixel: "summarise the lease agreement" sat below the fold
         // until the filter narrowed the list), so the seeding is read from the badge on the one marked row in view
         waitFor(hasTestTag("threads.exposedBadge"), "the seeded marked chats are not listed", 10_000, unmerged = true)
         val clip = Clip("exposure-show-rule", 10, leadMs = 600)

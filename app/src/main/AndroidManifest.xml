@@ -52,7 +52,7 @@
              segfault: there compat mode runs it correctly. The offenders and their newest builds, per tools/check_16k.py:
                libLiteRt.so (litert 2.2.0, newest)        libandroidx.graphics.path.so (graphics-path 1.1.0, newest)
                liblitertlm_jni.so (fixed in litertlm 0.17.1)
-             (libdcap_qvl_mobile.so and JNA's libjnidispatch.so left the APK with dcap-qvl-android, #137: Intel quotes are
+             (libdcap_qvl_mobile.so and JNA's libjnidispatch.so left the APK with dcap-qvl-android: Intel quotes are
              checked by near.ai's dcap.wasm, which ships as a resource, not a native library.)
              Remove this once tools/check_16k.py passes on the release APK. Play blocks non-16-KB updates from
              2027-02-01. -->
@@ -97,8 +97,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- A near.ai export opened from Files ("open with") or shared to teemoon: application/json over content:
-                 only — no octet-stream, no file: and no BROWSABLE, so no web link opens it (pm 2026-10-30, import
-                 redesign (f)). MainActivity.receiveExport copies it to the cache on arrival (IncomingExport). -->
+                 only — no octet-stream, no file: and no BROWSABLE, so no web link opens it (import
+                 redesign). MainActivity.receiveExport copies it to the cache on arrival (IncomingExport). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

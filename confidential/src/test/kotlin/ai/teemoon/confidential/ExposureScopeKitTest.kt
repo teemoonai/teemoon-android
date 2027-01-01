@@ -1,8 +1,8 @@
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; iOS, the 0.9.6 onPath lock fix: anUnscopedImagePageCountsOnlyWhereThePathRunsItsImage)
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; kit exposurescope 0.3.1: itsKitVersion; ambiguousCopy is final, "may apply")
-// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0; iOS on release/1.1.2; kit exposurescope 0.1.0)
-//        teemoonTests/AuditIndexTests.swift (iOS v1.3.0; exposure scoped_by decodes)
-//        teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.0;, kit exposurescope 0.3.0; the review's input/121-ios7 full/): cases
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.2; iOS, the 0.9.6 onPath lock fix: anUnscopedImagePageCountsOnlyWhereThePathRunsItsImage)
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.2; kit exposurescope 0.3.1: itsKitVersion; ambiguousCopy is final, "may apply")
+// ports: teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.2; iOS on release/1.1.2; kit exposurescope 0.1.0)
+//        teemoonTests/AuditIndexTests.swift (iOS v1.3.2; exposure scoped_by decodes)
+//        teemoonTests/ConformanceExposureScopeVectors.swift (iOS v1.3.2; kit exposurescope 0.3.0; input/121-ios7 full/): cases
 //        1-8, walks 1-10 over the pack revision, quotes 1-3, ambiguousCopy, aNamedServiceWithAnUnreadableImageKeepsThePage. iOS's eachQuote goes
 //        through ModelNodeAudit.rollup: Android's rollup is the app's, so that half is app QuoteRuleRollupTest; here the quote is leaksQuote over onPath.
 //
@@ -102,7 +102,7 @@ class ExposureScopeKitTest {
     /** The kit pins the honest copy; AmbiguousPathCopy is its only source in the app. */
     @Test fun theAmbiguousCopyIsTheKits() = assertEquals(str(vectors, "ambiguousCopy"), AmbiguousPathCopy.FINDING)
 
-    /** Final wording (the maintainer 2026-12-16), letter for letter. */
+    /** Final wording, letter for letter. */
     @Test fun theAmbiguousCopyIsFinal() =
         assertEquals("couldn't trace which services handle this chat on this node; a finding elsewhere on it may apply", AmbiguousPathCopy.FINDING)
 

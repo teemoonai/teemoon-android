@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.3.0; the ResponseVerification value type only —
+// ports: teemoon/Confidential/TEESignatureVerifier.swift (iOS v1.3.2; the ResponseVerification value type only —
 //        the verifier is TeeSignature.kt)
 package ai.teemoon.confidential
 
@@ -42,6 +42,12 @@ sealed interface ResponseVerification {
 
         /** Signature not yet available (TEE stores signatures asynchronously). */
         object SignatureUnavailable : UnverifiedReason
+
+        /**
+         * A signature of a kind, algorithm or text layout teemoon does not know: nothing to check it by, so it counts as unavailable, never as
+         * verified or wrong. A server that wanted to avoid the check could as well leave the signature out. [code] is the SDK's, for the expert view.
+         */
+        data class Unreadable(val code: String) : UnverifiedReason
 
         /** Network or parse error while fetching the signature. */
         data class FetchFailed(val error: Throwable) : UnverifiedReason

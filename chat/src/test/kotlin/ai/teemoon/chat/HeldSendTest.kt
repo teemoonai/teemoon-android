@@ -1,6 +1,6 @@
 // ports: teemoonTests/HeldSendTests.swift @ iOS port pending (1.2.2)
 //
-//  4a with the held send (round 3): sending while gemma downloads holds the message in the chat ("sends when gemma
+// The held send: sending while gemma downloads holds the message in the chat ("sends when gemma
 // is ready · 37%") and it goes by itself when the file lands ("gemma is ready — sending"). The hold is persisted (a
 // settings key: which messages wait for which model; the message is an ordinary saved user message), but a relaunch
 // mid-download does not keep the download, so it ends the hold; only a hold whose file landed is released after one. Release goes through the ordinary retry, so the gate applies then.
@@ -20,7 +20,7 @@ class HeldSendTest {
 
     /**
      * The rows [exists] says are gone had their delete land, durably: their marks go (HeldSendMachine.forgetRows) — the only
-     * way a mark leaves for its row (the maintainer's design call, 2026-12-19; the old prune by absence is gone).
+     * way a mark leaves for its row (design call; the old prune by absence is gone).
      */
     private fun HeldSendMachine.deleted(threadID: String, exists: (String) -> Boolean) =
         forgetRows(threadID, markedRows()[threadID].orEmpty().filterNot(exists).toSet())
@@ -57,7 +57,7 @@ class HeldSendTest {
     }
 
     /**
-     * the review's parity check (2026-12-18): the composer's question. Only a RUNNING PHONE download of a model that does not run here
+     * Parity: the composer's question. Only a RUNNING PHONE download of a model that does not run here
      * yet may hold — never a phone model with no download (missing, or its download stopped), never a home server's pull
      * (nor its manifest step), never a model that already runs, never with no model.
      */
@@ -160,8 +160,8 @@ class HeldSendTest {
 
     /** A held message whose chat was deleted is dropped, not sent into nowhere. */
     /**
-     * A hold whose message is gone is never released — and is not dropped for that absence either (the maintainer's design
-     * call, 2026-12-19): it goes when its row's delete is durable ([HeldSendMachine.forgetRows]), or at the launch sweep.
+     * A hold whose message is gone is never released — and is not dropped for that absence either (by
+     * design): it goes when its row's delete is durable ([HeldSendMachine.forgetRows]), or at the launch sweep.
      */
     @Test fun aHoldWhoseMessageIsGoneIsNotReleasedAndGoesOnlyWithItsDelete() {
         val m = machine()
@@ -234,7 +234,7 @@ class HeldSendTest {
         assertFalse(m.unreadable)
     }
 
-    // The maintainer's formal check (2026-12-18): the rules on the machine. The view-model sequences are app HeldSendRulesTest.
+    // The formal check: the rules on the machine. The view-model sequences are app HeldSendRulesTest.
 
     /** Rule 1: the turn found another place: the hold comes back, and goes when its model is active again. */
     @Test fun anUnreleaseKeepsTheHold() {
@@ -393,7 +393,7 @@ class HeldSendTest {
         assertEquals("the model", HeldSendMachine.shortName(null))
     }
 
-    // PHONE-ONLY (security review of the phone-only round, F2; the maintainer's call, 2026-12-18)
+    // PHONE-ONLY
 
     /** The set outlives the hold: a turn ends the hold, a relaunch reads the key again, and the ids are still phone-only. */
     @Test fun aPhoneOnlyQuestionOutlivesItsHoldAndARelaunch() {
@@ -461,7 +461,7 @@ class HeldSendTest {
 
     // The send-path review of the not-sent round (2026-12-18)
 
-    /** The maintainer's call: a release hands out its whole hold (the phone had them all as context), the asked one last. */
+    /** A release hands out its whole hold (the phone had them all as context), the asked one last. */
     /** Fable F3: an object of no shape the key ever held is unreadable, not an empty state (every mark gone, fail-open). */
     @Test fun anObjectOfNoKnownShapeIsUnreadable() {
         for (raw in listOf("""{"x":1}""", "{}", """{"held":"nope"}""", "42"))
@@ -501,7 +501,7 @@ class HeldSendTest {
     private fun HeldSendMachine.keep(threadID: String, question: String) = turnCompleted(threadID, gemma, carried = setOf(question))
 
     /**
-     * "write-failed latches" (the maintainer's call, 2026-12-18, as iOS round 24): a failed write is latched durably — a
+     * "write-failed latches" (as iOS round 24): a failed write is latched durably — a
      * relaunch does not clear it — and cleared by delete-all, or in the same process by a later write of the whole state
      * (aLaterFullWriteInTheSameProcessClearsAReportedFailure).
      */
@@ -626,7 +626,7 @@ class HeldSendTest {
     }
 
     /**
-     * Write-ahead (the maintainer's design call, 2026-12-18): a kill at any point of a write leaves the store readable, never
+     * Write-ahead (design call): a kill at any point of a write leaves the store readable, never
      * latched — before the arm the write never began; after it, the arm rolls forward; after the commit or the take-down
      * the write landed.
      */
@@ -764,8 +764,8 @@ class HeldSendTest {
     /**
      * F2 (security check of the write-ahead round): when the arm can't be written, the write is refused and nothing of it
      * exists in memory only — a process exit would lose that. A mark is refused to its caller (which sends nothing) and
-     * leaves nothing behind. A keep (a turn's end) refused the same way fails closed for this process (the Fable check of
-     * the composer tip, F5): nothing of it is written, and the process reads unreadable — its hold is never released here.
+     * leaves nothing behind. A keep (a turn's end) refused the same way fails closed for this process
+     * nothing of it is written, and the process reads unreadable — its hold is never released here.
      */
     @Test fun aWriteWhoseArmCantBeWrittenIsRefusedWithNothingInMemory() {
         val storage = FillingStorage()
@@ -1010,7 +1010,7 @@ class HeldSendTest {
     }
 
     /**
-     * M2 (the maintainer's call, 2026-12-19): a turn's end whose write is refused leaves the hold on disk. The end itself goes
+     * M2: a turn's end whose write is refused leaves the hold on disk. The end itself goes
      * in the latch file (END), and the next launch applies it — that hold ends, every mark untouched — and the latch comes
      * down: never released to the phone again, and nothing latched for good.
      */
@@ -1238,7 +1238,7 @@ class HeldSendTest {
     }
 
     /**
-     * I3 (the maintainer's call, 2026-12-19): an access off the thread the machine is confined to is refused and fails closed —
+     * I3: an access off the thread the machine is confined to is refused and fails closed —
      * unreadable for this process, logged once — in every build; it never crashes.
      */
     @Test fun anAccessOffTheConfinedThreadFailsClosed() {
@@ -1314,7 +1314,7 @@ class HeldSendTest {
         assertEquals(listOf("q3"), m.held("new")?.messageIDs)
     }
 
-    /** the review's parity round, 5: on the in-memory stand-in (the store failed to open) no cleanup and no release runs. */
+    /** On the in-memory stand-in (the store failed to open) no cleanup and no release runs. */
     @Test fun aStandInStoreRunsNoCleanupOrRelease() {
         val storage = MemoryStorage(); val m = machine(storage)
         m.hold("q1", "t", gemma)
@@ -1326,7 +1326,7 @@ class HeldSendTest {
         assertEquals(setOf("q1"), m.phoneOnly("t"))
     }
 
-    /** review / iOS: nothing is released once the key has gone bad, even a hold written before. */
+    /** As iOS: nothing is released once the key has gone bad, even a hold written before. */
     @Test fun noReleaseFromAnUnreadableKey() {
         val storage = MemoryStorage(); val m = machine(storage)
         m.hold("q1", "t", gemma)

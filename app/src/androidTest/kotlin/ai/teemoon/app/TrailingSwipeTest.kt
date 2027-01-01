@@ -1,5 +1,5 @@
-// The trailing swipe as iOS's `.swipeActions(edge: .trailing)` (the maintainer's Pixel, 2026-11-08: "unequip ready now from
-// where sheets not working reliably. sometimes it just shows unequip but doesnt select it"). The red label was only a
+// The trailing swipe as iOS's `.swipeActions(edge: .trailing)` (seen on a Pixel: unequip from the
+// where sheet sometimes showed "unequip" without doing it). The red label was only a
 // background painted while the row moved: a swipe short of the dismiss threshold showed "unequip", sprang back, and
 // nothing happened — there was no button to tap. Now a part swipe opens to a real button that stays and acts on a tap,
 // and a full swipe acts at once where iOS allows it.

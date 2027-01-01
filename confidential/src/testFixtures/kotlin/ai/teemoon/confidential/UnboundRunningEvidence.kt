@@ -12,9 +12,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.security.MessageDigest
 
-// Kit sendgate 0.9.11 (round 4): `count`, a notBound log that names more files than the pair cap.
-// Kit sendgate 0.9.10 (backlog #108 round 3): `build` for the refresh rows of `unboundCases` (a log naming other files, the bound live log, fetches held).
-// Backlog #108, kit sendgate 0.9.9 `unboundRunningRule`: the evidence of an `unbound/` vector, for the tests of :confidential and :app.
+// Kit sendgate 0.9.11: `count`, a notBound log that names more files than the pair cap.
+// Kit sendgate 0.9.10: `build` for the refresh rows of `unboundCases` (a log naming other files, the bound live log, fetches held).
+// Kit sendgate 0.9.9 `unboundRunningRule`: the evidence of an `unbound/` vector, for the tests of :confidential and :app.
 // Android's counterpart of iOS teemoonTests/UnboundRunningGateTests.swift (the iOS repo, an earlier commit), written from handoff/108-android.md:
 // the Swift file was not read here.
 //
@@ -38,7 +38,7 @@ class UnboundRunningEvidence private constructor(
      * it and the answers land. Null: every fetch answers at once.
      */
     val hold: CompletableDeferred<Unit>? = null,
-    /** [hold] holds only from this request on (0: every one): the files before it answer, the rest are still out (the publish window, audit L2). */
+    /** [hold] holds only from this request on (0: every one): the files before it answer, the rest are still out (the publish window). */
     private val holdFrom: Int = 0,
 ) {
     /** Every URL the session asked for, in order. */

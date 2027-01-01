@@ -58,7 +58,7 @@ import kotlin.math.floor
 
 /**
  * The drawable a theme's art image draws (the character, the background art), on its node, so the theme sweep can see what
- * is drawn: never a placeholder or a stock fallback (pm 2026-11-30).
+ * is drawn: never a placeholder or a stock fallback.
  */
 val ThemeArtRes = androidx.compose.ui.semantics.SemanticsPropertyKey<Int>("ThemeArtRes")
 var androidx.compose.ui.semantics.SemanticsPropertyReceiver.themeArtRes by ThemeArtRes
@@ -72,13 +72,13 @@ var androidx.compose.ui.semantics.SemanticsPropertyReceiver.themeArtRes by Theme
  */
 @Composable
 fun ThemeTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, textAlign: TextAlign? = null,
-    /** The chat's own title only (the maintainer, 2026-11-29: "Add word-art title"): settings, appearance and trust titles stay plain. */
+    /** The chat's own title only: settings, appearance and trust titles stay plain. */
     wordArt: Boolean = false,
     /** False in the chat's title pill (iOS): on its frost the sticker's edge reads as a halo, so the letters are drawn plain, in the same colour. */
     sticker: Boolean = true,
     /**
      * The system's title: the text colour in the body face, no sticker — where iOS draws a plain navigationTitle (the model
-     * card, ModelDetailView (iOS v1.3.0); the maintainer 2026-12-09 in pm: "Yes match ios").
+     * card, ModelDetailView (iOS v1.3.2); matched to iOS).
      */
     plain: Boolean = false) {
     val theme = LocalThemeAxes.current
@@ -87,8 +87,8 @@ fun ThemeTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, te
         return
     }
     val display = theme.type.display
-    // a trust screen takes the theme's colours only: no display face, no sticker, no word-art (pm 2026-11-30, "every view
-    // is themed except trust surfaces")
+    // a trust screen takes the theme's colours only: no display face, no sticker, no word-art (every view
+    // is themed except trust surfaces)
     if (LocalOnTrustSurface.current || (display == null && theme.title == TitleStyle.PLAIN)) {
         Text(text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = textAlign, modifier = modifier)
         return
@@ -131,9 +131,9 @@ private fun titleShrink(style: TextStyle): androidx.compose.foundation.text.Text
 
 /**
  * The sticker's edge per mode (kit 0.1.5 engine.sticker). Light: a white [STICKER_STROKE] centred on the outline with a soft
- * drop shadow (pm's cute themes). Dark: [STICKER_STROKE_DARK] in the theme's ground and no shadow — the 5dp white edge
- * and its blur round a pastel fill on a dark ground read as a glow that smeared the letters (the maintainer's iPhone, nap cat
- * dark, 2026-11-30); the fill then reads on the ground and the pattern (ThemeContrastTest, "title over the pattern").
+ * drop shadow (cute themes). Dark: [STICKER_STROKE_DARK] in the theme's ground and no shadow — the 5dp white edge
+ * and its blur round a pastel fill on a dark ground read as a glow that smeared the letters (seen on an iPhone, nap cat
+ * dark); the fill then reads on the ground and the pattern (ThemeContrastTest, "title over the pattern").
  */
 data class StickerEdge(val stroke: Dp, val shadow: Boolean, val edge: Edge) {
     /** The edge's colour, by the kit's name for it (engine.sticker.dark.edge). */
@@ -144,7 +144,7 @@ data class StickerEdge(val stroke: Dp, val shadow: Boolean, val edge: Edge) {
 }
 
 /**
- * Word-art (the coconut can's title; the maintainer, 2026-11-29: "Add word-art title"): each character takes the next colour of
+ * Word-art (the coconut can's title): each character takes the next colour of
  * [cycle] — red, yellow, blue, white — and a space takes none, so the cycle runs on through the words.
  */
 fun wordArt(text: String, cycle: List<Color>): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
@@ -156,7 +156,7 @@ fun wordArt(text: String, cycle: List<Color>): androidx.compose.ui.text.Annotate
     }
 }
 
-/** The sticker's white stroke in light: 5dp centred on the outline (pm's cute themes: "white stroke ~5px under the fill"). */
+/** The sticker's white stroke in light: 5dp centred on the outline (cute themes). */
 val STICKER_STROKE = 5.dp
 /** The sticker's edge in dark (kit 0.1.5 engine.sticker.dark): 1.5dp in the theme's ground, crisp, no shadow. */
 val STICKER_STROKE_DARK = 1.5.dp
@@ -186,7 +186,7 @@ fun Modifier.themeOutlineSegment(radius: Dp, first: Boolean, last: Boolean): Mod
         drawContent()
         val sw = w.toPx(); val r = radius.toPx()
         // the whole card's outline, reaching past this row where the card goes on, clipped to the row; the rows' circular
-        // corner (ThreadsScreen: Android's native round rect for scroll cost, the maintainer 2026-12-09)
+        // corner (ThreadsScreen: Android's native round rect for scroll cost)
         val top = if (first) sw / 2 else -r - sw; val bottom = if (last) size.height - sw / 2 else size.height + r + sw
         clipRect {
             drawRoundRect(colour, Offset(sw / 2, top), Size(size.width - sw, bottom - top), androidx.compose.ui.geometry.CornerRadius(r - sw / 2), style = Stroke(sw))
@@ -210,9 +210,9 @@ private class PatternFrame { var origin by mutableStateOf(Offset.Zero); var root
 
 /**
  * A sheet's frame ([IosSheet] provides it): inside one, the pattern's grid is anchored to the SHEET's top-left, not the
- * root's, so the dots ride with the sheet as it is dragged. the maintainer 2026-12-09: "In ios pulling sheet up keeps
- * background on sheet but in android the background is just seen through transparent sheet so the effect is different.
- * Ios actually looks like a sheet is pulled but android doesnt". Root-anchored, a sheet page's dots stood still and lined
+ * root's, so the dots ride with the sheet as it is dragged. On iOS a pulled sheet keeps its
+ * background; a see-through sheet on Android made a different effect.
+ * An iOS sheet looks pulled, and Android's did not. Root-anchored, a sheet page's dots stood still and lined
  * up with the chat's behind it (same ground in light, same grid) while only the rows moved: it read as see-through glass.
  * iOS draws ThemePattern in its view's own coordinates (ThemeDecorViews.swift), and a sheet page's ground ignores the safe
  * area, so its grid starts at the sheet's top edge; [top] is the strip above the page that the pattern fills too.
@@ -326,12 +326,12 @@ fun DrawScope.drawArt(bg: BackgroundArt, colour: Color, origin: Offset, root: Si
  * under the mascot, and the jump button rides above it. It never sits over the keyboard: it is anchored to the
  * composer, which the keyboard pushes up. It hides when what is left of the transcript band would be under [MIN_BAND].
  *
- * The jump character takes [PEEK] by its seat (the maintainer's pick 2026-12-01: "animals PEEK, objects stand WHOLE"): a creature
+ * The jump character takes [PEEK] by its seat: a creature
  * (CharacterSeat.PEEK) shows [PEEK] of it above the edge, as here; an object (CharacterSeat.STAND) stands whole on it
  * (JumpCharacterGeometry.visible). PEEK is the kit's mascot.peekFraction (DesignTokensKitTest).
  */
 object MascotPlacement {
-    // 0.78: the face shows (pm's bunny has its eyes at 64 of 100); 0.6 left only the ears and the crown above the panel (tour, 2026-11-29)
+    // 0.78: the face shows (bunny has its eyes at 64 of 100); 0.6 left only the ears and the crown above the panel (tour)
     const val PEEK = 0.78f
     /** The transcript band that must stay after the mascot's strip (a short window with the keyboard up has less). */
     val MIN_BAND = 200.dp
@@ -345,7 +345,7 @@ object MascotPlacement {
 
 /**
  * The bob, the characters' idle since the first version (1a060ad6: ±[BOB] over [PERIOD_MS]); it now travels 0..−2×[BOB] so the
- * foot never goes below the edge. At all times, at the bottom too (the maintainer 2026-12-02 via pm, "Original idle everywhere"); none
+ * foot never goes below the edge. At all times, at the bottom too; none
  * when the system's animator scale is 0 (Android's remove-animations switch, Reduce Motion).
  */
 object MascotMotion {

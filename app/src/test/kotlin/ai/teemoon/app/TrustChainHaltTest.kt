@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// trust-blocked-chain-and-gateway-row (a), the maintainer approved 2026-11-06: when sending is blocked, every everyday step after
+// trust-blocked-chain-and-gateway-row (a): when sending is blocked, every everyday step after
 // the failing one is grey — nothing green under a block. Same for the stale record. A failing step already dimmed what
 // followed it (dimDownstream); a block whose cause isn't an everyday step (NVIDIA, TLS, the scope) left the chain green.
 

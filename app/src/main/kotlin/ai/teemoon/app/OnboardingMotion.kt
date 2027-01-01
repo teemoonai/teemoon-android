@@ -7,8 +7,8 @@ import ai.teemoon.providers.LocalServerKind
 import android.view.HapticFeedbackConstants
 
 /**
- * #65's motion, as values the composables read (docs/flows/65-onboarding-android/MOTION.md maps each iOS moment). The
- * bar (the maintainer 2026-12-15): Apple's own setup flows — motion explains what just happened; it never decorates or
+ * The onboarding motion, as values the composables read (docs/flows/65-onboarding-android/MOTION.md maps each iOS moment). The
+ * bar: Apple's own setup flows — motion explains what just happened; it never decorates or
  * delays. Springs only for movement, nothing over 1.2 s end to end, nothing blocks input, no sounds, no confetti.
  *
  * Reduce Motion on Android is the system animator duration scale at 0 ("remove animations"), which TeemoonTheme

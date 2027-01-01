@@ -1,5 +1,5 @@
-// Predictive back, wired (card motion-pass item 1; the planning notes: "the code reads the back-swipe progress
-// and then never uses it, so on Android 14+ nothing follows the finger"). While the gesture is in flight the screen it
+// Predictive back, wired (without it the code reads the back-swipe progress
+// and never uses it, so on Android 14+ nothing follows the finger). While the gesture is in flight the screen it
 // leaves follows it: a pushed page slides toward its edge with its parent coming in (the same transition as the pop,
 // seeked), a sheet sinks and narrows (Material 3's bottom-sheet preview), the chat recedes. Release completes the move
 // from where the finger left it; a cancel springs back.

@@ -3,7 +3,7 @@
 package ai.teemoon.providers
 
 /**
- * The fix-it card for a key at send time (#65 F1/F2): which card, its words, and the key's save through the shipped
+ * The fix-it card for a key at send time (F1/F2): which card, its words, and the key's save through the shipped
  * save check ([SaveKeyProbe]). The chat keeps the message and resends once [save] returns true.
  */
 class KeyFixModel(
@@ -118,7 +118,7 @@ class KeyFixModel(
 }
 
 /**
- * The model browser's star (#65 E2) is the shipped equipped set, nothing new: a starred model shows in where.
+ * The model browser's star (E2) is the shipped equipped set, nothing new: a starred model shows in where.
  * Starring never switches the model in use, and the model in use cannot be unstarred.
  */
 object ModelStars {

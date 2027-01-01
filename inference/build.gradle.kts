@@ -11,6 +11,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testFixtures { enable = true }
     // AGP 9 removed kotlinOptions; the bytecode target stays 17 (Android), the build JDK is whatever runs Gradle.
 }
 
@@ -23,6 +24,8 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
     testImplementation(testFixtures(project(":confidential")))
+    testFixturesImplementation(testFixtures(project(":confidential")))
+    testFixturesImplementation(project(":providers"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(project(":conformance"))
 }

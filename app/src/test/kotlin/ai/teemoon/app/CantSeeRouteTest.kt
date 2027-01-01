@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.0) — the can't-see state's words. What each route does is held by
+// spec: teemoon-ios docs/IMAGES.md §4d (iOS v1.3.2) — the can't-see state's words. What each route does is held by
 // ComposerImagesKitTest, cell by cell.
 package ai.teemoon.app
 
@@ -19,7 +19,7 @@ class CantSeeRouteTest {
     }
 
     /**
-     * The maintainer 2026-11-12 (via review): the send-refused alert goes short, all DRAFT, same behaviour — the title names the
+     * The send-refused alert goes short, all DRAFT, same behaviour — the title names the
      * model, the message says the message wasn't sent, and the buttons are "choose model", "send text only" (only with
      * text), "cancel". The attach sheet keeps "choose an image-capable model".
      */

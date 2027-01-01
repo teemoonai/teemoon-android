@@ -1,4 +1,4 @@
-// android-only: the guard the tests run under (testFixtures NoNetwork). Its probe host is RFC 2606 `.test`, so a broken guard still
+// android-only: the guard the stale-host tests run under (testFixtures NoNetwork). Its probe host is RFC 2606 `.test`, so a broken guard still
 // cannot reach anything: the name never resolves.
 package ai.teemoon.confidential
 

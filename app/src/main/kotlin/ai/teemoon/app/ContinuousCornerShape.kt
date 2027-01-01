@@ -2,8 +2,8 @@ package ai.teemoon.app
 
 // android-only: UIKit's continuous corner (`.continuous`, CALayer.cornerCurve = .continuous), which Compose does not
 // draw. Its RoundedCornerShape is a circular arc that meets the straight side with a jump in curvature; iOS's corner
-// eases in from the side over ~1.6x the radius, so the same radius reads softer there (the maintainer on the Pixel, build
-// 73111382, via pm 2026-12-09: "The Android sheets dont have as nice curves as ios sheets").
+// eases in from the side over ~1.6x the radius, so the same radius reads softer there (reported on a Pixel:
+// the Android sheets' curves were not as nice as the iOS ones).
 //
 // THE CONSTRUCTION is Figma's "corner smoothing" (Figma, "Desperately seeking squircles", 2018; the same numbers as the
 // figma-squircle package's getPathParamsForCorner, MIT, written out here rather than added as a dependency): each corner
@@ -17,7 +17,7 @@ package ai.teemoon.app
 // The radius is capped there first, then the span, and the smoothing gives way (s = p/r − 1) so the curve stays one
 // smooth corner rather than overlapping its neighbour — figma-squircle's `preserveSmoothing = false`.
 //
-// EVERYWHERE (the maintainer 2026-12-09, answered in pm: "Everywhere, in 1.2.0 (Recommended)"): SwiftUI's RoundedRectangle and
+// EVERYWHERE: SwiftUI's RoundedRectangle and
 // .rect(cornerRadius:) are continuous by default, so every rounded rectangle here takes this shape — cards, groups and
 // menus (themeCorners), the composer panel and everything drawn in its shape, bubbles, images, tiles, code blocks.
 // Capsules (CircleShape, RoundedCornerShape(50)) stay true semicircles, as iOS's Capsule. A shape with only some corners

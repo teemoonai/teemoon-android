@@ -1,6 +1,6 @@
 package ai.teemoon.confidential
 
-// android-only until iOS's trust scope commit: the five fields (2026-11-04, iOS draft 1's names) over audit's live
+// android-only until iOS's trust scope commit: the five fields (iOS draft 1's names) over audit's live
 // glm-5-3-flash report, and the severity each outcome carries: (a) or (b) mismatch hard, not bound / absent soft.
 
 import kotlinx.serialization.json.Json
@@ -122,7 +122,7 @@ class NearTrustScopeTest {
         assertEquals(TrustScopeText.BOOT_RECORD_MISSING_BANNER, s.hardBreakReason)
     }
 
-    /** 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.3.0) run(): info.tcb_info may be a STRING holding the JSON). */
+    /** 1.1.1 audit integ read, item 2 (iOS TrustScope.swift (iOS v1.3.2) run(): info.tcb_info may be a STRING holding the JSON). */
     @Test fun aTcbInfoStringHoldingTheJsonReadsLikeTheObject() {
         val asString = JsonObject(report + ("info" to JsonObject(info + ("tcb_info" to JsonPrimitive(tcb.toString())))))
         val s = scope(asString); val o = scope()

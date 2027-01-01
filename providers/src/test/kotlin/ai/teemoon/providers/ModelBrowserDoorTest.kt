@@ -1,4 +1,4 @@
-// ports: teemoonTests/WherePresentationTests.swift (iOS v1.3.0; ModelBrowserDoorTests, iOS); the store is injected
+// ports: teemoonTests/WherePresentationTests.swift (iOS v1.3.2; ModelBrowserDoorTests, iOS); the store is injected
 //        here rather than reached for as a singleton, so the encrypted-picker case drives a real one.
 package ai.teemoon.providers
 
@@ -91,7 +91,7 @@ class ModelBrowserDoorTest {
         assertNull(door.offersLoader)
     }
 
-    /** protects: a list says whose models it shows, at every door (the maintainer, 2026-12-26; iOS WherePresentationTests.theTitleIsTheProvidersName). */
+    /** protects: a list says whose models it shows, at every door (iOS WherePresentationTests.theTitleIsTheProvidersName). */
     @Test fun theTitleIsTheProvidersName() {
         val store = LiveCatalogStore(tmp.newFolder())
         // the where sheet's door, and the trust screen's

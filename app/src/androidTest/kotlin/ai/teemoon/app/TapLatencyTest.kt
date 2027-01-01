@@ -1,5 +1,5 @@
-// The maintainer's Pixel, 2026-11-11 (21643eba): "there's a delay in android when tapping buttons like the + button and
-// the x button. it doesn't feel responsive". A tap's first visible response is the pressed look at touch-down and the
+// Seen on a Pixel (21643eba): a delay when tapping buttons like the + button and
+// the x button, which did not feel responsive. A tap's first visible response is the pressed look at touch-down and the
 // action on the frame after touch-up. The composer runs in a plain activity on the real frame clock (as
 // AttachMenuPositionTest did: a Compose test rule only draws frames when it syncs), the taps are real touch events with a
 // finger's hold, and a recording Indication — given to the composer through LocalIndication, nothing in the app changed —

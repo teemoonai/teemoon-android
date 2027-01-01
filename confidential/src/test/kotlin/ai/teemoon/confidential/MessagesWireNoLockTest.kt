@@ -1,4 +1,4 @@
-//  (1.2.2), android-side guard; the iOS rule is Provider.capabilities on the Messages wire (iOS port pending (1.2.2)).
+// 1.2.2, android-side guard; the iOS rule is Provider.capabilities on the Messages wire (iOS port pending (1.2.2)).
 //
 // near.ai serves Claude over /v1/messages as plain TLS (`x-serving-provider: non-attested`, conformance/anthropic-wire-via-nearai-nontee),
 // and its gateway still signs the bytes it relays. Nothing here may turn that into a lock: with a near.ai Messages setup active the

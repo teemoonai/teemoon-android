@@ -15,8 +15,8 @@ With an older Kotlin the app doesn't compile, or its minified build stops at a c
 E2EE requires a model with supported attestation and encryption keys.
 
 The test suite passes on a JVM, and the device tests on an Android emulator with API 35. The SDK has not
-run on a physical phone or on API 26. The examples have completed runs against NEAR AI's service on an emulator. See
-[what has been run](../../workbench/docs/engineering-notes.md#what-has-and-has-not-been-run).
+run on a physical phone or on API 26.
+The examples have completed runs against NEAR AI's service on an emulator.
 
 ## The verifier engine
 
@@ -31,7 +31,7 @@ AndroidVerifierEngine.create(context).warmUp()
 ```
 
 `warmUp()` returns at once and may be called on the main thread. The engine is one per process.
-Before it answers a real check, it must give the pinned answer to six known questions.
+Before a verifier module answers a real check, it must give the pinned answers to known questions: four for `snp-tdx-verifier.wasm`, two for `dcap.wasm`.
 
 The device needs an enabled WebView, version 120 or later, whose sandbox runs WebAssembly.
 Without one there is no other engine: verification fails with `verifier.engine_unavailable`, and no prompt
@@ -64,8 +64,8 @@ before inference. This example enables E2EE and verifies the response before
 printing it.
 
 ```kotlin
-import ai.teemoon.nearai.ChatMessage
-import ai.teemoon.nearai.android.InferenceClient
+import ai.near.inference.ChatMessage
+import ai.near.inference.android.InferenceClient
 
 InferenceClient(context, apiKey, e2ee = true).use { client ->
     val completion = client.chat.completions.create(
@@ -100,7 +100,7 @@ time. Models without model attestation use Gateway-only verification, and `model
 E2EE and model deployment policies require model attestation.
 
 This shows genuine hardware and what it measured. It does not show that NEAR AI published
-that release: this SDK has no Golden Measurements. A [deployment policy](#configure-verification-and-deployment-policies)
+that release. A [deployment policy](#configure-verification-and-deployment-policies)
 is how your app restricts what it accepts.
 
 Use `client.verify(model, forceRefresh = true)` to verify again before the hour is over.
@@ -140,8 +140,9 @@ println("\nVerified ${receipt.signatureKind} response")
 The text you show while the stream runs is not verified yet. Mark it so, or
 hold it back until `verifyResponse` returns.
 
-Nothing is sent until you collect. `collect` returns without an error only when the reply was
-complete. Ending the collection early, or cancelling its coroutine, cancels the request, and the stream has no
+Nothing is sent until you collect. A v4 or post-quantum encrypted reply that was cut short makes `collect` throw. Others don't
+always: a Chat or Responses reply that ends early but cleanly also returns, so look for a choice's `finishReason`, or
+for the terminal event. Ending the collection early, or cancelling its coroutine, cancels the request, and the stream has no
 receipt. A stream can be collected once: a second collection never sends the request again.
 
 ## Verify System One decisions
@@ -240,16 +241,16 @@ pinned in the SDK and downloads a newer one only if you ask for it, below. Witho
 until you pass a current root as `ProvenanceOptions(trustedRoot = …)` or update the SDK.
 Older attestations keep verifying. The other direction matters more: a key or an authority that Sigstore
 withdraws stays trusted here, and what it signed keeps verifying, until you pass a newer root or
-update the SDK. Nothing warns that the pinned root is old. It is the root upstream pinned at the
-commit in [workbench/UPSTREAM.md](../../workbench/UPSTREAM.md), with two transparency logs (Rekor v1 and v2), one timestamp authority, one current certificate authority
+update the SDK. Nothing warns that the pinned root is old. It is the root the Go SDK pins for its golden catalog (for build proofs that SDK downloads the current one), with two transparency logs (Rekor v1 and v2), one timestamp authority, one current certificate authority
 and one current certificate transparency log, none with an end date. Compose files are read by a YAML library, as upstream's; a file that Docker or upstream could read differently is refused.
-[The exact rules](../../workbench/docs/HIGH_LEVEL_DESIGN.md#29-phase-6-as-built-image-provenance-and-the-sigstore-set)
 
 **To use Sigstore's current keys**, make one `SigstoreRootUpdates(store, UrlConnectionTransport())` for the process, with a
 `SigstoreRootStore` over a file of your app, and set it as `SdkEnvironment.sigstoreRootUpdates`. The SDK then asks `tuf-repo-cdn.sigstore.dev`, one more host
 for your app's list, at most once a week when it is about to check a build proof, once a day while that fails, and a check waits at most
 eight seconds for it. When nobody can be reached it goes on with the newest root it has: `isTrustedRootStale` of the result says that nobody has
-confirmed that one for a week or more. near.ai's Go SDK refuses there. `isTrustedRootStoreFailing` says that your store fails: then nothing
+confirmed that one for a week or more, or that Sigstore has since replaced a key that vouched for its freshness. The Go SDK refuses there.
+When Sigstore has replaced the keys that name the root, and what comes after could not be fetched yet, there is no root to check with:
+`provenance.verification_failed` with `details["trusted_root"]` `withdrawn`. Nothing was decided about the build proof then, and a later check asks again. `isTrustedRootStoreFailing` says that your store fails: then nothing
 is asked and the root stays as it is. Sigstore's server can see the IP address, the time, and which root version the phone has, not what is checked.
 
 Requests go to `https://api.github.com`, with an optional `gitHubToken`. Don't ship a GitHub token in
@@ -309,7 +310,7 @@ report is still verified, but nothing ties it to your connection and nothing is 
 Keep `e2ee` on, so that the proxy can't read or change the prompt.
 
 The proxy must forward `/v1/model/{model}`, `/v1/attestation/report`,
-`/v1/chat/completions`, `/v1/responses`, `/v1/messages`, and `/v1/signature/{id}`, and for System One
+`/v1/chat/completions`, `/v1/embeddings`, `/v1/images/generations`, `/v1/responses`, `/v1/messages`, and `/v1/signature/{id}`, and for System One
 `POST /v1/systemone` with its `X-Generation-Id` response header. Preserve the URL-encoded model and
 completion IDs, the request and response bodies, and the encryption headers. The proxy
 authenticates the user and supplies its upstream NEAR AI credential. The request for the Gateway's
@@ -360,8 +361,7 @@ runs the verifiers.
 
 With nothing configured, the SDK sends requests to `cloud-api.near.ai`, `kdsintf.amd.com`,
 `api.trustedservices.intel.com`, `certificates.trustedservices.intel.com` and
-`nras.attestation.nvidia.com`, and for image provenance to `api.github.com`. `NearAIHosts` also lists
-`github.com` and `raw.githubusercontent.com`, which nothing asks today. With `sigstoreRootUpdates` set, one more:
+`nras.attestation.nvidia.com`, and for image provenance to `api.github.com`. With `sigstoreRootUpdates` set, one more:
 `tuf-repo-cdn.sigstore.dev`. The SDK has no analytics.
 Its requests don't name your app, the device, or its languages.
 
@@ -381,8 +381,9 @@ long as the service asked, up to an hour. Checks that need it fail at once with
 
 ## Encryption and TLS binding
 
-Chat E2EE uses v4 to encrypt the full request and response payloads. The model name and stream flag remain visible for routing.
-Set `e2eeVersion = E2eeVersion.V3` to use v3 field encryption.
+E2EE uses v4 to encrypt the full request and response payloads. The model name and stream flag remain visible for routing.
+For Chat, set `e2eeVersion = E2eeVersion.V3` to use v3 field encryption. With `SigningAlgorithm.ML_DSA_65` or `ML_DSA_87`
+the key exchange and the signatures are [post-quantum](../../docs/post-quantum.md).
 [Wire protocol](https://github.com/nearai/inference-proxy/blob/main/docs/e2ee.md)
 
 v3 protects less. It encrypts message content, reasoning, names, refusals, audio data, and tool
@@ -411,8 +412,8 @@ transport with `./gradlew :okhttp:jar` in `kotlin/`, and add
 `kotlin/okhttp/build/libs/inference-sdk-okhttp-0.0.0.jar` and your OkHttp version to the app:
 
 ```kotlin
-import ai.teemoon.nearai.android.InferenceClient
-import ai.teemoon.nearai.okhttp.OkHttpTransport
+import ai.near.inference.android.InferenceClient
+import ai.near.inference.okhttp.OkHttpTransport
 
 val client = InferenceClient(context, apiKey, transport = OkHttpTransport(okHttpClient))
 ```
@@ -479,7 +480,6 @@ val prepared = PreparedE2eeChatRequest.prepare(
         headers = HttpHeaders.of("Authorization" to "Bearer $apiKey", "Content-Type" to "application/json"),
         body = body.toBytes(),
         timeout = 120.seconds,
-        purpose = RequestPurpose.INFERENCE,
     ),
     selected.e2eeModelKey(),
 )
@@ -569,9 +569,12 @@ verified. A call returns a value only when every check passed. A cancelled call 
 
 A server that can't be connected to within 15 seconds fails the request with `api.transport_failed` and
 `details["reason"]` `connect_timeout`: nothing was sent. The request's own `timeout` is the wait for the answer.
+On a desktop JVM, `UrlConnectionTransport` gives the status of a refused login (401) but not the server's error text. OkHttp gives both.
 
 A wrong device clock makes honest evidence fail, because certificates and verdicts have dates. For NVIDIA's
-verdict, `details["reason"]` then says `not_yet_valid` or `expired`.
+verdict, `details["reason"]` then says `not_yet_valid` or `expired`. The SDK accepts a verdict that starts up to five seconds
+after the device's time, because NVIDIA's own clock can be that far ahead; the other SDKs refuse it. `clockLeeway` allows more, up to two minutes,
+and then for the end of the verdict too.
 
 Bouncy Castle, which checks Ed25519 on Android, accepts some deliberately ambiguous signatures that
 NEAR AI's Go SDK refuses. Only the holder of the attested key could make one. Don't take a receipt that

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TLSHeadStart.swift (iOS v1.3.0; backlog #52)
+// ports: teemoon/Confidential/TLSHeadStart.swift (iOS v1.3.2)
 //
 // The model node's TLS probe needs only the direct host, not the record, so it starts beside the record fetch and
 // `adopt` hands it to `verifyTls`. Until then nothing reads it: `tlsJob` is still set only at adopt, so the gate
@@ -14,7 +14,7 @@ import kotlinx.coroutines.async
 
 /**
  * One TLS probe's answer: the verdict the session writes, and the typed seam's probe values beside it (display only; null from the
- * legacy seam or a throw). Android merge of backlog #52 onto #10 part 2: the head start runs the same seam [ConfidentialSession.verifyTls]
+ * legacy seam or a throw). The head start runs the same seam [ConfidentialSession.verifyTls]
  * would, so a probe started early keeps its values exactly as one started at adopt.
  */
 data class TlsProbeRun(val verification: TlsAttestation, val probe: TlsProbeCheck? = null)

@@ -1,8 +1,8 @@
-// ports: teemoon/Chat/Import/ChatImportModel.swift + ChatImportText.swift (iOS v1.3.0), with the import page of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
-// AHEAD OF iOS (pm 2026-11-01, the maintainer approved the Safari-style layout): the file card's name/date/size, progress in
-// chats and the v2 placeholder strings are built from pm's canvas before iOS lands them; reconcile with iOS's commit.
+// ports: teemoon/Chat/Import/ChatImportModel.swift + ChatImportText.swift (iOS v1.3.2), with the import page of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// AHEAD OF iOS (the Safari-style layout): the file card's name/date/size, progress in
+// chats and the v2 placeholder strings are built from the design canvas before iOS lands them; reconcile with iOS's commit.
 // The offer to delete the export after the import, and the card's empty note on "nothing new", are iOS's
-// (local on iOS's near-import, not pushed yet, pm 2026-11-01): bump this file's sha in ports.json when it lands.
+// (local on iOS's near-import, not pushed yet): bump this file's sha in ports.json when it lands.
 // spec: docs/IMPORT_NEAR.md draft 8 §5, §6 and §8 (teemoon-ios 9ad6ebd): the entry point, the summary and its
 //       strings. The logic is chat.imports; this runs it off the main thread and words the result.
 package ai.teemoon.app
@@ -36,7 +36,7 @@ sealed interface ChatImportUi {
     data class Checking(val file: ImportFile = ImportFile()) : ChatImportUi
     /** What the import will write; nothing is written yet. */
     data class Confirm(val preview: ImportSummary, val file: ImportFile = ImportFile()) : ChatImportUi
-    /** [read] of [total] chats saved: the total is the dry run's chats to import (Safari-style page, pm 2026-11-01). */
+    /** [read] of [total] chats saved: the total is the dry run's chats to import (Safari-style page). */
     data class Importing(val read: Int, val total: Int) : ChatImportUi
     data class Finished(val summary: ImportSummary) : ChatImportUi
     data class Failed(val reason: Reason) : ChatImportUi {
@@ -47,8 +47,8 @@ sealed interface ChatImportUi {
 /**
  * The question about the export (iOS ChatImportModel.offersDelete/deleteFailed, 478b3bc3): earned by an import that
  * wrote chats from a file the user picked and we may delete, and asked only once the page is closed by "done" or "show
- * chats", never over "import finished" (import-page-strings v9, D4); cleared by either answer. [Failed] when the delete
- * didn't happen, which an alert says (pm 2026-11-01).
+ * chats", never over "import finished"; cleared by either answer. [Failed] when the delete
+ * didn't happen, which an alert says.
  */
 sealed interface ExportDelete {
     data class Offer(val name: String?) : ExportDelete
@@ -87,8 +87,8 @@ class ChatImportRunner(private val scope: CoroutineScope = CoroutineScope(Superv
 
     /**
      * "done" — after an import, or on "nothing new" (chatsImported == 0, iOS isNothingNew): the whole flow closes, back
-     * to what opened it (iOS NearImportView: done → dismissResult, then dismiss; the maintainer on the Pixel 2026-11-07,
-     * "shouldnt this pop the stack instead?"). Returns where to go, or null while busy. An error's "ok" is not this: it
+     * to what opened it (iOS NearImportView: done → dismissResult, then dismiss;
+     * as seen on a Pixel). Returns where to go, or null while busy. An error's "ok" is not this: it
      * leaves the page open to pick another file.
      */
     fun done(): Opener? {
@@ -101,7 +101,7 @@ class ChatImportRunner(private val scope: CoroutineScope = CoroutineScope(Superv
      * Reads the file without writing and moves to [ChatImportUi.Confirm] with the counts, or to [ChatImportUi.Failed].
      * [open] gives the chosen file's bytes (a content resolver read: local, no network of ours). [delete] removes the
      * user's own file, given only for one we may delete (ImportFileInfo.deleter): an arrival by share or open-with
-     * never gets one (pm 2026-11-01).
+     * never gets one.
      */
     fun check(open: () -> InputStream, store: ImportStore, images: ImageIngest? = null, spillDir: java.io.File? = null, about: ImportFile = ImportFile(),
               delete: (() -> Boolean)? = null) {
@@ -140,7 +140,7 @@ class ChatImportRunner(private val scope: CoroutineScope = CoroutineScope(Superv
     /** The flow ends with nothing asked: a new file arriving, a failure acknowledged. */
     fun dismiss() { if (!isBusy) { _state.value = ChatImportUi.Idle; file = null; earned = null; _exportDelete.value = null; offered = null } }
 
-    /** The page is closed ("done", "show chats", back): the flow ends, and an offer the import earned is asked now (D4). */
+    /** The page is closed ("done", "show chats", back): the flow ends, and an offer the import earned is asked now. */
     fun close() {
         if (isBusy) return
         val offer = earned; val delete = file?.delete
@@ -158,7 +158,7 @@ class ChatImportRunner(private val scope: CoroutineScope = CoroutineScope(Superv
     /**
      * "cancel" or system back: the page is left ([leave]) back to what opened it, as iOS's sheet does — at every step,
      * and mid-import too (the import runs on). An arrival never opened settings › chats: leaving it there drew a blank
-     * screen (the maintainer's Pixel, 5824bd84).
+     * screen (Pixel, 5824bd84).
      */
     fun cancel(cacheDir: java.io.File): Opener { leave(cacheDir); return opener }
 
@@ -197,19 +197,19 @@ class ChatImportRunner(private val scope: CoroutineScope = CoroutineScope(Superv
 }
 
 /**
- * §8's strings, APPROVED by the maintainer as proposed (review page, 2026-10-25 14:24Z: all 14, the footer unchanged, the
+ * §8's strings, APPROVED wording (all 14, the footer unchanged, the
  * deleted-chat line shown) — all of them here, so a later edit is one file. Source-neutral except the
  * footer, so a second source changes one line. Lowercase, the house style. The placeholder lines stored in chats are
  * ChatImportWriter's: they are pinned by the corpus, not by this file.
  */
 object ImportCopy {
     const val ROW = "import chats"
-    // the maintainer's approved footer (pm review page, 2026-10-25), now on its own: v5 dropped "how to export" and its sheet
-    // (pm default, the maintainer approved 2026-11-01), since the import page names the export path.
+    // the approved footer, now on its own: a later version dropped "how to export" and its sheet
+    // since the import page names the export path.
     const val FOOTER = "from near.ai private chat. it stays on this phone."
 
-    // The import page, Safari style (the maintainer approved the layout, pm 2026-11-01). APPROVED by the maintainer as written:
-    // import-page-strings v5 on pm's review page (2026-11-01 17:32Z, no edits), the export path and the delete lines
+    // The import page, Safari style (the layout). APPROVED wording,
+    // as written, the export path and the delete lines
     // included. A later edit lands here and nowhere else.
     // v2 dropped v1's numbered steps, "ready to import", "reading the file…" and the deleted-chat line.
     const val PAGE_TITLE = "import from near.ai"
@@ -219,22 +219,22 @@ object ImportCopy {
     const val CHOOSE_FILE = "choose file…"
     const val CHOOSE_ANOTHER = "choose another file…"
     const val IMPORT = "import"
-    // "nothing new" is a result of its own, like done (the maintainer approved, pm 2026-11-01; import-page-strings v7): a title,
+    // "nothing new" is a result of its own, like done (import-page-strings v7): a title,
     // a body, the file card with the file's own count, and "done" at the bottom. v7 dropped v5's "every chat in this
     // file is already here." card line.
     const val NOTHING_NEW_TITLE = "nothing new to import"
     const val NOTHING_NEW_BODY = "every chat in this file is already in teemoon."
-    // A file with no chats in it is the same kind of result (the maintainer approved, pm 2026-11-01; v8), replacing v5's "there's
+    // A file with no chats in it is the same kind of result (v8), replacing v5's "there's
     // nothing to import in this file." card line and the greyed import.
     const val EMPTY_TITLE = "nothing to import"
     const val EMPTY_BODY = "this file has no chats in it."
     const val IMPORTING_TITLE = "importing…"
     // iOS's wording. Android's import finishes in the background when the page is left (ChatImportRunner.leave), but
-    // closing the app stops it, so the line still holds (flagged to pm, 2026-11-01).
+    // closing the app stops it, so the line still holds (flagged for review).
     const val IMPORTING_BODY = "keep teemoon open until it's done."
     const val TITLE = "import finished"
     const val DONE = "done"
-    // The offer to delete the export after an import that wrote chats (pm 2026-11-01; approved in v5, v9: the button
+    // The offer to delete the export after an import that wrote chats (approved: the button
     // names the file, "not now" replaces "keep", and the body says it can't be undone).
     const val DELETE_TITLE = "delete the export file?"
     fun deleteMessage(name: String?) = "${name ?: "the file"} holds your chats unencrypted. teemoon has its own copy now. this can't be undone."
@@ -298,19 +298,19 @@ object ImportCopy {
 
     /**
      * The done page's small lines, only if any. v2 names the skipped line; the image-skip and may-be-incomplete lines
-     * stay from v1's approved summary because each says something is missing (flagged to pm, 2026-11-01).
+     * stay from v1's approved summary because each says something is missing.
      */
     fun doneNotes(s: ImportSummary): List<String> = buildList {
         if (s.imagesSkipped > 0) add(ai.teemoon.app.imaging.ImageCopy.importSkipped(s.imagesSkipped))
         if (s.itemsSkipped > 0) add(if (s.itemsSkipped == 1) "1 item couldn't be read and was skipped." else "${s.itemsSkipped} items couldn't be read and were skipped.")
         if (s.mayBeIncomplete) add(MAY_BE_INCOMPLETE)
     }
-    // the maintainer's approved wording (pm review page, 2026-10-25): the title says what happened, the message why.
+    // approved wording: the title says what happened, the message why.
     const val WRONG_FILE_TITLE = "this file can't be imported"
     const val WRONG_FILE = "it isn't a chat export teemoon can read."
     /** An error dialog's one button: it acknowledges (Material), where the summary's "done" closes a result. */
     const val ACKNOWLEDGE = "ok"
-    // Each failure's title says what happened (pm 2026-10-25; the maintainer approved, ui-audit-1.1.md), as the approved wrong-file one does.
+    // Each failure's title says what happened (ui-audit-1.1.md), as the approved wrong-file one does.
     const val CANT_OPEN_TITLE = "couldn't open this file"
     const val STOPPED_TITLE = "the import stopped"
     const val STOPPED = "chats already imported are kept; import the same file again to finish."

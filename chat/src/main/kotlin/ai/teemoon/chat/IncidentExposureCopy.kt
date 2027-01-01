@@ -1,7 +1,7 @@
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; isOpen delegates to IncidentExposure.isOpen on iOS; here both read IncidentNotice.isOpen, the one definition; no wording change)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; isOpen = status != closed OR no end; the entry points take the record)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; open-incident wording: openQualifier/openDivider/openEmptyState and the window entry points)
-// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.0; 1.1.2 final wording; dates from the incident's own window, UTC), divider (iOS v1.3.0); before that
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; isOpen delegates to IncidentExposure.isOpen on iOS; here both read IncidentNotice.isOpen, the one definition; no wording change)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; isOpen = status != closed OR no end; the entry points take the record)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; open-incident wording: openQualifier/openDivider/openEmptyState and the window entry points)
+// ports: teemoon/Chat/IncidentExposureCopy.swift (iOS v1.3.2; 1.1.2 final wording; dates from the incident's own window, UTC), divider (iOS v1.3.2); before that
 package ai.teemoon.chat
 
 import ai.teemoon.confidential.AuditIndex
@@ -9,37 +9,37 @@ import ai.teemoon.confidential.IncidentDates
 import ai.teemoon.confidential.IncidentNotice
 
 /**
- * Final wording, approved by the maintainer 2026-11-26 ("Text ok", android session): change only with his go. Every user-visible
+ * Final wording, approved: change only with a new approval. Every user-visible
  * string of the exposure filter lives here, and IncidentExposureCopyTest scans this file: nothing may say an unmarked chat
- * was not exposed. Shown by the 1.1.2 trust UI (the maintainer's picks 4A / D1 / Q1, 2026-11-26): the chats list's filter and badge, the chat's divider.
+ * was not exposed. Shown by the 1.1.2 trust UI: the chats list's filter and badge, the chat's divider.
  * (Approval comments sit on their own lines: the guard reads every quoted literal on a code line.)
  */
 object IncidentExposureCopy {
-    // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    // Approved wording
     const val FILTER_LABEL = "may have been exposed"
-    // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    // Approved wording
     const val BADGE = "may have been exposed"
-    // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    // Approved wording
     const val DIVIDER_LINK = "what happened"
-    // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    // Approved wording
     const val MODEL_SCOPE_ONLY = "this incident affected one near.ai model. teemoon doesn't record which model each message used, so it can't mark chats."
-    // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    // Approved wording
     const val UNREADABLE_RECORD = "teemoon couldn't read this incident's details. see near.ai's incident page."
 
-    // Approved by the maintainer 2026-11-26 ("Text ok", android session)
+    // Approved wording
     fun qualifier(dates: String) =
         "encrypted near.ai messages sent during the $dates incident. teemoon can't tell which unencrypted near.ai messages were sent then, so other chats may also have been seen."
 
     /** Followed by [DIVIDER_LINK], which opens the incident page and its summary. */
-    // Approved by the maintainer 2026-11-26 (android session): iOS's attacker-neutral divider, word for word; it replaces "were sent to near.ai during…" (bc242b9a)
+    // Approved wording: iOS's attacker-neutral divider, word for word; it replaces "were sent to near.ai during…" (bc242b9a)
     fun divider(dates: String) = "messages above may have been seen during the $dates near.ai incident"
 
-    // Approved by the maintainer 2026-11-28 in pm ("Reword now", the planning notes), on audit's LOW: the old
+    // Approved wording. The old
     // line ("no encrypted near.ai messages from …") can be false after a Think Harder re-ask moves the question's time, or for a
     // message sent while near.ai's proof was loading (saved as not encrypted). [dates] is the short window, "6–8 nov".
     fun emptyState(dates: String) = "teemoon found no encrypted near.ai messages from $dates. that doesn't mean nothing else was seen."
 
-    // An incident still open: the maintainer's version 2, typed in ios 2026-11-26 (iOS), word for word; approved: the maintainer 2026-11-27, typed in android ("go on the strings, orange for both"; review entry trust-ui-strings-112 with his edits)
+    // An incident still open: iOS's approved text, word for word
     // [from] is window.from's day ("6 november").
     fun openQualifier(from: String) =
         "encrypted near.ai messages sent since the incident began on $from. it isn't over, so new near.ai messages may be seen too. teemoon can't tell which unencrypted near.ai messages were sent, so other chats may also have been seen."
@@ -59,7 +59,7 @@ object IncidentExposureCopy {
 
     /**
      * The incident's own window as published ("6–8 november"), read in UTC; no year, as iOS. An open incident (a null
-     * [AuditIndex.Incident.Window.to]) has no approved phrase yet: it reads from its first day only, and must get the maintainer's
+     * [AuditIndex.Incident.Window.to]) has no approved phrase yet: it reads from its first day only, and needs approved
      * wording before one is shown. An unreadable start reads "".
      */
     fun dates(window: AuditIndex.Incident.Window): String = IncidentDates.format(window)

@@ -1,4 +1,4 @@
-// reply-markers (the maintainer approved on the review page, 2026-11-06, exactly as written): the words for
+// reply-markers (approved, exactly as written): the words for
 // conformance/reply-machine.json's marker ids. The ids are the kit's; the words live here and nowhere else.
 package ai.teemoon.app
 
@@ -11,7 +11,7 @@ object ReplyMarkerCopy {
     const val CUT_SHORT = "this reply was cut short."
     const val DECRYPT_FAILED = "this reply couldn't be decrypted, so it isn't shown."
 
-    // sent-before-confirmed-mark (the maintainer approved on the review page, 2026-11-06, exact): a reply sent sealed while
+    // sent-before-confirmed-mark (approved, exact): a reply sent sealed while
     // near.ai's hardware was still being checked; a pass removes the mark.
     const val SENT_WHILE_CHECKING = "sent while near.ai's hardware was still being checked"
     const val CHECK_FAILED_AFTER_SEND = "near.ai's hardware failed its check after this was sent. treat this reply as not private."

@@ -1,4 +1,4 @@
-// android leads (1.1.2 trust UI, the maintainer's picks 1B / 3A / 4A / D1 / Q1, 2026-11-26; 2A's expert rung removed 2026-11-28, 1.1.1's restored in TrustScreen.kt): iOS ports these views from the commit that
+// Android leads (1.1.2 trust UI; a later expert rung was removed and 1.1.1's restored in TrustScreen.kt): iOS ports these views from the commit that
 // adds them. Layouts from the variant mocks (throwaway/112-trust-variants 245c2df0, never merged); the gaps and sizes are
 // TrustUi112Layout's, pinned by TrustUi112LayoutTest. Every trust sentence is a value from the confidential types or a copy object.
 package ai.teemoon.app
@@ -51,7 +51,7 @@ object TrustUi112Layout {
     val CARD_RADIUS = 12.dp
     val CARD_PAD = 12.dp
     val CARD_GLYPH = 16.dp
-    /** The card's X (backlog #60, iOS): a 44 target in the card's corner, so the glyph centres 22 in from both edges. */
+    /** The card's X (iOS): a 44 target in the card's corner, so the glyph centres 22 in from both edges. */
     val DISMISS_TARGET = 44.dp
     /** The text column's trailing padding beside the X: 44 − the card's padding, the target's width past the padding already there. */
     val DISMISS_TEXT_END = DISMISS_TARGET - CARD_PAD
@@ -59,7 +59,7 @@ object TrustUi112Layout {
     val DISMISS_GLYPH = 12.dp
     /** The 1B slot: a hairline, then the slot, 14 apart as the chain's rows. */
     val FOOT_GAP = 14.dp
-    /** The divider (D1): a 1 dp orange rule dashed 4 on, 3 off; 4 between the rule, the sentence and the link. */
+    /** The divider: a 1 dp orange rule dashed 4 on, 3 off; 4 between the rule, the sentence and the link. */
     val RULE = 1.dp
     val DASH_ON = 4.dp
     val DASH_OFF = 3.dp
@@ -81,9 +81,9 @@ internal fun LinkLine(text: String, url: String?, color: Color = TeemoonColors.l
 // ── the expert rung's incidents (1.1.2 restore) ─────────────────────────────────────────────────────────────────────
 
 /**
- * The incidents on this chat, in the expert rung that 1.1.1 shipped (restored 2026-11-28, the planning notes).
- * Kept from 1.1.2 by decision (a): the maintainer "Yes to all three" 2026-11-25 (the planning notes, a closed incident is
- * expert-only after window.to + 30 days) and "trust card + expert row stay" 2026-11-27 (the planning notes).
+ * The incidents on this chat, in the expert rung that 1.1.1 shipped (restored).
+ * Kept from 1.1.2 by decision: a closed incident is
+ * expert-only after window.to + 30 days, and the trust card and expert row stay.
  * Drawn in 1.1.1's evidence style: the card surface and title of [EvidenceCard], one row per incident in [EvidenceRowView]'s
  * layout — the orange triangle while it warns on the everyday screen (the 3A card's glyph), the chain's grey "i" after.
  * Every word is approved copy: the title and section name (IncidentNoticeCopy), the summary verbatim, "what happened",
@@ -120,7 +120,7 @@ internal fun ExpertIncidentsCard(incidents: List<IncidentNotice.Notice>, onShowE
 /**
  * The orange card above the proof (3A): the title, the index's summary verbatim, "what happened".
  *
- * [onDismiss] non-null draws the X (backlog #60, iOS TrustUi112Views.swift (iOS v1.3.0)): top right, a [TrustUi112Layout.DISMISS_TARGET]
+ * [onDismiss] non-null draws the X (iOS TrustUi112Views.swift (iOS v1.3.2)): top right, a [TrustUi112Layout.DISMISS_TARGET]
  * target whose box sits in the card's corner, so the glyph centres 22 in from both edges; `xmark` in the secondary colour, labelled
  * "dismiss" ([IncidentNoticeCopy.DISMISS]). The text column keeps 44 − cardPad clear at its end so a wrapped title (largest text)
  * never runs under it. What a tap stores, and which card shows after, is the root's (the dismissal store); this view only calls back.
@@ -134,7 +134,7 @@ internal fun IncidentCard(n: IncidentNotice.Notice, onDismiss: (() -> Unit)? = n
     Box(Modifier.fillMaxWidth().clip(ContinuousCornerShape(l.CARD_RADIUS)).border(1.dp, tint.copy(alpha = 0.40f), ContinuousCornerShape(l.CARD_RADIUS))
         .testTag("trust.incidentCard")) {
         Row(Modifier.fillMaxWidth().padding(l.CARD_PAD), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.warningMark, l.CARD_GLYPH) }   // the mark (backlog #9); the title is text: the text orange
+            Box(Modifier.padding(top = 2.dp)) { TriangleGlyph(TeemoonColors.warningMark, l.CARD_GLYPH) }   // the mark; the title is text: the text orange
             Column(Modifier.weight(1f).padding(end = if (onDismiss != null) l.DISMISS_TEXT_END else 0.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(IncidentNoticeCopy.title(n), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tint,
                     modifier = Modifier.testTag("trust.incidentCard.title"))

@@ -38,6 +38,8 @@ object TrustReplaySeeding {
     class Fixture(val report: JsonObject, val nonce: String, val composeFiles: Map<String, ByteArray>, val layerYaml: String?)
     @Volatile var fixture: Fixture? = null
 
+    @Volatile var standIn: ConfidentialSession.Services? = null
+
     /** The provenance service the replay replaced, put back by the next launch without it. */
     private var replaced: ProvenanceService? = null
 
@@ -45,6 +47,7 @@ object TrustReplaySeeding {
     fun apply(mode: String?) {
         replaced?.let { ProvenanceService.default = it; replaced = null }
         UiTestTrustSeeds.replayServices = null
+        if (mode == "stand-in") UiTestTrustSeeds.replayServices = standIn
         if (mode != "active" && mode != "stub") return
         val f = fixture
         val active = mode == "active" && f != null

@@ -1,12 +1,12 @@
 package ai.teemoon.app
 
-// android-only: the top edge's shape read off a screenshot of the device (fix/120-title-edge-rect, the maintainer 2026-12-06 on the Pixel 10 Pro, dev app
-// c53b2fbc, shiba dark, a long on-device reply scrolled under the title bar: "Android title blurring is wrong", the planning notes
-// 2026-12-06-pixel-title-blur-wrong.png). What he saw, and what each number here reads:
+// android-only: the top edge's shape read off a screenshot of the device (fix/120-title-edge-rect, a Pixel 10 Pro, dev app
+// c53b2fbc, shiba dark, a long on-device reply scrolled under the title bar: the title blur was wrong;
+// 2026-12-06-pixel-title-blur-wrong.png). What was seen, and what each number here reads:
 //  - a hard-edged rectangle of blurred text behind the pills, its top at the host's top (the status bar's foot) and its sides at the text's sides:
 //    [Read.topStep], [Read.sideStep];
 //  - the line under the pills cut in half, its top blurred at 4.5 dp and its bottom at 0.8: [Read.slice];
-//  - and (review, the same day: "like [Claude iOS]'s") line 1 under the pills only lightly soft, sharpness at least 0.44 ([Read.line1Sharp]), and the text fully
+//  - and (the same day) line 1 under the pills only lightly soft, sharpness at least 0.44 ([Read.line1Sharp]), and the text fully
 //    sharp by 45 dp below the pills ([Read.sharpBy], [Read.sharp45]).
 // Sharpness is tools/title_edge_profile.py's (iOS profile.py): a row's mean gradient per unit of ink over the same ratio in sharp body rows, so 1 is
 // sharp text, a blur lowers it and a dim (which scales gradient and ink alike) does not. All in the screenshot's px; dp through the display's density.
@@ -41,19 +41,19 @@ internal object TitleEdgeShape {
         val sharp45: Double,
         /**
          * The band level with the pills, read in the gaps between them (3 dp in), from the host's top to the pills' bottom: its mean gradient over a sharp
-         * line's (inkRef x acuRef), so 1 is sharp text and 0 nothing to read (fix/120-title-band-unreadable, the maintainer 2026-12-07 via review: "in dark mode you
-         * can make out the text still behind title").
+         * line's (inkRef x acuRef), so 1 is sharp text and 0 nothing to read (fix/120-title-band-unreadable, in dark mode the text
+         * could still be made out behind the title).
          */
         val bandEdge: Double = Double.NaN,
         /**
          * Mean ink in the status bar's strip above the host's top (3-22 dp above it, the middle 30% of the width, clear of the clock and the icons):
-         * iOS 26's soft edge blurs the chat up through it (fix/120-title-band-top, the maintainer 2026-12-09 via review: "Android the blurred text doent reach
-         * above the top of the title bar whereas it does in ios").
+         * iOS 26's soft edge blurs the chat up through it (fix/120-title-band-top, Android's blurred text did not reach
+         * above the top of the title bar, as iOS's does).
          */
         val stripInk: Double = Double.NaN,
         /**
-         * The blurred chat's energy over the whole status bar (fix/120-title-band-top, the maintainer 2026-12-09 via review: "Android blurred text doesnt extend to
-         * top of screen while ios does"): the mean ink of the screen's top [TOP_ROWS_DP] of rows (at most the host's top), the middle 30% of the
+         * The blurred chat's energy over the whole status bar (fix/120-title-band-top, Android's blurred text did not extend to
+         * the top of the screen, as iOS's does): the mean ink of the screen's top [TOP_ROWS_DP] of rows (at most the host's top), the middle 30% of the
          * width (clear of the clock and the icons), minus the empty ground's own ink ([groundInk]). 87beb09b drew the chat from the screen's top but
          * its 16 dp top fade still took it to nothing over the top rows, so the dots showed there and the blur was one band low in the status bar.
          * Not the whole status bar: the AVD's is 52 dp, and the blur under its lower two thirds carried the mean past iOS's on 87beb09b (5.62 / 8.39
@@ -87,7 +87,7 @@ internal object TitleEdgeShape {
         fun rowInk(y: Int, cols: List<Int>) = cols.sumOf { ink(it, y) } / cols.size
         fun rowGrad(y: Int, cols: List<Int>) = cols.sumOf { grad(it, y) } / cols.size
 
-        // The user's bubble is not text: a fill is ink with no gradient, and reads as a blurred line (the first Pixel run, 2026-12-06: "line 1" at
+        // The user's bubble is not text: a fill is ink with no gradient, and reads as a blurred line (the first Pixel run: "line 1" at
         // 0.12-0.20 was the bubble's fill under the pills, and sharp45 0.33 its border). A bubble row: its quarter-darkest columns right of 76 dp
         // are off the ground (more than 3 luma: the fill, text or not), and the reply's left margin (12-57 dp: every reply line starts there; the
         // bubble keeps 48 dp of leading air) is empty. Its rows, and 3 dp round them, are left out of every sharpness read.
@@ -161,8 +161,8 @@ internal object TitleEdgeShape {
     }
 
     /**
-     * A photo under the pills (fix/120-title-blur-image, the maintainer 2026-12-08 on the Pixel, dev 4326ad3a, shiba dark, an on-device chat with a photo:
-     * "Android title blur still not perfect"; the planning notes). His still read a one-row bright line across
+     * A photo under the pills (fix/120-title-blur-image, on a Pixel, dev 4326ad3a, shiba dark, an on-device chat with a photo:
+     * the title blur still showed a flaw). That still read a one-row bright line across
      * the photo 18 dp below the pills (+27 luma over its neighbours) and a fainter one at 30 dp (+4): text hides such a row, a photo does not.
      * [photo] is the image's bounds in the screenshot, px. Read over its columns 16 dp in from each side (the corners), below the pills only.
      */

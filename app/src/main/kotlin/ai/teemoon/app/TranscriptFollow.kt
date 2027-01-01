@@ -1,4 +1,4 @@
-// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.0; the follow contract: the 50 pt interruption rule, the 40 ms
+// ports: teemoon/Views/Chat/TranscriptCollectionView.swift (iOS v1.3.2; the follow contract: the 50 pt interruption rule, the 40 ms
 //        pin floor, armSettle / armHold, the drag callbacks) and docs/TRANSCRIPT_ANCHOR.md (phase A slack / phase B pin) — as a
 //        pure policy the Compose transcript drives; the formulas it consumes are Transcript.kt
 package ai.teemoon.app
@@ -65,6 +65,8 @@ class TranscriptFollow(private val now: () -> Double) {
     /** The reader opened or closed a section after the turn: their place, so what is left of the settle no longer pins the end. */
     fun onDisclosure() { settleUntil = 0.0 }
 
+    fun onSearchLanding() { settleUntil = 0.0; releaseHold(); if (generating) setInterrupted(true) }
+
     fun onDragBegan(offsetY: Double) { isUserDriving = true; dragAnchorY = offsetY; settleUntil = 0.0; releaseHold() }
 
     /** Every offset change; [distanceFromEnd] is how far the viewport's bottom sits above the content's end. */
@@ -90,8 +92,8 @@ class TranscriptFollow(private val now: () -> Double) {
 }
 
 /**
- * android-only (#113, the maintainer 2026-12-16: "the screen jumping around a few lines when generation is happening especially at end
- * of generation", DeepSeek on near.ai): how one phase-B pin moves the transcript, given how far the end is below its rest
+ * android-only (the screen jumped a few lines during generation, especially at the end,
+ * with DeepSeek on near.ai): how one phase-B pin moves the transcript, given how far the end is below its rest
  * ([deltaDp]) and whether a glide is still moving. Each rule is a jump the replay measured (StreamJumpReplayTest):
  *  - A GLIDE IN FLIGHT IS NOT CUT SHORT. The next chunk's pin found the glide's last few dp left (under START_THRESHOLD), cancelled
  *    it and snapped them: a 7–10 dp step after three 3 dp ones, once per wrapped line of every streamed reply. A pin under the
@@ -118,7 +120,7 @@ object FollowStep {
 }
 
 /**
- * android-only (#113): the live follow's glide, OWNED by the transcript as iOS's display-link write is (FollowGlide), stepped
+ * android-only: the live follow's glide, OWNED by the transcript as iOS's display-link write is (FollowGlide), stepped
  * once a frame by the screen. A burst that retargets RE-AIMS it: the whole remaining distance, from where the list stands,
  * over a fresh [FollowGlide.FOLLOW_GLIDE_DURATION] — with no dead frame. Retargeting by cancelling animateScrollBy and
  * launching another cost the new animation's first frame (an animation does not move on the frame it starts): when a stream
@@ -151,7 +153,7 @@ class FollowGlider {
 }
 
 /**
- * android-only (#113): the reasoning block folds when the turn ends (AssistantMessageView), and the lazy list holds the reply
+ * android-only: the reasoning block folds when the turn ends (AssistantMessageView), and the lazy list holds the reply
  * row's TOP. A reader whose view starts below the block — scrolled up into the answer, or following a reply taller than the
  * screen — saw everything under it slide up by the block's height in one frame (−748.5 dp in the replay, a reasoning section
  * of a few paragraphs). The fold reports itself here first; when the block lies wholly above the list's first visible pixel
@@ -221,8 +223,8 @@ object TranscriptEndGrowth {
     }
 
     /**
-     * THE END SHRINKS TOO: developer mode turned off after the turn (backlog #59; iOS, the maintainer 2026-12-13: "if you turn off
-     * developer card after generation, theres still a big gap where the card used to be"). The card leaves the last row, and the
+     * THE END SHRINKS TOO: developer mode turned off after the turn (as on iOS: turning off the
+     * developer card after generation left a big gap where the card used to be). The card leaves the last row, and the
      * lazy list clamps to ITS end — which is not the transcript's: after the last row stand the list's item gap and the slack
      * spacer ([trailing], px), so the reply came to rest that far above where the settle pin puts the end of a chat that never had
      * the card (16 dp at the reply's foot, DeveloperCardToggleTest). A reader at the end (the row's bottom on the room's end, or

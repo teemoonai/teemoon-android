@@ -1,4 +1,4 @@
-// android-only: 1.1.1 audit B13 — the main process's parse of the isolated decoder's reply.
+// android-only: the main process's parse of the isolated decoder's reply.
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ImageCaps

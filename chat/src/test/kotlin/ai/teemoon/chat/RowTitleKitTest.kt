@@ -1,4 +1,4 @@
-// ports: teemoonTests/ConformanceRowTitleVectors.swift (iOS v1.3.0)
+// ports: teemoonTests/ConformanceRowTitleVectors.swift (iOS v1.3.2)
 //
 // conformance/vendor/rowtitle.json (kit 0.1.0, byte for byte iOS's): every case runs through ThreadListTitle.text.
 // Never blank: since 1.1.0 an image-first chat (first message content "") showed a blank row on iOS.
@@ -37,7 +37,7 @@ class RowTitleKitTest {
 
     @Test fun noCaseIsBlank() { for (c in cases) assertTrue(c.name, c.expected.isNotBlank()) }
 
-    // Android only (the maintainer 2026-11-24): until this fix a send of images alone stored "image" / "N images" as the stored title,
+    // Android only: until this fix a send of images alone stored "image" / "N images" as the stored title,
     // first write wins. Those rows already in a store count as NO title, so the first user text shows; no migration.
     private fun u(s: String) = ThreadListTitle.Turn("user", s)
     private fun a(s: String) = ThreadListTitle.Turn("assistant", s)

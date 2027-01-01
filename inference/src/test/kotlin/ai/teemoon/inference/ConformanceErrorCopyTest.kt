@@ -1,6 +1,6 @@
-// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS v1.3.0; the consuming half, against conformance/errorcopy.json)
+// ports: teemoonTests/ConformanceErrorCopyVectors.swift (iOS v1.3.2; the consuming half, against conformance/errorcopy.json)
 //
-// The error card's words, approved by the maintainer on the review page 2026-10-28 (error-card-lowercase, network-error-copy).
+// The error card's words, as approved.
 // Each line in the fixture is declared, not computed, so a wording change fails here and on iOS. The fixture keys rows on
 // NSURLErrorDomain codes; the JVM has none, so each code is played as the exception OkHttp throws for that failure —
 // the table below is this port's half of the rule, and NetworkFailure.of documents the same pairs.

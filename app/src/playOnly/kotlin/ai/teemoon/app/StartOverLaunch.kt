@@ -1,5 +1,5 @@
 // ports: teemoon/App/StartOver.swift @ iOS port pending (1.3) (StartOver.app and wipeAppKeychain, on Android's directories and keystore)
-// teemoon play only (#65), src/playOnly: never in the store build (PlayBuildGuardTest, tools/check_play_build.py).
+// teemoon play only, src/playOnly: never in the store build (PlayBuildGuardTest, tools/check_play_build.py).
 package ai.teemoon.app
 
 import android.app.Activity

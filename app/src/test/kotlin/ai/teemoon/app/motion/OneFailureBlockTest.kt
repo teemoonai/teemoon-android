@@ -1,4 +1,4 @@
-// protects: "one failure block, never two" (the maintainer's call, 2026-12-23; docs/SDK_ADOPTION.md, section 14; iOS port pending (1.2.2)): a busy
+// protects: "one failure block, never two" (docs/SDK_ADOPTION.md, section 14; iOS port pending (1.2.2)): a busy
 // near.ai was said twice, by a "didn't finish. retry" line and by a card. One card, one retry, the technical part folded; and that retry sends.
 //
 // Robolectric, so it lives in the motion package (its own JVM, never beside Paparazzi).
@@ -82,7 +82,7 @@ class OneFailureBlockTest {
             lateinit var vm: ChatViewModel
             rule.runOnUiThread {
                 vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, session = if (harder) verified() else null, credential = { "k" }, generatedTitlesEnabled = { false },
-                    makeTransport = { _, _, _, tee, _, _, _ -> sealing = tee; wire }).apply { restore(emptyList()) }
+                    makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; sealing = tee; wire }).apply { restore(emptyList()) }
                 shown.value = vm
             }
             if (!harder) rule.setContent { TeemoonTheme { shown.value?.let { chat -> androidx.compose.runtime.key(chat) {
@@ -122,7 +122,7 @@ class OneFailureBlockTest {
             lateinit var vm: ChatViewModel
             rule.runOnUiThread {
                 vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, session = null, credential = { "k" }, generatedTitlesEnabled = { false },
-                    makeTransport = { _, _, _, _, _, _, _ -> wire }).apply { restore(emptyList()) }
+                    makeTransport = { _, _, _, _ -> wire }).apply { restore(emptyList()) }
                 shown.value = vm
             }
             if (partial.isEmpty()) rule.setContent { TeemoonTheme { shown.value?.let { chat -> androidx.compose.runtime.key(chat) {
@@ -152,7 +152,7 @@ class OneFailureBlockTest {
         }
         lateinit var vm: ChatViewModel
         rule.runOnUiThread { vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, session = null, credential = { "k" }, generatedTitlesEnabled = { false },
-            makeTransport = { _, _, _, _, _, _, _ -> wire }).apply { restore(rows) } }
+            makeTransport = { _, _, _, _ -> wire }).apply { restore(rows) } }
         rule.setContent { TeemoonTheme { ChatScreen(focusOnEmpty = false, vm = vm, title = "a chat", hasProvider = true, onOpenSettings = {}, webSearchState = WebSearchChipState.OFF,
             whereModel = "a model", wherePlace = "a place", whereLocality = WhereLocality.CLOUD, onOpenWhere = {}, pickImages = { _, _ -> emptyList() }) } }
         idle()
@@ -186,7 +186,7 @@ class OneFailureBlockTest {
             status[0] = code; lateinit var vm: ChatViewModel
             rule.runOnUiThread { chosen.value = there
                 vm = ChatViewModel(repo = ChatRepository(FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }), threadId = "t", provider = { chosen.value }, session = null,
-                    credential = { "k" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _, _, _, _ -> wire }).apply { restore(emptyList()) }
+                    credential = { "k" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _ -> wire }).apply { restore(emptyList()) }
                 vms.value = vm }
             idle(); rule.runOnUiThread { vm.send("hello") }
             for (i in 0 until 400) { idle(); if (vm.state.value.lastError != null && !vm.state.value.isStreaming) break; Thread.sleep(5) }
@@ -213,7 +213,7 @@ class OneFailureBlockTest {
             throw LlmError(LlmError.Source.Provider(there.name), "refused", httpStatus = status[0].takeIf { it > 0 }, responseBody = "no") } }
         lateinit var vm: ChatViewModel
         rule.runOnUiThread { vm = ChatViewModel(repo = ChatRepository(FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }), threadId = "t", provider = { there }, session = null,
-            credential = { "k" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _, _, _, _ -> wire }).apply { restore(emptyList()) } }
+            credential = { "k" }, generatedTitlesEnabled = { false }, makeTransport = { _, _, _, _ -> wire }).apply { restore(emptyList()) } }
         rule.setContent { TeemoonTheme { ChatScreen(focusOnEmpty = false, vm = vm, title = "a chat", hasProvider = true, onOpenSettings = {}, webSearchState = WebSearchChipState.OFF, keyFixFor = { kind -> ai.teemoon.providers.KeyFixModel(kind, there) }, keyFixStore = keys,
             whereModel = "a model", wherePlace = "a place", whereLocality = WhereLocality.CLOUD, onOpenWhere = {}, pickImages = { _, _ -> emptyList() }) } }
         fun cardAfter(code: Int): Boolean { status[0] = code; idle(); rule.runOnUiThread { vm.send("hello") }

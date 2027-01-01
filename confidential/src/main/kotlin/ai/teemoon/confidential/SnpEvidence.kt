@@ -1,4 +1,4 @@
-// android leads (1.2.2, the maintainer's call 2026-12-17): AMD SEV-SNP evidence beside Intel TDX. iOS port pending (1.2.2).
+// android leads: AMD SEV-SNP evidence beside Intel TDX. iOS port pending (1.2.2).
 //
 // References, read and cross-checked, not dependencies:
 //  - near.ai inference-sdk v0.5.0 rs/src/dstack/mod.rs, rs/src/dstack/snp.rs, rs/src/snp/report.rs (the envelope, the report's
@@ -7,7 +7,7 @@
 //  - AMD SEV-SNP Firmware ABI (56860) rev 1.58, ATTESTATION_REPORT v5.
 //
 // What this file does NOT do: authenticate. Every field read here is the report's own claim until near.ai's verifier (the SDK's
-// verify_snp_report, NearSdkSnp; #137) checks the report's signature under a VCEK that chains to AMD's pinned root, and its claims are
+// verify_snp_report, NearSdkSnp) checks the report's signature under a VCEK that chains to AMD's pinned root, and its claims are
 // held to the fields read here. The signature covers every report byte read here
 // (0x000..0x2a0), so a caller holding both answers holds authenticated values; a caller holding only this one holds nothing.
 package ai.teemoon.confidential
@@ -39,7 +39,7 @@ class SnpEvidence(
     /** The VMM's `vm_config`: the launch inputs. Unsigned; trusted only as far as they recompute to the signed MEASUREMENT. */
     val vmConfig: String,
     /**
-     * The attestation as served, the hex every field above was decoded from: what near.ai's verifier is handed (#137), so its claims
+     * The attestation as served, the hex every field above was decoded from: what near.ai's verifier is handed, so its claims
      * are about these bytes. Empty for evidence built field by field (tests): the verifier refuses it, so such evidence never verifies.
      */
     val attestationHex: String = "",

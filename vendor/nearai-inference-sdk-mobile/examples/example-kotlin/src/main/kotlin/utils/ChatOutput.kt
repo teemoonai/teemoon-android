@@ -1,6 +1,6 @@
-package ai.teemoon.nearai.examples.utils
+package ai.near.inference.examples.utils
 
-import ai.teemoon.nearai.JsonNode
+import ai.near.inference.JsonNode
 import kotlinx.coroutines.flow.Flow
 import java.io.ByteArrayOutputStream
 

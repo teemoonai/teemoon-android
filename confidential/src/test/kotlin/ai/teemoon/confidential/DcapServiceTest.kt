@@ -1,4 +1,4 @@
-// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.0) — the engine is near.ai's dcap.wasm through the SDK, on the kit's quote and captured PCS answers
+// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.2) — the engine is near.ai's dcap.wasm through the SDK, on the kit's quote and captured PCS answers
 //        (the real engine also runs on the device: DcapQvlDeviceTest)
 package ai.teemoon.confidential
 
@@ -19,7 +19,7 @@ class DcapServiceTest {
     /** near.ai's dcap.wasm through the SDK: the real engine, on the kit's quote and captured PCS answers (until, the kit's recorded answer stood in). */
     private fun record(quoteHex: String = KitFixtures.quoteHex, parse: TdxVerificationResult? = null) = AttestationRecord(
         composeHash = "", mrtd = "", osImageHash = "", intelQuote = quoteHex, composeManifest = null, gpuArch = null, gpuNodeComposeHash = null,
-        modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
+        modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = null,
         quoteVerification = parse, gpuQuoteVerification = null, modelQuoteVerification = null,
         fetchedAt = Instant.ofEpochSecond(KitFixtures.nowSecs), providerID = "p")
     private fun service(at: Long = KitFixtures.nowSecs) = DcapService(kitQuotes(at = at))
@@ -61,7 +61,7 @@ class DcapServiceTest {
     }
 
     /**
-     * review sweep 2026-11-06 (Android-only): `catch (e: Exception)` caught CancellationException too, so a cancelled check
+     * Android-only: `catch (e: Exception)` caught CancellationException too, so a cancelled check
      * became Failed — a hard verdict — and kept running. A cancel must stay a cancel.
      */
     @Test fun aCancelledCheckIsACancelNotAFailedQuote() = runTest {

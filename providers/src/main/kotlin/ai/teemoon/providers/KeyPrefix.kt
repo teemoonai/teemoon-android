@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/KeyPrefix.swift @ iOS port pending (1.3) (#65 onboarding, the iOS play line)
+// ports: teemoon/Providers/KeyPrefix.swift @ iOS port pending (1.3) (onboarding, the iOS play line)
 package ai.teemoon.providers
 
 import java.net.URI
@@ -7,7 +7,7 @@ import java.net.URI
  * A service a pasted key can be for. [word] is the conformance fixture's word (conformance/vendor/keypaste.json).
  *
  * Which service a key is for is guessed on the phone from how it starts — never by trying it against providers
- * (#65 brief: "never try one key against several providers").
+ * (one key is never tried against several providers).
  */
 enum class KeyService(val word: String) {
     NEAR_AI("near.ai"),

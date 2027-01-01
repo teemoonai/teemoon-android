@@ -1,9 +1,9 @@
-// ports: teemoon/Confidential/DCAPService.swift (iOS v1.3.0; 1.1.1 audit A4 read: dcap-qvl's answer memoised by quote for one record's pass);
-//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.0; DCAPVerifier; the value types are in DcapVerification.kt)
-//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.0; backlog #48 only: a refusal forgets the collateral; AskedOnce.forget, NearSdk.kt)
-//        teemoon/Confidential/DCAPService.swift (iOS v1.3.0; DCAPService; 1.1.1 audit A1: every listed enclave's quote goes through verifyQuote)
-//        teemoon/Confidential/DCAPVerifier.swift, DCAPService.swift (iOS v1.3.0; backlog #10 part 2: check, the typed outcome per row 31-39; verify is check(...).verification)
-//        android leads (#137, 2026-12-19; iOS port pending (1.2.2)): the engine is near.ai's dcap.wasm through the vendored SDK
+// ports: teemoon/Confidential/DCAPService.swift (iOS v1.3.2; dcap-qvl's answer memoised by quote for one record's pass);
+//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.2; DCAPVerifier; the value types are in DcapVerification.kt)
+//        teemoon/Confidential/DCAPVerifier.swift (iOS v1.3.2; only: a refusal forgets the collateral; AskedOnce.forget, NearSdk.kt)
+//        teemoon/Confidential/DCAPService.swift (iOS v1.3.2; DCAPService; every listed enclave's quote goes through verifyQuote)
+//        teemoon/Confidential/DCAPVerifier.swift, DCAPService.swift (iOS v1.3.2; part 2: check, the typed outcome per row 31-39; verify is check(...).verification)
+//        android leads (iOS port pending (1.2.2)): the engine is near.ai's dcap.wasm through the vendored SDK
 //        (NearSdk.kt), replacing the native dcap-qvl binding; the verified report is bound to teemoon's parse of the same bytes.
 //        android leads (docs/SDK_ADOPTION.md step 4, 2026-12-22; iOS port pending (1.2.2)): Intel's collateral is the SDK's too.
 //
@@ -45,7 +45,7 @@ class DcapVerifier(private val quotes: TdxQuoteCheck, private val log: (String) 
         val rawQuote = quoteHex.removePrefix("0x").hexToBytesOrNull() ?: return DcapOutcome.QuoteHex
         val pck = try { pckOf(rawQuote) } catch (e: CollateralException) { log("[dcap] the quote names no collateral: $e"); return collateralOutcome(e, PcsStatus.fmspcOf(rawQuote)) }
         // A cancel stays a cancel: `catch (e: Exception)` turned it into Failed — a hard verdict — and the check ran
-        // on (pm sweep 2026-11-06).
+        // on (sweep).
         val report = when (val answer = try { quotes.check(rawQuote, pck) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             // nothing the check throws is a verdict, and nothing was verified: a fault here, which blocks
             log("[dcap] the check itself failed: $e"); return DcapOutcome.LocalFault(e.message ?: e.toString())
@@ -53,7 +53,7 @@ class DcapVerifier(private val quotes: TdxQuoteCheck, private val log: (String) 
             is TdxAnswer.Refused -> return answer.outcome
             is TdxAnswer.Verified -> answer.quote
         }
-        // The hand-off from the verifier to teemoon's own checks (#137). The compose commitment (MRCONFIGID), the key binding
+        // The hand-off from the verifier to teemoon's own checks. The compose commitment (MRCONFIGID), the key binding
         // (report_data) and the RTMR3 replay read teemoon's parse of the quote, not the verifier's answer, so the two must be the same
         // bytes: a verified report paired with another quote's reading would let those checks pass on what nothing verified.
         if (!boundToQuote(rawQuote, report)) {
@@ -93,7 +93,7 @@ class DcapVerifier(private val quotes: TdxQuoteCheck, private val log: (String) 
         /**
          * What a quote's verdict is when its collateral couldn't be had. Only an outage or an unreadable PCS answer is
          * "couldn't check" (soft); a quote that can't be parsed, one missing its PCK chain, and anything unrecognised
-         * are evidence and stay hard (near-send-gate-rule, the maintainer 2026-11-06; iOS DCAPVerifier.couldntCheck).
+         * are evidence and stay hard (near-send-gate-rule; iOS DCAPVerifier.couldntCheck).
          */
         fun collateralUnavailable(e: Exception): DcapVerification = collateralOutcome(e, null).verification
 
@@ -106,7 +106,7 @@ class DcapVerifier(private val quotes: TdxQuoteCheck, private val log: (String) 
 
         internal fun couldntCheck(e: Exception): Boolean = when (e) {
             is java.io.IOException -> true
-            // the maintainer 2026-11-06: a 404/400/422 on a request built from the quote's own fields (the TCB info by FMSPC, the
+            // A 404/400/422 on a request built from the quote's own fields (the TCB info by FMSPC, the
             // PCK CRL by CA) is evidence against the quote — Intel doesn't know this platform, or the quote named it
             // wrong. Everything else — those statuses on what Intel serves everyone (QE identity, the root CRL), no
             // response, 401/403/408/429, 5xx — is outside our control: an outage, never a block. Aligned with iOS's
@@ -167,7 +167,7 @@ class DcapService(quotes: TdxQuoteCheck, private val log: (String) -> Unit = {})
             listed.add(checkQuote(answers, quote, "listed ${i + 1}", runCatching { TdxQuoteVerifier.verify(quote) }.getOrNull(), enclave.advertisedReportData)
                 ?: DcapOutcome.ListedNoQuote)
         }
-        // Each listed enclave's compose-manager quote, in the same pass (1.1.1 audit A4; iOS: each quote of a record goes to Intel once)
+        // Each listed enclave's compose-manager quote, in the same pass (iOS: each quote of a record goes to Intel once)
         val listedManagers = (record.modelCandidates?.enclaves ?: emptyList()).mapIndexed { i, enclave ->
             val cm = enclave.report?.get("compose_manager_attestation") as? kotlinx.serialization.json.JsonObject
             val quote = (cm?.get("quote") as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content

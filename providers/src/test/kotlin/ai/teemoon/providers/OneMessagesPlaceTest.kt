@@ -1,4 +1,4 @@
-// protects: Anthropic's address bare, with /v1 and with /v1/messages is one place (the maintainer, 2026-12-26): a key added for one spelling
+// protects: Anthropic's address bare, with /v1 and with /v1/messages is one place: a key added for one spelling
 // lands on the setup saved under another, which keeps sending where it sent, and no stored key is lost or moved.
 package ai.teemoon.providers
 

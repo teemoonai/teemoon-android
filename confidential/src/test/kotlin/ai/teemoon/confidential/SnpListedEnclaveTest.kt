@@ -1,6 +1,6 @@
 // protects: an AMD SEV-SNP enclave near.ai lists for a model counts as checked only under AMD's signature, bound to the
 // sealed key, this list's nonce, the compose it serves and the launch it names; without AMD's answer it blocks (the
-// maintainer's report 2026-12-17: DeepSeek-V4.1-Flash-1214 is served from SEV-SNP guests).
+// report: DeepSeek-V4.1-Flash-1214 is served from SEV-SNP guests).
 // Fixtures: QuotelessEnclaveTest's captures and SnpVerifierTest's AMD collateral. iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
@@ -30,8 +30,8 @@ class SnpListedEnclaveTest {
     private fun editInfo(entry: JsonObject, field: String, value: String) = JsonObject(entry + ("info" to JsonObject(entry.getValue("info").jsonObject + (field to JsonPrimitive(value)))))
 
     /**
-     * Both 1214 models as near.ai serves them today, as the fetch runs them with AMD's check wired (rule A, the maintainer's decision
-     * 2026-12-17: match near.ai's inference SDK). Every report is genuine and every binding holds (SnpVerifierTest runs each step); the
+     * Both 1214 models as near.ai serves them today, as the fetch runs them with AMD's check wired (as
+     * near.ai's inference SDK does). Every report is genuine and every binding holds (SnpVerifierTest runs each step); the
      * signed launch says `key_provider: "kms"` and names no `key_provider_id`. That passes, with a stated limit: nothing signed says
      * which key service gave the guest its key.
      */
@@ -69,7 +69,7 @@ class SnpListedEnclaveTest {
     }
 
     /**
-     * Rule A's consistency half, on the list (the maintainer's decision 2026-12-17): if any entry for the key names a key service, every
+     * Rule A's consistency half, on the list: if any entry for the key names a key service, every
      * entry must name the same one. Partial presence and differing ids block, as on TDX; a list mixing TDX and SNP entries fails closed.
      */
     @Test fun aKeyServiceNamedOnSomeEntriesOrDifferingOrAMixedListBlocks() {
@@ -95,7 +95,7 @@ class SnpListedEnclaveTest {
     }
 
     /**
-     * Which line each list case reads (iOS's mapping, the reference; the maintainer's wording 2026-12-17). Display only: every case blocks.
+     * Which line each list case reads (iOS's mapping, the reference; ing). Display only: every case blocks.
      * Every entry naming a key service with the ids differing, and a TDX list, read "different key services"; a key service named on only
      * some entries, and a list mixing Intel TDX and AMD entries, read "don't agree".
      */

@@ -2,20 +2,18 @@
 // the documents Intel answered for it. Each guard here was seen failing once with the guard taken out (docs/TLA_MAPPING.md). iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.IntelCpuVerifier
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
-import ai.teemoon.nearai.okhttp.OkHttpTransport
-import ai.teemoon.nearai.testing.LocalTestServer
-import ai.teemoon.nearai.testing.TestCertificate
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.ErrorCode
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.IntelCpuVerifier
+import ai.near.inference.NearAIException
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
+import ai.near.inference.okhttp.OkHttpTransport
+import ai.near.inference.testing.LocalTestServer
+import ai.near.inference.testing.TestCertificate
+import ai.near.inference.verifier.VerifierException
 import ai.teemoon.providers.TeemoonHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -88,9 +86,9 @@ class KeptDocumentsRuleTest {
         val sdk = TestSdk(KdsFixtures(), AmdFixtures.CAPTURED_AT, shelf = files)
         assertTrue(sdk.amd.check(evidence, 0) is SnpAuth.Verified)
         assertEquals(KeptDocuments.amds(evidence.report.vcekPath, attached = false), sdk.answers.asked.toSet()); assertEquals(sdk.answers.asked.toSet(), files.kept.keys.toSet())
-        assertEquals("certificates that came with the report are not asked for", setOf(NearAIHosts.AMD_KDS + NearSdkAmd.CRL_PATH), KeptDocuments.amds(evidence.report.vcekPath, attached = true))
+        assertEquals("certificates that came with the report are not asked for", setOf(DocumentService.AMD_KDS + NearSdkAmd.CRL_PATH), KeptDocuments.amds(evidence.report.vcekPath, attached = true))
         assertEquals(setOf(KeptDocuments.Kind.REVOCABLE), documents.map(KeptDocuments::kindOf).toSet())
-        for (other in listOf("https://nras.attestation.nvidia.com/.well-known/jwks.json", "https://cloud-api.near.ai/v1/attestation/report", "${NearAIHosts.AMD_KDS}.evil.example/vcek/v1/Turin/crl"))
+        for (other in listOf("https://nras.attestation.nvidia.com/.well-known/jwks.json", "https://cloud-api.near.ai/v1/attestation/report", "${DocumentService.AMD_KDS}.evil.example/vcek/v1/Turin/crl"))
             assertNull(other, KeptDocuments.kindOf(other))
     }
 
@@ -148,7 +146,7 @@ class KeptDocumentsRuleTest {
             override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
             override suspend fun send(request: TransportRequest) = TransportResponse(429, headers, ByteArray(0)).also { asked++ }
         }, KeptInMemory(), { now })
-        val request = TransportRequest("GET", tcb, timeout = 15.seconds, purpose = RequestPurpose.INTEL_PCS)
+        val request = TransportRequest("GET", tcb, timeout = 15.seconds)
         assertEquals(429, kept.send(request).status)
         kept.send(request).let { assertEquals(429, it.status); assertEquals("10", it.headers["Retry-After"]) }
         assertEquals("held, with no copy", 1, asked)
@@ -175,7 +173,7 @@ class KeptDocumentsRuleTest {
                 override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
                 override suspend fun send(request: TransportRequest) = if (asked++ == 0) late.await() else TransportResponse(200, HttpHeaders(emptyList()), byteArrayOf(7))
             }, shelf, { now })
-            val request = TransportRequest("GET", chip, timeout = 15.seconds, purpose = RequestPurpose.AMD_KDS)
+            val request = TransportRequest("GET", chip, timeout = 15.seconds)
             val first = async(start = CoroutineStart.UNDISPATCHED) { kept.send(request) }
             now = now.plusSeconds(1)
             suspend fun laterAnswer() {
@@ -199,7 +197,7 @@ class KeptDocumentsRuleTest {
             override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
             override suspend fun send(request: TransportRequest): TransportResponse { asked++; return answer.await() }
         })
-        val request = TransportRequest("GET", "https://kdsintf.amd.com/vcek/v1/Turin/aa?blSPL=1", timeout = 15.seconds, purpose = RequestPurpose.AMD_KDS)
+        val request = TransportRequest("GET", "https://kdsintf.amd.com/vcek/v1/Turin/aa?blSPL=1", timeout = 15.seconds)
         val first = async(start = CoroutineStart.UNDISPATCHED) { once.send(request) }
         once.forget()
         val second = async(start = CoroutineStart.UNDISPATCHED) { once.send(request) }
@@ -215,8 +213,8 @@ class KeptDocumentsRuleTest {
         try {
             val a = TestCertificate.generate(certificates, "a", "ip:127.0.0.1")
             LocalTestServer(a).use { s ->
-                val shared = AskedOnce(OkHttpTransport(TeemoonHttp.builder().build(), TestCertificate.trustRoots(a)), slowMs = 60_000)
-                fun intel(path: String) = TransportRequest("GET", s.url(path), timeout = 20.seconds, purpose = RequestPurpose.INTEL_PCS)
+                val shared = AskedOnce(OkHttpTransport(TeemoonHttp.builder().build(), TestCertificate.trustRoots(a)), slowMs = 60_000, serviceOf = { DocumentService.INTEL })
+                fun intel(path: String) = TransportRequest("GET", s.url(path), timeout = 20.seconds)
                 // five that hang, each wanted by two: all OkHttp lets out to one host
                 val (first, second) = List(2) { launch(Dispatchers.IO) { (1..5).map { n -> async { shared.send(intel("/hang?$n")) } }.awaitAll() } }
                 while (s.requests.size < 5) delay(5)
@@ -236,7 +234,7 @@ class KeptDocumentsRuleTest {
             override suspend fun send(request: TransportRequest): TransportResponse = awaitCancellation()
         }
         val kept = KeptDocuments(silent, phone.files, { Instant.ofEpochSecond(at + 7_200) })
-        repeat(5) { assertEquals(200, withTimeout(500) { kept.send(TransportRequest("GET", tcb, timeout = 500.milliseconds, purpose = RequestPurpose.INTEL_PCS)) }.status) }
+        repeat(5) { assertEquals(200, withTimeout(500) { kept.send(TransportRequest("GET", tcb, timeout = 500.milliseconds)) }.status) }
     }
 
     private suspend fun seconds(ask: suspend () -> Unit): Double { val start = System.nanoTime(); ask(); return (System.nanoTime() - start) / 1e9 }
@@ -270,14 +268,14 @@ class KeptDocumentsRuleTest {
 
     /** protects: Intel's silence is not AMD's, it ends, and with no copy the SDK's own limit holds, not the copy's. */
     @Test fun aSilenceIsOneServicesAndNeedsACopy() = runBlocking {
-        val crl = NearAIHosts.AMD_KDS + NearSdkAmd.CRL_PATH; val root = documents.single { it.endsWith(".der") && NearAIHosts.INTEL_CERTIFICATES in it }
+        val crl = DocumentService.AMD_KDS + NearSdkAmd.CRL_PATH; val root = documents.single { it.endsWith(".der") && DocumentService.INTEL_CERTIFICATES in it }
         val files = KeptInMemory(); for (url in listOf(tcb, root, crl)) files.kept[url] = KeptDocuments.Kept(emptyList(), byteArrayOf(1), Instant.ofEpochSecond(at - 7_200))
         var asked = listOf<String>(); var clock = 0L
         val kept = KeptDocuments(object : HttpTransport {
             override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
             override suspend fun send(request: TransportRequest): TransportResponse { asked = asked + request.url; delay(200); return TransportResponse(200, HttpHeaders(), byteArrayOf(2)) }
         }, files, { Instant.ofEpochSecond(at) }, patience = 50.milliseconds, clockMs = { clock })
-        suspend fun body(url: String) = kept.send(TransportRequest("GET", url, timeout = 15.seconds, purpose = RequestPurpose.INTEL_PCS)).body.single().toInt()
+        suspend fun body(url: String) = kept.send(TransportRequest("GET", url, timeout = 15.seconds)).body.single().toInt()
         assertEquals(1, body(tcb)); assertEquals(1, body(root)); assertEquals("its other host is the same service", listOf(tcb), asked)
         assertEquals(1, body(crl)); assertEquals("AMD's is its own", listOf(tcb, crl), asked)
         assertEquals("no copy", 2, body(documents.first { it != tcb && it != root }))
@@ -310,7 +308,7 @@ class KeptDocumentsRuleTest {
 
     /** protects: a new dcap.wasm that words a refusal otherwise: unseen, it would have good documents thrown away and asked for again for every bad quote. */
     @Test fun everyRefusalOfTheQuoteAloneIsTextOfThePinnedModule() {
-        val module = String(ai.teemoon.nearai.verifier.VerifierModule::class.java.getResourceAsStream("dcap.wasm")!!.readBytes(), Charsets.ISO_8859_1)
+        val module = String(ai.near.inference.verifier.VerifierModule::class.java.getResourceAsStream("dcap.wasm")!!.readBytes(), Charsets.ISO_8859_1)
         assertEquals(19, KeptDocuments.OF_THE_QUOTE_ALONE.size)
         for (message in KeptDocuments.OF_THE_QUOTE_ALONE) assertTrue("dcap.wasm no longer says \"$message\"", message in module)
         assertFalse("Failed to parse TD attributes" in module)
@@ -347,7 +345,7 @@ class KeptDocumentsRuleTest {
             override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
             override suspend fun send(request: TransportRequest) = TransportResponse(200, HttpHeaders(), byteArrayOf(1))
         }, files, { Instant.ofEpochSecond(at) })
-        suspend fun ask() = kept.send(TransportRequest("GET", tcb, purpose = RequestPurpose.INTEL_PCS))
+        suspend fun ask() = kept.send(TransportRequest("GET", tcb))
         runCatching { kept.checked(setOf(tcb)) { ask(); throw NearAIException(ErrorCode.QUOTE_VERIFICATION_FAILED, cause = VerifierException.Rejected("something about the TCB info")) } }
         kept.checked(setOf(tcb)) { }
         assertEquals(emptySet<String>(), files.kept.keys.toSet())

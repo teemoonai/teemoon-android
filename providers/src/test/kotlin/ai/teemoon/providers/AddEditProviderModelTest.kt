@@ -1,4 +1,4 @@
-// ports: teemoonTests/AddEditProviderModelTests.swift (iOS v1.3.0; both), teemoonTests/HTTPSeamTests.swift (iOS v1.3.0)
+// ports: teemoonTests/AddEditProviderModelTests.swift (iOS v1.3.2; both), teemoonTests/HTTPSeamTests.swift (iOS v1.3.2)
 //        ("Provider key validation is offline-testable", 3) + android-only: endpoint normalisation, key policy, preset switching, save folding.
 package ai.teemoon.providers
 
@@ -119,7 +119,7 @@ class AddEditProviderModelTest {
         assertFalse(h.save()); assertTrue(h.keySaveError)
     }
 
-    // MARK: - AddEditProviderModelRequiredKeyTests (AddEditProviderModelTests (iOS v1.3.0) — iOS + a9ba0ef)
+    // MARK: - AddEditProviderModelRequiredKeyTests (AddEditProviderModelTests (iOS v1.3.2) — iOS + a9ba0ef)
 
     @Test fun cloudPresetCannotBeAddedWithoutAKey() {
         val store = FakeStore(); val form = AddEditProviderModel(AddEditProviderModel.Mode.Add).apply { this.store = store }
@@ -178,7 +178,7 @@ class AddEditProviderModelTest {
         assertTrue(form.save())
     }
 
-    /** aProbeDoesNotTouchTheSavedCatalogueUntilSave (AddEditProviderModelTests (iOS v1.3.0), iOS). */
+    /** aProbeDoesNotTouchTheSavedCatalogueUntilSave (AddEditProviderModelTests (iOS v1.3.2), iOS). */
     @Test fun aProbeDoesNotTouchTheSavedCatalogueUntilSave() = runBlocking {
         val store = LiveCatalogStore(Files.createTempDirectory("editor-catalog").toFile())
         store.record(listOf(KnownModel(id = "accounts/a/models/saved", displayName = "saved", vendor = "a", price = "")), Provider.fireworks, "key-one")
@@ -195,8 +195,8 @@ class AddEditProviderModelTest {
         assertEquals("not written", null, store.count(Provider.fireworks, "key-two"))
     }
 
-    // MARK: - A stale probe (tier 3, the review's state-machine sweep 2026-11-06: "stale probe applied after endpoint edit → saves
-    // new endpoint with old model"). The answer for the endpoint and key the probe ASKED with is applied only while the
+    // MARK: - A stale probe (a stale probe applied after endpoint edit → saves
+    // new endpoint with old model). The answer for the endpoint and key the probe ASKED with is applied only while the
     // form still holds them, and only for the newest probe.
 
     private fun gatedFireworksForm(gate: kotlinx.coroutines.CompletableDeferred<Unit>, models: List<KnownModel>) =

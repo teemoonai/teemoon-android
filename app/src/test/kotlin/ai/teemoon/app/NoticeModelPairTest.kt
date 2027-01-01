@@ -1,4 +1,4 @@
-//  held send, low L-1 (security check of the held-send tip, 2026-12-19): the "couldn't save" notice and the phone
+// The held send: the "couldn't save" notice and the phone
 // model its retry goes to ([ChatUiState.noticeModel]) are one value. A write that set or cleared the notice and left the
 // model behind kept a stale model under the next notice — its "retry" (retryNoticeGate) asked a model the new notice was
 // never about. Every state write that names `notice` names `noticeModel` in the same copy(...), in any shipped source

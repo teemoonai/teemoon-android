@@ -1,10 +1,9 @@
 // android leads (docs/SDK_ADOPTION.md, section 11, 2026-12-23); iOS port pending (1.2.2)
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.TransportRequest
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.TransportRequest
 import ai.teemoon.providers.NearKeyWire
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,12 +18,12 @@ import kotlin.time.Duration.Companion.seconds
  * the form says it couldn't check, as it does offline.
  */
 class NearKeyCheck(private val reports: () -> NearReports, /** A transport of its own for each check, so a kept connection that went dead is not asked again. */ private val transport: () -> HttpTransport = NearSdk::transport) : NearKeyWire {
-    // Dispatchers.IO: ending an answer that is not read closes its socket, which Android refuses on the main thread (#148)
+    // Dispatchers.IO: ending an answer that is not read closes its socket, which Android refuses on the main thread
     override suspend fun status(base: String, method: String, url: String, headers: Map<String, String>, body: ByteArray?): Int = withContext(Dispatchers.IO) {
         withTimeoutOrNull(WHOLE_MS) {
             reports().toVerifiedGateway(base, transport()) { pinned ->
                 // the status is the answer; the body (the reports again) is not waited for
-                pinned.stream(TransportRequest(method, url, HttpHeaders(headers.toList()), body, 10.seconds, purpose = RequestPurpose.ATTESTATION)).let { it.close(); it.status }
+                pinned.stream(TransportRequest(method, url, HttpHeaders(headers.toList()), body, 10.seconds)).let { it.close(); it.status }
             }
         } ?: throw IOException("near.ai's gateway wasn't verified in time: the key was not sent, or got no answer")
     }

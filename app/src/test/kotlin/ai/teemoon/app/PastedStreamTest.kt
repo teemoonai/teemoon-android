@@ -1,4 +1,4 @@
-// android-only: 1.1.1 audit B9 follow-up — what a paste may hand the image reader.
+// android-only: what a paste may hand the image reader.
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ImageDecodeFrame

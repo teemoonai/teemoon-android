@@ -40,6 +40,7 @@ class ChatRepository(
     fun messages(threadId: String): Flow<List<MessageEntity>> = dao.observeMessages(threadId)
     /** One message's text, by id (a search hit's landing point; android-only, 1.2.2): one row, never the whole chat. */
     suspend fun messageContent(id: String): String? = dao.messagesByIds(listOf(id)).firstOrNull()?.content
+    suspend fun messageContents(threadId: String): List<Pair<String, String>> = dao.messages(threadId).map { it.id to it.content }
     fun previews(): Flow<List<ThreadPreview>> = dao.observePreviews()
     /** Each thread's first user text, for ThreadListTitle (the list row and the header). */
     fun firstUserTexts(): Flow<List<ThreadFirstUser>> = dao.observeFirstUserTexts()
@@ -91,7 +92,7 @@ class ChatRepository(
      * SEEDING ONLY (UiTestSeeding: a seeded chat stands for one written before 1.2.0). The send path no longer calls this:
      * iOS stores no title at send (it derives "first user text, else image" at display, ThreadListTitle, 1ba8d236), and a
      * stored first-words title with no source reads as IMPORTED to the generated-title rules (ChatTitleWrite.effectiveSource),
-     * so a chat that carried one could never be titled. 1.2.0 (the maintainer, 2026-11-30): new chats store nothing at send;
+     * so a chat that carried one could never be titled. 1.2.0: new chats store nothing at send;
      * chats written before keep their stored title and source (no backfill, no migration).
      */
     suspend fun titleFromFirstMessage(threadId: String, text: String) {

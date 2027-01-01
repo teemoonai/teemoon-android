@@ -1,9 +1,9 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.3.0; SealedModels.carry: a heal off a sealed id keeps the downgrade ask; iOS red only, fix not landed)
-// ports: teemoon/Confidential/TierDowngrade.swift (iOS v1.3.0; 1.1.1 item 1, docs/TIER_DOWNGRADE.md; the sheet itself is app's SendChoices.kt E2EEAsk.tierDowngrade)
+// ports: teemoonTests/ProviderTests.swift (iOS v1.3.2; SealedModels.carry: a heal off a sealed id keeps the downgrade ask; iOS red only, fix not landed)
+// ports: teemoon/Confidential/TierDowngrade.swift (iOS v1.3.2; 1.1.1 item 1, docs/TIER_DOWNGRADE.md; the sheet itself is app's SendChoices.kt E2EEAsk.tierDowngrade)
 //
 // Ask before the first plain send to a near.ai model a send once went to sealed (1.1.0 audit LOW: near.ai's unauthenticated
 // /v1/models can move a model to third-party/proxied; it then fell out of the gate at the capability guard and the next turn
-// went plain over TLS with no ask). The maintainer approved 2026-11-18: ids only, in the app's key-value preferences (iOS UserDefaults
+// went plain over TLS with no ask). By design: ids only, in the app's key-value preferences (iOS UserDefaults
 // `nearai.sealedModels`), NOT Room: no schema change.
 package ai.teemoon.confidential
 
@@ -17,15 +17,15 @@ interface SealedModelStore {
     /** null removes the key. */
     fun write(ids: Set<String>?)
     /**
-     * `nearai.sealedSetups`: "<setup id> <model id>" for each sealed request, beside the ids (1.2.2, backlog #23). Extra data since round 2
-     * (D1): a mark can add a downgrade ask, never turn one off; the gate is keyed by model ([SealedModels.KEY]). A setup id
+     * `nearai.sealedSetups`: "<setup id> <model id>" for each sealed request, beside the ids. Extra data since round 2
+     *: a mark can add a downgrade ask, never turn one off; the gate is keyed by model ([SealedModels.KEY]). A setup id
      * is the app's own UUID for a saved place: no content, key or chat. null removes the key. Default: nothing held.
      */
     fun readSetups(): Set<String>? = null
     fun writeSetups(entries: Set<String>?) {}
     /**
-     * `nearai.acceptedSetups`: "<setup id> <model id>" for each "send without encryption" answered on a near.ai Messages setup (R1, the
-     * maintainer's process: pm's call, 2026-12-18). The consent is that setup's own, so the model stays armed for every other setup.
+     * `nearai.acceptedSetups`: "<setup id> <model id>" for each "send without encryption" answered on a near.ai Messages setup
+     * (consent is per setup). The consent is that setup's own, so the model stays armed for every other setup.
      * Ids only, as [readSetups]. null removes the key. Default: nothing held.
      */
     fun readAccepted(): Set<String>? = null
@@ -35,7 +35,7 @@ interface SealedModelStore {
 /** The near.ai model ids a request went out sealed to (`nearai.sealedModels`). Ids only: no content, key or chat. */
 class SealedModels(val store: SealedModelStore) {
     /**
-     * What the gate reads. [Read.Unreadable] is never "nothing was sealed": the gate asks (pm 2026-11-20, iOS's
+     * What the gate reads. [Read.Unreadable] is never "nothing was sealed": the gate asks (iOS's
      * SealedModels.Read). On Android the list is a SharedPreferences string set; a key of another type throws on read.
      */
     sealed interface Read { data class Ids(val ids: Set<String>) : Read; data object Unreadable : Read }
@@ -61,8 +61,8 @@ class SealedModels(val store: SealedModelStore) {
     val acceptedRead: Read get() = runCatching { store.readAccepted() }.fold({ Read.Ids(it ?: emptySet()) }, { Read.Unreadable })
 
     /**
-     * The downgrade ask's "send without encryption" for [provider]. R1 (review round 3, MEDIUM; the maintainer's process: pm's call,
-     * 2026-12-18: per-setup consent): on a near.ai Messages setup the plain send comes from that setup's ROUTE, so the consent is that
+     * The downgrade ask's "send without encryption" for [provider]. Consent is per setup:
+     * on a near.ai Messages setup the plain send comes from that setup's ROUTE, so the consent is that
      * setup's own — an accepted "<setup id> <model>" entry that [TierDowngrade.owed] honours for that setup only — and the model stays
      * armed. Until round 3 it removed the model for every setup: a chat setup that sealed it then went plain with no ask once near.ai
      * moved it out of its enclaves, and that setup's next sealed send re-armed it, so the Messages setup re-asked every time.
@@ -115,8 +115,8 @@ class SealedModels(val store: SealedModelStore) {
     @Synchronized fun clear() { store.write(null); store.writeSetups(null); store.writeAccepted(null) }
 
     /**
-     * A setup was deleted (AppState.remove). D2 (the maintainer's process: pm's call, 2026-12-18; review N3): deleting a setup never wipes
-     * another setup's seal record. The record is keyed by model (D1), so while any near.ai setup remains — on the chat wire or on
+     * A setup was deleted (AppState.remove). Deleting a setup never wipes
+     * another setup's seal record. The record is keyed by model, so while any near.ai setup remains — on the chat wire or on
      * /v1/messages, both owe the ask — only the deleted setup's own marks go. The last near.ai setup gone clears it, as iOS's "delete
      * provider" does (ProviderStore.removeProvider, d2d70d45). Until round 2 ANY near.ai delete cleared it, so deleting a second near.ai
      * setup let the first one's sealed model go plain with no ask.
@@ -146,13 +146,13 @@ object TierDowngrade {
     /** Rule 2: near.ai, no ATTESTATION now, and once sealed. Never for any other provider. */
     fun owed(provider: Provider?, sealed: Set<String>): Boolean = owed(provider, SealedModels.Read.Ids(sealed))
 
-    /** [owed] with no setup marks: the sealed-models record alone decides (D1), on either wire. */
+    /** [owed] with no setup marks: the sealed-models record alone decides, on either wire. */
     fun owed(provider: Provider?, sealed: SealedModels.Read): Boolean = owed(provider, sealed, SealedModels.Read.Ids(emptySet()))
 
     /**
      * An unreadable list owes the ask for the active plain near.ai model, never "not owed".
      *
-     * D1 (the maintainer's process: pm's call, 2026-12-18; review N1): the seal rule is keyed by MODEL, not by setup. Never send plain to a
+     * The seal rule is keyed by MODEL, not by setup. Never send plain to a
      * model the user had sealed without asking first. So ANY near.ai setup that will send plain — the /v1/messages route, or a chat-wire
      * model that left the enclaves — owes the ask when the model is in the sealed-models record, whether or not this setup ever sealed
      * it. Round 1 keyed a Messages setup by its own mark ([setups]), and after an upgrade from 1.2.1 (which wrote no marks) a sealed model
@@ -164,7 +164,7 @@ object TierDowngrade {
         owed(provider, sealed, setups, SealedModels.Read.Ids(emptySet()))
 
     /**
-     * [owed] with the Messages-wire acceptances (R1): a near.ai Messages setup that answered "send without encryption" for its model is
+     * [owed] with the Messages-wire acceptances: a near.ai Messages setup that answered "send without encryption" for its model is
      * not asked again, on that setup only; the model stays in the record, so every other setup still owes the ask. An acceptance never
      * reaches the chat wire, and an unreadable acceptance list is never "accepted".
      */
@@ -186,23 +186,23 @@ object TierDowngrade {
         return when (setups) { is SealedModels.Read.Unreadable -> true; is SealedModels.Read.Ids -> SealedModels.entry(provider.id, provider.model) in setups.ids }
     }
 
-    /** Approved 2026-12-26. Don't reword without the maintainer. */
+    /** Approved wording. Don't reword without a new approval. */
     fun title(model: String) = "$model isn't end-to-end encrypted anymore"
     /**
-     * D4 (the maintainer's process: pm's call, 2026-12-18; review N6): the ask on a setup whose ROUTE sends plain (near.ai's /v1/messages).
+     * The ask on a setup whose ROUTE sends plain (near.ai's /v1/messages).
      * [message] says near.ai moved the model out of its enclaves, which is untrue when the cause is the setup's route. String ids
      * `downgrade_ask_messages_route_title` / `downgrade_ask_messages_route_body` (no iOS key yet; iOS port pending (1.2.2)).
      * Approved 2026-12-26. Buttons as the existing ask.
      */
     fun messagesRouteMessage(model: String, recordUnreadable: Boolean = false) =
-        // R2 (review round 3): an unreadable record names no earlier sealed send, so the line that claims one is dropped.
+        // An unreadable record names no earlier sealed send, so the line that claims one is dropped.
         // R3: lowercase, the house rule.
         "this setup uses near.ai's Messages API, which isn't end-to-end encrypted. near.ai can read this message." +
             if (recordUnreadable) "" else " earlier messages to $model were end-to-end encrypted."
     /** `downgrade_ask_messages_route_title`. */
     const val DOWNGRADE_ASK_MESSAGES_ROUTE_TITLE = "send without end-to-end encryption?"
     /**
-     * R2 (review round 3): an unreadable record still asks (unreadable is never "nothing was sealed"), but nothing establishes an
+     * An unreadable record still asks (unreadable is never "nothing was sealed"), but nothing establishes an
      * earlier sealed send, so the last sentence is left off.
      */
     fun message(model: String, recordUnreadable: Boolean = false) =
@@ -210,7 +210,7 @@ object TierDowngrade {
             if (recordUnreadable) "" else " earlier messages to $model were locked."
 }
 
-/** [recordUnreadable]: the ask stands because the seal record could not be read, not because a sealed send is on it (R2). */
+/** [recordUnreadable]: the ask stands because the seal record could not be read, not because a sealed send is on it. */
 data class TierDowngradeAsk(val title: String, val message: String, val recordUnreadable: Boolean = false)
 
 /** Rule 2: the active near.ai model was sent to sealed and now reads third-party or proxied. */
@@ -221,7 +221,7 @@ val ConfidentialSession.sealedModelWentPlain: Boolean get() =
 val ConfidentialSession.tierDowngradeAsk: TierDowngradeAsk?
     get() {
         val provider = activeProvider?.takeIf { sealedModelWentPlain } ?: return null
-        // backlog #108 round 4 (kit sendgate 0.9.11 tier-downgrade/known-mismatch): a known mismatch's block outranks this ask, so
+        // kit sendgate 0.9.11 (tier-downgrade/known-mismatch): a known mismatch's block outranks this ask, so
         // "send without encryption" is never offered while it stands ([cannotRecheckAsks])
         if (knownMismatchStands) return null
         val name = ModelCatalog.compactName(provider.model)
@@ -236,7 +236,7 @@ val ConfidentialSession.tierDowngradeAsk: TierDowngradeAsk?
 
 /**
  * near.ai's tier list demoted the active model (it no longer runs where teemoon can attest it) while a mismatch already found still stands
- * for it, whether or not a send ever went to it sealed (kit sendgate 0.9.13 unboundCasesRule, round 5 M3 and M4: `beside: tierDowngraded |
+ * for it, whether or not a send ever went to it sealed (kit sendgate 0.9.13 unboundCasesRule, `beside: tierDowngraded |
  * tierDowngradedNeverSealed`, `ask: cannotRecheck`). Any send is blocked, plain included. No comparison can run for a demoted model, so the
  * ask offers no "retry check" (it would do nothing) and never the tier-downgrade ask's "send without encryption": don't send only,
  * and the line names the way out, another model ([TrustScopeText.UnboundRunning.CANNOT_RECHECK_REASON]).

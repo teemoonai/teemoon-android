@@ -110,8 +110,8 @@ object SheetDetents {
     const val MEDIUM = 0.475f
     const val LARGE = 0.083f
     /**
-     * The where sheet's partial detent (and its levels page's): about two thirds of the screen (the maintainer 2026-11-13, "Ok
-     * make bigger"; iOS leaves .medium for about 0.66), so 4-5 model rows show under the header at default size.
+     * The where sheet's partial detent (and its levels page's): about two thirds of the screen (made bigger,
+     * as iOS leaves .medium for about 0.66), so 4-5 model rows show under the header at default size.
      */
     const val WHERE = 0.34f
     /** WhereSheetView's first run: `.fraction(0.76)` of the large detent. */
@@ -247,7 +247,7 @@ fun IosSheet(
             if (visible) { shown = true; if (!near(motion.at, anchors.last())) animateTo(anchors.last()) }   // in from the bottom to the first (lowest) detent
             else if (shown) animateTo(CLOSED) { shown = false }
         }
-        // #211: a field in a sheet resting below its top detent had little room or none above the keyboard (the web search key page,
+        // A field in a sheet resting below its top detent had little room or none above the keyboard (the web search key page,
         // half height). As on iOS, the keyboard coming up for a field in it takes the sheet to its top detent.
         val ime = WindowInsets.ime
         // only for a field in this sheet: the composer's keyboard, still going down as a sheet opens over it, took the where sheet to the top
@@ -339,12 +339,12 @@ fun IosSheet(
         }
         val topPx = motion.at * screenPx
         // The sheet carries its own ground AND its theme pattern, anchored to its top edge, so a drag moves the dots with it
-        // (the maintainer 2026-12-09: "Ios actually looks like a sheet is pulled but android doesnt"). The ground is
+        // (so it looks pulled, as an iOS sheet does). The ground is
         // [containerColor], opaque; the pattern is the page's themePattern, which reads this frame (ThemeDecor.kt).
         val patternFrame = remember { SheetPatternFrame(top = SHEET_CONTENT_TOP) }
         // the bottom edge sits 8pt above the screen's bottom, over the home-indicator area (measured: 0.99 of the screen on the
         // tag; subtracting the gesture-nav inset here left every Android sheet ~23pt short)
-        // iOS 26's frame (the where sheet's reference, iOS, the planning notes): at its resting detent
+        // iOS 26's frame (the where sheet's reference, iOS): at its resting detent
         // the sheet floats 8pt in from each side with corners concentric with the screen's (~53pt on the iPhone); dragged to the
         // large detent it widens to the screen's edges, the corners still the screen's. Here the side inset follows the rise
         // (sheetLift) and the corner is the display's own radius less the inset (the window reports it), else 52dp (44 at rest,
@@ -374,7 +374,7 @@ fun IosSheet(
                 .height(heightDp)
                 // the pattern's anchor: the sheet's own frame, so its dots travel with it (LocalSheetPatternFrame)
                 .onPlaced { patternFrame.coords = it }
-                // Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (the planning notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md). The ground is drawn in the shape too, so its edge is anti-aliased; the clip trims the content
+                // Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (docs/ANDROID_NATIVE.md: native primitives where a corner costs frames). The ground is drawn in the shape too, so its edge is anti-aliased; the clip trims the content
                 // and the theme pattern under it
                 .clip(RoundedCornerShape(corner))
                 .background(containerColor, RoundedCornerShape(corner))
@@ -389,7 +389,7 @@ fun IosSheet(
                 CompositionLocalProvider(LocalSheetBottomInset provides navBottom, LocalSheetPatternFrame provides patternFrame, LocalSheetCorner provides readCorner, LocalSheetLeaving provides leaving) {
                     // ONE inset, grabber or not: on iOS 26 a sheet's bar title sits ~27pt under its top edge either way. 18/6
                     // put the chats title 2dp low and every settings page's 10dp high (parity capture, 2026-10-05).
-                    // #211: the content ends where the keyboard begins. A page's own imePadding came up short here: the sheet consumes the
+                    // The content ends where the keyboard begins. A page's own imePadding came up short here: the sheet consumes the
                     // navigation bar's inset, which the keyboard's includes, so a focused field was scrolled to an edge under the keys.
                     // Measured in layout from the keyboard and this frame (the sheet ends `margin` above its box's bottom, less as it rises).
                     val bottomGap = margin * (1f - rise)
@@ -426,9 +426,9 @@ private fun screenCorner(): Dp {
 internal val SHEET_CONTENT_TOP = 16.dp
 
 /**
- * A sheet's round header buttons, concentric with its corner (backlog #63, the maintainer 2026-12-13: "in ios the corners are designed
- * so that they look correct next to each other but in android, we're using the standard rounded corner and it doesnt look
- * right next to the circle buttons"; pm's decision 2026-12-14, variant B). The corner stays the display's radius less the
+ * A sheet's round header buttons, concentric with its corner (on iOS the corners are designed
+ * to look right next to each other; Android's standard rounded corner did not look
+ * right next to the circle buttons). The corner stays the display's radius less the
  * float inset; the buttons go [inset] from the top AND the side, so a 44 dp disc's centre is the corner arc's centre (screen →
  * sheet → button, iOS's nesting). Worked out per device and per frame of a drag: at the large detent the corner is the
  * display's own and the inset grows with it, the side inset shrinking by as much, so the button stays put across the screen.

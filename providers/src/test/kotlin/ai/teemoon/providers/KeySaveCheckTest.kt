@@ -1,4 +1,4 @@
-// Android-first (1.1.2, the maintainer 2026-11-26: "keys save unchecked"). A key the form had already called "key rejected" saved
+// Android-first. A key the form had already called "key rejected" saved
 // anyway, and the failure surfaced at the first send as a developer card. Save now asks the provider's own list once, on the
 // endpoints the form's "fetch models" already calls (no new destination): a 401/403 keeps the form open and the key unsaved.
 package ai.teemoon.providers
@@ -93,7 +93,7 @@ class KeySaveCheckTest {
 
     /**
      * Offline, a timeout, a 5xx, a rate limit: nothing is known about the key, so nothing is saved and the form asks — try again, or
-     * save without checking (1.2.2, the maintainer's call, 2026-12-22; it saved and said so in an alert afterwards).
+     * save without checking (it saved and said so in an alert afterwards).
      */
     @Test fun aNetworkFailureSavesNothingAndAsksOnTheForm() = runBlocking {
         val unknowns = listOf(EndpointModelCatalog.FailureKind.OFFLINE, EndpointModelCatalog.FailureKind.NOTHING_LISTENING, EndpointModelCatalog.FailureKind.RATE_LIMITED, EndpointModelCatalog.FailureKind.BAD_RESPONSE)
@@ -135,7 +135,7 @@ class KeySaveCheckTest {
     }
 
     /**
-     * (onboarding map 2026-12-14; review scope change the same day): a 402 used to count as accepted silently, so a key on an
+     * A 402 used to count as accepted silently, so a key on an
      * account with no credit saved and failed at the first send. The key is real and the user may be about to add credit, so it
      * SAVES, and the form says plainly that messages will fail until they do (OpenRouter: a zero balance still allows free
      * models; a 402 is a NEGATIVE balance, which blocks everything). On every check that can see one: the generic /models,
@@ -158,7 +158,7 @@ class KeySaveCheckTest {
         }
     }
 
-    /**, final wording (the maintainer 2026-12-16; iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS v1.3.0)): no hedge — a 402 means messages fail. */
+    /** Final wording (iOS KeySaveCheckTests.theNoCreditCopyIsFinal (iOS v1.3.2)): no hedge — a 402 means messages fail. */
     @Test fun theNoCreditCopyIsFinal() {
         assertEquals("key saved, no credit", AddEditProviderModel.KeySaveCopy.NO_CREDIT_TITLE)
         assertEquals("this account is out of credit, so messages will fail until you add credit with the provider.", AddEditProviderModel.KeySaveCopy.NO_CREDIT)
@@ -166,7 +166,7 @@ class KeySaveCheckTest {
 
     /**
      * No /models to ask (Brave Answers' fixed model, whose only check is a paid search), no key, a detected Ollama: no call.
-     * : Brave saves unchecked SAYING so, on the form itself (1.2.2) — it used to save silently, and a typo surfaced only at the first send.
+     * Brave saves unchecked SAYING so, on the form itself (1.2.2) — it used to save silently, and a typo surfaced only at the first send.
      */
     @Test fun skippedSetupsSaveWithoutACall() = runBlocking {
         val brave = Wire(); val b = form(Provider.braveAnswers, "brave-key", brave)
@@ -244,7 +244,7 @@ class KeySaveCheckTest {
         val store = FakeStore(); val f = form(Provider.nvidia, "nvapi-anything", wire, store)
         assertTrue(f.saveChecked())
         assertTrue(wire.modelCalls.isEmpty() && wire.validateCalls.isEmpty() && wire.reportCalls.isEmpty())
-        // : it saves, and the form says it isn't checked, never a silent pass
+        // It saves, and the form says it isn't checked, never a silent pass
         assertEquals("not checked. teemoon can only check this NVIDIA key when you send.", f.notCheckedLine)
         assertEquals("nvapi-anything", store.keys.values.single())
     }

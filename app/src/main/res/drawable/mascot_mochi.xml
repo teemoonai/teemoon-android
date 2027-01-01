@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- mochi's bunny (1.2.0 themes; pm's "Cute themes" mascot, drawn by pm, ships as-is: themes-1.1.md DECISION 2026-11-29).
+<!-- mochi's bunny (1.2.0 themes; the "Cute themes" mascot, ships as drawn).
      Hand-converted from the SVG in the private theme notes (THEME_VALUES.md, 1.2.0) (viewBox 0 0 100 100): ears
      ellipse (36,26) rx9 ry22 rotated -12° and its mirror at 64 rotated 12°, inner ears (x,28) rx4 ry13 #FFC2CE, body
      ellipse (50,66) rx38 ry28 #FFFDF8, outline #3B2A24 3.5 with round joins; face(64): eyes r3.4 at (40,64) (60,64),

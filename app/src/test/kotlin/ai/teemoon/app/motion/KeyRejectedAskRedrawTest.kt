@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
  * pins that the generic ask becomes the fix-key ask: its "retry check" (which would ask again with the same key) gone,
  * and no "send without encryption" on either.
  *
- * Sendgate 0.9.3 (a3dd736e, iOS; the maintainer 2026-12-04 "Remove it"): the generic no-key ask is [retry check |
+ * Sendgate 0.9.3 (a3dd736e, iOS): the generic no-key ask is [retry check |
  * don't send] and never offers "send without encryption" (only the tier-downgrade ask does). Until fix/120-gate-red this test
  * still found the generic ask by that row: the motion check runs apart from testDebugUnitTest, so a3dd736e's run missed it.
  */

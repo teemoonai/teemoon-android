@@ -55,7 +55,7 @@ class CheckerTest(unittest.TestCase):
                 self.assertTrue(any(phrase in x for x in f), f"{case}: {f}")
 
     def test_an_assumption_skip_is_reported_and_clean(self):
-        # UserJourneysTest.deletingAModelsWeightsOffersTheDownloadAgain assumes an installed phone model; on a wiped AVD
+        # PhoneModelJourneysTest.deletingAModelsWeightsOffersTheDownloadAgain assumes an installed phone model; on a wiped AVD
         # it is skipped (<skipped/>), which ran and reported — not a crash, not short, not a failure (AVD run 2026-12-14)
         with tempfile.TemporaryDirectory() as d:
             pathlib.Path(d, "TEST-skip.xml").write_text(
@@ -107,6 +107,9 @@ exit 0
 """
 
 
+JOURNEYS = sorted(f.stem for f in (TOOLS.parent / "app/src/sharedTest/kotlin/ai/teemoon/app").glob("*JourneysTest.kt"))
+
+
 class ScriptTest(unittest.TestCase):
     """The scripts themselves, end to end, in a scratch tree: their exit status is the verdict a person acts on."""
 
@@ -117,7 +120,7 @@ class ScriptTest(unittest.TestCase):
             if (TOOLS / f).exists():
                 shutil.copy(TOOLS / f, self.tmp / "tools" / f)
         src = self.tmp / "app/src/androidTest/kotlin/ai/teemoon/app"; src.mkdir(parents=True)
-        for cls in ("FixtureTest", "UserJourneysTest", "GroundedTurnTest"):
+        for cls in ("FixtureTest", *JOURNEYS, "GroundedTurnTest"):
             shutil.copy(SOURCE, src / f"{cls}.kt")
         (self.tmp / "gradlew").write_text(FAKE_GRADLEW); (self.tmp / "gradlew").chmod(0o755)
         (self.tmp / "bin").mkdir(); (self.tmp / "bin" / "adb").write_text(FAKE_ADB); (self.tmp / "bin" / "adb").chmod(0o755)

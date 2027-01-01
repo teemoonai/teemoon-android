@@ -75,7 +75,7 @@ interface ChatDao {
     @Query("DELETE FROM messages")
     suspend fun deleteAllMessages()
 
-    /** Rows by exact id: a retry's old turn, a removed question, replaced replies. Nothing deletes by time (#65 lows2). */
+    /** Rows by exact id: a retry's old turn, a removed question, replaced replies. Nothing deletes by time (lows2). */
     @Query("DELETE FROM messages WHERE id IN (:ids)")
     suspend fun deleteMessages(ids: List<String>)
 

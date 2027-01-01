@@ -1,9 +1,9 @@
-// android leads; iOS ports from this commit (1.1.2 incident warning, the maintainer's pick "B + lock tweak", 2026-11-27 in pm:
-// the planning notes; strings :44). The layout is variant B's (throwaway/112-incident-variants 8ed2fbe2,
-// IncidentVariants.kt, rendered in the planning notes).
+// Android leads; iOS ports from this commit (1.1.2 incident warning).
+// The layout is variant B's (throwaway/112-incident-variants 8ed2fbe2,
+// IncidentVariants.kt).
 //
-// The near.ai incident warning in a chat, after the maintainer 2026-11-27 ("it takes up alot of precious real estate. theres no way to get
-// rid of it"): no band under the title. The first time a near.ai chat opens (any model, sealed or plain) a half sheet says what
+// The near.ai incident warning in a chat, as a band it took up much precious room with no way to get
+// rid of it, so: no band under the title. The first time a near.ai chat opens (any model, sealed or plain) a half sheet says what
 // happened, once per incident per device; "got it" or a swipe closes it for good. After that a CLOSED incident leaves the chat's
 // lock as it would be without one; an OPEN incident keeps it orange. The trust sheet's card, the expert row, the capsules, the
 // divider and the filter are unchanged. All of it ends with the everyday period (IncidentWarning.level: window.to + 30 days).
@@ -79,8 +79,8 @@ class IncidentSheetSeen(private val prefs: Prefs) {
  * The sheet, as data (the trust snapshot carries it; no composable decides it). [incidents] are the chat's notices
  * (TrustSnapshot.incidents: a near.ai chat's); only the everyday ones count. EVERY everyday record is read, not the first (audit on
  * b253688a: IncidentNotice.shown sorts by level alone, and a seen closed record sorting first hid an open one's sheet). The incident
- * no longer colours the title lock or the hero (backlog #8, the maintainer 2026-12-12 via pm: "the hack notice is informational and shouldn't
- * change to orange"): lockOrange is gone, and the lock is the trust page hero's colour (TitleLockTint).
+ * no longer colours the title lock or the hero (the notice is informational and shouldn't
+ * turn them orange): lockOrange is gone, and the lock is the trust page hero's colour (TitleLockTint).
  */
 object IncidentSheetRule {
     /** The sheet to show over this chat: the first everyday record this device hasn't seen, an open one before a closed one. */
@@ -92,7 +92,7 @@ object IncidentSheetRule {
 object IncidentSheetLayout {
     /**
      * 24 from the sides, 10 above the triangle (under IosSheet's 16 content inset: 26 from the sheet's edge, iOS 28), 28 below
-     * the last button; 14 between the parts. The corners and the grabber are IosSheet's since pm 2026-12-09 (match iOS: it was
+     * the last button; 14 between the parts. The corners and the grabber are IosSheet's (to match iOS: it was
      * a 28-cornered panel of its own with a 36×4 grabber, edge to edge).
      */
     val PAD_H = 24.dp
@@ -138,7 +138,7 @@ internal fun IncidentSheetPanel(n: IncidentNotice.Notice, exposedCount: Int, onS
 }
 
 /**
- * The sheet over the chat: IosSheet, as every other sheet (pm 2026-12-09, match iOS: iOS presents it as a system half sheet,
+ * The sheet over the chat: IosSheet, as every other sheet (to match iOS: iOS presents it as a system half sheet,
  * TrustUi112Views.swift:170, `.presentationDetents([.medium])` with the drag indicator), so it floats 8 in from the sides with
  * corners concentric with the screen's, at the medium detent. It rises when [notice] is set, and leaves on "got it", "show
  * chats…", a swipe down, a scrim tap or back. Every way out calls [onClosed] first (the device then counts it seen); "show
@@ -172,14 +172,14 @@ internal fun IncidentSheetHost(notice: IncidentNotice.Notice?, exposedCount: Int
 }
 
 /**
- * The incident sheet's colours by role: the maintainer's pick "1 · neutral" (pm, 2026-11-28, after "Colors are bad for near ai notice";
- * the variants in the planning notes). Orange is the trust warning, and only the triangle wears
+ * The incident sheet's colours by role: neutral (orange and red read badly for this notice).
+ * Orange is the trust warning, and only the triangle wears
  * it: "got it" is an acknowledgement, filled in ink with the sheet's ground as its text (as a neutral primary); "show chats
  * that may have been exposed" is outlined in secondary ink with ink text; "what happened" is a link: the accent, underlined
- * (TeemoonColors.link, pm 2026-11-29; it was the fixed #1A5FD0 / #0099FF). The dark "got it" was white on
+ * (TeemoonColors.link; it was the fixed #1A5FD0 / #0099FF). The dark "got it" was white on
  * #FF7A1A at 2.61:1. IncidentSheetColoursTest pins the pick and every pair's contrast.
  *
- * Backlog #9 (the maintainer 2026-12-10 on the 1.2.0 sheet in light, "Why is the color that awful"; pm's call for 1.2.1): the triangle
+ * On the sheet in light the triangle
  * is the one warning orange, [Palette.warningMark] (systemOrange #FF9500 / #FF9F0A, not darkened; it was the text orange
  * #A84D08, which read brown), and the link is the THEME's link colour (palette.link; it read the tint, the same value in
  * every shipping theme today). WarningOrangeTokenTest holds the link at 4.5:1 on the sheet's ground in every theme.

@@ -1,6 +1,6 @@
-// ports: teemoonTests/StreamStallTests.swift (iOS v1.3.0)
+// ports: teemoonTests/StreamStallTests.swift (iOS v1.3.2)
 //
-// NVIDIA's free endpoint held glm-5.3-flash 253–282 s before headers (2026-10-19, the review's curl runs), so a 240 s
+// NVIDIA's free endpoint held glm-5.3-flash 253–282 s before headers (curl runs), so a 240 s
 // timeout failed requests that were only queued. The wait for headers is long; a stream that stops after headers
 // still ends. A real socket, not an interceptor: the timeouts live in OkHttp's I/O, which an interceptor skips.
 package ai.teemoon.inference
@@ -51,7 +51,7 @@ class StreamStallTest {
 
     /**
      * An image turn's upload (the earlier images ride along) may pause on a phone's uplink: OkHttp's 10 s write default
-     * failed the maintainer's fourth image message on every retry (2026-10-28). The upload's idle bound is the header wait, as
+     * failed a fourth image message on every retry. The upload's idle bound is the header wait, as
      * iOS's timeoutIntervalForRequest covers both.
      */
     @Test fun anUploadThatPausesIsNotCutAtOkHttpsTenSecondDefault() {

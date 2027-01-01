@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.0; the FireworksAdapter suite)
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.2; the FireworksAdapter suite)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest
@@ -159,7 +159,7 @@ class FireworksAdapterTest {
 
     /**
      * Fireworks' list since 2026-10 dates a retiring model as an OBJECT. One such row used to fail the whole decode, and
-     * the generic probe's capability-less rows took over: no Fireworks model could take images (the maintainer's Pixel, 2026-10-28,
+     * the generic probe's capability-less rows took over: no Fireworks model could take images (seen on a Pixel,
      * glm-5p3-flash). Both spellings read; the dated row stays out of the picker as before.
      */
     @Test fun aDeprecationDateObjectNeitherBreaksTheListNorTheCapabilities() = runTest {

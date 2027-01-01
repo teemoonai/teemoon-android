@@ -1,34 +1,34 @@
 # Sourced by every device job script (bash): the phone's global settings a run may change, saved on the HOST before the
 # run and put back after it, pass, fail, interrupt or a dead run.
 #
-# Why (the maintainer's Pixel, 2026-12-08): window_animation_scale, transition_animation_scale and animator_duration_scale all
-# read 0 on his phone after a day of device runs. The scripts "restored what they found" (1a150cee), and that had a
+# Why (seen on a Pixel): window_animation_scale, transition_animation_scale and animator_duration_scale all
+# read 0 on that phone after a day of device runs. The scripts "restored what they found" (1a150cee), and that had a
 # hole: the smoke logs read 1 up to 12:14 and 0 from 16:01; at ~15:00 the Pixel dropped off USB mid-tour, the EXIT
 # trap's restore could not reach it, and every later run FOUND 0 and "restored" 0. Gradle's
 # testOptions.animationsDisabled (am instrument --no-window-animation) zeroes the three for each instrumentation and
 # relies on the run ending cleanly to put them back; a run killed mid-way leaves them at 0.
-# His rule: never change his phone's global settings without his OK, or save and restore them on every exit.
+# The rule: never change a phone's global settings without the owner's OK, or save and restore them on every exit.
 #
-# Again (the maintainer's Pixel, 2026-12-09: "Pixel doesnt have char animation again"): a tour SIGTERMed mid-instrumentation at
+# Again (the Pixel lost its character animation again): a tour SIGTERMed mid-instrumentation at
 # 01:40Z did not finish its exit restore and left its saved file. The 01:41Z job "restored from it first" and printed
 # window 1.0 / transition 0 / animator 0 "as found" at both ends, then deleted the file. From the code, that pass needs
 # the file's transition and animator lines to hold 0, or to be skipped (empty, missing or truncated: ps_restore and
 # ps_check skipped lines without a value and compared only the lines present), or (less likely) to hold null, restored
 # by `settings delete`, which may leave the window manager's live scale at 0. Which one is unproven: the file was
 # deleted. Every path trusted the file as it stood; none asked a real phone's scales to be non-zero.
-# The maintainer, in 2026-12-09: "If u are installing builds on android then you can change the animation settings back".
+# Whoever installs builds on a phone puts its animation settings back.
 #
 # The rules here:
 #   - The originals go to $TEEMOON_DEVICE_SETTINGS_DIR/<serial>.saved (default ~/.teemoon-device-settings), written
 #     ONLY when no such file exists. The file holds the owner's true values, never a test's.
 #   - A saved file is VALIDATED before anything trusts it (2026-12-09): every key present once with a value, and on a
 #     real phone no scale that is 0 or not a number. An invalid file is never restored from: the job stops loudly
-#     ("not usable"), the file is kept for inspection, and only the scales are put to 1 (the maintainer's rule above).
+#     ("not usable"), the file is kept for inspection, and only the scales are put to 1 (the rule above).
 #   - At the START of a job, an existing file means an earlier run died (or its restore could not reach the device):
 #     restore from it first. If the device is not reachable for that, the job stops.
-#   - A real phone's three scales (not emulator-*) END EVERY JOB AT 1 (the maintainer 2026-12-09, quoted above): any scale that
+#   - A real phone's three scales (not emulator-*) END EVERY JOB AT 1 (see above): any scale that
 #     is not 1 is put to 1, read back, and logged "<key> was <before>, set to 1, reads <after>"; a read-back that is not
-#     1 fails loudly. The same at the start, so a 0 is never saved as his value. Night mode and rotation restore from
+#     1 fails loudly. The same at the start, so a 0 is never saved as the phone's own value. Night mode and rotation restore from
 #     the validated file. Emulators keep save-as-found for all of them.
 #   - On exit (the caller's EXIT trap; INT/TERM/HUP exit through it): restore from the file. The file is deleted only
 #     when the restore reached the device and the end check passed; otherwise it is kept for the next job's start.
@@ -96,7 +96,7 @@ ps_validate() {  # $1 = the file
   echo "$why"; return 1
 }
 
-# The maintainer 2026-12-09, in review: "If u are installing builds on android then you can change the animation settings back".
+# Whoever installs builds on a phone puts its animation settings back.
 # A real phone's three scales go to 1 wherever they are not 1, each logged before/after and read back. Returns 1 (loud)
 # when a read-back is not 1. Emulators: nothing (their scales are saved and restored as found).
 ps_heal_scales() {
@@ -170,7 +170,7 @@ ps_begin() {
       echo "PHONE SETTINGS: $f exists (an earlier run died) but is not usable:$why" >&2
       echo "  Nothing is restored from it and nothing runs; the file is kept for inspection. Move it aside once the phone's" >&2
       echo "  night mode and rotation are checked by hand." >&2
-      ps_reachable && ps_heal_scales   # never leave a scale at 0 (the maintainer 2026-12-09)
+      ps_reachable && ps_heal_scales   # never leave a scale at 0
       return 3; }
     echo "phone settings: $f exists, so an earlier run died or could not reach $serial at its end; restoring from it first" >&2
     ps_restore || return 3
@@ -178,7 +178,7 @@ ps_begin() {
     ps_check || return 3
   else
     ps_reachable || { echo "phone settings: $serial is not reachable" >&2; return 3; }
-    # a real phone's scales are 1 before they are saved: a 0 (a dead earlier run) is never saved as his value
+    # a real phone's scales are 1 before they are saved: a 0 (a dead earlier run) is never saved as the phone's own value
     ps_heal_scales || return 3
     local now; now=$(ps_read_all)
     if echo "$now" | awk 'NF < 3 { bad = 1 } END { exit !bad }'; then

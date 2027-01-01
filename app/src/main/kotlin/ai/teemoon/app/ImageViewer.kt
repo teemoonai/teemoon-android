@@ -53,8 +53,8 @@ import androidx.compose.ui.window.DialogProperties
 
 /**
  * The viewer's top bar, left to right — iOS's toolbar (MessageImages.swift ImageViewer): done, then one share icon. Copy
- * and save are in the long press and the share sheet, not the bar (the maintainer 2026-11-12: "it's already in the long
- * press"); it listed share, copy and save as words.
+ * and save are in the long press and the share sheet, not the bar (it is already in the long
+ * press); it listed share, copy and save as words.
  */
 object ViewerBar {
     fun items(canShare: Boolean, canCopy: Boolean, canSave: Boolean): List<String> =
@@ -117,8 +117,8 @@ fun ImageViewer(images: List<ChatImage>, start: Int, bytes: (ChatImage) -> ByteA
                 // foot; a second full-size sibling beside the photo left the page black (the Pixel, 2026-11-12).
                 Box(Modifier.fillMaxSize()) {
                 // Pinch zooms, and a zoomed image pans; one finger at 1× is left to the pager, so a swipe pages
-                // (detectTransformGestures took every pan, and the viewer was stuck on the image it opened at: the
-                // maintainer's Pixel, 2026-11-07)
+                // (detectTransformGestures took every pan, and the viewer was stuck on the image it opened at, as seen
+                // on a Pixel)
                 if (bmp != null) Image(bmp, null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                         .pointerInput(img.id) {

@@ -1,6 +1,6 @@
-// ports: teemoonTests (iOS port pending (1.2.2); : iOS's suite for a failed reply's red lock and re-verify, a new file there)
+// ports: teemoonTests (iOS port pending (1.2.2); iOS's suite for a failed reply's red lock and re-verify, a new file there)
 //
-// protects: a failed reply's red lock ends when a re-verify adopts a fresh record (the maintainer's report, 2026-12-17: a verified
+// protects: a failed reply's red lock ends when a re-verify adopts a fresh record (reported: a verified
 // near.ai chat read "a reply didn't check out" with no tap, and only a relaunch brought it back).
 //
 // iOS docs/VERIFY_FAILURES.md row 77 (`sig.mismatch`). Before the fix `mismatchedResponseCount` was zeroed only by a provider or model
@@ -117,8 +117,8 @@ class ReplyMismatchReverifyTest {
 
     /**
      * The expert view's reply-signature row is the new record's again (passed, by the replies that checked out) and says nothing of
-     * the record before it: the line Android alone added at the port ("one reply didn't check out under an earlier record")
-     * is out of 1.2.2 (the maintainer's call, 2026-12-17). The reply that failed is still counted for the shared report.
+     * the record before it: the line Android alone added at that port ("one reply didn't check out under an earlier record")
+     * is out of 1.2.2. The reply that failed is still counted for the shared report.
      */
     @Test fun theExpertRowSaysNothingOfAnEarlierRecordAndTheReportStillCountsIt() {
         val s = oneReplyFailed()
@@ -168,7 +168,7 @@ class ReplyMismatchReverifyTest {
         assertEquals(s.sendPolicy to s.attestationState, withOne)
     }
 
-    // MARK: through the session's own fetch (android adds: the report was "re-verify doesn't clear it")
+    // MARK: through the session's own fetch (android adds: the report was that re-verify did not clear it)
 
     private val provider = Provider(id = "p-near", name = "near.ai", endpoint = "https://completions.near.ai/v1", model = "zai-org/GLM-5.1-FP8")
     private var now: Instant = Instant.now()

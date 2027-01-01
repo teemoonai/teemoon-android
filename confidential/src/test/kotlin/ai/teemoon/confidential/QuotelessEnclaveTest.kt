@@ -1,5 +1,5 @@
 // protects: an enclave that gives no hardware evidence teemoon reads never gets a sealed send, and the reason says so (the
-// maintainer's report 2026-12-17: DeepSeek-V4.1-Flash-1214 blocked on the phone under "an enclave near.ai lists for this
+// report: DeepSeek-V4.1-Flash-1214 blocked on the phone under "an enclave near.ai lists for this
 // model failed verification", its expert step stuck on "checking the model quote…").
 //
 // The captures are the gateway's keyless `?model=` answers of 2026-12-17, byte for byte (public attestation data: no key,

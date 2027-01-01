@@ -1,17 +1,17 @@
-// protects (docs/SDK_ADOPTION.md step 4; near-send-gate-rule, the maintainer 2026-11-06): what near.ai's shared SDK says about an Intel quote
+// protects (docs/SDK_ADOPTION.md step 4; near-send-gate-rule): what near.ai's shared SDK says about an Intel quote
 // keeps teemoon's meaning. Only an outage at Intel asks; Intel not knowing the quote's platform, or a quote that names none, is evidence and
 // blocks whatever else is down; and a quote the SDK would look up by an encrypted id is refused before any request, as it always was.
 // iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.CollateralUnavailableReason
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.VerifierFailure
-import ai.teemoon.nearai.verifier.EngineUnavailableReason
-import ai.teemoon.nearai.verifier.TcbStatus
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.CollateralUnavailableReason
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
+import ai.near.inference.VerifierFailure
+import ai.near.inference.verifier.EngineUnavailableReason
+import ai.near.inference.verifier.TcbStatus
+import ai.near.inference.verifier.TeemoonTestEngines
+import ai.near.inference.verifier.VerifierException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

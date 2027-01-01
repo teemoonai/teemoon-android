@@ -1,8 +1,8 @@
-// ports: teemoonTests (iOS port pending (1.2.2); an existing test; cause 4: on return (foreground or network) a failed latest fetch is asked
+// ports: teemoonTests (iOS port pending (1.2.2); an existing test; on return (foreground or network) a failed latest fetch is asked
 //        again, cached record or not; a key near.ai rejected waits out its 60 s interval; nothing stacks on a fetch in flight.
 //        TLA+ TeemoonTrust Return, RefetchAfterFailedFetch, must-fail rv_returnKeepsFailed)
 //
-// : a refetch that failed beside a still-fresh record (still in its age) was never asked again on return: the record
+// A refetch that failed beside a still-fresh record (still in its age) was never asked again on return: the record
 // was not stale, and the failed-fetch rule only acted with no record, so "couldn't reach the attestation server" stayed.
 package ai.teemoon.confidential
 
@@ -26,7 +26,7 @@ import org.junit.Before
 import org.junit.Test
 
 class ReturnRefetchAfterFailedFetchTest {
-    // : a fallback to a live client fails the test (testFixtures NoNetwork)
+    // A fallback to a live client fails the test (testFixtures NoNetwork)
     @After fun noNetwork() = NoNetwork.check()
     @Before fun offline() {
         NoNetwork.install()

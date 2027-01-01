@@ -1,8 +1,8 @@
-// android leads (#137, 2026-12-19): the hardware checks are near.ai's own code. iOS port pending (1.2.2).
+// android leads: the hardware checks are near.ai's own code. iOS port pending (1.2.2).
 //
 // near.ai's two verifier modules, `dcap.wasm` (Intel TDX quotes; Phala's dcap-qvl as near.ai builds it) and `snp-tdx-verifier.wasm`
 // (AMD SEV-SNP reports and dstack deployments), byte for byte what near.ai's SDKs ship, run in V8 in Android's JavaScript sandbox
-// (Jetpack JavaScriptEngine, WebView's isolated process; the maintainer's call 2026-12-20, docs/JSENGINE_VERIFIER_DESIGN.md) through the
+// (Jetpack JavaScriptEngine, WebView's isolated process; docs/JSENGINE_VERIFIER_DESIGN.md) through the
 // vendored SDK's engine and verifiers (vendor/nearai-inference-sdk-mobile, built by :nearai-verifier and :nearai-verifier-android).
 // AppState installs the engine ([NearSdkVerifiers.engine]). Since 2026-12-22 the quote and report checks themselves are the shared SDK's
 // (NearSdk.kt); here stay the engine, and the calls teemoon makes on a module directly (prepare, verify_deployment). What stays teemoon's: the protocol
@@ -24,18 +24,18 @@
 //  - dcap verify → teemoon's reading: the verified report's report_data, MRCONFIGID and RTMR3 must be what teemoon's parser reads from
 //    the same quote bytes ([DcapVerifier]); the compose commitment and the RTMR3 replay read the parser's fields.
 // Fail closed: a module that does not load or does not match its pin, a deadline, a trap, an unreadable reply, any refusal: not verified.
-// Two kinds of "not verified" (round 2): a refusal is evidence about the enclave; a local fault ([NearSdkVerifiers.isLocalFault]: the
+// Two kinds of "not verified": a refusal is evidence about the enclave; a local fault ([NearSdkVerifiers.isLocalFault]: the
 // verifier could not run here) is not, and is said as a fault on this phone. Both block. A local fault never discards Intel collateral.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.verifier.DcapVerifier as SdkDcapVerifier
-import ai.teemoon.nearai.verifier.EngineUnavailableReason
-import ai.teemoon.nearai.verifier.HardwareClaims
-import ai.teemoon.nearai.verifier.SnpReport as SdkSnpReport
-import ai.teemoon.nearai.verifier.SnpTdxVerifier
-import ai.teemoon.nearai.verifier.VerifierEngine
-import ai.teemoon.nearai.verifier.VerifierException
-import ai.teemoon.nearai.verifier.VerifierLimits
+import ai.near.inference.verifier.DcapVerifier as SdkDcapVerifier
+import ai.near.inference.verifier.EngineUnavailableReason
+import ai.near.inference.verifier.HardwareClaims
+import ai.near.inference.verifier.SnpReport as SdkSnpReport
+import ai.near.inference.verifier.SnpTdxVerifier
+import ai.near.inference.verifier.VerifierEngine
+import ai.near.inference.verifier.VerifierException
+import ai.near.inference.verifier.VerifierLimits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -66,7 +66,7 @@ object NearSdkVerifiers {
     private var installed: VerifierEngine? = null
 
     /**
-     * Set once (security review of #137, round 3): what computes the verdict is not swapped after it is installed, nor cleared.
+     * Set once (security): what computes the verdict is not swapped after it is installed, nor cleared.
      * Setting the same engine again is allowed; another one, or null, throws IllegalStateException.
      */
     var engine: VerifierEngine?
@@ -88,7 +88,7 @@ object NearSdkVerifiers {
 
     /**
      * Prepares the engine ahead of the first verify when a near.ai setup becomes active ([ConfidentialSession.Services.warmVerifiers]),
-     * beside the attestation fetch (design #137 §4): connecting the JavaScript sandbox (about 484 ms once per process on a Pixel 10
+     * beside the attestation fetch: connecting the JavaScript sandbox (about 484 ms once per process on a Pixel 10
      * Pro), then per module an isolate, the pinned glue, the wasm probe, the pinned module and its self-test. Not at launch: users
      * who never pick a near.ai model do not pay for it or hold a sandbox process.
      *
@@ -120,7 +120,7 @@ object NearSdkVerifiers {
     internal fun resetWarmUp() = warming.set(false)
 
     /**
-     * The engine cannot run on this phone at all (design #137 §11): no WebView, no JavaScript sandbox, a WebView too old, or a V8 that
+     * The engine cannot run on this phone at all (design §11): no WebView, no JavaScript sandbox, a WebView too old, or a V8 that
      * runs no WebAssembly (a JIT turned off). Permanent for the phone, about the phone and not about Intel or AMD: the session says so
      * under its own line ([DcapVerification.CouldntCheck.ENGINE_UNAVAILABLE]). A self-test mismatch, an asset off its pin or any other
      * fault is a plain local fault, with today's per-vendor lines. Either way it blocks, with no send-anyway.
@@ -151,12 +151,12 @@ object NearSdkVerifiers {
      * What a failed call says. LOCAL_FAULT: the verifier could not run on this phone (it could not load or did not link, its pin was
      * refused, the call was cancelled, ran out of time or memory, trapped, or its reply broke the calling convention): not evidence,
      * blocks under its own line, and keeps Intel's collateral. EVIDENCE: the module refused what it was handed, a host-side check
-     * failed, or teemoon's own glue refused it. The module's rejection codes are NOT read here (round 4, L4): they name refusals of
+     * failed, or teemoon's own glue refused it. The module's rejection codes are NOT read here: they name refusals of
      * `verify_snp_report` alone, matched from the message text, so a `prepare` or verify_deployment refusal whose words happened to
      * match one must not be relabelled. That one call is the SDK's ([NearSdkAmd.refused] reads its code).
      */
     fun classify(e: Throwable): SdkFailure = when (e) {
-        // every SDK exception decided one by one, exhaustively (security review of #137, 2026-12-19): a new one from a re-vendored SDK
+        // every SDK exception decided one by one, exhaustively: a new one from a re-vendored SDK
         // must be decided here before it compiles. Until then anything not listed fell to EVIDENCE.
         is VerifierException -> when (e) {
             // CalledOnMainThread: a call on the main thread that would have had to start the engine, refused by the engine: teemoon's own
@@ -179,7 +179,7 @@ object NearSdkVerifiers {
     /**
      * An Intel quote refused because a revocation list in the collateral this phone fetched was outside its window: dcap-qvl's
      * `CrlExpired { time: ..., next_update: ... }`, alone or after "Failed to verify certificate chain: " (measured on dcap.wasm,
-     * 2026-12-19). Revocation couldn't be checked (security review of #137, 2026-12-19): [DcapOutcome.RevocationUnchecked], as AMD's.
+     * 2026-12-19). Revocation couldn't be checked: [DcapOutcome.RevocationUnchecked], as AMD's.
      */
     fun intelCrlExpired(e: Throwable): Boolean =
         e is VerifierException.Rejected && Regex("""(^|: )CrlExpired \{""").containsMatchIn(e.message)
@@ -204,7 +204,7 @@ interface SnpProof {
 class SnpDeployment(val composeHash: String, val launchMeasurement: String, val osImageHash: String?)
 
 /**
- * A proof whose `verify_deployment` for one compose was already asked, interruptibly, in the fetch's suspend path (round 4, L3:
+ * A proof whose `verify_deployment` for one compose was already asked, interruptibly, in the fetch's suspend path (
  * [withDeployment]); checkSnp, which is not a suspend function, reads that answer. Asked about anything else, it asks [inner].
  */
 internal class AskedSnpProof(private val inner: SnpProof, private val compose: String, private val answer: Result<SnpDeployment>) : SnpProof {
@@ -263,7 +263,7 @@ object NearSdkSnp {
     /**
      * What `verify_snp_report` claimed of [report]`(evidence)`, held to what teemoon parsed from the same attestation: report_data, HOST_DATA
      * and MEASUREMENT. The module's claims carry no report hash of their own, so these three fields are held to the parsed bytes, and those
-     * bytes to the attestation, read again here by teemoon's decoder (round 2, L5). Throws [SnpException] with [CLAIMS_DIFFER].
+     * bytes to the attestation, read again here by teemoon's decoder. Throws [SnpException] with [CLAIMS_DIFFER].
      */
     fun proof(evidence: SnpEvidence, claims: HardwareClaims): SnpProof {
         val served = try { SnpEvidence.decode(evidence.attestationHex) } catch (e: SnpException) { throw SnpException(CLAIMS_DIFFER) }

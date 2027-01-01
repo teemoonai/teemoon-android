@@ -1,22 +1,22 @@
 // protects: Intel TDX quotes are checked by near.ai's own dcap.wasm (the SDK), with every check the native dcap-qvl binding
 // made and teemoon's TCB allow-list after it; and the verified report is the one teemoon's own checks read.
 //
-// The conformance kit (conformance/vendor quotes.json, collateral.json; iOS's cut) through the REAL engine on the JVM: until the
+// The conformance kit (conformance/vendor quotes.json, collateral.json; iOS's cut) through the REAL engine on the JVM: before the SDK adoption the
 // engine was a native library for Android ABIs only, so these vectors ran here against a stand-in (the kit's recorded answer) and
 // on the device. Now the stand-in is gone from these paths: the kit's quote, its captured PCS answers and its negatives go through
 // near.ai's module as the app runs it.
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.KitFixtures.s
-import ai.teemoon.nearai.verifier.TcbPolicy
-import ai.teemoon.nearai.verifier.TcbStatus
+import ai.near.inference.verifier.TcbPolicy
+import ai.near.inference.verifier.TcbStatus
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
+import ai.near.inference.verifier.TeemoonTestEngines
 import org.junit.Test
 
 class NearSdkDcapKitTest {
@@ -27,11 +27,11 @@ class NearSdkDcapKitTest {
 
     /** Both of near.ai's modules are on the app's classpath as pinned, and load (the SDK hashes each at load and refuses another). */
     @Test fun bothModulesShipPinnedAndLoad() {
-        for (m in ai.teemoon.nearai.verifier.VerifierModule.entries) {
-            val shipped = NearSdkVerifiers::class.java.getResourceAsStream("/ai/teemoon/nearai/verifier/${m.fileName}")!!.readBytes()
+        for (m in ai.near.inference.verifier.VerifierModule.entries) {
+            val shipped = NearSdkVerifiers::class.java.getResourceAsStream("/ai/near/inference/verifier/${m.fileName}")!!.readBytes()
             assertEquals(m.fileName, m.pinnedSha256, java.security.MessageDigest.getInstance("SHA-256").digest(shipped).toHex())
         }
-        assertEquals("754c950896785f37bc64a50f84da5f3dbccd1675cea3f1d9386c1036f8e1b65e", ai.teemoon.nearai.verifier.VerifierModule.DCAP.pinnedSha256)
+        assertEquals("754c950896785f37bc64a50f84da5f3dbccd1675cea3f1d9386c1036f8e1b65e", ai.near.inference.verifier.VerifierModule.DCAP.pinnedSha256)
         NearSdkVerifiers.dcap(); NearSdkVerifiers.snpTdx()
     }
 
@@ -84,7 +84,7 @@ class NearSdkDcapKitTest {
     /** The service, end to end, on the real engine: the parser's cross-check agrees with near.ai's module on the kit's quote. */
     @Test fun theServiceVerifiesTheKitsQuoteWithTheCrossCheck() = runTest {
         val record = AttestationRecord(composeHash = "", mrtd = "", osImageHash = "", intelQuote = KitFixtures.quoteHex, composeManifest = null, gpuArch = null,
-            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
+            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = null,
             quoteVerification = TdxQuoteVerifier.verify(KitFixtures.quoteHex), gpuQuoteVerification = null, modelQuoteVerification = null,
             fetchedAt = java.time.Instant.ofEpochSecond(KitFixtures.nowSecs), providerID = "p")
         val result = DcapService(kitQuotes()).verify(record)

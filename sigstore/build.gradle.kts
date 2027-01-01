@@ -1,4 +1,4 @@
-// Sigstore bundles, verified offline (ai.teemoon.sigstore): the vendored vendor/nearai-inference-sdk-mobile/kotlin/sigstore, compiled here as it is,
+// Sigstore bundles, verified offline (ai.near.sigstore): the vendored vendor/nearai-inference-sdk-mobile/kotlin/sigstore, compiled here as it is,
 // against this app's versions. It opens no connection of its own. In the app two files of :confidential name it: ProvenanceVerifier.kt, and SigstoreKeys.kt,
 // which gives it the file and the connection for Sigstore's current keys. Its own suite runs here too.
 plugins {
@@ -17,6 +17,13 @@ dependencies {
 
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
+val sharedSources = tasks.register<Copy>("sharedSources") {
+    from(sdk.resolve("kotlin/sdk/src/main/kotlin/ai/near/inference")) { include("json/GoJson.kt", "json/RawJson.kt", "crypto/Bytes.kt") }
+    into(layout.buildDirectory.dir("generated/shared"))
+    filter { line -> if (line.startsWith("package ")) "package ai.near.sigstore.shared" else line }
+}
+sourceSets.main { kotlin.srcDir(sharedSources) }
+
 kotlin {
     sourceSets.named("main") { kotlin.srcDir(sdk.resolve("kotlin/sigstore/src/main/kotlin")) }
     sourceSets.named("test") { kotlin.srcDir(sdk.resolve("kotlin/sigstore/src/test/kotlin")) }
@@ -26,15 +33,15 @@ tasks.test {
     useJUnitPlatform()
     workingDir = sdk.resolve("kotlin/sigstore")   // ReadmeAndJavaTest reads the module's README
     systemProperty("fixtures.root", sdk.absolutePath)
-    // the bundles and the shared cases the module's tests read, so a re-vendoring runs them again. Two folders of the SDK's Swift package hold nothing but fixtures
-    for (path in listOf("verifier-fixtures", "test-fixtures/provenance", "swift/Packages/SigstoreBundleVerification/Fixtures")) inputs.dir(sdk.resolve(path))
+    // the bundles and the shared cases the module's tests read, so a re-vendoring runs them again
+    inputs.dir(sdk.resolve("test-fixtures"))
     inputs.file(sdk.resolve("kotlin/sigstore/README.md"))
 }
 
 // The SDK's Android API scan on this library's jar and the Bouncy Castle classes it reaches, against the app's minSdk, as :nearai-sdk scans its own: a class that references an API above minSdk fails to link on an older
 // phone, and every check there with it. Before this module's tests, so `./gradlew test` holds it.
 val androidApiScan = tasks.register<Exec>("androidApiScan") {
-    val script = sdk.resolve("ci/android-api-scan.py")
+    val script = sdk.resolve("kotlin/scripts/android-api-scan.py")
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     val libs: FileCollection = configurations.getByName("runtimeClasspath").filter { it.name.startsWith("bcprov-") }
     val appMinSdk = Regex("""minSdk = (\d+)""").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]

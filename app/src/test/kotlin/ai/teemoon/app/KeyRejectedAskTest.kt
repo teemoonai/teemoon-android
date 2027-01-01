@@ -1,4 +1,4 @@
-// Android-first (1.1.2, the maintainer 2026-11-26): near.ai rejecting the key is its own ask — fix key or don't send, never
+// Android-first: near.ai rejecting the key is its own ask — fix key or don't send, never
 // "retry check", which re-asks with the same key and loops. The wire half is confidential's NearKeyRejectedTest.
 package ai.teemoon.app
 

@@ -1,7 +1,7 @@
-// ports: teemoonTests (iOS port pending (1.2.2); cause 2: a user re-verify, or a refetch replacing a record with no
+// ports: teemoonTests (iOS port pending (1.2.2); a user re-verify, or a refetch replacing a record with no
 //        GPU-node report, reloads near.ai's endpoint directory first; the TLS head start waits for that reload)
 //
-// : the directory (model → direct host) was cached for an hour and a re-verify read the same cache, so the GPU leg kept
+// The directory (model → direct host) was cached for an hour and a re-verify read the same cache, so the GPU leg kept
 // asking a host near.ai no longer served the model from. A record with no GPU-node report is the sign of exactly that.
 package ai.teemoon.confidential
 
@@ -22,7 +22,7 @@ import org.junit.Before
 import org.junit.Test
 
 class ReverifyDirectoryReloadTest {
-    // : a fallback to a live client fails the test (testFixtures NoNetwork)
+    // A fallback to a live client fails the test (testFixtures NoNetwork)
     @After fun noNetwork() = NoNetwork.check()
     @Before fun offline() {
         NoNetwork.install()

@@ -116,7 +116,7 @@ class DelayedSendScreenTest {
         rule.runOnUiThread {
             vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { selected }, credential = { "sk-test" }, session = session, generatedTitlesEnabled = { false },
                 canSeeImages = { sees() }, recheckHomeImages = { recheck() },
-                makeTransport = { place, _, _, _, _, _, _ -> object : GenerationTransport {
+                makeTransport = { permit, _, _, _ -> val place = permit.place; object : GenerationTransport {
                     override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
                         val question = messages.last()["content"].let { c -> (c as? List<*>)?.firstNotNullOfOrNull { (it as? Map<*, *>)?.get("text") } ?: c }.toString()
                         sent += place.id to question

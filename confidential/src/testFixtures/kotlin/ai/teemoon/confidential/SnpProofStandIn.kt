@@ -1,4 +1,4 @@
-// Test support (#137): a stand-in for near.ai's verify_deployment, for SEV-SNP evidence no AMD chip signed.
+// Test support: a stand-in for near.ai's verify_deployment, for SEV-SNP evidence no AMD chip signed.
 //
 // The production SnpProof carries claims only near.ai's verifier can make (the SDK's HardwareClaims has no public constructor), so a
 // test that rebuilds a report (another key service in its launch document, another nonce) or names a leg's verdict by hand cannot

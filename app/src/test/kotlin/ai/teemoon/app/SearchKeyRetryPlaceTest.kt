@@ -1,6 +1,6 @@
-// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.0; iOS fix/121-search-retry-place: the same rule, the same cases,
-//        the endpoint pin included — the whole address, ProviderStore.endpointKey, 2026-12-16)
-//        1.2.1 audit F1: the pending retry recorded the thread and the question, never the place it was asked of, and the
+// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.2; iOS fix/121-search-retry-place: the same rule, the same cases,
+//        the endpoint pin included — the whole address, ProviderStore.endpointKey)
+//        1.2.1: the pending retry recorded the thread and the question, never the place it was asked of, and the
 //        re-ask went to whatever place was current. A question asked on the device, a cloud setup added and a Brave key
 //        accepted in one settings visit: the question, its photos and the chat history went to the cloud setup, with no tap.
 package ai.teemoon.app
@@ -59,7 +59,7 @@ class SearchKeyRetryPlaceTest {
         fun sentTo(p: Provider): Int = wires["${p.id}|${p.model}|${p.endpoint}"]?.requests?.size ?: 0
         val sentAnywhere: Int get() = wires.values.sumOf { it.requests.size }
         val vm = ChatViewModel(threadId = "t1", provider = { place }, credential = { "sk-test" }, groundingKey = { key }, searchRetry = retry,
-            makeTransport = { p, _, model, _, _, _, _ -> wires.getOrPut("${p.id}|$model|${p.endpoint}") { Wire(offers = wires.isEmpty()) } })
+            makeTransport = { permit, _, _, _ -> val p = permit.place; val model = permit.place.model; wires.getOrPut("${p.id}|$model|${p.endpoint}") { Wire(offers = wires.isEmpty()) } })
         /** Settings › search: the key is stored and, Brave having accepted it, the retry armed. */
         fun braveAccepts(k: String) { key = k; retry.keyAccepted(k) }
         /** Back on the chat (the settings sheet closed): AppState.returnedToChat with the open chats. */
@@ -113,7 +113,7 @@ class SearchKeyRetryPlaceTest {
     }
 
     /**
-     * 2026-12-16: the place's address is part of the place. settings › places › edit keeps the record's id and its
+     * The place's address is part of the place. settings › places › edit keeps the record's id and its
      * model, so an address changed in the same settings visit passed as "the same place" and the question, its photos
      * and the history went to a server it was never asked of. Refused, and consumed like any refusal.
      */
@@ -139,7 +139,7 @@ class SearchKeyRetryPlaceTest {
     }
 
     /**
-     * 2026-12-16, the iOS rule: the path is part of the address. Two servers can share a host and port and differ
+     * The iOS rule: the path is part of the address. Two servers can share a host and port and differ
      * only by path (a proxy's "/v1" and "/v2", "/team-a" and "/team-b"), so the question is not sent to the other one.
      */
     @Test fun aPathOnlyChangeSendsNothing() {
@@ -166,7 +166,7 @@ class SearchKeyRetryPlaceTest {
         assertEquals(1, h.sentTo(respelled)); assertEquals(2, h.sentAnywhere)
     }
 
-    /** still holds: the place the question was asked of, unchanged, is asked again once the key is accepted. */
+    /** It still holds: the place the question was asked of, unchanged, is asked again once the key is accepted. */
     @Test fun theSamePlaceIsAskedAgain() = runTest(dispatcher) {
         val h = Harness(); with(h) { askOnDevice() }
         h.braveAccepts("good")

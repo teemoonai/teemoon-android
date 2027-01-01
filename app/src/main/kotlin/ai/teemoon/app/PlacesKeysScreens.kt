@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.3.0) — REBUILD in Compose (PlaceManageRow's title/subtitle rule). One page since
+// ports: teemoon/Views/Settings/PlacesKeysViews.swift (iOS v1.3.2) — REBUILD in Compose (PlaceManageRow's title/subtitle rule). One page since
 //        2026-12-26 (PlacesKeysScreen): the hub and its two lists are gone
-//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.3.0; CloudKeyProviderPickerScreen)
+//        teemoon/Views/Settings/CloudKeyProviderPickerView.swift (iOS v1.3.2; CloudKeyProviderPickerScreen)
 package ai.teemoon.app
 
 import ai.teemoon.providers.KeyPaste
@@ -35,7 +35,7 @@ fun placeManageTitle(provider: Provider): String = WhereProviderPresentation.can
 
 /**
  * The rows' titles on one page: [placeManageTitle], with the port added to every row that would otherwise read the same as
- * another (#211: two servers on one address showed two "10.0.2.2" rows). A title nobody else has is left alone.
+ * another (two servers on one address showed two "10.0.2.2" rows). A title nobody else has is left alone.
  */
 fun placeManageTitles(providers: List<Provider>): Map<String, String> {
     val titles = providers.associate { it.id to placeManageTitle(it) }
@@ -96,11 +96,11 @@ object CloudKeyPicker {
 // MARK: - Screens
 
 @Composable private fun Page(title: String, onBack: () -> Unit, topInset: Dp = 35.dp, content: @Composable ColumnScope.() -> Unit) =
-    // #35 V2: the places hub opened from the two-column settings list draws no "‹" (LocalSettingsColumnRoot)
+    // The places hub opened from the two-column settings list draws no "‹" (LocalSettingsColumnRoot)
     GroupedPage(header = { NavBar(title, leading = { if (!LocalSettingsColumnRoot.current) BackButton(onBack) }) }, topInset = topInset) { content() }
 
 /**
- * Everything a chat can run on, on one page (the maintainer, 2026-12-26): the paste card, the way to one provider's form, the cloud setups,
+ * Everything a chat can run on, on one page: the paste card, the way to one provider's form, the cloud setups,
  * the computers. It was a hub with a page behind each of its two rows, and a key was four taps in. [cloud] and [home] are the saved setups; with
  * no cloud one its section is not there.
  */
@@ -203,6 +203,6 @@ fun CloudKeyProviderPickerScreen(
     }
 }
 
-/** Deleting a place, as data (AlertSpec): "delete" (red) above "keep"; outside tap or back keeps (pm 2026-12-09, match iOS: AlertFor, was Material's). */
+/** Deleting a place, as data (AlertSpec): "delete" (red) above "keep"; outside tap or back keeps (match iOS: AlertFor, was Material's). */
 internal fun placeDeleteAlert(title: String, message: String, onDelete: () -> Unit, onKeep: () -> Unit) =
     AlertSpec("delete $title?", message, listOf("delete" to onDelete, "keep" to onKeep), onDismiss = onKeep, destructive = setOf("delete"))

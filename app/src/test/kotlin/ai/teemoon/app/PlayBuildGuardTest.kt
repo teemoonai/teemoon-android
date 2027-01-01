@@ -1,5 +1,5 @@
 // ports: teemoonTests/PlayBuildConfigTests.swift @ iOS port pending (1.3)
-//  (the maintainer 2026-12-15): "a new build ... separate from my dev build thats empty and lets me play w onboarding". iOS makes
+// An empty build, separate from the dev one, for trying onboarding. iOS makes
 // teemoon play a build configuration that alone defines PLAY; Android makes it a Gradle property (`-Pteemoon.playId=true`) that
 // alone adds src/playOnly and src/playOn (docs/ANDROID_NATIVE.md). These hold the store build free of start over: main reaches
 // it only through PlayBuild, whose store half (src/playOff) is a no-op, and the build script adds the play sources, the play id

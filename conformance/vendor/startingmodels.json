@@ -2,7 +2,7 @@
  "fixtureClass": "startingmodels",
  "kitVersion": "0.3.0",
  "sourceOfTruth": "teemoon-ios",
- "rule": "The model a setup starts on, chosen by the maintainer (2026-12-27), the same in both apps. 'preferred' is also the preset's own model, used before a list is read. The provider's rule takes it while the live list has it (compared without case, returned as the list spells it); else 'otherwise' picks from the same list, never an abliterated model while there is another. sealedOnly: only the models near.ai runs in its own enclaves count, the preferred one too. A saved setup keeps its model. The other providers' rules are not in this table.",
+ "rule": "The model a setup starts on, the same in both apps. 'preferred' is also the preset's own model, used before a list is read. The provider's rule takes it while the live list has it (compared without case, returned as the list spells it); else 'otherwise' picks from the same list, never an abliterated model while there is another. sealedOnly: only the models near.ai runs in its own enclaves count, the preferred one too. A saved setup keeps its model. The other providers' rules are not in this table.",
  "otherwise": {
   "mostExpensive": "the highest input + output price; a tie goes to the larger context",
   "strongestOpenWeight": "of the models with open weights: price, then the parameters its id names, then new, then the list's order"

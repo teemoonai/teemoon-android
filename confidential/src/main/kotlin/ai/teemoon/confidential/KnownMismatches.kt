@@ -1,4 +1,4 @@
-// backlog #108 round 4 (1.2.2, kit sendgate 0.9.11 unboundCasesRule; the iOS repo, an earlier commit AS handoff/108/108-android.md DESCRIBES IT: iOS
+// 1.2.2 (kit sendgate 0.9.11 unboundCasesRule; the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT: iOS
 //        KnownMismatches, `settle(_:everyLogSeen:)`, the store of 200 contexts. The Swift was not read here, so no port sha is claimed (ports.json note).
 //
 // What a comparison already found NOT to match, for one provider and model: the block that must outlive a refresh AND a restart.
@@ -10,7 +10,7 @@ import java.io.File
 
 /**
  * A running file at its pinned commit and the sha256 the log pinned for it: what was found not to match. [bound]: the log that found it
- * was bound by hardware ((a) bound). Kept with the file (kit 0.9.11 `foundUnder`; Android audit round 3, L3) because the evidence that
+ * was bound by hardware ((a) bound). Kept with the file (kit 0.9.11 `foundUnder`; Android) because the evidence that
  * ends a mismatch must be as strong as the evidence that found it, and because the block is worded by the log that found it: failed for a
  * bound log, unconfirmed for any other.
  */
@@ -26,8 +26,8 @@ data class KnownRecipe(val bound: Boolean = false)
 data class KnownMismatches(val files: Set<KnownFile> = emptySet(), val recipe: KnownRecipe? = null,
     /**
      * More mismatching files than [MAX_FILES] were found: the rest are not listed, but the block stays. The value is whether any of them
-     * sat under a bound log. Never drop files to make room: that would end a block (iOS KnownMismatches.overflow, round 5 of backlog
-     * #108). Optional, so entries stored before it still decode.
+     * sat under a bound log. Never drop files to make room: that would end a block (iOS KnownMismatches.overflow).
+     * Optional, so entries stored before it still decode.
      */
     val overflow: Boolean? = null) {
     val isEmpty: Boolean get() = files.isEmpty() && recipe == null && overflow == null
@@ -37,7 +37,7 @@ data class KnownMismatches(val files: Set<KnownFile> = emptySet(), val recipe: K
         const val MAX_FILES = 64
 
         /**
-         * [stillKnown] over a whole entry, with its bound (round 5 of backlog #108, M1; iOS KnownMismatches.note and settle): at most
+         * [stillKnown] over a whole entry, with its bound (iOS KnownMismatches.note and settle): at most
          * [MAX_FILES] files are listed, those already listed first. What doesn't fit is never dropped: it becomes [overflow], and the
          * unlisted rest can't be matched file by file, so only every log seen and every row read and matching ends it (and, for a rest
          * found under a bound log, every one of those logs bound).
@@ -83,7 +83,7 @@ data class KnownMismatches(val files: Set<KnownFile> = emptySet(), val recipe: K
          * (`refresh/named-past-cap-stays`). A comparison still out, a failed or unpublished fetch and logs that name nothing end nothing. A
          * list of enclaves that failed or is absent is not every log seen (item 0, `refresh/list-failed-does-not-end`): the file may be pinned
          * by a listed enclave's log that was not read, so only (a) ends it then. The same when an enclave in the comparison, the read one
-         * or a listed one, served no action log or an unreadable one ([NearTrustScope.logAbsent]; kit 0.9.13 `beside: logAbsent`, round 5 H1,
+         * or a listed one, served no action log or an unreadable one ([NearTrustScope.logAbsent]; kit 0.9.13 `beside: logAbsent`,
          * `refresh/log-absent-does-not-end`): whoever serves the logs chooses to serve none, and a log not served names nothing.
          */
         fun stillKnown(known: Set<KnownFile>, scopes: List<NearTrustScope>, everyLogSeen: Boolean): Set<KnownFile> {
@@ -105,7 +105,7 @@ data class KnownMismatches(val files: Set<KnownFile> = emptySet(), val recipe: K
 }
 
 /**
- * Where the known mismatches outlive the process (kit 0.9.11 `relaunched`; Android audit round 3, M1): per provider id and model
+ * Where the known mismatches outlive the process (kit 0.9.11 `relaunched`; Android): per provider id and model
  * ("<provider id>|<model>", the session's context), OUTSIDE the chat database. Until round 4 they were fields of the session, so a process
  * death — routine on Android — ended the block: on relaunch nothing was known, the comparison was out or inconclusive, and the sealed send
  * went out. The session loads its context before its first gate read and writes on every change; a provider or model switch saves the
@@ -132,7 +132,7 @@ class InMemoryKnownMismatchStore : KnownMismatchStore {
  *
  * A file that can't be read is NOT silently an empty one: it is moved aside ([file].corrupt), [log] says so, and from then on nothing is
  * known — a block this file held is lost with it, which is the one thing here that fails open, and it is said out loud rather than hidden.
- * The FIRST such file is the one kept: a later unreadable file never replaces it and no save touches it (round 5 of backlog #108, L1;
+ * The FIRST such file is the one kept: a later unreadable file never replaces it and no save touches it (
  * iOS KnownMismatchStore.undecodableKey).
  * The alternative, blocking every near.ai model until the file is deleted, would turn a damaged file into a dead app.
  */

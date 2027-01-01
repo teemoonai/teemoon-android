@@ -1,4 +1,4 @@
-// spec: IMAGES.md draft 1 §2 (teemoon-ios b2c2ea2) + the review's defaults 2026-10-25. The gate before any decoder: the format
+// spec: IMAGES.md draft 1 §2 (teemoon-ios b2c2ea2) + the chosen defaults. The gate before any decoder: the format
 // from the bytes, the size caps, the data-URL rule, the half-up downscale, and EXIF orientation read without trusting
 // a single offset.
 package ai.teemoon.app
@@ -93,12 +93,12 @@ class ImageGateTest {
         }
     }
 
-    /** An imported message keeps as many images as a sent one carries (the maintainer 2026-11-07; iOS pins the same). */
+    /** An imported message keeps as many images as a sent one carries (iOS pins the same). */
     @Test fun anImportedMessageKeepsAsManyImagesAsACloudSend() {
         assertEquals(ImageCaps.CLOUD_PER_SEND, ImageCaps.PER_IMPORTED_MESSAGE)
     }
 
-    // The maintainer, 2026-11-11: a picked or pasted WebP or HEIC is read (Android's ImageDecoder in the isolated process)
+    // A picked or pasted WebP or HEIC is read (Android's ImageDecoder in the isolated process)
     // and a BMP by Wuffs; the import keeps Wuffs' JPEG/PNG/GIF only.
 
     private fun riff(kind: String) = "RIFF".toByteArray() + byteArrayOf(0x40, 0, 0, 0) + "WEBP$kind".toByteArray() + ByteArray(8)

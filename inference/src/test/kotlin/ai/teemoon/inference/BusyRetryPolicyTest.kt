@@ -1,4 +1,4 @@
-// protects: the maintainer's rule for a busy near.ai (2026-12-23; docs/SDK_ADOPTION.md, section 14): only 429 and 503; at most four more
+// protects: the rule for a busy near.ai (docs/SDK_ADOPTION.md, section 14): only 429 and 503; at most four more
 // tries; 1, 2, 4, 8 s, each up to a quarter shorter; a wait near.ai names counts whole; 20 s of waiting in all; a wait that can't be read,
 // or is too long, is none. Three of these had no test: with any refused status tried again, a fifth try, or an unreadable header waited
 // out, every suite stayed green (the security review of 2026-12-23). iOS port pending (1.2.2).

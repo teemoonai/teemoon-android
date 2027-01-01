@@ -1,4 +1,4 @@
-// ports: teemoon/Views/PlatformChrome.swift (iOS v1.3.0; Clipboard only)
+// ports: teemoon/Views/PlatformChrome.swift (iOS v1.3.2; Clipboard only)
 package ai.teemoon.app
 
 import android.app.AlarmManager

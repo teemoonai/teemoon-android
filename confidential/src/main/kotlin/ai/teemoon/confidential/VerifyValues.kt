@@ -1,17 +1,17 @@
-// ports: teemoon/Confidential/VerifyValues.swift (iOS, not in its public tree; backlog #10 part 2: the values the re-verify card shows)
-//        teemoon/Inference/HTTPClient.swift (iOS v1.3.0; the fetch legs' answering address: LegMetricsTap → an OkHttp EventListener here)
+// ports: teemoon/Confidential/VerifyValues.swift (iOS, not in its public tree; part 2: the values the re-verify card shows)
+//        teemoon/Inference/HTTPClient.swift (iOS v1.3.2; the fetch legs' answering address: LegMetricsTap → an OkHttp EventListener here)
 //
 // The raw values a re-verify card shows (docs/REVERIFY.md "What's stored"), per context, in memory. Display only: nothing
 // that decides a send, a verdict or a re-check may read them (VerifyValuesGateGuardTest). Never store a body, a key or a
 // nonce here.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
+import ai.near.inference.ErrorCode
+import ai.near.inference.HttpTransport
+import ai.near.inference.NearAIException
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import okhttp3.Call

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/ModelDefaultRule.swift (iOS v1.3.0)
+// ports: teemoon/Providers/ModelDefaultRule.swift (iOS v1.3.2)
 package ai.teemoon.providers
 
 /**
@@ -27,7 +27,7 @@ sealed class ModelDefaultRule {
      */
     data object StrongestOpenWeight : ModelDefaultRule()
     /**
-     * The maintainer's pick for a provider (2026-12-27, the same on both phones), while its live list has it; else [otherwise]. Under a rule for
+     * The chosen starting model for a provider (the same on both phones), while its live list has it; else [otherwise]. Under a rule for
      * sealed models only, the pick counts only while it is one of them.
      */
     data class Preferring(val id: String, val otherwise: ModelDefaultRule) : ModelDefaultRule()
@@ -40,8 +40,8 @@ sealed class ModelDefaultRule {
     /**
      * Resolve to a model id against a catalogue that is already recency-sorted
      * (newest first within each family). Returns null only for an empty catalogue
-     * (except [Fixed], which always returns its id). Never an abliterated model while the rule has another to take (the maintainer,
-     * 2026-12-27): only the user picks one.
+     * (except [Fixed], which always returns its id). Never an abliterated model while the rule has another to take (such a
+     * model is only ever the user's own pick).
      */
     fun resolve(from: List<KnownModel>): String? {
         val listed = from

@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.3.0; IncidentFirstSeen.key: scope + window, kit incidentwarning 0.5.0; audit LOW 2026-12-08;
+// ports: teemoon/Confidential/IncidentWarning.swift (iOS v1.3.2; IncidentFirstSeen.key: scope + window, kit incidentwarning 0.5.0; audit LOW 2026-12-08;
 //        iOS release/1.1.2 as 24497927)
 //        before it (IncidentFirstSeen; iOS feat/incident-month-per-device, kit incidentwarning 0.4.0)
 package ai.teemoon.confidential
@@ -6,8 +6,8 @@ package ai.teemoon.confidential
 /**
  * When this device first loaded each published incident: the everyday month starts here, per device.
  *
- * The maintainer 2026-12-08 (via pm): "The incident screen should stay for a month after launch, not dismiss tomorrow."
- * pm's definition of "first seen" (both apps): the first time the app evaluates the incident on this device, i.e. the first launch
+ * The incident screen stays for a month after launch, so a late first launch still shows it.
+ * "First seen" (both apps): the first time the app evaluates the incident on this device, i.e. the first launch
  * of a build whose index contains it. It does not depend on the sheet or on any surface. Recorded once per incident, where the audits
  * index loads ([AuditIndex]: the saved snapshot and the fetch), and never overwritten. Prefs only, never the chat store: no Room change.
  *

@@ -1,6 +1,6 @@
 // ports: teemoonTests/KeyAddScreensTests.swift @ iOS port pending (1.3)
 //
-//  picks A1 + A2 (provider search, custom last, the no-match state), B1 + B3 (a paste chip that reads only the
+// Adding a key: (provider search, custom last, the no-match state), (a paste chip that reads only the
 // string it is handed; a rejected key's checklist and "check again"), C1 + C2 + C3 (one "add a key" field: the
 // provider comes from the prefix only, sk- and BSA ask, and the shipped trust line names the destination).
 // No request leaves the test: the save check runs on a fake wire, and the guess makes none.
@@ -181,7 +181,7 @@ class AddKeyEntryTest {
 
     @Test fun changeOverridesTheGuessAndANewKeyDropsTheChange() {
         val e = entry(openRouterKey)
-        e.choose(AddKeyEntry.Choice.OtherCompatible)   // a definite prefix changes only to a typed endpoint (review M1)
+        e.choose(AddKeyEntry.Choice.OtherCompatible)   // a definite prefix changes only to a typed endpoint
         assertEquals(AddKeyEntry.State.Chosen(AddKeyEntry.Choice.OtherCompatible), e.state)
         e.key = "xai-TESTxTESTxTEST0123456789"
         assertEquals(AddKeyEntry.State.LooksLike(KeyService.GROK), e.state)

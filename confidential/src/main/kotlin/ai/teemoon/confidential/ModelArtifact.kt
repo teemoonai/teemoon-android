@@ -1,6 +1,7 @@
-// ports: teemoon/Confidential/ModelArtifact.swift (iOS v1.3.0; canonicalRepo: the HF-cache path names the repo, not the snapshot)
+// ports: teemoon/Confidential/ModelArtifact.swift (iOS v1.3.2; canonicalRepo: the HF-cache path names the repo, not the snapshot)
 package ai.teemoon.confidential
 
+import ai.teemoon.providers.ModelCatalog
 import ai.teemoon.providers.NearAIModelCatalog
 
 /**
@@ -100,19 +101,14 @@ data class ModelArtifact(
             }
         }
 
-        /**
-         * The artifact for the REQUESTED model on a (possibly multi-model) node: the
-         * server whose `--served-model-name` is [requested] — exact first, then
-         * same-vendor to tolerate alias spellings (`z-ai` vs `zai-org`). Falls back
-         * to the first server when nothing matches or [requested] is null.
-         */
         fun parse(composeYaml: String, servingModel: String? = null): ModelArtifact? {
             val all = parseAll(composeYaml)
-            if (all.isEmpty()) return null
-            val requested = servingModel ?: return all.first()
-            all.firstOrNull { it.servedName?.equals(requested, ignoreCase = true) == true }?.let { return it }
-            all.firstOrNull { a -> a.servedName?.let { !NearAIModelCatalog.differentVendor(it, requested) } ?: false }?.let { return it }
-            return all.first()
+            val requested = servingModel ?: return all.firstOrNull()
+            return all.firstOrNull { it.servedName.equals(requested, ignoreCase = true) } ?: all.firstOrNull { it.isSameModelAs(requested) }
+        }
+
+        private fun ModelArtifact.isSameModelAs(requested: String): Boolean = (servedName ?: modelPath).let { name ->
+            !NearAIModelCatalog.differentVendor(name, requested) && ModelCatalog.slug(name) == ModelCatalog.slug(requested)
         }
 
         /**

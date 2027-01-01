@@ -1,20 +1,20 @@
-// kit sendgate 0.9.10 (the iOS repo, an earlier commit, round 3): the 34 `unboundCases` rows and `unboundReasonLines`, everyUnboundCaseGivesItsPolicyAskTitleAndReason. Written from
+// kit sendgate 0.9.10 (the iOS repo, an earlier commit): the 34 `unboundCases` rows and `unboundReasonLines`, everyUnboundCaseGivesItsPolicyAskTitleAndReason. Written from
 //        handoff/108/108-android.md; iOS's SendGateRuleTests at aee1923 was not read here. The `known` rows go through adopt(), the refresh itself.
 // kit sendgate 0.9.9 (the iOS repo, an earlier commit): the `unbound/` vectors (a binding of notBound, or of unchecked beside a running outcome) are not built here.
 //        Their report and the bytes a fetch answers come from UnboundRunningEvidence, and the session's own DCAP step, compose-file pass and NearTrustScope.from()
 //        make the scope: `nearScopeOverride` is never set for them. UnboundRunningGateTest holds what each one compared.
 // ports: teemoonTests/VerifyValuesTests.swift (iOS, not in its public tree; baselineSessionWithStore: the harness session with a last-passing store, as iOS plants providers.lastPassing)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2);, kit 0.9.9: readInstance unreachedRejected / unreachedMisrouted, outage/read-node-rejected-4xx and outage/read-node-misrouted); (iOS v1.3.0;, kit 0.9.5: readInstance unreached — no read report beside a loaded list — the unavailable alert for a soft block, the-read-node-unreached listed row); (iOS v1.3.0; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS v1.3.0; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS v1.3.0; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS v1.3.0; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS v1.3.0; 1.1.2: the four *OnReadInstance vectors); (iOS v1.3.0; 1.1.2: private notes; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS v1.3.0; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS v1.3.0; listedScope bootAbsentOnReadInstance); (iOS v1.3.0; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; 1.1.1 audit A13: candidates keyProviderDiffers, kit 0.6.7); (iOS v1.3.0; 1.1.1 audit A4: the listedScope changes, kit 0.6.6); (iOS v1.3.0; 1.1.1 audit A2/A1: aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
+// ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2); kit 0.9.9: readInstance unreachedRejected / unreachedMisrouted, outage/read-node-rejected-4xx and outage/read-node-misrouted); (iOS v1.3.2; kit 0.9.5: readInstance unreached — no read report beside a loaded list — the unavailable alert for a soft block, the-read-node-unreached listed row); (iOS v1.3.2; 1.1.2, kit 0.8.0 from b04a6ae7: applyNearFetch, the alert names listFailed only without keyRejectedAsks, the vector's ask); (iOS v1.3.2; 1.1.2: a dstack-shaped read report, ids as hex labels, the claimsAnotherID / noQuoteBesideListedBootAbsent / liveList vectors); (iOS v1.3.2; 1.1.2: the *OnReadInstance vectors for every listed check, empty/blank listed ids, listedStates readInstance); (iOS v1.3.2; 1.1.2: readInstance vectors; the baseline's read enclave is the first listed); (iOS v1.3.2; 1.1.2: the four *OnReadInstance vectors); (iOS v1.3.2; 1.1.2: evidence/boot-log-absent; aReadEnclaveWithNoBootLogBlocksWithItsOwnReason); (iOS v1.3.2; 1.1.2: evidence beside a failed list is the blocked alert, green on arrival); (iOS v1.3.2; listedScope bootAbsentOnReadInstance); (iOS v1.3.2; 1.1.2 trust simplification, kit 0.7.0: the SDK's rule; landsAfterSend, listedStates, the new change keys, alert listFailed)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; candidates keyProviderDiffers, kit 0.6.7); (iOS v1.3.2; the listedScope changes, kit 0.6.6); (iOS v1.3.2; aForgedListedEnclaveBlocks, aListedEnclavesDCAPGatesLikeTheModelLegs, kit 0.6.5
 //        evidence/listed-enclave-dcap-rejected + outage/listed-enclave-intel-pcs; aForgedFirstEnclaveBlocksWhileIntelCannotBeReached is
 //        aForgedFirstEnclaveWithIntelUnreachableBlocksWithNoAsk here, same scenario, Android's name)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
-//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; 1.1.1: aModelKeyWithNoQuoteBlocks, keyWithNoQuote, kit 0.6.3 evidence/model-key-no-quote)
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; 1.2.0 gateway pin: gwTls/gwBoot kit atoms (sendgate 0.9.2, 6d21c052), aGatewayCertificateItsQuoteDoesNotCoverBlocks, aGatewayBootLogMismatchBlocks, noGatewayEvidenceAsksBeforeASealedSend)
+//        teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; everyVectorGivesItsPolicyAndAlert, aSealHoldingSoftStateNeverOffersSendUnencrypted,
 //        aConfirmIsAskedOncePerRecordAndReason; the settle-timeout table and the audits tripwire are the app's, SendGateTimeoutTest)
-//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS v1.3.0; kit 0.5.10)
+//        + everyNVIDIAAndTLSCaseHasItsClass and the nras/tls malformed|teemoon vectors (iOS v1.3.2; kit 0.5.10)
 //
-// near-send-gate-rule (the maintainer 2026-11-06), run from conformance/sendgate.json so both platforms hold the same table:
+// near-send-gate-rule, run from conformance/sendgate.json so both platforms hold the same table:
 // outages (Intel PCS, NVIDIA, the TLS probe, GitHub, near.ai) ask or pass, never block; every evidence case blocks; a
 // seal-holding soft state never reaches "send without encryption".
 package ai.teemoon.confidential
@@ -130,7 +130,7 @@ class SendGateRuleTest {
                 ImageRef("nearaidev/compose-manager-launcher", "d".repeat(64)), ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404")))), emptyList())
             // kit 0.5.13: the model recipe's hash mismatch (alone, and beside an unpublished image)
             "recipe" to "mismatch" -> s.modelLayerVerification = ModelLayerVerification.HASH_MISMATCH
-            // kit 0.6.1 (S37): each through the check itself, on today's glm-5.3-flash quotes (iOS's captured reports)
+            // kit 0.6.1: each through the check itself, on today's glm-5.3-flash quotes (iOS's captured reports)
             "quote" to "debug" -> { val q = LiveGlm53Reports.load().let { it.s(it.model, "intel_quote") }
                 dcap = dcap.copy(model = DcapVerification.Failed(QuoteChecks.failure(LiveGlm53Reports.withDebugBit(q))!!)) }
             "reportData" to "mismatch" -> { val r = LiveGlm53Reports.load()
@@ -144,7 +144,7 @@ class SendGateRuleTest {
                 val bad = when (value) { "keyDiffers" -> ModelCandidates.Why.KEY_DIFFERS; "keyProviderDiffers" -> ModelCandidates.Why.KEY_PROVIDER_DIFFERS; else -> ModelCandidates.Why.MR_CONFIG }
                 s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(listOf(ModelCandidates.Result.Clean, ModelCandidates.Result.Mismatch(bad), ModelCandidates.Result.Clean)))
             }
-            // kit 0.6.5 (iOS, 1.1.1 audit A1): a listed enclave's own DCAP verdict, beside an up-to-date one
+            // kit 0.6.5 (iOS): a listed enclave's own DCAP verdict, beside an up-to-date one
             "listedDcap" to "failed" -> dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Failed("signature invalid")))
             "listedDcap" to "unchecked" -> dcap = dcap.copy(listed = listOf(upToDate, DcapVerification.Unchecked("collateral: pcs unreachable")))
             // kit 0.7.0 (1.1.2): a TCB outside the SDK's allow-list fails the quote; the failing one is the second of three
@@ -180,7 +180,7 @@ class SendGateRuleTest {
                 // The read enclave is i1: the duplicated i0 is another enclave (on the read one it reads its own line)
                 s.attestation = record.copy(modelCandidates = duplicated(if (value == "secondCopyFails") ModelCandidates.Result.Mismatch(ModelCandidates.Why.NONCE) else ModelCandidates.Result.Clean),
                     gpuNodeReport = readReport("i1"))
-            // kit 0.6.6 (iOS, 1.1.1 audit A4): a listed enclave's trust scope, beside a clean one. The list is the live one with its second
+            // kit 0.6.6 (iOS): a listed enclave's trust scope, beside a clean one. The list is the live one with its second
             // entry edited to the vector's outcome, and the session builds the scopes itself (1.1.1 audit: no listed-scopes override in the gate).
             // 1.1.2 (iOS): the read enclave's own instance, listed, with no boot log: the read enclave's line, never "another enclave".
             // The read enclave's own instance, listed (slot 2): any line about it is the read enclave's, never "another enclave" (iOS).
@@ -208,7 +208,7 @@ class SendGateRuleTest {
             "readInstance" to "claimsAnotherID" -> s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }),
                 gpuNodeReport = readReport("i0", claimed = iid("i9")))
             // The direct GPU-node leg gave no report (fetchGPUData null) beside a loaded list: no read trust scope either (kit 0.9.5, iOS).
-            //  (kit 0.9.9): the same leg kept with its failure kind (AttestationService.fetch's gpuNodeFailure); the gate reads none of it.
+            // Kit 0.9.9: the same leg kept with its failure kind (AttestationService.fetch's gpuNodeFailure); the gate reads none of it.
             "readInstance" to "unreached", "readInstance" to "unreachedRejected", "readInstance" to "unreachedMisrouted" -> {
                 s.attestation = record.copy(modelCandidates = ModelCandidatesTest.listedFor(List(3) { ModelCandidates.Result.Clean }),
                     gpuNodeReport = null, gpuIntelQuote = null, gpuNodeFailure = when (value) {
@@ -260,7 +260,7 @@ class SendGateRuleTest {
             // kit 0.6.3 (1.1.1, iOS release/1.1.1-patch e2f62bcc, a pick of 05a4d9a0): the model key kept, the model quote gone — what a report with a key and no readable quote parses to
             "modelQuote" to "absent" -> s.attestation = keyWithNoQuote()
             "nras" to "absent" -> { val r = record.copy(modelIntelQuote = "aa", nvidiaPayload = null); s.attestation = r; s.verifyGpu(r) }
-            // kit 0.6.0 (S30): the provenance lookup ended without an answer (T2b, GitHub or Docker Hub unreachable)
+            // kit 0.6.0: the provenance lookup ended without an answer (T2b, GitHub or Docker Hub unreachable)
             "image" to "inconclusive" -> { s.imageProvenance = null; s.provenanceUnchecked = true }
             "audit" to "leaks" -> Unit   // nothing in the gate reads the audits index (SendGateTimeoutTest's tripwire)
             // kit 0.5.8: Intel answers every request but one, which gets the status — through the real DCAP verifier
@@ -284,7 +284,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * (kit 0.9.9 leaves these two to the platforms; handoff/108-android.md "Checks on your side"): a LISTED enclave whose action log
+     * Kit 0.9.9 leaves these two to the platforms: a LISTED enclave whose action log
      * no hardware confirms (no compose-manager quote) runs a file that doesn't hash to that log's pin. [onReadInstance]: that entry is the read
      * enclave's own listed copy (slot 2), else another enclave (the read one is slot 1). As listedScope/runningMismatch: the session builds the
      * listed scopes itself (NearTrustScope.from() through ModelCandidates.trustScopes) from the entries and what the (c) fetch wrote.
@@ -299,7 +299,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS v1.3.0)): what AttestationService.fetch leaves when
+     * `leg:status:keyed|keyless` (kit 0.8.0; iOS SendGateRuleTests.applyNearFetch (iOS v1.3.2)): what AttestationService.fetch leaves when
      * near.ai answers `status` on `leg` — report (the gateway's own report), list (the enclave list), gateway (both), all (no leg gave
      * evidence, so no record: AttestationKeyRejected or a plain failure). NearKeyRejectedTest runs the fetch itself on each.
      */
@@ -320,7 +320,7 @@ class SendGateRuleTest {
     }
 
     /** The record as fetch() leaves it when the model leg gave no key: no key, no model quote, no list asked (iOS keyAbsent). */
-    private fun keyAbsent(r: AttestationRecord) = r.copy(modelOSImageHash = null, modelEd25519PubKey = null, modelQuoteVerification = null, modelIntelQuote = null,
+    private fun keyAbsent(r: AttestationRecord) = r.copy(modelOSImageHash = null, sealedKey = null, modelQuoteVerification = null, modelIntelQuote = null,
         modelCandidates = null, modelCandidatesListFailed = false)
 
     /** Instance i0 listed twice, then i1: the second copy's result is [second] (iOS SendGateRuleTests.duplicated). */
@@ -412,7 +412,7 @@ class SendGateRuleTest {
         assertEquals("the encryption key isn't bound to verified hardware.", s.e2eeDegradedReason)
     }
 
-    /** 1.1.1 audit A2/A1 (iOS aForgedListedEnclaveBlocks): a listed enclave whose quote is signed by a key it carries itself blocks the send, through the gate. */
+    /** iOS aForgedListedEnclaveBlocks: a listed enclave whose quote is signed by a key it carries itself blocks the send, through the gate. */
     @Test fun aForgedListedEnclaveBlocks() {
         val f = ForgedSibling.load()
         val s = session(emptyMap())
@@ -422,7 +422,7 @@ class SendGateRuleTest {
         assertTrue(s.degradeIsHardFailure)
     }
 
-    /** 1.1.1 audit A1 (iOS): a listed enclave's DCAP verdict gates like the model leg's: failure blocks, couldn't-check asks. */
+    /** iOS: a listed enclave's DCAP verdict gates like the model leg's: failure blocks, couldn't-check asks. */
     @Test fun aListedEnclavesDcapGatesLikeTheModelLegs() {
         val failed = session(mapOf("listedDcap" to "failed"))
         assertEquals(TrustSendPolicy.BLOCK, failed.sendPolicy)
@@ -551,7 +551,7 @@ class SendGateRuleTest {
         }
     }
 
-    // MARK: kit 0.9.11 unboundCases ( rounds 3 and 4)
+    // MARK: kit 0.9.11 unboundCases (rounds 3 and 4)
 
     private fun JsonObject.cell(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
@@ -759,7 +759,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 5 M1 (kit 0.9.13 unboundCasesRule: "a provider or model
+     * protects: one unbound-log rule on both platforms (kit 0.9.13 unboundCasesRule: "a provider or model
      * switch no longer deletes a known mismatch. Entries stay stored per (provider id, model); switching away and back restores the block,
      * and only a matching comparison in that context ends it"). The known mismatch is about one provider and model: the other model is not
      * blocked by it, and coming back finds it again, with the store the app wires and with none. Rewritten for 0.9.13: it was
@@ -795,7 +795,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 5 M4 (iOS ConfidentialSession.sendPolicy: "Block
+     * protects: one unbound-log rule on both platforms (iOS ConfidentialSession.sendPolicy: "Block
      * first: a known mismatch for this provider and model blocks every send, plain included, with or without a record, whether or not the
      * model is still attested or was ever sealed. Never move this down."). A state the kit's rows don't reach: near.ai serves no
      * confidential endpoint for the model any more, so the session reads as a plain model's — and the known mismatch must still block,
@@ -837,8 +837,8 @@ class SendGateRuleTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), rounds 3 to 5: the kit's 49 `unboundCases` rows, each one's policy,
-     * its `ask` (the block's wording, read from the session), the title that wording gives (the title chip's caption; audit M1: the chip said
+     * protects: one unbound-log rule on both platforms, rounds 3 to 5: the kit's 49 `unboundCases` rows, each one's policy,
+     * its `ask` (the block's wording, read from the session), the title that wording gives (the title chip's caption; the chip said
      * "verification failed" on an unconfirmed block) and its reason line from `unboundReasonLines`.
      */
     @Test fun everyUnboundCaseGivesItsPolicyAskTitleAndReason() {
@@ -890,7 +890,7 @@ class SendGateRuleTest {
     private fun change(v: kotlinx.serialization.json.JsonObject) = v.getValue("change").jsonObject.mapValues { it.value.jsonPrimitive.content }
 
     @Test fun everyVectorGivesItsPolicyAndAlert() {
-        // kit 0.9.12: 123, the cut's outage/read-node-rejected-4xx and outage/read-node-misrouted (iOS port pending (1.2.2)) and the seven unbound/ vectors
+        // kit 0.9.12: 123, the stale-host cut's outage/read-node-rejected-4xx and outage/read-node-misrouted (iOS port pending (1.2.2)) and the seven unbound/ vectors
         assertTrue("${vectors.size} vectors: the vendored kit is older than 0.9.12", vectors.size >= 123)
         for (name in listOf("outage/read-node-rejected-4xx", "outage/read-node-misrouted", "unbound/running-mismatch", "unbound/log-unchecked-running-mismatch"))
             assertTrue("$name is not in the vendored kit", vectors.any { it.getValue("name").jsonPrimitive.content == name })
@@ -1002,7 +1002,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * near-gate-nvidia-tls-split (the maintainer 2026-11-06, iOS + a09537fe): every nrasTlsCases row, run through the
+     * near-gate-nvidia-tls-split (iOS + a09537fe): every nrasTlsCases row, run through the
      * real verifier, lands in its class. outage = soft with its own reason, evidence = hard, teemoon = soft with the
      * approved fault line.
      */
@@ -1125,7 +1125,7 @@ class SendGateRuleTest {
     }
 
     /**
-     * the maintainer 2026-11-06 ("yes block"): Intel answering 404 for a well-formed FMSPC is evidence against the quote — hard.
+     * It blocks: Intel answering 404 for a well-formed FMSPC is evidence against the quote — hard.
      * Only the network (an IOException, a timeout, no response), a 5xx, a 429 and an unreadable answer are an outage.
      */
     @Test fun intelsNotFoundIsEvidenceAndOnlyAnOutageIsUnchecked() {
@@ -1133,11 +1133,11 @@ class SendGateRuleTest {
         assertTrue(http(404).isHardFailure); assertTrue(http(404, "/sgx/certification/v4/pckcrl").isHardFailure)
         // a 404 on what Intel serves everyone (QE identity, the root CRL) is Intel's problem, not the quote's
         assertTrue(http(404, "/tdx/certification/v4/qe/identity").isUnchecked); assertTrue(http(404, "/sgx/certification/v4/rootcacrl").isUnchecked)
-        // the maintainer: 400/422 is hard only for a request built from the quote's own fields (the tcb by FMSPC, the PCK CRL
+        // 400/422 is hard only for a request built from the quote's own fields (the tcb by FMSPC, the PCK CRL
         // by CA) — QuoteFieldsInvalid's family; on any other endpoint it isn't the quote's doing.
         assertTrue(http(400).isHardFailure); assertTrue(http(422, "/sgx/certification/v4/pckcrl").isHardFailure)
         assertTrue(http(400, "/tdx/certification/v4/qe/identity").isUnchecked)
-        // access and transport refused outside our control stay outages: never a block (the maintainer's rule)
+        // access and transport refused outside our control stay outages: never a block (rule)
         for (status in listOf(-1, 401, 403, 408, 429, 500, 502, 503, 504)) assertTrue("$status is an outage", http(status).isUnchecked)
         assertTrue(DcapVerifier.collateralUnavailable(java.net.SocketTimeoutException("timeout")).isUnchecked)
     }

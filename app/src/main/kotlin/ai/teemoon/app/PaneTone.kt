@@ -1,4 +1,4 @@
-// design: #35 sidebar tone (the maintainer's question, 2026-12-20; the design call: the list pane gets its own tone) —
+// design: sidebar tone (the list pane gets its own tone) —
 // ANDROID LEADS; iOS port pending (1.2.2).
 //
 // Why: at expanded width the chats sidebar and the settings list column drew the very ground of the surface beside them,
@@ -26,7 +26,7 @@ internal object PaneTone {
     const val LIGHT_STEP = -4.0
     const val DARK_STEP = 6.0
     /**
-     * How far a pane must measure from its detail: what teemoon's light and mochi's dark have (the maintainer, 2026-12-27; iOS's values).
+     * How far a pane must measure from its detail: what teemoon's light and mochi's dark have (iOS's values).
      * Rounding to 8 bits leaves the plain step a hair under it in some themes.
      */
     const val LIGHT_FLOOR = 3.84
@@ -53,7 +53,7 @@ internal object PaneTone {
 
     fun lightness(c: Color): Double = lab(c)[0]
 
-    // sRGB (D65) ↔ CIELAB (D65 white, no chromatic adaptation): the plain textbook pair, so the Swift port can match it bit
+    // sRGB ↔ CIELAB (D65 white, no chromatic adaptation): the plain textbook pair, so the Swift port can match it bit
     // for bit (sRGB companding, the IEC 61966-2-1 matrix rounded to 4 places, κ = 24389/27, ε = 216/24389).
     private val WHITE = doubleArrayOf(0.95047, 1.0, 1.08883)
     private const val EPS = 216.0 / 24389

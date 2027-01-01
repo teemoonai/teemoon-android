@@ -3,7 +3,7 @@ package ai.teemoon.app
 import ai.teemoon.confidential.CollateralHttpClient
 import ai.teemoon.confidential.NrasOutcome
 import ai.teemoon.confidential.nvidiaAt
-import ai.teemoon.nearai.NvidiaGpuVerifier
+import ai.near.inference.NvidiaGpuVerifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -19,7 +19,7 @@ import java.util.Base64
 /**
  * NVIDIA's signed answer, checked on Android itself: Nimbus JOSE+JWT asks the phone's own provider for ES384, which the JVM suites
  * (the SDK's `nvidias-real-verdict`, NrasServiceTest) can't show. The answer and the keys are NVIDIA's of 2026-12-24
- * (verifier-fixtures/recorded/nvidia-nras in the vendored SDK), at a time the token is good. Nothing leaves the device.
+ * (test-fixtures/mobile/recorded/nvidia-nras in the vendored SDK), at a time the token is good. Nothing leaves the device.
  */
 @RunWith(AndroidJUnit4::class)
 class NvidiaTokenDeviceTest {

@@ -1,4 +1,4 @@
-// android leads (1.1.2 everyday rung, the maintainer's pick 1B, 2026-11-26): iOS ports these tests with TrustVerdict's everydayLadder / everydayFoot.
+// android leads (1.1.2 everyday rung, 1B): iOS ports these tests with TrustVerdict's everydayLadder / everydayFoot.
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -69,7 +69,7 @@ class EverydayLadder112Test {
         assertNull(TrustVerdict.make(input { copy(attestationState = AttestationState.NONE, isLocal = true) }).everydayFoot)
     }
 
-    /** iOS (wording go: the maintainer 2026-12-06 in review, private notes): the step names the version sent, no "latest". */
+    /** iOS (wording go: private notes): the step names the version sent, no "latest". */
     @Test fun theSealedStepNamesTheVersionSent() {
         val base = "your phone locks each message to GLM-5.1's key before sending it."
         for (version in listOf("3", "4", "2")) {

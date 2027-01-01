@@ -1,9 +1,9 @@
-// ports: teemoon/Confidential/QuoteChecks.swift (iOS v1.3.0)
-//        teemoon/Confidential/QuoteChecks.swift (iOS v1.3.0; backlog #10 part 2: finding, typed rows 31/32)
+// ports: teemoon/Confidential/QuoteChecks.swift (iOS v1.3.2)
+//        teemoon/Confidential/QuoteChecks.swift (iOS v1.3.2; part 2: finding, typed rows 31/32)
 package ai.teemoon.confidential
 
 /**
- * teemoon's own checks on a TDX quote (near.ai inference-sdk ff591054 policies; S37, the maintainer 2026-11-08). DcapService
+ * teemoon's own checks on a TDX quote (near.ai inference-sdk ff591054 policies; S37). DcapService
  * runs them before Intel is asked, so their verdict never waits on PCS or on dcap-qvl's policy.
  */
 object QuoteChecks {

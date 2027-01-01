@@ -1,4 +1,4 @@
-// ports: teemoonTests/TranscriptDeepLinkTests.swift (iOS v1.3.0)
+// ports: teemoonTests/TranscriptDeepLinkTests.swift (iOS v1.3.2)
 package ai.teemoon.chat.search
 
 import ai.teemoon.chat.search.ChatSearchGranularity.MESSAGES
@@ -27,16 +27,31 @@ class TranscriptDeepLinkTest {
         assertEquals(message, target?.messageID); assertEquals(0.4, target!!.fraction, 0.0)
         assertNull("one-shot — a second open must not jump", link.consume(thread))
     }
-    @Test fun consumeForADifferentThread_discardsTheStaleTarget() {
+    // protects: a search hit opened from another chat lands on its passage, not at the chat's end
+    @Test fun theChatOnScreenAtTheTap_leavesTheTargetForTheChatItOpens() {
         val link = TranscriptDeepLink()
         link.deposit("tapped", "m")
-        assertNull(link.consume("openedInstead"))
-        assertNull("a target the user navigated away from must not fire on a later visit", link.consume("tapped"))
+        assertNull(link.consume("onScreen"))
+        assertEquals("m", link.consume("tapped")?.messageID)
+    }
+    // protects: a search hit lands on its passage when the list filtered without the index
+    @Test fun withoutAnIndexedHit_theFirstMessageWithTheWordIsTheLanding() {
+        val messages = listOf("question" to "where is the Lighthouse", "reply" to "first-reply-alpha", "later" to "the lighthouse again")
+        val match = TranscriptDeepLink.firstMatch("lighthouse", messages)
+        assertEquals("oldest first, case ignored", "question", match?.messageID)
+        assertEquals(13.0 / 23.0, match!!.fraction, 0.001)
+        assertNull(TranscriptDeepLink.firstMatch("bakery", messages))
+        assertNull("the plain list never lands", TranscriptDeepLink.firstMatch("", messages))
+    }
+    @Test fun theMatchedWord_isTheSnippetsFirstHighlight() {
+        assertEquals("Iran", TranscriptDeepLink.matchedWord("…sanctions on ${OPEN}Iran${CLOSE} shifted ${OPEN}demand${CLOSE}…"))
+        assertEquals("", TranscriptDeepLink.matchedWord("nothing marked"))
     }
     @Test fun eachDeposit_bumpsTheStamp() {
         val link = TranscriptDeepLink(); val before = link.stamp
         link.deposit("a", "1"); link.deposit("b", "2")
-        assertEquals("same-thread taps re-fire only because the stamp moves", before + 2, link.stamp)
+        assertNotEquals("the same hit tapped again is a new target", link.pending.value, link.run { deposit("b", "2"); pending.value })
+        assertEquals("same-thread taps re-fire only because the stamp moves", before + 3, link.stamp)
     }
     @Test fun matchDeepInALongMessage_locatesItsFraction() {
         val filler = "gold market commentary. ".repeat(120); val tail = " more commentary.".repeat(40)

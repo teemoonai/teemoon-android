@@ -19,10 +19,10 @@ internal object AttestationFixtures {
             intelQuote = base.intelQuote, composeManifest = base.composeManifest, gpuArch = base.gpuArch,
             gpuNodeComposeHash = base.gpuNodeComposeHash, modelFileHash = base.modelFileHash,
             signingAddress = base.signingAddress, gpuSigningAddress = base.gpuSigningAddress,
-            modelEd25519PubKey = base.modelEd25519PubKey, quoteVerification = base.quoteVerification,
+            sealedKey = base.modelEd25519PubKey?.let(NearSealedKey::today), quoteVerification = base.quoteVerification,
             gpuQuoteVerification = base.gpuQuoteVerification, modelQuoteVerification = modelQuoteVerification,
             fetchedAt = fetchedAt, providerID = base.providerID,
-            // iOS: the gateway's TLS evidence decides which report_data layout binds the signer (C1); a clone that dropped it
+            // iOS: the gateway's TLS evidence decides which report_data layout binds the signer; a clone that dropped it
             // would read the preview's bound gateway as a signer bound to nothing
             gatewayTLS = base.gatewayTLS,
         )

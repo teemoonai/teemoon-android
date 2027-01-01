@@ -1,6 +1,6 @@
-// ports: teemoonTests/AttestHeadStartTests.swift (iOS v1.3.0; : RefreshOnReturnTests, TLSHeadStartTests)
+// ports: teemoonTests/AttestHeadStartTests.swift (iOS v1.3.2; RefreshOnReturnTests, TLSHeadStartTests)
 //
-// : the refetch a send would start, started on return to the app or a share; the TLS probe started beside
+// The refetch a send would start, started on return to the app or a share; the TLS probe started beside
 // the record fetch. The gate still reads both only once their record is adopted (AttestLatencyTest).
 package ai.teemoon.confidential
 
@@ -87,7 +87,7 @@ class RefreshOnReturnTest {
 
     /** A record whose key is missing is asked again on return, as the send's refreshAttestationIfStale would. */
     @Test fun aRecordWithoutAKeyIsRefetchedOnReturn() = runTest {
-        fetch = { model -> AttestationRecord.preview.copy(providerID = "p-near", model = model, fetchedAt = clock, modelEd25519PubKey = null) }
+        fetch = { model -> AttestationRecord.preview.copy(providerID = "p-near", model = model, fetchedAt = clock, sealedKey = null) }
         val s = session(this, services())
         runCurrent()
         assertEquals(1, fetches)
@@ -140,7 +140,7 @@ class TlsHeadStartTest {
         s.clearDerivedState(resetCounts = true)
     }
 
-    /** The head start probes the host the record is fetched from (T4): never a second directory answer. */
+    /** The head start probes the host the record is fetched from: never a second directory answer. */
     @Test fun theProbeAsksTheHostTheRecordWasFetchedFrom() = runTest {
         var lookups = 0
         val probed = ArrayList<String>()

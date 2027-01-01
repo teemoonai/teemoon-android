@@ -1,14 +1,14 @@
 // Integrated Gateway JSON/SSE, E2EE, and receipt verification.
-package ai.teemoon.nearai.examples.gateway
+package ai.near.inference.examples.gateway
 
-import ai.teemoon.nearai.ChatMessage
-import ai.teemoon.nearai.android.InferenceClient
-import ai.teemoon.nearai.examples.utils.Terminal
-import ai.teemoon.nearai.examples.utils.apiKey
-import ai.teemoon.nearai.examples.utils.baseUrl
-import ai.teemoon.nearai.examples.utils.model
-import ai.teemoon.nearai.examples.utils.ohttp
-import ai.teemoon.nearai.examples.utils.signingAlgorithm
+import ai.near.inference.ChatMessage
+import ai.near.inference.android.InferenceClient
+import ai.near.inference.examples.utils.Terminal
+import ai.near.inference.examples.utils.apiKey
+import ai.near.inference.examples.utils.baseUrl
+import ai.near.inference.examples.utils.model
+import ai.near.inference.examples.utils.ohttp
+import ai.near.inference.examples.utils.signingAlgorithm
 
 suspend fun Terminal.chatCompletions() {
     val model = model(default = "z-ai/glm-5.3-flash")

@@ -1,7 +1,7 @@
-// ports: teemoonTests (iOS port pending (1.2.2); cause 5: the GPU-node leg's failure kind is kept on the record —
+// ports: teemoonTests (iOS port pending (1.2.2); the GPU-node leg's failure kind is kept on the record —
 //        unreachable, rejected(status) or misrouted — and the send gate still reads only "read report unreached")
 //
-// : every GPU-leg failure read as "unreachable", so a node that answered 403, or served another model, looked like an
+// Every GPU-leg failure read as "unreachable", so a node that answered 403, or served another model, looked like an
 // outage. The kind is now kept for the record's readers; the gate, its line and its choices are unchanged (sendgate.json readNodeRule).
 // Every request here goes to a planted seam on `.invalid` hosts: nothing reaches the network.
 package ai.teemoon.confidential
@@ -21,7 +21,7 @@ import org.junit.Before
 import org.junit.Test
 
 class GpuLegFailureTest {
-    // : a fallback to a live client fails the test (testFixtures NoNetwork)
+    // A fallback to a live client fails the test (testFixtures NoNetwork)
     @After fun noNetwork() = NoNetwork.check()
     @Before fun offline() {
         NoNetwork.install()

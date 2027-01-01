@@ -1,6 +1,6 @@
-// ports: teemoonTests/ReplyMachineVectorsTests.swift (iOS v1.3.0)
+// ports: teemoonTests/ReplyMachineVectorsTests.swift (iOS v1.3.2)
 //
-// conformance/reply-machine.json is the reply lifecycle Android ports from (review ios-state-machines Tier 2, G1–G8).
+// conformance/reply-machine.json is the reply lifecycle Android ports from (ios-state-machines Tier 2, G1–G8).
 // These tests hold the kit to itself: every name it uses is declared, every state is reachable, terminal states
 // persist a statusRaw and restart only through the restart events, and every vector replays through the kit's own
 // table to the outcome it states. No app type is involved: ReplyMachineTest replays the same vectors through the

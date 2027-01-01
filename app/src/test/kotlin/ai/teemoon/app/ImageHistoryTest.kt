@@ -47,7 +47,7 @@ class ImageHistoryTest {
     }
 
     /**
-     * IMAGES.md §4b (the maintainer 2026-11-12: up to 10 on the phone): the on-device model gets every one of the question's
+     * IMAGES.md §4b (up to 10 on the phone): the on-device model gets every one of the question's
      * images, each prepared, in order (it got the first alone once — on the Pixel 10 Pro a 10-image question prefilled 797
      * tokens, one image's worth); and since 00f72739 the earlier ones too, within the phone's number — prepared as well.
      */
@@ -64,9 +64,9 @@ class ImageHistoryTest {
     }
 
     /**
-     * The maintainer 2026-11-12 ("Yes", from his Pixel: a photo, another photo, then a question about both — E2B said it
-     * didn't have them): a phone model gets the cloud's history rule — earlier images resent, newest first, up to the
-     * phone's 10 per request with the question's own; older ones the line (IMAGES.md §4b (iOS v1.3.0)).
+     * From a Pixel: a photo, another photo, then a question about both, and E2B said it
+     * didn't have them. So a phone model gets the cloud's history rule — earlier images resent, newest first, up to the
+     * phone's 10 per request with the question's own; older ones the line (IMAGES.md §4b (iOS v1.3.2)).
      */
     @Test fun aPhoneModelsThirdTurnCarriesBothEarlierPhotos() {
         val history = listOf(user("what is this?", img(10, 1)), WireMessage("assistant", "a red circle"),

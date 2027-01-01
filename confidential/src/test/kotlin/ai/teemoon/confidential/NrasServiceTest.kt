@@ -1,8 +1,8 @@
-// ports: teemoonTests/NRASServiceTests.swift (iOS v1.3.0) — all fourteen, over the kit's nras class (the recorded
+// ports: teemoonTests/NRASServiceTests.swift (iOS v1.3.2) — all fourteen, over the kit's nras class (the recorded
 //        near.ai nvidia_payload, its request nonce, NVIDIA's actual response, the JWKS of that moment, the instant
 //        every case runs at, and the outcome production answered per case). The seven token negatives mint their
 //        own ES384 key, as iOS does. nras.json re-emitted at iOS (the counts are those of
-//        teemoonTests/ConformanceVectorsAttestation.swift (iOS v1.3.0): a lost nonce asks with the fault line, a
+//        teemoonTests/ConformanceVectorsAttestation.swift (iOS v1.3.2): a lost nonce asks with the fault line, a
 //        malformed NRAS response fails).
 package ai.teemoon.confidential
 
@@ -136,7 +136,7 @@ class NrasServiceTest {
     }
 
     /**
-     * protects: a phone's clock that is off is never said as "NVIDIA rejected this hardware" (the maintainer's call, 2026-12-22): two minutes
+     * protects: a phone's clock that is off is never said as "NVIDIA rejected this hardware": two minutes
      * are allowed either way, as since 1.0; beyond them the check couldn't be done, which blocks, with the line a listed check has for it.
      */
     @Test fun aClockThatIsOffIsACheckThatCouldntBeDone() = runBlocking {
@@ -186,8 +186,10 @@ class NrasServiceTest {
     /** protects (docs/SDK_ADOPTION.md step 4): a record's GPU evidence is several payloads, checked at once; NVIDIA's key set is asked for once. */
     @Test fun eightPayloadsCostOneKeyRequest() = runBlocking {
         val asked = java.util.concurrent.atomic.AtomicInteger()
-        val keys = NrasKeySource { asked.incrementAndGet(); kotlinx.coroutines.delay(20); NrasKit.jwks.toByteArray() }
-        val nvidia = NrasService(stub(NrasKit.nrasResponse), keys, now = { NrasKit.verifiedAt })
+        val posted = java.util.concurrent.atomic.AtomicInteger(); val allPosted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val http = NrasHttpClient { _, _ -> if (posted.incrementAndGet() == 8) allPosted.complete(Unit); NrasKit.nrasResponse.toByteArray() }
+        val keys = NrasKeySource { asked.incrementAndGet(); allPosted.await(); kotlinx.coroutines.delay(200); NrasKit.jwks.toByteArray() }
+        val nvidia = NrasService(http, keys, now = { NrasKit.verifiedAt })
         val verdicts = kotlinx.coroutines.coroutineScope { List(8) { async(kotlinx.coroutines.Dispatchers.Default) { nvidia.verify(NrasKit.nvidiaPayload, NrasKit.requestNonce) } }.awaitAll() }
         assertEquals(List(8) { NrasVerification.Verified }, verdicts)
         assertEquals(1, asked.get())

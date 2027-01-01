@@ -3,8 +3,8 @@ package ai.teemoon.providers
 
 /**
  * The first-run screens' strings that 1.2.2 adds or changes: the provider list, the key form, connect a computer, custom
- * server, the "send with nothing set up" alert and the downloading chip. Approved 2026-12-26: the lines the iPhone's SetupCopy and
- * KeyAddCopy name as approved; the rest is DRAFT until the maintainer sets it. This is the one place to change it (docs/flows/194-first-run/STRINGS.md lists each with the one it replaces).
+ * server, the "send with nothing set up" alert and the downloading chip. Approved: the lines the iPhone's SetupCopy and
+ * KeyAddCopy name as approved; the rest is DRAFT until it is approved. This is the one place to change it (docs/flows/194-first-run/STRINGS.md lists each with the one it replaces).
  * Lowercase, plain. Nothing here makes a trust claim beyond where a key is stored and the one host it is sent to.
  */
 object FirstRunScreensCopy {

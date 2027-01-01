@@ -1,10 +1,11 @@
-// ports: teemoon/Chat/ChatTitleRequest.swift (iOS v1.3.0; lostOnTheWay; first ported)
+// ports: teemoon/Chat/ChatTitleRequest.swift (iOS v1.3.2; lostOnTheWay; first ported)
 //
 // The one title request a new chat makes after its first reply (docs/CHAT_TITLES.md "Where it goes", "The request").
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatTitlePrompt
-import ai.teemoon.confidential.TeeContext
+import ai.teemoon.confidential.Protection
+import ai.teemoon.confidential.SendPermit
 import ai.teemoon.inference.GenerationTransport
 import ai.teemoon.inference.OpenAiTransport
 import ai.teemoon.inference.ReasoningEffort
@@ -21,7 +22,7 @@ object ChatTitleRequest {
      * The transport the title takes; null sends nothing. [ChatViewModel] gets one from the host (AppState.titleTransportFor) and a
      * test injects a fake.
      */
-    typealias MakeTransport = (place: Provider, context: TeeContext?) -> GenerationTransport?
+    typealias MakeTransport = (permit: SendPermit) -> GenerationTransport?
 
     /**
      * [reply] is the reply's content, never its reasoning; null when the request failed or the reply was not read whole.
@@ -35,20 +36,15 @@ object ChatTitleRequest {
         mapOf("role" to "user", "content" to ChatTitlePrompt.user(firstUserText, firstReply)))
 
     /**
-     * The turn's own path over HTTP, sealed when [teeContext] carries a peer: the place's own endpoint, model, key, auth header and
-     * extra parameters, the gateway pin that [teeContext] brings, and nothing else; [ChatTitlePrompt.maxTokens], the lowest level, no tools.
+     * The turn's own path over HTTP, sealed when [permit] is: the place's own endpoint, model, key, auth header and
+     * extra parameters, the gateway pin that its seal brings, and nothing else; [ChatTitlePrompt.maxTokens], the lowest level, no tools.
      * Null for an on-device place: 1.2.0 titles no on-device chat (ChatViewModel.requestTitleIfDue). [client] and [nearWire] are a test's
      * stand-ins for the network.
      */
-    fun liveTransport(place: Provider, apiKey: String, teeContext: TeeContext?, client: OkHttpClient? = null,
-                      nearWire: ai.teemoon.confidential.NearWire? = null): GenerationTransport? {
-        if (place.isLocal) return null
-        return OpenAiTransport(place.chatCompletionsUrl, place.model, apiKey = apiKey, authHeaderName = place.authHeaderName, client = client,
-            teeContext = teeContext, nearWire = nearWire, extraParams = place.extraParams, providerName = place.name,
-            effort = ReasoningEffort.For(ReasoningEffort.FAST, place), maxTokens = ChatTitlePrompt.maxTokens, lowestEffort = true,
-            // The Messages wire (backlog #23, §6.6): the same builder, no tools, the title's own max_tokens. Thinking cannot be turned
-            // off on Opus/Sonnet 5.5, so it counts against the cap; a reply that ends on thinking alone gives no title (§11 Q7): titled as any other.
-            anthropicThinking = ai.teemoon.inference.AnthropicMessagesRequest.thinking(place))
+    fun liveTransport(permit: SendPermit, client: OkHttpClient? = null, nearWire: ai.teemoon.confidential.NearWire? = null): GenerationTransport? = when (permit.protection) {
+        is Protection.OnDevice -> null
+        is Protection.Sealed, is Protection.Plain -> OpenAiTransport(permit, client = client, nearWire = nearWire,
+            effort = ReasoningEffort.For(ReasoningEffort.FAST, permit.place), maxTokens = ChatTitlePrompt.maxTokens, lowestEffort = true)
     }
 
     /**

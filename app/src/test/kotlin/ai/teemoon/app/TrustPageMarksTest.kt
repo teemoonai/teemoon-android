@@ -5,6 +5,7 @@ package ai.teemoon.app
 // shield, the steps, the sections, every enclave's card, the everyday view and the copied report. conformance/vendor/sdkerrors.json (`homes`, `marks`) has the rule, the iPhone's table; SendGateLegsTests.swift runs the same rows. The page says it alone: the gate's own answers are SendGateLegsTest's.
 
 import ai.teemoon.confidential.CardMark
+import ai.teemoon.confidential.modelEd25519PubKey
 import ai.teemoon.confidential.ConfidentialSession
 import ai.teemoon.confidential.ModelCandidates
 import ai.teemoon.confidential.NearFailureEntry
@@ -17,9 +18,9 @@ import ai.teemoon.confidential.TlsAttestation
 import ai.teemoon.confidential.TrustClaim
 import ai.teemoon.confidential.TrustScopeLine
 import ai.teemoon.confidential.TrustScopeText
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
+import ai.near.inference.verifier.VerifierException
 import ai.teemoon.providers.EndpointDirectory
 import ai.teemoon.providers.NearAIModelCatalog
 import kotlinx.serialization.json.Json

@@ -1,7 +1,7 @@
-Lai/teemoon/nearai/verifier/*;
-HSPLai/teemoon/nearai/verifier/*;->**(**)**
-Lai/teemoon/nearai/verifier/android/*;
-HSPLai/teemoon/nearai/verifier/android/*;->**(**)**
+Lai/near/inference/verifier/*;
+HSPLai/near/inference/verifier/*;->**(**)**
+Lai/near/inference/verifier/android/*;
+HSPLai/near/inference/verifier/android/*;->**(**)**
 Lai/teemoon/confidential/NearSdk*;
 HSPLai/teemoon/confidential/NearSdk*;->**(**)**
 Lkotlinx/serialization/json/**;

@@ -1,6 +1,6 @@
 // android-first: iOS port pending (1.2.2)
 //
-// The chat with the first-run redesign off (FirstRunRedesign; the maintainer's call, 2026-12-22): sending while the model
+// The chat with the first-run redesign off (FirstRunRedesign): sending while the model
 // downloads refuses, the draft stays; a question an earlier beta held shows as not sent, with its retry and remove.
 package ai.teemoon.app
 
@@ -45,7 +45,7 @@ class HeldSendOffChatTest {
     }
     private var onPhone = true
     private fun vm(dao: FakeChatDao, storage: HeldSendChatTest.Storage, mayHold: Boolean = FirstRunRedesign.ON) =
-        ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { phone }, makeTransport = { _, _, _, _, _, _, _ -> transport },
+        ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { phone }, makeTransport = { _, _, _, _ -> transport },
             heldSends = HeldSendMachine(storage, mayHold), phonePlace = { if (onPhone) phone else null }, phoneCanRun = { true })
     private fun dao() = FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
 

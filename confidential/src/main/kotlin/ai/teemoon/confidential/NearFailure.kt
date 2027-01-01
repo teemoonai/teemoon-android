@@ -5,9 +5,9 @@
 // [NearFailureText]: draw it as it is, never as markdown and never as a link.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
+import ai.near.inference.verifier.VerifierException
 import java.io.IOException
 
 class NearFailure private constructor(
@@ -239,7 +239,7 @@ class NearFailure private constructor(
     }
 }
 
-/** The iPhone's, one string each. Approved: the maintainer 2026-12-26 ("Use this text"). */
+/** The iPhone's, one string each. Approved wording. */
 object NearFailureCopy {
     /** The ask's line for an NVIDIA that gave no answer ([ConfidentialSession.checkFailure]). */
     const val NVIDIA_UNREACHABLE = NrasVerification.UNREACHABLE

@@ -35,7 +35,7 @@ class AddFormsParityReviewTest {
     private val box = Provider(id = "box", name = "box", endpoint = "http://192.168.1.5:8000/v1/chat/completions", model = "m", requiresAPIKey = true)
     private val other = Provider(id = "other", name = "other", endpoint = "http://192.168.1.7:8000/v1/chat/completions", model = "m2", requiresAPIKey = true)
 
-    // 11. The edit form offers no saved-address suggestions (the maintainer's decision, 2026-12-22)
+    // 11. The edit form offers no saved-address suggestions
 
     /**
      * Picking another setup's saved address in an edit left two setups on one address, and the save wrote this form's key over

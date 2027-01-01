@@ -2,11 +2,11 @@
 // asked of Android: each test says which promise it holds. iOS port pending (1.2.2): the iPhone has these under those names.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.VerifiedAttestation
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.TransportRequest
+import ai.near.inference.VerifiedAttestation
 import ai.teemoon.providers.EndpointDirectory
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
@@ -58,7 +58,7 @@ class SendGateReviewTwinsTest {
             verifyDcap = { awaitCancellation() }, verifyNras = { payload, _ -> nvidia(payload) }, verifyTls = { awaitCancellation() }, now = { clock }))
 
     /**
-     * protects: a check counts for one hour (the maintainer's call, 2026-12-22); past it a message is sealed to the old record only when the person
+     * protects: a check counts for one hour; past it a message is sealed to the old record only when the person
      * said "send anyway" to that. The answer to the fresh record's still-checking ask was found again under the same key once its refetch was
      * out, so the send left with nothing asked.
      */
@@ -100,7 +100,7 @@ class SendGateReviewTwinsTest {
 
     /**
      * protects: the near.ai key and a sealed message go only on a record whose gateway and every listed enclave near.ai's SDK verified (the
-     * maintainer's calls, 2026-12-22). What the fetch refused is on the record, and the gate reads it there while Intel is still out for the rest.
+     * deliberate rule). What the fetch refused is on the record, and the gate reads it there while Intel is still out for the rest.
      */
     @Test fun whatTheFetchRefusedHoldsTheSendBeforeIntelAnswers() = runTest {
         fun check(outcome: NearSdk.Outcome, dcap: DcapOutcome, why: ModelCandidates.Why) = ReportCheck(null, outcome, dcap, why = why)
@@ -125,7 +125,7 @@ fun listed(c: ReportCheck?) = ModelCandidates.Listed(List(3) { i -> ModelCandida
         }
     }
 
-    /** protects: a part of a check that was cut off is never "nvidia couldn't be reached" (the maintainer's call, 2026-12-22): a newer fetch for the same place leaves the held record's ask alone. */
+    /** protects: a part of a check that was cut off is never "nvidia couldn't be reached": a newer fetch for the same place leaves the held record's ask alone. */
     @Test fun aNewerFetchDoesNotEndTheHeldRecordsAsk() = runTest {
         val answer = CompletableDeferred<NrasVerification>()
         nvidia = { answer.await() }
@@ -168,10 +168,10 @@ fun listed(c: ReportCheck?) = ModelCandidates.Listed(List(3) { i -> ModelCandida
         var tampered = false
         val near = NearKit.Near(listFirst = true) { ask, _ -> if (ask.leg == "gateway" && tampered) 200 to Json.parseToJsonElement(String(NearKit.gateway.body)).jsonObject.let { JsonObject(it + ("gateway_attestation" to NearKit.otherBootLog(it.getValue("gateway_attestation").jsonObject))) }.toString().toByteArray() else NearKit.answers(ask) }
         assertFalse(NearKit.fetch(near, reports).gatewayEvidenceBroken)
-        near.asks.clear(); tampered = true
+        near.asks.clear(); near.postQuantumAsks.clear(); tampered = true
         val refused = NearKit.fetch(near, reports)
         assertTrue("precondition: the SDK passed it and teemoon didn't", refused.gatewayCheck?.verified != null && refused.gatewayBootLog is BootLogReplay.Mismatch)
-        near.asks.clear(); tampered = false
+        near.asks.clear(); near.postQuantumAsks.clear(); tampered = false
         NearKit.fetch(near, reports)
         assertEquals(listOf("list"), near.legs().filter { it.startsWith("list") })
     }

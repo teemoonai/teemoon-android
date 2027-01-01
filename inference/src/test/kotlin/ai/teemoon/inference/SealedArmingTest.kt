@@ -1,11 +1,12 @@
-// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.0; SealedArmingTests: error, stop, plain, no-key; the intent test is
+// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.2; SealedArmingTests: error, stop, plain, no-key; the intent test is
 //        ConfidentialSessionArmingTest in :confidential: Android has no Shortcuts path, a send is prepareTurn -> currentTeeContext -> transport)
 //
-// 1.1.1 audit B1 read: a near.ai model is armed when its sealed request reaches the wire, not when a reply ends. Each test runs the
+// A near.ai model is armed when its sealed request reaches the wire, not when a reply ends. Each test runs the
 // real transport (OpenAiTransport.runTurn) against an interceptor; no network. The last test pins that arming changes no byte.
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.ModelEnclave
 import ai.teemoon.confidential.SealedModels
@@ -27,6 +28,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -37,7 +39,7 @@ class SealedArmingTest {
     private val model = "z-ai/arming-test"
 
     private fun record(key: ByteArray?) = AttestationRecord(composeHash = "test", mrtd = "test", osImageHash = "test", intelQuote = "", composeManifest = null, gpuArch = null,
-        gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key,
+        gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = key?.let(NearSealedKey::today),
         quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p")
 
     /** A near.ai context carrying [sealed] (what currentTeeContext builds for near.ai); [peer] null is a record with no usable key. */
@@ -87,13 +89,18 @@ class SealedArmingTest {
         assertTrue(sealed.ids.isEmpty())
     }
 
-    /** An attested model whose record carries no key: the context exists and nothing can be sealed, so nothing is sent and nothing arms. */
+    /** An attested model whose record carries no key: the context exists and nothing can be sealed, so there is no permit to send with and nothing arms. */
     @Test fun anAttestedTurnThatCannotBeSealedIsNotSent() {
         val sealed = SealedModels(ai.teemoon.confidential.InMemorySealedModelStore())
-        var requests = 0
-        assertTrue(send(transport({ requests++; fail(it) }, context(null, null, sealed))).isFailure)
-        assertEquals("nothing went out", 0, requests)
+        assertTrue("no protection can be made of it", ai.teemoon.confidential.protectionFor(ai.teemoon.providers.Provider.nearAI, context(null, null, sealed)) == null)
+        assertThrows(IllegalArgumentException::class.java) { ai.teemoon.confidential.permitForTests(ai.teemoon.providers.Provider.nearAI, "k", context(null, null, sealed)) }
         assertTrue(sealed.ids.isEmpty())
+    }
+
+    // protects: a message for the phone's own model cannot be built into a network request, whatever address its place has
+    @Test fun anOnDevicePermitBuildsNoNetworkRequest() {
+        val phone = ai.teemoon.providers.Provider.fireworks.copy(localModelID = "a-phone-model")
+        assertThrows(IllegalArgumentException::class.java) { OpenAiTransport(ai.teemoon.confidential.permitForTests(phone, null, null)) }
     }
 
     /**

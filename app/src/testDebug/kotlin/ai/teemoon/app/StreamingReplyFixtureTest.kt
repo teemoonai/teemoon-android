@@ -45,7 +45,7 @@ class StreamingReplyFixtureTest {
     @Test fun theScriptedReplyStreamsThroughTheViewModel() = runTest(dispatcher) {
         val texts = mutableListOf<String>()
         val vm = ChatViewModel(provider = { Provider(id = "p", name = "local", endpoint = "http://127.0.0.1:9/v1/chat/completions", model = "m", requiresAPIKey = false) },
-            makeTransport = { _, _, _, _, _, _, _ -> ScriptedReplyTransport(StreamingReplyFixture.MARKDOWN, intervalMs = 1) })
+            makeTransport = { _, _, _, _ -> ScriptedReplyTransport(StreamingReplyFixture.MARKDOWN, intervalMs = 1) })
         val collect = backgroundScope.launch(dispatcher) { vm.state.collect { s -> s.messages.lastOrNull()?.takeIf { it.role == "assistant" }?.let { texts += it.text } } }
         vm.send(StreamingReplyFixture.PROMPT); advanceUntilIdle()
         collect.cancel()

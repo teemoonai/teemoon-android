@@ -3,24 +3,23 @@
 // SendAfterWaitTest, NearCheckTest, ListedGpuEvidenceTest. iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationDecoding
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.ComposeManagerEvidence
-import ai.teemoon.nearai.DeploymentProvenance
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.GpuEvidence
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.MeasuredDeployment
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.SigningAlgorithm
-import ai.teemoon.nearai.SigningIdentity
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.VerifiedAttestation
-import ai.teemoon.nearai.json.GoJson
-import ai.teemoon.nearai.verifier.RuntimeMeasurements
-import ai.teemoon.nearai.verifier.TcbStatus
+import ai.near.inference.AttestationDecoding
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
+import ai.near.inference.DeploymentProvenance
+import ai.near.inference.ErrorCode
+import ai.near.inference.GpuEvidence
+import ai.near.inference.HttpTransport
+import ai.near.inference.MeasuredDeployment
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.SigningAlgorithm
+import ai.near.inference.SigningIdentity
+import ai.near.inference.TransportRequest
+import ai.near.inference.VerifiedAttestation
+import ai.near.inference.json.GoJson
+import ai.near.inference.verifier.RuntimeMeasurements
+import ai.near.inference.verifier.TcbStatus
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,7 +35,7 @@ class GpuBesideTest {
     private val nonce = NearKit.list.nonce
     private val other = "6b".repeat(32)
     /** The recorded list's first enclave, with [payload] as its GPU evidence. */
-    private fun report(payload: String?): AttestationReport = AttestationDecoding.decode(GoJson.read(JsonObject((NearKit.list.list[0] - "nvidia_payload") +
+    private fun report(payload: String?): AttestationReport = AttestationDecoding.decode(GoJson.read(JsonObject((NearKit.list.list[0] - "nvidia_payload") + mapOf("encryption_public_key" to JsonPrimitive("ab")) +
         if (payload == null) emptyMap() else mapOf("nvidia_payload" to JsonPrimitive(payload))).toString().toByteArray()), model = true)
 
     /** [report]'s check as the app makes it, and what anybody was asked over the network, NVIDIA among them. */
@@ -76,7 +75,7 @@ class GpuBesideTest {
     /** Whatever the SDK says of a GPU it was not shown is refused, and blocks: "verified" first of all. */
     @Test fun aResultThatVouchesForTheGpuIsRefused() {
         fun says(gpu: GpuEvidence?) = VerifiedAttestation.verified(null, AttestationReport(), SigningIdentity(SigningAlgorithm.ED25519, "00"), TcbStatus.UP_TO_DATE, emptyList(),
-            MeasuredDeployment.of(null, ComposeManagerEvidence.NOT_PROVIDED, "", RuntimeMeasurements()), DeploymentProvenance.NOT_CHECKED, gpu, null, null, "", "", false)
+            MeasuredDeployment.of(null, "", RuntimeMeasurements()), DeploymentProvenance.NOT_CHECKED, gpu, null, null, "", "", false)
         GpuBeside.requireNotVouchedFor(says(GpuEvidence.NOT_PROVIDED))
         for (gpu in listOf(GpuEvidence.VERIFIED, GpuEvidence("nonce_bound"), null)) {
             val e = runCatching { GpuBeside.requireNotVouchedFor(says(gpu)) }.exceptionOrNull()
@@ -86,9 +85,9 @@ class GpuBesideTest {
 
     /** The copy without the evidence is the same report in everything else: a field the SDK adds one day would be lost without a word. */
     @Test fun theCopyLeavesOutTheEvidenceAndNothingElse() {
-        val whole = report("""{"nonce":"$nonce"}"""); val copy = GpuBeside.without(whole)
+        val whole = report("""{"nonce":"$nonce"}"""); val copy = GpuBeside.without(whole); assertEquals("ab", copy.encryptionPublicKey)
         val getters = AttestationReport::class.java.methods.filter { it.name.startsWith("get") && it.parameterCount == 0 && it.name != "getClass" }
-        assertEquals("a field the SDK added: carry it over in GpuBeside.without", 15, getters.size)
+        assertEquals("a field the SDK added: carry it over in GpuBeside.without", 16, getters.size)
         for (g in getters) if (g.name == "getNvidiaPayload") assertNull(g.invoke(copy)) else assertEquals(g.name, g.invoke(whole), g.invoke(copy))
         assertTrue("the fixture fills most of them", getters.count { val v = it.invoke(whole); v != null && v.toString().isNotEmpty() } > 9)
     }

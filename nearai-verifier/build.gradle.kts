@@ -6,7 +6,7 @@
 // docs/JSENGINE_VERIFIER_DESIGN.md. No code is generated from the modules: they are resources.
 //
 // Pins, twice:
-//  - build time: shipModules refuses to copy a module whose SHA-256 is not the one in the vendored wasm/SHA256SUMS, AND the one
+//  - build time: shipModules refuses to copy a module whose SHA-256 is not the one in the vendored engine-glue/SHA256SUMS, AND the one
 //    this file names below (so a re-vendor that changes a module and its SHA256SUMS together still fails here until this file is
 //    reviewed). tools/check_verifier_assets.py holds the packaged APK/AAB to the same pins, with the glue and self-test requests.
 //    The glue and the six self-test requests (engine-glue/) are copied the same way, held to the vendored engine-glue/SHA256SUMS.
@@ -23,11 +23,10 @@ plugins {
 }
 
 val sdk = rootProject.file("vendor/nearai-inference-sdk-mobile")
-val wasmDir = sdk.resolve("wasm")
-val glueDir = sdk.resolve("engine-glue")
+val pinFile = sdk.resolve("kotlin/engine-glue/SHA256SUMS")
 val shipped = layout.buildDirectory.dir("generated/modules")
 
-/** The pins this build accepts: the same values as the vendored wasm/SHA256SUMS and the SDK's VerifierModule. */
+/** The pins this build accepts: the same values as the vendored engine-glue/SHA256SUMS and the SDK's VerifierModule. */
 val reviewedPins = mapOf(
     "snp-tdx-verifier.wasm" to "8530ddabda45fe16136783576d2510f93042fba938acda8abfbb640ad6842bc3",
     "dcap.wasm" to "754c950896785f37bc64a50f84da5f3dbccd1675cea3f1d9386c1036f8e1b65e",
@@ -45,42 +44,32 @@ dependencies {
 
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
-/** The pinned glue and the engine's six self-test requests, as the SDK's own build ships them. */
-val glueFiles = listOf("verifier-glue.js") + listOf("verify-turin-embedded.snp", "verify-turin-tampered.snp", "deploy-v2.snp", "deploy-v2-tampered.snp",
-    "verify.dcap", "verify-tampered.dcap").map { "self-test/$it.json" }
+val shippedFiles = mapOf(
+    "snp-tdx-verifier.wasm" to sdk.resolve("go/internal/snp_tdx_verifier/snp-tdx-verifier.wasm"),
+    "dcap.wasm" to sdk.resolve("go/internal/dcap/dcap.wasm"),
+    "verifier-glue.js" to sdk.resolve("kotlin/engine-glue/verifier-glue.js"),
+) + listOf("verify-turin-embedded.snp", "verify-turin-tampered.snp", "deploy-v2.snp", "deploy-v2-tampered.snp", "verify.dcap", "verify-tampered.dcap")
+    .associate { "self-test/$it.json" to sdk.resolve("test-fixtures/mobile/self-test/$it.json") }
 
-/** The two pinned modules, the glue and the self-test requests, copied into the library's resources only when every pin holds. */
 val shipModules = tasks.register("shipModules") {
-    // locals, not script properties: the configuration cache cannot serialize a reference to the script
-    val wasmDir = wasmDir
-    val glueDir = glueDir
-    val glueFiles = glueFiles
+    // external: the configuration cache cannot serialize a reference to the script, so these are locals
+    val pinFile = pinFile
+    val shippedFiles = shippedFiles
     val shipped = shipped
     val reviewedPins = reviewedPins
-    inputs.files(reviewedPins.keys.map { wasmDir.resolve(it) } + wasmDir.resolve("SHA256SUMS"))
-    inputs.files(glueFiles.map { glueDir.resolve(it) } + glueDir.resolve("SHA256SUMS"))
+    inputs.files(shippedFiles.values + pinFile)
     inputs.property("reviewedPins", reviewedPins)
     outputs.dir(shipped)
     doLast {
-        fun pinsOf(dir: File) = dir.resolve("SHA256SUMS").readLines().filter { it.isNotBlank() }
-            .associate { line -> line.split(Regex(" +")).let { it[1] to it[0] } }
-        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        val pins = pinsOf(wasmDir)
-        val gluePins = pinsOf(glueDir)
-        val out = shipped.get().asFile.resolve("ai/teemoon/nearai/verifier")
+        val pins = pinFile.readLines().filter { it.isNotBlank() }.associate { line -> line.split(Regex(" +")).let { it[1] to it[0] } }
+        val out = shipped.get().asFile.resolve("ai/near/inference/verifier")
         shipped.get().asFile.deleteRecursively()
-        out.mkdirs()
-        for (file in reviewedPins.keys) {
-            val bytes = wasmDir.resolve(file).readBytes()
-            val actual = sha256(bytes)
-            check(actual == pins[file]) { "$file does not match the vendored wasm/SHA256SUMS: $actual" }
-            check(actual == reviewedPins[file]) { "$file is not the reviewed pin in nearai-verifier/build.gradle.kts: $actual" }
-            out.resolve(file).writeBytes(bytes)
-        }
-        for (file in glueFiles) {
-            val bytes = glueDir.resolve(file).readBytes()
-            check(sha256(bytes) == gluePins[file]) { "$file does not match the vendored engine-glue/SHA256SUMS: ${sha256(bytes)}" }
-            out.resolve(file).apply { parentFile.mkdirs() }.writeBytes(bytes)
+        for ((name, file) in shippedFiles) {
+            val bytes = file.readBytes()
+            val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            check(actual == pins[name]) { "$name does not match the vendored engine-glue/SHA256SUMS: $actual" }
+            check(actual == (reviewedPins[name] ?: actual)) { "$name is not the reviewed pin in nearai-verifier/build.gradle.kts: $actual" }
+            out.resolve(name).apply { parentFile.mkdirs() }.writeBytes(bytes)
         }
     }
 }
@@ -97,12 +86,12 @@ sourceSets.main {
 sourceSets.test { java.srcDir(sdk.resolve("kotlin/verifier/src/test/java")) }
 sourceSets.testFixtures { resources.srcDir(sdk.resolve("kotlin/verifier/src/testFixtures/resources")) }
 
-/** The cross-check's requests (the SDK's verifier-fixtures/requests/make-requests.py), written from the vendored fixtures. */
+/** The cross-check's requests (cross-check/make-requests.py), written from the vendored fixtures. */
 val crossCheckRequests = tasks.register<Exec>("crossCheckRequests") {
-    val script = sdk.resolve("verifier-fixtures/requests/make-requests.py")
+    val script = file("cross-check/make-requests.py")
     val out = layout.buildDirectory.dir("cross-check/requests")
     inputs.file(script)
-    inputs.dir(sdk.resolve("verifier-fixtures")); inputs.dir(sdk.resolve("test-fixtures"))
+    for (path in listOf("test-fixtures", "go", "rs")) inputs.dir(sdk.resolve(path))
     outputs.dir(out)
     doFirst { out.get().asFile.deleteRecursively() }
     commandLine("python3", "-I", script.path, out.get().asFile.path)
@@ -129,6 +118,7 @@ tasks.test {
     systemProperty("repo.root", sdk.absolutePath)
     dependsOn(crossCheckRequests)
     inputs.dir(crossCheckRequests.map { it.outputs.files.singleFile })
+    inputs.file("cross-check/replies.sha256")
     systemProperty("verifier.crossCheckRequests", layout.buildDirectory.dir("cross-check/requests").get().asFile.path)
     requireNode(this)
 }
@@ -138,16 +128,16 @@ tasks.test {
 // (no internal member visible to Java, what Java app code cannot do) pass with it.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { compilerOptions { freeCompilerArgs.add("-Xjvm-expose-boxed") } }
 
-// The SDK's Android API scan (vendor/.../ci/android-api-scan.py), on this library's jar as an AAR's classes.jar, against the app's
+// The SDK's Android API scan (vendor/.../kotlin/scripts/android-api-scan.py), on this library's jar as an AAR's classes.jar, against the app's
 // minSdk and the SDK platform's api-versions.xml. A class that references an API above minSdk fails to link on an older phone, and
 // then every verification there fails (closed). Runs before this module's tests, so `./gradlew test` holds it. On CI (CI=true) a
-// missing api-versions.xml fails the task; on a developer's machine with no Android SDK it is skipped, saying so. (Until 's
+// missing api-versions.xml fails the task; on a developer's machine with no Android SDK it is skipped, saying so. (Before the
 // JavaScriptEngine change it also scanned Chicory's jars; the library now has no third-party runtime but kotlinx.serialization.)
 val androidApiScan = tasks.register<Exec>("androidApiScan") {
     val sdk = sdk   // a local, not the script's: the configuration cache cannot serialize the script
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     val aar = layout.buildDirectory.file("api-scan/nearai-verifier.aar")
-    val script = sdk.resolve("ci/android-api-scan.py")
+    val script = sdk.resolve("kotlin/scripts/android-api-scan.py")
     // the app's own minSdk, read from its build file: one source
     val appMinSdk = Regex("""minSdk = (\d+)""").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
     val sdkDir = (rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.removePrefix("sdk.dir=")

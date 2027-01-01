@@ -8,8 +8,8 @@ import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Backlog #78 (2026-12-15): a JVM test that falls back to a live client fails, rather than reaching near.ai. An earlier run of the #78
- * tests did reach it, and the brief was 0 network calls. Every OkHttpClient without an explicit proxy, and every URLConnection, asks
+ * A JVM test that falls back to a live client fails, rather than reaching near.ai. An earlier run of the stale-host
+ * tests did reach it, and there are to be 0 network calls. Every OkHttpClient without an explicit proxy, and every URLConnection, asks
  * [ProxySelector.getDefault] for its route first, so a selector that refuses every host but loopback and RFC 2606 `.invalid` stops
  * the call before a socket opens (the container's JAVA_TOOL_OPTIONS would otherwise route it through the agent proxy) and records it.
  * A refused call can be swallowed by the code under test (an attestation leg that fails reads as an outage), so [check] is what

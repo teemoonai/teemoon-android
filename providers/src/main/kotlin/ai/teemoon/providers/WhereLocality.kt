@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/WhereLocality.swift (iOS v1.3.0)
+// ports: teemoon/Providers/WhereLocality.swift (iOS v1.3.2)
 package ai.teemoon.providers
 
 /**

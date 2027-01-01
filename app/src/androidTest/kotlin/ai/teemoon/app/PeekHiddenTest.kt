@@ -1,12 +1,12 @@
 package ai.teemoon.app
 
-// android-only: the red-first device test for fix/120-peek-hidden (the maintainer 2026-12-09 watching a Pixel run of 452f4720, via review: "I can clearly
-// see the moon in the composer blurred but visible"). The e2e app on the `teemoon` AVD: a seeded long thread on a fake local endpoint, nothing
-// sent; the teemoon theme, its moon in its peek seat on the composer panel's top edge. His iPhone (the planning notes
-// reference.png) shows none of the peeker through the panel: the panel hides what is behind it, the character as the transcript.
+// android-only: the red-first device test for fix/120-peek-hidden (on a Pixel run of 452f4720 the moon was clearly
+// visible, blurred, in the composer). The e2e app on the `teemoon` AVD: a seeded long thread on a fake local endpoint, nothing
+// sent; the teemoon theme, its moon in its peek seat on the composer panel's top edge. An iPhone
+// (reference.png) shows none of the peeker through the panel: the panel hides what is behind it, the character as the transcript.
 //
 // iOS hides it the same way (teemoon-ios 09461509, ChatView.swift:445-455 `peekerCover`, drawn under the panel at :693-694: the chat's ground
-// in the panel's shape across the peeker's columns, so dark's glass blurs flat ground; stills the planning notes
+// in the panel's shape across the peeker's columns, so dark's glass blurs flat ground; stills
 // 09461509/). This is iOS's check, JumpCharacterChatTests.testThePanelCoversAPeekersLowerPart (teemoonTests/JumpCharacterChatTests.swift:166),
 // on the device: every peeker theme, light and dark, every pixel of the panel's body over the character equals the panel's own colour within
 // [LIMIT] (8/255 a channel, iOS's). Android's panel draws no glass rim (no refraction), so iOS's dark rim allowance (`glassRimRows`) has no
@@ -157,7 +157,7 @@ class PeekHiddenTest {
             worst.second.off == 0)
     }
 
-    /** Every offered theme whose character peeks, teemoon first (its moon is the one the maintainer saw, and the one ducked). */
+    /** Every offered theme whose character peeks, teemoon first (its moon is the one saw, and the one ducked). */
     private val peekers = listOf(ThemeId.TEEMOON) + Themes.all.filter { it.character?.seat == CharacterSeat.PEEK && it.id != ThemeId.TEEMOON }.map { it.id }
 
     @Test fun peekersDark() = assertHidden(AppAppearanceMode.DARK, peekers, duck = true)

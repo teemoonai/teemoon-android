@@ -1,13 +1,13 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0) — the transport over the LocalEngineFactory seam (the
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2) — the transport over the LocalEngineFactory seam (the
 //        LiteRT-LM binding itself is :ondevice's LiteRtLmEngineFactory); EngineCache.building: one build per key,
 //        shared; the engine is discarded when the turn ends, never under it
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; residentServes; the vision executor only for an image turn, IMAGES.md §4b)
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; thinking, thinkingReserveTokens, strippingInlineThought, the
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; residentServes; the vision executor only for an image turn, IMAGES.md §4b)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; thinking, thinkingReserveTokens, strippingInlineThought, the
 //        "thinking" header, wasTruncated at the cap; 7cd8c10's ThinkingConfig for Think Harder)
 //
 // On-device inference: the on-device GenerationTransport. Tool calling is wired
 // through LiteRTToolBridge; the shared GenerationEngine loop sits above.
-// history images: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; IMAGES.md §4b (iOS v1.3.0)).
+// history images: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; IMAGES.md §4b (iOS v1.3.2)).
 package ai.teemoon.inference
 
 import kotlinx.coroutines.sync.withLock
@@ -53,7 +53,7 @@ class LocalEngineCache(
     private val building = HashMap<Key, Deferred<LocalEngineHandle>>()
     private var evictionPending = false
     /**
-     * One build at a time (A5, pm sweep 2026-11-06). Each build evicts what is resident before it loads, but two at
+     * One build at a time (A5, sweep). Each build evicts what is resident before it loads, but two at
      * once (a warm-up of one bundle, a turn on another) each evicted only what was there before either started, and
      * both kept their engine. Serialised, the second evicts the first. It also keeps the runtime's process-global
      * speculative-decoding flag, set per open, from being set by one build under the other.
@@ -81,8 +81,8 @@ class LocalEngineCache(
     }
 
     /**
-     * A deleted chat's text must not outlive it in a kept conversation (iOS; the maintainer, 2026-10-19: "yes clear on
-     * delete"). The kept state is per engine, not per thread, so all of it goes and the next on-device turn seeds
+     * A deleted chat's text must not outlive it in a kept conversation (iOS:
+     * clear on delete). The kept state is per engine, not per thread, so all of it goes and the next on-device turn seeds
      * again; the engines and their weights stay loaded. Like an eviction, never under a running turn: it waits for
      * [afterTurn].
      */
@@ -160,7 +160,7 @@ class LocalEngineCache(
 
 /**
  * Whether a resident engine can run this turn: a vision engine serves text too, so only an image turn on a text-only
- * engine rebuilds. The engine decides vision at creation (iOS LiteRTTransport.residentServes (iOS v1.3.0)).
+ * engine rebuilds. The engine decides vision at creation (iOS LiteRTTransport.residentServes (iOS v1.3.2)).
  */
 fun residentServes(residentVision: Boolean, wantsVision: Boolean): Boolean = residentVision || !wantsVision
 
@@ -193,7 +193,7 @@ class LiteRTTransport(
     /** This bundle is NPU-compiled and runs on the NPU alone; see LocalEngineFactory.open. */
     private val requireNpu: Boolean = false,
     /**
-     * the maintainer 2026-10-26 (a): the general file an NPU bundle's image turns run on (it carries the vision encoder; the NPU
+     * The general file an NPU bundle's image turns run on (it carries the vision encoder; the NPU
      * bundle does not). Null when [modelPath] is the general file itself, or the general file is not downloaded.
      */
     private val imageModelPath: String? = null,
@@ -225,7 +225,7 @@ class LiteRTTransport(
         val lastContent = messages.lastOrNull()?.get("content")
         val lastText = textOf(lastContent)
         val lastImages = imagesOf(lastContent)
-        // IMAGES.md §4b (iOS v1.3.0): earlier turns carry their images too (ImageHistory.applyOnDevice chose them), and any
+        // IMAGES.md §4b (iOS v1.3.2): earlier turns carry their images too (ImageHistory.applyOnDevice chose them), and any
         // image in the request, the question's or an earlier one, needs the vision engine, the memory check and the mark.
         val prior = messages.dropLast(1).filter { it["role"] != "system" }
         val anyImages = lastImages.isNotEmpty() || prior.any { imagesOf(it["content"]).isNotEmpty() }
@@ -250,7 +250,7 @@ class LiteRTTransport(
         // The answer reserve was sized for an 8192 window; an NPU bundle's window is 4096, where 4800 would leave
         // the history budget negative and drop every prior turn. Reserve a third of a small window instead.
         val answerReserve = minOf(ANSWER_RESERVE_TOKENS, contextTokens / 3)
-        // a turn with images was a content array: its text and its images both seed (§4b (iOS v1.3.0); it was dropped whole)
+        // a turn with images was a content array: its text and its images both seed (§4b (iOS v1.3.2); it was dropped whole)
         val seeded = trimmedHistory(prior, budgetTokens = contextTokens - estimatedTokens(systemMessage ?: "") - estimatedTokens(lastText) - lastImages.size * VISION_TOKENS_PER_IMAGE - answerReserve, log = log)
             .map { m -> Triple(role(m["role"] as? String), textOf(m["content"]), imagesOf(m["content"])) }
             .filter { (_, text, images) -> text.isNotEmpty() || images.isNotEmpty() }
@@ -297,8 +297,8 @@ class LiteRTTransport(
         // THE ANSWER ONLY reaches the screen, as with every cloud model: their reasoning arrives in its own field and
         // the transcript shows the "thinking…" chip, never the tokens. Gemma writes its thinking INTO the text
         // (`<think>` or the Tensor bundle's `<|channel>thought`), so it streamed as body text in an open disclosure —
-        // the one model that did (user, 2026-10-02: "just use the thinking chip rather than showing the thinking
-        // tokens to be consistent"). While only thinking has arrived nothing is emitted and the chip stays up; the
+        // the one model that did (the thinking chip is used rather than showing the thinking
+        // tokens, to be consistent). While only thinking has arrived nothing is emitted and the chip stays up; the
         // reasoning is kept in TurnResult.reasoning, where the cloud path keeps it.
         var lastShown = ""
         var firstTokenAt: Instant? = null
@@ -395,7 +395,7 @@ class LiteRTTransport(
             if (budgetTokens <= 0) return emptyList()
             val kept = ArrayList<Map<String, Any>>(); var used = 0
             for (message in messages.asReversed()) {
-                // an earlier turn's images count as the vision tokens they prefill (§4b (iOS v1.3.0))
+                // an earlier turn's images count as the vision tokens they prefill (§4b (iOS v1.3.2))
                 val cost = estimatedTokens(textOf(message["content"])) + imagesOf(message["content"]).size * VISION_TOKENS_PER_IMAGE
                 if (used + cost > budgetTokens) break
                 used += cost; kept.add(0, message)
@@ -411,7 +411,7 @@ class LiteRTTransport(
         fun prettyMessages(messages: List<Map<String, Any>>): String? = runCatching { pretty.encodeToString(JsonElement.serializer(), JsonArray(messages.map { toJson(it) })) }.getOrNull()
 
         /**
-         * The card's request body (iOS; the maintainer, 2026-10-22: Gemma's card said "tools-offered: 1" and showed no
+         * The card's request body (iOS: without it Gemma's card said "tools-offered: 1" and showed no
          * tool): the messages and the tools the model was given, in the cloud card's `tools` shape from the same mapping
          * the wire uses ([OpenAiTransport.wireTools]), keys sorted. No tools offered, no `tools` key: the body is as it
          * was. Display only — built from the list handed to the runtime this turn; nothing the model gets changes.

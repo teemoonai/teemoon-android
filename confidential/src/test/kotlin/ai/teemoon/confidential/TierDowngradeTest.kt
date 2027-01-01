@@ -1,4 +1,4 @@
-// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.0; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
+// ports: teemoonTests/TierDowngradeTests.swift (iOS v1.3.2; 1.1.1 item 1, docs/TIER_DOWNGRADE.md, 1.1.0 audit LOW)
 //
 // A near.ai model a send went to sealed, now listed third-party or proxied, asks once before its first plain send.
 package ai.teemoon.confidential
@@ -41,7 +41,7 @@ class TierDowngradeTest {
     }
 
     /**
-     * 2026-11-20 (iOS's fail-safe, SealedModels.Read.unreadable): a list teemoon can't read is never
+     * iOS's fail-safe, SealedModels.Read.unreadable: a list teemoon can't read is never
      * "nothing was sealed". The active plain near.ai model is owed the ask, and nothing overwrites the list while it
      * can't be read (a write would drop the ids it holds); another provider still never asks.
      */
@@ -130,7 +130,7 @@ class TierDowngradeTest {
     }
 
     /**
-     * 1.1.1 audit B1 read (iOS): a confirmation given before the flip, on the record the session still holds, never
+     * iOS: a confirmation given before the flip, on the record the session still holds, never
      * answers the downgrade ask; only its own "send without encryption" does. A flip refreshes nothing, so the record stays.
      */
     @Test fun anEarlierConfirmationNeverAnswersTheDowngradeAsk() {
@@ -183,7 +183,7 @@ class TierDowngradeTest {
     }
 
     /**
-     * Approved by the maintainer 2026-12-26, word for word; the message names the model too. (1.1.1 audit B1.) The way through, "send without encryption", is pinned in app's SendChoicesTest.
+     * Approved wording, word for word; the message names the model too. The way through, "send without encryption", is pinned in app's SendChoicesTest.
      */
     @Test fun theAskIsTheApprovedCopyExactly() {
         val sealed = SealedModels(ai.teemoon.confidential.InMemorySealedModelStore()); sealed.arm(model)

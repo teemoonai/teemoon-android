@@ -1,7 +1,7 @@
-// ports: teemoonTests (iOS port pending (1.2.2); cause 3: a re-verify ends when no fetch is in flight, and reads its own
+// ports: teemoonTests (iOS port pending (1.2.2); a re-verify ends when no fetch is in flight, and reads its own
 //        fetch's answer; TLA+ TeemoonTrust ReverifyDone guarded on ~fetching, ReverifyReadsItsOwnFetch, must-fail rv_reverifyNoWait)
 //
-// : re-verify kept the old record on screen (keepExisting) and its wait returned as soon as A record was there, which
+// Re-verify kept the old record on screen (keepExisting) and its wait returned as soon as A record was there, which
 // was the old one: the alert's re-verify then answered from the verdict it was meant to replace.
 package ai.teemoon.confidential
 
@@ -26,7 +26,7 @@ import org.junit.Before
 import org.junit.Test
 
 class ReverifyWaitsTest {
-    // : a fallback to a live client fails the test (testFixtures NoNetwork)
+    // A fallback to a live client fails the test (testFixtures NoNetwork)
     @After fun noNetwork() = NoNetwork.check()
     @Before fun offline() {
         NoNetwork.install()

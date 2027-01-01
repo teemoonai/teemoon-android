@@ -1,10 +1,10 @@
-// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.3.0; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.3.0)
+// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.3.2; per provider: ReasoningControl), teemoonTests/ThinkHarderTests.swift (iOS v1.3.2)
 //        + Android-only: the transport's body with no effort is pinned byte-for-byte to the 1.0.5 shape, and a set
 //        effort lands in that body, every round alike.
 //
 // Effort maps to each provider's own parameter, and only where it was seen
-// to work (live probes 2026-10-19). Chat sends low by default (the maintainer,
-// 2026-10-19, via the review's eval v2: 5 models × 3 levels × 24 objective tasks).
+// to work (live probes 2026-10-19). Chat sends low by default (from
+// an eval: 5 models × 3 levels × 24 objective tasks).
 // null changes nothing at the transport: that send is byte-identical to 1.0.5.
 package ai.teemoon.inference
 
@@ -178,7 +178,7 @@ class ReasoningEffortTest {
 
     /**
      * With no pick — what AppSettings hands over with developer mode off, whatever is stored — the body on the wire is
-     * byte-identical to the 1.0.x send's low, whether the transport asks a chooser or not (2026-11-13; iOS asserts the
+     * byte-identical to the 1.0.x send's low, whether the transport asks a chooser or not (iOS asserts the
      * same). The control: a pick does change the bytes.
      */
     @Test fun withNoPickTheBodyIsTheSameBytesWhateverTheChooser() {

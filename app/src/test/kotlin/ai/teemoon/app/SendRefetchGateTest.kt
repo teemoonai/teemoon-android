@@ -1,4 +1,4 @@
-// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.3.0; ComposerRefetchBeforeAskTests: aHeldRetryIsRetiredOnTheReRead, aSwitchDuringTheWaitDropsTheTap,
+// ports: teemoonTests/KeyRejectedTests.swift (iOS v1.3.2; ComposerRefetchBeforeAskTests: aHeldRetryIsRetiredOnTheReRead, aSwitchDuringTheWaitDropsTheTap,
 //        stillOfflineAsksOnItsOwnAnswerOnce's running-flag reset)
 //
 // The composer's refetch before it asks (SendRefetchGate; after-112 B_nearai). Audit of c172a4bd, 2026-11-27: a refetch that throws
@@ -159,7 +159,7 @@ class SendRefetchGateTest {
     }
 
     /**
-     * A tap sends the message as it was at the tap (the maintainer's call, 2026-12-22): a draft edited during the refetch went out as it
+     * A tap sends the message as it was at the tap: a draft edited during the refetch went out as it
      * stood when near.ai answered, mid-sentence. protects: nothing typed after the tap is sent by it, and it stays in the field.
      */
     @Test fun aDraftEditedDuringTheRefetchIsNotSent() = runTest {

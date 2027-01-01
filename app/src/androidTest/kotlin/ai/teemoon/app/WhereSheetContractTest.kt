@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView+FirstRun.swift (iOS v1.3.0; `.swipeActions(edge: .trailing) { rowDestructiveActions(row) }`
-//        and the row's context menu), teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.0; rowDestructiveActions) — the
+// ports: teemoon/Views/Where/WhereSheetView+FirstRun.swift (iOS v1.3.2; `.swipeActions(edge: .trailing) { rowDestructiveActions(row) }`
+//        and the row's context menu), teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.2; rowDestructiveActions) — the
 //        interaction contract of a `ready now` row: what a swipe and a long press offer, and that they agree.
 package ai.teemoon.app
 
@@ -28,12 +28,6 @@ import java.io.File
 import ai.teemoon.providers.Provider
 import ai.teemoon.providers.WhereProviderPresentation
 import android.graphics.Bitmap
-
-/**
- * The seeded near.ai preset's row, as the where sheet labels it. DERIVED, not typed: these journeys named "glm-5.2"
- * and broke when the preset's default moved off that retired model (b760889) — nothing on the JVM could see it.
- */
-private val NEAR_AI_ROW = WhereProviderPresentation.modelLabel(Provider.nearAI)
 
 /**
  * A `ready now` row on iOS carries its destructive action as a trailing swipe AND in its context menu, and the two are

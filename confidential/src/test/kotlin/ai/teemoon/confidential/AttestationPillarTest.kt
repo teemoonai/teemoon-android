@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationPillarTests.swift (iOS v1.3.0)
+// ports: teemoonTests/AttestationPillarTests.swift (iOS v1.3.2)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -120,13 +120,13 @@ class AttestationPillarTest {
         assertFalse(pillar(s, "hardware")!!.summaryLine.contains("confirmed"))
     }
 
-    /** iOS AppStateTests.theGPURowSaysCheckingUntilNVIDIAAnswers (341a62a3; A2 (iOS v1.3.0)): checking until NVIDIA answers, then NVIDIA's result. */
+    /** iOS AppStateTests.theGPURowSaysCheckingUntilNVIDIAAnswers (341a62a3; A2 (iOS v1.3.2)): checking until NVIDIA answers, then NVIDIA's result. */
     @Test fun theGPURowSaysCheckingUntilNVIDIAAnswers() {
         val record = AttestationRecord.preview.copy(nvidiaPayload = "{}")
         assertEquals("Checking GPU evidence with NVIDIA…", summary(record, state = AttestationState.VERIFYING).gpuRowDetail)
         val answered = summary(record, nras = NrasVerification.Verified)
         assertEquals("NVIDIA confirmed genuine GPUs for this request.", answered.gpuRowDetail)
-        // trust-hardware-fail-lines 2 (the maintainer 2026-11-06): a failed or inconclusive NVIDIA check says NVIDIA's reason,
+        // trust-hardware-fail-lines 2: a failed or inconclusive NVIDIA check says NVIDIA's reason,
         // never "verified via gateway" beside its ✕
         assertEquals("nonce mismatch", summary(record, nras = NrasVerification.Failed("nonce mismatch")).gpuRowDetail)
         assertEquals("service unreachable", summary(record, nras = NrasVerification.Inconclusive("service unreachable")).gpuRowDetail)
@@ -170,7 +170,7 @@ class AttestationPillarTest {
     }
 
     /**
-     * trust-unchecked-glyph (the maintainer 2026-11-06): a quote Intel couldn't check gets its own state — the orange "couldn't
+     * trust-unchecked-glyph: a quote Intel couldn't check gets its own state — the orange "couldn't
      * check" mark, not the red ✕ of a failed one — and its pillar never reads verified.
      */
     @Test fun anUncheckedQuoteIsItsOwnState() {

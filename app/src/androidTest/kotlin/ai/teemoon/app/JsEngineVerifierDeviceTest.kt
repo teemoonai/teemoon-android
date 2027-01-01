@@ -1,22 +1,22 @@
 package ai.teemoon.app
 
-// Android-only (no Swift source;, design docs/JSENGINE_VERIFIER_DESIGN.md §8 "Needs the Pixel"): near.ai's modules in Jetpack
+// Android-only (no Swift source; design docs/JSENGINE_VERIFIER_DESIGN.md §8 "Needs the Pixel"): near.ai's modules in Jetpack
 // JavaScriptEngine on a real WebView sandbox, through the engine alone (AndroidVerifierEngine.create, the app's only way in): rows 2
 // and 14 on the device, and the measurements P1 and P5. One class, for tools/device.sh. The AVD runs it too, to set
 // JsSandboxEngine.MIN_WEBVIEW_MAJOR (the lower of the AVD image's and the Pixel's). The glue driven through the raw seam (rows 2, 9,
-// 12, P2) is the adapter module's SandboxSeamDeviceTest: the seam is internal to the SDK (security review of, round 3).
+// 12, P2) is the adapter module's SandboxSeamDeviceTest: the seam is internal to the SDK (from a security review).
 //
 // One engine per process: Jetpack JavaScriptEngine allows one connection per process, and once the app's engine had connected, every
 // test after the first that made its own engine failed "Binding to already bound service" (the device run, 2026-12-20). Every
 // AndroidVerifierEngine.create here returns the process's one engine, the one AppState installs, and its one connection serves all.
 
-import ai.teemoon.nearai.verifier.JsSandboxEngine
-import ai.teemoon.nearai.verifier.VerifierEngine
-import ai.teemoon.nearai.verifier.VerifierException
-import ai.teemoon.nearai.verifier.VerifierLimits
-import ai.teemoon.nearai.verifier.VerifierModule
-import ai.teemoon.nearai.verifier.android.AndroidVerifierEngine
-import ai.teemoon.nearai.verifier.callIn
+import ai.near.inference.verifier.JsSandboxEngine
+import ai.near.inference.verifier.VerifierEngine
+import ai.near.inference.verifier.VerifierException
+import ai.near.inference.verifier.VerifierLimits
+import ai.near.inference.verifier.VerifierModule
+import ai.near.inference.verifier.android.AndroidVerifierEngine
+import ai.near.inference.verifier.callIn
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry

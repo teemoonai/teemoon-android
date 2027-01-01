@@ -1,4 +1,4 @@
-// The maintainer 2026-11-13 on the Pixel: "when teemoon is verifying near the ui slows down". The session's scope is the main
+// Seen on a Pixel: the UI slowed down while near.ai was being verified. The session's scope is the main
 // thread, and the verifiers only left it for their HTTP: quote parsing, the native DCAP check (X.509 chain, signatures,
 // CRLs) up to four times, the TDX chain, the NRAS JWT and the report decodes all ran on it, between the fetches.
 //

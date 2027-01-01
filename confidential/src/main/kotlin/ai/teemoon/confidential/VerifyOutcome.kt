@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/VerifyOutcome.swift (iOS, not in its public tree; backlog #10 part 2: typed outcomes for the DCAP, NRAS and TLS-probe verifiers)
+// ports: teemoon/Confidential/VerifyOutcome.swift (iOS, not in its public tree; part 2: typed outcomes for the DCAP, NRAS and TLS-probe verifiers)
 //
 // Typed outcomes for the DCAP, NVIDIA NRAS and model-node TLS-probe verifiers, one case per catalogue row
 // (docs/VERIFY_FAILURES.md 31-39, 47-69). Display only: the send gate reads the legacy verdict each one maps to
@@ -132,7 +132,7 @@ sealed class DcapOutcome {
     data object CrossCheck : DcapOutcome()                                           // 38
     data object ListedNoQuote : DcapOutcome()                                        // 39
     /**
-     * near.ai's verifier could not run on this phone (#137 round 2; no catalogue row yet, iOS port pending (1.2.2)): not loaded, its pin
+     * near.ai's verifier could not run on this phone (no catalogue row yet, iOS port pending (1.2.2)): not loaded, its pin
      * refused, out of time or memory, trapped. Not evidence about the quote; blocks under [ConfidentialSession.DCAP_LOCAL_FAULT].
      */
     data class LocalFault(val detail: String, val engineUnavailable: Boolean = false) : DcapOutcome()
@@ -142,23 +142,23 @@ sealed class DcapOutcome {
     data class SnpVerified(val reportDataHex: String) : DcapOutcome() { override val tcbStatus: DcapTcbStatus get() = DcapTcbStatus.UP_TO_DATE }
     data class SnpRefused(val reason: String) : DcapOutcome()
     data class SnpUnreachable(val detail: String) : DcapOutcome()
-    /** near.ai's verifier could not run on this phone for an SEV-SNP report (#137 round 2): as [LocalFault], in AMD's slot. */
+    /** near.ai's verifier could not run on this phone for an SEV-SNP report: as [LocalFault], in AMD's slot. */
     data class SnpLocalFault(val detail: String, val engineUnavailable: Boolean = false) : DcapOutcome()
-    /** AMD's revocation list outside its window after a fresh fetch (round 4): revocation unchecked. Hard (it blocks), not a verifier fault. */
+    /** AMD's revocation list outside its window after a fresh fetch: revocation unchecked. Hard (it blocks), not a verifier fault. */
     data class SnpRevocationUnchecked(val detail: String) : DcapOutcome()
     /**
      * AMD's revocation list, or a VCEK or chain this phone fetched from AMD, could not be used: unreadable, or refused for anything but its
-     * window (security review of #137, 2026-12-19). Not evidence about the enclave: couldn't check, and it blocks.
+     * window. Not evidence about the enclave: couldn't check, and it blocks.
      */
     data class SnpCollateralUnusable(val detail: String) : DcapOutcome()
     /**
-     * AMD's key server answered HTTP 429 for the chip's certificate after one quiet retry, or is inside the back-off after it (#155).
+     * AMD's key server answered HTTP 429 for the chip's certificate after one quiet retry, or is inside the back-off after it.
      * Reached, not unreachable: couldn't check yet, and it blocks (a hard failure, never the soft ask an outage gets).
      */
     data class SnpBusy(val detail: String) : DcapOutcome()
     /**
-     * Intel's revocation list in the collateral this phone fetched was outside its window (dcap-qvl's CrlExpired; security review of
-     * #137, 2026-12-19): revocation couldn't be checked, as [SnpRevocationUnchecked] for AMD. Was [VerifyFailed] ("the hardware quote
+     * Intel's revocation list in the collateral this phone fetched was outside its window (dcap-qvl's CrlExpired)
+     * revocation couldn't be checked, as [SnpRevocationUnchecked] for AMD. Was [VerifyFailed] ("the hardware quote
      * failed intel dcap verification"). It blocks; the collateral is dropped so the next check fetches it again.
      */
     data class RevocationUnchecked(val detail: String) : DcapOutcome()
@@ -188,9 +188,9 @@ sealed class DcapOutcome {
         }
 
     /**
-     * The verdict the gates read. Its strings are the ones each row printed before it was typed: never edit one here. The rows #137
+     * The verdict the gates read. Its strings are the ones each row printed before it was typed: never edit one here. The rows the SDK adoption
      * added carry no SDK text: an exception's message is the log's and the request card's ([logDetail]), never a user-visible reason
-     * (security review of #137, 2026-12-19).
+     *.
      */
     val verification: DcapVerification
         get() = when (this) {
@@ -205,7 +205,7 @@ sealed class DcapOutcome {
             is VerifyFailed -> DcapVerification.Failed(dcapError)
             CrossCheck -> DcapVerification.Failed("measurement cross-check mismatch between verifiers")
             ListedNoQuote -> DcapVerification.Failed("listed enclave carries no quote")
-            // the engine cannot run on this phone at all (#137 §11): the phone's own kind and line, whichever vendor's quote it was
+            // the engine cannot run on this phone at all (§11): the phone's own kind and line, whichever vendor's quote it was
             is LocalFault -> if (engineUnavailable) DcapVerification.Failed(ENGINE_UNAVAILABLE_REASON, DcapVerification.CouldntCheck.ENGINE_UNAVAILABLE)
                 else DcapVerification.Failed(ConfidentialSession.DCAP_LOCAL_FAULT_REASON, DcapVerification.CouldntCheck.INTEL_LOCAL_FAULT)
             is SnpVerified -> DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "", reportDataHex)
@@ -221,7 +221,7 @@ sealed class DcapOutcome {
 
     /**
      * What went wrong, for the log and the request card's detail only: the SDK's or the collateral's own words. Never a user-visible
-     * reason ([verification] carries none of it for the #137 rows). Null for rows that carry nothing beyond their reason.
+     * reason ([verification] carries none of it for the rows). Null for rows that carry nothing beyond their reason.
      */
     val logDetail: String?
         get() = when (this) {
@@ -253,7 +253,7 @@ sealed class DcapOutcome {
     open val tcbStatus: DcapTcbStatus? get() = null
 
     companion object {
-        // DRAFT for the maintainer's sign-off (security review of #137, 2026-12-19; iOS port pending (1.2.2)): the reasons of the
+        // DRAFT, not yet approved (iOS port pending (1.2.2)): the reasons of the
         // couldn't-check rows, as the DCAP row and failureReason print them. Each says what couldn't be checked, "on this phone" for
         // Intel and AMD alike, and none blames the hardware.
         const val SNP_LOCAL_FAULT_REASON = "amd sev-snp: couldn't check this amd hardware report on this phone"
@@ -389,7 +389,7 @@ sealed class TlsProbeOutcome {
     data class QuoteFailed(val dcapReason: String, val couldntCheck: DcapVerification.CouldntCheck? = null) : TlsProbeOutcome()   // 69, hard
     data class QuoteTCB(val tcb: DcapTcbStatus) : TlsProbeOutcome()                 // 69, hard
     // AMD SEV-SNP (1.2.2, android leads: no catalogue row yet; iOS port pending (1.2.2)). Both hard: AMD not answering included, since
-    // without it nothing in the report is authenticated (the maintainer's call, 2026-12-17).
+    // without it nothing in the report is authenticated.
     /**
      * The probe's SNP report failed [ModelCandidates.checkSnp] (AMD's verdict, the binding, the nonce or the launch), or, set by the
      * session, its guest names another key service than the record's list ([ModelCandidates.Why.KEY_PROVIDER_DIFFERS], rule A).

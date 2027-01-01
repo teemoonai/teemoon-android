@@ -2,8 +2,8 @@
  "fixtureClass": "wherefilter",
  "kitVersion": "0.7.0",
  "sourceOfTruth": "teemoon-ios",
- "spec": "docs/IMAGES.md §4e (where-sheet filter, 1.1.0; design: image-flow mock Version 18, the maintainer, 2026-11-11)",
- "rule": "One row under the tabs: the tab's count on the left, the filter in words on the right. The filter combines with the tab and narrows ready now, recently used and get. Unknown image ability fails 'reads images'. 'end-to-end encrypted' is the row's own caption claim (Provider.claimsEndToEndEncryption), so phone and home rows fail it. Every string is a DRAFT the maintainer edits.",
+ "spec": "docs/IMAGES.md §4e (where-sheet filter, 1.1.0)",
+ "rule": "One row under the tabs: the tab's count on the left, the filter in words on the right. The filter combines with the tab and narrows ready now, recently used and get. Unknown image ability fails 'reads images'. 'end-to-end encrypted' is the row's own caption claim (Provider.claimsEndToEndEncryption), so phone and home rows fail it. Every string is a DRAFT.",
  "how": "Each scenario lists what the person has. For every 'tab/filter' cell, a platform builds its where-sheet state and compares: count (left label), control (right label), ready (ready-now model ids, in the sheet's order), recents (recently-used ids), get (ids in order, trailing text where the row shows a number or 'add key'; null when the sheet is offline and shows its offline get section instead), line (the one empty line, or null). Get ids: download:<local model>, pull:<machine>, preset:<preset name>, 'connect a computer', 'add a cloud key'. A preset's counts are what that server's saved list holds, per filter, by the model browser's own predicate (ModelBrowserListing.satisfies), so the number on the row is the number the browser shows when the row opens it with the same filters. get ids also include browse:<name> for a keyed custom server (cloud tab, before the presets). The tab footer lines (and the offline footer) are not 'line': 'line' is only the filter's empty line. Phone models' image ability is computed (phoneImages.rule): readsImages = imagesOnDevice and imageNeedMB[model] <= phoneCeilingMB. refused = the phone models listed under 'reads images' alone with the permanent caption, not counted.",
  "menu": {
   "heading": "show only",
@@ -2300,7 +2300,7 @@
   }
  ],
  "phoneImages": {
-  "rule": "the maintainer, 2026-11-12: dynamic, not a phone list. Each phone model carries one measured figure, the memory an image turn needs (imageNeedMB). This phone's ceiling = the most memory the app could ever have (iOS: os_proc_available_memory() + the app's phys_footprint, read at launch; Android: android's to define from the memory class / totalMem). In the where sheet a phone model reads images when need <= ceiling; otherwise, with images on phone models on in this build, it is listed under 'reads images' with the permanent caption, not counted, and its download is not offered. At the image turn: available now (iOS os_proc_available_memory, Android availMem) >= need: run; short: the 'now' refusal with numbers. If the OS kills the turn anyway, remember it for that model on this phone, refuse next time with the permanent line and offer the smaller model; never auto-retry.",
+  "rule": "Dynamic, not a phone list. Each phone model carries one measured figure, the memory an image turn needs (imageNeedMB). This phone's ceiling = the most memory the app could ever have (iOS: os_proc_available_memory() + the app's phys_footprint, read at launch; Android: android's to define from the memory class / totalMem). In the where sheet a phone model reads images when need <= ceiling; otherwise, with images on phone models on in this build, it is listed under 'reads images' with the permanent caption, not counted, and its download is not offered. At the image turn: available now (iOS os_proc_available_memory, Android availMem) >= need: run; short: the 'now' refusal with numbers. If the OS kills the turn anyway, remember it for that model on this phone, refuse next time with the permanent line and offer the smaller model; never auto-retry.",
   "imageNeedMB": {
    "gemma-4-e2b": {
     "ios": 2980,
@@ -2316,7 +2316,7 @@
      "gpu": 5000,
      "cpu": 2100
     },
-    "note": "iOS measured 2026-11-12 on the iPhone 16 Pro (OnDeviceImageProbeTests): worst point is e4b-text-1, a text turn then a photo, peak phys_footprint 2221 MB, free memory down 2105 MB; no transient at 50 ms sampling. 3510 = 2221 x E2B's guard-to-peak margin (2980/1887). Android: per image path (Android 646e7c7f: NPU bundle on Snapdragon 8 Elite / Tensor G5, else GPU on Tensor / Snapdragon 8-series, else CPU), the worst availMem drop across 1/4/10-picture turns on the 2026-11-12 device pass (teemoon-android docs/bench/2026-11-12-images, 161ec098; the maintainer's D: measured costs, not a guess). The scenarios use 4900 as a placeholder."
+    "note": "iOS measured 2026-11-12 on the iPhone 16 Pro (OnDeviceImageProbeTests): worst point is e4b-text-1, a text turn then a photo, peak phys_footprint 2221 MB, free memory down 2105 MB; no transient at 50 ms sampling. 3510 = 2221 x E2B's guard-to-peak margin (2980/1887). Android: per image path (Android 646e7c7f: NPU bundle on Snapdragon 8 Elite / Tensor G5, else GPU on Tensor / Snapdragon 8-series, else CPU), the worst availMem drop across 1/4/10-picture turns on the 2026-11-12 device pass (teemoon-android docs/bench/2026-11-12-images, 161ec098; measured costs, not a guess). The scenarios use 4900 as a placeholder."
    }
   },
   "imageNeedMBNote": "Android figures are per image path: {npu, gpu, cpu}; a path a model has no bundle for is absent. iOS has one path (one figure).",
@@ -2342,7 +2342,7 @@
     "note": "after the OS killed an image turn on this model on this phone; offer the smaller model; never auto-retry"
    }
   },
-  "drafts": "every string is a DRAFT for the maintainer",
+  "drafts": "every string is a DRAFT",
   "turnOrder": "At the image turn, in this order: (1) ceiling < need → permanent, always, even when free memory is also short (never 'close some apps' on a phone that can never fit it); (2) available now < need → now; (3) run. A model remembered as killed on this phone → permanent before any of these.",
   "ceiling": {
    "ios": "os_proc_available_memory() + the app's phys_footprint, read at launch",

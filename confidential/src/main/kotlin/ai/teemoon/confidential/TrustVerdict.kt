@@ -1,28 +1,28 @@
-// backlog #108 round 3 (1.2.2, kit sendgate 0.9.10): follows teemoon/Confidential/TrustVerdict.swift at the iOS repo, an earlier commit AS handoff/108/108-android.md DESCRIBES IT; the Swift was not
+// 1.2.2 (kit sendgate 0.9.10): follows teemoon/Confidential/TrustVerdict.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift was not
 //        read here. BlockFraming, Input.blockFraming: the title chip's caption and the hero's last sentence follow the block's one wording. No port sha is claimed (ports.json note).
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; the maintainer 2026-11-20: the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; 1.1.1 audit A9, card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; everything but TrustSendPolicy, which is its own file)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; chipMode: a mismatch stays on the chip through a provenance sweep)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; 1.1.1 audit A7: Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; AmbiguousPathCopy.finding is final and ends "may apply", the maintainer 2026-12-16; kit exposurescope 0.3.1)
-// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.0; backlog #7: AuditedSealText.sealedOnTheWayIn, AmbiguousPathCopy, heroSubtitle's ambiguous branch)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; 1.1.2: Input.sealedE2EEVersion, the sealed step's version phrase)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; release/1.1.2 99a4ed54: drawn, "end-to-end" with U+2011 hyphens where the caption is drawn)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; 1.1.2: the headline speaks for hardware and key only; reviewWarns; unpublishedButSealed is gone)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; the reviewed hero is 'encrypted to <model>'s enclave key · <quant>')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; design review: sealedStatus, the sealed row's mark follows the listed enclaves)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; card trust-copy-sweep-111 v4: heroTitle, heroSubtitle and the sealed row name the enclave key, no 'only it can read')
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; everything but TrustSendPolicy, which is its own file)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; heroTitle / heroSubtitle: a reviewed leak outranks a provenance gap)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; chipMode: a mismatch stays on the chip through a provenance sweep)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; Input.listedEnclaves); before that (key-custody copy: KeyCustodyCopy.kt makes the sealed / signed sentences)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; trust-leaks-wording: AuditedSealText, heroTitle, heroSubtitle, auditClaim)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; AmbiguousPathCopy.finding is final and ends; kit exposurescope 0.3.1)
+// ports: teemoon/Confidential/TrustVerdict.swift (iOS v1.3.2; AuditedSealText.sealedOnTheWayIn, AmbiguousPathCopy, heroSubtitle's ambiguous branch)
 package ai.teemoon.confidential
 
 /**
- * Worst-verdict rollup for the model node (trust-audit-claim, the maintainer 2026-11-06; iOS's rules). Any `leaks` wins.
+ * Worst-verdict rollup for the model node (trust-audit-claim; iOS's rules). Any `leaks` wins.
  * Green only when every relevant page is covered, its class is known, and it is private or a qualified pass; a
  * compromisable page gives the caveat; a missing or unknown class (null) is a gap, never dropped.
  */
 enum class EverydayAuditState { LEAKS, REVIEWED, REVIEWED_WITH_CAVEAT, INCOMPLETE }
 
-/** trust-leaks-wording (the maintainer 2026-11-06): "only you … can read" is claimed only over a reviewed build. */
+/** trust-leaks-wording: "only you … can read" is claimed only over a reviewed build. */
 object AuditedSealText {
     const val NOT_REVIEWED = "sealed to the model's hardware on the way in. not everything that handles it inside has been audited — see below."
     /**
@@ -30,21 +30,21 @@ object AuditedSealText {
      * expose the message, so the warning names that finding instead of "not everything … reviewed", on the chat hero and the
      * attestation summary header alike. NOT_REVIEWED stays for unreviewed images, incomplete reviews and LEAKS with no exposure.
      */
-    const val REVIEWED_WITH_CAVEAT = "sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit found code inside that could expose it — see below."  // Approved by the maintainer 2026-11-26 ("All ok", android session); "audit": 2026-12-26
+    const val REVIEWED_WITH_CAVEAT = "sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit found code inside that could expose it — see below."  // approved wording
     const val LEAKS_LEAD = "sealed to the model's hardware on the way in. teemoon's AI-assisted fable miniaudit of this exact build found:"
     const val SEALED_ON_THE_WAY_IN = "sealed to the model's hardware on the way in."
 }
 
 /**
  * The audit row and hero on a path that isn't resolved, or that this record can't be traced from (PathTrace.Untraceable), in place of a
- * path-scoped finding's sentence (pm 2026-12-11, option b). Final wording (the maintainer 2026-12-16): change it only here, with his go; kit
+ * path-scoped finding's sentence (option b). Final wording: change it only here, with a new approval; kit
  * exposurescope pins it (ambiguousCopy, 0.3.1).
  */
 object AmbiguousPathCopy {
     const val FINDING = "couldn't trace which services handle this chat on this node; a finding elsewhere on it may apply"
 }
 
-/** running-manager-unreviewed (the maintainer, 2026-11-06): an unreviewed running manager means not everything is reviewed; a leak stays a leak. */
+/** running-manager-unreviewed: an unreviewed running manager means not everything is reviewed; a leak stays a leak. */
 fun withRunningManager(state: EverydayAuditState?, managerUnreviewed: Boolean): EverydayAuditState? =
     if (managerUnreviewed && (state == EverydayAuditState.REVIEWED || state == EverydayAuditState.REVIEWED_WITH_CAVEAT)) EverydayAuditState.INCOMPLETE else state
 
@@ -55,8 +55,8 @@ fun everydayAuditState(classes: List<AuditVerdictClass?>, allTouchersCovered: Bo
 }
 
 /**
- * 1B's neutral pointer (the maintainer's pick, 2026-11-26): where the running-code comparison and teemoon's reviews went, and that they
- * don't change who holds the key. approved: the maintainer 2026-12-26 ("Use this text").
+ * The neutral pointer: where the running-code comparison and teemoon's reviews went, and that they
+ * don't change who holds the key. Approved wording.
  */
 object EverydayPointerCopy {
     const val TITLE = "code inside the enclave"
@@ -81,7 +81,7 @@ data class TrustClaim(
 
 /**
  * The wording of a hard block, ONE value for every surface: the ask, the title chip, the hero, the refusal after prepare and the trust
- * sheet's row (backlog #108 round 3, kit sendgate 0.9.10 unboundCasesRule `ask`; iOS ConfidentialSession.blockFraming). The send is blocked
+ * sheet's row (kit sendgate 0.9.10 unboundCasesRule `ask`; iOS ConfidentialSession.blockFraming). The send is blocked
  * the same way under all three; only the words differ.
  *
  * FAILED: "verification failed", with the tamper sentence. Any hardware-established or failed evidence gives it, and it outranks the others.
@@ -93,7 +93,7 @@ data class TrustClaim(
 enum class BlockFraming {
     FAILED, UNCONFIRMED, CHECKING,
     /**
-     * A known mismatch on a model near.ai no longer serves attested (iOS BlockFraming.cannotRecheck, round 5 of backlog #108; kit sendgate
+     * A known mismatch on a model near.ai no longer serves attested (iOS BlockFraming.cannotRecheck, kit sendgate
      * 0.9.13 `ask: cannotRecheck`): no comparison can run, so no retry is offered and the line names the way out, another model.
      */
     CANNOT_RECHECK,
@@ -130,7 +130,7 @@ data class TrustVerdict(
     val chipCaption: String,
     val everydayClaims: List<TrustClaim>,
     /**
-     * 1.1.2 everyday rung (the maintainer's pick 1B, 2026-11-26; android leads, iOS ports from this commit): the chain the everyday
+     * 1.1.2 everyday rung (1B; android leads, iOS ports from this commit): the chain the everyday
      * screen draws. The running-code comparison ("the enclave reports the published …", and a review that doesn't warn) is information
      * and lives in the expert view; a FAILED code check stays, because a red step is never information (fail loud).
      */
@@ -150,6 +150,7 @@ data class TrustVerdict(
         val degradeIsHardFailure: Boolean = false,
         val mismatchedResponseCount: Int = 0,
         val modelName: String = "",
+        val encryption: NearEncryption? = null,
         val quant: String? = null,
         val providerDisplayName: String = "",
         val isLocal: Boolean = false,
@@ -180,12 +181,12 @@ data class TrustVerdict(
         /** `ConfidentialSession.lastSealedE2EEVersion`: the E2EE version the chat's last sealed send used. */
         val sealedE2EEVersion: String? = null,
         /**
-         * The check that failed ([ConfidentialSession.checkFailure]; #131, Android leads, iOS port pending (1.2.2)). When set, the paused
+         * The check that failed ([ConfidentialSession.checkFailure]; Android leads, iOS port pending (1.2.2)). When set, the paused
          * header and the "sealed" step both show [CheckFailure.plain], so they cannot name different checks. null keeps the lines as they were.
          */
         val failure: CheckFailure? = null,
         /**
-         * [ConfidentialSession.blockFraming]: how a hard block is worded (backlog #108 round 3). null with [degradeIsHardFailure] reads FAILED,
+         * [ConfidentialSession.blockFraming]: how a hard block is worded. null with [degradeIsHardFailure] reads FAILED,
          * the wording every hard block had before; nothing but the session sets the other two.
          */
         val blockFraming: BlockFraming? = null,
@@ -197,6 +198,10 @@ data class TrustVerdict(
         val sendOffered: Boolean = true,
         /** [AttestationSummary.hasStartScript]: the everyday lines about the build and its review speak of the listed programs only. iOS port pending (1.2.2). */
         val startScript: Boolean = false,
+        /** Where the open place's hold for a wrong reply signature stands; null without one. The lock and the hero read this, not the count. */
+        val signatureHold: SignatureHold.Phase? = null,
+        /** [SignatureHold.replies] while the place is held, else 0: the "signed replies" step says them. */
+        val heldReplies: Int = 0,
     ) {
         /** Something was found, unlike a block over a check that couldn't be done. */
         internal val isEvidence: Boolean get() = degradeIsHardFailure && blockFraming != BlockFraming.COULDNT_CHECK
@@ -210,6 +215,7 @@ data class TrustVerdict(
 
         fun chipMode(input: Input): TrustChipMode {
             if (input.degradeIsHardFailure) return TrustChipMode.HARD_BLOCK
+            if (input.signatureHold != null) return TrustChipMode.HARD_BLOCK
             // A sealed session that is re-sweeping provenance reads VERIFYING (1102bc8);
             // a reply that failed its check must not vanish for the sweep.
             if (input.mismatchedResponseCount > 0 &&
@@ -233,19 +239,19 @@ data class TrustVerdict(
         /** A couldn't-check block's cause and what the send waits for; */
         fun couldntCheck(cause: String): String = "$cause $PAUSED_UNFINISHED_TAIL"
 
-        /** trust-caption-sealed (the maintainer 2026-11-06): a soft state in which the send would still go out sealed. */
+        /** trust-caption-sealed: a soft state in which the send would still go out sealed. */
         const val SEALED_UNCONFIRMED_CAPTION = "encrypted · hardware not confirmed"
 
         /**
          * The caption as drawn: "end-to-end" never breaks across the title pill's two lines, so its hyphens are U+2011
-         * NON-BREAKING HYPHEN (pm 2026-12-05; iOS TrustVerdict.drawn, 990416cb, merged into release/1.1.2 as 99a4ed54). The same visible text;
+         * NON-BREAKING HYPHEN (iOS TrustVerdict.drawn, 990416cb, merged into release/1.1.2 as 99a4ed54). The same visible text;
          * the caption itself (chipCaption, the chip's label) stays plain, and so do TalkBack and the tests that find it by its
          * words, as VoiceOver keeps the plain text on iOS. Only the drawing site calls this.
          */
         fun drawn(caption: String): String = caption.replace("end-to-end", "end\u2011to\u2011end")
 
         /**
-         * [framing]: the hard block's wording (backlog #108 round 3; Android audit M1: the chip said "verification failed" on a block whose
+         * [framing]: the hard block's wording (the chip said "verification failed" on a block whose
          * only evidence is unconfirmed). The same titles the ask shows.
          */
         fun chipCaption(mode: TrustChipMode, state: AttestationState, softButSealed: Boolean = false, framing: BlockFraming? = null): String =
@@ -289,7 +295,8 @@ data class TrustVerdict(
                 heroTitle = heroTitle(input, paused = input.requiresConfirmation),
                 heroSubtitle = heroSubtitle(input, paused = input.requiresConfirmation),
                 chipMode = mode,
-                chipCaption = chipCaption(mode, input.attestationState, framing = input.blockFraming),
+                chipCaption = if (input.signatureHold != null && !input.degradeIsHardFailure) SignatureHoldCopy.LOCK
+                    else chipCaption(mode, input.attestationState, framing = input.blockFraming),
                 everydayClaims = everydayClaims(input),
                 everydayLadder = everydayLadder(input),
                 everydayFoot = everydayFoot(input),
@@ -321,34 +328,37 @@ data class TrustVerdict(
         /** The one review result the everyday headline still reads (owner, 2026-11-24): never provenance, running files or "reviewed". */
         fun reviewWarns(state: EverydayAuditState?): Boolean = state == EverydayAuditState.LEAKS || state == EverydayAuditState.REVIEWED_WITH_CAVEAT
 
+        fun repliesDidNotCheckOut(count: Int): String = if (count == 1) "one reply didn't check out" else "$count replies didn't check out"
+
         private fun heroTitle(input: Input, paused: Boolean): String {
+            if (input.signatureHold != null && !input.degradeIsHardFailure) return SignatureHoldCopy.LOCK
             if (input.attestationState == AttestationState.VERIFYING) return "verifying…"
-            // "paused" only where the question offers a send (the maintainer 2026-12-26)
+            // "paused" only where the question offers a send
             if (paused) return if (input.degradeIsHardFailure || !input.sendOffered) "sending blocked" else "sending paused"
             if (input.mismatchedResponseCount > 0) {
-                return if (input.mismatchedResponseCount == 1) "one reply didn't check out"
-                else "${input.mismatchedResponseCount} replies didn't check out"
+                return repliesDidNotCheckOut(input.mismatchedResponseCount)
             }
             val label = input.quant?.let { "${input.modelName} · $it" } ?: input.modelName
             // 1.1.2 (iOS): the headline speaks for hardware and key only. A LEAKS or COMPROMISABLE review keeps its warning.
             if (reviewWarns(input.auditState)) return "encrypted to $label"
-            // The possessive goes on the model, never the quant ("GLM-5.1 · AWQ's enclave key"; iOS, the maintainer 2026-11-20).
+            // The possessive goes on the model, never the quant ("GLM-5.1 · AWQ's enclave key"; iOS).
             return "encrypted to ${input.modelName}'s enclave key" + (input.quant?.let { " · $it" } ?: "")
         }
 
         private fun heroSubtitle(input: Input, paused: Boolean): String {
+            if (input.signatureHold != null && !input.degradeIsHardFailure) return SignatureHoldCopy.state(input.signatureHold)
             if (input.attestationState == AttestationState.VERIFYING) {
                 return "confirming this conversation runs inside ${input.modelName}'s sealed hardware."
             }
             if (paused) {
-                // what happens to a send first, then the failed check's one sentence, the same the "sealed" step shows (#131; the maintainer 2026-12-26)
+                // what happens to a send first, then the failed check's one sentence, the same the "sealed" step shows
                 val cause = heldCause(input) ?: "end-to-end encryption isn't established."
                 val lead = if (!input.degradeIsHardFailure) (if (input.sendOffered) PAUSED_LEAD else UNFINISHED_LEAD)
                     else if (input.blockFraming == BlockFraming.COULDNT_CHECK) UNFINISHED_LEAD else BLOCKED_LEAD
                 val tail = when (input.blockFraming.takeIf { input.degradeIsHardFailure }) {
                     BlockFraming.UNCONFIRMED -> " ${TrustScopeText.UnboundRunning.HERO_TAIL}"
                     BlockFraming.CHECKING -> " ${TrustScopeText.UnboundRunning.CHECKING_HERO_TAIL}"
-                    else -> ""   // CANNOT_RECHECK's cause names the way out; nothing re-verifies (iOS heroSubtitle, round 5)
+                    else -> ""   // CANNOT_RECHECK's cause names the way out; nothing re-verifies (iOS heroSubtitle)
                 }
                 return "$lead $cause$tail"
             }
@@ -363,10 +373,11 @@ data class TrustVerdict(
             }
             // LEAKS returned above, so the warning left is COMPROMISABLE (iOS reviewedWithCaveat).
             if (reviewWarns(input.auditState)) return AuditedSealText.REVIEWED_WITH_CAVEAT
-            return "locked to ${input.modelName}'s key. near.ai's key service picks which secure enclaves get it."
+            val locked = "locked to ${input.modelName}'s key."
+            return if (input.encryption == NearEncryption.POST_QUANTUM) locked else "$locked near.ai's key service picks which secure enclaves get it."
         }
 
-        /** The header's first sentence under a block, and under a hold with nothing found against near.ai: the send waits for a check. Approved: the maintainer 2026-12-26. */
+        /** The header's first sentence under a block, and under a hold with nothing found against near.ai: the send waits for a check. Approved wording. */
         const val BLOCKED_LEAD = "sending is blocked."
         const val UNFINISHED_LEAD = "nothing is sent yet."
         /** Paused, and the question offers a send: the confirmation is a row of the sheet. */
@@ -393,8 +404,8 @@ data class TrustVerdict(
                     held != null -> unproven(input)
                     else -> TrustClaim("sealed", sealedStatus(input.hardwareChecksPending, input.listedEnclaves),
                         title = KeyCustodyCopy.sealedTitle(model),
-                        detail = KeyCustodyCopy.sealedDetail(device = input.deviceSubject, model = model, e2eeVersion = input.sealedE2EEVersion),
-                        part = KeyCustodyCopy.whoGetsTheKey(input.listedEnclaves, held = input.requiresConfirmation))
+                        detail = KeyCustodyCopy.sealedStep(input.encryption, device = input.deviceSubject, model = model, e2eeVersion = input.sealedE2EEVersion, listed = input.listedEnclaves),
+                        part = KeyCustodyCopy.sealedPart(input.encryption, input.listedEnclaves, held = input.requiresConfirmation))
                 }
                 // the mark is the end of the check the step names: red for evidence, the couldn't-check's own for one nobody could finish (2026-12-25)
                 false -> if (held != null) unproven(input) else TrustClaim("sealed", if (input.keyUnchecked && !input.isEvidence) TrustClaim.Status.ALERT else TrustClaim.Status.FAIL,
@@ -416,7 +427,7 @@ data class TrustVerdict(
                 StepState.UNCHECKED -> TrustClaim("identity", TrustClaim.Status.ALERT, title = if (input.provenanceDetail == PROVENANCE_UNREAD_STEP) PROVENANCE_UNREAD_STEP else PROVENANCE_UNCHECKED_STEP, detail = "")
                 StepState.STUCK -> TrustClaim("identity", TrustClaim.Status.FAIL,
                     title = "couldn't confirm it's the published $model",
-                    // #131: the everyday sentence (iOS VerifyFailure.codeNotTraced); which image and why stay in the expert chain and the proof run
+                    // The everyday sentence (iOS VerifyFailure.codeNotTraced); which image and why stay in the expert chain and the proof run
                     detail = FailedCheck.CODE_NOT_TRACED)
                 StepState.DONE -> TrustClaim("identity", TrustClaim.Status.OK,
                     title = RunningCodeDraftCopy.claimTitle(model),
@@ -435,12 +446,12 @@ data class TrustVerdict(
                     detail = "answers may be slightly lower quality than the full-size model — your privacy isn't affected."))
             }
 
-            if (input.hasSigningAddress || verifying) {
+            if (input.hasSigningAddress || verifying || input.heldReplies > 0) {
                 val signedDetail = KeyCustodyCopy.replySigned(model)
                 nodes.add(when (input.responseSigState) {
                     StepState.STUCK -> TrustClaim("signed", TrustClaim.Status.FAIL,
-                        title = "a reply didn't come back signed",
-                        detail = KeyCustodyCopy.replySignatureFailed(model))
+                        title = if (input.heldReplies > 0) repliesDidNotCheckOut(input.heldReplies) else "a reply didn't come back signed",
+                        detail = KeyCustodyCopy.replySignatureFailed(model, input.heldReplies))
                     StepState.DONE -> TrustClaim("signed", TrustClaim.Status.OK,
                         title = KeyCustodyCopy.replySignedTitle(model),
                         detail = signedDetail)
@@ -462,14 +473,14 @@ data class TrustVerdict(
                 title = KeyCustodyCopy.LOCK_FAILED, detail = KeyCustodyCopy.lockRefused(input.deviceSubject, input.modelName))
 
         /**
-         * The paused header's cause: the failed check's one sentence (#131), only for the failure the gate itself names (its line is the
+         * The paused header's cause: the failed check's one sentence, only for the failure the gate itself names (its line is the
          * hold's own reason), so nothing names a milder one; else that reason. The sealed step says the same.
          */
         /** What a held send waits for or was refused for, for the key's step of both views. */
         fun heldCause(input: Input): String? = if (input.requiresConfirmation) headerCause(input)?.let { OF_THE_SEND.fold(it) { line, said -> line.replace(said, "") } } else null
         private fun headerCause(input: Input): String? = input.failure?.takeIf { it.line == input.e2eeDegradedReason }?.plain ?: input.e2eeDegradedReason
 
-        /** Approved: the maintainer 2026-12-26 ("Use this text"). */
+        /** Approved wording. */
         private const val AUDIT_INCOMPLETE = "fable miniaudit incomplete"
 
         private fun auditClaim(state: EverydayAuditState?, leaksExposure: String?, startScript: Boolean): TrustClaim? = when (state) {
@@ -478,7 +489,7 @@ data class TrustVerdict(
             EverydayAuditState.LEAKS -> TrustClaim("audit", TrustClaim.Status.ALERT,
                 title = leaksExposure ?: AUDIT_INCOMPLETE,
                 // only the true sentence: "your messages are copied … near.ai's monitoring systems can see what you type" was
-                // the blanket claim the entry removed, untrue where chat never passes the leaking service (pm 2026-11-06)
+                // the blanket claim the entry removed, untrue where chat never passes the leaking service
                 detail = "The seal still protects your message on the way in; this is about what happens after it's unlocked.",
                 jumpTitle = "see the proof", jumpTarget = "known code", jumpAtEveryday = true)
             EverydayAuditState.REVIEWED -> TrustClaim("audit", TrustClaim.Status.OK,

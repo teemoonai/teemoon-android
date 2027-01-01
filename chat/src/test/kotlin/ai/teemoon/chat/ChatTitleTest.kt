@@ -6,9 +6,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * A chat's name before and after 1.2.0 (iOS onward; the maintainer, 2026-11-30). These three tests used to hold the
+ * A chat's name before and after 1.2.0 (iOS onward). These three tests used to hold the
  * "a chat is named by its first question" rule on what the SEND wrote (`titleFromFirstMessage`: the first line, at most 60 characters,
- * only when none stood — the maintainer, 2026-10-25, "a"). iOS stores no title at send: the list and the header derive "first user
+ * only when none stood). iOS stores no title at send: the list and the header derive "first user
  * text, else image" at display ([ThreadListTitle]), and the generated-title rules read a stored title with no source as IMPORTED
  * ([ChatTitleWrite.effectiveSource]) — so a first-words title written at send would block every new chat's generated title.
  * The send no longer writes one (ChatViewModel.send; ChatTitleRequestTest.aFirstSendWritesNoTitle), and what these tests pin is the same behaviour for the person:

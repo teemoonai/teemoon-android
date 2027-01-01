@@ -6,9 +6,9 @@
 // probe, GitHub's build attestations. AMD's chain is the real one (fixtures/amd-snp). iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationDecoding
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
+import ai.near.inference.AttestationDecoding
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
 import ai.teemoon.providers.ProviderCapability
@@ -80,14 +80,14 @@ class LiveFleet20261222Test {
             val env = TestSdk(KdsFixtures(), a.at.epochSecond).env
             suspend fun check(report: AttestationReport, nonce: String) = NearKit.reports(env = env).check(report, ClientBinding(nonce))
             if (a.direct) {
-                val report = AttestationDecoding.decode(ai.teemoon.nearai.json.GoJson.read(whole(a.json).toString().toByteArray()), model = true)
+                val report = AttestationDecoding.decode(ai.near.inference.json.GoJson.read(whole(a.json).toString().toByteArray()), model = true)
                 check(report, a.nonce).let { assertTrue("${a.n}: $it", it.verified != null) }
                 assertNull("${a.n}", check(report, "5a".repeat(32)).verified); checked++
                 continue
             }
             val body = JsonObject(a.json + ("model_attestations" to JsonArray(a.list.map(::whole)))).toString().toByteArray()
             val reports = NearKit.reports(listNonce = a.nonce, env = env)
-            val list = reports.list(GATEWAY, a.model, "", SeamTransport { _, _ -> Triple(200, body, null) }) { null } as NearReports.Listed.Given
+            val list = reports.list(GATEWAY, a.model, "", SeamTransport { url, _ -> if ("ml-dsa-65" in url) NearKit.NOT_OFFERED.let { Triple(it.first, it.second, NearKit.gateway.peerSPKI) } else Triple(200, body, NearKit.gateway.peerSPKI) }) { NearKit.gateway.peerSPKI.hexToBytes() } as NearReports.Listed.Given
             val checks = list.reports.map { reports.check(it, list.binding) }
             for (c in checks) { assertTrue("${a.model}: $c", c.verified != null); checked++ }
             val key = ModelCandidates.sealedKey(list.entries, a.model)
@@ -97,7 +97,7 @@ class LiveFleet20261222Test {
             assertEquals(a.model, LISTED.getValue(a.model), l.enclaves.map { it.instanceID.take(8) })
             assertNull(a.model, check(list.reports[0], "5a".repeat(32)).verified)
             // the gateway's own report, as it stood beside this list (asked without the TLS key)
-            val gateway = AttestationDecoding.decode(ai.teemoon.nearai.json.GoJson.read(whole(a.gateway).toString().toByteArray()), model = false)
+            val gateway = AttestationDecoding.decode(ai.near.inference.json.GoJson.read(whole(a.gateway).toString().toByteArray()), model = false)
             assertEquals(a.model, "UpToDate", NearKit.Verifier(env(), NearKit::intel).gateway(gateway, ClientBinding(a.nonce)).attestation.tcbStatus.value)
         }
         assertEquals("16 lists and 5 direct answers", Live20261222.lists.sumOf { it.list.size } + 5, checked)
@@ -152,7 +152,7 @@ class LiveFleet20261222Test {
                 assertTrue("${d.n}", leg.clean && leg.verification.isVerified)
                 assertEquals(ModelCandidates.Why.NONCE, AttestationService.snpLeg(d.json, d.key, "5a".repeat(32), AmdFixtures.check, d.at.epochSecond)!!.why)
                 instance = leg.instanceId
-                val record = AttestationRecord.preview.copy(model = d.model, modelEd25519PubKey = d.key, modelIntelQuote = "", modelQuoteVerification = leg.verification,
+                val record = AttestationRecord.preview.copy(model = d.model, sealedKey = NearSealedKey.today(d.key), modelIntelQuote = "", modelQuoteVerification = leg.verification,
                     modelSnp = leg, modelNonce = d.nonce, modelCandidates = list)
                 assertFalse("${d.n}", record.snpModelLegUnlisted || record.snpLegKeyServiceDiffers)
                 assertEquals(true, record.e2eeKeyBoundToModelTEE)
@@ -249,7 +249,7 @@ class LiveFleet20261222Test {
         val a = Live20261222.listFor(model)
         val q = node.s("intel_quote"); val mq = modelLeg.s("intel_quote")
         return AttestationRecord.preview.copy(model = model, attestedModelName = model, modelCandidates = listed(a), fetchedAt = a.at,
-            modelEd25519PubKey = a.key, modelIntelQuote = mq, modelQuoteVerification = TdxQuoteVerifier.verify(mq), modelNonce = modelNonce, modelAdvertisedReportData = null,
+            sealedKey = NearSealedKey.today(a.key), modelIntelQuote = mq, modelQuoteVerification = TdxQuoteVerifier.verify(mq), modelNonce = modelNonce, modelAdvertisedReportData = null,
             gpuNodeReport = node, gpuIntelQuote = q, gpuQuoteVerification = TdxQuoteVerifier.verify(q), gpuNonce = nodeNonce, gpuAdvertisedReportData = null,
             gpuSigningAddress = "0x" + TdxQuoteVerifier.verify(q).measurements.reportData.copyOfRange(0, 20).toHex(), gpuNodeHost = "direct.invalid",
             gpuNodeComposeHash = node.getValue("info").jsonObject.s("compose_hash"), modelSnp = null, gpuSnp = null,
@@ -321,12 +321,13 @@ class LiveFleet20261222Test {
                     JsonObject(ecdsa(it) + ("tls_cert_fingerprint" to JsonPrimitive(TlsKit.tlsCertFingerprint))) }
                 url.startsWith(DIRECT) && url.contains("signing_algo=ed25519") -> 200 to leg(a.key, nonceOf(url))
                 url.startsWith(DIRECT) -> 200 to leg(AttestationService.nodeBinding(address), nonceOf(url), ::ecdsa)
+                url.contains("signing_algo=ml-dsa-65") -> NearKit.NOT_OFFERED
                 url.contains("model=") -> 200 to JsonObject(mapOf("model_attestations" to JsonArray(a.list.map { SnpSynth.alter(whole(it), null, a.key, nonceOf(url)) }))).toString().toByteArray()
                 else -> 404 to ByteArray(0)
             }
         }
         suspend fun record(amd: SnpHardwareCheck? = SnpSynth.amd): AttestationRecord {
-            val fetched = AttestationService.fetch(GATEWAY, "", model, AttestationRecord.preview.providerID, gpuNodeUrl = DIRECT, http = http,
+            val fetched = AttestationService.fetch(GATEWAY, "", model, AttestationRecord.preview.providerID, gpuNodeUrl = DIRECT, http = http, gatewayHttp = NearKit.behindTheGateway(GATEWAY, http),
                 directBase = { DIRECT }, now = { a.at }, snp = amd, reports = NearKit.reports(listNonce = a.nonce, amd = amd))
             val gw = AttestationRecord.preview   // the gateway is not the subject: the kit's baseline (Intel TDX)
             return fetched.copy(composeHash = gw.composeHash, mrtd = gw.mrtd, osImageHash = gw.osImageHash, intelQuote = gw.intelQuote, composeManifest = gw.composeManifest,

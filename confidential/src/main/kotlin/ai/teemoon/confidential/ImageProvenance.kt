@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.3.0; the ImageProvenance value type and its
-//        failureReason table only; ProvenanceVerifier.kt is the Sigstore/Rekor half; identityNotThisBuild (iOS v1.3.0),
-//        the outage's source (iOS v1.3.0))
+// ports: teemoon/Confidential/ImageProvenance.swift (iOS v1.3.2; the ImageProvenance value type and its
+//        failureReason table only; ProvenanceVerifier.kt is the Sigstore/Rekor half; identityNotThisBuild (iOS v1.3.2),
+//        the outage's source (iOS v1.3.2))
 package ai.teemoon.confidential
 
 /** Whether one image digest traces to a pinned near.ai workflow. */
@@ -47,8 +47,8 @@ sealed interface ImageProvenance {
         data class FetchTransient(val detail: String, val from: TransientSource = TransientSource.GITHUB) : Reason
     }
 
-    /** Only the wording follows the source; every source is equally inconclusive (T2b). */
-    enum class TransientSource { GITHUB, DOCKER_HUB }
+    /** Only the wording follows the source; every source is equally inconclusive. */
+    enum class TransientSource { GITHUB, DOCKER_HUB, SIGSTORE }
 
     val isVerified: Boolean get() = this is Verified
 
@@ -65,6 +65,7 @@ sealed interface ImageProvenance {
                 is Reason.FetchTransient -> when (reason.from) {
                     TransientSource.GITHUB -> "couldn’t reach GitHub (rate-limited or offline)"
                     TransientSource.DOCKER_HUB -> "couldn’t reach Docker Hub (rate-limited or offline)"
+                    TransientSource.SIGSTORE -> "couldn’t get Sigstore’s current keys"
                 }
                 is Reason.SignatureInvalid -> "signature didn’t verify"
                 is Reason.CertificateChainInvalid -> "certificate didn’t chain to Sigstore’s roots"

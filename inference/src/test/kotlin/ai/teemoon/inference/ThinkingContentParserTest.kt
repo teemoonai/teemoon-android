@@ -1,4 +1,4 @@
-// ports: teemoonTests/FaultTests.swift (iOS v1.3.0; the "ThinkingContentParser Faults" suite; the two
+// ports: teemoonTests/FaultTests.swift (iOS v1.3.2; the "ThinkingContentParser Faults" suite; the two
 //        PerformanceBenchmarks measures are XCTest timing, not portable)
 package ai.teemoon.inference
 

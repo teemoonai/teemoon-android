@@ -1,6 +1,6 @@
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.0)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.0; catalogCount, presetTrailingText, canBrowse by live source)
-// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.0; recommendedPhoneModel reads the RAM floor)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.2)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.2; catalogCount, presetTrailingText, canBrowse by live source)
+// ports: teemoon/Presentation/WhereGetPolicy.swift (iOS v1.3.2; recommendedPhoneModel reads the RAM floor)
 package ai.teemoon.providers
 
 /**
@@ -254,7 +254,7 @@ class WhereGetPolicy(
     /**
      * Orange caption: only a state that needs the user — a missing download, a failed pull. A near.ai model that isn't
      * end-to-end encrypted (the proxied or third-party tier) is an ordinary choice and reads muted, as every other
-     * non-E2EE place (review item where-near-unencrypted-muted, the maintainer 2026-11-07). The trust chip's colours are
+     * non-E2EE place (review item where-near-unencrypted-muted). The trust chip's colours are
      * unchanged.
      */
     @Suppress("UNUSED_PARAMETER") fun captionWarns(provider: Provider, missingDownload: Boolean, pullFailed: Boolean): Boolean =

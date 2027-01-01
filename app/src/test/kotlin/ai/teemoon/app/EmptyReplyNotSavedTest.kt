@@ -1,4 +1,4 @@
-// A3 (review sweep 2026-11-06): an empty reply was saved. GenerationEngine always reports its final text, and nothing
+// A3 (sweep): an empty reply was saved. GenerationEngine always reports its final text, and nothing
 // checked it was blank, so the store kept a blank assistant row: settle() hid it on screen, it came back on reopen,
 // and it went out on the wire with the next turn.
 package ai.teemoon.app
@@ -27,7 +27,7 @@ class EmptyReplyNotSavedTest {
     @After fun down() { Dispatchers.resetMain() }
 
     /**
-     * A3 said "no row for no reply"; reply-markers (the maintainer approved, 2026-11-06) supersedes it: an empty reply is a
+     * A3 said "no row for no reply"; reply-markers supersedes it: an empty reply is a
      * FAILED row — empty, marked "didn't finish" with retry on reopen — and it never goes on the wire
      * (ReplyLifecycleWiringTest.anEmptyReplyIsAFailedRowAndNeverGoesOnTheWire).
      */
@@ -37,7 +37,7 @@ class EmptyReplyNotSavedTest {
             val transport = object : GenerationTransport {
                 override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit) = TurnResult(content = empty)
             }
-            val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _, _, _, _ -> transport })
+            val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, makeTransport = { _, _, _, _ -> transport })
             vm.send("a question"); advanceUntilIdle()
             val rows = dao.messages.filter { it.threadId == "t" }
             assertEquals("${empty.length}-char reply", listOf("user", "assistant"), rows.map { it.role })

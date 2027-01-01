@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
-// android-only: the theme row's frames under a held, sliding finger (fix/120-row-frame-cost, 2026-12-07). The maintainer wants the
-// row smooth; iOS measured its row at ~15 fps (the whole row re-ran its UI each frame; seven vector characters resized and
+// android-only: the theme row's frames under a held, sliding finger (fix/120-row-frame-cost). The
+// row is to be smooth; iOS measured its row at ~15 fps (the whole row re-ran its UI each frame; seven vector characters resized and
 // re-rasterised on the CPU each frame) and fixed it by rasterising each character once and animating transforms only.
 // This is Android's before / after measure: no gate, numbers only.
 //

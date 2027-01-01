@@ -1,6 +1,6 @@
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS port pending (1.2.2); backlog #78 cause 2: Services.reloadDirectory is the shared EndpointDirectory.reload; re-verify is session.reverify())
-// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.0; backlog #10 part 2: the last-passing store, dropped with its provider's host; the typed verifier seams)
-// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS port pending (1.2.2); cause 2: Services.reloadDirectory is the shared EndpointDirectory.reload; re-verify is session.reverify())
+// ports: teemoon/Providers/ProviderStore.swift (iOS v1.3.2; part 2: the last-passing store, dropped with its provider's host; the typed verifier seams)
+// ports: teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; 1.1.2: retryVerification, the send ask's retry rides a refetch already in flight)
 package ai.teemoon.app
 
 import android.content.Context
@@ -60,7 +60,8 @@ import java.io.File
 import ai.teemoon.chat.search.ChatListSearchMemory
 import ai.teemoon.chat.search.TranscriptDeepLink
 import ai.teemoon.confidential.AttestationService
-import ai.teemoon.confidential.TeeContext
+import ai.teemoon.confidential.Protection
+import ai.teemoon.confidential.SendPermit
 import ai.teemoon.inference.GenerationTransport
 import ai.teemoon.inference.LiteRTTransport
 import ai.teemoon.inference.LlmError
@@ -191,7 +192,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     val settings = AppSettings(settingsPrefs, log)
 
     /**
-     * #65 4a: the app's one held-send machine (chat's HeldSendMachine). A question sent while its phone model downloads
+     * The app's one held-send machine (chat's HeldSendMachine). A question sent while its phone model downloads
      * waits in its chat. HELD is kept under the settings key [HeldSendMachine.KEY], but a relaunch mid-download does not
      * keep the download (DownloadService is NOT_STICKY): the new process finds no job and no file and ENDS the hold. Only a
      * hold whose file landed before the process went is released after a relaunch.
@@ -208,7 +209,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     }
 
     /**
-     * Chats whose delete was TAPPED, landed or not (pm's parity round, 2026-12-18): every send guard of a chat reads it
+     * Chats whose delete was TAPPED, landed or not (parity round): every send guard of a chat reads it
      * (ChatViewModel.isDeleted), so a view model built after the tap sends nothing either. A failed delete takes its id out.
      */
     val deletingThreads: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -227,12 +228,12 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     // Developer mode's reasoning level per model, read by the transport per request (ReasoningLevel.chooser).
     init { ai.teemoon.inference.ReasoningLevel.chooser = settings::chosenReasoningLevel }
     /**
-     * IMAGES.md §4b (the maintainer 2026-11-12, run time): the most memory this app has seen free here, and the phone models
+     * IMAGES.md §4b (run time): the most memory this app has seen free here, and the phone models
      * whose image turn the OS killed — read at launch, where a turn still marked in flight is a kill.
      */
-    /** Which near.ai incidents' one-time sheet this device has seen (1.1.2, the maintainer's pick "B + lock tweak"): a settings key per incident. */
+    /** Which near.ai incidents' one-time sheet this device has seen: a settings key per incident. */
     val incidentSheets = IncidentSheetSeen(settingsPrefs)
-    /** Which near.ai incident cards' X this device has tapped (backlog #60): a settings key per record revision; the card alone reads it. */
+    /** Which near.ai incident cards' X this device has tapped: a settings key per record revision; the card alone reads it. */
     val incidentCards = IncidentCardDismissal(settingsPrefs)
     val phoneImages = ai.teemoon.app.imaging.PhoneImageLedger(settingsPrefs).also { it.onLaunch(lowMemoryKill = lastExitWasLowMemory(context)) }
     private val _developerMode = MutableStateFlow(false)
@@ -243,11 +244,11 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     fun setGroundingEnabled(on: Boolean) { settings.braveGroundingEnabled = on; _groundingEnabled.value = on }
 
     init {
-        // near.ai's modules run in V8 in Android's JavaScript sandbox (Jetpack JavaScriptEngine, WebView's isolated process; #137, the
-        // maintainer's call 2026-12-20). Set once per process beside warmVerifiers; making it connects nothing (the first verify, or the
+        // near.ai's modules run in V8 in Android's JavaScript sandbox (Jetpack JavaScriptEngine, WebView's isolated process).
+        // Set once per process beside warmVerifiers; making it connects nothing (the first verify, or the
         // warm-up when a near.ai setup becomes active, does). A phone whose WebView cannot run it fails closed, under its own line.
         if (ai.teemoon.confidential.NearSdkVerifiers.engine == null)
-            ai.teemoon.confidential.NearSdkVerifiers.engine = ai.teemoon.nearai.verifier.android.AndroidVerifierEngine.create(context)
+            ai.teemoon.confidential.NearSdkVerifiers.engine = ai.near.inference.verifier.android.AndroidVerifierEngine.create(context)
     }
 
     init {
@@ -258,7 +259,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     /**
      * near.ai's shared SDK (docs/SDK_ADOPTION.md): one environment per process over teemoon's own HTTP client, what it verified with kept in
      * noBackupFilesDir. The gateway's report, near.ai's list, the direct node's hardware and NVIDIA all go through it. AMD's key server for
-     * SEV-SNP enclaves is switched on (1.2.2, the maintainer's call 2026-12-17). iOS port pending (1.2.2).
+     * SEV-SNP enclaves is switched on (1.2.2). iOS port pending (1.2.2).
      */
     private val hardware = ai.teemoon.confidential.NearSdkHardware.at(dirs.noBackup, log) { android.os.SystemClock.elapsedRealtime() }
     init {
@@ -282,7 +283,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
      * `onActiveProviderChanged`.
      */
     /**
-     * Item 1 (iOS, the maintainer approved 2026-11-18): the near.ai model ids a request went out sealed to, in the same
+     * Item 1 (iOS): the near.ai model ids a request went out sealed to, in the same
      * preferences file as the settings (iOS UserDefaults `nearai.sealedModels`) — ids only, and no Room change.
      */
     private val sealedModelStore = object : ai.teemoon.confidential.SealedModelStore {
@@ -303,32 +304,32 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         // The fetcher logs through the app log (iOS: its os.Logger lines) — silent, a gateway leg that answered nothing
         // usable left no trace on a device where the same fetch worked from the JVM (2026-09-24).
         services = ConfidentialSession.Services(fetchRecord = AttestationService.recordFetcher(log = log),
-            // backlog #78: a user re-verify, or a refetch of a record with no GPU-node report, asks near.ai's directory again first
+            // A user re-verify, or a refetch of a record with no GPU-node report, asks near.ai's directory again first
             // near.ai's saved directory starts a check without waiting; read off the main thread (a fresh start reads the file)
             savedDirectBase = { model -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ai.teemoon.providers.EndpointDirectory.persistedBase(model) } },
             reloadDirectory = { ai.teemoon.providers.NearAIModelCatalog.endpointDirectory.reload() },
             directoryUnreached = { ai.teemoon.providers.NearAIModelCatalog.endpointDirectory.unreached },
             askDirectoryNow = { ai.teemoon.providers.NearAIModelCatalog.endpointDirectory.reload(now = true) },
-            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS v1.3.0)): the verdict
+            // near.ai's PUBLIC tier list, never with a key (iOS VerdictDeadline.publicTierList (iOS v1.3.2)): the verdict
             // waits on the tier, and a keyless or failed launch fetch left it unknown for 24 h
             fetchTiers = { selected?.let { catalogStore.refresh(it, apiKey = "", maxAgeMs = 0) != null } ?: false },
-            // the typed verifiers (backlog #10 part 2): the session reads each one's `verification`, the verdict verify() gives, and keeps the
+            // the typed verifiers (part 2): the session reads each one's `verification`, the verdict verify() gives, and keeps the
             // outcome for the re-verify card only
             checkDcap = { dcap.check(it) }, checkNras = { payload, nonce -> hardware.nvidia.check(payload, nonce) }, checkTls = { url -> tls.check(url) },
             nearFailures = hardware.failures,
             // the trust scopes' derivation and the model layer's parse, off the main thread (the send glide, 2026-12-06)
             offMainWork = kotlinx.coroutines.Dispatchers.Default,
-            // near.ai's verifier modules loaded beside a near.ai setup's first fetch, not inside its first verify (#137): decides nothing
+            // near.ai's verifier modules loaded beside a near.ai setup's first fetch, not inside its first verify: decides nothing
             // and NVIDIA's connection beside it, so the evidence can leave when near.ai's list lands
             warmVerifiers = { ai.teemoon.confidential.NearSdkVerifiers.warmUp(); hardware.nvidiaAhead() },
-            // a record's age is read on this clock too: a wall clock set back does not make an old record young (docs/SDK_ADOPTION.md, N1)
+            // a record's age is read on this clock too: a wall clock set back does not make an old record young (docs/SDK_ADOPTION.md)
             bootClockMs = { android.os.SystemClock.elapsedRealtime() },
-            // backlog #108 round 4 (Android audit round 3, M1): a mismatch already found outlives the process. A small file of its own,
+            // Android: a mismatch already found outlives the process. A small file of its own,
             // not Room and not in backups (as nearai-last-passing.json): per provider id and model, read before the first gate read
             knownMismatches = ai.teemoon.confidential.FileKnownMismatchStore(File(dirs.noBackup, ai.teemoon.confidential.FileKnownMismatchStore.FILE_NAME), log = log, disk = launchDisk)), warn = log,
         // the seeded verdict's only door: the seeding build's writable seeds, the store build's TrustSeedSource.None (1.2.0 audit)
         trustSeeds = LaunchSeeding.trustSeeds,
-        // nearai-last-passing.json (pm approved): out of backups, as iOS's Application Support ProtectedFile; display only
+        // nearai-last-passing.json: out of backups, as iOS's Application Support ProtectedFile; display only
         lastPassingStore = lastPassing)
     private val tls = TlsAttestationVerifier(log = log, failures = hardware.failures, quotes = hardware.tdx)
 
@@ -357,7 +358,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         // The published source reviews ("fable miniaudit"): persisted so an offline launch still shows the last index
         // (iOS: UserDefaults), fetched when the trust sheet opens (TrustLadderView's .task). Never installed until
         // 2026-09-23 — every audit accessor answered null, so no miniaudit and no everyday audit line ever rendered.
-        // Each incident's first load on this device starts its everyday month (the maintainer 2026-12-08, IncidentFirstSeen): installed before
+        // Each incident's first load on this device starts its everyday month (IncidentFirstSeen): installed before
         // the index loads, so the snapshot load of this launch records too. Prefs, never Room.
         IncidentFirstSeen.store = PrefsIncidentFirstSeenStore(context.getSharedPreferences("incident-first-seen", Context.MODE_PRIVATE))
         AuditIndex.shared = AuditIndex(store = FileAuditIndexStore(File(context.filesDir, "audit-index"), disk = launchDisk))
@@ -367,7 +368,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
             proofs = ai.teemoon.confidential.FileProvenanceProofStore(File(dirs.noBackup, ai.teemoon.confidential.FileProvenanceProofStore.DIRECTORY)), log = log)
         loadConfig()
         if (dao != null) {
-            // #65 4a, the launch sweep (the maintainer's design call, 2026-12-19): the ONE place a held-send mark goes for its
+            // The launch sweep, by design: the ONE place a held-send mark goes for its
             // row's absence — once, before any chat is open, so no store write of this process is queued. The ids are
             // captured first and the store read after: only a captured id the store doesn't have goes (a kill between a
             // row's delete and its forget). markedRows waits for the held-send state if it is still loading (HeldSendDisk),
@@ -450,7 +451,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     fun uiTestClearConfigNotices() { _configProblem.value = null; setMergeNotice(null) }
 
     /**
-     * Debug-only (journeys, C9): re-read providers.json after [write] replaced it, then run the launch heal — the app's
+     * Debug-only (journeys): re-read providers.json after [write] replaced it, then run the launch heal — the app's
      * own load path, which a test cannot otherwise reach because the AppState read the file before the activity started.
      */
     fun uiTestReloadConfig(write: (File) -> Unit) {
@@ -566,7 +567,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     }.exceptionOrNull()?.message
 
     /**
-     * The question a keyless reply offered web search for, re-asked once when a key Brave accepted arrives (issue #67).
+     * The question a keyless reply offered web search for, re-asked once when a key Brave accepted arrives (issue).
      * The offer card re-asks on its own; Settings › search calls [braveKeyAccepted] on Brave's VALID, and the chat
      * re-asks when it is back on screen ([returnedToChat]). [setBraveKey] itself never re-asks: it also stores keys
      * Brave rejected or could not check.
@@ -640,7 +641,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     }
 
     /**
-     * #65 D1: "add several keys" saves each chosen key under its own preset (iOS ProviderStore.connectProvider): an endpoint
+     * "add several keys" saves each chosen key under its own preset (iOS ProviderStore.connectProvider): an endpoint
      * already configured folds into that record (ProviderHealing), so a replaced key lands on the existing setup.
      */
     val addKeysStore: ai.teemoon.providers.AddKeysModel.Store = object : ai.teemoon.providers.AddKeysModel.Store {
@@ -663,7 +664,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         override fun listed(models: List<KnownModel>, at: Provider, apiKey: String) { credentials.setupAtPlace(at.endpoint)?.let { catalogStore.record(models, it, apiKey) } }
     }
 
-    /** #65 F1/F2: the fix-it card stores the key on the setup that failed; the active one re-attests in setCredential. */
+    /** The fix-it card stores the key on the setup that failed; the active one re-attests in setCredential. */
     val keyFixStore: ai.teemoon.providers.KeyFixModel.Store = object : ai.teemoon.providers.KeyFixModel.Store {
         override fun setCredential(apiKey: String, providerID: String) = providerStore.setCredential(apiKey, providerID)
         override val currentProviderID: String? get() = _selectedId.value
@@ -714,7 +715,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     fun canSeeImages(p: Provider): Boolean =
         if (p.isLocal) {
             // IMAGES.md §4b: the general Gemma 4 bundles carry the vision encoder; an NPU-only bundle does not, so a Tensor
-            // phone's image turns run the general file when it is downloaded too (the maintainer 2026-10-26, (a)). E2B only, on in
+            // phone's image turns run the general file when it is downloaded too ((a)). E2B only, on in
             // 1.1.0 (LocalModelCatalog.readsImages); each image turn then checks memory (LiteRTTransport visionLoadMB, LocalModel.imageNeedMB on its path).
             LocalModelCatalog.readsImages(p.localModelID) && p.localModelID?.let { localStorage.ref(it, socModel) }?.seesImages == true &&
                 localModelOf(p)?.let(::phoneImagesFit) == true
@@ -723,8 +724,8 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
             p.modelCapabilities ?: store.capabilities(p.id, p.model))
 
     /**
-     * the maintainer 2026-10-26 (a): the equipped on-device model is an NPU bundle alone, so images need the general file as a
-     * second download — the composer offers it ("use images on this phone?", wording on the review page, held).
+     * The equipped on-device model is an NPU bundle alone, so images need the general file as a
+     * second download — the composer offers it ("use images on this phone?", wording not yet approved).
      */
     fun localImagesNeedSecondDownload(p: Provider): Boolean =
         p.isLocal && LocalModelCatalog.readsImages(p.localModelID) && p.localModelID?.let { localStorage.ref(it, socModel) }?.imagesNeedSecondDownload == true
@@ -927,7 +928,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         val door = ModelBrowserDoor.browsing(provider, key, storedKind(provider), catalogStore,
             onFailure = { log("[browse] live catalog failed: $it") })
         val inner = door.liveLoader ?: run { log("[browse] no live source for ${provider.endpoint}"); return door }
-        // #65 E2: a saved setup's equipped set as a star per row (iOS ModelBrowserDoor.stars); a preset not yet set up has none
+        // A saved setup's equipped set as a star per row (iOS ModelBrowserDoor.stars); a preset not yet set up has none
         val stars = if (_providers.value.any { it.id == provider.id })
             ai.teemoon.providers.ModelStars.hooks(provider.id, { _providers.value }, { providerStore.updateProvider(it) }) else null
         return door.copy(stars = stars, liveLoader = {
@@ -975,7 +976,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         // jobs starts it, moves its progress bar, or stops it. Collected on Main, which DownloadService requires.
         val appContext = context.applicationContext
         scope.launch { localDownloads.jobs.collect { jobs -> DownloadService.reflect(appContext, jobs.values) } }
-        // #65 4a rule 3: a held question waits for a RUNNING download. One that stops — cancelled, failed, its file deleted
+        // A held question waits for a RUNNING download. One that stops — cancelled, failed, its file deleted
         // (deleteWeights cancels first), or gone with a process the system killed (DownloadService is NOT_STICKY and nothing
         // restarts it) — ends its model's holds: never sent by a later download, shown in the chat as not sent. A job that
         // lands is installed before it leaves the jobs (onInstalled runs before finish), so a landed file keeps its hold.
@@ -1069,7 +1070,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
 
     /**
      * The chats with a live view model, by thread: a turn outlives its screen, so deleting a chat from the list must
-     * reach the one still answering (A4, pm sweep 2026-11-06). Filled at creation, emptied by onCleared.
+     * reach the one still answering (A4, sweep). Filled at creation, emptied by onCleared.
      */
     val openChats = java.util.concurrent.ConcurrentHashMap<String, ChatViewModel>()
 
@@ -1129,19 +1130,17 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
      * window sent the NEW provider's key to the FIRST provider's server, possibly over plain http (1.2.0 whole review,
      * area 1, relayed 2026-12-09; also in 1.1.1). TurnPlaceTransportTest holds it.
      */
-    fun transportFor(place: Provider, endpoint: String, model: String, context: TeeContext?, events: StreamCallbacks, effort: ReasoningEffort? = null, affinityID: String? = null): GenerationTransport {
+    fun transportFor(permit: SendPermit, events: StreamCallbacks, effort: ReasoningEffort? = null, affinityID: String? = null): GenerationTransport {
+        val place = permit.place
         // Seeded launches only (UiTestSeeding.EXTRA_STREAM_REPLY, set behind consumeArm): the streaming fixture, no wire.
         // Through LaunchSeeding: the store build's no-op answers null, and holds no scripted transport (src/seedingOff).
         uiTestScriptedReply?.let { text -> LaunchSeeding.scriptedTransport(text)?.let { return it } }
-        if (place.localModelID != null) {
+        return when (permit.protection) {
             // Think Harder on device: LiteRT's thinking on (ReasoningControl.OnDevice, iOS)
-            return liteRtFor(place, events, thinking = effort?.let { ai.teemoon.inference.ReasoningLevel.thinksOnDevice(it, settings.chosenReasoningLevel(place)) } ?: false)
-        }
-        return OpenAiTransport(endpoint, model, apiKey = credentialFor(place), authHeaderName = place.authHeaderName,
-            teeContext = context, extraParams = place.extraParams, providerName = place.name,
+            is Protection.OnDevice -> liteRtFor(place, events, thinking = effort?.let { ai.teemoon.inference.ReasoningLevel.thinksOnDevice(it, settings.chosenReasoningLevel(place)) } ?: false)
             // ReasoningControl decides the field, if any; null is the provider's default.
-            effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID,
-            anthropicThinking = ai.teemoon.inference.AnthropicMessagesRequest.thinking(place), onReasoningStarted = events::onModelStarted)
+            is Protection.Sealed, is Protection.Plain -> OpenAiTransport(permit, effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID, onReasoningStarted = events::onModelStarted)
+        }
     }
 
     /** LiteRT for an on-device [place] (the one body of transportFor's local branch). */
@@ -1150,7 +1149,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
         val ref = localStorage.ref(place.localModelID!!, socModel) ?: throw LlmError(LlmError.Source.Provider(place.name),
             "${place.name} isn't downloaded on this phone. download it from where.")
         return LiteRTTransport(ref.bundleFile, ref.sizeMB, cache = engineCache, events = events, headroomMB = loadHeadroomMB(ref.id), backendLabel = engineFactory.backendLabel, requireNpu = ref.requiresNpu,
-            // a Tensor phone's image turns: the general file beside the NPU bundle, when downloaded (the maintainer 2026-10-26, (a))
+            // a Tensor phone's image turns: the general file beside the NPU bundle, when downloaded ((a))
             imageModelPath = ref.imageBundleFile, imageSizeMB = ref.imageSizeMB ?: ref.sizeMB,
             // the memory check before an image turn (option c): what a vision load takes from availMem + this headroom
             visionLoadMB = LocalModelCatalog.all.firstOrNull { it.id == ref.id }?.let { m -> m.imageNeedMB(imagePathFor(m, ref)) },
@@ -1168,7 +1167,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
      * selected now), HTTP with the place's own endpoint, key and E2EE context; no tools, the lowest level, ChatTitlePrompt.maxTokens. Null sends
      * nothing: an on-device place has no title in 1.2.0 (ChatViewModel.requestTitleIfDue). It opens no turn and books no outcome.
      */
-    fun titleTransportFor(place: Provider, context: TeeContext?): GenerationTransport? = ChatTitleRequest.liveTransport(place, credentialFor(place), context)
+    fun titleTransportFor(permit: SendPermit): GenerationTransport? = ChatTitleRequest.liveTransport(permit)
 
 
     /**
@@ -1188,7 +1187,7 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
      * wrong reading of a question about data.
      */
     fun startAndSelect(model: LocalModel): Boolean {
-        // #68: a download that can't fit is refused before anything is selected or asked — the failure names itself on the
+        // A download that can't fit is refused before anything is selected or asked — the failure names itself on the
         // row (LocalModelDownloader.spaceShortfall) and the sheet stays up, rather than closing onto a chat with nothing coming.
         if (!localStorage.isInstalled(model) && !localDownloads.isDownloading(model.id) && localDownloads.spaceShortfall(model) != null)
             return localDownloads.start(model)   // refuses again and records why on the row: false
@@ -1216,20 +1215,20 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     }
 
     /**
-     * #65 4a: the ONE "installed" of the held send — the model RUNS on this phone (whichever bundle [LocalModelStorage.ref]
+     * The ONE "installed" of the held send — the model RUNS on this phone (whichever bundle [LocalModelStorage.ref]
      * resolves). The composer's may-this-hold, the release's may-this-go and the stopped check all ask this; three
      * different ones let the image model's second download (same id, NPU bundle there) hold a question and eat it.
      */
     fun heldModelRunnable(id: String): Boolean = localStorage.ref(id, socModel) != null
 
-    /** #65 4a rule 3: the downloads as they are now, into the holds: a model with no running job and no file ends its holds. */
+    /** The downloads as they are now, into the holds: a model with no running job and no file ends its holds. */
     fun recheckHeldDownloads() = heldSends.downloadsChanged(localDownloads.jobs.value.keys, ::heldModelRunnable)
 
     /** WhereSheetView.deleteWeights: the download stops, the failure clears, the bundle goes, the place goes with it. */
     fun deleteWeights(model: LocalModel) {
         localDownloads.cancel(model.id); localDownloads.clearFailure(model.id)
         localStorage.delete(model); refreshLocalRunnable()
-        // #65 4a rule 3: a delete of a landed file starts and stops no job, so the jobs never emit: re-check the holds here,
+        // A delete of a landed file starts and stops no job, so the jobs never emit: re-check the holds here,
         // or a hold on the deleted file survives and a later download sends it.
         recheckHeldDownloads()
         _providers.value.filter { it.localModelID == model.id }.forEach { remove(it.id) }
@@ -1256,17 +1255,17 @@ class AppState(context: Context, dao: ChatDao? = null, keyCipher: ai.teemoon.pro
     fun loadAuditIndex() = AuditIndex.shared.loadIfNeeded(scope)
 
     /** Removes the provider AND its stored key — an add/delete cycle must not leave an orphaned secret. */
-    /** Delete all chats: the last passing file goes with them (audit L4), off the main thread; no queued write lands after it. */
+    /** Delete all chats: the last passing file goes with them, off the main thread; no queued write lands after it. */
     fun forgetLastPassing() { scope.launch(Dispatchers.IO) { lastPassing.clear() } }
 
     fun remove(id: String) {
         val removed = _providers.value.firstOrNull { it.id == id }
         removed?.let { credentials.removeSecrets(it) }
         // "delete provider" for near.ai clears the sealed-model ids (iOS ProviderStore.removeProvider, d2d70d45), but only with the last
-        // near.ai setup: D2 (the maintainer's process: pm's call, 2026-12-18) — a delete never wipes another setup's seal record
+        // near.ai setup: D2 (process) — a delete never wipes another setup's seal record
         removed?.let { session.sealedModels.setupRemoved(it, _providers.value) }
         // ...and its host's last passing records (iOS ProviderStore.removeProvider, 684ef588) — only with the host's last setup:
-        // two setups on one near.ai host share its records, and removing one dropped the kept one's (audit L3)
+        // two setups on one near.ai host share its records, and removing one dropped the kept one's
         removed?.let { r -> ai.teemoon.confidential.LastPassingStore.hostReleased(r.openAIBaseUrl, _providers.value.filter { it.id != id }.map { it.openAIBaseUrl }) }
             ?.let { host -> scope.launch(Dispatchers.IO) { lastPassing.drop(host) } }
         _providers.value = _providers.value.filterNot { it.id == id }

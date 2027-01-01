@@ -13,7 +13,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlin.coroutines.CoroutineContext
 
 /**
- * #148 (2026-12-19): the JVM's stand-in for Android's NetworkOnMainThreadException. A phone that started like a fresh install
+ * The JVM's stand-in for Android's NetworkOnMainThreadException. A phone that started like a fresh install
  * logged "Attestation fetch failed: android.os.NetworkOnMainThreadException" on every refresh while each check passed, and the
  * model read "can't verify". The JVM has no main-thread policy, so this gives it one: [main] is a single named thread to run the
  * session's scope on, and the installed [ProxySelector] — which every OkHttpClient and URLConnection without an explicit proxy asks

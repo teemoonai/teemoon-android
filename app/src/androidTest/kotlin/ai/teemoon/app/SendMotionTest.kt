@@ -1,5 +1,5 @@
-// A photo send is one motion (the maintainer 2026-11-12, becd1277; 2026-11-13: iOS failed this on a new chat's first
-// send), the iOS way (the maintainer 2026-11-13): the strip goes on the send frame, only the panel's height animates. In real time on a device with its real keyboard (the AVD's animation scales at 1): after the send tap there is
+// A photo send is one motion (becd1277; iOS failed this on a new chat's first
+// send), the iOS way: the strip goes on the send frame, only the panel's height animates. In real time on a device with its real keyboard (the AVD's animation scales at 1): after the send tap there is
 // one composer in every frame, its height never grows while the strip folds and the keyboard goes down, and no photo is
 // left. In a new chat (its first send) and in a chat that already has a turn.
 //
@@ -140,7 +140,7 @@ class SendMotionTest {
         assertEquals("$case: the composer's height never grows after the send (px, frame to frame): $heights", null, grew)
         assertTrue("$case: shorter without the photo (${before.height} → ${heights.last()})", heights.last() < before.height)
         assertEquals("$case: no photo once the send settles", 0, after.last().photos)
-        // The maintainer 2026-11-13 ("Ios way"): the strip goes on the send frame as the text does, and only the panel's height
+        // As iOS does it: the strip goes on the send frame as the text does, and only the panel's height
         // animates, in the keyboard's frames — as iOS, Messages and Google Messages do
         assertEquals("$case: no photo drawn from the first frame after the tap: ${after.map { it.drawn }}", 0, after.maxOf { it.drawn })
         val keyboardEnds = after.last { it.top != after.last().top }.t

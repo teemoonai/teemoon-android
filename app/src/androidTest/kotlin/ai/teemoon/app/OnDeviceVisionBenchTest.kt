@@ -41,7 +41,7 @@ class OnDeviceVisionBenchTest {
         InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply { putString("bench", s) })
     }
 
-    // `-e model e4b` (the maintainer 2026-10-27, "Yes add", via review): the same probe on E4B, which stays image-off on device until
+    // `-e model e4b`: the same probe on E4B, which stays image-off on device until
     // it passes. A name that matches no catalogue entry fails the run rather than measuring E2B under E4B's label.
     private val gemma = InstrumentationRegistry.getArguments().getString("model")
         ?.let { m -> LocalModelCatalog.all.first { it.id.contains("gemma-4-${m.uppercase()}-") } } ?: LocalModelCatalog.all.first()
@@ -116,7 +116,7 @@ class OnDeviceVisionBenchTest {
     }
 
     /**
-     * 2026-10-26: the first vision load took 58.8 s on the 8a with nothing cached. The same file loaded twice in one
+     * The first vision load took 58.8 s on the 8a with nothing cached. The same file loaded twice in one
      * install — cold, closed, then again on LiteRT's cache — with what the cache directory holds between. Two loads, not
      * three: a third engine open in one process crashed the GPU runtime before (ContextAndBundleBenchTest).
      */
@@ -140,7 +140,7 @@ class OnDeviceVisionBenchTest {
     }
 
     /**
-     * The audit's evidence for the vision cache (2026-10-26): (1) every cache file is written by the FIRST load, before
+     * The audit's evidence for the vision cache: (1) every cache file is written by the FIRST load, before
      * any image turn, and its mtime does not move over the turns; (2) its hash is unchanged after a three-image chat;
      * (3) it sits beside the model and deleting the model removes it; and the names, for the disk gate's first-load
      * exception (ContextAndBundleBenchTest), so a cache appearing mid-chat still fails there.
@@ -194,7 +194,7 @@ class OnDeviceVisionBenchTest {
     }
 
     /**
-     * 2026-10-26, for the findings file: what the vision executor costs a TEXT turn — the reason IMAGES.md §4b keeps
+     * For the findings file: what the vision executor costs a TEXT turn — the reason IMAGES.md §4b keeps
      * it out of text-only turns. The same text turn on a text-only engine, then on a vision engine (two opens, the most
      * one process takes). The first open also builds the text caches, so its peak carries that; the resident PSS after
      * the turn is the comparable number.
@@ -215,7 +215,7 @@ class OnDeviceVisionBenchTest {
     }
 
     /**
-     * The app's own path on a file with no NPU bundle (E4B everywhere, 2026-10-27): a text turn on a text-only engine,
+     * The app's own path on a file with no NPU bundle (E4B everywhere): a text turn on a text-only engine,
      * then the image arrives, the text engine closes and the vision engine opens (the switch), the image turn, and a text
      * turn after it on the vision engine. Peak PSS is sampled across the whole switch, close through the image turn, so
      * a transient while the text engine is still being freed (2.7 GB on the iPhone 16 Pro) is in the number.
@@ -260,7 +260,7 @@ class OnDeviceVisionBenchTest {
     }
 
     /**
-     * the maintainer 2026-10-26 ("Yes", via review): can the on-device model take more than one image per message? One turn with 2
+     * Can the on-device model take more than one image per message? One turn with 2
      * pictures and one with 4 (or the `images` argument's counts), each 768 px as OnDeviceImage prepares them, on a GPU engine built for that many images
      * (the app's is built for one). Peak PSS, first token, prefill, and whether LiteRT refuses; the low-memory killer
      * would end the process, which Test Lab reports as a crash. Direct LiteRT, so the app's engine is unchanged.
@@ -317,8 +317,8 @@ class OnDeviceVisionBenchTest {
     }
 
     /**
-     * The chip × backend pass (the maintainer 2026-11-12, via review: "running images through the different litert configs —
-     * snapdragon npu, gpu, etc"). One backend per process, `-e backend gpu|cpu|npu` (two engine opens per process is the
+     * The chip × backend pass (images through the different LiteRT configs:
+     * snapdragon NPU, GPU and so on). One backend per process, `-e backend gpu|cpu|npu` (two engine opens per process is the
      * most a GPU runtime took, ContextAndBundleBenchTest), `-e images 1,4,10`, on one engine built for the most of them.
      * The pictures are [pictures]; each answer is scored, so numeric drift on a backend shows as wrong names. `npu` opens
      * this chip's NPU bundle (when the catalogue has one) with the GPU encoder beside it: whether that bundle carries a

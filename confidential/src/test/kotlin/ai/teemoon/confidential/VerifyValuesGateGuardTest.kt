@@ -1,4 +1,4 @@
-// ports: teemoonTests/VerifyValuesGateGuardTests.swift (iOS, not in its public tree; part 2's trust rule: typed outcomes and recorded values are
+// ports: teemoonTests/VerifyValuesGateGuardTests.swift (iOS, not in its public tree; the trust rule: typed outcomes and recorded values are
 //        display only)
 //
 // Every sendgate.json vector gives the same gate, ask inputs and reason strings with every value recorded (all failing, or

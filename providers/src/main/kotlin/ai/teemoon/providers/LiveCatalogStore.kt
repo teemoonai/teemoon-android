@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/LiveCatalogStore.swift (iOS v1.3.0)
+// ports: teemoon/Providers/LiveCatalogStore.swift (iOS v1.3.2)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.CompletableDeferred
@@ -264,7 +264,7 @@ class LiveCatalogStore(
             throw e
         } catch (e: Exception) {
             // Any other throw ends the fetch like a failure: left in flight, every later refresh of this server awaited
-            // a fetch that would never finish (pm sweep 2026-11-06).
+            // a fetch that would never finish (sweep).
             null
         }
         synchronized(this) { inFlight.remove(key) }
@@ -360,7 +360,7 @@ class LiveCatalogStore(
     /**
      * Every saved list, read from the directory ONCE per store. Before 2026-11-11 this listed the directory and read
      * and decoded every file on every call, keeping nothing — and allModels, which calls it, runs from the chat's
-     * composition (AppState.canSeeImages): the maintainer's Pixel took ~600 ms a tap (new in 1.1, with the images'
+     * composition (AppState.canSeeImages): a Pixel took ~600 ms a tap (new in 1.1, with the images'
      * "can this model see?"). What this store records later goes into [entries] as it is written, so memory stays current.
      */
     private fun loadAll() {
@@ -444,7 +444,7 @@ class LiveCatalogStore(
     companion object {
         // 2 (2026-10-28, iOS): Fireworks' object deprecationDate had sent its list down the generic probe, whose
         // rows carry no capabilities, and that copy was SAVED — so the decode fix alone left "can't see images" for up to
-        // the 24 h launch refresh (the maintainer's Pixel, glm-5p3-flash). See [serves].
+        // the 24 h launch refresh (Pixel, glm-5p3-flash). See [serves].
         const val CURRENT_VERSION = 2
 
         /**

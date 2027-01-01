@@ -1,6 +1,6 @@
-// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.1; 1.1.1 audit A15: aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
-//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.3.0; theListIsCheckedAgainstTheNonceItWasAskedWith)
-// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.3.0; : aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS v1.3.0; 1.1.1 audit A13: the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.3.0; both suites: "Every listed enclave (C3a)" and "Every listed enclave in the gate (C3a)")
+// ports: teemoonTests/CandidateListFetchTests.swift (iOS v1.2.1; aRefusalCarryingAListIsNotAdoptedAndATransportErrorIsRetried; theRequestCarries...,
+//        aServerErrorIsRetriedAndA4xxIsNot from 6c23e9bf's suite, without its caps) and AttestationLegIndependenceTests.swift (iOS v1.3.2; theListIsCheckedAgainstTheNonceItWasAskedWith)
+// ports: teemoonTests/ModelCandidatesTests.swift (iOS v1.3.2; aReadNodeThatNeverAnsweredIsARetryNotUnlisted; aReadEnclaveNearAIDoesntListBlocks drops the no-report case); (iOS v1.3.2; the key-service tests and anEnclaveWithAnotherKeyServiceBlocks); (iOS v1.3.2; both suites: "Every listed enclave" and "Every listed enclave in the gate")
 //
 // SDK track C3a (docs/NEARAI_SDK_C.md §C3): every enclave near.ai lists for a model holds the key a sealed request goes to,
 // so each must pass the checks the one teemoon read always passed. Live capture 2026-11-19: three glm-5.3-flash enclaves,
@@ -107,7 +107,7 @@ class ModelCandidatesTest {
         assertEquals(ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), ModelCandidates.check(bad, c.key, c.nonce))
     }
 
-    /** The fetch keeps the list and each enclave's result; the expert view (C4) reads instance, compose and key service. */
+    /** The fetch keeps the list and each enclave's result; the expert view reads instance, compose and key service. */
     @Test fun aFetchKeepsEveryEnclave() {
         val c = LiveCandidates.load()
         val record = AttestationService.adoptCandidates(c.body, c.nonce, c.key)
@@ -185,15 +185,15 @@ class ModelCandidatesTest {
     @Test fun anEntrysSdkAndTeemoonReadOneBootLog() {
         val c = LiveCandidates.load()
         val boots = c.list.map { Rtmr3Replay.read(it, it.getValue("intel_quote").jsonPrimitive.content).measured!! }
-        fun checks(change: (Int, ai.teemoon.nearai.verifier.RuntimeMeasurements) -> ai.teemoon.nearai.verifier.RuntimeMeasurements = { _, m -> m }) = boots.mapIndexed { i, b ->
-            val m = change(i, ai.teemoon.nearai.verifier.RuntimeMeasurements(osImageHash = b.osImageHash?.uppercase(), composeHash = b.composeHash?.uppercase(), instanceId = b.instanceId?.uppercase(), mrKms = b.mrKms?.uppercase()))
-            ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ED25519, c.key.toHex()), signingPublicKey = c.key.toHex(), measured = m), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
+        fun checks(change: (Int, ai.near.inference.verifier.RuntimeMeasurements) -> ai.near.inference.verifier.RuntimeMeasurements = { _, m -> m }) = boots.mapIndexed { i, b ->
+            val m = change(i, ai.near.inference.verifier.RuntimeMeasurements(osImageHash = b.osImageHash?.uppercase(), composeHash = b.composeHash?.uppercase(), instanceId = b.instanceId?.uppercase(), mrKms = b.mrKms?.uppercase()))
+            ReportCheck(verifiedReport(ai.near.inference.SigningIdentity(ai.near.inference.SigningAlgorithm.ED25519, c.key.toHex()), signingPublicKey = c.key.toHex(), measured = m), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         }
         fun listed(checks: List<ReportCheck>) = ModelCandidates.enclaves(c.list, c.nonce, c.key, null, checks)!!.enclaves
         val good = listed(checks())
         assertEquals(boots.map { clean to it.instanceId }, good.map { it.result to it.instanceID })
         val other = "ab".repeat(20)
-        for (change in listOf<(ai.teemoon.nearai.verifier.RuntimeMeasurements) -> ai.teemoon.nearai.verifier.RuntimeMeasurements>({ it.copy(instanceId = other) }, { it.copy(mrKms = other) }, { it.copy(osImageHash = other) }, { it.copy(composeHash = null) }))
+        for (change in listOf<(ai.near.inference.verifier.RuntimeMeasurements) -> ai.near.inference.verifier.RuntimeMeasurements>({ it.copy(instanceId = other) }, { it.copy(mrKms = other) }, { it.copy(osImageHash = other) }, { it.copy(composeHash = null) }))
             assertEquals(listOf(ModelCandidates.Result.Mismatch(ModelCandidates.Why.BOOT_LOG), clean, clean), listed(checks { i, m -> if (i == 0) change(m) else m }).map { it.result })
     }
 
@@ -248,7 +248,7 @@ class ModelCandidatesGateTest {
     }
 
     /**
-     * iOS (backlog #11; docs/VERIFY_FAILURES.md rows 11 and 24, gap 6): the direct GPU-node leg gave no report at all (3 tries of transport
+     * iOS (docs/VERIFY_FAILURES.md rows 11 and 24, gap 6): the direct GPU-node leg gave no report at all (3 tries of transport
      * errors, 5xx, an undecodable body or a misrouted node: the GPU fetch returns null) while near.ai's list loaded. That is an outage, not a node
      * near.ai doesn't list: before the fix it read `readInstanceUnlisted` and showed the hard "this enclave isn't on near.ai's list …" with the
      * tamper ask. It must still send nothing (fail closed: nothing names the read enclave), but as a retryable failure: re-verify or don't send,

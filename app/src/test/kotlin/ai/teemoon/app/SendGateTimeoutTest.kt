@@ -1,5 +1,5 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; 1.1.2: everyPendingSourceHoldsTheSendAndAsksItsQuestion: holds: false rows never hold)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed,
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; 1.1.2: everyPendingSourceHoldsTheSendAndAsksItsQuestion: holds: false rows never hold)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed,
 //        theGateNeverReadsTheAuditsIndex, aConfirmationIsScopedToItsRecordAndReason) — the halves that live in the app module; the vectors are SendGateRuleTest.
 package ai.teemoon.app
 
@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import ai.teemoon.confidential.SendGate
 import org.junit.Test
 import java.io.File
 
@@ -22,11 +23,11 @@ class SendGateTimeoutTest {
 
     @Test fun theSettleTimeoutAsksOnlyWhenTheSendWouldBeSealed() {
         for (t in kit.getValue("settleTimeout").jsonArray.map { it.jsonObject }) {
-            val got = postPrepare(TrustSendPolicy.ALLOW, t.getValue("accepted").jsonPrimitive.boolean, verdictsPending = true, sealed = t.getValue("sealed").jsonPrimitive.boolean)
-            val name = when (got) { PostPrepare.Proceed -> "proceed"; PostPrepare.ConfirmPending -> "confirmPending"; is PostPrepare.Refuse -> "refuse" }
+            val got = gateReads(TrustSendPolicy.ALLOW, t.getValue("accepted").jsonPrimitive.boolean, verdictsPending = true, sealed = t.getValue("sealed").jsonPrimitive.boolean)
+            val name = when (got) { SendGate.Reading.Clear -> "proceed"; SendGate.Reading.Ask -> "confirmPending"; is SendGate.Reading.Refuse -> "refuse" }
             assertEquals(t.getValue("name").jsonPrimitive.content, t.getValue("outcome").jsonPrimitive.content, name)
         }
-        assertNotEquals("evidence still blocks at the timeout", PostPrepare.Proceed, postPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = true, sealed = true))
+        assertNotEquals("evidence still blocks at the timeout", SendGate.Reading.Clear, gateReads(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = true, sealed = true))
     }
 
     /** F4: a confirmation counts only for the (record, reason) the gate reads after prepareTurn. */
@@ -37,15 +38,15 @@ class SendGateTimeoutTest {
             val confirmed = row.getValue("confirmed").jsonObject; val gate = row.getValue("gate").jsonObject
             fun key(o: kotlinx.serialization.json.JsonObject) = o.getValue("record").jsonPrimitive.content to o.getValue("reason").jsonPrimitive.content
             val policy = when (gate.getValue("policy").jsonPrimitive.content) { "block" -> TrustSendPolicy.BLOCK; "confirm" -> TrustSendPolicy.CONFIRM; else -> TrustSendPolicy.ALLOW }
-            val got = postPrepare(policy, acceptedDegrade = key(confirmed) == key(gate),
+            val got = gateReads(policy, acceptedDegrade = key(confirmed) == key(gate),
                 verdictsPending = gate.getValue("pending").jsonPrimitive.boolean, sealed = gate.getValue("sealed").jsonPrimitive.boolean)
-            val name = when (got) { PostPrepare.Proceed -> "proceed"; PostPrepare.ConfirmPending -> "confirmPending"; is PostPrepare.Refuse -> "refuse" }
+            val name = when (got) { SendGate.Reading.Clear -> "proceed"; SendGate.Reading.Ask -> "confirmPending"; is SendGate.Reading.Refuse -> "refuse" }
             assertEquals(row.getValue("name").jsonPrimitive.content, row.getValue("outcome").jsonPrimitive.content, name)
         }
     }
 
     /**
-     * S30 (sendgate.json 0.7.0 pendingSources; iOS SendGateRuleTests.everyPendingSourceHoldsTheSendAndAsksItsQuestion (iOS v1.3.0)):
+     * S30 (sendgate.json 0.7.0 pendingSources; iOS SendGateRuleTests.everyPendingSourceHoldsTheSendAndAsksItsQuestion (iOS v1.3.2)):
      * each hardware kind holds the send and is confirmed as "pending"; image provenance and the running comparison never hold (holds: false).
      */
     @Test fun everyPendingSourceHoldsTheSendAndAsksItsQuestion() = kotlinx.coroutines.test.runTest {
@@ -108,7 +109,7 @@ class SendGateTimeoutTest {
         }
     }
 
-    /** the maintainer asked whether the audits could block sends: they can't, and this keeps it so (iOS's tripwire). */
+    /** the audits can't block sends, and this keeps it so (iOS's tripwire). */
     @Test fun theGateNeverReadsTheAuditsIndex() {
         for (path in listOf("confidential/src/main/kotlin/ai/teemoon/confidential/ConfidentialSession.kt", "app/src/main/kotlin/ai/teemoon/app/ChatViewModel.kt",
                             "app/src/main/kotlin/ai/teemoon/app/SendChoices.kt", "chat/src/main/kotlin/ai/teemoon/chat/SendPrep.kt")) {

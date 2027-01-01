@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/AuditIndex.swift (iOS v1.3.0; VerdictClass stays the top-level AuditVerdictClass; refresh()
+// ports: teemoon/Confidential/AuditIndex.swift (iOS v1.3.2; VerdictClass stays the top-level AuditVerdictClass; refresh()
 //        revalidates with the saved ETag, and a snapshot younger than the TTL answers a cold launch)
-//        teemoon/Confidential/AuditIndex.swift (iOS v1.3.0; incidents: Incident, Incidents with its unreadable count; a record with an
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.3.2; incidents: Incident, Incidents with its unreadable count; a record with an
 //        unreadable window bound is dropped and counted; iOS feature/exposure-filter 1f8e88a2, 12919d94)
-//        teemoon/Confidential/AuditIndex.swift (iOS v1.3.0; Incident.updated, optional; the iOS repo, backlog #60)
+//        teemoon/Confidential/AuditIndex.swift (iOS v1.3.2; Incident.updated, optional; the iOS repo)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.TeemoonHttp
@@ -84,7 +84,7 @@ class AuditIndex(
     data class Finding(
         /** "critical" | "high" | "medium" | "low" | "info" */
         val severity: String,
-        /** The reviewer's deployed-state: "on", "off", "armed" — null when the heading carried none. */
+        /** The reviewed deployed-state: "on", "off", "armed" — null when the heading carried none. */
         val deployed: String? = null,
         /** The raw heading qualifier, e.g. "deployed: ON, unconditional". */
         val qualifier: String? = null,
@@ -125,8 +125,8 @@ class AuditIndex(
         /** page path → the page's own finding headings, machine-read (never synthesized). */
         val findings: Map<String, List<Finding>>? = null,
         /**
-         * page path → the page's last commit date (UTC, "YYYY-MM-DD"), audit's indexer (2026-11-06). Optional; a page
-         * missing from it has no evidence date and is never fresh. Not displayed yet: any use goes to pm's page first.
+         * page path → the page's last commit date (UTC, "YYYY-MM-DD"), from audit's indexer. Optional; a page
+         * missing from it has no evidence date and is never fresh. Not displayed yet: any use of it needs approval first.
          */
         val checked: Map<String, String>? = null,
         /** page path → what a LEAKS review found leaves the enclave, in the reviewer's words. Optional (trust-leaks-wording). */
@@ -138,7 +138,7 @@ class AuditIndex(
     /**
      * A malformed record is dropped, never the whole index: the audit links must survive a bad incident entry.
      * [unreadable] counts the records dropped (a wrong shape, or a window bound that is neither a date nor an
-     * ISO instant, audit 2026-11-25): "one record couldn't be read" must stay sayable, never a silent drop.
+     * ISO instant), so that "one record couldn't be read" stays sayable, never a silent drop.
      */
     @Serializable(with = IncidentsSerializer::class)
     data class Incidents(val records: Map<String, Incident>, val unreadable: Int = 0)
@@ -151,8 +151,8 @@ class AuditIndex(
         val window: Window,
         val sources: List<String>? = null,
         /**
-         * When the record was last revised upstream (iOS AuditIndex.swift (iOS v1.3.0), backlog #60). Optional (older index.json).
-         * Read only by the incident card's dismissal (app module, backlog #60): present, it is the record's revision; absent,
+         * When the record was last revised upstream (iOS AuditIndex.swift (iOS v1.3.2)). Optional (older index.json).
+         * Read only by the incident card's dismissal (app module): present, it is the record's revision; absent,
          * the revision is derived from status, window end and summary.
          */
         val updated: String? = null,
@@ -241,13 +241,13 @@ class AuditIndex(
     /** When the CONTENT currently in [index] was fetched from the network. null = unknown (treated as stale, never as fresh). */
     var loadedAtMs: Long? = null
         // The stamp reads it: a 304 that only moved it redrew nothing, so the ladder said "cached 3 days ago" right after
-        // a revalidation (pm audit-index sweep 2026-11-06, #3).
+        // a revalidation (audit-index sweep).
         private set(value) { if (value != field) { field = value; _revision.value++ } }
 
     private var lastLoadMs: Long? = if (fixedIndex != null) Long.MAX_VALUE else null
 
     /**
-     * Whether the everyday claim may use the index (trust-audit-claim, the maintainer 2026-11-06): one fetched within
+     * Whether the everyday claim may use the index (trust-audit-claim): one fetched within
      * [EVERYDAY_MAX_AGE_MS]. Older, or of unknown age, it is none for that claim; the expert stamp still shows its age.
      */
     val isFreshForEveryday: Boolean get() {
@@ -256,9 +256,9 @@ class AuditIndex(
     }
 
     /**
-     * The load that shows a record starts its everyday month on this device (the maintainer 2026-12-08: "The incident screen should stay for a
-     * month after launch, not dismiss tomorrow."): both load paths, the saved snapshot and the fetch, record each incident once; a
-     * record already there is never overwritten ([IncidentFirstSeen.record]). iOS AuditIndex.noteIncidents (iOS v1.3.0).
+     * The load that shows a record starts its everyday month on this device (the incident screen stays for a
+     * month after launch, not dismiss the next day): both load paths, the saved snapshot and the fetch, record each incident once; a
+     * record already there is never overwritten ([IncidentFirstSeen.record]). iOS AuditIndex.noteIncidents (iOS v1.3.2).
      */
     private fun noteIncidents(parsed: Index) {
         IncidentFirstSeen.record((parsed.incidents?.records ?: emptyMap()).values, nowMs(), firstSeen())
@@ -451,7 +451,7 @@ class AuditIndex(
         const val WEB_BASE = "https://github.com/teemoonai/audits/blob/main"
         const val INDEX_URL = "https://raw.githubusercontent.com/teemoonai/audits/main/index.json"
         private const val TTL_MS = 3_600_000L
-        /** Older than this the everyday claim treats the index as absent until it refreshes (the maintainer 2026-11-06). */
+        /** Older than this the everyday claim treats the index as absent until it refreshes. */
         const val EVERYDAY_MAX_AGE_MS = 7L * 24 * 3_600_000
 
         /** A body that names a schema other than 1. No schema, or unreadable JSON, is not a declaration. */

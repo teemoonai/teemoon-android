@@ -1,6 +1,6 @@
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0)
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0; imagesOnDevice)
-// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.0; minRAMGB, peakFootprintMB)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2; imagesOnDevice)
+// ports: teemoon/Providers/LocalModelCatalog.swift (iOS v1.3.2; minRAMGB, peakFootprintMB)
 package ai.teemoon.providers
 
 import java.util.Locale
@@ -57,7 +57,7 @@ data class LocalModel(
     val minRAMGB: Int = 6,
     /**
      * Reads images on a phone when [LocalModelCatalog.imagesOnDevice] is on and the phone's memory fits [imageNeedMB]
-     * (PhoneImageMemory, decided at run time — the maintainer 2026-11-12; E4B was off before that).
+     * (PhoneImageMemory, decided at run time; E4B was off before that).
      */
     val readsImages: Boolean = false,
     /**
@@ -68,7 +68,7 @@ data class LocalModel(
     val peakFootprintMB: Int? = null,
     /**
      * IMAGES.md §4b, option (c): what a vision load and its image turns take from the phone's AVAILABLE memory, MB, per
-     * image path (wherefilter.json phoneImages.imageNeedMB.<model>.android; the maintainer's D, 2026-11-12) — what an
+     * image path (wherefilter.json phoneImages.imageNeedMB.<model>.android; D) — what an
      * image turn's memory check asks availMem for, with the load headroom. Not the PSS peak: the weights are mapped from
      * the file, so a load costs availMem about the file's size (docs/ANDROID_NATIVE.md). Empty for a model that doesn't
      * read images on the phone; a path the model has no bundle for is absent.
@@ -127,10 +127,10 @@ data class NpuBundle(
     val chipLabel: String = "Tensor",
     /**
      * The bundle carries Gemma's vision encoder, so a phone's image turns run on it — no second download. The Snapdragon
-     * 8 Elite's does (the Galaxy S25 Ultra, 2026-11-12: 1, 4 and 10 pictures, 0.13–0.32 s to the first token; the
-     * maintainer: "i say we just use snapdragon npu for images"), and so does the Tensor G5's (Firebase Test Lab's Pixel 10,
-     * 2026-11-12: 10 pictures named right, 1.50 s to the first token, against its GPU's 6.17 s; the maintainer: "B is
-     * good"), and the Tensor G6's (the Pixel 11 and 11 Pro, 2026-11-12: 10 of 10 in 0.85 / 0.97 s; the maintainer: "yes").
+     * 8 Elite's does (the Galaxy S25 Ultra, 2026-11-12: 1, 4 and 10 pictures, 0.13–0.32 s to the first token,
+     * so images run on the Snapdragon NPU), and so does the Tensor G5's (Firebase Test Lab's Pixel 10,
+     * 2026-11-12: 10 pictures named right, 1.50 s to the first token, against its GPU's 6.17 s),
+     * and the Tensor G6's (the Pixel 11 and 11 Pro, 2026-11-12: 10 of 10 in 0.85 / 0.97 s).
      * A bundle not yet measured reading images is taken to carry none: its image turns run the general file beside it
      * (2026-10-26).
      */
@@ -139,8 +139,8 @@ data class NpuBundle(
 
 object LocalModelCatalog {
     /**
-     * Images to Gemma on the phone (IMAGES.md §4b). On for 1.1.0, Android first (the maintainer 2026-11-12: "Do android
-     * first"; iOS's `LocalModelCatalog.imagesOnDevice` after S44): the models with [LocalModel.readsImages], behind the
+     * Images to Gemma on the phone (IMAGES.md §4b). On for 1.1.0, Android first (shipped on Android
+     * before iOS; iOS's `LocalModelCatalog.imagesOnDevice` after S44): the models with [LocalModel.readsImages], behind the
      * per-image-turn memory check. Off from afc4327 until then; the Pixel 10 Pro passed 10 images (854cae21).
      */
     const val imagesOnDevice = true
@@ -178,7 +178,7 @@ object LocalModelCatalog {
             // 2.4 GB (Pixel 10) to ~2.5 (S25 Ultra); the GPU 1.7 (S26 Ultra) to 3.7 (Pixel 10); the CPU 1.2 (Galaxy A25)
             // to 2.1 (Pixel 10). Not the PSS peak, which counts the GPU's share and refused phones that run it (854cae21).
             imageNeedMB = mapOf(ImagePath.NPU to 2500, ImagePath.GPU to 3700, ImagePath.CPU to 2100),
-            // Provisional (pm, 2026-10-30): raised to 8 if the measured peak + 512 MB won't fit a 6 GB phone, so nobody
+            // Provisional: raised to 8 if the measured peak + 512 MB won't fit a 6 GB phone, so nobody
             // downloads 2.4 GB to be refused.
             minRAMGB = 6,
             // A row here promises a download that can RUN, so a chip is listed only when the APK carries its vendor's
@@ -216,8 +216,8 @@ object LocalModelCatalog {
             fileName = "gemma-4-E4B-it.litertlm",
             revision = "f7ad3343bd6ebc9607f4dc3bc4f2398bd5749bc5",
             sha256 = "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
-            minRAMGB = 8,   // provisional, as E2B's 6 (pm 2026-10-30)
-            // Images where this phone's memory fits (the maintainer 2026-11-12, run time), at the worst availMem drop of the
+            minRAMGB = 8,   // provisional, as E2B's 6
+            // Images where this phone's memory fits (run time), at the worst availMem drop of the
             // device pass (docs/bench/2026-11-12-images): the GPU 3.5 (Pixel 10 Pro) to 5.0 GB (S26 Ultra); the CPU 0.9
             // (Galaxy A25) to 2.0 (Pixel 10 Pro). No NPU bundle carries E4B.
             readsImages = true,

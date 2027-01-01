@@ -34,7 +34,7 @@ object TeemoonHttp {
     }
 
     /**
-     * Instrumented tests only (1.2.2, #109): the app-process half of "no live host in a test". Null in every shipped run;
+     * Instrumented tests only: the app-process half of "no live host in a test". Null in every shipped run;
      * the instrumentation runner (TeemoonTestRunner) sets it before the app starts, and it answers why a host is refused,
      * or null to let the request through. It can only refuse: a guard never widens what [cleartextGate] allows.
      */
@@ -55,7 +55,7 @@ object TeemoonHttp {
 
     /**
      * A SEND NEVER FOLLOWS A REDIRECT TO ANOTHER SCHEME, HOST OR PORT, whatever header its key rides in — Bearer, a header of the
-     * place's own, or none (the maintainer's call, 2026-12-22; iOS port pending (1.2.2)). OkHttp follows one: a 307 or 308 re-posted
+     * place's own, or none (iOS port pending (1.2.2)). OkHttp follows one: a 307 or 308 re-posted
      * the whole conversation to the other host with the key removed, and a 301 to 303 became a GET whose reply was shown as the
      * answer. A network interceptor, so it sees every hop's answer: a 3xx whose Location leaves the origin of the CALL (the URL
      * the turn was built for, not the hop's, so a same-host hop cannot launder a second one) loses its Location, OkHttp then has

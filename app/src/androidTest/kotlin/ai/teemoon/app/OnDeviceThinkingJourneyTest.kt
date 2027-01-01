@@ -226,7 +226,7 @@ class OnDeviceThinkingJourneyTest {
 
     /**
      * E9: the phone's model has the honest on-device sheet — "nothing leaves this phone", no everyday/expert rungs. Here
-     * and not in UserJourneysTest: selecting the phone's model warms it (~5 GB resident on the CPU backend), and in a
+     * and not with the other journeys: selecting the phone's model warms it (~5 GB resident on the CPU backend), and in a
      * shared test process that starved every later journey's first-run card of the memory it checks for.
      */
     @Test fun thePhonesModelSheetSaysNothingLeavesThisPhone() {

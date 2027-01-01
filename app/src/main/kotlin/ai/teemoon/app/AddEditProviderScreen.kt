@@ -1,8 +1,8 @@
-// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.3.0; identity / preset / connection / model / edit
+// ports: teemoon/Views/Settings/AddEditProviderView.swift (iOS v1.3.2; identity / preset / connection / model / edit
 //        actions, section for section; the sheets, confirmations and the scheme chip — the actions themselves live
-//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.3.0),
+//        in AddEditProviderModel), teemoon/Views/Settings/ProviderModelSection.swift (iOS v1.3.2),
 //        teemoon/Views/Settings/ProviderPresetSection.swift (iOS v1.2.1; rows, not tiles: fcf4d93 + cf251b5),
-//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.3.0), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.3.0)
+//        teemoon/Views/Settings/ProviderIdentityTile.swift (iOS v1.3.2), teemoon/Views/Settings/DownloadingModelRow.swift (iOS v1.3.2)
 //
 // This used to cite AddEditProviderView+Sections.swift and +Actions.swift, which iOS deleted in 9a87ab7 on
 // 2026-08-30 — two days BEFORE the 2026-09-01 baseline this header pins to, so they never existed at the sha it
@@ -110,7 +110,7 @@ fun AddEditProviderScreen(
     onCancelDownload: (String) -> Unit = {},
     /** The where sheet's filters when it opened this form (IMAGES.md §4e "Into a provider's models"): the model rows carry them. */
     showOnly: Set<ai.teemoon.providers.ModelBrowserQuery.Filter> = emptySet(),
-    /** The chats setting's haptics switch: #65's one haptic per step (OnboardingMotion) plays only with it on. */
+    /** The chats setting's haptics switch: the one haptic per step (OnboardingMotion) plays only with it on. */
     hapticsEnabled: Boolean = false,
     /** A page of the sheet that is already up: its way out is back. False where the form is the sheet itself (the chat asked): "cancel". */
     pushed: Boolean = true,
@@ -158,7 +158,7 @@ fun AddEditProviderScreen(
     var browsing by remember { mutableStateOf<ai.teemoon.providers.ModelBrowserDoor?>(null) }
     var downloadingTo by remember { mutableStateOf<Provider?>(null) }
     val preset = model.initialPreset
-    // #65 motion: the save button is its own progress; one success on its checkmark, one error per refused key; a probe the
+    // Motion: the save button is its own progress; one success on its checkmark, one error per refused key; a probe the
     // user asked for is felt (success / error) and said once (TalkBack); a probe the form starts while typing settles is silent.
     val play = rememberOnboardingHaptic(hapticsEnabled)
     var saveButtonWas by remember { mutableStateOf(model.saveButton) }
@@ -213,7 +213,7 @@ fun AddEditProviderScreen(
     val titleInBar = titleFitsBar(title, pushed)
     GroupedPage(header = { NavBar(if (titleInBar) title else "", leading = { if (pushed) BackButton(cancel) else PillButton("cancel", cancel) },
             // 1.1.2: save checks the key once first (AddEditProviderModel.saveChecked); a key it couldn't check saves and says so before closing
-            // #65 MOTION 3: the button stays in place and becomes its own spinner, then a checkmark, then the screen goes
+            // The button stays in place and becomes its own spinner, then a checkmark, then the screen goes
             trailing = { SaveControl(model, onSave = { checkedSave() }) }) }) {
         if (!titleInBar) Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = TeemoonColors.label, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).semantics { heading() })
         // 1.2.2: adding asks for one thing first, each form its own (AddPlaceForms); what follows here is the full form
@@ -245,10 +245,10 @@ fun AddEditProviderScreen(
                     textStyle = style, singleLine = true, cursorBrush = SolidColor(TeemoonColors.tint),
                     // a URL, not a credential — no password autofill; no autocorrect
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = androidx.compose.ui.text.input.ImeAction.Go),
-                    // #65 4e: Return asks the address (a probe the user asked for: felt and said)
+                    // Return asks the address (a probe the user asked for: felt and said)
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { scope.launch { model.probe(userInitiated = true); version++ } }),
-                    // at rest a value wider than the field ends in an ellipsis, as the other rows' values do (1.2.2 visual QA, the
-                    // maintainer's call 2026-12-19: "api.anthropic.com/v1/messages" was cut mid-letter at the field's edge); the
+                    // at rest a value wider than the field ends in an ellipsis, as the other rows' values do (1.2.2 visual QA:
+                    // "api.anthropic.com/v1/messages" was cut mid-letter at the field's edge); the
                     // field itself, the value TalkBack reads, stays under it and takes the tap; focused, it is the plain field
                     decorationBox = { inner -> Box {
                         if (model.endpointHost.isEmpty()) Text(model.endpointPlaceholder, style = style, color = TeemoonColors.secondaryLabel)
@@ -284,7 +284,7 @@ fun AddEditProviderScreen(
                     // ShakeEffect: 8pt · sin(t · 3π) across the 0.4 s — one horizontal "no"
                     modifier = Modifier.graphicsLayer { translationX = 8.dp.toPx() * sin(shake.value * Math.PI.toFloat() * 3f) },
                     placeholderColor = if (model.keyFieldError != null) TeemoonColors.red else TeemoonColors.secondaryLabel, focusRequester = keyFocus, trailing = {
-                    // #65 B1: the clipboard is read only inside the chip's tap
+                    // The clipboard is read only inside the chip's tap
                     if (model.apiKey.isEmpty()) PasteChip { scope.launch { readClipboardText(clipboard).let { t -> mutate { model.paste(t) } } } }
                     if (model.keyFieldError != null) Box(Modifier.testTag("provider.keyFieldErrorMark").semantics { contentDescription = "key required" }) { FilledCircleGlyph("!", TeemoonColors.red, size = 18.dp) }
                     // the key row ends in square.on.square (a checkmark for 1.5 s once copied) and the eye
@@ -302,7 +302,7 @@ fun AddEditProviderScreen(
             }
         }
         // The refusal's sentence takes the keystore sentence's place in the footer, in red.
-        // #65 B3: a key the provider refused gets the checklist and "check again" in place of the bare red line
+        // A key the provider refused gets the checklist and "check again" in place of the bare red line
         if (model.showsRejectedChecklist) {
             // shown from nothing, or it never fades: visible = true on the first composition is already there
             val still = onboardingStill()
@@ -505,7 +505,7 @@ private fun ModelListSection(
             AddEditProviderModel.ConnState.Testing -> SpinnerRow("connecting…")
             AddEditProviderModel.ConnState.Connected -> {
                 // Connected with nothing installed — a fresh ollama. Say so rather than showing an empty picker.
-                // #65 3a: "connected to ollama — it has no models yet"
+                // "connected to ollama — it has no models yet"
                 if (model.fetchedModels.isEmpty()) Text(model.emptyServerLine ?: "this server returned no models", style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("provider.emptyServer"))
                 else picker()
                 fetchRow()   // acts as "refresh models"
@@ -525,7 +525,7 @@ private fun ModelListSection(
             }
         }
     }
-    // #65 3a: why save is grey
+    // Why save is grey
     model.whySaveIsGrey?.let { GroupFooter(it, modifier = Modifier.testTag("provider.whySaveIsGrey")) }
     // The row above is the SELECTION, not a fixed recommendation — so the note is conditional on the two coinciding.
     model.recommendedModelID?.takeIf { it == model.model }?.let { GroupFooter("recommended for this provider.") }
@@ -578,8 +578,8 @@ fun ConfidentialityTag(tier: NearAIModelCatalog.Confidentiality) {
         // NOT "unverified": it IS attested, just on hardware that isn't near.ai's own. Name the fact, not a verdict.
         NearAIModelCatalog.Confidentiality.TEE_THIRD_PARTY -> Text("tee · third-party", style = small, color = TeemoonColors.secondaryLabel, modifier = Modifier.border(1.dp, TeemoonColors.secondaryLabel.copy(alpha = 0.35f), CircleShape).padding(horizontal = 6.dp, vertical = 3.dp))
         NearAIModelCatalog.Confidentiality.PROXIED -> Text("proxied", style = small, color = TeemoonColors.secondaryLabel)
-        // Claims nothing, as proxied reads: the catalogue has not tiered it yet (iOS; the words are pending
-        // the maintainer's review). It comes from the tier's own label, so the tag and the section header cannot disagree.
+        // Claims nothing, as proxied reads: the catalogue has not tiered it yet (iOS; the words are
+        // not yet approved). It comes from the tier's own label, so the tag and the section header cannot disagree.
         NearAIModelCatalog.Confidentiality.UNKNOWN -> Text(tier.label, style = small, color = TeemoonColors.secondaryLabel)
     }
 }

@@ -5,6 +5,7 @@
 package ai.teemoon.app
 
 import ai.teemoon.confidential.ConfidentialSession
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.DcapTcbStatus
 import ai.teemoon.confidential.DcapVerification
 import ai.teemoon.confidential.GpuLegFailure
@@ -63,7 +64,7 @@ class PausedHeaderFollowsTheAskTest {
         }
     }
 
-    // ---- every paused state whose question offers no send (2026-12-17; the wording is a DRAFT pending the maintainer) --------
+    // ---- every paused state whose question offers no send (the wording is a DRAFT pending) --------
     // One test per state, through the snapshot the trust screen draws. Each asserts the state is the paused one (not a block), which
     // check the header names, that no row of its question sends, and the header's last sentence.
 
@@ -101,7 +102,7 @@ class PausedHeaderFollowsTheAskTest {
 
     /** The record carries no model key: nothing can be sealed, the plain unavailable question. */
     @Test fun noModelKeyWaitsForTheCheck() =
-        waits("no model key", FailedCheck.KEY_UNAVAILABLE, retryOrDont) { s -> s.attestation = s.attestation!!.copy(modelEd25519PubKey = null) }
+        waits("no model key", FailedCheck.KEY_UNAVAILABLE, retryOrDont) { s -> s.attestation = s.attestation!!.copy(sealedKey = null) }
 
     /** The states whose question does offer a send keep the confirmation line: an NVIDIA outage, an Intel outage, no gateway evidence. */
     @Test fun theStatesThatOfferASendKeepTheConfirmationLine() {

@@ -1,18 +1,18 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; the fetch service, verifyManifests,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; the fetch service, verifyManifests,
 //        fetchModelLayerManifest; the parsers are ProvenanceParsing.kt and
 //        the value types ProvenanceTypes.kt)
-//        teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; a clean miss is not asked again within the hour; what is kept of it, the proofs and the limit's wait are android-only, 2026-12-24)
-// backlog #108 round 3 (kit sendgate 0.9.10 unboundCasesRule; the iOS repo, an earlier commit as handoff/108/108-android.md describes it, the Swift not read here): each compose-file body is
+//        teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; a clean miss is not asked again within the hour; what is kept of it, the proofs and the limit's wait are android-only)
+// kit sendgate 0.9.10 unboundCasesRule (the iOS repo, an earlier commit as its Android handoff note describes it, the Swift not read here): each compose-file body is
 //        asked for with Range: bytes=0-524288 and one over 512 KB is couldn't-check; a kept outcome expires after 30 days, at most 2000 are kept. No port sha is claimed (ports.json note).
-// backlog #108 round 4 (kit sendgate 0.9.11; the iOS repo, an earlier commit as handoff/108/108-android.md describes it, the Swift not read here): a 206 is the file only when Content-Range is
+// kit sendgate 0.9.11 (the iOS repo, an earlier commit as its Android handoff note describes it, the Swift not read here): a 206 is the file only when Content-Range is
 //        bytes 0-(n-1)/n for the n bytes received; Accept-Encoding: identity; at most cap+1 bytes are read; a recipe over the cap is ModelLayerFetch.TooLarge; the bodies held in memory are
 //        bounded (32 MB). No port sha is claimed (ports.json note).
-// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.3.0; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; fetchAndVerify asks the guessed repo, then the compose repo)
-//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS v1.3.0; the launcher's child → index: prod,
+// ports: teemoon/Confidential/RunningPairCheck.swift (iOS v1.3.2; 1.1.1 audit cut review item 3: fetchComposeFile and fetchComposeBody draw on one FetchBudget per action log)
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; fetchAndVerify asks the guessed repo, then the compose repo)
+//        teemoon/Confidential/LauncherIndex.swift + ProvenanceService.swift (iOS v1.3.2; the launcher's child → index: prod,
 //        latest, the newest 200 of one list; the index signed by its builder; a registry that doesn't answer is T2b);
-//        teemoon/Confidential/LauncherIndex.swift (iOS v1.3.0; an in-org signer that isn't the build is worded apart),
-//        teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; the registry's outage is worded as Docker Hub's)
+//        teemoon/Confidential/LauncherIndex.swift (iOS v1.3.2; an in-org signer that isn't the build is worded apart),
+//        teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; the registry's outage is worded as Docker Hub's)
 //
 // Fetches GitHub Artifact Attestations for the image digests named in an
 // attested compose manifest and verifies each with ProvenanceVerifier.
@@ -56,7 +56,7 @@ data class ProvenanceResponse(val status: Int, val headers: Map<String, String>,
 fun interface ProvenanceHttp {
     suspend fun get(url: String, headers: Map<String, String>): ProvenanceResponse
     /**
-     * [get], reading at most [maxBytes] of the body (backlog #108 round 4; Android audit round 3, L5): a compose file is asked for with
+     * [get], reading at most [maxBytes] of the body (Android): a compose file is asked for with
      * maxBytes one over its cap, so a body that comes back at maxBytes is over the cap and the rest is never read. A seam that holds its
      * whole answer already (a test's) may ignore it; the real client must not.
      */
@@ -184,7 +184,7 @@ class ProvenanceService(
     companion object {
         /**
          * The whole recipe fetch, like one running-pair fetch: a slow or black-holed GitHub ends as a failed fetch (iOS
-         * ProvenanceService.modelLayerDeadline, round 5 of backlog #108, L5; kit sendgate 0.9.13 "The recipe fetch has a deadline").
+         * ProvenanceService.modelLayerDeadline; kit sendgate 0.9.13 "The recipe fetch has a deadline").
          */
         const val MODEL_LAYER_DEADLINE_MS = 5_000L
         /** A digest every candidate repo answered 404 for: asked again after an hour, and not by every pass of every launch meanwhile. */
@@ -215,14 +215,14 @@ class ProvenanceService(
         private const val MAX_EPOCH_SECONDS = 253_402_300_799L
         private const val READ = "read"
         /**
-         * A compose file's size cap (backlog #108 round 3, pm 2026-12-16; iOS the same): the body is asked for as a range one byte longer
+         * A compose file's size cap (iOS the same): the body is asked for as a range one byte longer
          * than this, and a body over it is not read. Since the running comparison runs under a log no hardware confirms, whoever serves that
          * log names the files; the largest live compose file is about 50 KB.
          */
         const val COMPOSE_FILE_MAX_BYTES = 524_288
         const val COMPOSE_FILE_RANGE = "bytes=0-$COMPOSE_FILE_MAX_BYTES"
         /**
-         * What every compose-file request carries (round 4, kit sendgate 0.9.11). `Accept-Encoding: identity`: GitHub's Content-Range counts
+         * What every compose-file request carries (kit sendgate 0.9.11). `Accept-Encoding: identity`: GitHub's Content-Range counts
          * COMPRESSED bytes when the body is gzip-encoded, so a range of an encoded body is not a range of the file. OkHttp adds its own
          * transparent `Accept-Encoding: gzip` only when a request carries neither Accept-Encoding nor Range (BridgeInterceptor), so with Range
          * set it sent none; saying identity here makes the request the same whatever the client library, a proxy or a later OkHttp does
@@ -230,27 +230,27 @@ class ProvenanceService(
          */
         val COMPOSE_FILE_HEADERS = mapOf("Range" to COMPOSE_FILE_RANGE, "Accept-Encoding" to "identity")
         /**
-         * The bodies kept in memory for the chat path, in bytes (round 4; Android audit round 3, L5; iOS holds 32 MB of verified bodies).
+         * The bodies kept in memory for the chat path, in bytes (Android; iOS holds 32 MB of verified bodies).
          * Every fetched body was kept for the life of the process, for logs nothing confirms too: nine logs of 200 files of 512 KB is about
          * 920 MB. Over this the oldest go; a body that went is asked for again when the chat path needs it.
          */
         const val COMPOSE_BODIES_MAX_BYTES: Long = 32L * 1024 * 1024
-        /** A kept compose-file outcome is asked for again after this, and at most [COMPOSE_FILE_MAX_KEPT] are kept, the oldest dropped first (round 3; iOS 30 days, 2000 entries). */
+        /** A kept compose-file outcome is asked for again after this, and at most [COMPOSE_FILE_MAX_KEPT] are kept, the oldest dropped first (iOS 30 days, 2000 entries). */
         const val COMPOSE_FILE_TTL_MS: Long = 30L * 24 * 3600 * 1000
         const val COMPOSE_FILE_MAX_KEPT = 2000
         const val NO_INDEX_TTL_MS: Long = 24 * 3_600_000L
         /** The tag scan's ceiling: the newest this many of one list (iOS LauncherIndex.scanCap). */
         const val MAX_TAGS = 200
         /**
-         * The only repositories whose index is looked up on Docker Hub: the maintainer approved the two hosts for the launcher's
-         * index alone (audit, 2026-10-31: pull scope repository:nearaidev/compose-manager-launcher, nothing else). Any
+         * The only repositories whose index is looked up on Docker Hub: the two Docker hosts are approved for the launcher's
+         * index alone (pull scope repository:nearaidev/compose-manager-launcher, nothing else). Any
          * other image without its own attestation stays the ordinary provenance failure.
          */
         val INDEX_REPOS = setOf("nearaidev/compose-manager-launcher")
-        /** Tags tried before any listing, in this order (the maintainer 2026-10-31: "prod/latest first"; iOS LauncherIndex.firstTags). */
+        /** Tags tried before any listing, in this order (iOS LauncherIndex.firstTags). */
         val FIRST_TAGS = listOf("prod", "latest")
 
-        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS v1.3.0)). */
+        /** The one signer the index's attestation may carry (org-level trust is not enough here; iOS LauncherIndex (iOS v1.3.2)). */
         const val BUILDER_REPOSITORY = "https://github.com/nearai/compose-manager"
         const val BUILDER_REF = "refs/heads/master"
         const val BUILDER = "$BUILDER_REPOSITORY/.github/workflows/build.yml@$BUILDER_REF"
@@ -284,16 +284,16 @@ class ProvenanceService(
      * unreachable and the seam check fail open.
      */
     suspend fun fetchModelLayerManifest(path: String, commit: String, expectedSha256: String): ModelLayerFetch =
-        // round 5 of backlog #108, L5: no answer in time is a failed fetch (couldn't-check), never a pass and never a mismatch
+        // no answer in time is a failed fetch (couldn't-check), never a pass and never a mismatch
         kotlinx.coroutines.withTimeoutOrNull(MODEL_LAYER_DEADLINE_MS) { fetchModelLayerManifestNow(path, commit, expectedSha256) } ?: ModelLayerFetch.FetchFailed
 
     private suspend fun fetchModelLayerManifestNow(path: String, commit: String, expectedSha256: String): ModelLayerFetch {
-        // 1.1.1 audit B15 (iOS): a commit or path that could point elsewhere is a failed fetch — never a mismatch
+        // As iOS: a commit or path that could point elsewhere is a failed fetch — never a mismatch
         if (!ComposeFiles.fetchable(commit, path)) return ModelLayerFetch.FetchFailed
         val url = ComposeFiles.url(commit, path)
         return try {
-            // not the whole file: couldn't-check, a transient failure, never a mismatch (round 3). Over the cap: its own outcome, not read
-            // and not transient (round 4, kit sendgate 0.9.11 `recipe: tooLarge`)
+            // not the whole file: couldn't-check, a transient failure, never a mismatch. Over the cap: its own outcome, not read
+            // and not transient (kit sendgate 0.9.11 `recipe: tooLarge`)
             // one of the running files: a walk that has read it this launch, or is asking for it, has it for this too
             val key = "$commit/$path"
             val held = composeBodies[key]?.takeIf { sha256Hex(it) == expectedSha256.lowercase() }?.let { ComposeFileBody.Whole(it) }
@@ -319,10 +319,10 @@ class ProvenanceService(
      * and a file may yet be published.
      */
     suspend fun fetchComposeFile(commit: String, file: String, budget: FetchBudget = FetchBudget()): ComposeFileFetch = withContext(io) {
-        if (!ComposeFiles.fetchable(commit, file)) return@withContext ComposeFileFetch.Failed   // 1.1.1 audit B15: never in a URL
+        if (!ComposeFiles.fetchable(commit, file)) return@withContext ComposeFileFetch.Failed   // never in a URL
         val key = "$COMPOSE_FILE_KEY$commit/$file"
-        // kept as [kept at, digest, service names…]: a whole-file entry's walk reads the names (audit's rule A, 2026-11-06). Past
-        // [COMPOSE_FILE_TTL_MS] the entry is not read and the file is asked for again (round 3: it was kept for good).
+        // kept as [kept at, digest, service names…]: a whole-file entry's walk reads the names. Past
+        // [COMPOSE_FILE_TTL_MS] the entry is not read and the file is asked for again (else it was kept for good).
         cache.load()[key]?.takeIf { it.size >= 3 }?.let { kept ->
             val at = kept[0].toLongOrNull()
             if (at != null && nowMs() - at <= COMPOSE_FILE_TTL_MS) return@withContext ComposeFileFetch.Digest(kept[1], kept.drop(3).takeIf { kept[2] == READ })
@@ -388,7 +388,7 @@ class ProvenanceService(
 
     /**
      * One compose file (a running file, a chat-path body, the model recipe) from raw.githubusercontent.com, asked for with
-     * `Range: bytes=0-524288` and `Accept-Encoding: identity` (backlog #108 rounds 3 and 4, pm 2026-12-16; iOS asks the same). One byte
+     * `Range: bytes=0-524288` and `Accept-Encoding: identity` (rounds 3 and 4; iOS asks the same). One byte
      * more than the cap is asked for, and at most that many are read ([ProvenanceHttp.get] with maxBytes), so a file over the cap shows as
      * over it: it is not hashed and counts as couldn't-check — it allows, unless a mismatch is already known — never as a mismatch.
      *
@@ -490,7 +490,7 @@ class ProvenanceService(
      * [fetchComposeFile], and only a body that hashes to what the log pins for it. null: not fetched, or not that file.
      */
     suspend fun fetchComposeBody(source: DeployLog.Source, budget: FetchBudget = FetchBudget()): String? = withContext(io) {
-        if (!ComposeFiles.fetchable(source.commit, source.file)) return@withContext null   // 1.1.1 audit B15: never in a URL
+        if (!ComposeFiles.fetchable(source.commit, source.file)) return@withContext null   // never in a URL
         val key = "${source.commit}/${source.file}"
         val bytes = composeBodies[key] ?: try {
             // the log's budget spent (iOS): no body, couldn't-check
@@ -546,6 +546,7 @@ class ProvenanceService(
         proofs.load(digest)?.let { kept ->
             when (val again = verifyKept(ref, digest, kept)) {
                 is ImageProvenance.Verified -> { remember(digest, again); return again }
+                is ImageProvenance.Unverified if again.reason is ImageProvenance.Reason.FetchTransient -> return again
                 else -> { log("provenance: the kept attestation of ${ref.image} ${digest.take(8)} doesn't verify: asked for again"); proofs.remove(digest) }
             }
         }
@@ -558,7 +559,8 @@ class ProvenanceService(
     /** A kept attestation: the image's own, or its index's, which must list the image again by the index's own bytes. */
     private suspend fun verifyKept(ref: ImageRef, digest: String, kept: ByteArray): ImageProvenance? {
         val own = verifier.verify(kept, digest)
-        if (own is ImageProvenance.Verified || dockerHubRepo(ref.image) !in INDEX_REPOS) return own
+        val undecided = own is ImageProvenance.Unverified && own.reason is ImageProvenance.Reason.FetchTransient
+        if (own is ImageProvenance.Verified || undecided || dockerHubRepo(ref.image) !in INDEX_REPOS) return own
         return cachedIndex(digest)?.let { signedByItsBuilder(verifier.verify(kept, it)) }
     }
 
@@ -594,7 +596,7 @@ class ProvenanceService(
             }
         }
         // A measured CHILD whose attestation was made for its multi-platform index (the launcher, audit 2026-10-30):
-        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS v1.3.0)). Content addressing
+        // find the index on Docker Hub and verify ITS attestation (iOS ProvenanceService (iOS v1.3.2)). Content addressing
         // makes the lookup safe; Docker Hub not answering is GitHub not answering — never unpublished.
         if (dockerHubRepo(ref.image) in INDEX_REPOS) when (val lookup = resolveIndex(ref)) {
             is IndexLookup.Found -> verifyThroughIndex(ref, lookup.indexDigest, repos)?.let { return it }
@@ -606,7 +608,7 @@ class ProvenanceService(
         return ImageProvenance.Unverified(ImageProvenance.Reason.FetchFailed("GitHub attestations HTTP 404"))
     }
 
-    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS v1.3.0)
+    // MARK: - Child → index (Docker Hub) — iOS LauncherIndex (iOS v1.3.2)
 
     /** What the launcher's child → index lookup found (iOS LauncherIndex.Result). */
     sealed interface IndexLookup {
@@ -614,7 +616,7 @@ class ProvenanceService(
         data class Found(val indexDigest: String) : IndexLookup
         /** No index near.ai published lists it (within the cap); remembered for a day. */
         data object NotFound : IndexLookup
-        /** Network trouble: no evidence either way (T2b) — never unpublished, and no miss is remembered. */
+        /** Network trouble: no evidence either way — never unpublished, and no miss is remembered. */
         data class Inconclusive(val why: String) : IndexLookup
     }
 
@@ -626,9 +628,9 @@ class ProvenanceService(
     }
 
     /**
-     * The verified multi-platform index listing [ref] as its linux/amd64 image, from Docker Hub (the maintainer approved
-     * auth.docker.io and registry-1.docker.io for near.ai verification only, 2026-10-30), as iOS LauncherIndex.resolve:
-     * an anonymous pull token; `prod`, then `latest` (the maintainer 2026-10-31: "prod/latest first"); then the newest tags
+     * The verified multi-platform index listing [ref] as its linux/amd64 image, from Docker Hub (approved are only
+     * auth.docker.io and registry-1.docker.io for near.ai verification), as iOS LauncherIndex.resolve:
+     * an anonymous pull token; `prod`, then `latest`; then the newest tags
      * of ONE list, capped at [MAX_TAGS]. A HEAD per tag for its digest; each new candidate's bytes are fetched and checked
      * by [ImageIndexResolution] (their hash and media type decide, never the HEAD's content type). The first match is
      * kept by child digest; a clean miss is remembered for a day; any trouble on the way is [IndexLookup.Inconclusive].

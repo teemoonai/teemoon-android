@@ -1,4 +1,4 @@
-// protects: "autodetect keys" offers the model a setup starts with, as the single key page does (the maintainer, 2026-12-26), under the page's
+// protects: "autodetect keys" offers the model a setup starts with, as the single key page does, under the page's
 // rules: a key goes to its own provider only and after its check, a list is read once, a pasted address is asked nothing before the save tap,
 // a place already set up keeps its model unless one is picked, and nothing goes on once the page is left.
 package ai.teemoon.providers
@@ -154,7 +154,7 @@ class AddKeysModelChoiceTest {
     private fun tableModel(store: Store, answer: ProbeResult) = AddKeysModel(HostKeyWire(HostKeyWire.allWork).catalog.copy(liveCatalog = { _, _, _, _ -> models("first", "second") },
         askServer = { _, key, known, header -> ServerApi.Answer(known ?: Provider.WireFormat.OPENAI_CHAT, header, if (key.isEmpty()) ProbeResult.Failed(EndpointModelCatalog.FailureKind.UNAUTHORIZED) else answer) })).also { it.store = store }
 
-    /** protects: a provider with no rule never starts on a guess (the maintainer, 2026-12-26): only its row asks, and save says why it waits. */
+    /** protects: a provider with no rule never starts on a guess: only its row asks, and save says why it waits. */
     @Test fun aProviderWithNoRuleWaitsForAPick() = runTest {
         val store = Store(); val m = tableModel(store, models("mistral-large", "mistral-small")); m.paste("MISTRAL_API_KEY=$mistral\nXAI_API_KEY=$XAI\n")
         assertNull("nothing is asked before the check", m.chooseModelLine); m.checkAll()
@@ -181,7 +181,7 @@ class AddKeysModelChoiceTest {
         assertEquals("choose a model for openai, deepseek and groq before saving", KeyAddCopy.chooseModelFirst(listOf("openai", "deepseek", "groq")))
     }
 
-    /** protects: with nothing in use yet, the first setup WITH a model is the one the store starts on: it is handed over first (the maintainer, 2026-12-26). */
+    /** protects: with nothing in use yet, the first setup WITH a model is the one the store starts on: it is handed over first. */
     @Test fun theStoreIsGivenASetupWithAModelFirst() = runTest {
         val store = Store(); val m = tableModel(store, ProbeResult.Failed(EndpointModelCatalog.FailureKind.NOTHING_LISTENING))
         m.paste("MISTRAL_API_KEY=$mistral\nXAI_API_KEY=$XAI\nDEEPSEEK_API_KEY=${mistral}3\n"); m.checkAll(); assertEquals(3, m.checkAndSave())

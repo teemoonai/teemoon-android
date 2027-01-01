@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.3.0; adds presetsWithoutKey)
-//        teemoon/Providers/ProviderStore.swift (iOS v1.3.0; endpointKey, and the key halves of connectProvider/removeProvider)
+// ports: teemoon/Providers/ProviderStore+Credentials.swift (iOS v1.3.2; adds presetsWithoutKey)
+//        teemoon/Providers/ProviderStore.swift (iOS v1.3.2; endpointKey, and the key halves of connectProvider/removeProvider)
 //
 // Where a provider key lives in the Keystore, and how it is read and written.
 // ProviderStore itself is a human row; this is its credential half over an
@@ -81,7 +81,7 @@ class ProviderCredentials(
      */
     fun hasCredential(provider: Provider): Boolean = !provider.requiresAPIKey || facts(provider).byID
     // The sealed yes/no ([facts]), not the key: the composer's gate asks this on every return to the chat, and opening the
-    // key there was a Keystore round trip a time (Perfetto, the maintainer's Pixel 2026-11-11). Every key write here
+    // key there was a Keystore round trip a time (Perfetto, Pixel). Every key write here
     // clears the facts, so the gate and the send's own read of the key still agree.
 
     /**
@@ -134,7 +134,7 @@ class ProviderCredentials(
      * catalogue, files it under the wrong account's scope.
      */
     /**
-     * What drawing needs to know about a provider's key — never the key (the maintainer's Pixel, 2026-11-11: Perfetto put
+     * What drawing needs to know about a provider's key — never the key (seen on a Pixel: Perfetto put
      * 213 main-thread binder calls to keystore2 in 9 s of the image flow, the where sheet reading every provider's key as
      * it drew, ~17 ms + ~6 ms each). [byID]: [credential] has one; [forBrowsing]: [browseCredential] has one; [browseScope]:
      * the saved list that key opens (LiveCatalogStore's salted hash). Kept as KeyPresence keeps the Brave key's (2026-11-07):
@@ -157,8 +157,8 @@ class ProviderCredentials(
     }
 
     /**
-     * Fills [facts] off the main thread at launch, so the first where open draws without the Keystore (the maintainer's
-     * Pixel, 2026-11-12: after the facts landed, the one long frame left was that open, 162 ms, filling them). The facts
+     * Fills [facts] off the main thread at launch, so the first where open draws without the Keystore (measured on a
+     * Pixel: after the facts landed, the one long frame left was that open, 162 ms, filling them). The facts
      * only: no key outlives the read.
      */
     fun warm(providers: List<Provider>) { for (p in providers) facts(p) }

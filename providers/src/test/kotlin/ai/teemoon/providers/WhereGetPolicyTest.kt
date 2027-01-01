@@ -1,5 +1,5 @@
-// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.3.0)
-// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.3.0; the memory-fit tests)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.3.2)
+// ports: teemoonTests/WhereGetPolicyTests.swift (iOS v1.3.2; the memory-fit tests)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -133,7 +133,7 @@ class WhereGetPolicyTest {
         assertEquals("plus", policy(filter = null, providers = empty).addProviderGlyph)
     }
 
-    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.3.0)): no search-first class; each cloud has its live source. */
+    /** everyCloudCatalogueIsBrowsable (WhereGetPolicyTests (iOS v1.3.2)): no search-first class; each cloud has its live source. */
     @Test fun everyCloudCatalogueIsBrowsable() {
         val router = Provider(id = UUID.randomUUID().toString(), name = "openrouter", endpoint = "https://openrouter.ai/api/v1/chat/completions", model = "x")
         assertEquals(EndpointModelCatalog.Source.OPEN_ROUTER, WhereProviderPresentation.liveCatalogSource(router))
@@ -258,7 +258,7 @@ class WhereGetPolicyTest {
     }
 
     /**
-     * Android-only (2026-10-30): the Pixel 8a's figures, read on Test Lab (matrix 9000657022189770859, akita API 35):
+     * Android-only: the Pixel 8a's figures, read on Test Lab (matrix 9000657022189770859, akita API 35):
      * totalMem 7558 MB, availMem 2645 MB at launch and 3399 MB before the load, threshold 216 MB. The old label compared
      * the 2468 MB download with 2645 − 216 = 2429 MB and said "may not fit"; the floor rule reads 8 GB and says nothing.
      * The load gate passes on availMem before the load. The Pixel 6a (6 GB, bluejay API 32) is over E2B's floor too:
@@ -275,7 +275,7 @@ class WhereGetPolicyTest {
     }
 
     /**
-     * Android-only (2026-10-30): at or above the floor the gate asks the file size alone, below it file size + 512.
+     * Android-only: at or above the floor the gate asks the file size alone, below it file size + 512.
      * Test Lab's figures (2026-10-30): availMem at launch 2645 MB (Pixel 8a, 7558 MB) and 2539 MB (Pixel 6a, 5580 MB)
      * now clear E2B's 2468 MB; a 4 GB phone (3.7 GiB) still asks 2980.
      */
@@ -291,7 +291,7 @@ class WhereGetPolicyTest {
 
     /**
      * Android-only: on a Tensor phone the start-here card heroes the Tensor bundle — the file this device downloads and
-     * the one isInstalled looks for — never the general file (Pixel 10 Pro, 2026-09-24: "download · 2.4 gb" with the
+     * the one isInstalled looks for — never the general file (Pixel 10 Pro: "download · 2.4 gb" with the
      * Tensor weights already on disk).
      */
     @Test fun theStartHereCardHeroesTheFileThisDeviceDownloads() {
@@ -425,7 +425,7 @@ class WhereGetPolicyTest {
     }
 
     /**
-     * Review item where-near-unencrypted-muted (the maintainer 2026-11-07): a near.ai model that isn't end-to-end
+     * Review item where-near-unencrypted-muted: a near.ai model that isn't end-to-end
      * encrypted (the proxied or third-party tier) is an ordinary choice, so its caption is the muted secondary, not
      * orange. Orange stays for a missing download and a failed pull. The trust chip's colours are unchanged.
      */
@@ -446,7 +446,7 @@ class WhereGetPolicyTest {
     }
 
     /**
-     * protects: a model can be switched any time (the maintainer, 2026-12-26). A setup whose provider gives a list is browsed like a preset,
+     * protects: a model can be switched any time. A setup whose provider gives a list is browsed like a preset,
      * however long ago it was saved: read from the provider and the saved list, never from a flag on the setup.
      */
     @Test fun aSetupWhoseServerListsItsModelsIsBrowsable() {

@@ -313,7 +313,7 @@ add_main("near-chat-export-v1.json", CHAT, "the per-chat Export chat (.json) fil
 SAMPLE = open(os.path.join(OUT, "sample", "near-export-sample.json"), "rb").read()
 e_s, st_s = expected(SAMPLE); e_s["threadsDetail"] = list(st_s.values())
 cases.append({"name": "near-export-sample.json", "file": "sample/near-export-sample.json", "sha256": sha(SAMPLE),
-              "bytes": len(SAMPLE), "covers": "test 10: a readable sample on the real export's structure (invented text, example.* links; the maintainer OK'd committing it 2026-10-25)",
+              "bytes": len(SAMPLE), "covers": "test 10: a readable sample on the real export's structure (invented text, example.* links)",
               "expected": e_s})
 add_main("near-export-v1.json", FULL, "the full export; section 7")
 chat_items = json.loads(CHAT)
@@ -345,7 +345,7 @@ before = copy.deepcopy(store["near:conv_prime"])
 del store["near:conv_prime"]
 again = ref.import_file(FULL, store)
 cases.append({"name": "deleted-chat-returns", "steps": ["import near-export-v1.json", "delete the thread near:conv_prime",
-              "import near-export-v1.json again"], "covers": "the maintainer 2026-10-25: a chat the user deleted comes back on re-import, with the same keys",
+              "import near-export-v1.json again"], "covers": "a chat the user deleted comes back on re-import, with the same keys",
               "expected": {"third": again, "restoredThreadIdenticalToFirstImport": store["near:conv_prime"] == before}})
 
 manifest = {"source": "near", "rule": "docs/IMPORT_NEAR.md section 7", "cases": cases}

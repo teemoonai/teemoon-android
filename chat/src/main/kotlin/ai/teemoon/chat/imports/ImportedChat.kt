@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ImportedChat.swift (iOS v1.3.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ImportedChat.swift (iOS v1.3.2) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md draft 8 (teemoon-ios 9ad6ebd, sha256 c540b5fe…0d41), §0's layering: scan → source →
 //       intermediate → writer. Android-native code; the Swift types it mirrors (ImportFileScanner, ChatImportSource,
 //       ImportedChat, ChatImportWriter) are iOS's own, not a port source.
@@ -11,7 +11,7 @@
 // NO NETWORK, NO DECODING HERE: nothing in this package opens a connection, resolves a URL, or decodes an image
 // (ChatImportNoNetworkTest). A remote image URL is never fetched and stays a placeholder; an inline `data:` image is
 // handed, as its string, to the injected ingest — the isolated decoder — and is a placeholder if that refuses it
-// (IMAGES.md §3, ImportImagesTest; 1.1.1 audit B17).
+// (IMAGES.md §3, ImportImagesTest).
 package ai.teemoon.chat.imports
 
 /**

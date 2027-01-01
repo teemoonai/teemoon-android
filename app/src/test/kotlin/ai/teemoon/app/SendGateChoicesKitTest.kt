@@ -1,16 +1,17 @@
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; the vectors' `choices`, kit sendgate 0.9.3 askChoicesRule: checked against the ask the
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; the vectors' `choices`, kit sendgate 0.9.3 askChoicesRule: checked against the ask the
 // composer shows). iOS reads ChatViewModel.e2eeAsk; Android's is TrustSnapshot.sendChoices, which is E2EEAsk's choices (trustSnapshot).
 // The two vectors that carry `choices` build the record fetch() leaves when the model leg gave no key (iOS keyAbsent).
-// ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2);, kit 0.9.9: the two unreached kinds' choices)
-// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.0; kit 0.9.5 outage/read-node-unreached: the direct GPU-node leg gave no report beside a
+// ports: teemoonTests/SendGateRuleTests.swift (iOS port pending (1.2.2); kit 0.9.9: the two unreached kinds' choices)
+// ports: teemoonTests/SendGateRuleTests.swift (iOS v1.3.2; kit 0.9.5 outage/read-node-unreached: the direct GPU-node leg gave no report beside a
 // loaded list; iOS ModelCandidatesTests.aReadNodeThatNeverAnsweredIsARetryNotUnlisted's ask lines, through the ask the composer shows)
-// kit sendgate 0.9.10 (the iOS repo, an earlier commit, round 3): oneValueWordsABlockOnEverySurface, written from handoff/108/108-android.md (the Swift tests were not read here).
+// kit sendgate 0.9.10 (the iOS repo, an earlier commit): oneValueWordsABlockOnEverySurface, written from handoff/108/108-android.md (the Swift tests were not read here).
 // kit sendgate 0.9.9 (the iOS repo, an earlier commit): the two unbound/ vectors that carry `choices` and `ask: unconfirmed`. Their session is the
 // report and the fetcher's answers of UnboundRunningEvidence, read by the session through NearTrustScope.from(), never a scope set here.
-// protects: one unbound-log rule on both platforms (the )
+// protects: one unbound-log rule on both platforms
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.ConfidentialSession
 import ai.teemoon.confidential.DcapTcbStatus
 import ai.teemoon.confidential.DcapVerification
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import ai.teemoon.confidential.SendGate
 import org.junit.Test
 
 class SendGateChoicesKitTest {
@@ -47,18 +49,23 @@ class SendGateChoicesKitTest {
         E2EESendChoice.SendSealedUnconfirmed -> "sendSealedUnconfirmed"
         E2EESendChoice.Wait -> "wait"
         E2EESendChoice.FixKey -> "fixKey"
+        // a held place's rows are signaturehold.json's, not this kit's
+        E2EESendChoice.SignatureSend -> "signatureSend"
+        E2EESendChoice.SignatureDontSend -> "signatureDontSend"
+        E2EESendChoice.SignatureCheckAgain -> "signatureCheckAgain"
+        E2EESendChoice.SignatureChangeModel -> "signatureChangeModel"
     }
 
     @Test fun everyVectorsChoicesAreTheAsksButtonsInOrder() {
         val withChoices = kit.getValue("vectors").jsonArray.map { it.jsonObject }.filter { "choices" in it }
-        // kit 0.9.12: the two 0.9.3 vectors, 0.9.5's read-node-unreached, the cut's read-node-rejected-4xx and -misrouted (iOS port pending (1.2.2))
+        // kit 0.9.12: the two 0.9.3 vectors, 0.9.5's read-node-unreached, the stale-host cut's read-node-rejected-4xx and -misrouted (iOS port pending (1.2.2))
         // and the two unbound mismatches
         assertTrue("${withChoices.size} vectors with choices: the vendored kit is older than 0.9.14", withChoices.size >= 8)
         val upToDate = DcapVerification.Verified(DcapTcbStatus.UP_TO_DATE, "01", "")
         for (v in withChoices) {
             val name = v.getValue("name").jsonPrimitive.content
             val change = v.getValue("change").jsonObject.mapValues { it.value.jsonPrimitive.content }
-            // : unreached with its failure kind kept; the same record otherwise
+            // Unreached with its failure kind kept; the same record otherwise
             val failure = when (change["readInstance"]) {
                 "unreached" -> ai.teemoon.confidential.GpuLegFailure.Unreachable; "unreachedRejected" -> ai.teemoon.confidential.GpuLegFailure.Rejected(403)
                 "unreachedMisrouted" -> ai.teemoon.confidential.GpuLegFailure.Misrouted; else -> null }
@@ -73,7 +80,7 @@ class SendGateChoicesKitTest {
                     ModelCandidates.Enclave("i$i".toByteArray().joinToString("") { "%02x".format(it) }, "c$i", "a", null, null, ModelCandidates.Result.Clean) }),
                 modelCandidatesListFailed = false, gpuNodeReport = null, gpuIntelQuote = null, gpuNodeFailure = failure, fetchedAt = java.time.Instant.now())
             else if (evidence != null || ended) p0.copy(fetchedAt = java.time.Instant.now())   // 0.9.9: the verified baseline; the report and the fetcher are the vector's
-            else p0.copy(modelOSImageHash = null, modelEd25519PubKey = null, modelQuoteVerification = null, modelIntelQuote = null,
+            else p0.copy(modelOSImageHash = null, sealedKey = null, modelQuoteVerification = null, modelIntelQuote = null,
                 modelCandidates = null, modelCandidatesListFailed = false, fetchedAt = java.time.Instant.now())
             val p = Provider.nearAI.copy(id = record.providerID, model = record.model ?: Provider.nearAI.model)
             val s = ConfidentialSession(CoroutineScope(Dispatchers.Unconfined), { p }, services = ConfidentialSession.Services(skipLiveAttestation = true),
@@ -105,11 +112,11 @@ class SendGateChoicesKitTest {
                     assertTrue("$name: the unconfirmed ask names tampering: $text", !text.contains("tamper", ignoreCase = true) && !text.contains("intercept", ignoreCase = true))
                 }
                 assertTrue("$name: the body opens with the reason line: ${t.alertMessage}", t.alertMessage.startsWith(v.getValue("reasonLine").jsonPrimitive.content))
-                // the words are the session's, in one place (DRAFT until the maintainer sets them): the title, and the reason line then the way to check again
+                // the words are the session's, in one place (DRAFT until sets them): the title, and the reason line then the way to check again
                 assertEquals(name, ai.teemoon.confidential.TrustScopeText.UnboundRunning.ASK_TITLE, t.alertTitle)
                 assertEquals(name, ai.teemoon.confidential.TrustScopeText.UnboundRunning.ASK_MESSAGE, t.alertMessage)
                 assertEquals(name, v.getValue("reasonLine").jsonPrimitive.content, t.e2eeDegradedReason)
-                // round 3 (kit 0.9.10, audit M1): the title chip and the hero read the same value as the ask, through the snapshot the screen draws
+                // round 3 (kit 0.9.10): the title chip and the hero read the same value as the ask, through the snapshot the screen draws
                 assertEquals("$name: the title chip is the ask's title", t.alertTitle, t.chip.label)
                 assertEquals("$name: the chip is still the block's", ai.teemoon.confidential.TrustChipMode.HARD_BLOCK, t.chip.mode)
                 assertEquals("$name: the hero", "sending blocked", t.verdict.heroTitle)
@@ -130,8 +137,8 @@ class SendGateChoicesKitTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 3: one value words a block on every surface (kit
-     * sendgate 0.9.10 unboundCasesRule `ask`; Android audit M1: the chip and the refusal after prepare said "verification failed" on an
+     * protects: one unbound-log rule on both platforms: one value words a block on every surface (kit
+     * sendgate 0.9.10 unboundCasesRule `ask`; the chip and the refusal after prepare said "verification failed" on an
      * unconfirmed block). For each `ask` the kit's unboundCases rows use: the ask's title is the title chip's caption, its body opens with
      * the kit's reason line, its buttons are retry check and don't send, and the hero's line, the refusal after prepare and the
      * trust sheet's recipe row agree with it. confidential SendGateRuleTest.everyUnboundCaseGivesItsPolicyAskTitleAndReason holds which
@@ -160,11 +167,11 @@ class SendGateChoicesKitTest {
             val hero = ai.teemoon.confidential.TrustVerdict.make(ai.teemoon.confidential.TrustVerdict.Input(attestationState = ai.teemoon.confidential.AttestationState.DEGRADED,
                 requiresConfirmation = true, degradeIsHardFailure = true, e2eeDegradedReason = w.reason, blockFraming = w.framing))
             assertEquals("$name: the hero", "sending blocked", hero.heroTitle)
-            // what happens to the send first, once, then the reason and what to do (the maintainer 2026-12-26)
+            // what happens to the send first, once, then the reason and what to do
             assertEquals("$name: the hero's line", "sending is blocked. ${w.reason.removeSuffix(" sending is blocked.")} ${w.does}".trim(), hero.heroSubtitle)
             assertEquals("$name: the chip's caption on the verdict", w.title, hero.chipCaption)
-            assertEquals("$name: the refusal after prepare", w.refusal, postPrepareRefusal(TrustSendPolicy.BLOCK, acceptedDegrade = false, verdictsPending = false, framing = w.framing))
-            assertTrue("$name: it refuses", postPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = false, sealed = true, framing = w.framing) is PostPrepare.Refuse)
+            assertEquals("$name: the refusal after prepare", w.refusal, refusalAfterPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = false, verdictsPending = false, framing = w.framing))
+            assertTrue("$name: it refuses", gateReads(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = false, sealed = true, framing = w.framing) is SendGate.Reading.Refuse)
             if (name == "failed") continue
             // unconfirmed and checking: the ask's body is the reason line and what to do, and no surface says verification failed or names tampering
             assertEquals("$name: the ask's body", "${w.reason} ${w.does}", ask.message)
@@ -176,7 +183,7 @@ class SendGateChoicesKitTest {
         // a checking block makes no claim about the log's binding either way
         val checking = words.getValue("checking")
         for (text in listOf(checking.title, checking.reason, checking.refusal)) assertTrue(text, !text.contains("isn't confirmed") && !text.contains("didn't confirm") && !text.contains("signed"))
-        // Round 4 (kit 0.9.11; Android audit round 3, L1): the trust sheet's recipe row is worded by the SAME value. Round 3 chose it by the
+        // Round 4 (kit 0.9.11; Android): the trust sheet's recipe row is worded by the SAME value. Round 3 chose it by the
         // log's binding, so a checking block's row said "that log isn't confirmed by hardware".
         fun row(framing: ai.teemoon.confidential.BlockFraming?, known: Boolean = false) =
             ImageRowPresentation.recipeVerdict(ai.teemoon.confidential.ModelLayerVerification.HASH_MISMATCH, 0, ai.teemoon.confidential.RecipeRow(framing, known))
@@ -185,7 +192,7 @@ class SendGateChoicesKitTest {
         assertEquals("✗ does not match the action log", row(ai.teemoon.confidential.BlockFraming.CHECKING))
         // a mismatch known from before a refresh or a restart is its own row, whatever the framing
         for (f in ai.teemoon.confidential.BlockFraming.entries) assertEquals("$f", "✗ did not match the action log when last read — not re-read yet, sending stays blocked", row(f, known = true))
-        // a recipe too large to read says so: reached, not transient (audit L6; kit unboundReasonLines.recipeTooLarge)
+        // a recipe too large to read says so: reached, not transient (kit unboundReasonLines.recipeTooLarge)
         assertEquals(lines.getValue("recipeTooLarge"), ImageRowPresentation.recipeVerdict(ai.teemoon.confidential.ModelLayerVerification.TOO_LARGE, 0))
     }
 
@@ -198,21 +205,21 @@ class SendGateChoicesKitTest {
             assertEquals("$cause nothing is sent until the check finishes. retry to check again.", ask.message)
             val chip = TrustChipModel.from(ai.teemoon.confidential.TrustChipMode.HARD_BLOCK, ai.teemoon.confidential.AttestationState.DEGRADED, framing = framing)
             assertEquals(title, chip.label); assertEquals(TrustTone.ADVISORY, chip.tone); assertTrue("a block is no sealed state", !chip.sealed)
-            for (text in listOf(ask.title, ask.message, chip.label, COULDNT_CHECK_REFUSAL)) for (word in listOf("failed", "tamper", "intercept")) assertTrue(text, word !in text)
+            for (text in listOf(ask.title, ask.message, chip.label, SendRefusalCopy.COULDNT_CHECK)) for (word in listOf("failed", "tamper", "intercept")) assertTrue(text, word !in text)
         }
-        assertEquals(COULDNT_CHECK_REFUSAL, postPrepareRefusal(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = false, framing = framing))
-        assertTrue(postPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = true, sealed = true, framing = framing) is PostPrepare.Refuse)
+        assertEquals(SendRefusalCopy.COULDNT_CHECK, refusalAfterPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = false, framing = framing))
+        assertTrue(gateReads(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = true, sealed = true, framing = framing) is SendGate.Reading.Refuse)
         // evidence keeps the red
         assertEquals(TrustTone.FAILED, TrustChipModel.from(ai.teemoon.confidential.TrustChipMode.HARD_BLOCK, ai.teemoon.confidential.AttestationState.DEGRADED, framing = ai.teemoon.confidential.BlockFraming.FAILED).tone)
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 5 M3 and M4 (kit sendgate 0.9.13
+     * protects: one unbound-log rule on both platforms (kit sendgate 0.9.13
      * tier-downgrade/known-mismatch, tier-downgrade/never-sealed-known-mismatch, `ask: cannotRecheck`: "No comparison can run for a demoted
      * model, so the ask is cannotRecheck: no retryVerification (it would do nothing), dontSend only, and the line names the way out").
      * cannotRecheck is a framing like the other three (iOS BlockFraming.cannotRecheck), so one value words it on every surface: the
      * ask (iOS E2EEAsk.make), the title chip (E2EESendChoice.blockedCaption), the hero (TrustVerdict.heroSubtitle: the line, nothing
-     * after it), the refusal after prepare (ChatViewModel.postPrepareRefusal) and the recipe row (TrustScopeText.recipeMismatch).
+     * after it), the refusal after prepare (SendRefusalCopy.blocked) and the recipe row (TrustScopeText.recipeMismatch).
      */
     @Test fun aBlockThatCannotBeCheckedAgainIsWordedOnEverySurface() {
         val line = kit.getValue("unboundReasonLines").jsonObject.getValue("cannotRecheck").jsonPrimitive.content
@@ -224,8 +231,8 @@ class SendGateChoicesKitTest {
         assertEquals("don't send only, no retry", listOf("dontSend"), ask.choices.map(::id))
         assertTrue(!ask.offersSend)
         assertEquals("the title chip", title, TrustChipModel.from(ai.teemoon.confidential.TrustChipMode.HARD_BLOCK, ai.teemoon.confidential.AttestationState.NONE, framing = framing).label)
-        assertEquals("the refusal after prepare", "$line nothing was sent.", postPrepareRefusal(TrustSendPolicy.BLOCK, acceptedDegrade = false, verdictsPending = false, framing = framing))
-        assertTrue(postPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = false, sealed = false, framing = framing) is PostPrepare.Refuse)
+        assertEquals("the refusal after prepare", "$line nothing was sent.", refusalAfterPrepare(TrustSendPolicy.BLOCK, acceptedDegrade = false, verdictsPending = false, framing = framing))
+        assertTrue(gateReads(TrustSendPolicy.BLOCK, acceptedDegrade = true, verdictsPending = false, sealed = false, framing = framing) is SendGate.Reading.Refuse)
         assertEquals("the recipe row makes no claim about the log", "✗ does not match the action log",
             ImageRowPresentation.recipeVerdict(ai.teemoon.confidential.ModelLayerVerification.HASH_MISMATCH, 0, ai.teemoon.confidential.RecipeRow(framing, false)))
         assertTrue("the line names the way out", line.endsWith("switch models to keep chatting."))

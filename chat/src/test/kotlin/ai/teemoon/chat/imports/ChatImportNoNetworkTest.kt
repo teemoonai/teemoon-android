@@ -1,8 +1,8 @@
-// ports: teemoonTests/ImportBehaviorTests.swift (iOS v1.3.0) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoonTests/ImportBehaviorTests.swift (iOS v1.3.2) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md §7 test 8 and §9 (teemoon-ios): no connection during an import, and the importer itself
 // never fetches or decodes an image. Since draft 9 (IMAGES.md §3, ImportImagesTest) an inline `data:` image is HANDED,
-// as its string, to the injected ingest — the isolated decoder, outside this package — and a remote URL never is (1.1.1
-// audit B17: draft 7's "never decoded, `data:` or otherwise" is stale). Android's proof is by construction: the
+// as its string, to the injected ingest — the isolated decoder, outside this package — and a remote URL never is
+// (draft 7's "never decoded, `data:` or otherwise" is stale). Android's proof is by construction: the
 // importer's code cannot name a network or image type, and with no ingest the fixture's `data:` image never reaches a
 // stored row.
 package ai.teemoon.chat.imports

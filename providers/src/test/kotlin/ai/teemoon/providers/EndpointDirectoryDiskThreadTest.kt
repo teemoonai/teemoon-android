@@ -1,4 +1,4 @@
-// android-only (no Swift source): round 2, threading only. The directory's answers and the hosts it accepts are unchanged.
+// android-only (no Swift source): threading only. The directory's answers and the hosts it accepts are unchanged.
 //
 // protects: on a fresh start the session asks the directory from the main thread, and the saved copy was read there (on the app's
 // lane, a wait for the launch's read; inline, the file itself). The read leaves the caller's thread.

@@ -1,4 +1,4 @@
-// ports: teemoonTests/LocalModelCatalogTests.swift (iOS v1.3.0; catalogIsNotEmptyAndIdsAreUnique, catalogIsOrderedSmallestFirst,
+// ports: teemoonTests/LocalModelCatalogTests.swift (iOS v1.3.2; catalogIsNotEmptyAndIdsAreUnique, catalogIsOrderedSmallestFirst,
 //        fileChecksumIsComputedInChunks, theBundlePathIsNamespacedByRepoID, deletingAModelRemovesTheBundle, reclaim spares current ones;
 //        the two HuggingFace-API tests and the source-inspection test are live/iOS-meta), plus Kotlin-self downloader pins
 package ai.teemoon.providers
@@ -73,7 +73,7 @@ class LocalModelStorageTest {
         d.clearFailure(model.id); assertNull(d.failure(model.id))
     }
     /**
-     * reconnectRecordsAFailureDeliveredBeforeAdoption's relaunch half (LocalModelDownloaderTests (iOS v1.3.0)): the reason
+     * reconnectRecordsAFailureDeliveredBeforeAdoption's relaunch half (LocalModelDownloaderTests (iOS v1.3.2)): the reason
      * outlives the process that recorded it — a second downloader over the same storage still says why — and a retry
      * or a clear removes it from disk too.
      */
@@ -116,7 +116,7 @@ class LocalModelStorageTest {
      * the engine walks a ladder whose every other rung fails on a tensor lookup rather than on the accelerator.
      */
     /**
-     * the maintainer 2026-10-26 (a): a Tensor bundle not measured reading images is taken to carry no vision encoder. Text
+     * A Tensor bundle not measured reading images is taken to carry no vision encoder. Text
      * stays on it; image turns run the general file when that is downloaded too, and until then images need it as a second
      * download. No catalogued bundle is unmeasured now (the G5's and the G6's read images: below), so the test marks one.
      */
@@ -170,7 +170,7 @@ class LocalModelStorageTest {
     }
 
     /**
-     * The maintainer 2026-11-12 ("i say we just use snapdragon npu for images"): the Snapdragon 8 Elite's NPU bundle carries
+     * Images use the Snapdragon NPU: the Snapdragon 8 Elite's NPU bundle carries
      * the vision encoder (the S25 Ultra read 1, 4 and 10 pictures on it, 0.13–0.32 s to the first token, 2026-11-12), so
      * its image turns stay on the NPU bundle — no second download, no general file. Tensor's bundles still need it.
      */
@@ -186,12 +186,12 @@ class LocalModelStorageTest {
     }
 
     /**
-     * The maintainer 2026-11-12 ("B is good"): the Tensor G5's NPU bundle reads images itself — Firebase Test Lab's Pixel 10,
+     * The Tensor G5's NPU bundle reads images itself — Firebase Test Lab's Pixel 10,
      * 2026-11-12: 1, 4 and 10 pictures all named right, 10 in 1.50 s to the first token (its GPU 6.17 s, CPU 28.3 s), at
      * 1.7 GB against the GPU's 4.3 — so its image turns stay on the NPU bundle, with no second download.
      */
     /**
-     * The maintainer 2026-11-12 ("yes", G6 as B): the Tensor G6's NPU bundle reads images itself — Firebase Test Lab's Pixel
+     * The Tensor G6's NPU bundle reads images itself — Firebase Test Lab's Pixel
      * 11 and 11 Pro, 2026-11-12: 10 pictures named right in 0.85 / 0.97 s to the first token (their GPUs 3.16 / 3.35 s).
      */
     @Test fun aTensorG6sImagesStayOnTheNpuBundle() {

@@ -1,6 +1,6 @@
 // Ported from teemoon-ios teemoon/Settings/JumpCharacter.swift (JumpCharacterModel's rest: wake, typed, rest, isMoving, bob,
-// pose) at bb4d71ad (rest when idle) and de1e7d34 (typing wakes, at most once a second). The maintainer 2026-12-07 via pm: "Ok stop
-// bobbing after a bit" / "Rest when idle".
+// pose) at bb4d71ad (rest when idle) and de1e7d34 (typing wakes, at most once a second). The bob stops after
+// a while: rest when idle.
 //
 // Why: the idle bob and the beckon were infinite transitions, so an open chat redrew the character every frame forever
 // (the Pixel at 97a6da7b: an idle chat 119.8 frames/s, ChatIdleFrameRateTest). After REST_AFTER_MS with no touch, scroll,

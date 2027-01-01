@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; requestTitleIfDue, titleSendClear) —, milestone 1.2.1
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; requestTitleIfDue, titleSendClear) — milestone 1.2.1
 //
 // "The chat's title never comes when the first send is made while attestation is pending." ChatTitleTrigger asked for exactly
 // one completed reply AND a clear send. A first reply that completed while the send was not clear passed the count without a
@@ -97,8 +97,8 @@ class ChatTitleOwedTest {
         val title = Title()
         lateinit var c: Chat
         val vm = ChatViewModel(repo = ai.teemoon.chat.ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = session,
-            makeTransport = { _, _, _, tee, _, _, _ -> c.turns++; Turn(tee?.e2eePeer != null, "reply ${c.turns}") { c.midTurn(session) } },
-            generatedTitlesEnabled = { true }, makeTitleTransport = { _, _ -> title })
+            makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; c.turns++; Turn(tee?.e2eePeer != null, "reply ${c.turns}") { c.midTurn(session) } },
+            generatedTitlesEnabled = { true }, makeTitleTransport = { _ -> title })
         c = Chat(vm, session, place, title, dao)
         return c
     }

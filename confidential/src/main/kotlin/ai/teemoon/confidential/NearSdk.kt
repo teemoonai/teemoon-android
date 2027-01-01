@@ -1,30 +1,29 @@
 // android leads (docs/SDK_ADOPTION.md, step 3, 2026-12-22); iOS port pending (1.2.2).
 //
-// The one adapter between teemoon and near.ai's shared SDK (ai.teemoon.nearai, vendor/nearai-inference-sdk-mobile, built by
+// The one adapter between teemoon and near.ai's shared SDK (ai.near.inference, vendor/nearai-inference-sdk-mobile, built by
 // :nearai-sdk). Beside NearSdkVerifiers.kt (the engine and the calls on the verifier modules themselves, gone in step 5) it is the only
 // file of this module that names the SDK: it builds the environment the SDK runs in, and it turns every error the SDK can throw into
 // one of the outcomes teemoon's gate already knows ([outcome]). The session, the gate, the asks and the copy know nothing of the SDK.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AmdCpuVerifier
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.IntelCpuVerifier
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.SigstoreRootUpdates
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
-import ai.teemoon.nearai.okhttp.OkHttpTransport
-import ai.teemoon.nearai.verifier.EngineUnavailableReason
-import ai.teemoon.nearai.verifier.RejectionCode
-import ai.teemoon.nearai.verifier.TcbPolicy
-import ai.teemoon.nearai.verifier.TcbStatus
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.AmdCpuVerifier
+import ai.near.inference.ErrorCode
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.IntelCpuVerifier
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkClock
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.SigstoreRootUpdates
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
+import ai.near.inference.okhttp.OkHttpTransport
+import ai.near.inference.verifier.EngineUnavailableReason
+import ai.near.inference.verifier.RejectionCode
+import ai.near.inference.verifier.TcbPolicy
+import ai.near.inference.verifier.TcbStatus
+import ai.near.inference.verifier.VerifierException
 import ai.teemoon.providers.TeemoonHttp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,13 +39,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import java.io.File
 import java.net.SocketTimeoutException
-import ai.teemoon.nearai.NvidiaGpuVerifier
-import ai.teemoon.nearai.SdkClockApi
+import kotlin.time.Duration.Companion.seconds
+import ai.near.inference.NvidiaGpuVerifier
+import ai.near.inference.SdkClockApi
 
 object NearSdk {
     /**
      * The TCB statuses teemoon accepts for an Intel TDX quote: UpToDate and OutOfDate (DcapTcbStatus.isAccepted), passed on every call.
-     * Narrower than the SDK's default, which also accepts TDRelaunchAdvised: nothing may get weaker in the move (D1). An SEV-SNP report
+     * Narrower than the SDK's default, which also accepts TDRelaunchAdvised: nothing may get weaker in the move. An SEV-SNP report
      * counts as UpToDate (upstream go/model_hardware.go), which this accepts.
      */
     val APP_TCB = TcbPolicy(listOf(TcbStatus.UP_TO_DATE, TcbStatus.OUT_OF_DATE))
@@ -186,7 +186,7 @@ object NearSdk {
     /**
      * near.ai's verifier could not run to a verdict on this phone: nothing was decided about the evidence. The SDK says so itself but for
      * one case it counts as a refusal: a request that was not in a shape to hand to the module ([VerifierException.InvalidInput]), which
-     * is teemoon's or the SDK's assembly, never the enclave's (security review of #137, 2026-12-19).
+     * is teemoon's or the SDK's assembly, never the enclave's.
      */
     fun couldntRun(e: NearAIException): Boolean = e.code == ErrorCode.VERIFIER_ENGINE_UNAVAILABLE ||
         (e.code == ErrorCode.QUOTE_VERIFICATION_FAILED && (e.details[NearAIException.VERIFIER_DETAIL_KEY] != null || e.cause is VerifierException.InvalidInput))
@@ -200,7 +200,7 @@ object NearSdk {
 
     /**
      * A revocation list outside its window, AMD's or Intel's: revocation couldn't be checked (this phone's clock, or a stale list served),
-     * which says nothing against the enclave and is no pass (rounds 2 and 4 of the security review of #137, 2026-12-19).
+     * which says nothing against the enclave and is no pass.
      */
     fun revocationUnchecked(e: NearAIException): Boolean = e.code == ErrorCode.QUOTE_VERIFICATION_FAILED &&
         (e.rejectionCode == RejectionCode.CRL_OUTSIDE_VALIDITY || (e.cause?.let(NearSdkVerifiers::intelCrlExpired) == true))
@@ -219,7 +219,8 @@ class NearSdkHardware(environment: () -> SdkEnvironment, private val log: (Strin
     private val askedOnce = AskedOnce(TimedTransport(environment().transport), nowMs = bootClockMs)
     /** The documents kept between launches, over the one answer that everyone who asks at a time shares. On the environment's wall clock: a document's hour is the hour its dates are read at. */
     internal val kept = KeptDocuments(askedOnce, shelf, now = { environment().clock.now() }, forgetShared = askedOnce::forget, clockMs = bootClockMs)
-    internal val environment: () -> SdkEnvironment = { environment().over(kept) }
+    private var given: Pair<SdkEnvironment, SdkEnvironment>? = null
+    internal val environment: () -> SdkEnvironment = { environment().let { now -> synchronized(kept) { given?.takeIf { it.first === now }?.second ?: now.over(kept).also { given = now to it } } } }
     /** What the SDK last said of each check, for the trust page alone. */
     val failures = NearFailureLog()
     val tdx: TdxQuoteCheck = NearSdkTdx(this.environment, askedOnce::forget, log, failures)
@@ -230,7 +231,7 @@ class NearSdkHardware(environment: () -> SdkEnvironment, private val log: (Strin
      * once: setting one up took 0.5 s on a good network and 5 s where a packet was lost (2026-12-24). Every check needs them. Nothing of the
      * check is in the request, and nothing is decided from the answer here: the first check of a verdict takes it as its own.
      */
-    fun nvidiaAhead() = askedOnce.ahead(TransportRequest("GET", NvidiaGpuVerifier.DEFAULT_JWKS_URL, HttpHeaders.of("Content-Type" to "application/json"), timeout = environment().timeouts.nvidia, purpose = RequestPurpose.NVIDIA_NRAS))
+    fun nvidiaAhead() = askedOnce.ahead(TransportRequest("GET", NvidiaGpuVerifier.DEFAULT_JWKS_URL, HttpHeaders.of("Content-Type" to "application/json"), timeout = NVIDIA_WAIT))
     val reports: NearReports = NearReports(this.environment, askedOnce::forget, log, bootClockMs = bootClockMs, failures = failures)
 
     companion object {
@@ -240,6 +241,8 @@ class NearSdkHardware(environment: () -> SdkEnvironment, private val log: (Strin
             return NearSdkHardware(NearSdk.environment(transport, keys.updates), log, bootClockMs, KeptFiles(File(noBackup, NearSdk.KEPT_DIRECTORY)), keys)
         }
 
+        private val NVIDIA_WAIT = 20.seconds
+
         /** Nothing kept across launches: what a check that nobody wired uses. */
         val inMemory: NearSdkHardware by lazy { NearSdkHardware(NearSdk.environment(NearSdk.transport())) }
     }
@@ -247,10 +250,12 @@ class NearSdkHardware(environment: () -> SdkEnvironment, private val log: (Strin
 
 /** The same environment asking [transport]. */
 @OptIn(SdkClockApi::class)
-private fun SdkEnvironment.over(transport: HttpTransport) = SdkEnvironment(transport, clock, timeouts, caches, verifierLimits, verifierEngine, sigstoreRootUpdates)
+private fun SdkEnvironment.over(transport: HttpTransport) =
+    if (clock === SdkClock.system) SdkEnvironment(transport, verifierLimits, verifierEngine, sigstoreRootUpdates)
+    else SdkEnvironment(transport, clock, verifierLimits, verifierEngine, sigstoreRootUpdates)
 
 /**
- * Intel's documents once per platform (the maintainer's call, 2026-12-22): the SDK keeps them per machine, by the quote's own certificate
+ * Intel's documents once per platform: the SDK keeps them per machine, by the quote's own certificate
  * chain, so the eight machines of one list would each ask Intel for the same four documents. AMD's list and chain likewise: the SDK shares
  * one download only while it runs, and the reports of a list reach it a few milliseconds apart. Here one answer to a URL serves whoever
  * asks for it at the same time and for [REUSE_MS] after, on a clock that counts the phone's sleep: the length of one check, no more. It holds bytes and decides nothing: every
@@ -261,7 +266,8 @@ private fun SdkEnvironment.over(transport: HttpTransport) = SdkEnvironment(trans
  * waits for it and a document once a quote has verified with it, and not in between. Without this a list of four AMD machines asked for AMD's
  * list and chain three times (NearSdkAmdTest.aListAsksAmdForEachThingOnceAndAllAtOnce; docs/SDK_ADOPTION.md, section 12).
  */
-internal class AskedOnce(private val network: HttpTransport, private val slowMs: Long = SLOW_MS, private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 }) : HttpTransport {
+internal class AskedOnce(private val network: HttpTransport, private val slowMs: Long = SLOW_MS, private val serviceOf: (url: String) -> DocumentService? = DocumentService::of,
+                         private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 }) : HttpTransport {
     /** [waiting]: who still wants the answer; read and written under the lock. */
     private class Asked(val at: Long, val answer: Deferred<TransportResponse>) { var waiting = 0 }
     private val asked = HashMap<String, Asked>()
@@ -282,7 +288,7 @@ internal class AskedOnce(private val network: HttpTransport, private val slowMs:
         val now = nowMs()
         synchronized(asked) {
             early.values.removeAll { now - it.at >= AHEAD_MS }
-            if (request.url !in early) early[request.url] = Asked(now, scope.async { withTimeoutOrNull(request.timeout) { network.send(request) } ?: throw SocketTimeoutException(request.purpose.name) })
+            if (request.url !in early) early[request.url] = Asked(now, scope.async { withTimeoutOrNull(request.timeout) { network.send(request) } ?: throw SocketTimeoutException(CheckTimes.host(request.url)) })
         }
     }
 
@@ -299,7 +305,7 @@ internal class AskedOnce(private val network: HttpTransport, private val slowMs:
      * (2026-12-24: 4.5 s for one list, a check 5 s longer). AMD is asked once: it counts requests, and answers 429.
      */
     private suspend fun answered(request: TransportRequest): TransportResponse {
-        if (request.purpose != RequestPurpose.INTEL_PCS) return network.send(request)
+        if (serviceOf(request.url) != DocumentService.INTEL) return network.send(request)
         return coroutineScope {
             suspend fun once() = try { Result.success(network.send(request)) } catch (e: Exception) { currentCoroutineContext().ensureActive(); Result.failure(e) }
             val first = async { once() }
@@ -314,11 +320,11 @@ internal class AskedOnce(private val network: HttpTransport, private val slowMs:
     override suspend fun send(request: TransportRequest): TransportResponse {
         sentAhead(request)?.let { return it }
         if (request.method == "POST") return network.send(request).also { val host = CheckTimes.host(request.url); synchronized(asked) { early.keys.removeAll { CheckTimes.host(it) == host } } }
-        if (request.purpose !in setOf(RequestPurpose.INTEL_PCS, RequestPurpose.AMD_KDS) || request.method != "GET") return network.send(request)
+        if (serviceOf(request.url) == null || request.method != "GET") return network.send(request)
         val now = nowMs()
         val flight = synchronized(asked) {
             asked.values.removeAll { now - it.at >= REUSE_MS }
-            asked.getOrPut(request.url) { Asked(now, scope.async { withTimeoutOrNull(request.timeout * 2) { answered(request) } ?: throw SocketTimeoutException(request.purpose.name) }) }.also { it.waiting++ }
+            asked.getOrPut(request.url) { Asked(now, scope.async { withTimeoutOrNull(request.timeout * 2) { answered(request) } ?: throw SocketTimeoutException(CheckTimes.host(request.url)) }) }.also { it.waiting++ }
         }
         val answer = try { flight.answer.await() } catch (e: Throwable) { drop(request.url, flight); throw e } finally { left(request.url, flight) }
         if (answer.status !in 200..299) drop(request.url, flight)
@@ -363,7 +369,7 @@ internal class NearSdkTdx(private val environment: () -> SdkEnvironment, private
         failures.note(NearFailureLog.evidence(rawQuote.toHex()), listOf(NearFailure.of(failure, NearSdk.Leg.HARDWARE)))
         val outcome = refused(failure, rawQuote, pck.fmspc)
         // A refused set (past its nextUpdate, or corrupted) must not be served to the re-verify: it would fail the same way until relaunch
-        // (iOS backlog #48, row 36). A verifier that could not run here says nothing about it, nor does an outage, nor a genuine quote
+        // (iOS, row 36). A verifier that could not run here says nothing about it, nor does an outage, nor a genuine quote
         // refused for its TCB status or its debug bit.
         if (failure.code == ErrorCode.QUOTE_VERIFICATION_FAILED && !NearSdk.couldntRun(failure)) forget()
         return TdxAnswer.Refused(outcome)
@@ -376,15 +382,17 @@ internal class NearSdkTdx(private val environment: () -> SdkEnvironment, private
      */
     private suspend fun quotesOwnFault(e: NearAIException, pck: PckCertInfo): NearAIException? {
         if (NearSdk.outcome(e, NearSdk.Leg.HARDWARE) != NearSdk.Outcome.SOFT || e.details["collateral"] != "pck_crl") return null
-        val url = "${NearAIHosts.INTEL_PCS}/tdx/certification/v4/tcb?fmspc=${pck.fmspc.uppercase()}"
+        val url = "${DocumentService.INTEL_PCS}/tdx/certification/v4/tcb?fmspc=${pck.fmspc.uppercase()}"
         val env = environment()
-        val status = try { env.transport.send(TransportRequest("GET", url, timeout = env.timeouts.intelPcs, purpose = RequestPurpose.INTEL_PCS)).status }
+        val status = try { env.transport.send(TransportRequest("GET", url, timeout = INTEL_WAIT)).status }
             catch (c: CancellationException) { throw c } catch (x: Exception) { return null }
         return NearAIException(e.code, e.details + mapOf("reason" to "http_status", "collateral" to "tcb_info", "status" to status), e.isRetryable, e.cause)
             .takeIf { NearSdk.outcome(it, NearSdk.Leg.HARDWARE) == NearSdk.Outcome.HARD }
     }
 
     companion object {
+        private val INTEL_WAIT = 15.seconds
+
         /**
          * What a quote that Intel's documents vouch for must still be, in the SDK's order and with its codes, so that the outcome table reads them as it reads a whole
          * report's: fields of their length, no debug TD (its memory can be read from outside), and a TCB status teemoon accepts.
@@ -399,7 +407,7 @@ internal class NearSdkTdx(private val environment: () -> SdkEnvironment, private
         internal fun refused(e: NearAIException, rawQuote: ByteArray, fmspc: String, leg: NearSdk.Leg = NearSdk.Leg.HARDWARE): DcapOutcome {
             val words = e.cause?.message ?: e.message ?: e.code.value
             // the module refused the quote. Intel's list outside its window has the module's own words here: its codes name refusals of an AMD
-            // report alone, matched from the text, and are not read on this path (round 4 of the review of #137, L4)
+            // report alone, matched from the text, and are not read on this path
             if (e.code == ErrorCode.QUOTE_VERIFICATION_FAILED && !NearSdk.couldntRun(e))
                 return if (e.cause?.let(NearSdkVerifiers::intelCrlExpired) == true) DcapOutcome.RevocationUnchecked(words) else DcapOutcome.VerifyFailed(words)
             return when (NearSdk.outcome(e, leg)) {
@@ -426,11 +434,11 @@ internal class NearSdkTdx(private val environment: () -> SdkEnvironment, private
         /** The SDK's "collateral unavailable" as the error teemoon's own classification and the re-verify card already read. */
         private fun asCollateralError(e: NearAIException): Exception {
             val (host, path) = when (e.details["collateral"]) {
-                "tcb_info" -> NearAIHosts.INTEL_PCS to "/tdx/certification/v4/tcb"
-                "pck_crl" -> NearAIHosts.INTEL_PCS to "/sgx/certification/v4/pckcrl"
-                "qe_identity" -> NearAIHosts.INTEL_PCS to "/tdx/certification/v4/qe/identity"
-                "root_ca_crl" -> NearAIHosts.INTEL_CERTIFICATES to "/IntelSGXRootCA.der"
-                else -> { if (e.details["reason"] == "invalid" && e.details["collateral"] == null) return CollateralException.QuoteFieldsInvalid(e.cause?.message ?: "unreadable"); NearAIHosts.INTEL_PCS to "/" }
+                "tcb_info" -> DocumentService.INTEL_PCS to "/tdx/certification/v4/tcb"
+                "pck_crl" -> DocumentService.INTEL_PCS to "/sgx/certification/v4/pckcrl"
+                "qe_identity" -> DocumentService.INTEL_PCS to "/tdx/certification/v4/qe/identity"
+                "root_ca_crl" -> DocumentService.INTEL_CERTIFICATES to "/IntelSGXRootCA.der"
+                else -> { if (e.details["reason"] == "invalid" && e.details["collateral"] == null) return CollateralException.QuoteFieldsInvalid(e.cause?.message ?: "unreadable"); DocumentService.INTEL_PCS to "/" }
             }
             val status = when (e.details["reason"]) { "busy" -> 429; "http_status" -> (e.details["status"] as? Number)?.toInt() ?: -1; "invalid" -> null; else -> -1 }
             return if (status == null) CollateralException.MalformedResponse(e.cause?.message ?: "unreadable") else CollateralHttpException(status, host.removePrefix("https://"), path)
@@ -484,7 +492,7 @@ internal class NearSdkAmd(private val environment: () -> SdkEnvironment, private
         const val CRL_PATH = "/vcek/v1/Turin/crl"
         const val CHAIN_PATH = "/vcek/v1/Turin/cert_chain"
         /** The report near.ai's module reads from the attestation, held to teemoon's reading of it and to the AMD collateral its fields name. Throws when they differ. */
-        internal suspend fun readAlike(evidence: SnpEvidence, vcekPath: String = evidence.report.vcekPath): ai.teemoon.nearai.verifier.SnpReport = CheckTimes.timed("an AMD report read by near.ai's verifier, its turn waited for") { NearSdkVerifiers.interruptible {
+        internal suspend fun readAlike(evidence: SnpEvidence, vcekPath: String = evidence.report.vcekPath): ai.near.inference.verifier.SnpReport = CheckTimes.timed("an AMD report read by near.ai's verifier, its turn waited for") { NearSdkVerifiers.interruptible {
             val attached = evidence.certChain.size == 2
             val report = NearSdkSnp.report(evidence)
             val paths = NearSdkVerifiers.snpTdx().snpCollateralPaths(report)
@@ -505,7 +513,7 @@ internal class NearSdkAmd(private val environment: () -> SdkEnvironment, private
         /**
          * What a failed check says. Every one blocks. [attached]: the certificates came with the report; else the phone fetched them from
          * AMD, and then only what can be the report's alone is evidence (its signature, a VLEK or masked report, a revoked chain): any other
-         * refusal is about what AMD served (security review of #137, 2026-12-19).
+         * refusal is about what AMD served.
          */
         internal fun refused(e: NearAIException, attached: Boolean): SnpAuth {
             val words = e.cause?.message ?: e.message ?: e.code.value
@@ -528,7 +536,7 @@ internal class NearSdkAmd(private val environment: () -> SdkEnvironment, private
             }
         }
 
-        private val HOST = NearAIHosts.AMD_KDS.removePrefix("https://")
+        private val HOST = DocumentService.AMD_KDS.removePrefix("https://")
     }
 }
 
@@ -538,7 +546,7 @@ internal class NearSdkAmd(private val environment: () -> SdkEnvironment, private
  * 30 s in memory, so the reports of one list cost one request for them. Nothing of it is on disk.
  *
  * teemoon's own rules before anything is asked: the evidence names a nonce (else it is malformed: evidence), and it is the one teemoon
- * sent (else a possible replay). The token's times get two minutes of leeway, as since 1.0 (D9).
+ * sent (else a possible replay). The token's times get two minutes of leeway, as since 1.0.
  */
 class NearSdkNvidia(environment: SdkEnvironment, private val log: (String) -> Unit = {}, private val failures: NearFailureLog = NearFailureLog()) {
     private val verifier = NvidiaGpuVerifier.default(environment = environment, clockLeeway = NvidiaGpuVerifier.MAX_CLOCK_LEEWAY)

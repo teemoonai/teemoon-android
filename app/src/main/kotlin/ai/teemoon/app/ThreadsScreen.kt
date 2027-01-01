@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.0; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.3.0)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
-//        docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS, the maintainer's pick via pm 2026-11-30: a long-press on a row opens rename / delete; search by the title the row shows)
+// ports: teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.2; the qualifier's link and result block, via ChatFilterQualifier) and (themed as settings (iOS v1.3.2)) — REBUILD in Compose (the list, search with the 150 ms debounce and the
+//        docs/CHAT_TITLES.md (iOS, not in its public tree; ANDROID LEADS, a long-press on a row opens rename / delete; search by the title the row shows)
 //        remembered query, the index-unavailable fallback, the delete confirmation, swipe-to-delete, the deep link on open; no store review prompt)
 package ai.teemoon.app
 
@@ -103,6 +103,7 @@ fun ThreadsScreen(
     freshOpen: Int = 0,
     /** Opening a search hit: the hit rides along so the transcript can land on it. */
     onOpenHit: (String, ChatSearchResult) -> Unit = { id, _ -> onOpen(id) },
+    onOpenSearched: (String, String) -> Unit = { id, _ -> onOpen(id) },
     nowMs: () -> Long = { System.currentTimeMillis() },
     /** 4A: the exposure filter's state (which chats are marked, whether the chips show); NONE draws the list as before. */
     exposure: ai.teemoon.chat.ExposureFilter.State = ai.teemoon.chat.ExposureFilter.State.NONE,
@@ -117,11 +118,11 @@ fun ThreadsScreen(
     /**
      * A chat's rename: (id, the name or null when cleared), written with the source manual (CHAT_TITLES.md). When set, a long-press
      * opens the row menu (rename · delete) in place of going straight to delete's confirm; the swipe still deletes, and the confirm
-     * stays behind "delete" (the maintainer's pick, via pm, 2026-11-30).
+     * stays behind "delete".
      */
     onRename: ((String, String?) -> Unit)? = null,
     /**
-     * #35 (A2): the list as the expanded-width SIDEBAR rather than the sheet — "chats" with the compose button (and the filter
+     * The list as the expanded-width SIDEBAR rather than the sheet — "chats" with the compose button (and the filter
      * button) in its header, search at the top, plain rows under the date groups, [selectedId]'s row washed at 20 % tint. No X:
      * the list is folded by the chat's toggle, never closed. False (every phone) draws the sheet exactly as before.
      */
@@ -130,7 +131,7 @@ fun ThreadsScreen(
 ) {
     var query by remember(freshOpen) { mutableStateOf(initialQuery) }
     var activeId by remember(initialFilter) { mutableStateOf(initialFilter) }
-    // B (the maintainer's pick, "i like B", 2026-12-01 in pm): a filter button in the top bar, its menu, the active filter as a token in search
+    // B: a filter button in the top bar, its menu, the active filter as a token in search
     val bar = ChatFilterBar(filters, activeId)
     var filterMenu by remember { mutableStateOf(false) }
     // an active filter that left the list resets the list to none (ChatFilters.resolve)
@@ -138,7 +139,7 @@ fun ThreadsScreen(
     LaunchedEffect(activeFilter == null) { if (activeFilter == null) activeId = null }
     var confirmDeleteMany by remember { mutableStateOf(false) }
     val listState = remember(freshOpen) { androidx.compose.foundation.lazy.LazyListState() }
-    val seeded = screenshotSeam(initialHits)?.takeIf { initialQuery.isNotBlank() }   // null in a release build (1.1.1 audit B19)
+    val seeded = screenshotSeam(initialHits)?.takeIf { initialQuery.isNotBlank() }   // null in a release build
     var hits by remember { mutableStateOf(seeded) }
     var hitsQuery by remember { mutableStateOf(if (seeded != null) initialQuery else "") }
     var indexUnavailable by remember { mutableStateOf(false) }
@@ -172,17 +173,17 @@ fun ThreadsScreen(
     val sections = ChatListBuckets.sections(shown, searching = query.isNotBlank(), nowMs = nowMs())
 
     // ChatsListView: xmark / "chats" / plus, date-bucketed inset groups, the search pill at the foot. A sheet over the chat, as on iOS.
-    // the list scrolls UNDER the header's band and the search pill's (SheetHeaderBand; the maintainer 2026-12-09, his chats
+    // the list scrolls UNDER the header's band and the search pill's (SheetHeaderBand; seen with the chats
     // sheet scrolled on both phones): it was cut at the bar's edge and again above the pill
     val listUnderHeader by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val listUnderPill by remember(listState) { derivedStateOf { listState.canScrollForward } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     var pillHeight by remember { mutableStateOf(60.dp) }
     val ground = TeemoonColors.groupedBackground
-    // #35 sidebar tone (2026-12-20): the sidebar draws on its own pane tone, one step off the chat's ground (PaneTone)
+    // Sidebar tone: the sidebar draws on its own pane tone, one step off the chat's ground (PaneTone)
     if (sidebar) androidx.compose.runtime.CompositionLocalProvider(LocalTeemoonPalette provides TeemoonColors.palette.pane()) { val paneGround = TeemoonColors.groupedBackground
     Column(Modifier.fillMaxSize().background(paneGround).statusBarsPadding().navigationBarsPadding().semantics { testTagsAsResourceId = true }.testTag("sidebar")) {
-        // #35 polish (pm's calls, 2026-12-18): the header is the top band's sidebar half — DuoLayout.BAR tall, every item
+        // Polish: the header is the top band's sidebar half — DuoLayout.BAR tall, every item
         // centred on the band's line (the chat bar beside it is the same height, so the line runs across both panes;
         // DuoBandAlignmentTest). The toggle sits at the band's leading edge (call 6), then the title, the filter button
         // (when a filter is offered) and compose (A2 README 6: square.and.pencil, not a +).
@@ -233,7 +234,7 @@ fun ThreadsScreen(
                                 val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - w else 0f
                                 drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(x, 0f), size = androidx.compose.ui.geometry.Size(w, size.height)) }
                         } else Modifier)
-                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })
+                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else if (query.isNotBlank()) onOpenSearched(t.id, query.trim()) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })
                         .semantics { selected = on }.testTag(if (on) "sidebar.row.selected" else "sidebar.row")) {
                         if (onRename != null) RowsMenu(menuFor?.id == t.id, { menuFor = null }, chatRowMenu(onRename = { renaming = t }, onDelete = { pendingDeletion = t }), tag = "threads.rowMenu")
                         Column(Modifier.padding(horizontal = DuoLayout.ROW_PADDING, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -255,7 +256,7 @@ fun ThreadsScreen(
         // search at the FOOT of the sidebar (call 5: one placement on both platforms; iOS .searchable(placement: .sidebar)
         // puts it there, Messages too): a slim field in the row inset — 32 dp drawn, the 48 dp row its touch target — the
         // list above it is the result, and an active filter is its token, as in the sheet's search pill
-        // the list ends ABOVE the field (pm 2026-12-18: "earlier" was cut in half at the field's top edge): while more of it
+        // the list ends ABOVE the field (was cut in half at the field's top edge): while more of it
         // lies below, the foot's band draws the ground under the field, over the list's last SidebarLayout.FOOT_SOLID, and a
         // SheetHeaderBand.FADE fade above that, so nothing is cut by the edge — the phone sheet's search band (sheetFooterBand)
         SidebarSearchField(query, { query = it }, token = bar.token?.let { f -> { ChatFilterToken(f, onClear = { activeId = null }, modifier = Modifier.weight(3f, fill = false)) } },
@@ -264,7 +265,7 @@ fun ThreadsScreen(
     GroupedPage(scroll = false) {
       SheetHeaderScaffold(header = {
         NavBar(title = "chats",
-            // chrome is ink (chromeTint; pm 2026-11-29, pick 1), where iOS's ChatsListView tints its xmark and plus
+            // chrome is ink (chromeTint), where iOS's ChatsListView tints its xmark and plus
             leading = { CircleButton(Icons.Filled.Close, "close", onClose) },
             trailing = {
                 if (!bar.buttonShown) CircleButton(Icons.Filled.Add, "new chat", onNew)
@@ -301,7 +302,7 @@ fun ThreadsScreen(
                     val hit = if (hitsQuery == query) hits?.firstOrNull { it.threadID == t.id } else null
                     val first = i == 0; val last = i == section.threads.lastIndex
                     val r = ChatListCard.RADIUS
-                    // the row's share of the card: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (the planning notes). The maintainer 2026-12-09: "Lets just use Androids native primatives for the corners that are causibf slowdown" (docs/ANDROID_NATIVE.md)
+                    // the row's share of the card: Android's native circular corner, not ContinuousCornerShape: HWUI has a fast path only for rect and circular round-rect clips, shapes and shadows; a continuous Path cost ~4-5 ms of COMMAND_ISSUE a frame in scrolling sheets and lists (docs/ANDROID_NATIVE.md: native primitives where a corner costs frames)
                     val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomEnd = if (last) r else 0.dp, bottomStart = if (last) r else 0.dp)
                     // Swipe from the trailing edge to delete (the iOS swipe action, and Android's own gesture); long-press does the same.
                     val haptic = LocalHapticFeedback.current
@@ -309,12 +310,12 @@ fun ThreadsScreen(
                     // the theme's outline round the card (ThemeShape.outlineWidth: the cute themes), drawn per row as one card
                     TrailingSwipe("delete", { pendingDeletion = t }, modifier = Modifier.padding(horizontal = 16.dp).liftCardSegment(LocalLightStyle.current?.let { ls -> ls.copy(cardRadius = r) }, first, last).clip(shape).themeOutlineSegment(r, first, last)) {
                     Column(Modifier.fillMaxWidth().background(TeemoonColors.groupedCard)
-                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })) {
+                        .combinedClickable(onClick = { if (hit != null) onOpenHit(t.id, hit) else if (query.isNotBlank()) onOpenSearched(t.id, query.trim()) else onOpen(t.id) }, onLongClick = { if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress); if (onRename != null) menuFor = t else pendingDeletion = t })) {
                         if (onRename != null) RowsMenu(menuFor?.id == t.id, { menuFor = null }, chatRowMenu(onRename = { renaming = t }, onDelete = { pendingDeletion = t }), tag = "threads.rowMenu")
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // a title match is marked as the reason the row is here, as a snippet's terms are
-                                // themed as settings (the maintainer 2026-12-06, "the chat list looks half themed"; iOS): the title in the
+                                // themed as settings (iOS): the title in the
                                 // theme's body font at a settings label's weight (regular; a match still shows bold), date and preview in the body
                                 // font and ink2 (the date was Lift's mono key in light)
                                 val markedTitle = if (query.isBlank()) null else ChatListTitleSearch.highlightedTitle(titleOf(t), query)
@@ -359,14 +360,14 @@ fun ThreadsScreen(
 
 /**
  * The color of a search match in the chat list: the primary label, so the matched words stand out in bold from the
- * secondary snippet around them without the accent (the maintainer 2026-11-12, "yes to the search match change"; it was
- * the tint, chat-search-titles-highlight 2026-11-06).
+ * secondary snippet around them without the accent (it was
+ * the tint before).
  */
 /**
  * The chats list's card corner. iOS draws the list `.insetGrouped` (PosterViews.swift PosterListStyle, iOS), so
  * its card is the system's: 26 pt on iOS 26, read r45 26.00 pt off the chats list's card in a native 3x still
- * (ElementCornerProfileTest's card edge, the planning notes). Android drew 20 dp until
- * 2026-12-09 (pm's go under the maintainer's match-iOS direction: 20 -> 26). Light too (the maintainer 2026-12-09: "26, like iOS today"): Lift's
+ * (ElementCornerProfileTest's card edge). Android drew 20 dp until
+ * matched to iOS (20 -> 26). Light too: Lift's
  * 14 no longer applies here.
  */
 object ChatListCard {
@@ -374,7 +375,7 @@ object ChatListCard {
 }
 
 /**
- * "delete these chats" as iOS draws it (the maintainer 2026-12-09: "iOS's red row in a group"; teemoon-ios 424e4640 ChatsListView.swift:271,
+ * "delete these chats" as iOS draws it (iOS's red row in a group; teemoon-ios 424e4640 ChatsListView.swift:271,
  * a `role: .destructive` Button, full width, in a Section of its own after the list): the red label centred in a row of its own
  * inset group (26, continuous), a section's gap under the last chats. It was an outlined 20 dp capsule under the list. The words,
  * the confirm it opens and what that deletes are as they were.
@@ -390,11 +391,11 @@ internal fun DeleteTheseRow(onClick: () -> Unit) {
 }
 
 /**
- * The red of a destructive row on a sheet's card (pm 2026-12-09): iOS's Increase-Contrast system red. The Pixel smoke on 32b9b10f
- * read the system red #FF453A at 4.09:1 on the dark sheet's card #2C2C2E (teemoon dark), under the 4.5:1 text floor. pm named
+ * The red of a destructive row on a sheet's card: iOS's Increase-Contrast system red. The Pixel smoke on 32b9b10f
+ * read the system red #FF453A at 4.09:1 on the dark sheet's card #2C2C2E (teemoon dark), under the 4.5:1 text floor. the chosen ones are
  * #FF6961 / #D70015 (UIColor.systemRed's accessibilityHighContrast before iOS 26); Apple's HIG colour table (2026-12-09) gives
  * Increased contrast red as R255 G97 B101 dark and R233 G21 B45 light, so those are used: #FF6165 reads 4.74:1 on #2C2C2E,
- * #E9152D 4.56:1 on white. Drawn by "delete these chats" (baf08937), then (pm 2026-12-09 "Yes") "delete all chats", "remove
+ * #E9152D 4.56:1 on white. Drawn by "delete these chats" (baf08937), then "delete all chats", "remove
  * key", "delete this setup" / "forget this computer", "stop" and the failed pull's "dismiss" (the same pair, 4.09). Only the
  * system red is replaced: a theme's own danger, already re-solved for its cards (4.51-5.65), stays, and the IC red would fall
  * under the floor there (#FF6165 on mochi's #4A3240, 3.9:1). Menus take it in dark only ([menu]); not alerts (their buttons sit on the ground, where the system red reads). DestructiveRedContrastTest holds
@@ -413,7 +414,7 @@ internal object DestructiveInk {
     /**
      * A context menu's "delete" (the chats list's long-press, the places row's): the IC red in dark only (the chats sheet's
      * menu #2C2C2E read the system red at 4.09); light keeps the palette's red, 4.35-4.48 on the menus' light fills, as iOS's
-     * own menus draw it — Apple's IC light red reads lower there (3.8). pm 2026-12-09.
+     * own menus draw it — Apple's IC light red reads lower there (3.8).
      */
     fun menu(p: TeemoonPalette): androidx.compose.ui.graphics.Color = if (p.dark) of(p) else p.red
 }
@@ -421,7 +422,7 @@ internal object DestructiveInk {
 /**
  * The chats list's two confirms, as data (AlertSpec). They were Material AlertDialogs (confirm trailing, dismiss leading;
  * stacked, Material puts the confirm on top); AlertFor stacks them in that stacked order, the delete above the cancel,
- * with the same labels, the same red delete, and an outside tap or back doing what cancel does (pm 2026-12-09, match iOS).
+ * with the same labels, the same red delete, and an outside tap or back doing what cancel does (match iOS).
  */
 internal object ThreadsAlerts {
     fun deleteMany(count: Int, onDelete: () -> Unit, onCancel: () -> Unit) = AlertSpec(
@@ -433,7 +434,7 @@ internal object ThreadsAlerts {
         listOf("delete" to onDelete, "cancel" to onCancel), onDismiss = onCancel, destructive = setOf("delete"))
 }
 
-/** #35: the sidebar's measures — the header is the band (DuoLayout.BAR); a 10 dp row corner; the foot's search 32 dp in a 48 dp row. */
+/** The sidebar's measures — the header is the band (DuoLayout.BAR); a 10 dp row corner; the foot's search 32 dp in a 48 dp row. */
 internal object SidebarLayout {
     val ROW_RADIUS = 10.dp
     val SEARCH_HEIGHT = 32.dp
@@ -442,7 +443,7 @@ internal object SidebarLayout {
     val FOOT_SOLID = 4.dp
 }
 
-/** The sidebar's search, at its foot (#35 call 5): the sheet's search pill at the sidebar's scale. */
+/** The sidebar's search, at its foot: the sheet's search pill at the sidebar's scale. */
 @Composable
 private fun SidebarSearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, token: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }

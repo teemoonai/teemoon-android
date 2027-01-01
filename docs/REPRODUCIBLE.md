@@ -54,7 +54,7 @@ blocks the check rather than passing it. Design: `docs/JSENGINE_VERIFIER_DESIGN.
   values fixed by the source (version name and code, build-type flags): `DEV_SHA`, the commit settings shows on a debug or
   dev build, is the constant `null` in release, so the store build never embeds a sha of its own. `DEV_BUILD_TIME`, the
   dev app's build minute for its version line, exists only with `-Pteemoon.devId=true`
-  (ai.teemoon.dev): the store variants have no such field (`VersionLineTest.theStoreVariantCarriesNoShaAndNoBuildTime`).
+  (ai.teemoon.dev): the store variants have no such field.
 - The only metadata AGP embeds is the git commit (`META-INF/version-control-info.textproto`), which a tag
   checkout reproduces, and the AGP version.
 - Native libraries are packed exactly as their upstream releases ship them: the build never strips them, because
@@ -82,7 +82,7 @@ byte-identical, and a GitHub Actions build on Linux matched the Mac build on eve
 
 1. Tag the public commit `vX.Y.Z-NNNN`; `release-build.yml` builds the unsigned universal APK on a clean
    runner and prints its sha256.
-2. The maintainer downloads that artifact, signs it with the app-signing key (`apksigner sign`, v2 and v3
+2. That artifact is then downloaded, signed with the app-signing key (`apksigner sign`, v2 and v3
    only; v1 would add META-INF entries), verifies the signature, and attaches the signed APK and its
    `.sha256` to a GitHub release.
 3. Publishing the release triggers `release-verify.yml`, which rebuilds the tag, compares, and writes the
@@ -93,4 +93,4 @@ byte-identical, and a GitHub Actions build on Linux matched the Mac build on eve
    mirror never carries a build that failed its check. A download from teemoon.ai verifies exactly as one from
    GitHub: same bytes, same fingerprint, same hash.
 
-The signing key never leaves the maintainer's machine; nothing on GitHub can sign a release.
+The signing key never leaves the release machine; nothing on GitHub can sign a release.

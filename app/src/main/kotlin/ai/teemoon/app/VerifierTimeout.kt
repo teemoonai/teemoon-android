@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.0; the `.task(id: session.attestationState)` timer and
-//        the hero's reset on re-verify, TrustLadderView+Hero.swift (iOS v1.3.0))
+// ports: teemoon/Views/Chat/TrustLadderView.swift (iOS v1.3.2; the `.task(id: session.attestationState)` timer and
+//        the hero's reset on re-verify, TrustLadderView+Hero.swift (iOS v1.3.2))
 package ai.teemoon.app
 
 import ai.teemoon.confidential.ConfidentialSession

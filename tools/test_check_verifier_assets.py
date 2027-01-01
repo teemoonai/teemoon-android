@@ -13,14 +13,18 @@ sys.path.insert(0, str(ROOT / "tools"))
 import check_verifier_assets as c  # noqa: E402
 
 SDK = ROOT / "vendor/nearai-inference-sdk-mobile/kotlin/verifier/src/main/kotlin"
-RES = ROOT / "vendor/nearai-inference-sdk-mobile/engine-glue"
-WASM = ROOT / "vendor/nearai-inference-sdk-mobile/wasm"
+VENDOR = ROOT / "vendor/nearai-inference-sdk-mobile"
+FILES = {
+    "snp-tdx-verifier.wasm": VENDOR / "go/internal/snp_tdx_verifier/snp-tdx-verifier.wasm",
+    "dcap.wasm": VENDOR / "go/internal/dcap/dcap.wasm",
+    "verifier-glue.js": VENDOR / "kotlin/engine-glue/verifier-glue.js",
+}
 
 
 def assets():
     out = {}
     for path in c.pins(SDK):
-        out[path] = (WASM / path).read_bytes() if path.endswith(".wasm") else (RES / path).read_bytes()
+        out[path] = FILES.get(path, VENDOR / "test-fixtures/mobile" / path).read_bytes()
     return out
 
 
@@ -57,9 +61,9 @@ def main():
             pack(d / "changed.apk", "", files)
             rc, out = run("--sdk", SDK, d / "changed.apk")
             expect(rc == 1 and "pinned" in out and changed in out, f"{changed} off its pin fails")
-        (d / "empty/ai/teemoon/nearai/verifier").mkdir(parents=True)
+        (d / "empty/ai/near/inference/verifier").mkdir(parents=True)
         for f in ("VerifierModule.kt", "VerifierGlue.kt"):
-            (d / "empty/ai/teemoon/nearai/verifier" / f).write_text("")
+            (d / "empty/ai/near/inference/verifier" / f).write_text("")
         expect(run("--sdk", d / "empty", d / "app.apk")[0] == 1, "no pins read is a failure, not a pass")
     for f in failures:
         print("FAIL", f)

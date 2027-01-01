@@ -1,11 +1,11 @@
-// protects (security review of, 2026-12-19; iOS is changing to match): a check that couldn't be done is never said as failed
+// protects (iOS is changing to match): a check that couldn't be done is never said as failed
 // hardware, and it still blocks. AMD's revocation list or a certificate the phone fetched from AMD that can't be used, Intel's
 // revocation list outside its window, and the verifier failing on this phone each read as couldn't-check: a flag, not a failure,
 // in the run and the summary; the session's line names the check that couldn't be done, alone or mixed; no SDK text reaches a
 // user-visible reason; every SDK exception is decided one by one; Intel and AMD say "on this phone" alike.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.verifier.VerifierException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -139,7 +139,7 @@ class CouldntCheckParityTest {
 
     @Test fun everySdkExceptionIsDecidedOneByOne() {
         val local = listOf(VerifierException.Unavailable("x"), VerifierException.CalledOnMainThread(),
-            VerifierException.EngineUnavailable("x", ai.teemoon.nearai.verifier.EngineUnavailableReason.NO_SANDBOX), VerifierException.Cancelled(), VerifierException.DeadlineExceeded(),
+            VerifierException.EngineUnavailable("x", ai.near.inference.verifier.EngineUnavailableReason.NO_SANDBOX), VerifierException.Cancelled(), VerifierException.DeadlineExceeded(),
             VerifierException.MemoryLimitExceeded(), VerifierException.Trap("x"), VerifierException.InvalidOutput("x"),
             VerifierException.ModuleHashMismatch("m", "a", "b"), VerifierException.UnexpectedImports(listOf("x")), VerifierException.OutputTooLarge(1),
             // refused before any module ran: the phone's limit, or the collateral teemoon assembled: not the node's evidence

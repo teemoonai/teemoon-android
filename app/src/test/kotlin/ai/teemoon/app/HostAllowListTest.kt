@@ -5,7 +5,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * EVERY HOST THE APP CAN NAME IS ON ONE LIST (1.2.1 audit I5). "No new network destinations" is a product claim: the port
+ * EVERY HOST THE APP CAN NAME IS ON ONE LIST. "No new network destinations" is a product claim: the port
  * spec's §4 is the complete list of hosts the app may talk to, and adding one is a product decision. Nothing enforced it,
  * so a new host could land in a provider preset, a verifier or a fetcher and pass every test.
  *
@@ -32,7 +32,7 @@ class HostAllowListTest {
         // the attested build is traced to (Intel's pinned root is compiled in, not fetched)
         // Intel's root revocation list is at the address in Intel's own root certificate: no code named its host until near.ai's SDK did
         "api.trustedservices.intel.com", "certificates.trustedservices.intel.com", "nras.attestation.nvidia.com", "kdsintf.amd.com", "search.sigstore.dev",
-        // Sigstore's current keys, for near.ai's build proofs (the maintainer's call, 2026-12-24): [onlyOneFileMayAskSigstore]
+        // Sigstore's current keys, for near.ai's build proofs: [onlyOneFileMayAskSigstore]
         "tuf-repo-cdn.sigstore.dev",
         "registry-1.docker.io", "auth.docker.io", "api.github.com", "raw.githubusercontent.com", "github.com",
         // on-device model weights
@@ -40,7 +40,7 @@ class HostAllowListTest {
     ) + autodetected
 
     /**
-     * The providers "autodetect keys" knows beside the presets (the maintainer's call, 2026-12-22): asked only with a key the user pasted
+     * The providers "autodetect keys" knows beside the presets: asked only with a key the user pasted
      * for that provider. Read from iOS's fixture, whose bytes KeyProviderTableTest pins, so the code can't add one by itself.
      */
     private val autodetected: Set<String>
@@ -51,7 +51,7 @@ class HostAllowListTest {
     private val BROWSER_ONLY = setOf(
         "brave.com", "api-dashboard.search.brave.com", "docs.near.ai", "cloud.near.ai", "fireworks.ai", "app.fireworks.ai",
         "build.nvidia.com", "console.x.ai", "platform.claude.com", "docs.x.ai", "developer.android.com", "www.bouncycastle.org",
-        // Intel's page for a notice on a machine's hardware, tapped on the trust page (the maintainer, 2026-12-25)
+        // Intel's page for a notice on a machine's hardware, tapped on the trust page
         "www.intel.com",
     )
 
@@ -95,7 +95,8 @@ class HostAllowListTest {
         assertTrue("${naming("ImageProvenanceVerifier")}", naming("ImageProvenanceVerifier").isEmpty())
         val hosts = hostsInCode().filterKeys { it.endsWith("sigstore.dev") && it != "search.sigstore.dev" }
         assertTrue("$hosts", hosts.getValue("tuf-repo-cdn.sigstore.dev").map { it.substringAfterLast('/') } == listOf("TrustedRootUpdater.kt"))
-        val said = File("../vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/main/kotlin/ai/teemoon/nearai/SigstoreRootUpdates.kt").readText()
+        // allow(reads-source): the host is named by a constant of the vendored SDK that the app cannot read
+        val said = File("../vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/main/kotlin/ai/near/inference/SigstoreRootUpdates.kt").readText()
         for (name in listOf("SECURITY.md", "docs/ANDROID_NATIVE.md")) assertTrue("$name doesn't name the server", "tuf-repo-cdn.sigstore.dev" in File("../$name").readText())
         assertTrue("\"tuf-repo-cdn.sigstore.dev\"" in said && "startsWith(\"https://\$HOST/\")" in said)
     }

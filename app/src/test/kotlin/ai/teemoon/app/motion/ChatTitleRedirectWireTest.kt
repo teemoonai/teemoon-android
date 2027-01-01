@@ -1,4 +1,4 @@
-// protects: a send never follows a redirect to another scheme, host or port (the maintainer's call, 2026-12-22; iOS port pending
+// protects: a send never follows a redirect to another scheme, host or port (iOS port pending
 // (1.2.2)) — the title request too, which carries the chat's first question and reply. Built as the app builds it
 // (ChatTitleRequest.liveTransport), over real sockets on loopback. The chat request's own cases: inference SendRedirectWireTest.
 //
@@ -36,7 +36,7 @@ class ChatTitleRedirectWireTest {
 
     private fun title(base: String) = runBlocking {
         val place = Provider.fireworks.copy(id = "home", endpoint = "$base/v1")
-        ChatTitleRequest.run(ChatTitleRequest.liveTransport(place, "title-key-0123456789", null)!!, place, "t", sealed = false, firstUserText = "the first question", firstReply = "the first reply")
+        ChatTitleRequest.run(ChatTitleRequest.liveTransport(ai.teemoon.confidential.permitForTests(place, "title-key-0123456789", null))!!, place, "t", sealed = false, firstUserText = "the first question", firstReply = "the first reply")
     }
 
     @Test fun aTitleRequestIsNotRedirectedToAnotherServer() {

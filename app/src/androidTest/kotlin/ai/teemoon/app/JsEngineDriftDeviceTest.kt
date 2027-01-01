@@ -1,14 +1,14 @@
 package ai.teemoon.app
 
-// Android-only (no Swift source;, security review of the engine plan, 2026-12-20). The per-isolate self-test runs the pinned
+// Android-only (no Swift source; security review of the engine plan). The per-isolate self-test runs the pinned
 // vectors once, on a fresh isolate, before V8 has warmed up: it cannot see a miscompile in V8's optimizing tier (wasm TurboFan after
 // tier-up), which only happens after warm-up (SECURITY.md, "what the self-test cannot catch"). This suite is the check for that,
 // run per new WebView version by .github/workflows/device-drift.yml: every one of the 40 cross-check requests, then 200 warm
 // iterations of each on the same engine (the app's reuse), every reply against its pinned hash. One class, for tools/device.sh.
 
-import ai.teemoon.nearai.verifier.VerifierLimits
-import ai.teemoon.nearai.verifier.VerifierModule
-import ai.teemoon.nearai.verifier.android.AndroidVerifierEngine
+import ai.near.inference.verifier.VerifierLimits
+import ai.near.inference.verifier.VerifierModule
+import ai.near.inference.verifier.android.AndroidVerifierEngine
 import android.util.Log
 import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4

@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.3.0; + tierListSeen (iOS v1.3.0))
+// ports: teemoon/Providers/NearAIModelCatalog.swift (iOS v1.3.2; + tierListSeen (iOS v1.3.2))
 package ai.teemoon.providers
 
 import kotlinx.serialization.SerialName
@@ -39,8 +39,8 @@ object NearAIModelCatalog {
         /** Passthrough to an upstream API — no enclave. */
         PROXIED("proxied"),
         /**
-         * No id rule names it and the catalogue has not said (iOS, audit gardener #7). Claims nothing, and is
-         * never "ordinary": a missing direct host degrades the session. The label is pending the maintainer's review.
+         * No id rule names it and the catalogue has not said (iOS). Claims nothing, and is
+         * never "ordinary": a missing direct host degrades the session. The label is pending approval.
          */
         UNKNOWN("not yet confirmed");
 
@@ -186,7 +186,7 @@ object NearAIModelCatalog {
         if (l.startsWith("x-ai/") || l.startsWith("deepseek/") || l.startsWith("typesafe/")) return Confidentiality.PROXIED
         // Own fleet only by a namespace near.ai hosts itself. Anything else waits for the catalogue's owned_by: guessing
         // own fleet put an "end-to-end encrypted" tag, and the attestation and E2EE capabilities, on unseen ids until
-        // the live tiers arrived (iOS, audit gardener #7).
+        // the live tiers arrived (iOS, audit gardener).
         if (OWN_FLEET_NAMESPACES.any { l.startsWith(it) }) return Confidentiality.TEE_OWN
         return Confidentiality.UNKNOWN
     }
@@ -351,7 +351,7 @@ object NearAIModelCatalog {
      * Fetches `/v1/models` and builds the browser list from LIVE metadata (price,
      * context, capabilities, tier), or null if unavailable (caller falls back to the
      * curated list). No key is sent: the list is public, and nothing has verified who
-     * answers (the maintainer's rule, 2026-12-22; iOS port pending (1.2.2)).
+     * answers (rule; iOS port pending (1.2.2)).
      *
      * The HTTP call is INJECTED: this module's catalogues take their transport
      * from the caller (EndpointProbe injects its adapters the same way). iOS

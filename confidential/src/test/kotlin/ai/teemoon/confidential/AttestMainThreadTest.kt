@@ -1,7 +1,7 @@
-// android-only (no Swift source):, threading only. iOS's URLSession never runs a request, or closes its connections, on the
+// android-only (no Swift source): threading only. iOS's URLSession never runs a request, or closes its connections, on the
 // calling thread, so the bug has no iOS counterpart; the checks, what they verify and the hosts they ask are untouched.
 //
-// protects: — after a dev-backup restore (no near.ai endpoint list kept, so the app starts like a fresh install) a near.ai
+// protects: after a dev-backup restore (no near.ai endpoint list kept, so the app starts like a fresh install) a near.ai
 // model read "can't verify" on a real phone while every check in the log passed: each refresh logged "Attestation fetch failed:
 // android.os.NetworkOnMainThreadException" on the main thread. The record fetcher closed the fetch's own connection pool
 // (AttestationService.openFetchHttp) in its caller's context, the session's main scope: evicting the pool closes the
@@ -64,7 +64,7 @@ class AttestMainThreadTest {
     }
 
     /**
-     * The fetch's own pool is evicted where the fetch ran, never on the caller's thread (red before : the eviction ran on the
+     * The fetch's own pool is evicted where the fetch ran, never on the caller's thread (once, the eviction ran on the
      * main thread and its exception replaced a record every leg had answered).
      */
     @Test fun theRecordFetcherClosesItsConnectionsOffTheMainThread() {
@@ -91,7 +91,7 @@ class AttestMainThreadTest {
      */
     @Test fun aCloseThatThrowsAfterAVerifiedFetchKeepsTheRecord() {
         val logged = CopyOnWriteArrayList<String>()
-        val fetch = AttestationService.recordFetcher(log = { logged += it }, openHttp = { AttestationService.FetchHttp(passingHttp) { throw IOException("close failed") } })
+        val fetch = AttestationService.recordFetcher(log = { logged += it }, openHttp = { AttestationService.FetchHttp(passingHttp, verifiedGateway(passingHttp)) { throw IOException("close failed") } })
         val result = onMainThread { runCatching { fetch(GATEWAY, "sk", model, provider.id, "") } }
         assertNull("a close that threw replaced the record: ${result.exceptionOrNull()}", result.exceptionOrNull())
         assertEquals(KEY_HEX, result.getOrThrow().modelEd25519PubKey?.toHex())
@@ -182,11 +182,16 @@ class AttestMainThreadTest {
 
     /** The fetch's transport: [http] for the legs, and a close that is socket I/O on Android (ConnectionPool.evictAll). */
     private fun guardedTransport(http: AttestationHttp, onClose: () -> Unit = {}) =
-        AttestationService.FetchHttp(http) { MainThreadNetwork.socketIo("evict the fetch's connection pool"); onClose() }
+        AttestationService.FetchHttp(http, verifiedGateway(http)) { MainThreadNetwork.socketIo("evict the fetch's connection pool"); onClose() }
+
+    private fun verifiedGateway(http: AttestationHttp): (VerifyLeg, FetchLegLog?) -> ai.near.inference.HttpTransport = { _, _ -> SeamTransport { url, headers ->
+        val up = http("$GATEWAY/attestation/report?signing_algo=ed25519", headers).first == 200
+        if (up) NearKit.behindTheGateway(url.substringBefore("/attestation/report"), http)(url, headers) else http(url, headers).let { Triple(it.first, it.second, null) }
+    } }
 
     /** near.ai's own list gives the model's key (a record, as fetch builds one); the gateway and the node answer nothing. */
     private val passingHttp: AttestationHttp = { url, _ ->
-        if (url.contains("signing_algo=ed25519")) 200 to LIST else 404 to "{}".encodeToByteArray()
+        if (url.contains("signing_algo=ed25519")) 200 to LIST else if (url.contains("signing_algo=ml-dsa-65")) NearKit.NOT_OFFERED else 404 to "{}".encodeToByteArray()
     }
 
     /**

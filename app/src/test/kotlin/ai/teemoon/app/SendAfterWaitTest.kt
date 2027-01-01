@@ -1,4 +1,4 @@
-// protects: a tap sends one message, as it was at the tap, to the place chosen at the tap (the maintainer's call, 2026-12-22). If
+// protects: a tap sends one message, as it was at the tap, to the place chosen at the tap. If
 // the place, its key, the record or the gate changed during a wait, nothing is sent; nothing typed or attached is ever lost; and a
 // turn never waits on a question that is not on screen. Each test is a fault the send-path hunt of 2026-12-22 reproduced.
 //
@@ -10,6 +10,7 @@
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ImageDecodeFrame
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.chat.AttachmentEntity
 import ai.teemoon.chat.AttachmentFiles
 import ai.teemoon.chat.ChatDao
@@ -155,7 +156,7 @@ class SendAfterWaitTest {
         return ChatViewModel(repo = repo, threadId = "t", provider = { selected() }, credential = { "sk-test" }, session = session, now = { clock += 5; clock },
             generatedTitlesEnabled = { false }, canSeeImages = { true }, imageBytes = { repo.attachmentBytes(it.path) }, keyRevision = { key() },
             placeStands = stands, beforeSend = beforeSend, heldSends = held,
-            makeTransport = { place, _, _, tee, _, _, _ -> wire.transport(place, tee) })
+            makeTransport = { permit, _, _, _ -> val place = permit.place; val tee = permit.seal?.context; wire.transport(place, tee) })
     }
 
     // ---- a re-verify, and the stop window ------------------------------------------------------------------------------------
@@ -268,7 +269,7 @@ class SendAfterWaitTest {
         return Triple(vm, session, fetchGate)
     }
 
-    // protects: "send anyway" is there exactly when NVIDIA is down (the maintainer's call, 2026-12-22): NVIDIA silent for 20 s holds back no record
+    // protects: "send anyway" is there exactly when NVIDIA is down: NVIDIA silent for 20 s holds back no record
     // and no key, the send waits its 15 s, asks, and what goes out on the answer is sealed
     @Test fun nvidiaSilentForTwentySecondsAsksAndSendAnywayGoesOutSealed() = runTest(dispatcher) {
         val wire = Wire(); val nonce = record.modelQuoteVerification!!.measurements.reportData.copyOfRange(32, 64).joinToString("") { "%02x".format(it) }
@@ -323,7 +324,7 @@ class SendAfterWaitTest {
     /** ...and a refetched record with no key to seal to sends nothing, whatever the replaced one had. */
     @Test fun sendAnywayWithNoKeyOnTheNewRecordSendsNothing() = runTest(dispatcher) {
         val wire = Wire(); val (vm, session, _) = asking(wire) { awaitCancellation() }
-        session.attestation = fresh.copy(modelEd25519PubKey = null)
+        session.attestation = fresh.copy(sealedKey = null)
         vm.answerStillChecking(sendIt = true); advanceUntilIdle()
         assertEquals(0, wire.requests.size); assertFalse(vm.state.value.isStreaming)
         assertTrue("the question is kept", vm.state.value.messages.any { it.text == "hello" })
@@ -336,12 +337,12 @@ class SendAfterWaitTest {
     @Test fun aChangeDuringTheGateSaveSendsNothing() = runTest(dispatcher) {
         var selected = near; var key = 1; var stands = true
         val changes = mapOf<String, (ConfidentialSession) -> Unit>(
-            // the maintainer's rule, read at the last moment: the model, address and key of the tap, and no soft change nobody answered
+            // the rule, read at the last moment: the model, address and key of the tap, and no soft change nobody answered
             "a soft change nobody answered" to { s -> s.gpuAttestation = NrasVerification.Inconclusive("NVIDIA attestation service unreachable"); assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy); assertFalse(s.sendPending) },
             "the place's model or address edited" to { _ -> stands = false },
             "a failed check" to { s -> s.dcapVerification = bothUpToDate.copy(model = DcapVerification.Failed("signature invalid")) },
             "a new record, its checks not in" to { s -> s.attestation = fresh; s.dcapVerification = null; s.gpuAttestation = null; s.tlsAttestation = null; s.imageProvenance = null; s.lastRequestUsedE2EE = false },
-            "a record with no key" to { s -> s.attestation = record.copy(modelEd25519PubKey = null) },
+            "a record with no key" to { s -> s.attestation = record.copy(sealedKey = null) },
             "another place" to { _ -> selected = plain },
             "another key" to { _ -> key++ })
         for ((what, change) in changes) {
@@ -358,6 +359,20 @@ class SendAfterWaitTest {
             assertTrue("$what: no row says something was sent sealed: ${dao.inner.messages}", dao.inner.messages.none { it.isE2EE } && s.messages.none { it.isE2EE })
             assertEquals("$what: stored as any unsent turn", listOf<String?>(ReplyStatus.FAILED.rawValue), dao.replies.map { it.status })
         }
+    }
+
+    // protects: a check that began after the gate let the send on has had no answer, whatever was confirmed about this record before
+    @Test fun aCheckThatBeganDuringTheGateSaveIsNotCoveredByAnEarlierAnswer() = runTest(dispatcher) {
+        val session = session({ near }, ConfidentialSession.Services(tierDeadlineMs = null, skipLiveAttestation = true, directBase = { "https://model.example" },
+            verifyTls = { awaitCancellation() }, now = { record.fetchedAt }))
+        pass(session, record); session.rememberConfirmation(pending = true)
+        val dao = SlowDao().apply { gateSave = CompletableDeferred() }; val wire = Wire(); val vm = vm(wire, dao, session) { near }
+        vm.send("hello"); runCurrent()
+        session.verifyTls(near)
+        assertTrue("precondition: pending, with an answer from before", session.sendPending && session.hasConfirmed(pending = true))
+        dao.gateSave!!.complete(Unit); runCurrent()
+        assertEquals(0, wire.requests.size); assertEquals(SendRefusalCopy.STILL_RUNNING, vm.state.value.error)
+        session.clearDerivedState(resetCounts = true)
     }
 
     /** The marks come off only for the send that sent nothing: a question sealed before stays sealed, and its reply is kept. */
@@ -391,7 +406,7 @@ class SendAfterWaitTest {
         val changes = mapOf<String, (ConfidentialSession) -> Unit>(
             "a failed check" to { s -> s.dcapVerification = failed },
             "a new record, its checks not in" to { s -> s.attestation = fresh; s.dcapVerification = null; s.gpuAttestation = null; s.tlsAttestation = null; s.imageProvenance = null; s.lastRequestUsedE2EE = false },
-            "a record with no key" to { s -> s.attestation = record.copy(modelEd25519PubKey = null) })
+            "a record with no key" to { s -> s.attestation = record.copy(sealedKey = null) })
         for ((what, change) in changes) {
             val dao = SlowDao(); val wire = Wire(); val session = verified(); val vm = vm(wire, dao, session) { near }
             wire.whileSealing = { change(session) }
@@ -476,7 +491,7 @@ class SendAfterWaitTest {
         }
     }
 
-    // ---- the record's age, the record's identity, and a refused key or pin (docs/SDK_ADOPTION.md section 4: N1, N2, N3) ----------
+    // ---- the record's age, the record's identity, and a refused key or pin (docs/SDK_ADOPTION.md section 4) ----------
 
     /** A verified session whose wall clock and boot clock the test moves. */
     private class Clocks { var wallS = 0L; var bootS = 0L; var refetches = 0 }
@@ -529,6 +544,25 @@ class SendAfterWaitTest {
             assertFalse(clock, s.isStreaming); assertTrue("$clock: refused on screen", !s.error.isNullOrBlank())
             assertEquals("$clock: the question is kept", listOf("hello"), s.messages.filter { it.role == "user" }.map { it.text })
             assertTrue("$clock: no row says something was sent sealed", dao.inner.messages.none { it.isE2EE } && s.messages.none { it.isE2EE })
+        }
+    }
+
+    // protects: a check counts for one hour, also when the phone sleeps while a send waits for near.ai's checks
+    @Test fun aSleepPastTheHourWhileTheSendWaitsForTheChecksSendsNothing() = runTest(dispatcher) {
+        for ((sleptS, sent) in listOf(60L to 1, limit + 60 to 0)) {
+            val checks = CompletableDeferred<Unit>(); var slept = 0L; var askedAgain = 0
+            val session = session({ near }, ConfidentialSession.Services(tierDeadlineMs = null, directBase = { "https://model.example" },
+                fetchRecord = { _, _, _, _, _ -> if (slept == 0L) record else { askedAgain++; awaitCancellation() } }, verifyManifests = null, fetchModelLayerManifest = null,
+                verifyDcap = { checks.await(); bothUpToDate }, verifyNras = null, verifyTls = { TlsAttestation.Verified },
+                now = { record.fetchedAt.plusSeconds(slept) }, bootClockMs = { slept * 1000 }))
+            session.refreshAttestation(); runCurrent()
+            val wire = Wire(); val vm = vm(wire, session = session) { near }
+            vm.send("hello"); advanceTimeBy(1_000); runCurrent()
+            assertTrue("precondition: it waits for the checks", vm.state.value.isStreaming && session.sendPending)
+            slept = sleptS; checks.complete(Unit); advanceTimeBy(5_000); runCurrent()
+            assertEquals("asleep for $sleptS s", sent, wire.requests.size)
+            assertEquals("asleep for $sleptS s: a new check is asked for", 1 - sent, askedAgain)
+            assertEquals("asleep for $sleptS s: said on screen", sent == 0, !vm.state.value.error.isNullOrBlank())
         }
     }
 
@@ -603,7 +637,7 @@ class SendAfterWaitTest {
     @Test fun aNewRecordThatDoesNotPassBetweenRoundsEndsTheTurn() = runTest(dispatcher) {
         val changes = mapOf<String, (ConfidentialSession) -> Unit>(
             "a check that asks" to { s -> pass(s, rotated); s.gpuAttestation = NrasVerification.Inconclusive("NVIDIA attestation service unreachable") },
-            "no key" to { s -> pass(s, rotated.copy(modelEd25519PubKey = null)) },
+            "no key" to { s -> pass(s, rotated.copy(sealedKey = null)) },
             "no record" to { s -> s.attestation = null })
         for ((what, change) in changes) for (lands in listOf("after the reply", "while the follow-up is sealed")) {
             val dao = SlowDao(); val wire = Wire().apply { toolRounds = 1 }; val session = verified(); val vm = vm(wire, dao, session) { near }

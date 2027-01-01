@@ -1,4 +1,4 @@
-// review sweep 2026-11-06 (settings and sheets): the web-search offer's key check had no run token. onKeyAccepted read the
+// Settings and sheets: the web-search offer's key check had no run token. onKeyAccepted read the
 // key field 1.7 s after key A's VALID — by then key B, pasted meanwhile, which Brave never accepted, was saved and
 // enabled. A second VALID handed a key over twice. Each check now answers and hands over only its own key, once.
 package ai.teemoon.app
@@ -60,7 +60,7 @@ class KeyOfferRunTest {
 }
 
 /**
- * review sweep 2026-11-06: search settings kept the last check's result while the key was edited or emptied, and a VALID
+ * Search settings kept the last check's result while the key was edited or emptied, and a VALID
  * that arrived after an edit turned search on for a key Brave had not accepted.
  */
 class SearchKeyCheckTest {

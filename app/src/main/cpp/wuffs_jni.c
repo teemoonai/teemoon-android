@@ -8,7 +8,7 @@
 #include <string.h>
 
 // Only the modules the untrusted set needs: PNG (zlib, deflate, adler32, crc32), JPEG, GIF (lzw), and BMP for a picked
-// or pasted image (the maintainer 2026-11-11; the import never sends one here).
+// or pasted image (the import never sends one here).
 #define WUFFS_IMPLEMENTATION
 #define WUFFS_CONFIG__STATIC_FUNCTIONS
 #define WUFFS_CONFIG__MODULES

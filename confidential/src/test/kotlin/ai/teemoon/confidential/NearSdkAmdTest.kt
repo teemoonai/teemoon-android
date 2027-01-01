@@ -1,4 +1,4 @@
-// protects (and the maintainer's calls of 2026-12-17; docs/SDK_ADOPTION.md step 4): AMD's key server through near.ai's shared SDK, as
+// protects (and s; docs/SDK_ADOPTION.md step 4): AMD's key server through near.ai's shared SDK, as
 // teemoon's gate reads it. Throttled is "busy" and no answer is "unreachable": each its own line, both block, neither is a pass; what AMD
 // served and could not be used is never said as the enclave failing; a forged report cannot empty what is kept nor read as busy; and what is
 // kept (across launches too) is verified again at every use. How the SDK downloads, waits and holds is its own suites' (AmdKdsTest,
@@ -49,7 +49,7 @@ class NearSdkAmdTest {
         assertEquals("$auth", why != ModelCandidates.Why.HARDWARE_UNREACHABLE, leg.dcap.verification.isHardFailure)
     }
 
-    /** : one 429 is waited out for as long as AMD asks, and the report verifies. */
+    /** One 429 is waited out for as long as AMD asks, and the report verifies. */
     @Test fun oneThrottledAnswerIsWaitedOut() = runBlocking {
         val sdk = TestSdk(Kds(Throttled(mapOf("Retry-After" to "2"))), at)
         assertTrue(sdk.amd.check(evidence, at) is SnpAuth.Verified)
@@ -57,7 +57,7 @@ class NearSdkAmdTest {
         assertEquals(4, sdk.answers.asked.size)
     }
 
-    /** : throttled again is busy (AMD was reached), and AMD is left alone meanwhile; no answer, or a failing one, is unreachable. */
+    /** Throttled again is busy (AMD was reached), and AMD is left alone meanwhile; no answer, or a failing one, is unreachable. */
     @Test fun busyAndUnreachableReadDifferentlyAndBothBlock() = runBlocking {
         val throttled = TestSdk(Kds(Throttled(mapOf("Retry-After" to "2")), Throttled(mapOf("Retry-After" to "60"))), at)
         val busy = throttled.amd.check(evidence, at)
@@ -73,7 +73,7 @@ class NearSdkAmdTest {
         }
     }
 
-    /** Round 4 of the review of, F9: an answer over the size of any AMD document is AMD's collateral that couldn't be used. */
+    /** An answer over the size of any AMD document is AMD's collateral that couldn't be used. */
     @Test fun anAnswerTooLongToUseIsNotTheEnclaveFailing() = runBlocking {
         val auth = TestSdk(KdsFixtures(crl = { ByteArray((1 shl 20) + 1) }), at).amd.check(evidence, at)
         assertTrue("$auth", auth is SnpAuth.CollateralUnusable)
@@ -96,7 +96,7 @@ class NearSdkAmdTest {
     }
 
     /**
-     * The review of, F1: a report whose signature is not AMD's, naming a chip whose certificates are kept, while AMD throttles: evidence,
+     * A report whose signature is not AMD's, naming a chip whose certificates are kept, while AMD throttles: evidence,
      * never "busy"; nothing kept is dropped, AMD is asked nothing, and a good report afterwards verifies from what is kept.
      */
     @Test fun aForgedReportNeverEvictsKeptCertificates() = runBlocking {
@@ -132,7 +132,7 @@ class NearSdkAmdTest {
      */
     @Test fun aListAsksAmdForEachThingOnceAndAllAtOnce() = runBlocking {
         suspend fun check(sdk: TestSdk): List<ReportCheck> = NearKit.reports(listNonce = capture.nonce, env = sdk.env).let { reports ->
-            val list = reports.list(NearKit.GATEWAY, capture.model, "", SeamTransport { _, _ -> Triple(200, capture.body, null) }) { null } as NearReports.Listed.Given
+            val list = reports.list(NearKit.GATEWAY, capture.model, "", SeamTransport { url, _ -> if ("ml-dsa-65" in url) NearKit.NOT_OFFERED.let { Triple(it.first, it.second, NearKit.gateway.peerSPKI) } else Triple(200, capture.body, NearKit.gateway.peerSPKI) }) { NearKit.gateway.peerSPKI.hexToBytes() } as NearReports.Listed.Given
             kotlinx.coroutines.coroutineScope { list.reports.map { async(kotlinx.coroutines.Dispatchers.Default) { reports.check(it, list.binding) } }.awaitAll() }
         }
         val sdk = TestSdk(KdsFixtures(), at)

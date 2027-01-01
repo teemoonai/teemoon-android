@@ -1,5 +1,5 @@
-// ports: teemoonTests/GatewayTLSBindingTests.swift (iOS v1.3.0; SDK track C1a/C2, docs/NEARAI_SDK_C.md)
-//        teemoonTests/GatewayTLSBindingTests.swift, ConformanceVectorsAttestation.swift (iOS v1.3.0; iOS release/1.1.2, the 1.2.0 gateway pin;
+// ports: teemoonTests/GatewayTLSBindingTests.swift (iOS v1.3.2; SDK track C1a/C2, docs/NEARAI_SDK_C.md)
+//        teemoonTests/GatewayTLSBindingTests.swift, ConformanceVectorsAttestation.swift (iOS v1.3.2; iOS release/1.1.2, the 1.2.0 gateway pin;
 //        first at d8fab4f8 / 6a87b724 on release/1.1.1): tls.json 0.7.2's `gateway` block, every case yields exactly its outcome
 //
 // The gateway's attested TLS key and boot log, against a live capture of cloud-api.near.ai on 2026-11-19
@@ -196,8 +196,8 @@ class GatewayBootLogTest {
     @Test fun aVerifiedReportWithNoListOfItsOwnIsReadAsTheSdkMeasuredIt() {
         val leg = LiveGatewayTLS.load().leg; val info = leg.getValue("info").jsonObject
         val own = Rtmr3Replay.read(leg, leg.getValue("intel_quote").jsonPrimitive.content).measured!!
-        fun said(os: String? = own.osImageHash, compose: String? = own.composeHash) = ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), gateway = true,
-            measured = ai.teemoon.nearai.verifier.RuntimeMeasurements(osImageHash = os, composeHash = compose, instanceId = own.instanceId, mrKms = own.mrKms)), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
+        fun said(os: String? = own.osImageHash, compose: String? = own.composeHash) = ReportCheck(verifiedReport(ai.near.inference.SigningIdentity(ai.near.inference.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), gateway = true,
+            measured = ai.near.inference.verifier.RuntimeMeasurements(osImageHash = os, composeHash = compose, instanceId = own.instanceId, mrKms = own.mrKms)), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         for (none in listOf<(Map<String, kotlinx.serialization.json.JsonElement>) -> Map<String, kotlinx.serialization.json.JsonElement>>({ it - "event_log" }, { it + ("event_log" to kotlinx.serialization.json.JsonNull) }, { it + ("event_log" to JsonArray(emptyList())) })) {
             val bare = withTcb(leg) { none(it) }
             assertEquals(BootLogReplay.Matches, GatewayBootLog.check(bare, said()))

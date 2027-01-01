@@ -166,7 +166,7 @@ data class TrustPageErrors(
         fun row(vararg homes: NearHome) = homes.firstOrNull { it !in quiet } ?: NearHome.MODEL_ENCLAVE
         val line = failure.line
         return when (failure.check) {
-            FailedCheck.NEAR_UNREACHABLE, FailedCheck.NODE_REFUSED, FailedCheck.NODE_MISROUTED -> if (record?.readReportUnreached == true && record.modelEd25519PubKey != null) NearHome.KEY else NearHome.TARGET
+            FailedCheck.NEAR_UNREACHABLE, FailedCheck.NODE_REFUSED, FailedCheck.NODE_MISROUTED -> if (record?.readReportUnreached == true && record.sealedKey != null) NearHome.KEY else NearHome.TARGET
             FailedCheck.NO_HOST, FailedCheck.KEY_REJECTED, FailedCheck.LIST_NOT_LOADED, FailedCheck.KEY_UNAVAILABLE, FailedCheck.NOT_LISTED, FailedCheck.SEND_FAILED -> NearHome.TARGET
             FailedCheck.LISTED_QUOTE -> row(NearHome.INTEL, NearHome.AMD)
             FailedCheck.READ_QUOTE -> if (line == ReadEnclaveReason.QUOTE_FAILED) NearHome.KEY else row(NearHome.AMD.takeIf { line == ListedEnclaveReason.AMD_REPORT_FAILED } ?: NearHome.INTEL, NearHome.TLS)

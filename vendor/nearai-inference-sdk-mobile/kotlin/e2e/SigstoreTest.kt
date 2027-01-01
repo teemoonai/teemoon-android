@@ -1,6 +1,6 @@
-package ai.teemoon.nearai
+package ai.near.inference
 
-import ai.teemoon.nearai.testing.BlockingTransport
+import ai.near.inference.testing.BlockingTransport
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

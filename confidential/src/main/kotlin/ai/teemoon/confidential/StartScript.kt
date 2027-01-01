@@ -1,4 +1,4 @@
-// android leads (the maintainer's call, 2026-12-23: 1.2.2 says so on the trust screen; pinning the known scripts is a later version's); iOS port pending (1.2.2).
+// android leads (1.2.2 says so on the trust screen; pinning the known scripts is a later version's); iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.JsonArray

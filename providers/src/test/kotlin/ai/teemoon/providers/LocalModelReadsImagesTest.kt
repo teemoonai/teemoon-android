@@ -4,12 +4,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Phone models read images in 1.1.0, E2B only (the maintainer 2026-11-12; 2026-10-28, E4B's images stay off). */
+/** Phone models read images in 1.1.0, E2B only (E4B's images stay off). */
 class LocalModelReadsImagesTest {
     private fun id(name: String) = LocalModelCatalog.all.first { it.displayName == name }.id
 
     /**
-     * The maintainer 2026-11-12 (run time, "i dont like statically fixing requirements"): E4B is no longer off — both read
+     * Requirements are not fixed statically but checked at run time: E4B is no longer off — both read
      * images where this phone's memory fits their need (PhoneImageMemory); each carries the figure the check asks for.
      */
     @Test fun bothPhoneModelsReadImagesAndCarryTheirNeed() {

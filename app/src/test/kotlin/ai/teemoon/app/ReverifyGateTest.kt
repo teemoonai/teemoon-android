@@ -1,4 +1,4 @@
-// android-only: ReverifyGate, ChatScreen's half of the re-verify flow (iOS's 1.0.6 finding, 2026-11-07).
+// android-only: ReverifyGate, ChatScreen's half of the re-verify flow (iOS's 1.0.6 finding).
 package ai.teemoon.app
 
 import ai.teemoon.app.ChatViewModel.AfterReverify

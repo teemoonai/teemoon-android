@@ -1,28 +1,21 @@
-// design: Android leads (1.2.0 jump characters; via pm 2026-11-30). The maintainer: "Should we have the cat or other icon act as the
-//         scroll to latest button instead and provide a cute animation when pressed?", "we would need something similar to
-//         the cat in all themes", "Like the danish cookie can, a coconut, etc"; variant A (the badge cue) picked for the
-//         first look. Then: "Also the interaction to change themes should be easier ... What if long press cat or other
-//         icon and drag left and right allows quick retheming?" (pm's spec: the character always at the composer's corner;
-//         a long press opens a strip of every theme, a drag re-themes live, the release saves, back to the start cancels).
-//         iOS ports from this commit and settles its own motion.
-//         Then (the maintainer 2026-12-01): "the animations for the characters should indicate that you can press it to scroll to
-//         bottom, so i dont think they should animate when its already at the bottom. animating after touching either at
-//         the bottom or not is fine. there's also a chevron visible on the android next to the character that shouldnt be
-//         there". pm's spec: the beckon (the bob) runs only while the jump is available; every tap plays the reaction; the
+// design: Android leads (1.2.0 jump characters). The cat or other icon of the theme acts as the scroll-to-latest button, with a
+//         cute animation when pressed, and every theme has its own character. Variant A (the badge cue) was the first look.
+//         Then, to make changing themes easier, a long press on the character and a drag re-themed live (the character always at
+//         the composer's corner). iOS ports from this commit and settles its own motion.
+//         Then, so that the animation says the character can be pressed to scroll down, it was not to animate by itself
+//         at the bottom (after a touch is fine either way), and no chevron shows next to the character. The beckon (the bob) runs only while the jump is available; every tap plays the reaction; the
 //         badge is gone (the beckon is the cue); under Reduce Motion a static pose ([JumpReactions.cue]) stands in for it.
-//         Then: "some of the character like the moon are covered by the composer. is that correct? it looks weird". pm's
-//         spec: the characters are buttons now, so each is drawn WHOLE, IN FRONT of the composer, sitting on its top edge;
+//         Then, because the composer covered part of some characters such as the moon:
+//         the characters are buttons now, so each is drawn WHOLE, IN FRONT of the composer, sitting on its top edge;
 //         the whole character is the target; never over the send button or the chips. No reaction goes behind the panel
 //         any more: where one dropped behind it, it now presses down on the edge like a button and springs back.
-//         Then (the maintainer 2026-12-02, "Yes" via pm): the long press opens the Animal Crossing theme wheel, not the strip. Then
-//         (the maintainer 2026-12-03, "row"; and testing the dev install: "Long press on character should show the row of
-//         characters"): the long press opens the row along the composer (ThemeRow.kt), which replaces the wheel.
-//         Then (the maintainer's pick 2026-12-01, via pm): "animals PEEK, objects stand WHOLE"; of the creatures' old look, "It used
-//         to be half hidden by the composer which was nice". The seat is theme data (ThemeCharacter.seat): a peeker is drawn
+//         Then the long press opened the Animal Crossing theme wheel, not the strip; now it opens the row of
+//         characters along the composer (ThemeRow.kt), which replaces the wheel.
+//         Then: animals PEEK, objects stand WHOLE, because the creatures' old half-hidden look was nice. The seat is theme data (ThemeCharacter.seat): a peeker is drawn
 //         BENEATH the composer, its top MascotPlacement.PEEK above the edge and the rest covered by the opaque panel (never
 //         clipped by a box of its own); a stander as above. Either way the target is the part above the edge.
-//         Then (the maintainer 2026-12-02, via pm: "Original idle everywhere" + "Keep the original face"; superseding 2026-12-01's "no
-//         animation at the bottom"): the first version's idle runs at ALL times, at the bottom too: the mascot's bob
+//         Then (the original idle everywhere and the original face, which replaced an earlier rule of no
+//         animation at the bottom): the first version's idle runs at ALL times, at the bottom too: the mascot's bob
 //         (ThemeDecor.kt 1a060ad6, ThemeMascotImage: 3dp each way over 2.4 s, eased), now on every character, lifted so it
 //         travels 0..−2×BOB and the foot never goes below the edge. Scrolled up, the beckon ADDS motion only (a hop-hop over the
 //         bob, [JumpReactions.beckon]); the face is the drawable's own in every frame (no character ever had another face, a
@@ -98,7 +91,7 @@ import kotlin.math.sin
 // ── the words ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The quick theme switch's TalkBack actions. Final: the maintainer 2026-11-30, AskUserQuestion "Yes, as written". The
+ * The quick theme switch's TalkBack actions. Final wording. The
  * row itself shows only the approved theme names (ThemeId.label), and an action announces the name.
  */
 object ThemeSwitchCopy {
@@ -114,9 +107,9 @@ object JumpCharacterGeometry {
 
     /**
      * How much of a [size] character shows above the panel, by its [seat] (theme data, ThemeCharacter.seat). STAND: all of
-     * it (the maintainer 2026-12-01: "some of the character like the moon are covered by the composer ... it looks weird"), its foot
+     * it (a character partly covered by the composer looks wrong), its foot
      * on the panel's top edge. PEEK: MascotPlacement.PEEK of it, the kit's mascot.peekFraction (0.78, the creatures' old look:
-     * The maintainer 2026-12-01, "It used to be half hidden by the composer which was nice"), the rest behind the composer. The
+     * half hidden by the composer looked nice), the rest behind the composer. The
      * composer block reserves this strip.
      */
     fun visible(size: Dp, seat: CharacterSeat, peek: Float = MascotPlacement.PEEK): Dp = size * fraction(seat, peek)
@@ -177,18 +170,18 @@ object JumpCharacterGeometry {
 
     /**
      * The size the character rests at before the band's fit: its one size ([ThemeCharacter.drawn]), the same in every state.
-     * pm 2026-12-05 (after the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing"): the
+     * The
      * empty chat draws the chat's size too (it drew a larger slot, 118dp for the moon and 96dp for the animals, which stayed
-     * oversized with the keyboard up), so neither the keyboard nor the first send changes it. That keeps pm 2026-12-03's rule
-     * (the maintainer on 2959b997: "Character shrinks when keyboard showing"): the keyboard never resizes the character. The target may
+     * oversized with the keyboard up), so neither the keyboard nor the first send changes it. That keeps the rule
+     * (2959b997): the keyboard never resizes the character. The target may
      * be larger than the drawing (≥48dp), the drawing is not.
      */
     fun natural(character: ThemeCharacter): Dp = character.drawn
 
     /**
      * The character's size when [bandDp] is what the window leaves above the composer (MascotPlacement.shows's band). It is the
-     * jump and the theme switch, so it NEVER hides as a mascot did with the keyboard up (the maintainer, 2026-11-30: "with keyboard
-     * showing we lose the cat etc icons on composer"): it shrinks so the band keeps MascotPlacement.MIN_BAND under its strip
+     * jump and the theme switch, so it NEVER hides as a mascot did with the keyboard up (losing the icons on the composer with the keyboard up
+     * was a bug): it shrinks so the band keeps MascotPlacement.MIN_BAND under its strip
      * ([visible]), down to [minSize], and below that stands at [minSize] anyway.
      */
     fun fit(natural: Dp, bandDp: Float, seat: CharacterSeat, peek: Float = MascotPlacement.PEEK): Dp {
@@ -335,7 +328,7 @@ object JumpReactions {
     /**
      * The beckon at [p] (0..1 through one [MascotMotion.PERIOD_MS] cycle) while the jump is available, over the idle's bob:
      * two hops up off the seat (the first [BECKON_HOP] of its height, the second smaller) in the first 40%, then rest. Motion
-     * only (the maintainer 2026-12-02 via pm, "Keep the original face"): the whole character moves up; nothing scales, turns, swaps,
+     * only: the whole character moves up; nothing scales, turns, swaps,
      * shows or hides, so its face is the original's in every frame. It never goes below the edge (dy ≤ 0).
      */
     fun beckon(kind: JumpReaction, p: Float): JumpPose {
@@ -380,7 +373,7 @@ val JumpCharacterIdle = SemanticsPropertyKey<Boolean>("JumpCharacterIdle")
 var SemanticsPropertyReceiver.jumpCharacterIdle by JumpCharacterIdle
 
 /**
- * The idle runs at all times (the maintainer 2026-12-02 via pm: "Original idle everywhere"), never under Reduce Motion, and never in
+ * The idle runs at all times, never under Reduce Motion, and never in
  * a picture of a chat ([LocalCharacterIdles] off: the appearance grid's miniatures, a static preview).
  */
 fun jumpIdles(still: Boolean, inPicture: Boolean = false): Boolean = !still && !inPicture
@@ -440,7 +433,7 @@ class ThemeSwitcher(private val saved: () -> ThemeId, private val save: (ThemeId
     fun commit(id: ThemeId) { save(id); saves++; preview = null }
     /** The row a long press (or, sticky, TalkBack) on the character has open (ThemeRow.kt), drawn over the whole app by ThemeRowHost. */
     var row by mutableStateOf<ThemeRowSession?>(null)
-    /** TalkBack activating the character at the end (#13): the hold's row, opened sticky (it stays up); a no-op while one is up. */
+    /** TalkBack activating the character at the end: the hold's row, opened sticky (it stays up); a no-op while one is up. */
     fun openRow() {
         if (row != null) return
         val all = Themes.all
@@ -480,11 +473,11 @@ class ThemeSwitcher(private val saved: () -> ThemeId, private val save: (ThemeId
     }
 }
 
-// ports (the row's ticks): teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.0; RowTicks), teemoon/Settings/JumpCharacter.swift
-//         (iOS v1.3.0; moveRow: due on every move), feat/character-haptic.
+// ports (the row's ticks): teemoon/Settings/ThemeRowPicker.swift (iOS v1.3.2; RowTicks), teemoon/Settings/JumpCharacter.swift
+//         (iOS v1.3.2; moveRow: due on every move), feat/character-haptic.
 /**
- * The row's haptic ticks: one per character crossed, never closer than [MIN_GAP_MS] (iOS RowTicks at db87b81b). The maintainer
- * 2026-12-07 (in pm): "haptic each pass over a character, so many haptics as someone chooses on the row"; he felt nothing
+ * The row's haptic ticks: one per character crossed, never closer than [MIN_GAP_MS] (iOS RowTicks at db87b81b). It is felt
+ * on each pass over a character, as many as the finger crosses; nothing could be felt
  * from iOS's .selection tick (Android's SEGMENT_TICK is its equal). [due] runs on every move of the held finger with the
  * row's running count of characters crossed ([ThemeRowSession.crossed]): a crossing is owed a tick; ticks play no closer
  * than [MIN_GAP_MS] (~50 a second: closer ticks blur into a buzz); crossings owed beyond [BACKLOG], or older than
@@ -605,11 +598,11 @@ fun JumpCharacterArt(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, state: 
     val beckon = jumpBeckon(jumpAvailable, still = motion.still)
     val idles = jumpIdles(motion.still, inPicture = !LocalCharacterIdles.current)
     SideEffect { JumpCharacterCompositions.count++ }
-    // the idle: the first version's bob (the maintainer 2026-12-02 via pm, "Original idle everywhere"), from rest up to −2×BOB and back,
+    // the idle: the first version's bob, from rest up to −2×BOB and back,
     // so the first frame is the seat itself and the foot never goes below the edge. The bob, the beckon's hop and the
     // reaction's progress are State read ONLY in the draw phase (the graphicsLayer blocks below): an animation frame redraws
     // the layer and never recomposes the character ([MotionReadout]).
-    // Rest when idle (the maintainer 2026-12-07, iOS): no infinite transition. A frame loop on the frame clock runs while
+    // Rest when idle (iOS): no infinite transition. A frame loop on the frame clock runs while
     // the character is awake; after JumpCharacterRest.REST_AFTER_MS with no wake the bob and the beckon each finish their
     // cycle on its seat and the loop ends: an idle chat draws no frames. A wake from rest clears `resting`, which restarts it.
     val clock = state.rest
@@ -704,17 +697,17 @@ internal object GlowProfile {
  * The character's touch target and its TalkBack node: at least 48 × 48dp, its foot on the panel's top, over the drawing's
  * visible part (never a peeker's part behind the composer).
  * - a tap: always the theme's reaction and [onJump] (the same jump as the plain button), with the jump button offered or
- *   not (the maintainer's call, 2026-12-20: tap jumps, hold opens the row, on both platforms; #13's tap-opens-the-row at the
- *   end, 2026-12-12, is gone from the touch path);
+ *   not (tap jumps, hold opens the row, on both platforms; the earlier tap-opens-the-row at the
+ *   end is gone from the touch path);
  * - a long press ([ThemeRowMotion.HOLD_MS], with a [LocalThemeSwitcher]): the theme row (ThemeRow.kt), no haptic; past
  *   [ThemeRowGeometry.SLOP] the slot nearest the finger along the composer re-themes live (through the colour crossfade),
  *   a firm tick for each character crossed, no closer than 20 ms, at most two owed ([RowTicks]), and no other haptic; the lift keeps it with a pop (drawn); a lift on the slot it began on changes nothing.
  *   The finger's x alone picks, at any height from the row's top down to the screen's bottom (a thumb held low, or slid
  *   down off the row to watch it, keeps picking); more than [ThemeRowGeometry.CANCEL_ABOVE] above the row's top, or off
  *   the window's side, is away: the start shows again, and a lift there keeps nothing; back over the row, x picks again
- *   (ThemeRowGeometry.slotAt; pm 2026-12-06; iOS move(away:));
+ *   (ThemeRowGeometry.slotAt; iOS move(away:));
  * - TalkBack: "jump to latest" and a click while the jump is available, else the theme's name and a click that opens the
- *   row sticky (#13's row: up until a pick, the character again, a tap outside, which ThemeRowHost's catcher swallows, or
+ *   row sticky (the row: up until a pick, the character again, a tap outside, which ThemeRowHost's catcher swallows, or
  *   Back; activating the character again closes it; the jump is not offered at the bottom); the actions
  *   [ThemeSwitchCopy.NEXT] / [ThemeSwitchCopy.PREVIOUS] apply and save the neighbour and announce its name.
  */
@@ -728,8 +721,8 @@ fun JumpCharacterTarget(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, onJu
     val haptic = LocalHapticFeedback.current
     val tap by rememberUpdatedState {
         state.wake()   // a tap on the character is activity (iOS JumpCharacterModel.tap)
-        // A tap ALWAYS jumps, and plays the reaction (the maintainer's call, 2026-12-20, both platforms): the jump button shows
-        // only past one screen from the end (JumpToLatestState), so #13's "at the end the tap opens the row" also took the
+        // A tap ALWAYS jumps, and plays the reaction (both platforms): the jump button shows
+        // only past one screen from the end (JumpToLatestState), so "at the end the tap opens the row" also took the
         // jump from a reader a little way up, mid-reply, who wanted the stream back. At the end the jump lands where it is
         // and the follow re-attaches. The row is the hold's (below); the sticky row is TalkBack's alone (semantics).
         onJump(); scope.launch { state.play(motion) }
@@ -757,8 +750,8 @@ fun JumpCharacterTarget(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, onJu
         .pointerInput(switcher) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                // the touch is activity on the DOWN, not the lift (backlog #14, the maintainer 2026-12-11: "character line slow with
-                // the keyboard down"): keyboard down the chat idles and the character rests, its frame loop stopped; woken
+                // the touch is activity on the DOWN, not the lift (else the row is slow with
+                // the keyboard down): keyboard down the chat idles and the character rests, its frame loop stopped; woken
                 // only by a tap's lift, the 0.2 s hold got no motion back and a long press (the row) never woke it at all.
                 // Keyboard up it was awake anyway (typing, the keyboard's rise scrolling the transcript). ThemeRowKeyboardDownTest.
                 state.wake()
@@ -781,7 +774,7 @@ fun JumpCharacterTarget(theme: ThemeSpec, size: Dp, jumpAvailable: Boolean, onJu
                 if (early == 2 || switcher == null || switcher.row != null) return@awaitEachGesture
                 down.consume()
                 // no haptic as the row opens or on the lift: a tick only on a slot change (iOS's .sensoryFeedback(.selection,
-                // trigger: slotChanges); pm 2026-12-03)
+                // trigger: slotChanges))
                 val all = Themes.all
                 val row = ThemeRowSession(all.indexOfFirst { it.id == switcher.shown }.coerceAtLeast(0), all.size,
                     down.position.x + origin[0].x, ThemeRowGeometry.SLOP.toPx())

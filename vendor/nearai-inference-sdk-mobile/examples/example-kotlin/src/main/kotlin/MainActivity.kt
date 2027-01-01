@@ -1,4 +1,4 @@
-package ai.teemoon.nearai.examples
+package ai.near.inference.examples
 
 import android.content.Intent
 import android.os.Bundle

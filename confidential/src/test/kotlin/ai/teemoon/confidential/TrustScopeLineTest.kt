@@ -1,7 +1,7 @@
-// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.3.0; TrustScopeLineTests)
+// ports: teemoonTests/ActionLogBindingTests.swift (iOS v1.3.2; TrustScopeLineTests)
 //        (aDifferentRunningManagerStripsTheDeclaredImagesLinksAndReview)
 //
-// near-trust-scope (the maintainer 2026-11-06): which approved line each result gets.
+// near-trust-scope: which approved line each result gets.
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -14,7 +14,7 @@ class TrustScopeLineTest {
     @Test fun eachResultGetsItsApprovedLine() {
         assertEquals("action log tied to hardware ✓", TrustScopeText.actionLogLine(DeployLogBinding.Bound)?.text)
         assertEquals(TrustScopeLine.Tone.CAUTION, TrustScopeText.actionLogLine(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG))?.tone)
-        // Approved by the maintainer 2026-11-26 ("All ok", android session)
+        // Approved wording
         assertEquals("near.ai gave no signed record of what runs on this enclave, so the list below is what near.ai reports, not proven.",
             TrustScopeText.actionLogLine(DeployLogBinding.NotBound(DeployLogBinding.Reason.NO_LOG))?.text)
         assertEquals("the short form is unchanged", "action log not bound", TrustScopeText.ACTION_LOG_NOT_BOUND_SHORT)
@@ -84,7 +84,7 @@ class TrustScopeLineTest {
         val pages = mapOf(d to declaredPage, r to runningPage)
         val row = TrustScopeText.managerRow(entry, ComposeManagerSeat(d, r, ComposeManagerSeat.Source.DEPLOY_LOG)) { pages[it] }
         assertEquals(runningPage, row.auditURL)
-        // the pill under the review is the running image, not the declared one (review, iOS)
+        // the pill under the review is the running image, not the declared one (iOS)
         assertEquals("sha256:$r", row.digestFull)
         assertEquals("sha256:${r.take(12)}…", row.digest)
         assertNull("no page for it: still nothing", TrustScopeText.managerRow(entry, ComposeManagerSeat(d, r, ComposeManagerSeat.Source.DEPLOY_LOG)) { null }.auditURL)
@@ -99,7 +99,7 @@ class TrustScopeLineTest {
         assertEquals(r.deploymentCaption(signed = false), unbound.deployment)
     }
 
-    /** trust-running-undecidable (the maintainer 2026-11-06): a row whose liveness the log can't decide says so, in orange. */
+    /** trust-running-undecidable: a row whose liveness the log can't decide says so, in orange. */
     @Test fun anUndecidableRowSaysTheLogCannotTell() {
         val s = RunningService("rotate-token", "prod/rotate-compose-manager-token.yaml", "s", "3c2f033b", null, "2026-10-01", undecidable = true)
         val row = TrustScopeText.runningRow(s, ComposeFileCheck.Matches)
@@ -109,7 +109,7 @@ class TrustScopeLineTest {
     }
 
     /**
-     * running-manager-unreviewed (the maintainer approved, 2026-11-06): a running compose manager with no review of its own says
+     * running-manager-unreviewed: a running compose manager with no review of its own says
      * so in orange, never borrowing the declared manager's review, and the everyday claim drops to not-all-reviewed.
      * It never touches sending.
      */

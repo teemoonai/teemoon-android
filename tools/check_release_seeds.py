@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The store build cannot be seeded, read from its bytes (pm 2026-12-06, after line/112 added seed_near_key_check: a seeded
+"""The store build cannot be seeded, read from its bytes (since seed_near_key_check: a seeded
 launch answers near.ai's attestation key check on key-add, so the seeding hooks are a trust surface, not only test tooling).
 
     python3 -I tools/check_release_seeds.py app/build/outputs/apk/release/app-release.apk
@@ -36,12 +36,12 @@ It FAILS when any of these holds:
       internal var, whose setter compiles to setNearScopeOverride$confidential and is reachable from :confidential only
       (its move into TrustSeedSource would rewrite seven suites' sessions; open for 1.2.1, NoTestDoubleInMainTest's tripwire
       keeps main code from assigning it). A public setter would let any release writer in app hand the gate a scope.
-  (f) the dev app's build time is in the dex (BuildConfig.DEV_BUILD_TIME, backlog #138, 2026-12-18): it exists only in the
+  (f) the dev app's build time is in the dex (BuildConfig.DEV_BUILD_TIME, ): it exists only in the
       dev app's variants (`-Pteemoon.devId=true`, ai.teemoon.dev). In the store build it would make two builds of one tag
       differ, which release-verify.yml's byte-for-byte rebuild refuses, and the store's version line would carry a date.
       `--dev-app` (the gradle check on a devId build) skips this one finding and nothing else.
   (g) VerifierTiming's offline fixtures are packaged (assets/verifier-timing/: upstream's SNP report and CRL, TDX quote and
-      collateral, #137, 2026-12-19; security review of the split, 2026-12-19). app/build.gradle.kts adds them to the seeding
+      collateral, ). app/build.gradle.kts adds them to the seeding
       variants' assets only; the timing class itself is caught by (c). An APK's assets/ and every bundle module's assets/ are read.
 
 Strings are matched as whole dex string_data items (length byte, bytes, NUL), as check_release_themes.py (deleted with the hidden themes, 2026-12-09) matched its

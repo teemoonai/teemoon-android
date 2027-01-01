@@ -1,4 +1,4 @@
-// ports: teemoonTests/WherePresentationTests.swift (iOS v1.3.0; theChipShowsTheCataloguesNameWhenThereIsOne, UI audit ),
+// ports: teemoonTests/WherePresentationTests.swift (iOS v1.3.2; theChipShowsTheCataloguesNameWhenThereIsOne, UI audit),
 //        plus an Android case over a real LiveCatalogStore: near.ai's saved /models row names the chip.
 package ai.teemoon.providers
 
@@ -12,7 +12,7 @@ class WhereChipLabelTest {
     @get:Rule val tmp = TemporaryFolder()
 
     /**
-     * UI audit (iOS, 2026-10-25): the chip read "glm-5p3-flash". It shows the name the provider's own catalogue
+     * iOS: the chip read "glm-5p3-flash". It shows the name the provider's own catalogue
      * gave the model (saved by LiveCatalogStore), else the id as before; a phone model keeps its own name.
      */
     @Test fun theChipShowsTheCataloguesNameWhenThereIsOne() {
@@ -25,7 +25,7 @@ class WhereChipLabelTest {
     }
 
     /**
-     * : Android's chip read "glm-5.3-flash" next to iOS's "glm 5.3 flash · near.ai". The name is whatever
+     * Android's chip read "glm-5.3-flash" next to iOS's "glm 5.3 flash · near.ai". The name is whatever
      * near.ai's /models answered (`name`, saved by the store), matched to the setup's id case-insensitively — no table.
      */
     @Test fun nearAIsChipReadsTheNameItsModelsListGave() {

@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/SSEParser.swift (iOS v1.3.0; the two value types only)
+// ports: teemoon/Inference/SSEParser.swift (iOS v1.3.2; the two value types only)
 package ai.teemoon.inference
 
 /**

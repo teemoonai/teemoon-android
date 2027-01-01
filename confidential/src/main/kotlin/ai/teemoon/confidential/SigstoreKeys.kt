@@ -6,13 +6,13 @@
 // rules (TrustedRootKeeper); what is the app's is the file and the connection.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.SigstoreRootDownload
-import ai.teemoon.nearai.SigstoreRootStore
-import ai.teemoon.nearai.SigstoreRootUpdates
-import ai.teemoon.sigstore.TrustedRoot
-import ai.teemoon.sigstore.TrustedRootKeeper
-import ai.teemoon.sigstore.TrustedRootStore
+import ai.near.inference.HttpTransport
+import ai.near.inference.SigstoreRootDownload
+import ai.near.inference.SigstoreRootStore
+import ai.near.inference.SigstoreRootUpdates
+import ai.near.sigstore.TrustedRoot
+import ai.near.sigstore.TrustedRootKeeper
+import ai.near.sigstore.TrustedRootStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -85,7 +85,7 @@ internal class SigstoreKeysFile(private val file: File) : TrustedRootStore, Sigs
     private companion object { const val MAX_BYTES = 16L * 1024 * 1024 }
 }
 
-/** DRAFT (2026-12-24; final wording is the maintainer's), the iPhone's words. */
+/** DRAFT (final wording is), the iPhone's words. */
 object SigstoreKeysDraftCopy {
     const val OLDER = "checked with older sigstore keys; the newest couldn't be fetched."
 }

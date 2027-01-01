@@ -1,4 +1,4 @@
-// protects (security review of, F6): how a service's retry hint is read ([RetryAfter]), as near.ai's inference SDK reads it. near.ai's own
+// protects: how a service's retry hint is read ([RetryAfter]), as near.ai's inference SDK reads it. near.ai's own
 // endpoints use it (AttestationService, until step 5 of docs/SDK_ADOPTION.md); AMD's and Intel's hints are the SDK's to read.
 package ai.teemoon.confidential
 

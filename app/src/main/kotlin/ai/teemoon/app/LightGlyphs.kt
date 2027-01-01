@@ -1,6 +1,6 @@
-// design: 1.1.2 light round 2b, "Lift" (the maintainer 2026-11-25, "Lift is good") — Android-native, no iOS source: iOS is pinned dark.
+// design: 1.1.2 light round 2b, "Lift" — Android-native, no iOS source: iOS is pinned dark.
 // Hairline-weight glyphs for light, standing in for the stock Material icons on the chrome (menu, settings, close, +, web,
-// the title chevron; the web chip keeps iOS's magnifier, the maintainer 2026-11-25). One stroke weight, 1.5dp, round caps. Since pm 2026-11-29 (q13) dark draws them too:
+// the title chevron; the web chip keeps iOS's magnifier). One stroke weight, 1.5dp, round caps. Dark draws them too:
 // one glyph per action in both modes.
 package ai.teemoon.app
 

@@ -1,7 +1,11 @@
 # NEAR AI Inference SDK for Kotlin
 
-`ai.teemoon.nearai` provides Chat Completions, Responses, Messages, and System One on Android
+`ai.near.inference` provides Chat Completions, Embeddings, image generation, Responses, Messages, and System One on Android
 with deployment attestation, response signature verification, and optional encryption.
+
+## Not supported
+
+OpenAI, Anthropic and TypeSafe SDK adapters are not provided: the client has its own types and takes raw JSON.
 
 ## Install
 
@@ -35,8 +39,8 @@ dependencies {
 Pass your NEAR AI Cloud API key, then send a request with E2EE enabled:
 
 ```kotlin
-import ai.teemoon.nearai.ChatMessage
-import ai.teemoon.nearai.android.InferenceClient
+import ai.near.inference.ChatMessage
+import ai.near.inference.android.InferenceClient
 
 InferenceClient(context, apiKey, e2ee = true).use { client ->
     val completion = client.chat.completions.create(
@@ -58,14 +62,35 @@ the response signature. For streams, verify once `collect` has returned.
 Keep one client for the life of the app. It reuses each verification for an hour; a new
 client for every message verifies again every time.
 
+## Create embeddings
+
+```kotlin
+val list = client.embeddings.create(model = "Qwen/Qwen3-Embedding-0.6B", input = JsonNode.of("hello"))
+client.verifyResponse(list)
+println(list.embeddings.firstOrNull()?.vector?.size)
+```
+
+Pass a list of texts as `JsonNode.arr(…)`. Embeddings are never streamed. With `e2ee` they need v4 and the model's default key,
+or ML-DSA. A reply without an ID has no receipt, so `verifyResponse` throws for it.
+
+## Generate images
+
+```kotlin
+val list = client.images.generate(model = "black-forest-labs/FLUX.2-klein-4B", prompt = "A sailboat on a calm lake")
+client.verifyResponse(list)
+val image = list.images.firstOrNull()?.base64
+```
+
+Image generation works like embeddings: never streamed, v4 only with `e2ee`, and no receipt for a reply without an ID.
+
 ## Configuration
 
 | Feature | Default |
 | --- | --- |
 | Gateway and supported model attestation | Enabled |
 | Gateway TLS pinning | Enabled |
-| Signing algorithm | Ed25519; ECDSA also supported |
-| E2EE for supported Chat models | Disabled; enable with `e2ee = true` |
+| Signing algorithm | Ed25519; ECDSA and [ML-DSA](../docs/post-quantum.md) also supported |
+| E2EE for supported Chat, Embeddings and image models | Disabled; enable with `e2ee = true` |
 | OHTTP for Chat, Responses, and Messages | Disabled; enable with `ohttp = true`; requires Ed25519 |
 | Hardware verifiers | The SDK's own; pass `cpu`, `gpu` or `gatewayCpu` to stand in front of them |
 
@@ -80,4 +105,14 @@ disabled and no model attestation policy or deployment checks configured.
   encryption, deployment policies, and standalone verification.
 - [API reference](./docs/api-reference.md): options, methods, and result fields.
 - [Runnable examples](../examples/README.md#kotlin-setup): Gateway workflows.
-- [Engineering notes](../workbench/docs/engineering-notes.md): what has been tested, and what has not.
+
+## Tests
+
+`./gradlew test` in `kotlin/` runs everything that needs no device. It needs JDK 21 and Node.js 22+, which runs the
+verifier modules in place of WebView. The engine and the transports are also tested on a device or an emulator:
+
+```sh
+(cd kotlin && scripts/make-conformance-keys.sh && ./gradlew :android:connectedDebugAndroidTest)
+```
+
+[Live tests](../e2e/README.md) send billable requests.

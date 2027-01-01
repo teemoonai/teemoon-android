@@ -1,10 +1,10 @@
 // android-only until iOS's sha: audit's 1.1.0 near.ai trust spec (2026-10-30, every value checked against a live
 // glm-5-3-flash report), items (a) and (b). The fixture both platforms pin is
 // src/test/resources/fixtures/nearai-trust/ (audit's bytes; iOS vendors the same files).
-// ports: teemoon/Confidential/ActionLogBinding.swift (iOS v1.3.0; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
+// ports: teemoon/Confidential/ActionLogBinding.swift (iOS v1.3.2; 1.1.2: BootLogReplay.instanceID: the replayed RTMR3 instance-id event; digest)
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.verifier.RuntimeMeasurements
+import ai.near.inference.verifier.RuntimeMeasurements
 import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -68,7 +68,7 @@ private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.co
  * OS or compose change. Until this passes, nothing from `.actions` may be shown as pinned.
  */
 object ComposeManagerBinding {
-    // The outcomes NearTrustScope reads as (a)'s field; the words are placeholders until the review page settles them.
+    // The outcomes NearTrustScope reads as (a)'s field; the words are placeholders until they are settled.
     const val CHECKING = "checking the deploy log's quote"
     const val NO_NODE_QUOTE = "no model node quote to compare"
     const val ACTIONS_HASH_MISMATCH = "the deploy log does not match the hash its quote signs"
@@ -132,13 +132,39 @@ object Rtmr3Replay {
 
     data class Entry(val imr: Int, val eventType: Long, val digest: ByteArray, val event: String, val payload: ByteArray)
 
+    /** A row read as the iPhone reads it (BootLogReplay.entries): one field of another shape, and nobody can read the list. */
     fun entries(log: JsonArray): List<Entry>? = runCatching {
         log.map { e ->
             val o = e as JsonObject
-            Entry(o.getValue("imr").jsonPrimitive.content.toInt(), o.getValue("event_type").jsonPrimitive.content.toLong(),
-                o.getValue("digest").jsonPrimitive.content.hexToBytes(), o.str("event").orEmpty(), o.str("event_payload").orEmpty().hexToBytes())
+            val imr = number(o["imr"])!!
+            val type = number(o["event_type"])!!.also { require(it in 0..0xFFFF_FFFFL) }
+            // a register no log of ours names is only not register 3, however large its number
+            Entry(if (imr in Int.MIN_VALUE..Int.MAX_VALUE) imr.toInt() else -1, type, hex(o["digest"])!!, o.str("event").takeIf { (o["event"] as? JsonPrimitive)?.isString == true }.orEmpty(), hex(o["event_payload"])!!)
         }
     }.getOrNull()
+
+    private val DECIMAL = Regex("[+-]?[0-9]+")
+    private val HEX_DIGITS = Regex("[0-9a-fA-F]*")
+
+    /**
+     * A whole number, written as one or as a text of one; a JSON number is cut to its whole part and true is 1. One past what a number holds
+     * exactly is only outside every register and type. Null: neither.
+     */
+    private fun number(v: JsonElement?): Long? {
+        val p = (v as? JsonPrimitive)?.takeUnless { it is JsonNull } ?: return null
+        return when {
+            p.isString -> p.content.takeIf(DECIMAL::matches)?.toLongOrNull()
+            p.content == "true" -> 1L
+            p.content == "false" -> 0L
+            else -> p.content.toDoubleOrNull()?.let { if (kotlin.math.abs(it) < 9_007_199_254_740_992.0) it.toLong() else -1L }
+        }
+    }
+
+    /** A text of hex digits, 0-9 and a-f in either case; a last single digit is a byte. Null: anything else. */
+    private fun hex(v: JsonElement?): ByteArray? {
+        val text = (v as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf(HEX_DIGITS::matches) ?: return null
+        return (if (text.length % 2 == 0) text else text.dropLast(1) + "0" + text.last()).hexToBytes()
+    }
 
     /** 48 zero bytes, then SHA384(rtmr3 ‖ digest) for every imr-3 entry in array order, each digest computed ([read] holds a stated one to it). */
     fun replay(entries: List<Entry>): ByteArray = entries.filter { it.imr == 3 }.fold(ByteArray(48)) { acc, e -> sha384(acc + digest(e)) }
@@ -232,9 +258,9 @@ object Rtmr3Replay {
     /** The SDK's hex as the log had it: a prefix and capitals are allowed there. Null: none. */
     internal fun plainHex(hex: String?): String? = hex?.lowercase()?.removePrefix("0x")?.takeIf { it.isNotEmpty() }
 
-    /** [value] as an object or a list, read out of a text when near.ai sent it as one. */
+    /** [value] as an object or a list, read out of a text when near.ai sent it as one. Any other text stays one: nobody can read it, the word `null` too. */
     private fun decoded(value: JsonElement?): JsonElement? =
-        if (value is JsonPrimitive && value.isString) runCatching { Json.parseToJsonElement(value.content) }.getOrNull() ?: value else value
+        if (value is JsonPrimitive && value.isString) runCatching { Json.parseToJsonElement(value.content) }.getOrNull()?.takeIf { it is JsonObject || it is JsonArray } ?: value else value
 
     /** A report's `info.tcb_info`: an object, or a text holding one. */
     private fun tcbInfo(report: JsonObject): JsonObject? = decoded((report["info"] as? JsonObject)?.get("tcb_info")) as? JsonObject
@@ -267,8 +293,8 @@ object Rtmr3Replay {
         if (logs.isEmpty()) return Reading.Absent
         val readings = logs.map { log -> log?.let { read(it, nodeRtmr3) } }
         val at = readings.indexOfFirst { it is Reading.Read }
-        // none replays: what the app's own list says is wrong with it, else the first one that can be read
-        if (at < 0) return tcbInfo(report)?.get("event_log")?.let(::decoded)?.let { (it as? JsonArray)?.let(::entries) }?.let { read(it, nodeRtmr3) as? Reading.Refused }
+        // none replays: what `info.tcb_info`'s own list says is wrong with it (one sent as a list, as the iPhone asks), else the first that can be read
+        if (at < 0) return (tcbInfo(report)?.get("event_log") as? JsonArray)?.let(::entries)?.let { read(it, nodeRtmr3) as? Reading.Refused }
             ?: readings.filterIsInstance<Reading.Refused>().firstOrNull() ?: Reading.Refused(Why.OTHER_LIST)
         for ((i, log) in logs.withIndex()) {
             if (i == at) continue
@@ -292,14 +318,15 @@ object Rtmr3Replay {
         return report?.let { read(it, node.body.rtmr3) } ?: Reading.Absent
     }
 
-    fun check(report: JsonObject, nodeQuoteHex: String?, osImageHash: String?): BindingCheck {
+    /** [verified]: near.ai's SDK verified this report, which then need not repeat the compose file's hash in `tcb_info`. */
+    fun check(report: JsonObject, nodeQuoteHex: String?, osImageHash: String?, verified: Boolean = false): BindingCheck {
         if (!hasLog(report)) return BindingCheck.Inconclusive("no boot event log")
         val node = nodeQuoteHex?.let { runCatching { QuoteParser.parseHex(it) }.getOrNull() } ?: return BindingCheck.Inconclusive("no model node quote to replay against")
         val tcb = tcbInfo(report)
-        return check(read(report, node.body.rtmr3), tcb?.str("app_compose"), tcb?.str("compose_hash"), osImageHash)
+        return check(read(report, node.body.rtmr3), tcb?.str("app_compose"), tcb?.str("compose_hash"), osImageHash, verified)
     }
 
-    internal fun check(log: Reading, appCompose: String?, composeHash: String?, osImageHash: String?): BindingCheck {
+    internal fun check(log: Reading, appCompose: String?, composeHash: String?, osImageHash: String?, verified: Boolean = false): BindingCheck {
         val measured = when (log) {
             Reading.Absent -> return BindingCheck.Inconclusive("no boot event log")
             is Reading.Refused -> return BindingCheck.Failed(when (log.why) {
@@ -313,8 +340,9 @@ object Rtmr3Replay {
             is Reading.Read -> log.measured
         }
         val compose = measured.composeHash ?: return BindingCheck.Inconclusive("the boot event log names no compose")
-        if (appCompose == null) return BindingCheck.Inconclusive("no launch config to compare")
-        if (compose != sha256(appCompose.toByteArray(Charsets.UTF_8)).toHex() || composeHash?.lowercase() != compose) return BindingCheck.Failed(COMPOSE_MISMATCH)
+        val unrepeated = verified && composeHash == null
+        if (appCompose == null && !unrepeated) return BindingCheck.Inconclusive("no launch config to compare")
+        if (appCompose != null && compose != sha256(appCompose.toByteArray(Charsets.UTF_8)).toHex() || !unrepeated && composeHash?.lowercase() != compose) return BindingCheck.Failed(COMPOSE_MISMATCH)
         if (measured.osImageHash != null && osImageHash != null && measured.osImageHash != osImageHash.lowercase()) return BindingCheck.Failed(OS_MISMATCH)
         return BindingCheck.Verified("launch config and OS image bound to the model's hardware")
     }
@@ -370,7 +398,7 @@ object DeployLog {
 
     /**
      * (c) What the log names as up, walked newest first (audit 2026-11-06, canonical rule A; iOS
-     * ActionLogReading.runningServices (iOS v1.3.0)): an entry naming services decides the ones no newer entry decided
+     * ActionLogReading.runningServices (iOS v1.3.2)): an entry naming services decides the ones no newer entry decided
      * (an up attributes, a down retires). An entry naming none is the whole file — compose-manager runs
      * `up -d --remove-orphans` per model project — so it decides every service [servicesIn] reads from that revision,
      * and every older entry of that file is ignored. A whole file it can't read is one row with service "", services

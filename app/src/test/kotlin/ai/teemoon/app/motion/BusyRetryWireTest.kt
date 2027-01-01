@@ -1,4 +1,4 @@
-// protects: "the app waits and tries again when near.ai is overloaded" (the maintainer's call, 2026-12-23; docs/SDK_ADOPTION.md, section 14;
+// protects: "the app waits and tries again when near.ai is overloaded" (docs/SDK_ADOPTION.md, section 14;
 // iOS port pending (1.2.2)), on the shipped transport over a scripted network: the wait near.ai names is read from the answer's headers, and
 // each try is built and encrypted afresh, with a key pair of its own. The turn's rules are BusyRetryTest's.
 //
@@ -89,7 +89,7 @@ class BusyRetryWireTest {
         }).build()
         val dao = FakeChatDao().apply { threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
         val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { near }, credential = { "sk-test" }, session = session, generatedTitlesEnabled = { false },
-            makeTransport = { p, _, _, tee, _, _, _ -> OpenAiTransport(p.chatCompletionsUrl, p.model, apiKey = "k", client = client,
+            makeTransport = { permit, _, _, _ -> val p = permit.place; val tee = permit.seal?.context; OpenAiTransport(p.chatCompletionsUrl, p.model, apiKey = "k", client = client,
                 teeContext = tee?.withPeer(enclave.peer()), nearWire = StubWire(client).wire, providerName = p.name, sleepMs = {}) }).also { vms += it }
         vm.send("hello")
         for (i in 0 until 2_000) { advanceUntilIdle(); if (!vm.state.value.isStreaming) break; Thread.sleep(5) }   // the transport answers from its own threads

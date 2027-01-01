@@ -129,7 +129,7 @@ class NearDeployBindingTest {
     @Test fun everySharedVerifiedReportIsReadAsTheSdkMeasuredIt() {
         val rows = Json.parseToJsonElement(javaClass.getResource("/fixtures/bootlog.json")!!.readText()).jsonObject.getValue("verified").jsonArray.map { it.jsonObject }
         assertTrue(rows.size >= 13)
-        fun check(sdk: Map<String, String>) = ReportCheck(verifiedReport(ai.teemoon.nearai.SigningIdentity(ai.teemoon.nearai.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), measured = ai.teemoon.nearai.verifier.RuntimeMeasurements(
+        fun check(sdk: Map<String, String>) = ReportCheck(verifiedReport(ai.near.inference.SigningIdentity(ai.near.inference.SigningAlgorithm.ECDSA, "0x" + "11".repeat(20)), measured = ai.near.inference.verifier.RuntimeMeasurements(
             osImageHash = sdk["osImageHash"], composeHash = sdk["composeHash"], instanceId = sdk["instanceID"], mrKms = sdk["mrKMS"])), null, DcapOutcome.Verified(DcapTcbStatus.UP_TO_DATE, "", ""))
         for (row in rows) {
             fun s(k: String) = row.getValue(k).jsonPrimitive.content

@@ -1,14 +1,14 @@
 // ports: teemoonTests/CollateralServiceTests.swift (iOS v1.2.1) — over the kit's collateral class (dcap-qvl's own verdicts on
 //        the assembled JSON run on the device: see DcapQvlDeviceTest in :app)
-//        teemoonTests/CollateralServiceTests.swift (iOS v1.2.1; : re-verify after a collateral failure, row 36)
+//        teemoonTests/CollateralServiceTests.swift (iOS v1.2.1; re-verify after a collateral failure, row 36)
 //        android leads (docs/SDK_ADOPTION.md step 4, 2026-12-22; iOS port pending (1.2.2)): over near.ai's shared SDK, which fetches now
 // protects: the kit's collateral class (byte for byte what Intel signed reaches the verifier), and that an outage at Intel is "couldn't
 // check" for a good quote, never for a bad one, and refused documents are not served to the re-verify.
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.KitFixtures.s
-import ai.teemoon.nearai.IntelPcsClient
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
+import ai.near.inference.IntelPcsClient
+import ai.near.inference.verifier.TeemoonTestEngines
 import java.net.URI
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -49,7 +49,7 @@ class CollateralTest {
     }
 
     /**
-     * Never verified without collateral, and keeps the reason. Since near-send-gate-rule (the maintainer 2026-11-06) an Intel
+     * Never verified without collateral, and keeps the reason. Since near-send-gate-rule an Intel
      * outage is couldn't-check (Unchecked, soft — the send asks), not evidence: it used to be a hard Failed.
      */
     @Test fun unavailableCollateral_failsClosedWithTheReason() = runTest {

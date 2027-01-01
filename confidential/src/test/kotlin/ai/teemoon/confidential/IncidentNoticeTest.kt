@@ -44,8 +44,8 @@ class IncidentNoticeTest {
     }
 
     /**
-     * The maintainer's rule (2026-11-25): an OPEN incident (window.to null) warns on the everyday screen, through its window and while it stays
-     * open. Audit's correction (2026-11-26) of 459e5e12's hold: only the unapproved date phrase was to be held, never the warning. So an
+     * The rule: an OPEN incident (window.to null) warns on the everyday screen, through its window and while it stays
+     * open. 459e5e12's hold was corrected: only the unapproved date phrase was to be held, never the warning. So an
      * open record reaches every view: the card, the band and the expert row read [IncidentNotice.shown] / [IncidentNotice.all].
      */
     @Test fun anOpenIncidentShowsOnEveryView() {
@@ -97,7 +97,7 @@ class IncidentNoticeTest {
         assertEquals("6 november", IncidentDates.format(AuditIndex.Incident.Window("2026-11-06", "2026-11-06")))
     }
 
-    /** The one-time sheet's title (the maintainer 2026-11-27, incident-exposure-filter.md:44): the same formatter, three-letter months. */
+    /** The one-time sheet's title (incident-exposure-filter.md:44): the same formatter, three-letter months. */
     @Test fun theSheetDatesAreTheSameWindowShort() {
         assertEquals("6–8 nov", IncidentDates.format(AuditIndex.Incident.Window("2026-11-06", "2026-11-08"), short = true))
         assertEquals("30 nov–2 dec", IncidentDates.format(AuditIndex.Incident.Window("2026-11-30", "2026-12-02"), short = true))

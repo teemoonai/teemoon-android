@@ -1,6 +1,6 @@
 // the iOS test this was ported from was removed before release (iOS); this test keeps the behaviour
 //
-// the maintainer 2026-10-28: 1.1.0 needs a light theme "as aesthetic as the dark mode". The brand orange on white is 2.6:1, so
+// 1.1.0 needs a light theme as good looking as dark. The brand orange on white is 2.6:1, so
 // text takes a darker shade in light; these pin WCAG AA (4.5:1) for every text colour on the ground it sits on, in
 // both appearances, and that the tint really changes with the appearance. Light is Lift (1.1.2): its pairs are held on the
 // grey ground and the white surfaces both.
@@ -32,7 +32,7 @@ class PaletteContrastTest {
     }
 
     @Test fun theOrangeTintResolvesToTheTextShadePerAppearance() {
-        // The maintainer's "C" (2026-11-29): the split accent — light text #B65200, light and dark fill the brand #FF7A1A
+        // Option C: the split accent — light text #B65200, light and dark fill the brand #FF7A1A
         assertEquals(0xFFB65200.toInt(), TeemoonPalette.light(AppTintColor.ORANGE).tint.toArgb())
         assertEquals(0xFFFF7A1A.toInt(), TeemoonPalette.dark(AppTintColor.ORANGE).tint.toArgb())
         assertEquals(0xFFFF7A1A.toInt(), TeemoonPalette.light(AppTintColor.ORANGE).tintFill.toArgb())
@@ -40,7 +40,7 @@ class PaletteContrastTest {
         assertEquals(0xFFFF7A1A.toInt(), TeemoonPalette.light(AppTintColor.ORANGE).accentFill.toArgb())
     }
 
-    /** Light follows the system (Lift, 1.1.2); dark keeps the values it shipped with through 1.1.1, but for the verified green: iOS's #5CC78C (2026-11-29). */
+    /** Light follows the system (Lift, 1.1.2); dark keeps the values it shipped with through 1.1.1, but for the verified green: iOS's #5CC78C. */
     @Test fun lightFollowsTheSystemAndDarkIsUnchanged() {
         val d = TeemoonPalette.dark(AppTintColor.ORANGE)
         assertEquals(listOf(0xFF5CC78C, 0xFFFF9F0A, 0xFFFF7A1A).map { it.toInt() }, listOf(d.green, d.orange, d.tint).map { it.toArgb() })
@@ -94,7 +94,7 @@ class PaletteContrastTest {
     /** The spec's table holds in code: the lowest pairs it names, to two decimals. */
     @Test fun theSpecsLowestPairsAreTheNumbersInTheTable() {
         fun r(fg: Color, bg: Color) = "%.2f".format(contrast(fg, bg))
-        // 1.2.0's warm light (2026-11-29); the tertiary is not a text tier (chevrons, disabled values): 3.71 on white
+        // 1.2.0's warm light; the tertiary is not a text tier (chevrons, disabled values): 3.71 on white
         assertEquals("16.71", r(lift.label, lift.background))
         assertEquals("5.48", r(lift.secondaryLabel, lift.background))
         assertEquals("3.71", r(lift.tertiaryLabel, ls.surface))
@@ -103,12 +103,12 @@ class PaletteContrastTest {
         assertEquals("8.05", r(TintFill.ink(lift), lift.tintFill))
     }
 
-    // ── 1.1.2 light polish (the maintainer 2026-11-28, "Park themes, fix light": dark stays exactly, light gets targeted fixes) ──
-    // Original light's three contrast fixes, agreed with iOS (2026-11-28).
+    // ── 1.1.2 light polish (dark stays exactly, light gets targeted fixes) ──
+    // Original light's three contrast fixes, agreed with iOS.
 
     /**
-     * The ready send was #E25B0B under a white arrow, 3.66:1, then the fixed text orange (5.18:1), then the tint; since the maintainer's
-     * "C" (2026-11-29) it is accent.fill under its ink: black on light orange's #FF7A1A at 8.05, and every light tint's
+     * The ready send was #E25B0B under a white arrow, 3.66:1, then the fixed text orange (5.18:1), then the tint; since option
+     * C it is accent.fill under its ink: black on light orange's #FF7A1A at 8.05, and every light tint's
      * fill under its ink at AA.
      */
     @Test fun theReadySendIsAccentFillUnderItsInkAtAAForEveryLightTint() {
@@ -136,7 +136,7 @@ class PaletteContrastTest {
 
     /**
      * The composer's placeholder: once the tertiary ink (#6F7682), then the secondary #68625A at 6.03:1, which competed with
-     * typed text; now a hint (the maintainer 2026-11-30): ink2's hue dimmed to #989189, 3.11:1 on the white composer, under ink2.
+     * typed text; now a hint: ink2's hue dimmed to #989189, 3.11:1 on the white composer, under ink2.
      */
     @Test fun theComposerPlaceholderIsAHint() {
         assertEquals(0xFF989189.toInt(), ls.composerPlaceholder.toArgb())
@@ -151,7 +151,7 @@ class PaletteContrastTest {
 
     /**
      * Every tint as text (links, text actions, action-row titles) on every ground and card it is drawn on, both modes, at
-     * 4.5:1 (1.2.0, 2026-11-29): light's ground and white; dark's black ground, its #1C1C1E panel and sheet ground, and the
+     * 4.5:1: light's ground and white; dark's black ground, its #1C1C1E panel and sheet ground, and the
      * sheet card #2C2C2E (dark indigo was 2.75 there).
      */
     @Test fun everyTintReadsAtAAAsTextOnEveryGroundAndCardInBothModes() {
@@ -163,7 +163,7 @@ class PaletteContrastTest {
     }
 
     /**
-     * Placeholders and every other text take the secondary ink, never the tertiary (1.2.0, 2026-11-29): the tertiary is a
+     * Placeholders and every other text take the secondary ink, never the tertiary: the tertiary is a
      * glyph tier (chevrons, disabled icons) at 3:1. Both inks on every ground a field or a caption sits on, both modes.
      */
     @Test fun theSecondaryInkReadsAtAAAndTheTertiaryAtThreeToOneOnEveryGround() {
@@ -177,7 +177,7 @@ class PaletteContrastTest {
         assertTrue("under the floor → $failing", failing.isEmpty())
     }
 
-    /** The sources chip is the quiet chip (1.2.0, 2026-11-29): its words at AA and its globe at 3:1 on its fill, over the chat's ground, both modes. */
+    /** The sources chip is the quiet chip: its words at AA and its globe at 3:1 on its fill, over the chat's ground, both modes. */
     @Test fun theSourcesChipIsQuietAndReads() {
         for (p in listOf(lift, TeemoonPalette.dark(AppTintColor.ORANGE))) {
             val fill = SourcesChipColours.fill(p).compositeOver(p.background)
@@ -206,7 +206,7 @@ class PaletteContrastTest {
 
     /** The light shades, pinned: a change to one shows here by name, with its hue's old value in the commit's table. */
     @Test fun theLightTextShadesAreTheTablesValues() {
-        // The maintainer's "C" (2026-11-29): each at its dark tint's exact OKLCH hue
+        // Option C: each at its dark tint's exact OKLCH hue
         val expected = mapOf(AppTintColor.BLUE to 0xFF066CD2, AppTintColor.GREEN to 0xFF037F2C, AppTintColor.RED to 0xFFD9191A, AppTintColor.PINK to 0xFFD5214A,
             AppTintColor.PURPLE to 0xFF9C46C7, AppTintColor.TEAL to 0xFF026776, AppTintColor.MINT to 0xFF017A78, AppTintColor.YELLOW to 0xFF836D06,
             AppTintColor.BROWN to 0xFF8A683C, AppTintColor.GRAY to 0xFF6D6D74, AppTintColor.INDIGO to 0xFF5856D6, AppTintColor.ORANGE to 0xFFB65200,
@@ -222,7 +222,7 @@ class PaletteContrastTest {
         assertTrue("ΔE00 under 10 → ${close.map { (n, d) -> "$n ${"%.1f".format(d)}" }}", close.isEmpty())
     }
 
-    /** CIE L*a*b* (D65) of an sRGB colour. */
+    /** CIE L*a*b* of an sRGB colour. */
     private fun lab(c: Color): DoubleArray {
         fun lin(v: Float) = v.toDouble().let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
         val (r, g, b) = Triple(lin(c.red), lin(c.green), lin(c.blue))
@@ -252,7 +252,7 @@ class PaletteContrastTest {
         return Math.sqrt(Math.pow(dL / sl, 2.0) + Math.pow(dC / sc, 2.0) + Math.pow(dH / sh, 2.0) + rt * (dC / sc) * (dH / sh))
     }
 
-    /** Dark tints: 1.1.1's, six lifted in OKLCH lightness to AA on the sheet card (1.2.0, 2026-11-29). */
+    /** Dark tints: 1.1.1's, six lifted in OKLCH lightness to AA on the sheet card. */
     @Test fun darkTintsAreTheTablesValues() {
         val expected = mapOf(AppTintColor.ORANGE to 0xFFFF7A1A, AppTintColor.BLUE to 0xFF3B93FE, AppTintColor.GREEN to 0xFF30D158, AppTintColor.RED to 0xFFFF5A4D,
             AppTintColor.PINK to 0xFFFF566E, AppTintColor.PURPLE to 0xFFCA65FE, AppTintColor.INDIGO to 0xFF8087FE, AppTintColor.TEAL to 0xFF40C8E0,

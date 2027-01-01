@@ -1,7 +1,7 @@
 package ai.teemoon.app.imaging
 
 /**
- * IMAGES.md §7's strings, approved by the maintainer (review page, 2026-10-25; "{n} earlier images weren't sent, to keep the
+ * IMAGES.md §7's strings, approved ("{n} earlier images weren't sent, to keep the
  * request small" added, "too large to import" dropped) — all here, so a later edit is one file.
  */
 object ImageCopy {
@@ -11,7 +11,7 @@ object ImageCopy {
     const val TAKE_PHOTO = "take photo"
 
     /**
-     * The attach sheet's two buttons, left to right (IMAGES.md §4d, the 1.1.0 image flow; the maintainer 2026-11-11):
+     * The attach sheet's two buttons, left to right (IMAGES.md §4d, the 1.1.0 image flow):
      * take photo, then choose photos. No "take photo" without a camera app: no CAMERA permission is declared, so the
      * system camera is the only one.
      */
@@ -19,8 +19,8 @@ object ImageCopy {
     /** DRAFT (IMAGES.md §4d): the footnote under the two buttons. */
     const val ATTACH_FOOTNOTE = "photos are resized on this phone and their location is removed before they're sent."
     /**
-     * §4b's second download on a Tensor phone (the maintainer 2026-10-26, (a)): the review page's entry ondevice-image-download,
-     * approved as proposed (the maintainer, 2026-10-28) — shown only while LocalModelCatalog.imagesOnDevice is on.
+     * §4b's second download on a Tensor phone: approved wording,
+     * approved as proposed — shown only while LocalModelCatalog.imagesOnDevice is on.
      */
     const val OFFER_DOWNLOAD_TITLE = "use images on this phone?"
     const val OFFER_DOWNLOAD_BODY = "this phone's fastest model can't see images. images need a second model, 2.6 GB. your text chats stay on the faster one."
@@ -31,9 +31,9 @@ object ImageCopy {
     const val UNREADABLE = "this image couldn't be read"
     const val SHARE = "share"
     const val DONE = "done"
-    /** The viewer's gallery save (review item android-viewer-save-zoom, the maintainer 2026-11-07). */
+    /** The viewer's gallery save (review item android-viewer-save-zoom). */
     const val SAVE = "save"
-    /** The toast after a save the gallery took (the maintainer 2026-11-07, via pm). */
+    /** The toast after a save the gallery took. */
     const val SAVED = "saved to photos"
     fun leftOutCantSee(n: Int) = if (n == 1) "1 earlier image wasn't sent: this model can't see images" else "$n earlier images weren't sent: this model can't see images"
     fun leftOutForSize(n: Int) = if (n == 1) "1 earlier image wasn't sent, to keep the request small" else "$n earlier images weren't sent, to keep the request small"

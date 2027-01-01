@@ -1,4 +1,4 @@
-// ports: teemoonTests/OllamaShortlistTests.swift (iOS v1.3.0; the "Ollama shortlist" suite; the pull-failure suite
+// ports: teemoonTests/OllamaShortlistTests.swift (iOS v1.3.2; the "Ollama shortlist" suite; the pull-failure suite
 //        is OllamaDownloadCenter's, and the link-validation / installed-matching suites are OllamaAdapter's)
 package ai.teemoon.providers
 

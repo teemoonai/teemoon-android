@@ -1,18 +1,20 @@
 // What a report's hardware signed, seen as near.ai's SDK asks its own CPU verifiers for it (docs/SDK_ADOPTION.md, section 15.4): the SDK's answer is handed
 // back as it is, asks nobody twice, and is what teemoon's own reading of the report is held to. iOS port pending (1.2.2).
+@file:OptIn(ai.near.inference.SdkClockApi::class)
+
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationDecoding
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.IntelCpuVerifier
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.SigningAlgorithm
-import ai.teemoon.nearai.SigningIdentity
-import ai.teemoon.nearai.json.GoJson
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
+import ai.near.inference.AttestationDecoding
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
+import ai.near.inference.ErrorCode
+import ai.near.inference.IntelCpuVerifier
+import ai.near.inference.NearAIException
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.SigningAlgorithm
+import ai.near.inference.SigningIdentity
+import ai.near.inference.json.GoJson
+import ai.near.inference.verifier.TeemoonTestEngines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -92,7 +94,7 @@ class SeenHardwareTest {
         val bytes = e.reportBytes.copyOf().also { it[0x90] = (it[0x90].toInt() xor 1).toByte() }   // the measurement, under AMD's signature: the same chip's documents
         val forged = decoded(JsonObject(c.list[0] + ("dstack_attestation" to kotlinx.serialization.json.JsonPrimitive(SnpSynth.encode(SnpEvidence(bytes, e.certChain, e.mrConfig, e.stackReportData, e.vmConfig))))))
         val reports = NearReports(sdk.env); val binding = ClientBinding(c.nonce)
-        val list = NearReports.Listed.Given(listOf(c.list[0], c.list[0]), listOf(good, forged), binding)
+        val list = NearReports.Listed.Given(listOf(c.list[0], c.list[0]), listOf(good, forged), binding, NearEncryption.TODAY)
         val busy = reports.check(good, binding)
         assertTrue("$busy", busy.outcome == NearSdk.Outcome.CANT && busy.retryAfterMs != null && busy.verified == null)
         val asked = sdk.answers.asked.size
@@ -107,7 +109,7 @@ class SeenHardwareTest {
         assertEquals("AMD was asked for what is held", after, sdk.answers.asked.size)
     }
 
-    // protects: the two-reader rule (F1): a report passes only when what the hardware signed is what teemoon reads in it, and it is one kind of hardware
+    // protects: the two-reader rule: a report passes only when what the hardware signed is what teemoon reads in it, and it is one kind of hardware
     @Test fun whatTheHardwareSignedMustBeWhatTeemoonReads() = runBlocking {
         val snpCapture = LiveDsv41.snpAbliterated
         for (report in listOf(decoded(NearKit.list.list[0]), decoded(snpCapture.list[0]))) {
@@ -134,12 +136,12 @@ class SeenHardwareTest {
     // protects: "couldn't check" is never "failed": what a verifier throws that is no error of the SDK's says nothing of the enclave. The SDK reads it as the evidence refused.
     @Test fun aCheckThatSomethingElseEndedIsNotTheEnclaveFailing() = runBlocking {
         for (thrown in listOf(CancellationException("another's"), IllegalStateException("glue"))) {
-            val network = object : ai.teemoon.nearai.HttpTransport {
-                override suspend fun stream(request: ai.teemoon.nearai.TransportRequest) = error("nothing here streams")
-                override suspend fun send(request: ai.teemoon.nearai.TransportRequest) = throw thrown
+            val network = object : ai.near.inference.HttpTransport {
+                override suspend fun stream(request: ai.near.inference.TransportRequest) = error("nothing here streams")
+                override suspend fun send(request: ai.near.inference.TransportRequest) = throw thrown
             }
             for (entry in listOf(NearKit.list.list[0], LiveDsv41.snpAbliterated.list[0])) {
-                val check = NearReports({ SdkEnvironment(network, caches = ai.teemoon.nearai.VerifiedCaches(), verifierEngine = NearSdkVerifiers.engine) }).check(decoded(entry), ClientBinding(if ("intel_quote" in entry && entry["intel_quote"].toString().length > 10) NearKit.list.nonce else LiveDsv41.snpAbliterated.nonce))
+                val check = NearReports({ SdkEnvironment(network, ai.near.inference.SdkClock.system, verifierEngine = NearSdkVerifiers.engine) }).check(decoded(entry), ClientBinding(if ("intel_quote" in entry && entry["intel_quote"].toString().length > 10) NearKit.list.nonce else LiveDsv41.snpAbliterated.nonce))
                 assertNull(check.verified); assertEquals("$thrown: $check", NearSdk.Outcome.CANT, check.outcome)
             }
         }

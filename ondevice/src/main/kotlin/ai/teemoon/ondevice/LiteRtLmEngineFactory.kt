@@ -1,8 +1,8 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; EngineCache.engine's EngineConfig/initialize, enableExperimentalFeatures,
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; EngineCache.engine's EngineConfig/initialize, enableExperimentalFeatures,
 //        the createConversation calls, the sendMessageStream text extraction, getBenchmarkInfo) — REBUILD over
 //        com.google.ai.edge.litertlm:litertlm-android 0.18.0. Everything runtime-neutral is :inference's LiteRTTransport.
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; constrained decoding off, set per conversation)
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; EngineCache.build's load events and the 250 ms cache watch during initialize())
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; constrained decoding off, set per conversation)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; EngineCache.build's load events and the 250 ms cache watch during initialize())
 package ai.teemoon.ondevice
 
 import ai.teemoon.inference.LiteRTLiveTools
@@ -117,7 +117,7 @@ class LiteRtLmEngineFactory(
         val full = if (requireNpu) listOf(BackendKind.NPU) else ladderOverride
             ?: if (vision) BackendLadder.visionOrder(socModel, hardware) else BackendLadder.order(socModel, hardware)
         // IMAGES.md §4b: the vision executor is created only for a turn with an image — text-only turns keep today's
-        // memory (iOS; Android loaded it on every open from 70cfc1f until 2026-10-26, pm's decision to align).
+        // memory (iOS; Android loaded it on every open from 70cfc1f until, to align).
         // Such a turn tries only the rungs that run a vision encoder, and never falls back to a text-only engine: the
         // turn would then go without its image, which a message never does.
         val ladder = if (vision) BackendLadder.visionLadder(full, requireNpu) else full
@@ -158,7 +158,7 @@ class LiteRtLmEngineFactory(
                     }
                 }
                 // Nothing interrupts a blocking JNI load. withTimeoutOrNull around it could not even stop the waiting —
-                // a call that never suspends holds the coroutine until it returns (A7, pm sweep 2026-11-06). The load
+                // a call that never suspends holds the coroutine until it returns (A7, sweep). The load
                 // runs on its own thread: we stop waiting at the deadline, and an engine that finishes after it is closed
                 // then, not left loaded beside the next rung's. Until then nothing here may close it under the load.
                 var abandonedLoad = false
@@ -275,7 +275,7 @@ class LiteRtLmEngineFactory(
          * This turn's tools, by name. A kept Conversation's ToolManager holds the shims it was built with, so the shims
          * look the tool up here at call time — or a reused conversation would run LAST turn's bridge callbacks (its
          * chip, its sources, its executed list) for this turn's search. Only while a turn runs, and only from its own
-         * conversation (G7): a stopped decode that calls late runs nothing, never the next turn's search.
+         * conversation: a stopped decode that calls late runs nothing, never the next turn's search.
          */
         private val liveTools = LiteRTLiveTools()
         private val toolRuns = AtomicInteger(0)
@@ -283,7 +283,7 @@ class LiteRtLmEngineFactory(
         override suspend fun stream(spec: LocalConversationSpec, onPiece: suspend (String) -> Unit) {
             toolRuns.set(0)
             // A request with any image, the question's or an earlier one, starts its own conversation and is not kept: the
-            // reuse key is the text transcript, which an image is not part of (IMAGES.md §4b (iOS v1.3.0)).
+            // reuse key is the text transcript, which an image is not part of (IMAGES.md §4b (iOS v1.3.2)).
             val reused = reuse && ConversationReuse.reusable(spec.requestImages) && conversation != null && ConversationReuse.canReuse(kept, spec)
             kept = null
             lastConversation = if (reused) "reused (${spec.history.size} turns)" else "rebuilt"
@@ -295,7 +295,7 @@ class LiteRtLmEngineFactory(
                 val id = liveTools.newConversation()
                 val config = ConversationConfig(
                     systemInstruction = spec.systemMessage?.let { Contents.of(it) },
-                    // earlier turns go in with their images, the images first as in the question (§4b (iOS v1.3.0))
+                    // earlier turns go in with their images, the images first as in the question (§4b (iOS v1.3.2))
                     initialMessages = spec.history.mapIndexed { i, (role, text) ->
                         val images = spec.historyImages.getOrNull(i).orEmpty().takeIf { sees && role == LocalRole.USER }.orEmpty()
                         if (images.isEmpty()) liteRtMessage(role, text)

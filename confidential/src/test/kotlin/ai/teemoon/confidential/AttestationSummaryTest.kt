@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationSummaryTests.swift (iOS v1.3.0; AttestationSummaryTests + AttestationSummaryProvenanceTests)
+// ports: teemoonTests/AttestationSummaryTests.swift (iOS v1.3.2; AttestationSummaryTests + AttestationSummaryProvenanceTests)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AttestationFixtures.clone
@@ -33,9 +33,9 @@ class AttestationSummaryTest {
         attestationFetchFailed = attestationFetchFailed, imageProvenance = imageProvenance,
     )
 
-    /** The maintainer's approved copy (2026-11-21), character for character: no model key, so the privacy pillar names the gateway's ordinary TLS. */
+    /** The approved copy, character for character: no model key, so the privacy pillar names the gateway's ordinary TLS. */
     @Test fun noModelKeyPrivacyLineIsTheApprovedCopy() {
-        val pillar = makeSummary(clone(AttestationRecord.preview).copy(modelEd25519PubKey = null)).pillars.single { it.id == "private" }
+        val pillar = makeSummary(clone(AttestationRecord.preview).copy(sealedKey = null)).pillars.single { it.id == "private" }
         assertEquals(PillarState.ATTENTION, pillar.state)
         assertEquals("Encryption to the model is unavailable right now — messages go to near.ai's gateway over ordinary TLS, not sealed to the model.", pillar.summaryLine)
     }

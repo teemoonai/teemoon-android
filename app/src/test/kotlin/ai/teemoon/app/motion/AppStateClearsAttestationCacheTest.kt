@@ -1,7 +1,7 @@
 // ports: teemoonTests/CollateralDiskCacheTests.swift (iOS v1.2.1; deletingTheLastNearAIProviderClearsBothFiles, over ProviderStore there;
 //        AppState.remove here)
 //
-//  part 2, over near.ai's SDK since 1.2.2 (docs/SDK_ADOPTION.md, step 5): Intel's and AMD's documents stay on disk only while a
+// Over near.ai's SDK since 1.2.2 (docs/SDK_ADOPTION.md, step 5): Intel's and AMD's documents stay on disk only while a
 // near.ai setup does. Deleting one of two near.ai setups keeps them; deleting the last takes them. Robolectric (the motion package: its own JVM, never beside
 // Paparazzi — a Robolectric test there fails every snapshot after it).
 package ai.teemoon.app.motion

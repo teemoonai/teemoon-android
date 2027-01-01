@@ -1,8 +1,8 @@
-package ai.teemoon.nearai.examples
+package ai.near.inference.examples
 
-import ai.teemoon.nearai.examples.utils.Terminal
-import ai.teemoon.nearai.examples.utils.describeError
-import ai.teemoon.nearai.examples.utils.parseEnvironment
+import ai.near.inference.examples.utils.Terminal
+import ai.near.inference.examples.utils.describeError
+import ai.near.inference.examples.utils.parseEnvironment
 import android.app.Application
 import android.util.Log
 import androidx.compose.runtime.getValue

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Which key signed a built app, against the id it installs as (the maintainer's call, 2026-12-18).
+"""Which key signed a built app, against the id it installs as.
 
     python3 -I tools/check_signing.py app-release.apk --app-id ai.teemoon.dev --min-sdk 26 \\
         [--app-cert <sha256>] [--app-pubkey <sha256>] [--upload-cert <sha256>] [--upload-pubkey <sha256>] \\
@@ -27,7 +27,7 @@ the dev keystore the build names. Until a pin is COMMITTED (in tools/signing_pin
 tree), one dev-key build is let through, to print the pin, and a second is refused: the pin lands in the same change that
 makes the key.
 
---pin-checked ROLE (headless builds, the maintainer's call, 2026-12-19): the build names a keystore for ROLE but cannot
+--pin-checked ROLE (headless builds): the build names a keystore for ROLE but cannot
 read it here, because its password is not on this machine (the app keystore's lives in the OS keychain and needs a
 person). That key is then checked by its COMMITTED pin, which every run reads anyway, and the run prints that it was; a
 role with no committed pin fails, so an unreadable keystore is never skipped silently. A keystore that IS readable is
@@ -166,7 +166,7 @@ def verdict(app_id, signers, app, dev, dev_pin=None):
             findings.append(f"{app_id} is signed with the app key; a dev build is signed with the dev key (-Pteemoon.signWith=dev)")
         # once the dev key is pinned, a key that is not it is refused too (a security re-review, 2026-12-18): before, a
         # dev-id build under any third key (a debug keystore, a stray one) passed this check
-        # against the pinned role ONLY (round 7, 2026-12-18): a --dev-cert the build names does not make its key the dev key
+        # against the pinned role ONLY: a --dev-cert the build names does not make its key the dev key
         unknown = [s for s in signers if s not in crossed and not dev_pin.holds(*s)] if dev_pin is not None else []
         if unknown:
             findings.append(f"{app_id} is signed by {', '.join(c[:16] + '…' for c, _ in unknown)}, which is not the dev key: "
@@ -408,7 +408,7 @@ def main(argv=None):
         print("WARNING: the dev key's pin is not committed (tools/signing_pins.json at HEAD has no dev role): one dev-key "
               "build is let through until it is; commit the pin with the change that makes the key.")
     # a named keystore this machine cannot open is checked by the role's committed pin, never skipped: say which, and fail
-    # a role that has none (headless builds, the maintainer's call, 2026-12-19)
+    # a role that has none (headless builds)
     unchecked = []
     for role in dict.fromkeys(a.pin_checked):
         if committed and committed.pinned(role):

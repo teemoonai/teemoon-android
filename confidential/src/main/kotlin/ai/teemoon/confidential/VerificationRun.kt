@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.3.0; everything but SectionResult, its own file)
+// ports: teemoon/Confidential/VerificationRun.swift (iOS v1.3.2; everything but SectionResult, its own file)
 package ai.teemoon.confidential
 
 /*
@@ -76,7 +76,7 @@ val AttestationSummary.runResult: SectionResult
         return if (results.isEmpty()) SectionResult.RUNNING else SectionResult.PASSED
     }
 
-/** A failed quote's step: FAIL when it is evidence, FLAG when it is a check that couldn't be done (security review of #137, 2026-12-19). */
+/** A failed quote's step: FAIL when it is evidence, FLAG when it is a check that couldn't be done. */
 private val DcapVerification.Failed.runStatus: RunStepStatus get() = if (couldntCheck != null) RunStepStatus.FLAG else RunStepStatus.FAIL
 
 private fun rollup(steps: List<RunStep>): SectionResult {
@@ -101,14 +101,14 @@ private val AttestationSummary.modelSection: VerificationSection?
         val dcap = dcapVerification
         val modelSnp = attestation.modelSnp
         if (modelSnp != null) {
-            // An AMD guest's report is checked under AMD's pinned root at the fetch (near.ai's verifier, #137), not by dcap.wasm: this step reads that verdict
-            // and never Intel's (the gateway's, or "verifying with Intel…"), in any state (1.2.2; wording approved, final: the maintainer's decision 2026-12-17).
+            // An AMD guest's report is checked under AMD's pinned root at the fetch (near.ai's verifier), not by dcap.wasm: this step reads that verdict
+            // and never Intel's (the gateway's, or "verifying with Intel…"), in any state (1.2.2; wording approved, final).
             steps.add(when (modelSnp.auth) {
                 is SnpAuth.Verified -> RunStep("hardware quote", "the AMD hardware report verifies under AMD's root key", RunStepStatus.PASS)
                 is SnpAuth.Failed -> RunStep("hardware quote",
                     if (modelSnp.why == ModelCandidates.Why.UNKNOWN_CPU) ListedEnclaveReason.AMD_UNKNOWN_CPU else ListedEnclaveReason.AMD_REPORT_FAILED, RunStepStatus.FAIL)
                 is SnpAuth.Unreachable -> RunStep("hardware quote", ListedEnclaveReason.AMD_UNREACHABLE, RunStepStatus.FLAG)
-                // couldn't check (security review of #137, 2026-12-19): flagged, as Unreachable is, never a failure's FAIL
+                // couldn't check: flagged, as Unreachable is, never a failure's FAIL
                 is SnpAuth.Busy -> RunStep("hardware quote", ListedEnclaveReason.AMD_BUSY, RunStepStatus.FLAG)
                 is SnpAuth.Fault -> RunStep("hardware quote",
                     if (modelSnp.auth.engineUnavailable) ListedEnclaveReason.ENGINE_UNAVAILABLE else ListedEnclaveReason.AMD_LOCAL_FAULT, RunStepStatus.FLAG)
@@ -130,7 +130,7 @@ private val AttestationSummary.modelSection: VerificationSection?
                     }
                 is DcapVerification.Failed -> steps.add(RunStep("hardware quote", modelDcap.reason, modelDcap.runStatus))
                 is DcapVerification.Unchecked -> steps.add(RunStep("hardware quote", modelDcap.reason, RunStepStatus.FLAG))
-                // Answered, but with no verdict on either quote: still unconfirmed, never a dropped step (T1).
+                // Answered, but with no verdict on either quote: still unconfirmed, never a dropped step.
                 null -> steps.add(RunStep("hardware quote", "verifying with Intel dcap-qvl…", RunStepStatus.PENDING))
             }
         } else {
@@ -274,14 +274,14 @@ private val AttestationSummary.engineStep: RunStep?
             ModelLayerVerification.VERIFIED -> RunStepStatus.PASS to "hash verified on this device"
             ModelLayerVerification.HASH_MISMATCH -> RunStepStatus.FAIL to "does NOT match the action log’s pinned hash — recipe unverified, do not trust"
             ModelLayerVerification.FETCH_FAILED -> RunStepStatus.FLAG to "source unreachable — could not verify (transient)"
-            // reached, not read, and not transient (backlog #108 round 4, kit sendgate 0.9.11 recipeTooLarge; DRAFT)
+            // reached, not read, and not transient (kit sendgate 0.9.11 recipeTooLarge; DRAFT)
             ModelLayerVerification.TOO_LARGE -> RunStepStatus.FLAG to TrustScopeText.UnboundRunning.RECIPE_TOO_LARGE
             null -> RunStepStatus.PENDING to "verifying…"
         }
         val tag = att.modelComposeTag?.let { " · $it" } ?: ""
-        val source = ComposeFiles.blobUrl(commit, path)   // 1.1.1 audit B15: null — the step stays, unlinked
+        val source = ComposeFiles.blobUrl(commit, path)   // null — the step stays, unlinked
         val links = ArrayList<RunLink>().apply { source?.let { add(RunLink("source", it)) } }
-        // 1.1.1 audit B15 follow-up: a tag that is not a plain release tag gives no link; the step and its source stay
+        // A tag that is not a plain release tag gives no link; the step and its source stay
         att.modelComposeTag?.let(ComposeFiles::releaseUrl)?.let { links.add(RunLink("release", it)) }
         return RunStep(
             label = "inference engine (built in-enclave)",

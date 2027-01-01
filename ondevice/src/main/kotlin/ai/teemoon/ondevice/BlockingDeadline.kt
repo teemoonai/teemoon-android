@@ -1,4 +1,4 @@
-// android-only: waiting on a blocking native call with a deadline (A7, pm sweep 2026-11-06).
+// android-only: waiting on a blocking native call with a deadline (A7, sweep).
 package ai.teemoon.ondevice
 
 import kotlinx.coroutines.CancellationException

@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.3.0; ReasoningEffort, ReasoningControl)
-//        + iOS port pending (1.2.2), backlog #23: ReasoningControl.resolve offers nothing on the Messages wire
+// ports: teemoon/Inference/ReasoningEffort.swift (iOS v1.3.2; ReasoningEffort, ReasoningControl)
+//        + iOS port pending (1.2.2), ReasoningControl.resolve offers nothing on the Messages wire
 //
 // How long the SAME model on the SAME provider thinks. Never a model or
-// provider switch. Chat sends [FAST] (the maintainer, 2026-10-19, after pm's eval:
-// low lost no objective task; an omitted level let GLM 5.3 overthink into
+// provider switch. Chat sends [FAST] (in an eval
+// low lost no objective task; and an omitted level let GLM 5.3 overthink into
 // the output cap). Never "none" by default (grok-4.3 at none got the hard maths wrong); only developer
 // mode's per-model choice can send it, where the model lists it (ReasoningLevel, docs/REASONING_LEVEL.md upstream).
 package ai.teemoon.inference
@@ -62,7 +62,7 @@ enum class ReasoningEffort {
 
         /**
          * The level itself that [fields] (a request's reasoning fields, [bodyFields]) carry: "high", "xhigh", "on"; null
-         * when they carry none. The chip shows it while a Think Harder turn generates (the maintainer 2026-11-14).
+         * when they carry none. The chip shows it while a Think Harder turn generates.
          */
         fun sentValue(fields: Map<String, JsonElement>?): String? = sentLevel(fields?.let { JsonObject(it).toString() })?.substringAfter(' ')
 
@@ -123,7 +123,7 @@ enum class ReasoningEffort {
 sealed interface ReasoningControl {
     /**
      * `reasoning_effort` low/high; [cap] is Think Harder's max_tokens, null for none. [plain] is what an ordinary message sends: "none"
-     * for a model that thinks as long at low as with nothing sent (the maintainer, 2026-12-26).
+     * for a model that thinks as long at low as with nothing sent.
      */
     data class Effort(val cap: Int?, val plain: String = "low") : ReasoningControl
     /** OpenRouter's `reasoning.effort`. */
@@ -145,7 +145,7 @@ sealed interface ReasoningControl {
             if (provider.isLocal) return OnDevice
             if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities) return None
             // The Messages body carries no effort (teemoon-ios docs/ANTHROPIC_MESSAGES.md §11 Q2): nothing to offer, near.ai's included
-            // (iOS port pending (1.2.2), backlog #23).
+            // (iOS port pending (1.2.2)).
             if (provider.wireFormat != Provider.WireFormat.OPENAI_CHAT) return None
             val host = Provider.parsedHost(provider.openAIBaseUrl) ?: return None
             if (Provider.isNearAIHost(host)) return Effort(ReasoningEffort.THINK_HARDER_OUTPUT_TOKENS, if (ignoresLow(provider.model)) "none" else "low")

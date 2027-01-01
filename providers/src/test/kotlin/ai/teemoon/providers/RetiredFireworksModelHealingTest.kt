@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.3.0; RetiredFireworksModelHealingTests)
+// ports: teemoonTests/ProviderTests.swift (iOS v1.3.2; RetiredFireworksModelHealingTests)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -52,7 +52,7 @@ class RetiredFireworksModelHealingTest {
         assertEquals(k2p6, heal.providers.single().model)
     }
 
-    /** nemotron-3-super 404s on NVIDIA (2026-10-22); the maintainer picked lightning as the default (iOS). */
+    /** nemotron-3-super 404s on NVIDIA; lightning is the default (iOS). */
     @Test fun anNvidiaSetupOnSuperMovesToLightningAndSaysSo() {
         val superId = "nvidia/nemotron-3-super-120b-a12b"; val lightning = "nvidia/nemotron-3.5-lightning-30b-a3b"
         val p = setup(Provider.nvidia, superId, listOf(superId, "nvidia/nemotron-3-ultra-550b-a55b"))

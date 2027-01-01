@@ -12,6 +12,7 @@
 package ai.teemoon.app
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.AttestationState
 import ai.teemoon.confidential.AuditIndex
 import ai.teemoon.confidential.BootLogReplay
@@ -80,7 +81,7 @@ class UnattributedServicesRollupTest {
     private val record: AttestationRecord by lazy {
         val qv = TdxQuoteVerifier.verify(quote)
         AttestationRecord.preview.copy(model = model, attestedModelName = model, fetchedAt = node.at, modelCandidates = null,
-            modelEd25519PubKey = node.key, modelIntelQuote = quote, modelQuoteVerification = qv, modelNonce = node.nonce, modelAdvertisedReportData = null,
+            sealedKey = NearSealedKey.today(node.key), modelIntelQuote = quote, modelQuoteVerification = qv, modelNonce = node.nonce, modelAdvertisedReportData = null,
             modelComposeManifest = measured, modelOSImageHash = info.getValue("os_image_hash").jsonPrimitive.content,
             gpuNodeReport = node.json, gpuIntelQuote = quote, gpuQuoteVerification = qv, gpuNonce = node.nonce, gpuAdvertisedReportData = null, gpuNodeHost = host,
             // the node leg (signing_algo=ecdsa) was not recorded: the signer is set to what the recorded quote binds

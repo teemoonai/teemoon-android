@@ -43,12 +43,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.isRoot
 
-/**
- * The seeded near.ai preset's row, as the where sheet labels it. DERIVED, not typed: these journeys named "glm-5.2"
- * and broke when the preset's default moved off that retired model (b760889) — nothing on the JVM could see it.
- */
-private val NEAR_AI_ROW = WhereProviderPresentation.modelLabel(Provider.nearAI)
-
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ParityCaptureTest {

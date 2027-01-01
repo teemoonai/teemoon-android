@@ -1,6 +1,6 @@
 // android-first: iOS port pending (1.2.2)
 //
-// The first-run redesign is off since 1.2.2 (the maintainer's call, 2026-12-22): no message can become held, and one an
+// The first-run redesign is off since 1.2.2: no message can become held, and one an
 // earlier beta held never goes by itself, never crashes and never hides — it is ENDED, "not sent" with retry and remove.
 // The phone-only marks are another matter (they keep a question off the wire) and work as before.
 package ai.teemoon.chat

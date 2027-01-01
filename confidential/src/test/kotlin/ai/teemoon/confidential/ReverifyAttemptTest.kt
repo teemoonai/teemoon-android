@@ -1,6 +1,6 @@
-// android-only for now: Android leads (1.2.2; the maintainer's call, 2026-12-17). iOS port pending (1.2.2).
+// android-only for now: Android leads this (1.2.2). iOS port pending (1.2.2).
 //
-// protects: — tapping re-verify showed no visible change, even when the check ran and failed again (reached the maintainer).
+// protects: tapping re-verify showed no visible change, even when the check ran and failed again (reached).
 // A user re-verify that fails again is an attempt with a time, and reads "same result" or the new reason; while it runs the status
 // says it is checking. None of it moves the send gate.
 package ai.teemoon.confidential

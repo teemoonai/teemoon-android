@@ -1,6 +1,6 @@
-// Android-only (no Swift source): where the held-send machine keeps its state on this platform (#65 4a). Was AppState's
-// inline object; a class of its own so a Robolectric test runs it over real SharedPreferences and real files (security
-// check of the write-ahead round, F5).
+// Android-only (no Swift source): where the held-send machine keeps its state on this platform. Was AppState's
+// inline object; a class of its own so a Robolectric test runs it over real SharedPreferences and real files.
+//.
 package ai.teemoon.app
 
 import ai.teemoon.chat.HeldSendMachine
@@ -10,7 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * #65 4a: HELD and the phone-only marks under the settings key [HeldSendMachine.KEY] in [prefs]; the write-failed latch
+ * HELD and the phone-only marks under the settings key [HeldSendMachine.KEY] in [prefs]; the write-failed latch
  * (an ARM, a write-ahead record, or a reported failure) in a file of its own in [dir], read by every launch.
  *
  * All of it runs on [disk], never on the main thread that asks (1.2.2: the launch sweep and every draw of a chat read the
@@ -43,7 +43,7 @@ internal class HeldSendDisk(
     private val latchFile get() = File(dir, "held-sends.write-failed")
     private val latchTemp get() = File(dir, "held-sends.write-failed.tmp")
 
-    /** A test's kill between the arm's temp file and its rename (F4): nothing after it happens. */
+    /** A test's kill between the arm's temp file and its rename: nothing after it happens. */
     internal var beforeRename: () -> Unit = {}
 
     private var latch = disk.start(::readLatchFile)
@@ -71,8 +71,8 @@ internal class HeldSendDisk(
     private fun readLatchFile(): String? = if (latchFile.exists()) latchFile.readText().ifEmpty { HeldSendMachine.LATCH_FAILED } else null
 
     /**
-     * ATOMIC (security check of the write-ahead round, F4): the value goes to a temp file, fsynced, then renamed over the latch, and the
-     * directory is synced — a kill inside it leaves the old latch or the new one, never a torn arm. Fsynced (I1): an arm or
+     * ATOMIC: the value goes to a temp file, fsynced, then renamed over the latch, and the
+     * directory is synced — a kill inside it leaves the old latch or the new one, never a torn arm. Fsynced: an arm or
      * a failure is on the disk before the write it guards.
      */
     private fun writeLatchFile(value: String?) {
@@ -95,7 +95,7 @@ internal class HeldSendDisk(
     // F3 (Fable review of the stopping-turn round): commit(), not apply() — the phone-only mark is on disk before the question's Room row
     // is written (ChatViewModel.hold writes the mark first), so a kill between them never leaves an unmarked question.
     // The marker is written before a value and removed after the key is cleared: never a value without it.
-    // A commit that returns false has already changed the prefs map in memory (security check of the write-id round, L3): what was
+    // A commit that returns false has already changed the prefs map in memory: what was
     // refused would read back, and the next save would write it — a ghost hold. The map goes back to what it held, and a
     // marker this call made goes with it.
     private fun writeKey(json: String?): Boolean {

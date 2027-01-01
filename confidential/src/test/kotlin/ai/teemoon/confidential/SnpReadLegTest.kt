@@ -1,5 +1,5 @@
 // protects: DeepSeek-V4.1-Flash-1214 verifies end to end from AMD SEV-SNP guests as near.ai serves it today (no `key_provider_id`
-// in the signed launch: rule A, the maintainer's decision 2026-12-17), and when near.ai names the key service consistently, with no app
+// in the signed launch: as near.ai's inference SDK has it), and when near.ai names the key service consistently, with no app
 // change; a key service named on some entries or legs and not others, or two of them, blocks. The fleet here is the captured 1214
 // fleet answered for each request's nonce, as captured or rebuilt with `key_provider_id` set (SnpSynthesized.kt says exactly what
 // that rebuild can and cannot stand for). Every leg must hold on its own: the model leg, the node leg, the TLS probe, the reply signatures, and each leg must be answered by a
@@ -69,6 +69,7 @@ class SnpReadLegTest {
                 url.startsWith(DIRECT) && url.contains("include_tls_fingerprint") -> 200 to tls(nonceOf(url)).toString().toByteArray()
                 url.startsWith(DIRECT) && url.contains("signing_algo=ed25519") -> 200 to model(nonceOf(url)).toString().toByteArray()
                 url.startsWith(DIRECT) -> 200 to node(nonceOf(url)).toString().toByteArray()
+                url.contains("signing_algo=ml-dsa-65") -> NearKit.NOT_OFFERED
                 url.contains("model=") -> 200 to list(nonceOf(url)).toString().toByteArray()
                 else -> 404 to ByteArray(0)
             }
@@ -79,12 +80,12 @@ class SnpReadLegTest {
          * is put on here as that fetch did.
          */
         suspend fun record(amd: SnpHardwareCheck = SnpSynth.amd, listAmd: SnpHardwareCheck = amd): AttestationRecord {
-            val got = AttestationService.fetch(GATEWAY, "", MODEL, AttestationRecord.preview.providerID, gpuNodeUrl = DIRECT, http = http,
+            val got = AttestationService.fetch(GATEWAY, "", MODEL, AttestationRecord.preview.providerID, gpuNodeUrl = DIRECT, http = http, gatewayHttp = NearKit.behindTheGateway(GATEWAY, http),
                 directBase = { DIRECT }, now = { Instant.ofEpochSecond(LEGS_AT) }, snp = amd, reports = NearKit.reports(listNonce = c.nonce, amd = listAmd))
             val nonce = AttestationService.randomNonce(); val leg = model(nonce.hexToBytes()); val key = leg.s("signing_public_key").hexToBytes()
             val modelLeg = AttestationService.snpLeg(leg, key, nonce, amd, LEGS_AT)!!
             val listed = if (key.contentEquals(got.modelEd25519PubKey)) got.modelCandidates else ModelCandidates.enclaves(list(c.nonce.hexToBytes()).toString().toByteArray(), c.nonce, key)
-            val fetched = got.copy(modelEd25519PubKey = key, modelSnp = modelLeg, modelQuoteVerification = modelLeg.verification, modelNonce = nonce, modelCandidates = listed, modelCheck = null)
+            val fetched = got.copy(sealedKey = NearSealedKey.today(key), modelSnp = modelLeg, modelQuoteVerification = modelLeg.verification, modelNonce = nonce, modelCandidates = listed, modelCheck = null)
             // the gateway is not the subject: the kit's baseline gateway (Intel TDX), as every send-gate vector has it
             val gw = AttestationRecord.preview
             return fetched.copy(composeHash = gw.composeHash, mrtd = gw.mrtd, osImageHash = gw.osImageHash, intelQuote = gw.intelQuote, composeManifest = gw.composeManifest,
@@ -153,7 +154,7 @@ class SnpReadLegTest {
     }
 
     /**
-     * Rule A (the maintainer's decision 2026-12-17): the fleet as near.ai serves it today, no key service named on any entry or leg,
+     * Rule A: the fleet as near.ai serves it today, no key service named on any entry or leg,
      * verifies end to end and a sealed send goes. Each answer is the captured one with only the request's nonce rebuilt.
      */
     @Test fun todaysFleetWithNoKeyServiceNamedVerifiesEndToEnd() = runTest {
@@ -179,7 +180,7 @@ class SnpReadLegTest {
     private val intelWords = Regex("intel|tdx|dcap", RegexOption.IGNORE_CASE)
 
     /**
-     * Rule A's stated limit is data, in the approved words (the maintainer's decision 2026-12-17): set for the fleet as served today,
+     * Rule A's stated limit is data, in the approved words: set for the fleet as served today,
      * never for a fleet that names its key service, and never while anything blocks.
      */
     @Test fun theKeyServiceLimitIsStatedOnlyForACleanFleetThatNamesNone() = runTest {
@@ -271,7 +272,7 @@ class SnpReadLegTest {
 
     /**
      * Rule A's consistency half: a key service named on some of the key's entries or legs and not others, or two of them, blocks.
-     * Which line shows (the maintainer's wording, 2026-12-17): only some reports naming one reads the reports' line, two named ids the list's.
+     * Which line shows (ing): only some reports naming one reads the reports' line, two named ids the list's.
      */
     @Test fun aKeyServiceNamedOnSomeEntriesOrLegsOrDifferingBlocks() = runTest {
         val differs = ModelCandidates.Why.KEY_PROVIDER_DIFFERS
@@ -325,7 +326,7 @@ class SnpReadLegTest {
     }
 
     /**
-     * The read legs (iOS's mapping, the reference; the maintainer's wording 2026-12-17): the model and node reports each naming a key
+     * The read legs (iOS's mapping, the reference; ing): the model and node reports each naming a key
      * service and the ids differing read the "different key services" line; one of them naming none reads the "don't agree" line. The
      * block is unchanged either way (display only).
      */
@@ -428,7 +429,7 @@ class SnpReadLegTest {
     }
 
     /**
-     * AMD busy (security review round 3): wherever it lands, a listed entry, a read leg or the TLS probe, the send is blocked as a
+     * AMD busy (from a security review): wherever it lands, a listed entry, a read leg or the TLS probe, the send is blocked as a
      * hard failure under AMD's busy line: AMD was reached and said "busy", so never the soft "couldn't check" ask, never "send anyway".
      */
     @Test fun amdBusyBlocksAsAHardFailureAtEveryLeg() = runTest {
@@ -508,7 +509,7 @@ class SnpReadLegTest {
     }
 
     /**
-     * Round 4 (the maintainer-facing line is the review's call: AMD's line when AMD is the cause): only the listed entries busy or unreachable,
+     * Round 4 (facing line is: AMD's line when AMD is the cause): only the listed entries busy or unreachable,
      * the read legs and the TLS probe verified. The block is unchanged; the line is AMD's, not "not listed", at the session and on the
      * probe; and with no list loaded, a probe an SEV-SNP guest answered says the list didn't load.
      */
@@ -615,7 +616,7 @@ class SnpReadLegTest {
     /**
      * A check that couldn't be done for the read leg's AMD report (the verifier failing here, a stale list, AMD's collateral unusable) is
      * the orange couldn't-check state in the summary and a FLAG in the run, as AMD not answering is; it blocks all the same (security
-     * review of, 2026-12-19: each was a failure's red and FAIL).
+     * once each was a failure's red and FAIL).
      */
     @Test fun anAmdCheckThatCouldntBeDoneIsAFlagNotAFailure() = runTest {
         val today = Fleet(listIds = List(4) { null }, legId = null)
@@ -623,7 +624,7 @@ class SnpReadLegTest {
             SnpAuth.Fault("deadline exceeded") to ListedEnclaveReason.AMD_LOCAL_FAULT,
             SnpAuth.RevocationUnchecked("AMD CRL outside validity period") to ListedEnclaveReason.AMD_CRL_STALE,
             SnpAuth.CollateralUnusable("invalid PEM certificate") to ListedEnclaveReason.AMD_COLLATERAL_UNUSABLE,
-            // : AMD reached but rate-limiting the chip's certificate
+            // AMD reached but rate-limiting the chip's certificate
             SnpAuth.Busy("HTTP 429 from kdsintf.amd.com") to ListedEnclaveReason.AMD_BUSY)) {
             val s = session(today.record(SnpHardwareCheck { _, _ -> auth }))
             val sum = summary(s)

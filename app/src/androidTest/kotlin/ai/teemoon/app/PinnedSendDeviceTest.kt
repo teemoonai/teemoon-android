@@ -3,10 +3,10 @@ package ai.teemoon.app
 import ai.teemoon.confidential.GatewayPinRefused
 import ai.teemoon.confidential.NearWire
 import ai.teemoon.confidential.SealRevoked
-import ai.teemoon.nearai.okhttp.OkHttpTransport
-import ai.teemoon.nearai.testing.LocalTestServer
-import ai.teemoon.nearai.testing.TestCertificate
-import ai.teemoon.nearai.testing.TransportConformance
+import ai.near.inference.okhttp.OkHttpTransport
+import ai.near.inference.testing.LocalTestServer
+import ai.near.inference.testing.TestCertificate
+import ai.near.inference.testing.TransportConformance
 import ai.teemoon.providers.TeemoonHttp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Which store a built app is for, read from its bytes (the maintainer 2026-11-01: the rating prompt in 1.1, the APK free of
+"""Which store a built app is for, read from its bytes (for the rating prompt in 1.1, the APK free of
 Google Play libraries).
 
     python3 tools/check_store.py github teemoon-1.1.0-3918.apk   # fails if any dex or the manifest names com.google.android.play or .gms

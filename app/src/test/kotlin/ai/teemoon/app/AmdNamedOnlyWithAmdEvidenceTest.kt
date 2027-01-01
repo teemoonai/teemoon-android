@@ -1,11 +1,12 @@
 package ai.teemoon.app
 
-// protects: the trust copy names AMD only when the model's evidence includes an AMD hardware report (parity round, the
-// maintainer's call, 2026-12-17). For an Intel-only model the genuine-hardware subtitle and every "what you still trust" line
+// protects: the trust copy names AMD only when the model's evidence includes an AMD hardware report (for
+// parity). For an Intel-only model the genuine-hardware subtitle and every "what you still trust" line
 // read exactly as they did before 1.2.2; for a model with an AMD report they name AMD beside Intel and NVIDIA.
 // iOS port pending (1.2.2).
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.AttestationState
 import ai.teemoon.confidential.AttestationSummary
 import ai.teemoon.confidential.ConfidentialSession
@@ -24,7 +25,7 @@ class AmdNamedOnlyWithAmdEvidenceTest {
     private val key = ByteArray(32) { 7 }
     private val leg = SnpLeg(ai.teemoon.confidential.SnpProofStandIn.VERIFIED, null, key + ByteArray(32), SnpLaunch("c".repeat(64), null, "1".repeat(40), "0".repeat(64), null))
     private val intel = AttestationRecord.preview.copy(nvidiaPayload = "{}")
-    private val amd = intel.copy(modelEd25519PubKey = key, modelIntelQuote = "", modelSnp = leg, modelQuoteVerification = leg.verification)
+    private val amd = intel.copy(sealedKey = NearSealedKey.today(key), modelIntelQuote = "", modelSnp = leg, modelQuoteVerification = leg.verification)
 
     private fun summary(r: AttestationRecord) = AttestationSummary(r, AttestationState.OK, true, null, null, null, 0, 0, false)
     private fun session(r: AttestationRecord): ConfidentialSession {
@@ -34,7 +35,7 @@ class AmdNamedOnlyWithAmdEvidenceTest {
     }
     private fun expert(r: AttestationRecord) = ExpertSections.make(session(r), summary(r), "glm", "near.ai")
 
-    /** The approved text, verbatim (the maintainer 2026-12-26): an Intel-only model reads exactly this. */
+    /** The approved text, verbatim: an Intel-only model reads exactly this. */
     @Test fun anIntelOnlyModelNamesIntelAndNvidia() {
         assertNull("the Intel-only fixture carries no AMD report", summary(intel).snpState)
         val x = expert(intel)

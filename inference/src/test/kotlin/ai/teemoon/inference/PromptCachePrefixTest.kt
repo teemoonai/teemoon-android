@@ -1,13 +1,13 @@
-// ports: teemoonTests/PromptCachePrefixTests.swift (iOS v1.3.0; aRequestBodyIsTheSameBytesEveryTime, sortingNeverReordersAnArray;
+// ports: teemoonTests/PromptCachePrefixTests.swift (iOS v1.3.2; aRequestBodyIsTheSameBytesEveryTime, sortingNeverReordersAnArray;
 //        sealingTakesTheSortedPlaintextAndLeavesStrings is OpenAiTransportE2EETest's, beside the E2EE fixtures)
 //
-// the maintainer, TestFlight 57: Fireworks GLM 5.3 Flash showed "cache 0%" on a chat's second send. iOS serialized the body from
+// On TestFlight 57, Fireworks GLM 5.3 Flash showed "cache 0%" on a chat's second send. iOS serialized the body from
 // Swift dictionaries without sorted keys — a Dictionary's order is seeded per process — so the tools' key order changed
 // between requests and the prompt the server rendered no longer shared a prefix. Live on iOS, two sends: 0 cached of
 // ~870 twice unsorted, 768 of ~860 twice sorted (2026-10-22).
 //
 // Android's maps kept insertion order, so its bodies were already stable; it sorts the keys now as iOS does, which makes
-// the order the conformance rule (2026-10-22) — "a chat request's body is a pure function of the turn" — rather
+// the order the conformance rule — "a chat request's body is a pure function of the turn" — rather
 // than an accident of how each object was built. The rule's two-body prefix vector is ConformanceRequestsTest.
 package ai.teemoon.inference
 

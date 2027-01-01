@@ -1,11 +1,11 @@
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; backlog #11: no read report beside a loaded list is UNFINISHED, never CHECKED)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; 1.1.2: the sealed step names the version sent, "using near.ai's encryption (v<N>)", no "latest")
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; 1.1.2: an unlisted or unnamed read enclave is FAILED, never CHECKED)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; 1.1.2: listed() drops its own boot-absent clause: the scope's hard break counts it)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; 1.1.2: listed() from the hardware and key checks only: boot absent is FAILED, no compose manager and every running outcome leave CHECKED)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; audit 1.1.1: an uncompared listed running file reads unfinished); (iOS v1.3.0; A7 read: listed(deadlinePassed): a missing input reads unfinished past the deadline)
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; 1.1.1 audit A9-6: the expert tail is "the gateway doesn't hold the key.")
-// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.0; 1.1.1 audit A4: listed() reads the trust scopes); (iOS v1.3.0; 1.1.1 audit A7, read of 6acca8f3: listed() reads the GPU verdict); (iOS v1.3.0; five listed states, "secure enclaves"); before that
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; no read report beside a loaded list is UNFINISHED, never CHECKED)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: the sealed step names the version sent, "using near.ai's encryption (v<N>)", no "latest")
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: an unlisted or unnamed read enclave is FAILED, never CHECKED)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: listed() drops its own boot-absent clause: the scope's hard break counts it)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; 1.1.2: listed() from the hardware and key checks only: boot absent is FAILED, no compose manager and every running outcome leave CHECKED)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; an uncompared listed running file reads unfinished); (iOS v1.3.2; listed(deadlinePassed): a missing input reads unfinished past the deadline)
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; the expert tail is "the gateway doesn't hold the key.")
+// ports: teemoon/Confidential/KeyCustodyCopy.swift (iOS v1.3.2; listed() reads the trust scopes); (iOS v1.3.2; listed() reads the GPU verdict); (iOS v1.3.2; five listed states, "secure enclaves"); before that
 package ai.teemoon.confidential
 
 /**
@@ -35,11 +35,11 @@ object KeyCustodyCopy {
         if (record.enclaveEvidence || quotes.any { it.isHardFailure && (it as? DcapVerification.Failed)?.couldntCheck == null } || gpu?.let { it.isHardFailure && !it.blocksUnchecked } == true
             || scopes.orEmpty().withIndex().any { (i, scope) -> scope.failed(amdUnchecked = entries.getOrNull(i)?.let { it.snp != null && it.unfinished } == true) }) return Listed.FAILED
         if (record.candidatesBroken || record.readInstanceBroken || record.snpLegBroken || quotes.any { it.isHardFailure }) return Listed.UNFINISHED
-        // The read node never answered: it can't be matched to a listed entry, so never "checked" (backlog #11, iOS).
+        // The read node never answered: it can't be matched to a listed entry, so never "checked" (iOS).
         if (record.readReportUnreached) return Listed.UNFINISHED
         val enclaves = record.modelCandidates?.enclaves
         if (enclaves == null || dcap == null || dcap.listed.size != enclaves.size || gpu == null || scopes == null || scopes.size != enclaves.size) return waiting
-        // a manager quote Intel didn't answer for, or that couldn't be checked on this phone: unfinished, never failed (security review of #137)
+        // a manager quote Intel didn't answer for, or that couldn't be checked on this phone: unfinished, never failed
         val scopeUnfinished = scopes.any { it.deployLogBinding == DeployLogBinding.Unchecked || it.deployLogBinding is DeployLogBinding.CouldntCheck }
         return if (dcap.listed.any { it.isUnchecked } || !gpu.isVerified || scopeUnfinished) Listed.UNFINISHED else Listed.CHECKED
     }
@@ -49,7 +49,14 @@ object KeyCustodyCopy {
         (if (amdUnchecked && bootLogReplay is BootLogReplay.Absent) copy(bootLogReplay = BootLogReplay.Matches) else this)
             .severity(countUnconfirmedRunning = true, countCouldntCheck = false) == NearTrustScope.Severity.HARD
 
-    // Approved 2026-12-26 (the maintainer, "Use this text"): everyday = expert.
+    const val POST_QUANTUM = "messages are end-to-end encrypted to this machine's own key, with post-quantum encryption. teemoon checks every machine near.ai lists."
+    const val POST_QUANTUM_KEY_ON_ONE_LINE = "X25519\u00A0+\u00A0ML\u2011KEM\u2011768"
+    const val POST_QUANTUM_EXPERT = "messages are end-to-end encrypted to this machine's own key, with post-quantum encryption (X-Wing). teemoon checks every machine near.ai lists."
+    const val NOT_POST_QUANTUM = "this chat uses today's encryption, not post-quantum. near.ai offered no post-quantum key for this model."
+    fun postQuantum(listed: Listed): String = postQuantum(POST_QUANTUM, listed)
+    fun postQuantumExpert(listed: Listed): String = postQuantum(POST_QUANTUM_EXPERT, listed)
+    private fun postQuantum(text: String, listed: Listed): String = if (listed == Listed.CHECKED) text else "$text ${listedSentence(listed)}"
+
     fun listedSentence(state: Listed): String = when (state) {
         Listed.CHECKED -> "teemoon checked the hardware and key of each enclave near.ai listed."
         Listed.LIST_FAILED -> "teemoon couldn't load near.ai's list of enclaves, so it couldn't check them."
@@ -66,7 +73,7 @@ object KeyCustodyCopy {
         if (held && listed == Listed.CHECKED) text else "$text ${sentence(listed)}"
 
     fun listedTail(state: Listed): String = when (state) {
-        Listed.CHECKED -> "teemoon checked the hardware and key of each one near.ai listed."  // Approved by the maintainer 2026-11-26 ("All ok", android session)
+        Listed.CHECKED -> "teemoon checked the hardware and key of each one near.ai listed."  // approved wording
         Listed.LIST_FAILED -> "teemoon couldn't load near.ai's list, so it couldn't check them."
         Listed.CHECKING -> "teemoon is checking each one near.ai listed…"
         Listed.UNFINISHED -> "teemoon couldn't finish checking the ones near.ai listed."
@@ -74,7 +81,7 @@ object KeyCustodyCopy {
     }
 
     /**
-     * Wording go (the maintainer, 2026-12-06, private notes): the version actually sent, never "latest";
+     * Wording go (private notes): the version actually sent, never "latest";
      * nothing when the send named no version (null, empty or non-numeric).
      */
     fun encryptionVersion(v: String?): String =
@@ -85,10 +92,22 @@ object KeyCustodyCopy {
     const val noSignedReplies = "no signed responses yet"
     const val waitingForSignedReply = "waiting for a signed response…"
 
-    // Approved 2026-12-26 (the maintainer, "Use this text"), here to [replySigned].
+    // Approved 2026-12-26, here to [replySigned].
     fun sealedTitle(model: String): String = "locked to $model's key"
     fun sealedDetail(device: String, model: String, e2eeVersion: String? = null): String =
         "$device locks each message to $model's key${encryptionVersion(e2eeVersion)} before sending it. the network and near.ai's gateway can't open it."
+    fun sealedStep(encryption: NearEncryption?, device: String, model: String, e2eeVersion: String?, listed: Listed): String {
+        val today = sealedDetail(device, model, e2eeVersion)
+        return when (encryption) {
+            NearEncryption.POST_QUANTUM -> postQuantum(listed)
+            NearEncryption.TODAY -> "$today $NOT_POST_QUANTUM"
+            null -> today
+        }
+    }
+
+    fun sealedPart(encryption: NearEncryption?, listed: Listed, held: Boolean): TrustPart? =
+        if (encryption == NearEncryption.POST_QUANTUM) null else whoGetsTheKey(listed, held)
+
     /** The key step's second part, under its own small title: said only of a key that is proven. */
     fun whoGetsTheKey(listed: Listed, held: Boolean = false): TrustPart = TrustPart(WHO_TITLE,
         withListed("near.ai's key service picks which secure enclaves can open it. teemoon can't check that choice.", listed, held))
@@ -101,8 +120,9 @@ object KeyCustodyCopy {
     fun sealingPending(model: String): String = "locking it to $model's key…"
     fun replySignedTitle(model: String): String = "replies are signed by $model"
     fun replySigned(model: String): String = "each reply carries $model's signature. that shows it came from near.ai's enclaves."
-    fun replySignatureFailed(model: String): String =
-        "one answer didn't carry a valid signature from $model's enclave key."
+    /** [replies]: the wrong ones behind a hold; for more than one the line speaks of the last. */
+    fun replySignatureFailed(model: String, replies: Int = 1): String =
+        "${if (replies > 1) "the last" else "one"} answer didn't carry a valid signature from $model's enclave key."
     fun keyNotFoundTitle(amd: Boolean): String = if (amd) "key not found in the hardware report" else "key not found in the quote"
     fun quoteFailedTitle(amd: Boolean): String = if (amd) "key matched, hardware report failed" else "key matched, quote failed"
     /** [chain]: its signature or certificate chain is what failed; else only that its check did. */
@@ -110,13 +130,14 @@ object KeyCustodyCopy {
         if (chain) "'s signature or certificate chain failed." else " failed its hardware check."
     /** Only where the quote stands and the key is in it. [amd]: AMD's report carries the key, never a TDX quote. */
     fun keyInQuoteTitle(amd: Boolean): String = if (amd) "key in AMD's hardware report" else "key in the TDX quote"
-    fun keyInQuoteExpert(model: String, amd: Boolean = false): String =
-        "$model's public key belongs to a secure enclave on a genuine chip. the chip signed ${if (amd) "a hardware report" else "a TDX quote"} with the key in `report_data`."
+    fun keyInQuoteExpert(model: String, amd: Boolean = false, encryption: NearEncryption? = null): String =
+        "$model's public key belongs to a secure enclave on a genuine chip. the chip signed ${if (amd) "a hardware report" else "a TDX quote"} with " +
+            "${if (encryption == NearEncryption.POST_QUANTUM) "a hash of the key" else "the key"} in `report_data`."
     fun keyHeldEveryday(listed: Listed, held: Boolean = false): String = withListed(
         "the key to open your chat is held in near.ai's secure enclaves — near.ai's key service decides which ones — not by the network or near.ai's gateway.", listed, held, ::listedTail)
     /**
      * The stated limit of rule A (1.2.2): an AMD SEV-SNP fleet that passed every check and whose signed launch names no key service.
-     * Approved wording, final (the maintainer's decision, 2026-12-17). Expert view only; iOS uses the same line (iOS port pending (1.2.2)).
+     * Approved wording, final. Expert view only; iOS uses the same line (iOS port pending (1.2.2)).
      */
     const val keyServiceLimitTitle = "key service"
     const val keyServiceLimit = "near.ai's AMD hardware report doesn't name the key service, so teemoon can't confirm which one gave this enclave its key."

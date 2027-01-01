@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The system splash: the moon alone (the launcher foreground, not the adaptive icon: its black layer drew a ring on the light ground, the maintainer 2026-12-03) on the window ground, its icon background the same ground; no branding image. Edge-to-edge is applied from the activity (enableEdgeToEdge); the theme only sets the ground. Light (1.1.2, Lift):
+    <!-- The system splash: the moon alone (the launcher foreground, not the adaptive icon: its black layer drew a ring on the light ground) on the window ground, its icon background the same ground; no branding image. Edge-to-edge is applied from the activity (enableEdgeToEdge); the theme only sets the ground. Light (1.1.2, Lift):
          a light framework theme, so what the framework draws (the text selection toolbar, Toast, autofill) follows the
          system as the app does; values-night keeps the dark one the app always had. -->
     <!-- The manifest theme: the system draws the first frame from it before any app code runs, so it can't know the
          settled mode. Its ground is dark whatever the phone says, so an upgrade (which keeps dark) never opens light
-         (the maintainer on the 81c12253 dev build, 2026-11-27); automatic hands the next start to the phone (Theme.Teemoon.Auto,
+         (seen on the 81c12253 dev build); automatic hands the next start to the phone (Theme.Teemoon.Auto,
          MainActivity.applySplashTheme), and MainActivity repaints the window for the mode at once. -->
     <style name="Theme.Teemoon" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_dark</item>

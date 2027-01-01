@@ -5,19 +5,16 @@
 //
 // Stood in, and said so: Intel's verdict on a quote (NearKit.intel; its collateral was not recorded), after the four real requests' delays;
 // NVIDIA's token, signed by a key of this test. Everything else decodes and checks the answers near.ai gave on 2026-11-19.
-@file:OptIn(ai.teemoon.nearai.SdkClockApi::class)
+@file:OptIn(ai.near.inference.SdkClockApi::class)
 
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.RequestPurpose
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.VerifiedCaches
-import ai.teemoon.nearai.testing.FixedClock
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.testing.FixedClock
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
 import kotlinx.coroutines.CoroutineScope
@@ -106,19 +103,19 @@ class FirstCheckTimelineTest {
         val hosts = object : HttpTransport {
             override suspend fun stream(request: TransportRequest) = error("nothing here streams")
             override suspend fun send(request: TransportRequest): TransportResponse {
-                val piece = request.url.substringBefore('?').substringAfterLast('/')
-                return line.timed(if (request.purpose == RequestPurpose.NVIDIA_NRAS) "nvidia $piece" else "intel $piece", if (request.purpose == RequestPurpose.NVIDIA_NRAS) nvidia else "intel") {
-                    TransportResponse(200, HttpHeaders(), when { request.purpose != RequestPurpose.NVIDIA_NRAS -> ByteArray(1); request.method == "GET" -> jwks(); else -> token(request.body!!, at) }) }
+                val piece = request.url.substringBefore('?').substringAfterLast('/'); val isNvidia = CheckTimes.host(request.url) == "nras.attestation.nvidia.com"
+                return line.timed(if (isNvidia) "nvidia $piece" else "intel $piece", if (isNvidia) nvidia else "intel") {
+                    TransportResponse(200, HttpHeaders(), when { !isNvidia -> ByteArray(1); request.method == "GET" -> jwks(); else -> token(request.body!!, at) }) }
             }
         }
         ProvenanceService.default = ProvenanceService(http = { _, _ -> line.timed("github, a compose file") { ProvenanceResponse(503, emptyMap(), ByteArray(0)) } })
-        val clock = FixedClock(at); val caches = VerifiedCaches(clock)
-        val hardware = NearSdkHardware({ SdkEnvironment(hosts, clock = clock, caches = caches, verifierLimits = NearSdkVerifiers.LIMITS, verifierEngine = NearSdkVerifiers.engine) })
+        val clock = FixedClock(at)
+        val hardware = NearSdkHardware(underClock(hosts, clock))
         // what the SDK asks Intel for one quote: three documents together, then the root list; through the app's own AskedOnce
         suspend fun intelDocuments() {
-            suspend fun ask(url: String) = hardware.environment().transport.send(TransportRequest("GET", url, purpose = RequestPurpose.INTEL_PCS))
-            coroutineScope { listOf("pckcrl", "tcb", "identity").map { async { ask("${NearAIHosts.INTEL_PCS}/$it") } }.awaitAll() }
-            ask("${NearAIHosts.INTEL_CERTIFICATES}/IntelSGXRootCA.der")
+            suspend fun ask(url: String) = hardware.environment().transport.send(TransportRequest("GET", url))
+            coroutineScope { listOf("pckcrl", "tcb", "identity").map { async { ask("${DocumentService.INTEL_PCS}/$it") } }.awaitAll() }
+            ask("${DocumentService.INTEL_CERTIFICATES}/IntelSGXRootCA.der")
         }
         val quotes = TdxQuoteCheck { quote, _ -> line.timed("  quote checked, by itself") { intelDocuments()
             QuoteParser.parse(quote).body.let { TdxAnswer.Verified(DcapVerifiedQuote("UpToDate", it.mrConfigId.toHex(), it.reportData.toHex(), it.rtmr3.toHex())) } } }

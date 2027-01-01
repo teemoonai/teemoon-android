@@ -43,7 +43,7 @@ class RetryKeepsImagesTest {
         override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
             requests += messages
             if (failFirst && requests.size == 1) throw java.io.IOException("connection reset")
-            // keyless, the first turn asks for the web: the offer card the key is entered on (audit L2: no card, no re-ask)
+            // keyless, the first turn asks for the web: the offer card the key is entered on (no card, no re-ask)
             if (offerFirst && requests.size == 1) tools.first().execute("""{"query":"what is in these photos"}""")
             onPartial("answer ${requests.size}"); return TurnResult(content = "answer ${requests.size}")
         }
@@ -66,7 +66,7 @@ class RetryKeepsImagesTest {
         kotlinx.coroutines.runBlocking { repo.createThread(thread, clock) }
         return ChatViewModel(repo = repo, threadId = thread, provider = { Provider.fireworks }, credential = { "sk-test" }, now = { clock },
             groundingKey = { braveKey }, canSeeImages = { sees() }, generatedTitlesEnabled = { false },
-            makeTransport = { _, _, _, _, _, _, _ -> wire },
+            makeTransport = { _, _, _, _ -> wire },
             imageBytes = { repo.attachmentBytes(it.path) })
     }
 

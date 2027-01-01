@@ -1,4 +1,4 @@
-// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.0; theRecipeMismatchBannerSaysSignedOnlyOnceBound; the rest is app/HonestyFreezeTest)
+// ports: teemoonTests/HonestyFreezeTests.swift (iOS v1.3.2; theRecipeMismatchBannerSaysSignedOnlyOnceBound; the rest is app/HonestyFreezeTest)
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HonestyBannerTest {
-    /** A3 (the maintainer 2026-11-08): the recipe hash-mismatch banner says "signed" only once (a) binds the log. */
+    /** A3: the recipe hash-mismatch banner says "signed" only once (a) binds the log. */
     @Test fun theRecipeMismatchBannerSaysSignedOnlyOnceBound() {
         val record = AttestationRecord.preview
         val p = Provider.nearAI.copy(id = record.providerID, model = record.model ?: Provider.nearAI.model)

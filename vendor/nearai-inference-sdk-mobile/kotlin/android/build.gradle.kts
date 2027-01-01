@@ -7,14 +7,14 @@ plugins {
 }
 
 android {
-    namespace = "ai.teemoon.nearai.verifier.android"
+    namespace = "ai.near.inference.verifier.android"
     compileSdk = 36
 
     defaultConfig {
         // Jetpack JavaScriptEngine's floor is 26; WebView decides the rest at run time (EngineSupport).
         minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
-        // The emulator job's TransportConformance run (.github/workflows/android-conformance.yml).
+        // The instrumented tests, TransportConformance among them, run on an emulator or a phone (kotlin/README.md).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -25,7 +25,7 @@ android {
 }
 
 kotlin {
-    // Every public declaration says so, and its type (the maintainer's call, 2026-12-22).
+    // Every public declaration says so, and its type.
     explicitApi()
     // The public API of this module's own classes is written to api/ and compared in CI: ./gradlew :android:checkKotlinAbi; after
     // an intended change, :android:updateKotlinAbi. (The two jars inside the AAR have their own dumps, verifier/api and sdk/api.)
@@ -51,8 +51,8 @@ val sdkExternal: Map<String, List<String>> = listOf("api", "implementation").ass
 
 dependencies {
     // Local jars are packaged inside the AAR (libs/), so the AAR is the whole library: the verifier core, and the high-level
-    // layer (the maintainer's call, 2026-12-22: "engine included, so the AAR carries the high-level layer"). Each is there once;
-    // ci/check-aar.py refuses a class or a resource that is packaged twice.
+    // layer. Each is there once;
+    // scripts/check-aar.py refuses a class or a resource that is packaged twice.
     implementation(files(coreJar.flatMap { it.archiveFile }))
     implementation(files(sdkJar.flatMap { it.archiveFile }))
     implementation(files(sigstoreJar.flatMap { it.archiveFile }))
@@ -75,8 +75,8 @@ dependencies {
     // :testing brings :sdk, which re-exports :verifier. The AAR already holds both jars, so the two projects are left out
     // here: one copy of the classes and of the pinned resources, the AAR's.
     androidTestImplementation(project(":testing")) {
-        exclude(group = "ai.teemoon.nearai", module = "verifier")
-        exclude(group = "ai.teemoon.nearai", module = "sdk")
+        exclude(group = "ai.near", module = "verifier")
+        exclude(group = "ai.near", module = "sdk")
     }
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("junit:junit:4.13.2")
@@ -88,11 +88,11 @@ dependencies {
 // It is no friend of the SDK's jar: the entry point calls the SDK's public constructor, as an app does.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { friendPaths.from(coreJar.flatMap { it.archiveFile }) }
 
-// Fails the build if the AAR references an Android API above minSdk (ci/android-api-scan.py, against the SDK's api-versions.xml).
+// Fails the build if the AAR references an Android API above minSdk (scripts/android-api-scan.py, against the SDK's api-versions.xml).
 // A class that does not link on an older device fails every call there.
 val apiScan by tasks.registering(Exec::class) {
     val aar = layout.buildDirectory.file("outputs/aar/android-release.aar")
-    val script = rootDir.parentFile.resolve("ci/android-api-scan.py")
+    val script = rootDir.resolve("scripts/android-api-scan.py")
     val apiVersions = androidComponents.sdkComponents.sdkDirectory.map { it.file("platforms/android-36/data/api-versions.xml") }
     val minSdk = android.defaultConfig.minSdk!!
     dependsOn("bundleReleaseAar")
@@ -110,7 +110,7 @@ val sdkOnAndroid by configurations.creating {
 }
 dependencies { sdkOnAndroid(project(":sdk")) }
 val sdkApiScan by tasks.registering(Exec::class) {
-    val script = rootDir.parentFile.resolve("ci/android-api-scan.py")
+    val script = rootDir.resolve("scripts/android-api-scan.py")
     val apiVersions = androidComponents.sdkComponents.sdkDirectory.map { it.file("platforms/android-36/data/api-versions.xml") }
     val minSdk = android.defaultConfig.minSdk!!
     val classpath: FileCollection = sdkOnAndroid
@@ -145,33 +145,30 @@ tasks.named("internalDumpKotlinAbi") {
     }
 }
 
-// On a device (2026-12-23): two JVM tests that must hold on Android's runtime too (Bouncy Castle beside the platform's own
-// copy, and the platform's providers), copied from :sdk's tests at build time with the vectors they read, as assets; and the
-// OkHttp transport, whose version is the `okhttpVersion` property as in :okhttp. The androidTest sources reach the internals
-// of both jars, as :sdk's own tests do.
+// On a device: a JVM test that must hold on Android's runtime too (Bouncy Castle beside the platform's own copy), copied from
+// :sdk's tests at build time with the vectors it reads, as resources; and the OkHttp transport, whose version is the
+// `okhttpVersion` property as in :okhttp. The androidTest sources reach the internals of both jars, as :sdk's own tests do.
 val jvmTestsOnDevice by tasks.registering(Sync::class) {
-    from(project(":sdk").file("src/test/kotlin/ai/teemoon/nearai")) { include("CryptoTest.kt") }
-    from(rootDir.parentFile.resolve("workbench/kotlin/sdk")) { include("DifferentialTest.kt") }
-    // JUnit 4 runs instrumented tests: the copies take its @Test, and kotlin.test's assertions as before.
+    from(project(":sdk").file("src/test/kotlin/ai/near/inference")) { include("CryptoTest.kt") }
+    // JUnit 4 runs instrumented tests: the copy takes its @Test, and kotlin.test's assertions as before.
     filter { it.replace("import kotlin.test.Test", "import org.junit.Test") }
     into(layout.buildDirectory.dir("generated/deviceTests/kotlin"))
 }
 val vectorsOnDevice by tasks.registering(Sync::class) {
-    from(rootDir.parentFile) {
-        include("verifier-fixtures/high-level/vectors/primitives.json", "verifier-fixtures/high-level/vectors/differential.json")
+    from(rootDir.parentFile.resolve("test-fixtures/mobile/vectors")) {
+        include("primitives.json")
     }
-    into(layout.buildDirectory.dir("generated/deviceTests/assets/repo"))
+    into(layout.buildDirectory.dir("generated/deviceTests/resources"))
 }
 android.sourceSets.getByName("androidTest") {
     kotlin.srcDir(layout.buildDirectory.dir("generated/deviceTests/kotlin").get().asFile)
-    kotlin.srcDir(rootDir.parentFile.resolve("workbench/kotlin/android"))
-    assets.srcDir(layout.buildDirectory.dir("generated/deviceTests/assets").get().asFile)
+    resources.srcDir(layout.buildDirectory.dir("generated/deviceTests/resources").get().asFile)
 }
 tasks.named("preBuild") { dependsOn(jvmTestsOnDevice, vectorsOnDevice) }
 dependencies {
     androidTestImplementation(project(":okhttp")) {
-        exclude(group = "ai.teemoon.nearai", module = "verifier")
-        exclude(group = "ai.teemoon.nearai", module = "sdk")
+        exclude(group = "ai.near", module = "verifier")
+        exclude(group = "ai.near", module = "sdk")
     }
     androidTestImplementation(kotlin("test"))
 }

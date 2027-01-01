@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.0; the ListPriceSnapshot suite).
+// ports: teemoonTests/ProviderCatalogAdapterTests.swift (iOS v1.3.2; the ListPriceSnapshot suite).
 //        Prices read without decimals on whole dollars — the accepted divergence, so the Swift's
 //        prices print two decimals, as iOS does (kit 0.5.0; the short form was retired 2026-10-02).
 package ai.teemoon.providers
@@ -35,10 +35,10 @@ class ListPriceSnapshotTest {
         assertTrue(ListPriceSnapshot.price("api.openai.com", "").isEmpty())
     }
 
-    /** The vendors' own prices only (iOS, snapshot 2026-12-26): new rows, a repriced one, dropped ones, 111 rows in all. */
+    /** The vendors' own prices only (iOS, snapshot 2027-01-01): new rows, a repriced one, dropped ones, 108 rows in all. */
     @Test fun theVendorsOwnPricesAreCarried() {
-        assertEquals("2026-12-26", ListPriceSnapshot.SNAPSHOT_DATE)
-        assertEquals(111, ListPriceSnapshot.prices.size)
+        assertEquals("2027-01-01", ListPriceSnapshot.SNAPSHOT_DATE)
+        assertEquals(108, ListPriceSnapshot.prices.size)
         assertEquals("$0.15/$0.60", ListPriceSnapshot.price("api.deepseek.com", "deepseek-flash"))
         assertEquals("an id with a date and dashes, as the vendor writes it", "$1.00/$5.00", ListPriceSnapshot.price("api.anthropic.com", "claude-haiku-4-5-20251001"))
         assertEquals("$1.00/$5.00", ListPriceSnapshot.price("api.anthropic.com", "claude-haiku-4-5"))

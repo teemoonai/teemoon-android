@@ -1,6 +1,6 @@
-// ports: teemoonTests/GPUNodeRoutingTests.swift (iOS v1.3.0; 9), teemoonTests/DirectHostDerivationTests.swift (iOS v1.2.1; 3),
-//        teemoonTests/HTTPSeamTests.swift (iOS v1.3.0; "Attestation fetch is offline-testable"; the Brave and provider-key suites are :inference/:providers),
-//        teemoonTests/GuestOSProvenanceTests.swift (iOS v1.3.0; the three os_image_hash wire-shape tests)
+// ports: teemoonTests/GPUNodeRoutingTests.swift (iOS v1.3.2; 9), teemoonTests/DirectHostDerivationTests.swift (iOS v1.2.1; 3),
+//        teemoonTests/HTTPSeamTests.swift (iOS v1.3.2; "Attestation fetch is offline-testable"; the Brave and provider-key suites are :inference/:providers),
+//        teemoonTests/GuestOSProvenanceTests.swift (iOS v1.3.2; the three os_image_hash wire-shape tests)
 //        + android-only fetch-path tests over the http seam (ProductLiveEndpointTests / E2EELiveSmokeTests are live-only)
 package ai.teemoon.confidential
 
@@ -66,10 +66,10 @@ class AttestationServiceTest {
     @Test fun teeContext_derivesThePeerOnlyFromAUsableKey() {
         val provider = Provider.nearAI
         val model = E2EETestSupport.Model()
-        val rec = AttestationRecord.preview.copy(modelEd25519PubKey = model.edPub)
+        val rec = AttestationRecord.preview.copy(sealedKey = NearSealedKey.today(model.edPub))
         val ctx = TeeContext.from(provider, "k", rec)!!
         assertNotNull(ctx.e2eePeer); assertEquals(provider.model, ctx.model); assertEquals(provider.openAIBaseUrl, ctx.baseUrl)
-        assertNull(TeeContext.from(provider, "k", rec.copy(modelEd25519PubKey = ByteArray(32)))!!.e2eePeer)   // low-order → no peer, fail closed
-        assertNull(TeeContext.from(provider, "k", rec.copy(modelEd25519PubKey = null))!!.e2eePeer)
+        assertNull(TeeContext.from(provider, "k", rec.copy(sealedKey = NearSealedKey.today(ByteArray(32))))!!.e2eePeer)   // low-order → no peer, fail closed
+        assertNull(TeeContext.from(provider, "k", rec.copy(sealedKey = null))!!.e2eePeer)
     }
 }

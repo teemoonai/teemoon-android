@@ -1,34 +1,34 @@
 package ai.teemoon.app
 
-// android-only: the red-first device test for fix/120-composer-bleed (the maintainer 2026-12-09 on the Pixel at f3ae5db8, via review: "Theres bleed though in
-// composer from chat text behnind composer android sloth dark"). The e2e app on the `teemoon` AVD: a seeded long thread on a fake local
+// android-only: the red-first device test for fix/120-composer-bleed (chat text behind the composer bled
+// through, seen on a Pixel in sloth dark). The e2e app on the `teemoon` AVD: a seeded long thread on a fake local
 // endpoint, nothing sent. The transcript is moved under the composer by the semantics action (no adb input), and two screenshots a few dp of
 // scroll apart are differenced inside the composer panel: the panel's own controls are the same in both, so what changes is the transcript
 // showing through it. Its edge energy is held against the same difference over sharp text above the panel.
 //
-// Contrast (the maintainer 2026-12-09 via review: "The transluxency of composer seems greater in Android than ios"): edges miss a blurred glow, so each
+// Contrast (Android's composer read as more translucent than iOS's): edges miss a blurred glow, so each
 // still is also read for the CONTRAST the transcript keeps, under the panel's body and under its foot, against iOS's own stills read the same
 // way. kept = the worst row's p98 of |Lm - that row's median Lm| over the zone / the sharp text's p99.9 |L - median| above the panel, where L
 // is Rec.601 luma and Lm is L median-filtered over a 7-unit (dp / pt) window: the ground's ~3.5-unit dots go, blurred text stays; the row
 // median takes out the glass's and the Lift shadow's vertical gradients. Zones: x from the panel's left + 32 (past its 30-unit corner: Lift's
 // dark outline curves through the body's rows nearer the side) to 60% of its width (the peeker stands at the right); the body is the rows 4..18 below the panel's top (above the placeholder's glyphs), the foot the rows from the panel's
 // bottom + 3 to the screen's bottom - 14 (above the home indicator / gesture handle). Sharp text: the rows 160..40 above the panel's top.
-// iOS (python3 -I, PIL, the planning notes fix's sha8>/bleed.py over the 95f66143 stills full-*.png, 550 px
+// iOS (python3 -I, PIL, bleed.py over the 95f66143 stills full-*.png, 550 px
 // wide = 1.368 px/pt, panel 24,998..526,1138 px; foot with text under it from ../../ios/bottom-strip/e34f391c/stills/after, strip rows
 // 2462-2570 at 1184 wide, sharp text rows 900-1900, the worst of 6):
 //   body kept  slow sloth dark 0.018 · shiba dark 0.018 · nap cat light 0.004 (Lift's opaque white panel)
 //   foot kept  with text under it: dark 0.051 (teemoon dark) · light 0.076 (nap cat light); the 95f66143 stills have no text under their foot (0.004-0.013)
 //
-// fix/120-composer-fill (the maintainer 2026-12-09 on his Pixel at 2ae6845c, via review: "Composer still shows alot though", with his scrolled2 frame: a bright
-// line half under the panel's top drew soft light streaks across the panel; then, with his iPhone shot the planning notes
-// reference.png: "On ios text bw the composer and bottom screen edge is blurred. That is correct. I want that effect as its same as [Claude iOS]"). Three
+// fix/120-composer-fill (too much still showed through on a Pixel, in a scrolled frame: a bright
+// line half under the panel's top drew soft light streaks across the panel; then, against an iPhone shot
+// reference.png: the text between the composer and the screen edge is to be blurred, as Claude iOS does). Three
 // reads per still, against that iPhone shot (Display P3, converted to sRGB; 1184 px wide = 2.945 px/pt, panel 50,2147..1134,2452):
 //  - the panel's colour: the body zone's mean RGB, CIE76 ΔE (sRGB D65 -> Lab) to iOS's at most [DE_LIMIT]. iOS: sloth dark the iPhone's #2D3132
 //    (45.0, 49.4, 50.2); shiba dark the 95f66143 simulator still's body (62.7, 59.8, 58.1) moved by sloth's simulator -> iPhone step (-12.0, -11.8,
 //    -11.6) = (50.7, 48.0, 46.5); nap cat light the 95f66143 still's Lift panel (253.3, 253.4, 253.3), opaque white, no glass to differ.
 //  - streaks: the panel's upper half (rows top + 8 .. its middle, x from left + 130, past the placeholder, to 60%), (p99 - p1 of L) / the sharp
-//    text's. The iPhone's reads 0.007 with a bright line half under the panel's top; the maintainer's scrolled2 frame 0.019. Limit [STREAK_LIMIT] 0.010.
-//    The steps scroll 4 units apart over 48, two body lines, so some step puts a line half under the panel's top, as in his frame.
+//    text's. The iPhone's reads 0.007 with a bright line half under the panel's top; the scrolled frame 0.019. Limit [STREAK_LIMIT] 0.010.
+//    The steps scroll 4 units apart over 48, two body lines, so some step puts a line half under the panel's top, as in the reported frame.
 //  - the foot's blurred text: the foot zone (as above) median-filtered (7 units), (p98 - p2) / the sharp text's, the worst step. iOS: the iPhone
 //    0.0445 (sloth dark; the e34f391c teemoon-dark simulator stills read 0.028-0.047, so the dark themes share it); nap cat light the e34f391c
 //    stills' worst, 0.107. Held to iOS's within [FOOT_BAND] (25%) either way.

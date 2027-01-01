@@ -1,6 +1,6 @@
 // android-first: iOS port pending (1.2.2)
 //
-// The add forms of 1.2.2 (the maintainer's call, 2026-12-22): a known provider asks for its key first, a computer and a custom
+// The add forms of 1.2.2: a known provider asks for its key first, a computer and a custom
 // server for an address; what is under "advanced" never hides the host a key goes to or the http warning. Words are DRAFT.
 package ai.teemoon.providers
 

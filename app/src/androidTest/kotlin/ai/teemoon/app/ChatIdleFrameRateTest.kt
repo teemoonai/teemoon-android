@@ -2,7 +2,7 @@ package ai.teemoon.app
 
 // android-only: the "before" number for the chat character's idle bob (2026-12-07). JumpCharacterArt composes
 // rememberInfiniteTransition(label = "idle") with Motion.bob() whenever the character idles, so a chat on screen redraws every
-// frame while nothing happens. The maintainer picked "Rest when idle" (iOS leads the fix); this measures what an idle chat costs now.
+// frame while nothing happens. The character is to rest when idle (iOS leads the fix); this measures what an idle chat costs now.
 //
 // Arms, each after SETTLE_MS with no input, then IDLE_MS with no input, frames counted by a FrameMetrics listener on the window:
 // - chat: a seeded long thread open (the jump character on screen, idling);

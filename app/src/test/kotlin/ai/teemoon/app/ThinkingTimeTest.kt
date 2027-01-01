@@ -1,4 +1,4 @@
-// One clock for "thinking… Ns" and "thought for Ns" (the maintainer 2026-10-25, via review: "Both"). The disclosure read
+// One clock for "thinking… Ns" and "thought for Ns". The disclosure read
 // Message.generatingTime, which is null until the turn ends — "thinking... 0s" while the activity chip beside it
 // counted 1s, 2s — then "thought for 0s" when the answer began, and "thought for 5s" (the WHOLE turn, answer included)
 // at the hand-off. Now the thinking time is stamped when the answer begins: turn start → `</think>`, the same start
@@ -95,7 +95,7 @@ class ThinkingTimeTest {
 
     @Test fun theThinkingTimeIsStampedWhenTheAnswerBeginsAndKept() = runTest(dispatcher) {
         val dao = InMemoryChatDao()
-        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> Reasoner() })
+        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _ -> Reasoner() })
         vm!!.send("which is heavier?"); advanceUntilIdle()
         assertNull("still thinking: no figure yet (the row ticks from the turn clock)", seen[0])
         assertEquals("the answer began: 2 s of thinking", 2_000L, seen[1])
@@ -110,12 +110,12 @@ class ThinkingTimeTest {
                 onPartial("Hi"); clock += 4_000; onPartial("Hi there."); return TurnResult(content = "Hi there.")
             }
         }
-        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> plain })
+        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _ -> plain })
         vm!!.send("hello"); advanceUntilIdle()
         assertEquals(4_000L, vm!!.state.value.messages.last().generatingTimeMs)
     }
 
-    /** lows: the wall clock steps back mid-turn — the saved time is 0, never negative (the row and the store). */
+    /** The wall clock steps back mid-turn — the saved time is 0, never negative (the row and the store). */
     @Test fun aClockThatStepsBackMidTurnSavesNoNegativeTime() = runTest(dispatcher) {
         val back = object : GenerationTransport {
             override suspend fun runTurn(messages: List<Map<String, Any>>, includeTools: Boolean, tools: List<Tool>, onPartial: (String) -> Unit): TurnResult {
@@ -123,7 +123,7 @@ class ThinkingTimeTest {
             }
         }
         val dao = InMemoryChatDao()
-        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> back })
+        vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _ -> back })
         vm!!.send("hello"); advanceUntilIdle()
         assertEquals("the settled row", 0L, vm!!.state.value.messages.last().generatingTimeMs)
         assertEquals("the store", 0L, dao.messages("t").last { it.role == "assistant" }.generatingTimeMs)
@@ -138,7 +138,7 @@ class ThinkingTimeTest {
                 return TurnResult(content = "<think>weigh it</think> Same.")
             }
         }
-        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> back })
+        vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock }, makeTransport = { _, _, _, _ -> back })
         vm!!.send("which is heavier?"); advanceUntilIdle()
         assertEquals(0L, seen.single())
         assertEquals(0L, vm!!.state.value.messages.last().generatingTimeMs)

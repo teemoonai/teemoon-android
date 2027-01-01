@@ -71,7 +71,7 @@ class TurnService : Service() {
         private val turns = TurnsInFlight()
 
         /**
-         * One result per chat (android-reply-ready-per-chat, the maintainer 2026-11-06): tagged by thread, so a second chat's
+         * One result per chat (android-reply-ready-per-chat): tagged by thread, so a second chat's
          * reply no longer replaces the first's, and each with its own tap target, so each opens its own chat.
          */
         fun resultTag(threadId: String?): String = "reply:${threadId ?: ""}"

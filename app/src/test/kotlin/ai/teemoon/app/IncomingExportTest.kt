@@ -1,4 +1,4 @@
-// android-only: the import redesign's (f), an export opened from Files or shared to teemoon (2026-10-30).
+// android-only: the import redesign's (f), an export opened from Files or shared to teemoon.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -62,7 +62,7 @@ class IncomingExportTest {
     }
 
     /**
-     * 1.1.1 audit B10: any app can share a stream to teemoon, and the staging copy took all of it — an endless or huge
+     * Any app can share a stream to teemoon, and the staging copy took all of it — an endless or huge
      * stream filled the phone's disk. Over the cap the copy stops reading, throws (the import's existing "can't open"
      * card), and leaves no partial file behind.
      */

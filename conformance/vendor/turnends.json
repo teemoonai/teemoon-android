@@ -1506,7 +1506,7 @@
    }
   ],
   "mismatch": {
-   "rule": "Dropped only when a plain line stood before [DONE] and the response's hash alone differs. The model's name, the request's hash and the signed text's form must fit.",
+   "rule": "Dropped only when the stream holds a plain line (before [DONE]: a comment, another field than data or event, or a blank line that ends no event) and the response's hash alone differs. The model's name, the request's hash and the signed text's form must fit.",
    "cases": [
     {
      "plainTail": false,

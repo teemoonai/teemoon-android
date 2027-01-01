@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.0; 1.2.1 audit FIX 2, 2026-12-16): the trace half of each case —
+// ports: teemoonTests/ChatPathUntraceableTests.swift (iOS v1.3.2; 1.2.1 audit FIX 2): the trace half of each case —
 //        anUnboundLogWithItsBootLogPresentShowsTheFinding, theUnboundLogCause, noActionsInTheReportCause, noGPUNodeHostCause,
 //        aListedEnclaveWithNoReportCause, aRecordWithNoNodeReportNeverTraces, aBoundLogWithAHostIsPendingUntilTheWalkAnswers,
 //        theSessionsTraceFollowsItsScope. The rollup half (orange hero, orange lock, AmbiguousPathCopy) is app ChatPathUntraceableRollupTest:
@@ -9,7 +9,7 @@
 // compose_manager_attestation.actions, the record has no gpuNodeHost, a listed enclave has no report, the record has no node report. Rule:
 // only a path this attempt will still trace is PathTrace.Pending; one this record can't be traced from is PathTrace.Untraceable.
 //
-// android-only (1.2.1 audit F2): aFailedGitHubFetchIsUntraceableNotPending. Android's runningSection says null while no running body has
+// android-only: aFailedGitHubFetchIsUntraceableNotPending. Android's runningSection says null while no running body has
 // landed; a fetch that failed for every body left it null for good, so LEAKS read INCOMPLETE forever. iOS waits only while the fetch is in flight.
 //
 // Inputs: the live glm-5.3-flash GPU-node report in conformance/nearai-trust. Every fetch goes to a fake transport: no network.
@@ -80,10 +80,10 @@ class ChatPathUntraceableTest {
      * (a) said; only the walk needs the bind), so the rollup's untraceable walk has every running revision's page to add. Android-only shape:
      * the rows sit in [NearTrustScope.unboundRunning]. The sheet still reads none of them: no running row, no path, no image.
      *
-     * Rewritten for (1.2.2, kit sendgate 0.9.9; was anUnboundLogStillNamesWhatRunsForTheRollupOnly, which pinned 1.2.1: no pair, no
+     * Rewritten for 1.2.2 (kit sendgate 0.9.9; was anUnboundLogStillNamesWhatRunsForTheRollupOnly, which pinned 1.2.1: no pair, no
      * hash check, and a file that doesn't hash to the log's pin couldn't break an unbound scope). One rule on both platforms now: the unbound
      * log's files are compared with the bound log's pairs, and a mismatch is a hard break with the unconfirmed line, never the signed-log one.
-     * protects: one unbound-log rule on both platforms (the )
+     * protects: one unbound-log rule on both platforms
      */
     @Test fun anUnboundLogStillNamesWhatRunsAndItsFilesAreCompared() {
         val bound = scope(host)
@@ -191,7 +191,7 @@ class ChatPathUntraceableTest {
         assertEquals(PathTrace.Traced(ambiguous), s.chatPathTrace)
     }
 
-    // MARK: audit F2 (android-only)
+    // MARK: untraceable (android-only)
 
     private fun recordWithTheLiveReport() = AttestationRecord.preview.copy(gpuNodeHost = host, gpuNodeReport = report, gpuNonce = nonce, gpuIntelQuote = nodeQuote)
 

@@ -1,5 +1,5 @@
-// chat-search-titles (the maintainer approved, 2026-11-06, via pm): both platforms in 1.1.0. iOS's port of the same rule is in
-// flight; the ordering below is pm's (title matches first, then the index's order) until iOS's commit pins it.
+// Title search: both platforms in 1.1.0. iOS's port of the same rule is in
+// flight; the ordering below is ours (title matches first, then the index's order) until iOS's commit pins it.
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatRepository
@@ -31,7 +31,7 @@ object ChatListTitleSearch {
      *
      * Android differs from iOS 1.1.2's ChatListTitleSearch, which is given `\.title` (the stored title only): there a
      * never-renamed chat's first words are found by the message index, not as a title match (no bold title, no title-first order).
-     * Android keeps what a search finds and shows today (the maintainer, 2026-11-30); iOS matches it since cb7f3dc4 (the same rule:
+     * Android keeps what a search finds and shows today; iOS matches it since cb7f3dc4 (the same rule:
      * a stored title non-empty after trimming, else the first line of the first user text cut to 60 Characters; "image" and
      * "untitled" match nothing).
      */
@@ -40,7 +40,7 @@ object ChatListTitleSearch {
 
     /**
      * No index: title matches first, then the threads whose messages contain the text, each in the list's order — as
-     * iOS's fallback orders them (pm, 2026-11-06).
+     * iOS's fallback orders them.
      */
     fun fallbackShown(threads: List<ThreadEntity>, query: String, messageMatchIds: Set<String>, titleOf: (ThreadEntity) -> String? = { it.title }): List<ThreadEntity> {
         val byTitle = threads.filter { titleMatches(titleOf(it), query) }

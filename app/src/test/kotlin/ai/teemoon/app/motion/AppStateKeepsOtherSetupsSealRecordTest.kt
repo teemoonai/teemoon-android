@@ -1,6 +1,6 @@
-// android-side ( round 2, review N3; iOS port pending (1.2.2)).
+// android-side (iOS port pending (1.2.2)).
 //
-// D2 (the maintainer's process: 2026-12-18): deleting a near.ai setup never wipes another setup's seal record. AppState.remove
+// D2 (process): deleting a near.ai setup never wipes another setup's seal record. AppState.remove
 // cleared `nearai.sealedModels` on ANY near.ai delete, so deleting a second near.ai setup let the first one's sealed model go plain with
 // no ask. Robolectric (the motion package: its own JVM, never beside Paparazzi).
 package ai.teemoon.app.motion
@@ -54,7 +54,7 @@ class AppStateKeepsOtherSetupsSealRecordTest {
         assertNull("and every acceptance", prefs.getStringSet(SealedModels.ACCEPTED_KEY, null))
     }
 
-    /** R1 (review round 3): a delete takes the deleted setup's own acceptance, and leaves the model armed while near.ai setups remain. */
+    /** A delete takes the deleted setup's own acceptance, and leaves the model armed while near.ai setups remain. */
     @Test fun deletingAMessagesSetupTakesItsOwnAcceptance() {
         val a = Provider.nearAI.copy(id = "a")
         val b = Provider.nearAI.copy(id = "b", endpoint = "https://cloud-api.near.ai/v1/messages")

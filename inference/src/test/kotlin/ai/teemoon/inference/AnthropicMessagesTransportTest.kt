@@ -1,6 +1,6 @@
 // ports: teemoonTests/AnthropicMessagesTransportTests.swift @ iOS port pending (1.2.2)
 //
-//  (1.2.2): the Messages wire through the real OpenAiTransport and GenerationEngine, only the server stubbed.
+// 1.2.2: the Messages wire through the real OpenAiTransport and GenerationEngine, only the server stubbed.
 // What leaves (path, headers, bytes), what comes back (turn, echo, card usage), the errors, and the tool round's echo of
 // thinking and tool_use blocks (teemoon-ios docs/ANTHROPIC_MESSAGES.md §3–§5). Also the trust half of the transport: this
 // wire is plain TLS on every host, so it never seals, never carries a TEE context and never offers a reply-signature check
@@ -8,6 +8,7 @@
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.TeeContext
 import ai.teemoon.providers.ModelCapabilities
@@ -111,9 +112,8 @@ class AnthropicMessagesTransportTest {
     /** The transport exactly as the app builds it for [place] (AppState.transportFor, ChatViewModel): from the place's request URL. */
     private fun transport(place: Provider, wire: MessagesWire, apiKey: String = "k", maxTokens: Int? = null, effort: ReasoningEffort? = null,
                           affinityID: String? = null, teeContext: TeeContext? = null) =
-        OpenAiTransport(place.chatCompletionsUrl, place.model, apiKey = apiKey, authHeaderName = place.authHeaderName, client = wire.client,
-            teeContext = teeContext, extraParams = place.extraParams, providerName = place.name, effort = effort?.let { ReasoningEffort.For(it, place) },
-            affinityID = affinityID, maxTokens = maxTokens, anthropicThinking = AnthropicMessagesRequest.thinking(place))
+        OpenAiTransport(ai.teemoon.confidential.permitForTests(place, apiKey, teeContext), client = wire.client,
+            effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID, maxTokens = maxTokens)
 
     private fun parse(s: String): JsonObject = Json.parseToJsonElement(s).jsonObject
 
@@ -309,7 +309,7 @@ class AnthropicMessagesTransportTest {
         val near = anthropic("anthropic/claude-haiku-5-5", endpoint = "https://cloud-api.near.ai/v1/messages").copy(name = "near.ai")
         val key = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().public.encoded.takeLast(32).toByteArray()
         val record = AttestationRecord(composeHash = "test", mrtd = "test", osImageHash = "test", intelQuote = "", composeManifest = null, gpuArch = null,
-            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key,
+            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = NearSealedKey.today(key),
             quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "a")
         val context = TeeContext("https://cloud-api.near.ai/v1", near.model, "k", record, null, E2EEPeer(key))
         val wire = MessagesWire(MessagesWire.Reply(textReply))
@@ -418,7 +418,7 @@ class AnthropicMessagesTransportTest {
     }
 
     /**
-     * Review N5 (round 2). A Messages turn with no key carries no x-api-key, so the header test let the client follow a 307 and re-send
+     * Review N5. A Messages turn with no key carries no x-api-key, so the header test let the client follow a 307 and re-send
      * the whole conversation to another host. The wire itself decides: `noRedirects = messagesWire || has x-api-key`.
      */
     @Test fun aKeylessMessagesTurnIsNeverRedirectedEither() = runBlocking {

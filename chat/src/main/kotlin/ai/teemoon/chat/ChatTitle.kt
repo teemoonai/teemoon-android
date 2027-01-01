@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.0)
+// ports: teemoon/Chat/ChatTitle.swift (iOS v1.3.2)
 //
 // Generated chat titles (docs/CHAT_TITLES.md): the request's prompt, the reply's sanitiser, when a request is sent and what a
 // returned title may overwrite. Plain rules; the fixture is conformance/vendor/chattitles.json (kit chattitles 0.2.1,
@@ -234,7 +234,7 @@ object ChatTitleTrigger {
         val sendClear: Boolean,
         val triedThisLaunch: Boolean,
         /**
-         * An earlier completed reply was due but its send was not clear (backlog #46): the first clear completed reply takes its
+         * An earlier completed reply was due but its send was not clear: the first clear completed reply takes its
          * place. Without it a first reply sent on "send anyway" while a check ran passed the count with no title, and every later
          * reply counts 2 — the chat never got one. In the kit since chattitles 0.2.0.
          */
@@ -245,7 +245,7 @@ object ChatTitleTrigger {
         s.turnEnd == TurnEnd.COMPLETE && (s.completedReplies == 1 || s.owed) && ChatTitleWrite.effectiveSource(s.storedTitle, s.source) == null &&
             !hasText(s.storedTitle) && s.settingOn && s.sendClear && !s.triedThisLaunch
 
-    /** Due in every way but the send: the title is owed to the next completed reply whose send is clear (#46). */
+    /** Due in every way but the send: the title is owed to the next completed reply whose send is clear. */
     fun owesTitle(s: State): Boolean = !s.sendClear && shouldRequest(s.copy(sendClear = true))
 
     fun hasText(t: String?): Boolean = (t ?: "").any { !isSpaceOrNewline(it.toString()) }

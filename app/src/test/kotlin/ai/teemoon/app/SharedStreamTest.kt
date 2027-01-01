@@ -1,4 +1,4 @@
-// android-only: 1.1.1 audit B9 — what a share to teemoon may hand the image reader.
+// android-only: what a share to teemoon may hand the image reader.
 package ai.teemoon.app
 
 import ai.teemoon.app.imaging.ImageDecodeFrame

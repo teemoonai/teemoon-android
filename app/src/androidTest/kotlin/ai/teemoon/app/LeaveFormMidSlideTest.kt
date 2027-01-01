@@ -125,7 +125,7 @@ class LeaveFormMidSlideTest : RealClockDriver() {
     }
 
     /**
-     * protects: (a form let go to leave saves nothing), and the host's half of it (MainActivity's `gone`): while the sheet slides away the route has not
+     * protects: a form let go to leave saves nothing, and the host's half of it (MainActivity's `gone`): while the sheet slides away the route has not
      * moved, and a redraw then (a pull on a computer, ticking) told the form it was back, so the late answer saved it.
      */
     @Test fun aFormLetGoToLeaveSavesNothingThoughItIsRedrawnAsItSlides() {

@@ -14,7 +14,7 @@ dependencies {
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
 kotlin {
-    compilerOptions { optIn.add("ai.teemoon.nearai.SdkClockApi") }
+    compilerOptions { optIn.add("ai.near.inference.SdkClockApi") }
     sourceSets.named("main") { kotlin.srcDir(sdk.resolve("kotlin/testing/src/main/kotlin")) }
     sourceSets.named("test") { kotlin.srcDir(sdk.resolve("kotlin/testing/src/test/kotlin")) }
 }

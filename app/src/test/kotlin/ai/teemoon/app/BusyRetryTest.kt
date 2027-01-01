@@ -1,4 +1,4 @@
-// protects: "the app waits and tries again when near.ai is overloaded" (the maintainer's call, 2026-12-23; docs/SDK_ADOPTION.md, section 14;
+// protects: "the app waits and tries again when near.ai is overloaded" (docs/SDK_ADOPTION.md, section 14;
 // TLA+ busy-retry; iOS port pending (1.2.2)). A message is tried again up to four times within 20 s of waiting, each try held to all a first
 // send is; a stop, a switch or a check that changed ends it with nothing more sent; the chat shows one question and one answer, or one failure.
 //
@@ -6,6 +6,7 @@
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatRepository
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.chat.ThreadEntity
 import ai.teemoon.confidential.AttestationRecord
 import ai.teemoon.confidential.ConfidentialSession
@@ -102,7 +103,7 @@ class BusyRetryTest {
             pass(session, record); fetches = 0   // the session's own first check, at its start
             assertEquals(TrustSendPolicy.ALLOW, session.sendPolicy)
             vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, session = session, generatedTitlesEnabled = { false }, keyRevision = { key }, placeStands = { stands },
-                busyJitter = { random }, makeTransport = { _, _, _, tee, _, _, _ -> wire.transport(tee) })
+                busyJitter = { random }, makeTransport = { permit, _, _, _ -> val tee = permit.seal?.context; wire.transport(tee) })
         }
         val shown get() = vm.state.value
         val questions get() = shown.messages.count { it.role == "user" }
@@ -177,7 +178,7 @@ class BusyRetryTest {
         for ((what, change) in mapOf<String, (Chat) -> Unit>(
             "a check failed" to { it.session.dcapVerification = RecordDcapVerification(upToDate, DcapVerification.Failed("signature invalid")) },
             "NVIDIA can't be reached" to { it.session.gpuAttestation = NrasVerification.Inconclusive("couldn't reach nvidia") },
-            "a record with no key" to { pass(it.session, record.copy(gpuNonce = "next", modelEd25519PubKey = null)) })) {
+            "a record with no key" to { pass(it.session, record.copy(gpuNonce = "next", sealedKey = null)) })) {
             val c = Chat(this, wire(busy())); c.vm.send("hello"); runCurrent(); change(c); advanceUntilIdle()
             assertEquals("$what: nothing more leaves", 1, c.wire.at.size)
             val said = c.shown.lastError?.userMessage.orEmpty()
@@ -225,6 +226,25 @@ class BusyRetryTest {
         assertTrue("the question left sealed once, and stays marked", c.shown.messages.first { it.role == "user" }.isE2EE)
         val said = c.shown.lastError?.userMessage.orEmpty()
         assertTrue("said, and never 'nothing was sent': $said", said.isNotBlank() && "nothing was sent" !in said && said != ai.teemoon.confidential.GatewayPinRefused.USER_MESSAGE)
+    }
+
+    // protects: every verified machine's key went stale: near.ai is checked again and the message is sealed once more, to the new record; a second time ends the turn with near.ai's answer
+    @Test fun whenEveryKeyWentStaleTheCheckRunsAgainAndTheMessageGoesOnceMore() = runTest(dispatcher) {
+        val body = """{"error":{"message":"the model key is stale","code":"stale_model_key"}}"""
+        fun spent() = LlmError(LlmError.Source.Provider("near.ai"), LlmError.apiErrorMessage(body, 409, "near.ai"), httpStatus = 409, responseBody = body).because(ai.teemoon.inference.OpenAiTransport.KeysSpent())
+        val next = record.copy(gpuNonce = "next", fetchedAt = record.fetchedAt.plusSeconds(60))
+        val once = wire(spent()); val c = Chat(this, once, fetch = { next })
+        once.atSeal = { n -> if (n == 0) c.session.staleKeys.note(record.sealedKey!!, record) }
+        c.vm.send("hello"); advanceUntilIdle()
+        assertEquals("checked again once: ${c.shown.error}", 1, c.fetches)
+        assertEquals("the first to the old record, the second to the new one", listOf(record.gpuNonce, "next"), once.sealedWith.map { it?.gpuNonce })
+        assertEquals(listOf("an answer"), c.answers.map { it.text }); assertEquals(1, c.questions); assertEquals(null, c.shown.lastError)
+
+        val twice = wire(spent(), spent()); val d = Chat(this, twice, fetch = { next })
+        twice.atSeal = { n -> d.session.staleKeys.note(record.sealedKey!!, if (n == 0) record else next) }
+        d.vm.send("hello"); advanceUntilIdle()
+        oneFailure("the new record's keys are stale too", d, 2, spent().userMessage)
+        assertEquals(listOf(record.gpuNonce, "next"), twice.sealedWith.map { it?.gpuNonce })
     }
 
     /** Something of the reply is there (a search round's words): the turn ends as it always did. */

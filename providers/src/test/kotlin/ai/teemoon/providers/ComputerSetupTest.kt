@@ -1,6 +1,6 @@
 // ports: teemoonTests/ComputerSetupTests.swift @ iOS port pending (1.3)
 //
-//  2a + 2c + 3a, as 1.2.2 draws them (the maintainer's call, 2026-12-22; the words DRAFT): connect a computer asks what's
+// Computer setup, as 1.2.2 draws them (the words DRAFT): connect a computer asks what's
 // running on it and the pick fills the port, which is shown and used; when nothing answers, the title names the address asked
 // and three short tips say what to check; a server with no models says so, offers ollama's pull, and says why save is grey. No network
 // scan: teemoon only asks the address typed.

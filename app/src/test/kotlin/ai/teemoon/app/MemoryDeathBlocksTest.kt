@@ -1,4 +1,4 @@
-// protects (security review of the engine plan, 2026-12-20, and round 3): a heap-limit hit in Jetpack JavaScriptEngine ends the
+// protects (security review of the engine plan, and round 3): a heap-limit hit in Jetpack JavaScriptEngine ends the
 // one sandbox process the app has, and the platform can report it as a sandbox death (SandboxDeadException) rather than a memory
 // limit. Either way, a death while the real request runs is not retried (the same request would kill the next sandbox too): the
 // engine ends the check as a local fault, and here that fault blocks the send hard: no "send anyway", no sealed-unconfirmed send.
@@ -13,8 +13,8 @@ import ai.teemoon.confidential.DcapVerifier
 import ai.teemoon.confidential.KeptDocuments
 import ai.teemoon.confidential.NearSdkVerifiers
 import ai.teemoon.confidential.hardwareAt
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.verifier.TeemoonTestEngines
+import ai.near.inference.verifier.VerifierException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,9 +23,9 @@ import org.junit.Test
 import java.io.File
 
 class MemoryDeathBlocksTest {
-    private val fixtures = File("../vendor/nearai-inference-sdk-mobile/verifier-fixtures/go/internal/dcap/testdata")
+    private val fixtures = File("../vendor/nearai-inference-sdk-mobile/go/internal/dcap/testdata")
     private val quote = File(fixtures, "tdx_quote").readBytes()
-    private val pcs = File("../vendor/nearai-inference-sdk-mobile/verifier-fixtures/derived/intel-pcs")
+    private val pcs = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/derived/intel-pcs")
     // inside the collateral's window, one second before the SDK's Fixtures.TDX_NOW (the CRL's nextUpdate is the second after it): the
     // engine's two DCAP self-test requests verify this same quote at TDX_NOW, so the real request is told apart by its time
     private val now = 1_752_919_233L

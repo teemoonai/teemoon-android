@@ -1,6 +1,6 @@
 # The release artifact is built HERE, from the public tag, on a clean runner — never on a developer's machine.
-# The job produces the UNSIGNED universal APK and prints its sha256; the maintainer downloads it, signs it with
-# the app-signing key (which never leaves the maintainer's machine) and attaches it to the GitHub release.
+# The job produces the UNSIGNED universal APK and prints its sha256; it is then downloaded, signed with
+# the app-signing key (which never leaves the release machine) and attached to the GitHub release.
 # Signing adds only the signing block, so the signed release still matches a clean rebuild entry for entry
 # (docs/REPRODUCIBLE.md) — the check that release-verify.yml runs when the release is published.
 name: release-build
@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.ref || github.ref }}
+      - name: The near.ai SDK is the commit it names
+        run: python3 -I tools/vendor_sdk.py check
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin

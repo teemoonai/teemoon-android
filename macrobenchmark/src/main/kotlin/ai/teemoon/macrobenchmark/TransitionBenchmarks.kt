@@ -19,8 +19,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * Every push and pop in the app, one at a time (the maintainer, 2026-10-19: "sometimes you would actually see the new screen
- * animating in rather than it being smooth"). An iteration opens the hop's starting screen (setup, not measured), then
+ * Every push and pop in the app, one at a time (sometimes you would see the new screen
+ * animating in rather than it being smooth). An iteration opens the hop's starting screen (setup, not measured), then
  * pushes, rests, pops and rests. FrameTimingMetric covers the frames; TransitionMetric splits them into the animation
  * and what drew after it ended — content that lands after the slide is the second failure, invisible to frame times.
  *
@@ -131,7 +131,7 @@ private fun MacrobenchmarkScope.raiseSheet() {
 }
 /**
  * Scrolls the raised sheet until [selector] is on screen. The large detent shows settings' last row on the AVD, not on
- * the Pixel 8a (Test Lab 2026-10-21: "nothing matches credits" there, every iteration).
+ * the Pixel 8a (on Test Lab nothing matched "credits" there, every iteration).
  */
 private fun MacrobenchmarkScope.reveal(selector: BySelector) {
     val h = device.displayHeight; val x = device.displayWidth / 2

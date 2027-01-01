@@ -1,4 +1,4 @@
-// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.3.0; anUnclassifiedServerIsAskedOnceAndAnOllamaAnswerCounts,
+// ports: teemoonTests/ReasoningEffortTests.swift (iOS v1.3.2; anUnclassifiedServerIsAskedOnceAndAnOllamaAnswerCounts,
 //        aNoIsRememberedAndACloudHostIsNeverAsked)
 package ai.teemoon.providers
 
@@ -11,7 +11,7 @@ import org.junit.Test
 class FirstSendKindProbeTest {
     private fun provider(endpoint: String) = Provider(id = endpoint, name = "p", endpoint = endpoint, model = "m")
 
-    /** A self-hosted server nothing classified is asked once, on the first send (the maintainer: "Include"). */
+    /** A self-hosted server nothing classified is asked once, on the first send. */
     @Test fun anUnclassifiedServerIsAskedOnceAndAnOllamaAnswerCounts() = runTest {
         // A store that keeps nothing: the launch's yes still counts.
         val probe = FirstSendKindProbe(storedKind = { null }, isOllama = { asked++; true }, recordOllama = {})

@@ -2,7 +2,7 @@
 //        SwiftData. + android-only: a stop after the new reply showed text (the partial goes, the old reply comes back),
 //        and the restored reply keeps its own generating time.
 //
-// the maintainer, 2026-10-21 ("think-harder-keep-reply"): the old reply stays, dimmed, until the new one shows text; a failed,
+// Think harder keeps the reply: the old reply stays, dimmed, until the new one shows text; a failed,
 // stopped or interrupted Think Harder leaves it as it was. Build 50 deleted and saved it before asking, so a failure
 // lost the answer.
 package ai.teemoon.app
@@ -110,7 +110,7 @@ class ThinkHarderKeepReplyTest {
     private inner class Rig(val transport: Transport, sealed: Boolean = false) {
         val dao = Dao()
         val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks },
-            systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _, _, _, _ -> transport })
+            systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock }, makeTransport = { _, _, _, _ -> transport })
         init {
             dao.threads += ThreadEntity(id = "t", title = "why is the sky blue", timestamp = askedAt)
             dao.messages += MessageEntity(id = "q", threadId = "t", role = "user", content = "why is the sky blue", timestamp = askedAt, isE2EE = sealed)
@@ -221,7 +221,7 @@ class ThinkHarderKeepReplyTest {
         assertEquals("stopped", rig.dao.messages("t").last().status)
     }
 
-    /** review: a kill mid-Think-Harder must keep the old reply and must not re-ask at default effort. */
+    /** A kill mid-Think-Harder must keep the old reply and must not re-ask at default effort. */
     @Test fun anInterruptionKeepsTheOldReplyAndIsNotReasked() = runTest(dispatcher) {
         val transport = Transport(Transport.Mode.INTERRUPT)
         val rig = Rig(transport)
@@ -230,7 +230,7 @@ class ThinkHarderKeepReplyTest {
         // The next launch reads the store: the question has its answer, so nothing is left to resume.
         assertEquals(listOf("user", "assistant"), rig.dao.messages("t").map { it.role })
         val relaunched = ChatViewModel(repo = ChatRepository(rig.dao), threadId = "t", provider = { Provider.fireworks }, now = { clock },
-            makeTransport = { _, _, _, _, _, _, _ -> transport })
+            makeTransport = { _, _, _, _ -> transport })
         relaunched.restore(rig.dao.messages("t")); advanceUntilIdle()
         assertEquals(listOf("why is the sky blue", "OLD ANSWER"), relaunched.state.value.messages.map { it.text })
         assertEquals("asked once, and never again", 1, transport.sent.size)

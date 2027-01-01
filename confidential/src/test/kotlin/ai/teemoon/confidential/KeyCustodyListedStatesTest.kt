@@ -1,7 +1,7 @@
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; : no read report at all is unfinished, never checked or failed)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; design review: theSealedMarkFollowsTheListedEnclaves)
-// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.0; 1.1.1 audit A4: the scopes argument); (iOS v1.3.0; 1.1.1 audit A7, read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; no read report at all is unfinished, never checked or failed)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; aListedCheckStillMissingAtTheDeadlineReadsUnfinished)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; design review: theSealedMarkFollowsTheListedEnclaves)
+// ports: teemoonTests/KeyCustodyListedStatesTests.swift (iOS v1.3.2; the scopes argument); (iOS v1.3.2; read of 6acca8f3: theGPUVerdictIsAListedCheck, the gpu argument); before that
 //
 // Audit 1.1.1 A7: "teemoon checked every enclave near.ai listed" only when the list was read and every entry passed,
 // DCAP included. Card key-custody-listed-states v2 (approved 2026-11-19): five states, everyday = expert, no "chips".
@@ -73,7 +73,7 @@ class KeyCustodyListedStatesTest {
     }
 
     @Test fun theApprovedSentences() {
-        // Approved by the maintainer 2026-12-26 ("Use this text"): the first four
+        // Approved wording: the first four
         assertEquals("teemoon checked the hardware and key of each enclave near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKED))
         assertEquals("teemoon is checking the enclaves near.ai listed…", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.CHECKING))
         assertEquals("teemoon couldn't finish checking the enclaves near.ai listed.", KeyCustodyCopy.listedSentence(KeyCustodyCopy.Listed.UNFINISHED))
@@ -92,7 +92,7 @@ class KeyCustodyListedStatesTest {
         }
     }
 
-    /** 1.1.1 audit A9-6 (iOS): the expert tail is "doesn't have the private key" (2026-12-26), not "can't decrypt". */
+    /** iOS: the expert tail is "doesn't have the private key", not "can't decrypt". */
     @Test fun expertTailSaysTheGatewayDoesntHoldTheKey() {
         for (s in KeyCustodyCopy.Listed.entries) {
             val line = KeyCustodyCopy.whoGetsTheKeyExpert(s).detail

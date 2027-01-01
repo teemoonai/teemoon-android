@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.0; SendPrep, prepareSend, isPromptEmpty, Arrival —
+// ports: teemoon/Chat/ChatViewModel.swift (iOS v1.3.2; SendPrep, prepareSend, isPromptEmpty, Arrival —
 //        the pure send gate. NOT here: generate/retry/sendMessage are the view model and
 //        ChatGeneration; sendPolicy(session:) forwards to ConfidentialSession.sendPolicy;
 //        mustRefuseUnsealedSend is here too, since the E2EE row landed)
@@ -30,7 +30,7 @@ enum class SendPrep {
     BLOCKED_NO_MODEL,
     BLOCKED_DOWNLOADING,
     /**
-     * A running phone download: the question waits in the chat and goes when the file lands (#65 4a; HeldSendMachine).
+     * A running phone download: the question waits in the chat and goes when the file lands (HeldSendMachine).
      * Returned in BLOCKED_DOWNLOADING's place only when the caller says it can hold, and decided before trust, as that was.
      */
     HOLD_UNTIL_DOWNLOADED,

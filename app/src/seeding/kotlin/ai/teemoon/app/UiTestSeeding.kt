@@ -2,9 +2,9 @@ package ai.teemoon.app
 
 import kotlinx.coroutines.flow.first
 
-// ports: teemoon/App/ContentView.swift (the `--uitesting` seeding task, seededCloudProvider) (iOS v1.3.0)
-// ports: teemoon/App/UITestHostSecrets.swift (iOS v1.3.0; the OpenRouter and NVIDIA key files and presets)
-//        teemoon/App/UITestHostSecrets.swift (hostKeyFileNames, keyFromHostFile) (iOS v1.3.0)
+// ports: teemoon/App/ContentView.swift (the `--uitesting` seeding task, seededCloudProvider) (iOS v1.3.2)
+// ports: teemoon/App/UITestHostSecrets.swift (iOS v1.3.2; the OpenRouter and NVIDIA key files and presets)
+//        teemoon/App/UITestHostSecrets.swift (hostKeyFileNames, keyFromHostFile) (iOS v1.3.2)
 
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.Provider
@@ -171,7 +171,7 @@ object UiTestSeeding {
     const val EXTRA_AVAILABLE_MB = "seed_available_mb"
     /** The phone's RAM in GB that the "may not fit" floor reads (LocalMemory.belowFloor). */
     const val EXTRA_RAM_GB = "seed_ram_gb"
-    /** An Int: time that many SNP and DCAP verifies in this process, on the offline fixtures, and log them (VerifierTiming, #137). */
+    /** An Int: time that many SNP and DCAP verifies in this process, on the offline fixtures, and log them (VerifierTiming). */
     const val EXTRA_VERIFIER_TIMING = "seed_verifier_timing"
     const val KEY_DIR = "uitest-host-keys"
 
@@ -339,7 +339,7 @@ private fun seedPhoto(seed: Int): ChatRepository.NewAttachment {
         c.drawPaint(android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), a, b, android.graphics.Shader.TileMode.CLAMP) })
         val p = android.graphics.Paint().apply { color = android.graphics.Color.argb(90, 255, 255, 255) }
         for (k in 0 until 6) c.drawCircle(w * ((seed + k * 3) % 7 + 1) / 8f, h * ((seed * 5 + k) % 5 + 1) / 6f, w / 10f, p)
-        // fine vertical lines over the whole photo (a label's print, as in the maintainer's photo of 2026-12-08): detail a blur visibly removes, and
+        // fine vertical lines over the whole photo (a label's print, as in photo): detail a blur visibly removes, and
         // none of it horizontal, so a row's mean luma is smooth down the photo and a one-row seam stands out (TitleEdgeShapeTest's photo sweep)
         val line = android.graphics.Paint().apply { color = android.graphics.Color.argb(80, 0, 0, 0) }
         for (x in 0 until w step w / 40) c.drawRect(x.toFloat(), 0f, x + w / 200f, h.toFloat(), line)

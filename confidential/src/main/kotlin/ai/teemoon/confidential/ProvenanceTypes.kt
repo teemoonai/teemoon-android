@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; ModelLayerVerification and the nested
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; ModelLayerVerification and the nested
 //        ImageRef / Failure / ManifestProvenance value types only, hoisted to top level; the service
 //        that fetches GitHub attestations is ProvenanceService.kt)
 package ai.teemoon.confidential
@@ -20,8 +20,8 @@ sealed interface ModelLayerFetch {
     /** Could not fetch (network/HTTP error) — transient, not evidence of tamper. */
     data object FetchFailed : ModelLayerFetch
     /**
-     * The file is over [ProvenanceService.COMPOSE_FILE_MAX_BYTES] and was not read (backlog #108 round 4, kit sendgate 0.9.11 `recipe:
-     * tooLarge`; Android audit round 3, L6). The source was reached and the state is permanent, so it is not [FetchFailed] ("transient");
+     * The file is over [ProvenanceService.COMPOSE_FILE_MAX_BYTES] and was not read (kit sendgate 0.9.11 `recipe:
+     * tooLarge`). The source was reached and the state is permanent, so it is not [FetchFailed] ("transient");
      * nothing was hashed, so it is never a mismatch. The policy of couldn't-check: it allows, and it never ends a known mismatch.
      */
     data object TooLarge : ModelLayerFetch
@@ -38,7 +38,7 @@ enum class ModelLayerVerification {
     HASH_MISMATCH,
     /** Could not reach the source to check — transient, advisory only. */
     FETCH_FAILED,
-    /** The recipe file is over 512 KB and was not read: can't be checked on this device. Advisory, like [FETCH_FAILED], but not transient (round 4). */
+    /** The recipe file is over 512 KB and was not read: can't be checked on this device. Advisory, like [FETCH_FAILED], but not transient. */
     TOO_LARGE,
 }
 

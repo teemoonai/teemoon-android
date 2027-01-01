@@ -1,4 +1,4 @@
-// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.0; hardFailurePolicy_matchesPlan and summaryDCAPRow_states
+// ports: teemoonTests/DCAPServiceTests.swift (iOS v1.3.2; hardFailurePolicy_matchesPlan and summaryDCAPRow_states
 //        only — the service tests run dcap-qvl over the captured collateral snapshot and port with the
 //        quote/collateral fixture classes)
 package ai.teemoon.confidential
@@ -33,7 +33,7 @@ class DcapVerificationTest {
         val record = AttestationRecord(
             composeHash = "", mrtd = "", osImageHash = "", intelQuote = "0402deadbeef",
             composeManifest = null, gpuArch = null, gpuNodeComposeHash = null, modelFileHash = null,
-            signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
+            signingAddress = null, gpuSigningAddress = null, sealedKey = null,
             quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null,
             fetchedAt = Instant.now(), providerID = "p",
         )

@@ -37,11 +37,16 @@ known limits found since are in [`CHANGELOG.md`](CHANGELOG.md), and where Androi
 - NVIDIA Remote Attestation Service (NRAS) handling of GPU evidence: the GPU verdict is computed by
   NVIDIA's service (nras.attestation.nvidia.com), not on the phone; the app checks the signature on its
   answer (ES384, by Nimbus JOSE+JWT inside the same SDK, with the phone's own provider) and what it says (`confidential/NearSdk.kt`)
-- E2EE: near.ai's v4 envelope, the X25519/XChaCha20-Poly1305 seal of the whole request and the
-  reply opener (teemoon's port of near.ai's SDK, called from `confidential/E2EESeal.kt`), the binding of the
+- E2EE: near.ai's v4 envelope, the seal of the whole request and the reply opener: X-Wing (ML-KEM-768 and
+  X25519) with AES-256-GCM, or X25519 with XChaCha20-Poly1305 for a model with no post-quantum key
+  (teemoon's port of near.ai's SDK, called from `confidential/E2EESeal.kt`), the binding of the
   encryption key to the model quote's `report_data`, and the reply signatures: a reply counts as
   verified only when the model node's key, bound to its quote, signed it; a signature by the
   gateway's key is gateway trust only (`confidential/TeeSignature.kt`)
+- the send check (`confidential/SendGate.kt`): whether a message or a chat title may go, and whether it must be encrypted.
+  The network code sends only with the permit this check gives (`SendPermit`)
+- the pause after a reply that fails its signature check (`confidential/SignatureHold.kt`): what starts it, what ends it, and
+  that no message or chat title goes to that model meanwhile
 - the pin of near.ai's gateway: its TLS key bound by its quote, and the pinned connection the
   sealed requests use (`confidential/GatewayTLS.kt`)
 - the cleartext gate: nothing public is ever reached over plain HTTP
@@ -64,6 +69,7 @@ near.ai models outside its enclaves, near.ai's /v1/messages and every other clou
 - **Outside the pin:** chats to near.ai models outside its enclaves, and a send after "send anyway", carry your near.ai key outside the pin, under ordinary TLS, as [`docs/ANDROID_NATIVE.md`](docs/ANDROID_NATIVE.md) lists under "what the gateway pin does not cover".
 - **Blocks:** a failed check of the enclave's hardware, key, certificate or boot log blocks sending, and so does an action log its quote contradicts or a running file that doesn't match the hash the action log pins.
 - **The boot log:** near.ai sends a report's boot log twice, as the report's own `event_log` and in `info.tcb_info`. teemoon reads the copy that replays exactly to the quote's RTMR3, and every fact comes from it. The other copy may be behind it or go on beyond it, and nothing is read from it. The report is refused if no copy replays, if the two say something different where both have an entry, if the part only the other copy has names the guest (compose file, guest OS, instance, app, key service), or if either copy can't be read. The compose manager's log, which comes with its own quote, is not one of the two. For a report near.ai's SDK verified, the SDK's reading of the report's own `event_log` counts too, and teemoon's reading of the copies must say the same.
+- **A reply that fails its signature check:** teemoon stops sending to that near.ai model and checks its enclaves again. If they pass, you choose whether to send; if they fail, or the check can't finish, sending stays blocked. If a second reply fails before one checks out, no message goes to that model until the app is restarted. A signature that doesn't arrive, or that teemoon can't read, blocks nothing. The pause is kept in memory only.
 - **Blocks when unfinished:** a check it can't finish blocks too, with no "send anyway", when near.ai's verifier module itself fails on the phone, a revocation list is out of date, AMD's key server gives no certificate for the chip, the enclave list didn't load, the model host's report never came, or Intel can't be reached and none of its data for the gateway's or an enclave's quote is kept on the phone.
 - **Asks first:** it asks first, with "send anyway", when NVIDIA's service or the probe of the model host's certificate can't be reached, when Intel can't be reached for the model host's own quote, when the enclave sent no GPU evidence, or when teemoon's own code around near.ai's verifier fails.
 - **A file check can end after a send:** the comparison of the running compose file and model recipe with the action log's pins runs after the hardware and key checks and does not hold a send. A mismatch found after a send blocks the next one; a file that can't be fetched, or is too large to read, does not block.
@@ -73,18 +79,23 @@ near.ai models outside its enclaves, near.ai's /v1/messages and every other clou
 
 - **A request to Sigstore for its current keys.** to check who built near.ai's images, teemoon asks sigstore's server (tuf-repo-cdn.sigstore.dev) for the keys it uses now. it can see your IP address, the time and which version of the keys your phone has, not you, your chat or the image.
   It is asked only when a build proof of a near.ai image is about to be checked: about once a week, once a day while it can't be
-  reached, and at most once a day more when a proof names a key teemoon doesn't have. So never at launch and never for another
+  reached, at most once a day more when a proof names a key teemoon doesn't have, and at most once a
+  minute while the keys it has were withdrawn and newer ones aren't here. So never at launch and never for another
   provider. Each request is a plain GET of a public file, made by the SDK, with no
   credential, no cookie and no app or device name (`confidential/SigstoreKeys.kt`). Its answer is checked against keys in the app and kept on the
   phone, out of backups. Neither the check of the enclaves nor a message waits for it; the image rows may come up to eight seconds later.
-- **No forward secrecy.** A sealed request (near.ai's E2EE v4) is sealed with a key the phone draws
-  new for that request and the model's own key, which is long-lived and the same on every request
-  (`confidential/E2EESeal.kt`); each reply is keyed from that request's secret. Anyone who later obtains the
-  model's key can open requests and replies captured on the way.
-- **One key, many enclaves.** near.ai runs each model on more than one enclave, and they share that
-  key; near.ai's key service decides which get it. The app checks every enclave near.ai lists for the
-  model before a sealed send; an enclave the key service admits that near.ai doesn't list is not
-  checked.
+- **No forward secrecy per message.** Each request is sealed with fresh key material to a key the enclave
+  holds (`confidential/E2EESeal.kt`), and each reply is keyed from that request's secret. Anyone who later
+  obtains the enclave's key can open requests and replies captured on the way. A post-quantum key belongs to
+  one enclave. When it is replaced, and whether the old one is erased, is near.ai's to say; the app can't
+  check either. The key of a model with no post-quantum key is long-lived and the same on every request.
+- **One key, many enclaves, without post-quantum.** With post-quantum encryption each enclave has its own
+  key, and the app seals only to one it checked. For a model with no post-quantum key, its enclaves share one
+  key, and near.ai's key service decides which get it. The app checks every enclave near.ai lists before a
+  sealed send; an enclave the key service admits that near.ai doesn't list is not checked.
+- **near.ai can hold back post-quantum.** When near.ai says it has no post-quantum key for a model, the app
+  uses the earlier encryption and the trust page says so. That answer is not signed, so a dishonest gateway
+  could force it. The earlier encryption still goes only to an enclave that passed the checks.
 - **On Intel hardware, the guest system says itself which image it is.** The boot registers (MRTD, RTMR0–2)
   are in the quote, but the app doesn't compare them with a published build. The compose file's fingerprint
   is in the quote too; that the images it names are what runs depends on the guest system being the one it
@@ -116,7 +127,7 @@ makes. The verifier's answer is computed in it, and a heap-limit hit by any isol
 for all of them (the check that was running ends as "couldn't check" and blocks). So:
 
 - **Only the verifier engine package uses it.** No class outside
-  `ai.teemoon.nearai.verifier.android` (the SDK's adapter, built by `:nearai-verifier-android`;
+  `ai.near.inference.verifier.android` (the SDK's adapter, built by `:nearai-verifier-android`;
   that package itself, not a subpackage) may reference `androidx.javascriptengine`, and no build
   script but that module's and the vendored adapter's declares the dependency, by name or through
   a version-catalog alias or bundle (the catalog is read and each alias resolved). Skills, and
@@ -129,7 +140,7 @@ for all of them (the check that was running ends as "couldn't check" and blocks)
   Kotlin app code gets a `WasmEngine` from `AndroidVerifierEngine.create(context)` (the process's
   one engine, holding the one sandbox connection) and nothing that evaluates its own JavaScript.
   Kotlin's `internal` is public in bytecode, so the rule is also checked on the compiled classes:
-  no class outside `ai.teemoon.nearai.verifier` names the seam, the hooks or the connector, and
+  no class outside `ai.near.inference.verifier` names the seam, the hooks or the connector, and
   only `AppState` (and the classes compiled out of it) names `AndroidVerifierEngine`.
 - **Enforced by** `JsEngineConfinementTest` (app unit tests, which fail the build): the constant
   pool of every main class compiled for the debug, release and benchmark variants of every module,
@@ -166,8 +177,8 @@ functions with its optimizing compiler only after warm-up, so a bug there appear
 self-test has passed and could change a later verdict without failing anything on the phone.
 Nothing in the app detects that case. What covers it is outside the app: the device suite
 `JsEngineDriftDeviceTest` runs all 38 cross-check requests and then 200 warm iterations of each
-on one engine, every reply against its pinned hash, and `.github/workflows/device-drift.yml`
-(run by hand) is to be run for each new WebView version. That is a sample, run after the
+on one engine, every reply against its pinned hash, and it
+is to be run by hand for each new WebView version. That is a sample, run after the
 version ships, on the devices it is run on; it is not a guarantee for every phone.
 
 Also in scope, and treated with the same severity as a code vulnerability: **the UI

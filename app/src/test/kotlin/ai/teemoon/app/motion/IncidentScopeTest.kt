@@ -1,4 +1,4 @@
-// The incident's scope reaches every near.ai chat (the maintainer 2026-11-27, relayed: "it doesn't appear when model is near kimi k3").
+// The incident's scope reaches every near.ai chat (relayed).
 // The 6–8 november record is scoped provider:nearai, so a plain near.ai chat (an attested-3p model such as Kimi K3, with no
 // confidential endpoint) is in it as much as a sealed one. The snapshot dropped every incident for a chat with nothing to attest
 // (AttestationState.NONE), so the chat's band (MainActivity reads trust.everydayIncident) and the trust sheet's card never showed.

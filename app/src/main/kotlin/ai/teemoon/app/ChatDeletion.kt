@@ -18,8 +18,8 @@ import kotlinx.coroutines.withContext
 /**
  * The chat list's single delete (swipe or row menu, then "delete"): the row leaves on the tap, the store work follows.
  *
- * THE ROW GOES THE MOMENT YOU TAP (the maintainer, 2026-12-17, 1.2.2, seen on the iPhone: "the row stays on screen about
- * 1 s before it goes").
+ * THE ROW GOES THE MOMENT YOU TAP (1.2.2; seen on the iPhone: the row stayed on screen about
+ * 1 s before it went).
  * The delete ran `runBlocking { repo.delete(id) }` on the main thread: the cascade of every message and image row with
  * secure_delete zeroing each freed page, then the attachment sweep over the whole image directory, and only then did
  * Room's list query re-run and drop the row. Its cost grows with the chat and the phone's flash, and all of it held

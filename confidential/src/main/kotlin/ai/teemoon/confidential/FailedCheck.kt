@@ -1,4 +1,4 @@
-// android-only for now: Android leads this slice (1.2.2, #131; the maintainer's call, 2026-12-17). iOS port pending (1.2.2).
+// android-only for now: Android leads this slice. iOS port pending (1.2.2).
 // The kinds, the eight everyday sentences and the two kind rules are iOS's (teemoon/Confidential/VerifyFailure.swift, iOS port pending
 // (1.2.2)): one reason table on both platforms. Change a sentence there and here together, never here alone.
 // Display only. Nothing here is read by the send gate: `e2eeDegradedReason`, `sendPolicy` and the confirmation key are untouched,
@@ -9,10 +9,10 @@ import java.time.Instant
 
 /**
  * The one check a held send names (iOS VerifyFailure.Kind, the same nineteen in the same order). The everyday trust page reads
- * [CheckFailure.plain] in two places, the header and the step under "your message", so the two can never name different checks (#131:
+ * [CheckFailure.plain] in two places, the header and the step under "your message", so the two can never name different checks (once
  * the header said a listed enclave failed while the step said the model's key wasn't available).
  *
- * [sentence] is the everyday sentence, final for 1.2.2 (the maintainer's wording, 2026-12-17): each claims only what the failed
+ * [sentence] is the everyday sentence, final for 1.2.2 (ing): each claims only what the failed
  * check shows, and none says who is at fault. null: the ask's line is already one plain sentence, and it is shown as it is. Expected
  * and seen values stay in the expert view.
  */
@@ -49,7 +49,7 @@ enum class FailedCheck(val sentence: String?) {
 
     companion object {
         /**
-         * Final, 1.2.2 (the maintainer's wording, 2026-12-17): the everyday code step when the running code has no trace to public source (iOS VerifyFailure.codeNotTraced).
+         * Final, 1.2.2 (ing): the everyday code step when the running code has no trace to public source (iOS VerifyFailure.codeNotTraced).
          * Never in the header: the headline does not speak for the code check.
          */
         const val CODE_NOT_TRACED = "the running code couldn't be traced to public source."
@@ -70,9 +70,9 @@ enum class FailedCheck(val sentence: String?) {
             ModelCandidates.Why.KEY_NOT_IN_QUOTE, ModelCandidates.Why.KEY_DIFFERS -> if (read) KEY_NOT_BOUND else LISTED_ENCLAVE
             ModelCandidates.Why.NONCE -> if (read) NONCE else LISTED_ENCLAVE
             ModelCandidates.Why.MR_CONFIG, ModelCandidates.Why.BOOT_LOG -> if (read) CODE_MISMATCH else LISTED_ENCLAVE
-            // no quote and no report this build reads: such an entry names no instance, so it is the list's either way (#130)
+            // no quote and no report this build reads: such an entry names no instance, so it is the list's either way
             ModelCandidates.Why.KEY_PROVIDER_DIFFERS, ModelCandidates.Why.NO_QUOTE -> LISTED_ENCLAVE
-            // AMD SEV-SNP (#130): AMD's key server gave no answer, or the processor is one teemoon has no firmware floor for. The check
+            // AMD SEV-SNP: AMD's key server gave no answer, or the processor is one teemoon has no firmware floor for. The check
             // couldn't run; the line says which. It still blocks: the kind is what the page says, never what the gate does.
             ModelCandidates.Why.HARDWARE_UNREACHABLE, ModelCandidates.Why.UNKNOWN_CPU, ModelCandidates.Why.LOCAL_FAULT, ModelCandidates.Why.ENGINE_UNAVAILABLE,
             ModelCandidates.Why.REVOCATION_UNCHECKED, ModelCandidates.Why.COLLATERAL_UNUSABLE, ModelCandidates.Why.HARDWARE_BUSY -> CHECK_UNFINISHED
@@ -98,33 +98,32 @@ enum class FailedCheck(val sentence: String?) {
             TrustScopeText.KeyRejected.REASON -> KEY_REJECTED
             ListedEnclaveReason.LIST_FAILED -> LIST_NOT_LOADED
             ListedEnclaveReason.ENCLAVE_FAILED, ListedEnclaveReason.BOOT_LOG, ListedEnclaveReason.OTHER_KEY, ListedEnclaveReason.OTHER_KEY_SERVICE,
-            // the key-service split among AMD reports (#130, the maintainer's wording 2026-12-17): its own line, the same kind as before it had one
+            // the key-service split among AMD reports (ing): its own line, the same kind as before it had one
             ListedEnclaveReason.KEY_SERVICE_REPORTS_DISAGREE,
             ListedEnclaveReason.NO_TDX_QUOTE -> LISTED_ENCLAVE
-            // AMD SEV-SNP (#130). A report AMD's chain refuses is a failed hardware quote: the read enclave's here, and a listed entry's is
+            // AMD SEV-SNP. A report AMD's chain refuses is a failed hardware quote: the read enclave's here, and a listed entry's is
             // read off the record ([ConfidentialSession.checkFailure]). iOS port pending (1.2.2).
             ListedEnclaveReason.AMD_REPORT_FAILED -> READ_QUOTE
             ListedEnclaveReason.AMD_UNREACHABLE, ListedEnclaveReason.AMD_UNKNOWN_CPU -> CHECK_UNFINISHED
-            // near.ai's verifier could not run on this phone (#137 round 2): a check that couldn't run, said as a fault here (drafts)
+            // near.ai's verifier could not run on this phone: a check that couldn't run, said as a fault here (drafts)
             ListedEnclaveReason.AMD_LOCAL_FAULT, ConfidentialSession.DCAP_LOCAL_FAULT -> CHECK_UNFINISHED
-            // near.ai's verifier cannot run on this phone at all (#137 §11; draft line): a check that couldn't run
+            // near.ai's verifier cannot run on this phone at all (§11; draft line): a check that couldn't run
             ListedEnclaveReason.ENGINE_UNAVAILABLE -> CHECK_UNFINISHED
-            // AMD's revocation list outside its window after a fresh fetch (round 4): a check that couldn't finish (draft line)
+            // AMD's revocation list outside its window after a fresh fetch: a check that couldn't finish (draft line)
             ListedEnclaveReason.AMD_CRL_STALE -> CHECK_UNFINISHED
-            // a revocation list (Intel's, or AMD's) or AMD's certificates that couldn't be used: checks that couldn't finish (draft lines,
-            // security review of #137, 2026-12-19)
+            // a revocation list (Intel's, or AMD's) or AMD's certificates that couldn't be used: checks that couldn't finish (draft lines)
             ConfidentialSession.INTEL_CRL_STALE, ListedEnclaveReason.AMD_COLLATERAL_UNUSABLE -> CHECK_UNFINISHED
-            // AMD's key server rate-limiting the chip's certificate (#155): a check that couldn't finish yet
+            // AMD's key server rate-limiting the chip's certificate: a check that couldn't finish yet
             ListedEnclaveReason.AMD_BUSY -> CHECK_UNFINISHED
             ReadEnclaveReason.NOT_LISTED -> NOT_LISTED
             ReadEnclaveReason.DCAP, ReadEnclaveReason.QUOTE_FAILED -> READ_QUOTE
             // the read enclave's code against its own record: the manifest, its boot log, its action log, its recipe
             ReadEnclaveReason.CODE, NearTrustScope.BOOT_LOG_BROKEN, NearTrustScope.ACTION_LOG_BROKEN,
             NearTrustScope.RECIPE_UNVERIFIED -> CODE_MISMATCH
-            // backlog #108 beside #131 (1.2.2; iOS port pending (1.2.2)): a running file that doesn't match a log no hardware confirms, or one whose
+            // 1.2.2 (iOS port pending (1.2.2)): a running file that doesn't match a log no hardware confirms, or one whose
             // log's check is still out. The line is the one wording every surface shows for that block (ConfidentialSession.blockFraming), so
             // the kind must be one with no sentence of its own: CODE_MISMATCH's would say "doesn't match its own record", the claim an
-            // unconfirmed block may not make. Until #108 the unbound form of the recipe line stood here as CODE_MISMATCH.
+            // unconfirmed block may not make. Before 1.2.2 the unbound form of the recipe line stood here as CODE_MISMATCH.
             // The can't-recheck line is the same kind (iOS names this no-sentence kind runningUnconfirmed; the display is the same).
             TrustScopeText.UnboundRunning.REASON, TrustScopeText.UnboundRunning.CHECKING_REASON,
             TrustScopeText.UnboundRunning.CANNOT_RECHECK_REASON -> CHECK_UNFINISHED
@@ -161,8 +160,8 @@ data class CheckFailure(val check: FailedCheck, val line: String,
 
 /**
  * The session's failed check, or null when the gate names nothing (nothing failed, or nothing is known yet). The line and its kind are
- * chosen together, in the gate's own order, where the line is chosen ([ConfidentialSession.e2eeDegradedBlock]; security review of #137,
- * 2026-12-19): no kind is read back off the copy. Until then the kind was matched from the line ([FailedCheck.ofLine]), with the
+ * chosen together, in the gate's own order, where the line is chosen ([ConfidentialSession.e2eeDegradedBlock]), so that
+ * no kind is read back off the copy. Until then the kind was matched from the line ([FailedCheck.ofLine]), with the
  * unreached and listed-enclave lines narrowed off the record afterwards.
  */
 fun ConfidentialSession.checkFailure(): CheckFailure? = e2eeDegradedBlock
@@ -176,7 +175,7 @@ data class ReverifyAttempt(val endedAt: Instant, val before: CheckFailure?)
 
 /**
  * The trust page's status line around a re-verify, as data (the view formats only the clock time, in the device's own format).
- * The words are final (the maintainer's wording, 2026-12-17).
+ * The words are final (ing).
  */
 sealed interface ReverifyStatus {
     /** A user re-verify's fetch is running. */

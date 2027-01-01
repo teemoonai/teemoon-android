@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS v1.3.0)
+// ports: teemoonTests/ModelDefaultRuleTests.swift (iOS v1.3.2)
 package ai.teemoon.providers
 
 import org.junit.After
@@ -178,7 +178,7 @@ class ModelDefaultRuleTest {
         assertNull(ModelDefaultRule.StrongestOpenWeight.resolve(emptyList()))
     }
 
-    /** protects: no rule starts a setup on an abliterated model while it has another to take (the maintainer, 2026-12-27): near.ai's is listed first, at the normal one's price. By id or by name, in any case. */
+    /** protects: no rule starts a setup on an abliterated model while it has another to take: near.ai's is listed first, at the normal one's price. By id or by name, in any case. */
     @Test fun noRulePicksAnAbliteratedModel() {
         val loud = km("z-ai/glm-5.2-Abliterated", "$9.00/$9.00", "2M"); val named = km("z-ai/glm-x", "$9.00/$9.00", "2M").copy(displayName = "GLM X (abliterated)"); val plain = km("z-ai/glm-5.2", "$1.40/$4.40", "1M")
         val models = listOf(loud, named, plain).map { it.copy(openWeights = true) }

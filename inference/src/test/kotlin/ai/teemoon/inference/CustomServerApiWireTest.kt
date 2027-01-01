@@ -1,6 +1,6 @@
 // android-first: iOS port pending (1.2.2)
 //
-// A custom server speaks one of two APIs and the user is never asked which (the maintainer's call, 2026-12-22). Each case goes the
+// A custom server speaks one of two APIs and the user is never asked which. Each case goes the
 // whole way over real sockets: the form's "connect", its save check, and the first message of the setup it saved, against a server on
 // loopback that records every request. What must hold: the three use one API, the key travels in that API's header, a refused key is
 // tried in the other header once, and no other host ever sees it.

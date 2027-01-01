@@ -1,6 +1,6 @@
-// ports: teemoonTests/ConformanceLoadingVectors.swift (iOS v1.3.0; the consuming half, against conformance/loading.json)
+// ports: teemoonTests/ConformanceLoadingVectors.swift (iOS v1.3.2; the consuming half, against conformance/loading.json)
 //
-// The on-device load line (strings approved by the maintainer 2026-10-25/26 via review; first-load rule agreed with iOS
+// The on-device load line (strings approved; first-load rule agreed with iOS
 // 2026-10-26). The expected lines are worked by hand in iOS from the rule; the vector is the contract.
 package ai.teemoon.app
 

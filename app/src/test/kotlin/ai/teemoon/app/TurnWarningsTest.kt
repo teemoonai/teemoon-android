@@ -8,7 +8,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * 1.1.1 audit B11: a turn warning reaches the system log, which any app with READ_LOGS and every bug report can read.
+ * A turn warning reaches the system log, which any app with READ_LOGS and every bug report can read.
  * Some warnings carry text the app did not choose — a verifier's mismatch detail, a fetch error, an exception's message
  * — so in a release build the line names the warning's kind and nothing else, the way iOS's `Logger` redacts its
  * interpolations as `<private>` outside a debugger.

@@ -1,0 +1,197 @@
+{
+ "name": "client",
+ "op": "inference_client",
+ "about": "The inference client: the Go SDK's NewInferenceClient against a gateway in memory. The gateway serves reports whose Intel answer is fixed (the Go SDK's fakeCloud), and answers each inference endpoint from `cloud.replies`, in order, the last one again. `signature` changes what the signature endpoint serves. A `send` step is a POST through the client's verified transport (the Go SDK's HTTPClient(), these SDKs' InferenceClient.stream), read to its end. The answer is each step's result (`waited_ms` is the time the step spent in retry delays on the test clock, or \"jitter\" where the Go SDK's random backoff decides) and every request that reached the gateway: method, path, query, header fields with names in lower case, and the body of a POST. The nonce of a report request is {nonce}, a model key is named by the order in which requests first used it, the client's reply key is {client_key}, and a sealed body is recorded as sealed. TLS binding is off in every case: the Go SDK's Go client pins only on its own transport type.",
+ "cases": [
+  {
+   "id": "headers",
+   "note": "the client's credentials win; nothing describes another body or another encryption; Chat keeps the caller's X-Api-Key, Messages takes the client's",
+   "client": {
+    "headers": {
+     "X-Org": "acme",
+     "X-Api-Key": "client-key",
+     "Api-Key": "dropped"
+    }
+   },
+   "cloud": {
+    "replies": {
+     "chat/completions": [
+      {
+       "status": 200,
+       "headers": {
+        "Content-Type": "application/json"
+       },
+       "body": "{\"id\":\"chat-1\",\"choices\":[{\"message\":{\"content\":\"answer\"}}]}"
+      }
+     ],
+     "messages": [
+      {
+       "status": 200,
+       "headers": {
+        "Content-Type": "application/json"
+       },
+       "body": "{\"id\":\"msg_1\"}"
+      },
+      {
+       "status": 200,
+       "headers": {
+        "Content-Type": "application/json"
+       },
+       "body": "{\"id\":\"msg_2\"}"
+      }
+     ]
+    }
+   },
+   "steps": [
+    {
+     "op": "send",
+     "endpoint": "chat/completions",
+     "body": "{\"model\":\"canonical/model\",\"messages\":[{\"role\":\"user\",\"content\":\"review\"}]}",
+     "headers": {
+      "authorization": "Bearer stolen",
+      "Api-Key": "caller",
+      "x-org": "caller",
+      "X-Trace": "1",
+      "Content-Encoding": "gzip",
+      "Digest": "x",
+      "X-Signing-Algo": "ecdsa",
+      "X-Model-Pub-Key": "00",
+      "X-Client-Pub-Key": "00",
+      "X-Key-Mode": "ephemeral",
+      "Accept-Encoding": "br",
+      "Content-Type": "text/plain",
+      "X-Api-Key": "caller-key"
+     }
+    },
+    {
+     "op": "send",
+     "endpoint": "messages",
+     "body": "{\"model\":\"canonical/model\",\"max_tokens\":16,\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}",
+     "headers": {
+      "authorization": "Bearer stolen",
+      "Api-Key": "caller",
+      "x-org": "caller",
+      "X-Trace": "1",
+      "Content-Encoding": "gzip",
+      "Digest": "x",
+      "X-Signing-Algo": "ecdsa",
+      "X-Model-Pub-Key": "00",
+      "X-Client-Pub-Key": "00",
+      "X-Key-Mode": "ephemeral",
+      "Accept-Encoding": "br",
+      "Content-Type": "text/plain",
+      "X-Api-Key": "caller-key"
+     }
+    },
+    {
+     "op": "send",
+     "endpoint": "messages",
+     "body": "{\"model\":\"canonical/model\",\"max_tokens\":17,\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}",
+     "headers": {
+      "anthropic-version": "2024-01-01"
+     }
+    }
+   ],
+   "may_also_ask": [
+    "GET /v1/attestation/report?model=canonical/model"
+   ],
+   "expect": {
+    "requests": [
+     {
+      "headers": {
+       "x-no-aliasing": "true",
+       "x-org": "acme"
+      },
+      "method": "GET",
+      "path": "/v1/attestation/report",
+      "query": {
+       "include_tls_fingerprint": "false",
+       "nonce": "{nonce}",
+       "signing_algo": "ed25519"
+      }
+     },
+     {
+      "headers": {
+       "authorization": "Bearer test",
+       "x-api-key": "client-key",
+       "x-no-aliasing": "true",
+       "x-org": "acme"
+      },
+      "method": "GET",
+      "path": "/v1/model/canonical%2Fmodel",
+      "query": {}
+     },
+     {
+      "body": "{\"model\":\"canonical/model\",\"messages\":[{\"role\":\"user\",\"content\":\"review\"}]}",
+      "headers": {
+       "accept-encoding": "identity",
+       "authorization": "Bearer test",
+       "content-type": "application/json",
+       "x-api-key": "caller-key",
+       "x-no-aliasing": "true",
+       "x-org": "caller",
+       "x-trace": "1"
+      },
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "query": {}
+     },
+     {
+      "body": "{\"model\":\"canonical/model\",\"max_tokens\":16,\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}",
+      "headers": {
+       "accept-encoding": "identity",
+       "anthropic-version": "2023-06-01",
+       "authorization": "Bearer test",
+       "content-type": "application/json",
+       "x-api-key": "client-key",
+       "x-no-aliasing": "true",
+       "x-org": "caller",
+       "x-trace": "1"
+      },
+      "method": "POST",
+      "path": "/v1/messages",
+      "query": {}
+     },
+     {
+      "body": "{\"model\":\"canonical/model\",\"max_tokens\":17,\"stream\":false,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}",
+      "headers": {
+       "accept-encoding": "identity",
+       "anthropic-version": "2024-01-01",
+       "authorization": "Bearer test",
+       "content-type": "application/json",
+       "x-api-key": "client-key",
+       "x-no-aliasing": "true",
+       "x-org": "acme"
+      },
+      "method": "POST",
+      "path": "/v1/messages",
+      "query": {}
+     }
+    ],
+    "steps": [
+     {
+      "body": "{\"id\":\"chat-1\",\"choices\":[{\"message\":{\"content\":\"answer\"}}]}",
+      "content_type": "application/json",
+      "read_error": null,
+      "status": 200,
+      "waited_ms": 0
+     },
+     {
+      "body": "{\"id\":\"msg_1\"}",
+      "content_type": "application/json",
+      "read_error": null,
+      "status": 200,
+      "waited_ms": 0
+     },
+     {
+      "body": "{\"id\":\"msg_2\"}",
+      "content_type": "application/json",
+      "read_error": null,
+      "status": 200,
+      "waited_ms": 0
+     }
+    ]
+   }
+  }
+ ]
+}

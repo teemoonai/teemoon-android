@@ -7,6 +7,7 @@
 // covers `[DONE]` too and is stored once the stream has ended, so the reading goes on to it, away from the turn.
 package ai.teemoon.inference
 
+import ai.teemoon.confidential.ResponseVerification
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -148,6 +149,10 @@ internal class SealedReplyReads(body: Flow<ByteArray>, private val lastBytesMs: 
     }
 
     companion object {
+        /** [verdict] as the reply gets it: one that says nothing of it ([OpenAiTransport.saysNothing]) reads as a signature that is not there. */
+        fun heard(verdict: ResponseVerification, saidMore: Boolean): ResponseVerification = if (saidMore && OpenAiTransport.saysNothing(verdict))
+            ResponseVerification.Unverified(ResponseVerification.UnverifiedReason.SignatureUnavailable) else verdict
+
         private const val CR = '\r'.code.toByte()
         private const val LF = '\n'.code.toByte()
         /** After the reply's end, how long `[DONE]` may take (turnends.json `doneWait`): 0.12 to 4.05 s, or much later (2026-12-27). Only the signature waits for it. */

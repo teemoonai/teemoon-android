@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only (pm 2026-10-30, import redesign (f)): a near.ai export opened from Files ("open with") or shared to
+// android-only (import redesign (f)): a near.ai export opened from Files ("open with") or shared to
 // teemoon arrives as an ACTION_VIEW or ACTION_SEND intent. iOS receives the same file through its document types; the
 // Android half is the intent filter, so there is no Swift source. docs/ANDROID_NATIVE.md, "Opening an export".
 
@@ -8,7 +8,7 @@ import java.io.File
 import java.io.InputStream
 
 /**
- * The export an intent hands teemoon: application/json only (pm 2026-10-30) — no octet-stream, no other type, no
+ * The export an intent hands teemoon: application/json only — no octet-stream, no other type, no
  * `file:` or web link. It is COPIED TO THE CACHE ON ARRIVAL: a content URI's read grant lasts only as long as the
  * receiving activity, and a recreated activity (rotation, process death, a cold start that has not drawn yet) would
  * find it gone before the import read it.
@@ -41,7 +41,7 @@ object IncomingExport {
                     while (true) {
                         val n = input.read(buf); if (n < 0) break
                         total += n
-                        // 1.1.1 audit B10: stop at the cap, before the byte that crosses it is written
+                        // Stop at the cap, before the byte that crosses it is written
                         if (total > maxBytes) throw java.io.IOException("export over the staging cap")
                         out.write(buf, 0, n)
                     }
@@ -52,7 +52,7 @@ object IncomingExport {
     }
 
     /**
-     * 1.1.1 audit B10: the staging copy's cap. Any app can share a stream to teemoon, and the copy took all of it: an
+     * The staging copy's cap. Any app can share a stream to teemoon, and the copy took all of it: an
      * endless or huge stream filled the phone's disk. IMPORT_NEAR.md §4 sets NO size cap on the export ("read it one
      * conversation at a time"; only each conversation is capped, at 64 MiB), so a fixed number would refuse a real
      * bulk export. The cap is the disk instead: half the free space at arrival less [RESERVE_BYTES] — half, because the

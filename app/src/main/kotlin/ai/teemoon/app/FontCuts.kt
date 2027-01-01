@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
  * The width cuts of the system's Roboto Flex, each loaded once, on a lane.
  *
  * Making the font family opens nothing: Compose opens a file font when text is first MEASURED in it, once per weight, on the thread
- * that measures — the main one, inside a frame (UserJourneysTest#appearanceChoicesStickAcrossARelaunch under the main-thread disk
+ * that measures — the main one, inside a frame (SettingsJourneysTest#appearanceChoicesStickAcrossARelaunch under the main-thread disk
  * guard, 2026-12-22). So a cut is a family whose typefaces are already built: the lane asks each font for its typeface, and the font
  * keeps it for whoever draws.
  */

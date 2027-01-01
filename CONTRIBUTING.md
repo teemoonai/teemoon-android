@@ -2,9 +2,8 @@
 
 ## building and testing
 
-See [`README.md`](README.md#building-and-testing) — the JDK and
-SDK requirements, the offline JVM suite, the snapshot suite and the device suites all live
-there rather than being repeated here. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) is the
+See [`README.md`](README.md#building-and-testing) for the JDK, the SDK and the offline
+suites, and [`docs/BUILDING.md`](docs/BUILDING.md) for tests on a device. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) is the
 map of the code: read it before grepping.
 
 ## the CLA
@@ -28,6 +27,8 @@ it's remembered for every PR after that.
 - **Keep claims accurate.** A comment, doc, or UI string that says the code verifies or
   checks more than it actually does is treated as a bug here, same severity as a functional
   one — this matters most on the attestation and E2EE paths, but it applies everywhere.
+- **Explain code with names and tests, not comments.** Keep a comment only for something
+  Google, a provider or a protocol forces. The reason for a change goes in the commit message.
 - **Keep the unit suite offline** (no keys, no network). `./gradlew test` is the loop and it
   has to stay green; Kotlin warnings are errors.
 - **Large or speculative changes: open an issue first.** It's a faster path than a PR that
@@ -39,9 +40,8 @@ These are the rules the code is held to. Each one is the receipt of a bug.
 
 **This is a port, and the Swift is normative.** Every ported file names its Swift source
 and the commit it was ported from in a `// ports:` header, and the same pair lives in
-[`ports.json`](ports.json). Move both together (`tools/bump_port_sha.py`). Carry the
-rationale comments — the measured, load-bearing ones that justify a behavior — wherever
-that behavior lands; a port that drops them re-buys the bug. Tests move with code. The
+[`ports.json`](ports.json). Move both together (`tools/bump_port_sha.py`). Port the
+reason for a behavior as a name, a type or a test, not as a comment. Tests move with code. The
 conformance kit under `conformance/` is vendored from teemoon-ios and is not editable here:
 when a fixture and an implementation disagree, the fixture wins.
 
@@ -61,11 +61,11 @@ first. Every user-visible trust string must trace to a code path that establishe
 
 **Dependencies.** New third-party dependencies need a justification in the PR. The current
 set is OkHttp, kotlinx.serialization, Room and the rest of AndroidX/Compose, BouncyCastle,
-kotlinx.coroutines, secp256k1-kmp, snakeyaml-engine (Compose files, read by near.ai's shared SDK and by teemoon), Nimbus JOSE+JWT (NVIDIA's token, inside near.ai's shared SDK), Jetpack JavaScriptEngine (near.ai's verifier modules, #137; replaced Chicory, which replaced dcap-qvl-android), litertlm-android, Coil, the markdown
+kotlinx.coroutines, secp256k1-kmp, snakeyaml-engine (Compose files, read by near.ai's shared SDK and by teemoon), Nimbus JOSE+JWT (NVIDIA's token, inside near.ai's shared SDK), Jetpack JavaScriptEngine (runs near.ai's verifier modules), litertlm-android, Coil, the markdown
 renderer and Paparazzi (test), Play In-App Review (`com.google.android.play:review`, in the Play bundle only:
 `-Pteemoon.store=play`; the default build, the GitHub APK, carries no Google Play libraries), plus the vendored LiteRT and QNN runtimes
 (`ondevice/src/main/jniLibs`) and Wuffs, the memory-safe image decoder vendored as source and built only into the
-isolated decoder process (the maintainer, 2026-10-25; `docs/IMAGE_DECODER.md`). Forbidden: Firebase, any analytics or crash-reporting SDK, Play Services
+isolated decoder process (`docs/IMAGE_DECODER.md`). Forbidden: Firebase, any analytics or crash-reporting SDK, Play Services
 beyond In-App Review, Retrofit, okhttp-sse. "No analytics" is a product claim and this
 list is its enforcement. **No new network destinations:** the hosts this app talks to are
 the provider presets, the attestation services, the model downloads and Brave web search. Adding one is a

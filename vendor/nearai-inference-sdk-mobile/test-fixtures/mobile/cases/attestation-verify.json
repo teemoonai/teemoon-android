@@ -1,0 +1,2598 @@
+{
+ "name": "attestation-verify",
+ "op": "attestation_verify",
+ "about": "The Go SDK: go/verification.go VerifyModelAttestation and VerifyGatewayAttestation on one report. `attestation` gives the report's fields under their wire names (`dstack` and an `intel_quote` that starts with @ are fixture files, hex-encoded; `dstack_hex` is the text itself; `event_log` and the Compose Manager's are JSON); `binding` is the client's. With `quotes`, the Intel CPU verifier is a fixed one, as in the Go SDK's tests: it answers a quote by its text with the given result and refuses any other (`boot`: the boot registers it gives, none without it); without it the default verifiers run against the scripted `pccs` (by URL), `kds` (by file) and `nvidia` (by method and URL) at the Unix time `now`. `policy` and `deployment_verifier` (accept or reject) are the caller's. `collateral` is caller-supplied collateral (`fixed`: answered by `quotes`), with which nothing may be fetched. The answer: the verified attestation's fields, or the error's code and retryable flag (\"\" where upstream returns an untyped error) and, for an RTMR3 mismatch, its reason, and the requests that left, sorted, unless `count_requests` is false.",
+ "cases": [
+  {
+   "id": "model-ok",
+   "call": "verify_model_attestation",
+   "note": "the Go SDK's attestationFixture: every check passes; no GPU evidence was provided",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": null,
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "gateway-ok",
+   "call": "verify_gateway_attestation",
+   "note": "the same report verified as a gateway's",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": null,
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "binding-nonce-too-short",
+   "call": "verify_model_attestation",
+   "note": "our nonce must be 32 bytes",
+   "attestation": {
+    "nonce": "ababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "binding": {
+    "nonce": "ababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "key-mode-on-the-report-only",
+   "call": "verify_model_attestation",
+   "note": "a report that says ephemeral when nobody asked",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key_mode": "ephemeral"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "gateway-binding-with-a-key-mode",
+   "call": "verify_gateway_attestation",
+   "note": "nor does its binding",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "key_mode": "ephemeral",
+    "model_name": "m"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "ecdsa-model-without-a-public-key",
+   "call": "verify_model_attestation",
+   "note": "the public key is optional",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ecdsa",
+    "signing_address": "2fa9607b2615ad30e8e9b8880eed2558a39413b8",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "2fa9607b2615ad30e8e9b8880eed2558a39413b8000000000000000000000000abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": null,
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "2fa9607b2615ad30e8e9b8880eed2558a39413b8",
+      "signing_algo": "ecdsa"
+     },
+     "signing_public_key": "",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "ecdsa-model-with-the-04-prefix",
+   "call": "verify_model_attestation",
+   "note": "the uncompressed form is accepted and returned without its prefix",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ecdsa",
+    "signing_address": "2fa9607b2615ad30e8e9b8880eed2558a39413b8",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "044d8c9ab934f53ee85b89cdad64c6d257ae9eaf87b2944e0c7df04d143420201851135d0fcaf2b086cadac839087e081b9ca018efc4115e6826c01596454884f8"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "2fa9607b2615ad30e8e9b8880eed2558a39413b8000000000000000000000000abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": null,
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "2fa9607b2615ad30e8e9b8880eed2558a39413b8",
+      "signing_algo": "ecdsa"
+     },
+     "signing_public_key": "4d8c9ab934f53ee85b89cdad64c6d257ae9eaf87b2944e0c7df04d143420201851135d0fcaf2b086cadac839087e081b9ca018efc4115e6826c01596454884f8",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "gateway-tls-nothing-observed",
+   "call": "verify_gateway_attestation",
+   "note": "the report binds a key and the client observed none",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "tls_cert_fingerprint": "0101010101010101010101010101010101010101010101010101010101010101"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "2be7d2e3c5b01c8eceb6761f5ff9dc75fdc0836bef456d6d37a4caf60af45aa4abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.spki_fingerprint_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "ephemeral-ecdsa-under-an-ed25519-binding",
+   "call": "verify_model_attestation",
+   "note": "asked for Ed25519 (the default), got ECDSA",
+   "attestation": {
+    "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "signing_algo": "ecdsa",
+    "signing_address": "7e5f4552091a69125d5dfcb7b8c2659029395bdf",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+    "model_name": "test-model",
+    "key_mode": "ephemeral"
+   },
+   "binding": {
+    "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "model_name": "test-model",
+    "key_mode": "ephemeral"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "7554c2bc6793deae333ce9204db07bc04eabf290a81923238518ea4195ed2a68bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.model_public_key_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "ephemeral-tls-vector-0-with-its-fingerprint",
+   "call": "verify_model_attestation",
+   "note": "a model report must not name a TLS key",
+   "attestation": {
+    "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model_name": "test-model",
+    "key_mode": "ephemeral",
+    "tls_cert_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+   },
+   "binding": {
+    "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "model_name": "test-model",
+    "key_mode": "ephemeral",
+    "signing_algo": "ed25519"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "349693fb2b27264921cc9efbf20600c3d25474a7a2113fcf3cdde6dfea0294babbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-ok",
+   "call": "verify_model_attestation",
+   "note": "TestManagerEvidenceAuthenticatesEverySignedField: the action log is authenticated by the manager's quote",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": {
+       "actions": [
+        {
+         "action": "compose_up",
+         "commit": "1212121212121212121212121212121212121212",
+         "file": "prod/model.yaml",
+         "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+         "services": [
+          "model"
+         ],
+         "tag": "release-unicode-é-€-🌍",
+         "timestamp": "2026-10-01T00:00:00Z"
+        },
+        {
+         "action": "compose_manager_started",
+         "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+         "timestamp": "2026-10-01T00:00:01Z"
+        }
+       ],
+       "advisory_ids": [],
+       "runtime_measurements": {
+        "app_id": "",
+        "compose_hash": "",
+        "instance_id": "",
+        "mr_kms": "",
+        "os_image_hash": "",
+        "snp_launch_measurement": ""
+       },
+       "tcb_status": "UpToDate"
+      },
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "manager-quote-signs-another-nonce",
+   "call": "verify_model_attestation",
+   "note": "the manager's quote signs another nonce",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.nonce_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-report-data-claim-differs",
+   "call": "verify_model_attestation",
+   "note": "the manager's own claim is not its authenticated report data",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ],
+     "report_data": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.report_data_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-advertised-hash-differs",
+   "call": "verify_model_attestation",
+   "note": "actions_hash is not the hash of the actions",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_actions_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-quote-binds-another-log",
+   "call": "verify_model_attestation",
+   "note": "the quote's report data is not the hash of the actions",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "0000000000000000000000000000000000000000000000000000000000000000abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_actions_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-measures-another-compose",
+   "call": "verify_model_attestation",
+   "note": "the manager's quote measures another app compose than the model's",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "measurement.app_compose_mrconfigid_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-malformed-action",
+   "call": "verify_model_attestation",
+   "note": "an action built with services as a string",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "x",
+       "timestamp": "t",
+       "services": "model"
+      }
+     ],
+     "actions_hash": "a5d7a0bc9a2aaa17d18ab24deecd78cfc9e4097338efe0eb37374d65c931d0d0",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "a5d7a0bc9a2aaa17d18ab24deecd78cfc9e4097338efe0eb37374d65c931d0d0abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_actions_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-boot-another-mr-td",
+   "call": "verify_model_attestation",
+   "note": "one register differs",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a1a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_boot_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-boot-both-without-rtmr1",
+   "call": "verify_model_attestation",
+   "note": "a register missing on both sides is no match while there are others",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_boot_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-boot-another-rtmr2",
+   "call": "verify_model_attestation",
+   "note": "one register differs",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b3b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_boot_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-boot-app-id-absent-is-not-empty",
+   "call": "verify_model_attestation",
+   "note": "a name with an empty payload is not a name that is missing",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "app-id",
+       "event_payload": "",
+       "digest": ""
+      },
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "0ff473b07706758dc2c7d0d706ca67c4e1cac07511fa48de1918df530bf4953b50fae1f75cfb4d05a4af05195b0fb5d3",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_boot_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-boot-mr-kms-absent-is-not-empty",
+   "call": "verify_model_attestation",
+   "note": "a name with an empty payload is not a name that is missing",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "mr-kms",
+       "event_payload": "",
+       "digest": ""
+      },
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "a9a6a058b4195821fe1475e38286534edf1b87d680dfa2024aae9741ad99f0766c669b38f8dd5f97639625566325cea3",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_boot_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-boot-mr-kms-empty-on-both",
+   "call": "verify_model_attestation",
+   "note": "with and without the prefix",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "mr-kms",
+      "event_payload": "0x",
+      "digest": ""
+     },
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "mr-kms",
+       "event_payload": "",
+       "digest": ""
+      },
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "a9a6a058b4195821fe1475e38286534edf1b87d680dfa2024aae9741ad99f0766c669b38f8dd5f97639625566325cea3",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "a9a6a058b4195821fe1475e38286534edf1b87d680dfa2024aae9741ad99f0766c669b38f8dd5f97639625566325cea3",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": {
+       "actions": [
+        {
+         "action": "compose_up",
+         "commit": "1212121212121212121212121212121212121212",
+         "file": "prod/model.yaml",
+         "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+         "services": [
+          "model"
+         ],
+         "tag": "release-unicode-é-€-🌍",
+         "timestamp": "2026-10-01T00:00:00Z"
+        },
+        {
+         "action": "compose_manager_started",
+         "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+         "timestamp": "2026-10-01T00:00:01Z"
+        }
+       ],
+       "advisory_ids": [],
+       "runtime_measurements": {
+        "app_id": "",
+        "compose_hash": "",
+        "instance_id": "",
+        "mr_kms": "",
+        "os_image_hash": "",
+        "snp_launch_measurement": ""
+       },
+       "tcb_status": "UpToDate"
+      },
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "0x",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "manager-boot-os-image-hash-absent-is-not-empty",
+   "call": "verify_model_attestation",
+   "note": "a name with an empty payload is not a name that is missing",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "os-image-hash",
+       "event_payload": "",
+       "digest": ""
+      },
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "395c1b51963be1890759332ae581b24d0895e63729e05c94d7b428ce64f443815ba677b3def92143263150c1377ccf3e",
+     "boot": {
+      "mr_td": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+      "rtmr0": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      "rtmr1": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "rtmr2": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     }
+    }
+   },
+   "expect": {
+    "code": "binding.compose_manager_boot_mismatch",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "manager-on-a-gateway-report-is-not-verified",
+   "call": "verify_gateway_attestation",
+   "note": "upstream verifies manager evidence for model reports only",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": null,
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "gpu-service-busy",
+   "call": "verify_model_attestation",
+   "note": "NRAS answers 429",
+   "attestation": {
+    "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "nvidia_payload": "{\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"evidence\":\"a\"}"
+   },
+   "binding": {
+    "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "now": 1797724800,
+   "nvidia": {
+    "nras_url": "https://nras.example/v3/attest/gpu",
+    "jwks_url": "https://nras.example/keys",
+    "http": {
+     "POST https://nras.example/v3/attest/gpu": [
+      {
+       "status": 429
+      }
+     ],
+     "GET https://nras.example/keys": [
+      {
+       "status": 200,
+       "body": "@test-fixtures/mobile/derived/nvidia-nras/jwks.test.json"
+      }
+     ]
+    }
+   },
+   "count_requests": false,
+   "expect": {
+    "code": "gpu.nras_request_failed",
+    "ok": false,
+    "retryable": true
+   }
+  },
+  {
+   "id": "tdx-quote-when-the-pccs-is-down",
+   "call": "verify_model_attestation",
+   "note": "could not check: the collateral could not be obtained",
+   "attestation": {
+    "nonce": "eca3efdbb481601c163cf52493d6e44aed55d51ec39b7e518fadb92c2b523f20",
+    "signing_algo": "ed25519",
+    "signing_address": "9a9d48e7f6799642d3d1b34e1e5e1742d4bb02dd6ddd551862c1211d35c304f9",
+    "intel_quote": "@go/internal/dcap/testdata/tdx_quote",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "9a9d48e7f6799642d3d1b34e1e5e1742d4bb02dd6ddd551862c1211d35c304f9"
+   },
+   "binding": {
+    "nonce": "eca3efdbb481601c163cf52493d6e44aed55d51ec39b7e518fadb92c2b523f20"
+   },
+   "count_requests": false,
+   "may_also_ask": [
+    "GET https://pccs.example/tdx/certification/v4/tcb?fmspc=B0C06F000000",
+    "GET https://pccs.example/tdx/certification/v4/qe/identity?update=standard",
+    "GET https://pccs.example/sgx/certification/v4/rootcacrl"
+   ],
+   "pccs_url": "https://pccs.example",
+   "pccs": {
+    "https://pccs.example/sgx/certification/v4/pckcrl?ca=platform&encoding=der": [
+     {
+      "status": 503
+     }
+    ]
+   },
+   "now": 1751328000,
+   "expect": {
+    "code": "quote.collateral_unavailable",
+    "ok": false,
+    "retryable": true
+   }
+  },
+  {
+   "id": "snp-envelope-when-kds-is-down",
+   "call": "verify_model_attestation",
+   "note": "could not check",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "dstack": "@rs/src/dstack/fixtures/turin.scale"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "count_requests": false,
+   "now": 1797292800,
+   "kds": {
+    "crl": [
+     {
+      "status": 503
+     }
+    ],
+    "vcek": [
+     {
+      "status": 200,
+      "body": "@rs/src/dstack/fixtures/turin-vcek.pem"
+     }
+    ],
+    "chain": [
+     {
+      "status": 200,
+      "body": "@rs/src/snp/turin-ask.der"
+     }
+    ]
+   },
+   "expect": {
+    "code": "quote.collateral_unavailable",
+    "ok": false,
+    "retryable": true
+   }
+  },
+  {
+   "id": "collateral-amd-for-a-tdx-report",
+   "call": "verify_model_attestation",
+   "note": "SNP collateral where the report is TDX",
+   "attestation": {
+    "nonce": "eca3efdbb481601c163cf52493d6e44aed55d51ec39b7e518fadb92c2b523f20",
+    "signing_algo": "ed25519",
+    "signing_address": "9a9d48e7f6799642d3d1b34e1e5e1742d4bb02dd6ddd551862c1211d35c304f9",
+    "intel_quote": "@go/internal/dcap/testdata/tdx_quote",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "9a9d48e7f6799642d3d1b34e1e5e1742d4bb02dd6ddd551862c1211d35c304f9"
+   },
+   "binding": {
+    "nonce": "eca3efdbb481601c163cf52493d6e44aed55d51ec39b7e518fadb92c2b523f20"
+   },
+   "collateral": {
+    "cpu": {
+     "amd": {
+      "crl": "@rs/src/dstack/fixtures/turin.crl"
+     }
+    }
+   },
+   "now": 1751328000,
+   "offline": true,
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "collateral-amd-both-sources",
+   "call": "verify_model_attestation",
+   "note": "…/both sources: certificates supplied for a report that carries its own",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "dstack": "@test-fixtures/turin-with-chain.scale"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "collateral": {
+    "cpu": {
+     "amd": {
+      "crl": "@rs/src/dstack/fixtures/turin.crl",
+      "vcek": "@rs/src/dstack/fixtures/turin-vcek.pem",
+      "chain": "@rs/src/snp/turin-ask.der"
+     }
+    }
+   },
+   "now": 1797292800,
+   "offline": true,
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "collateral-manager-without-a-manager-report",
+   "call": "verify_model_attestation",
+   "note": "TestManagerCollateralRequiresManagerReport",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "collateral": {
+    "cpu": {
+     "fixed": true
+    },
+    "compose_manager": {
+     "fixed": true
+    }
+   },
+   "offline": true,
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  },
+  {
+   "id": "collateral-without-manager-collateral-skips-the-manager",
+   "call": "verify_model_attestation",
+   "note": "TestLocalManagerUsesItsOwnQuoteCollateral: no manager collateral, so the manager evidence is not verified",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "collateral": {
+    "cpu": {
+     "fixed": true
+    }
+   },
+   "offline": true,
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": null,
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "collateral-manager-verified",
+   "call": "verify_model_attestation",
+   "note": "…: with manager collateral the manager is verified",
+   "attestation": {
+    "nonce": "abababababababababababababababababababababababababababababababab",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "compose_manager": {
+     "actions": [
+      {
+       "action": "compose_up",
+       "commit": "1212121212121212121212121212121212121212",
+       "file": "prod/model.yaml",
+       "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+       "services": [
+        "model"
+       ],
+       "tag": "release-unicode-é-€-🌍",
+       "timestamp": "2026-10-01T00:00:00Z"
+      },
+      {
+       "action": "compose_manager_started",
+       "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+       "timestamp": "2026-10-01T00:00:01Z"
+      }
+     ],
+     "actions_hash": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379",
+     "nonce": "abababababababababababababababababababababababababababababababab",
+     "quote": "bb",
+     "event_log": [
+      {
+       "imr": 3,
+       "event_type": 134217729,
+       "event": "system-ready",
+       "event_payload": "",
+       "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+      }
+     ]
+    }
+   },
+   "binding": {
+    "nonce": "abababababababababababababababababababababababababababababababab"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    },
+    "bb": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "94841eb10885495ce21703d2324515119132e931107cdaba21bc71cf8f5c0379abababababababababababababababababababababababababababababababab",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "collateral": {
+    "cpu": {
+     "fixed": true
+    },
+    "compose_manager": {
+     "fixed": true
+    }
+   },
+   "offline": true,
+   "expect": {
+    "ok": true,
+    "requests": [],
+    "result": {
+     "advisory_ids": [],
+     "boot_measurements": {
+      "mr_td": "",
+      "rtmr0": "",
+      "rtmr1": "",
+      "rtmr2": ""
+     },
+     "deployment": {
+      "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+      "compose_manager": {
+       "actions": [
+        {
+         "action": "compose_up",
+         "commit": "1212121212121212121212121212121212121212",
+         "file": "prod/model.yaml",
+         "file_sha256": "bea85770f0919ace09a0dbcdb485c1f8eca1b856d0d6b9dfad61689dda72e53f",
+         "services": [
+          "model"
+         ],
+         "tag": "release-unicode-é-€-🌍",
+         "timestamp": "2026-10-01T00:00:00Z"
+        },
+        {
+         "action": "compose_manager_started",
+         "image": "nearaidev/compose-manager-launcher@sha256:91fdff3cfa3543d72656b2368c7d8a0a83d95a0f1087378c897aa1537acdba56",
+         "timestamp": "2026-10-01T00:00:01Z"
+        }
+       ],
+       "advisory_ids": [],
+       "runtime_measurements": {
+        "app_id": "",
+        "compose_hash": "",
+        "instance_id": "",
+        "mr_kms": "",
+        "os_image_hash": "",
+        "snp_launch_measurement": ""
+       },
+       "tcb_status": "UpToDate"
+      },
+      "runtime_measurements": {
+       "app_id": "",
+       "compose_hash": "",
+       "instance_id": "",
+       "mr_kms": "",
+       "os_image_hash": "",
+       "snp_launch_measurement": ""
+      }
+     },
+     "deployment_provenance": "not_checked",
+     "gpu_evidence": "not_provided",
+     "instance_id": "",
+     "model_name": "",
+     "signer": {
+      "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "signing_algo": "ed25519"
+     },
+     "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "spki_fingerprint": "",
+     "tcb_status": "UpToDate"
+    }
+   }
+  },
+  {
+   "id": "collateral-gpu-for-another-payload",
+   "call": "verify_model_attestation",
+   "note": "the verdict was obtained for another payload",
+   "attestation": {
+    "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "signing_algo": "ed25519",
+    "signing_address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "intel_quote": "ff",
+    "event_log": [
+     {
+      "imr": 3,
+      "event_type": 134217729,
+      "event": "system-ready",
+      "event_payload": "",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd"
+     }
+    ],
+    "app_compose": "{\"docker_compose_file\":\"services: {}\"}",
+    "signing_public_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "nvidia_payload": "{\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"evidence\":\"a\"}"
+   },
+   "binding": {
+    "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+   },
+   "quotes": {
+    "ff": {
+     "tcb_status": "UpToDate",
+     "advisory_ids": [],
+     "debug_enabled": false,
+     "report_data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+     "mr_config_id": "01709b9af82099344db6028407746e139faea5582b847817b5787c9d13764faf5f000000000000000000000000000000",
+     "rtmr3": "83968406b478abf002ba6bfeb2bcbf6cad31d8eca408a11804b0da8003c64bab39a843bb50d124ba34336b22d7a4c97c"
+    }
+   },
+   "now": 1797724800,
+   "collateral": {
+    "cpu": {
+     "fixed": true
+    },
+    "gpu": {
+     "request_payload": "{\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"evidence\":\"a\"} ",
+     "jwt_in": "@test-fixtures/mobile/derived/nvidia-nras/verdict.ok.json",
+     "jwks": "@test-fixtures/mobile/derived/nvidia-nras/jwks.test.json"
+    }
+   },
+   "offline": true,
+   "expect": {
+    "code": "input.invalid",
+    "ok": false,
+    "requests": [],
+    "retryable": false
+   }
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 // TEST CODE. teemoon's own reading of near.ai's E2EE v3 and v4, shipped until 1.2.1 and the tests' alone since near.ai's shared SDK seals and
-// opens (docs/SDK_ADOPTION.md, step 7, 2026-12-22): it keeps the conformance kit's byte suites running until the kit retires them (Q5), and
+// opens (docs/SDK_ADOPTION.md, step 7): it keeps the conformance kit's byte suites running until the kit retires them, and
 // stands in for the model's enclave, so a message the SDK seals is opened by code that shares nothing with it.
-// ports: teemoon/Confidential/E2EEPeer.swift (iOS v1.3.0; E2EEPeer, E2EEError, E2EEEnvelope, Ed25519ToX25519, Fe)
+// ports: teemoon/Confidential/E2EEPeer.swift (iOS v1.3.2; E2EEPeer, E2EEError, E2EEEnvelope, Ed25519ToX25519, Fe)
 //        teemoon/Confidential/E2EEStreamCodec.swift (iOS v1.2.1)
 //        (iOS feat/e2ee-v3, not yet on iOS main; spec teemoon-ios docs/E2EE_V3.md and kit conformance/e2ee-v3.json 1.0.0 at 1d049468)
 //

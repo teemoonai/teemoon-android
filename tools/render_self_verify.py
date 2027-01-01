@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ports: tools/render_self_verify.py (iOS v1.3.0; iOS) — the template is read from the KOTLIN generator here
+# ports: tools/render_self_verify.py (iOS v1.3.2; iOS) — the template is read from the KOTLIN generator here
 """Render the self-verify script from its Kotlin generator, without the app.
 
 `SelfVerifyScript.kt` holds the script as a Kotlin raw string (iOS: `SelfVerifyScript.swift`, a Swift raw string) with the
@@ -41,6 +41,7 @@ STUB_SESSION = '''SESSION = {
     "compose_hash":            "c0"  + "0" * 62,
     "gpu_node_compose_hash":   "c1"  + "0" * 62,
     "model_ed25519_pubkey":    "ed"  + "0" * 62,
+    "model_pq_key":            None,
     "mrtd":                    "d0"  + "0" * 94,
     "os_image_hash":           "os"  + "0" * 62,
 }

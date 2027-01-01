@@ -22,13 +22,13 @@ subprojects {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> { jvmToolchain(25) } }
     // The unit tests run on that JDK too, not on whichever one runs Gradle: AGP's test tasks default to the daemon's JVM, and a
     // cloud session's JAVA_HOME is JDK 21 while GitHub's gate runs Temurin 25. The JDK draws the Paparazzi goldens and answers
-    // the JDK's own Unicode tables, so it is part of what a test result means (parity round, the maintainer's call
-    // 2026-12-17: the cloud is the reference; gradle/paparazzi-pins.txt names the exact build).
+    // the JDK's own Unicode tables, so it is part of what a test result means (
+    // the cloud is the reference; gradle/paparazzi-pins.txt names the exact build).
     tasks.withType<Test>().configureEach {
         javaLauncher.set(project.extensions.getByType<JavaToolchainService>().launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
     }
     /*
-     * NO LIVE HOST IN A JVM TEST (1.2.2, 's Android half). Every module's
+     * NO LIVE HOST IN A JVM TEST (1.2.2, Android half). Every module's
      * unit tests carry :netguard, whose resolver refuses any host name that is not loopback and prints NoLiveNetGuard.MARKER
      * with the host and the stack. A ChatViewModel with an untitled row and no title transport sent its title to the place's
      * real endpoint, and the where sheet's refresh fetched near.ai's real /models: both from background coroutines whose

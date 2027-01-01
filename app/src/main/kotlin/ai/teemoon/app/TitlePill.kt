@@ -1,6 +1,6 @@
-// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.0; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
-//        teemoon/Views/ThemeDecorViews.swift (iOS v1.3.0; ThemeTitle's `sticker` switch: no sticker edge in the pill)
-//        (the maintainer 2026-12-05 "Good", the planning notes line 248; the pill is pm 2026-12-04, variant C, "Just copy [Claude iOS]")
+// ports: teemoon/Views/Chat/E2EETitleBlock.swift (iOS v1.3.2; enum TitlePill, TitlePillBackground, plainLabel's padding and frame)
+//        teemoon/Views/ThemeDecorViews.swift (iOS v1.3.2; ThemeTitle's `sticker` switch: no sticker edge in the pill)
+//        (the pill copies Claude iOS)
 package ai.teemoon.app
 
 import androidx.compose.runtime.Composable

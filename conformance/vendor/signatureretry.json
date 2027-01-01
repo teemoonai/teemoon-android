@@ -1,0 +1,25 @@
+{
+  "about": [
+    "A reply's signature request that ends early (the connection closes before the answer is whole) is sent once more, the same request on a new connection, and never more than once. Nothing else is sent again.",
+    "answers: what the server does with each signature request, in order. 'signed' and 'forged' are a provider_tee ed25519 signature by the attested model key, good or bad. 'gateway' is a gateway signature answered to the ed25519 request, so the ecdsa one is asked for; 'gateway ecdsa' answers that. 'ends early' also covers a connection reset after the request was written.",
+    "asks: how many signature requests go out. allowed, when given: how many of them the setup and its key are still there for.",
+    "outcome: the reply's verdict. fetchFailed, unavailable and signerUnattested are never verified and never a mismatch."
+  ],
+  "cases": [
+    { "name": "answered at once", "answers": ["signed"], "asks": 1, "outcome": "verified" },
+    { "name": "ends early, then signed", "answers": ["ends early", "signed"], "asks": 2, "outcome": "verified" },
+    { "name": "ends early twice", "answers": ["ends early", "ends early", "signed"], "asks": 2, "outcome": "fetchFailed" },
+    { "name": "ends early, then a wrong signature", "answers": ["ends early", "forged"], "asks": 2, "outcome": "mismatch" },
+    { "name": "a wrong signature is not asked again", "answers": ["forged", "signed"], "asks": 1, "outcome": "mismatch" },
+    { "name": "a time out is not an early end", "answers": ["times out", "signed"], "asks": 1, "outcome": "fetchFailed" },
+    { "name": "no network is not an early end", "answers": ["no network", "signed"], "asks": 1, "outcome": "fetchFailed" },
+    { "name": "a refused certificate is not asked again", "answers": ["certificate refused", "signed"], "asks": 1, "outcome": "fetchFailed" },
+    { "name": "an unreadable answer is not asked again", "answers": ["server error", "signed"], "asks": 1, "outcome": "fetchFailed" },
+    { "name": "not found twice", "answers": ["not found", "not found", "signed"], "asks": 2, "outcome": "unavailable" },
+    { "name": "not found, then an early end", "answers": ["not found", "ends early", "signed"], "asks": 3, "outcome": "verified" },
+    { "name": "an early end, then not found", "answers": ["ends early", "not found", "signed"], "asks": 3, "outcome": "verified" },
+    { "name": "one more try in all, over both asks", "answers": ["ends early", "not found", "ends early", "signed"], "asks": 3, "outcome": "fetchFailed" },
+    { "name": "gone before the second try", "answers": ["ends early", "signed"], "allowed": 1, "asks": 1, "outcome": "unavailable" },
+    { "name": "the gateway's second request has its own try", "answers": ["ends early", "gateway", "ends early", "gateway ecdsa"], "asks": 4, "outcome": "signerUnattested" }
+  ]
+}

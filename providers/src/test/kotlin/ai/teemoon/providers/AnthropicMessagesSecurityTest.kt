@@ -1,8 +1,8 @@
-// android-side red tests for the 1.2.2 security review of (iOS port pending (1.2.2)): what the providers module must
+// android-side red tests for the 1.2.2 security review of the Messages wire (iOS port pending (1.2.2)): what the providers module must
 // never do with a setup on the Messages wire. That wire is plain TLS on every host, near.ai's /v1/messages included, so:
 // no "switch to an encrypted model" lands on one, no near.ai tier badge or note is drawn for one (one rule with the Where sheet),
 // its key's save check speaks the wire (x-api-key + anthropic-version, never Bearer), no launch heal moves its model, and which
-// wire an endpoint speaks is read strictly. Also Anthropic's own address (the maintainer's ask, 2026-12-16; in no list since 2026-12-22).
+// wire an endpoint speaks is read strictly. Also Anthropic's own address (ask; in no list).
 package ai.teemoon.providers
 
 import kotlinx.coroutines.runBlocking
@@ -122,7 +122,7 @@ class AnthropicMessagesSecurityTest {
     }
 
     /**
-     * D3 (the maintainer's process: 2026-12-18; review N2). near.ai's /v1/models answers any key, so it vouched for nothing:
+     * near.ai's /v1/models answers any key, so it vouched for nothing:
      * POST the setup's own /v1/messages with `{}` and its x-api-key. 401/403 reject, 400 accepts (no model, no messages: nothing billed),
      * anything else is unchecked.
      */

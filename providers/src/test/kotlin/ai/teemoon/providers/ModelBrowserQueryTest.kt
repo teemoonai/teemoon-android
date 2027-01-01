@@ -1,4 +1,4 @@
-// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS v1.3.0; all 13)
+// ports: teemoonTests/ModelBrowserQueryTests.swift (iOS v1.3.2; all 13)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals
@@ -193,7 +193,7 @@ class ModelBrowserQueryTest {
     }
 
     /**
-     * IMAGES.md §4e "Into a provider's models" @ teemoon-ios bb2b89cf (the maintainer's Pixel, 2026-11-11): a filter the
+     * IMAGES.md §4e "Into a provider's models" @ teemoon-ios bb2b89cf (Pixel): a filter the
      * where sheet carried in stays on even when this list wouldn't offer it — every row reads images, or the saved list
      * is still empty — so the browser never opens on "recommended" with the where filter gone.
      */

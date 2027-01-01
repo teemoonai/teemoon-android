@@ -23,13 +23,13 @@ import org.intellij.markdown.parser.sequentialparsers.impl.ReferenceLinkParser
  * MathParser.
  *
  * Why no math: MathParser pairs ANY two `$` in a paragraph into INLINE_MATH, and the renderer draws that span as its raw
- * source. A 1.2.0 tax reply (2026-12-10), "**Refund: $3,282** (line 35a) — your total payments of $46,150 …", drew its
+ * source. A 1.2.0 tax reply, "**Refund: $3,282** (line 35a) — your total payments of $46,150 …", drew its
  * asterisks: "$3,282** … of $" became one math span holding the bold's closer. iOS (Textual without `.math`) has no
  * inline math, so a `$` is always text there too (MarkdownDollarTest).
  *
  * Why: models write "~15%" for "about 15%". The library's StrikeThroughDelimiterParser records every single tilde as a
- * delimiter, and with three or more in a paragraph its adjacent-marker check pairs two single ones: the maintainer's screenshot
- * (2026-11-30) of "(+~14%) … ~8,471 … driving ~15–17% EPS growth (~$430)" showed "15–17% EPS growth (" struck through
+ * delimiter, and with three or more in a paragraph its adjacent-marker check pairs two single ones: a screenshot
+ * of "(+~14%) … ~8,471 … driving ~15–17% EPS growth (~$430)" showed "15–17% EPS growth (" struck through
  * and both tildes gone. [DoubleTildeOnly] hands the library only runs of exactly two tildes, so a lone `~` is always text.
  */
 object TeemoonMarkdownFlavour : GFMFlavourDescriptor() {

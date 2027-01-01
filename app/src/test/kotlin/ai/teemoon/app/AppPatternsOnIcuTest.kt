@@ -43,7 +43,7 @@ import java.util.jar.JarFile
  */
 class AppPatternsOnIcuTest {
     private class Found(val site: String, val flags: Int, val pattern: String) {
-        val vendored get() = site.startsWith("ai.teemoon.nearai.")
+        val vendored get() = site.startsWith("ai.near.inference.")
         override fun toString() = "$site  ${JsonPrimitive(pattern)}" + if (flags != 0) "  flags $flags" else ""
     }
 
@@ -52,7 +52,7 @@ class AppPatternsOnIcuTest {
     /** Every class the app ships that is teemoon's or the vendored SDK's, by its internal name. */
     private val classes: Map<String, ByteArray> by lazy {
         val out = LinkedHashMap<String, ByteArray>()
-        fun take(name: String, bytes: () -> ByteArray) { if (name.startsWith("ai/teemoon/") && !name.startsWith("ai/teemoon/netguard/") && name.endsWith(".class")) out.putIfAbsent(name.removeSuffix(".class"), bytes()) }
+        fun take(name: String, bytes: () -> ByteArray) { if ((name.startsWith("ai/teemoon/") || name.startsWith("ai/near/")) && !name.startsWith("ai/teemoon/netguard/") && name.endsWith(".class")) out.putIfAbsent(name.removeSuffix(".class"), bytes()) }
         for (entry in System.getProperty("java.class.path")!!.split(File.pathSeparator).map(::File)) {
             if (listOf("UnitTest", "test-fixtures", "testFixtures").any { it in entry.path }) continue
             if (entry.isDirectory) entry.walk().filter { it.isFile }.forEach { f -> take(f.relativeTo(entry).invariantSeparatorsPath) { f.readBytes() } }

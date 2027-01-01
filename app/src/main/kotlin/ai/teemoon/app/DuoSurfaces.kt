@@ -1,4 +1,4 @@
-// design: #35 V2, the unfolded surfaces (the design lead's pick of three variants, 2026-12-19; design/35-variants/) —
+// design: V2, the unfolded surfaces (the chosen one of three variants; design/35-variants/) —
 // ANDROID LEADS; iOS port pending (1.2.2).
 //
 // Why (a study of Apple's own apps at regular width): the unfolded app still behaved like a phone. Its composer field was
@@ -100,7 +100,7 @@ internal object UnfoldedLayout {
 /**
  * How far the chat's edges still are from where they will rest while the list or the inspector slides, in pixels: written by [DuoChatFrame] as it
  * places the chat, read in layout by what moves with them ([slides]: the bar and the composer). The transcript does not: it is laid out for where
- * the chat will rest from the first frame, so its lines break once, under the sliding list, and never step by step (the maintainer, 2026-12-27).
+ * the chat will rest from the first frame, so its lines break once, under the sliding list, and never step by step.
  */
 internal class ChatSlide {
     var left by mutableIntStateOf(0)
@@ -230,7 +230,7 @@ internal fun ChatWithInspector(inspector: (@Composable () -> Unit)?, title: Stri
 }
 
 /**
- * The inspector: [UnfoldedLayout.INSPECTOR] wide, on the same pane tone as the chats list across the chat (the maintainer 2026-12-27: both panes
+ * The inspector: [UnfoldedLayout.INSPECTOR] wide, on the same pane tone as the chats list across the chat (both panes
  * read apart from the chat in every theme; the sheet's own ground was the chat's in light), so every page in it, its header and its pushed
  * pages draw on that tone. The hairline on its leading edge only while the two are under a visible step apart, as the list's. Its content
  * is the page the phone sheet shows, with that page's own circled X as the close (no new copy).
@@ -253,7 +253,7 @@ internal fun InspectorColumn(title: String, content: @Composable () -> Unit) {
 internal val LocalPanelHeader = compositionLocalOf { false }
 
 /**
- * A panel page's header, in one row with the list's and the chat's (the maintainer 2026-12-27: it sat 5 dp high, its title centred):
+ * A panel page's header, in one row with the list's and the chat's (it sat 5 dp high, its title centred):
  * [DuoLayout.BAR] tall, everything on its centre line, the title beside its button in the list title's style and gap.
  */
 @Composable
@@ -285,7 +285,7 @@ internal val LocalSettingsColumnRoot = compositionLocalOf { false }
 /**
  * Settings taking the window as two columns: the category list (the settings root, its circled X back to the chat, the
  * open page's row highlighted) on its own pane tone, then the page. No scrim; the chat is covered, not dimmed.
- * #35 sidebar tone (2026-12-20): the list is the page's palette one tone step off ([pane]: darker in light, lighter in
+ * Sidebar tone: the list is the page's palette one tone step off ([pane]: darker in light, lighter in
  * dark), as Apple's Settings and Material's list-detail; the hairline between them only while the two are under a visible
  * step apart ([PaneTone.hairline]), which the rule never leaves them.
  */

@@ -1,6 +1,6 @@
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.verifier.TestEngines
+import ai.near.inference.verifier.TestEngines
 
 /**
  * The verifier engine for the JVM tests: the SDK's engine over node (NodeEngine, one per JVM), with the shipped glue and modules, as

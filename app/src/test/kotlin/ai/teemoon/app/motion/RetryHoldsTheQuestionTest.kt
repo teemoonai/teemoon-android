@@ -1,4 +1,4 @@
-// protects: the maintainer's films of 2026-12-26: "retry" on a failure card dropped the whole chat by the card's height in one frame. The
+// protects: as filmed: "retry" on a failure card dropped the whole chat by the card's height in one frame. The
 // question stays where it is from the tap until the reply has filled the card's room (iOS CardRoomLeft, docs/MOTION.md there), with "details"
 // open too; what a short reply or a second failure leaves of it goes in one short ride; and a reader who scrolls while it waits is never pulled.
 //
@@ -59,7 +59,7 @@ class RetryHoldsTheQuestionTest {
         }
         val dao = FakeChatDao().also { it.threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
         val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, session = null, credential = { "k" }, generatedTitlesEnabled = { false },
-            makeTransport = { _, _, _, _, _, _, _ -> wire })
+            makeTransport = { _, _, _, _ -> wire })
         vm.restore((0 until earlier * 2).map { i -> MessageEntity("m$i", "t", if (i % 2 == 0) "user" else "assistant",
             if (i % 2 == 0) "earlier question $i?" else List(6) { "An earlier answer, long enough to fill the screen above the new turn." }.joinToString(" "), 1_000L + i) })
         rule.mainClock.autoAdvance = false

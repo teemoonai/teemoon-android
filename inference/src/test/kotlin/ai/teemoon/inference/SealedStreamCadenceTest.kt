@@ -1,5 +1,5 @@
-// Android-only (no Swift source):, "when using near on teemoon, the scrolling isn't smooth ... it doesn't seem to happen with
-// other providers" (the maintainer). iOS draws on the main actor from the stream's own task and has no StateFlow to conflate, so the
+// Android-only (no Swift source): scrolling reported as not smooth on near.ai, unlike other
+// providers. iOS draws on the main actor from the stream's own task and has no StateFlow to conflate, so the
 // question this pins does not exist there.
 //
 // The sealed (near.ai E2EE v4) stream and the plain stream of the same answer, through the real OpenAiTransport, delivered in the
@@ -13,6 +13,7 @@
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEEnvelope
 import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.E2EESuite
@@ -148,7 +149,7 @@ class SealedStreamCadenceTest {
         val peer = E2EEPeer(key.edPub)
         val model = "z-ai/glm-5.3-flash"
         val record = AttestationRecord(composeHash = "t", mrtd = "t", osImageHash = "t", intelQuote = "", composeManifest = null, gpuArch = null,
-            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key.edPub,
+            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = NearSealedKey.today(key.edPub),
             quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p",
             attestedModelName = model)
         val base = "https://cloud-api.near.ai/v1"

@@ -1,9 +1,10 @@
-// ports: teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.0; v3: e337b78a, request fields open under their v3 AAD) — "Exploit: Plaintext fallback fails closed", the two
+// ports: teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.2; v3: e337b78a, request fields open under their v3 AAD) — "Exploit: Plaintext fallback fails closed", the two
 //        HTTPTransport tests (the ChatViewModel refusal tests are in :app). + android-only: a full sealed round trip,
 //        a decrypt failure killing the stream, and a plain provider sending plaintext with no E2EE headers.
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEError
 import ai.teemoon.confidential.E2EEPeer
 import ai.teemoon.confidential.ModelEnclave
@@ -34,7 +35,7 @@ import java.io.IOException
 class OpenAiTransportE2EETest {
     /** A model key pair from the JDK's Ed25519: the raw public key and seed are the last 32 bytes of the SPKI / PKCS#8 encodings. */
     private fun record(key: ByteArray?) = AttestationRecord(composeHash = "test", mrtd = "test", osImageHash = "test", intelQuote = "", composeManifest = null, gpuArch = null,
-        gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = key,
+        gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = key?.let(NearSealedKey::today),
         quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p")
     private fun context(peer: E2EEPeer?, key: ByteArray?) = TeeContext("https://cloud-api.near.ai/v1", "z-ai/glm-5.2", "k", record(key), null, peer)
 
@@ -173,7 +174,7 @@ class OpenAiTransportE2EETest {
     /**
      * iOS E2EERequestKeysTests.aPlacesExtraParametersNeverAskForPlaintext: a place's extra parameters carrying one of the
      * vector's keys, or a sealed turn aimed anywhere but chat completions, are refused before the wire with the existing
-     * "couldn't be encrypted, so it wasn't sent" error. Latent: no screen or import sets extras (2026-11-06).
+     * "couldn't be encrypted, so it wasn't sent" error. Latent: no screen or import sets extras.
      */
     @Test fun aPlacesExtraParametersNeverAskForPlaintext() {
         val vectors = requestKeys.getValue("extraParamsVectors").jsonObject
@@ -261,7 +262,7 @@ class OpenAiTransportE2EETest {
             assertTrue("tool_choice: $v", runCatching { transport.sealedChat("""{"messages":[],"model":"m","tool_choice":$v}""".toByteArray(), peer, "m") }.exceptionOrNull() is LlmError)
     }
 
-    /** 2026-11-06: no preset carries a key that would ask near.ai for a reply field in the clear. */
+    /** No preset carries a key that would ask near.ai for a reply field in the clear. */
     @Test fun noPresetCarriesAPlaintextReplyKey() {
         val keys = forbidden + requestKeys.getValue("extraParamsVectors").jsonObject.getValue("keys").jsonArray.map { it.jsonPrimitive.content }
         for (p in ai.teemoon.providers.Provider.presets) assertEquals(p.name, emptySet<String>(), p.extraParams.keys.intersect(keys))

@@ -1,5 +1,5 @@
-// ports: teemoon/Confidential/GatewayTLS.swift (iOS v1.3.0; GatewayTLSEvidence, GatewayTLSBinding, GatewayBootLog, PeerSPKICapture) and
-//        (iOS v1.3.0; GatewayPinRefused, GatewayPin, TEEContext.pinnedFingerprint)
+// ports: teemoon/Confidential/GatewayTLS.swift (iOS v1.3.2; GatewayTLSEvidence, GatewayTLSBinding, GatewayBootLog, PeerSPKICapture) and
+//        (iOS v1.3.2; GatewayPinRefused, GatewayPin, TEEContext.pinnedFingerprint)
 // docs/NEARAI_SDK_C.md C1, C1b, C2; inference-sdk 9cc67f72 attestation_gateway.py; TLA+ GatewayPin (iOS release/1.1.1; its rows are not yet in docs/TLA_MAPPING.md, see STATE.md).
 //
 // (iOS release/1.1.1 only, never on a shipped iOS line; on Android from 549e6415, brought to 1.2.0 on fix/120-gateway-pin.
@@ -111,7 +111,7 @@ class GatewayPinRefused(
 }
 
 /**
- * The rule of the pin to the gateway's attested key (C1b). CA and hostname checks stay on; the pin is on top. What enforces it is near.ai's
+ * The rule of the pin to the gateway's attested key. CA and hostname checks stay on; the pin is on top. What enforces it is near.ai's
  * shared SDK's transport, in the TLS handshake and on the connection ([NearWire]); teemoon reads the connection's key by this rule once more
  * before the first byte, and the answer's before it is read.
  */
@@ -134,8 +134,8 @@ val TeeContext.pinnedFingerprint: String?
     }
 
 /**
- * Rule 7 (the maintainer 2026-11-18: b; in 1.2.0 per iOS's 1.2.0 spec): no gateway evidence, so no pin. A soft ask before a sealed send.
- * Approved 2026-11-18T18:43:59Z (card gateway-no-evidence-ask, v2 body; the planning notes; iOS).
+ * Rule 7 (b; in 1.2.0 per iOS's 1.2.0 spec): no gateway evidence, so no pin. A soft ask before a sealed send.
+ * Approved wording (iOS).
  * Trust copy is data: the screen renders these through [TierDowngradeAsk] and the session's reason, never composes them.
  */
 object GatewayNoEvidence {
@@ -152,7 +152,7 @@ object GatewayNoEvidence {
 val ConfidentialSession.gatewayUnchecked: Boolean
     get() {
         val att = attestation ?: return false
-        if (activeProvider?.isNearAI != true || att.modelEd25519PubKey == null) return false
+        if (activeProvider?.isNearAI != true || att.sealedKey == null) return false
         return att.gatewayTLSBinding == null
     }
 

@@ -1,12 +1,12 @@
-// protects (android-only,, 2026-12-19): near.ai's modules load ahead of the first verify when a near.ai setup becomes active
+// protects (android-only): near.ai's modules load ahead of the first verify when a near.ai setup becomes active
 // (NearSdkVerifiers.warmUp, wired through ConfidentialSession.Services.warmVerifiers). The warm-up decides nothing: it produces no
 // verdict, it does not stand in for a check, a failed warm-up is not kept, and after it a bad quote still fails hard and a good one
 // still verifies exactly as without it.
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.KitFixtures.s
-import ai.teemoon.nearai.verifier.TeemoonTestEngines
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.verifier.TeemoonTestEngines
+import ai.near.inference.verifier.VerifierException
 import ai.teemoon.providers.EndpointDirectory
 import ai.teemoon.providers.NearAIModelCatalog
 import ai.teemoon.providers.Provider
@@ -97,7 +97,7 @@ class NearSdkWarmUpTest {
     }
 
     /**
-     * The engine is set once (security review of, round 3): what computes the verdict cannot be swapped after AppState installs
+     * The engine is set once (security): what computes the verdict cannot be swapped after AppState installs
      * it, nor cleared. Installing the same engine again is allowed (AppState and the device tests check for null first; the JVM
      * tests install one shared engine from every class).
      */

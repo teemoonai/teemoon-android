@@ -1,4 +1,4 @@
-// protects (security review round 3, 2026-12-20): Jetpack JavaScriptEngine's Guava is part of the verifier's engine. It is
+// protects (from a security review): Jetpack JavaScriptEngine's Guava is part of the verifier's engine. It is
 // pinned strictly in :nearai-verifier-android (31.1-android, failureaccess 1.0.1), and dependency verification trusts no
 // com.google.guava artifact unverified: every one the build resolves is checksummed in gradle/verification-metadata.xml. Android-only
 // (no Swift source).
@@ -41,7 +41,7 @@ class GuavaPinTest {
      * The guava-parent POMs the build resolves from an EMPTY Gradle cache (the plugin classpath and the JRE Guava lines that other
      * tools bring). Round 3 dropped the trust rule and these four were missing, so `./gradlew help` failed verification on a cold
      * cache while a warm one hid it. Each sha256 was generated from an empty GRADLE_USER_HOME and its sha1 checked against Maven
-     * Central (the maintainer's review, round 4, 2026-12-20).
+     * Central (review).
      */
     @Test fun theColdCacheGuavaParentPomsAreChecksummed() {
         val expected = mapOf(

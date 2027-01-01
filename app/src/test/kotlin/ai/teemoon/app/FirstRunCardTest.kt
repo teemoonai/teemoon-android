@@ -1,6 +1,6 @@
 // ports: teemoonTests/FirstRunCardTests.swift @ iOS port pending (1.3)
 //
-//  picks 1a and 4a: the empty chat says "nothing is set up yet" with phone / computer / cloud rows and their facts,
+// The empty chat says "nothing is set up yet" with phone / computer / cloud rows and their facts,
 // and while gemma downloads it shows the download with figures (no "time left": nothing measures a rate). The phone
 // row's one tap downloads on wi-fi only; on mobile data or with data saver on the card asks inline with the shipped
 // gate's sentence. Under the model's RAM floor the shipped policy holds: no guided start, the get row's caption in the
@@ -26,7 +26,7 @@ class FirstRunCardTest {
                       ram: Double = 11.5, installed: Boolean = false) =
         FirstRunCard.state(hasSetups, loadFailed, arriving, catalog, gib(ram), enabled = true) { installed }
 
-    /** 1.2.2 (the maintainer's call, 2026-12-22): the 1.2.1 first open. The redesign ships off, and off nothing of it can be reached. */
+    /** 1.2.2: the 1.2.1 first open. The redesign ships off, and off nothing of it can be reached. */
     @Test fun theRedesignIsOffAndThenNoCardIsEverShown() {
         assertFalse(FirstRunRedesign.ON)
         fun off(hasSetups: Boolean, arriving: FirstRunCard.Arriving?) = FirstRunCard.state(hasSetups, false, arriving, catalog, gib(11.5), enabled = FirstRunRedesign.ON) { false }

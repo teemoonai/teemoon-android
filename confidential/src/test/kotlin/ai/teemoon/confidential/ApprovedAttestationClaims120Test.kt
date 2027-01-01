@@ -7,11 +7,10 @@ import org.junit.Test
 import java.time.Instant
 
 /**
- * 1.2.0 final wording: approved by the maintainer 2026-12-02 (review, "Recommended"; "In 1.2.0 (Recommended)"), recorded in
- * the planning notes under "WORDING GO 2026-12-02". Both apps; iOS ships the same.
+ * 1.2.0 final wording, approved. Both apps; iOS ships the same.
  *  1. The trust hero's meta line reads "checked just now" / "checked N min ago" / "checked <time>" in every state; it
  *     said "verified …" in every state. Hardening: in the Intel outage the session pauses the send, so the hero showed
- * "could not verify" there, not the stamp (audit correction, 2026-12-02).
+ *     "could not verify" there, not the stamp (audit correction).
  *  2. The copied report's label is "(VERIFIED)" only when every check passed, otherwise "(NOT FULLY VERIFIED)". It was
  *     keyed on the gateway quote alone.
  */
@@ -39,7 +38,7 @@ class ApprovedAttestationClaims120Test {
         assertEquals("checked just now (refresh failed)", summary(attestationFetchFailed = true).timestampText())
     }
 
-    /** Each state is the send-gate kit's baseline session with one change, as the app produces it (2026-12-02). */
+    /** Each state is the send-gate kit's baseline session with one change, as the app produces it. */
     @Test fun theReportSaysVerifiedOnlyWhenEveryCheckPassed() {
         val gate = SendGateRuleTest().also { it.offline(); AttestationFixtures.knownTier() }
         fun label(vararg change: Pair<String, String>, then: (ConfidentialSession) -> Unit = {}): String {

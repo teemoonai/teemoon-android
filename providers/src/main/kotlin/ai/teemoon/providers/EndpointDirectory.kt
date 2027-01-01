@@ -1,5 +1,5 @@
-// ports: teemoon/Providers/EndpointDirectory.swift (iOS v1.3.0)
-//        teemoon/Providers/EndpointDirectory.swift (iOS port pending (1.2.2); backlog #78 cause 2: reload)
+// ports: teemoon/Providers/EndpointDirectory.swift (iOS v1.3.2)
+//        teemoon/Providers/EndpointDirectory.swift (iOS port pending (1.2.2); cause 2: reload)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +67,7 @@ class EndpointDirectory(
     }
 
     /**
-     * Asks near.ai for the directory now, inside the hour's cache (backlog #78, EndpointDirectory.reload; iOS port pending (1.2.2)).
+     * Asks near.ai for the directory now, inside the hour's cache (EndpointDirectory.reload; iOS port pending (1.2.2)).
      * A user re-verify, and a refetch replacing a record whose GPU-node leg gave no report, call it before they resolve the host:
      * near.ai moves a model between direct hosts, and the hour-old map kept the GPU leg asking a host that no longer served it, so
      * "couldn't reach the attestation server" outlived every re-verify until a relaunch emptied the cache.
@@ -92,7 +92,7 @@ class EndpointDirectory(
         // Seed from the persisted snapshot first so an offline / slow launch
         // still resolves recently-seen models.
         if (cache.isEmpty()) {
-            // off the caller's thread (#148 round 2): a fresh start asks from the main thread, and the read is the file, or a wait for it
+            // off the caller's thread: a fresh start asks from the main thread, and the read is the file, or a wait for it
             val saved = store?.let { st -> withContext(Dispatchers.IO) { st.load() } }
             if (saved != null) {
                 val parsed = parseDirectory(saved)

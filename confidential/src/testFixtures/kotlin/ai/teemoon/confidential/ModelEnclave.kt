@@ -22,6 +22,7 @@ class ModelEnclave {
     private val x25519Priv: ByteArray = Ed25519ToX25519.privateKey(seed)
     /** What the app seals to for this model. */
     fun peer(): E2EEPeer = E2EEPeer(edPub)
+    fun sign(message: ByteArray): ByteArray = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(seed, 0, message, 0, message.size, it, 0) }
 
     /** What the enclave sees of a request: the outer JSON, the inner JSON it opened, and what its reply is sealed under. */
     class Opened(val outer: JsonObject, val inner: JsonObject, val session: E2EEV4Session) {
@@ -57,7 +58,7 @@ class ModelEnclave {
             is List<*> -> JsonArray(v.map { element(it) })
             else -> error("$v")
         }
-        fun chunk(delta: Map<String, Any?>, finish: String? = null): JsonObject = obj("id" to "chatcmpl-v4t", "object" to "chat.completion.chunk",
+        fun chunk(delta: Map<String, Any?>, finish: String? = null, id: String = "chatcmpl-v4t"): JsonObject = obj("id" to id, "object" to "chat.completion.chunk",
             "choices" to listOf(mapOf("index" to 0, "delta" to delta, "finish_reason" to finish)))
 
         fun salt(): ByteArray = ByteArray(16).also { SecureRandom().nextBytes(it) }

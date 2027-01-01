@@ -1,4 +1,4 @@
-// ports: teemoonTests/VerificationRunTests.swift (iOS v1.3.0; the VerificationRun suite; RecipeClassification,
+// ports: teemoonTests/VerificationRunTests.swift (iOS v1.3.2; the VerificationRun suite; RecipeClassification,
 //        TagPinnedExtraction and RecipeRowPartition are iOS-only and belong to EnclaveGrouping / ProvenanceService)
 package ai.teemoon.confidential
 
@@ -154,7 +154,7 @@ class VerificationRunTest {
     }
 
     /**
-     * 1.1.1 audit B15: the engine step's source link is built from the action log's commit and path. A commit that is not
+     * The engine step's source link is built from the action log's commit and path. A commit that is not
      * 40 lowercase hex, or a path that is not a plain relative one, never becomes a link; the step stays, unlinked.
      */
     @Test fun engineStepLinksOnlyAPlainCommitAndPath() {
@@ -192,7 +192,7 @@ class VerificationRunTest {
     }
 
     /*
-     * 1.1.1 audit B15 follow-up (iOS VerificationRunTests.engineStepLinksOnlyAPlainCommitPathAndTag (iOS v1.3.0)): the
+     * As iOS (VerificationRunTests.engineStepLinksOnlyAPlainCommitPathAndTag (iOS v1.3.2)): the
      * engine step's `releases/tag/<tag>` link took the action log's tag as it came. A hostile tag drops the release link
      * and nothing else: the step, its status and its source link stay.
      */
@@ -265,7 +265,7 @@ class VerificationRunTest {
         assertEquals(SectionResult.RUNNING, s.runResult)
     }
 
-    /** T1 (review sweep 2026-11-06): a pending step among passes is not a pass — [pass, pending, pass] rolled up PASSED. */
+    /** T1 (sweep): a pending step among passes is not a pass — [pass, pending, pass] rolled up PASSED. */
     @Test fun aPendingQuoteAmongPassesKeepsTheSectionRunning() {
         val s = summary(dcap = null, nras = NrasVerification.Verified, tls = TlsAttestation.Verified)
         val model = section(s, "model")!!
@@ -289,7 +289,7 @@ class VerificationRunTest {
             composeHash = base.composeHash, mrtd = "", osImageHash = "", intelQuote = "",
             modelIntelQuote = "aa", modelNonce = null,
             composeManifest = null, gpuArch = null, gpuNodeComposeHash = null, modelFileHash = null,
-            signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = base.modelEd25519PubKey,
+            signingAddress = null, gpuSigningAddress = null, sealedKey = base.modelEd25519PubKey?.let(NearSealedKey::today),
             quoteVerification = null, gpuQuoteVerification = null,
             modelQuoteVerification = base.modelQuoteVerification,
             fetchedAt = Instant.now(), providerID = base.providerID)

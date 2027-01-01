@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; engineCacheKey / engineCachePresent / engineCacheSnapshot, for the load line)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; engineCacheKey / engineCachePresent / engineCacheSnapshot, for the load line)
 package ai.teemoon.ondevice
 
 import java.io.File
@@ -8,7 +8,7 @@ import java.io.File
  * XNNPack's on the CPU (`*.xnnpack_cache`, ~790 MB) and, since 1.1.0, the vision encoder's compiled kernels and packed
  * weights (914 MB on the 8a — the first vision load took 58.8–92.6 s cold, 8.0 s on this cache).
  *
- * BESIDE THE MODEL, in its own directory (the 1.0.6 rule; pm, 2026-10-26, for the audit's disk gate): deleting the model
+ * BESIDE THE MODEL, in its own directory (the 1.0.6 rule; for the audit's disk gate): deleting the model
  * deletes the directory and the cache with it, and the size the Where sheet shows for a model (installedBytes walks the
  * directory) includes it. Android kept these in the app's cache directory from 1.0.6 to 1.1.0, so a delete left them
  * behind; [isStaleAppCacheFile] names those leftovers for the one-time sweep.

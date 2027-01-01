@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationRecordTests.swift (iOS v1.3.0)
+// ports: teemoonTests/AttestationRecordTests.swift (iOS v1.3.2)
 package ai.teemoon.confidential
 
 import ai.teemoon.confidential.AttestationFixtures.verification
@@ -25,7 +25,7 @@ class AttestationRecordTest {
         gatewayNonce = gatewayNonce, modelNonce = modelNonce,
         composeManifest = null, gpuArch = gpuArch, gpuNodeComposeHash = null, modelFileHash = null,
         signingAddress = signingAddress, gpuSigningAddress = gpuSigningAddress,
-        modelEd25519PubKey = modelEd25519PubKey,
+        sealedKey = modelEd25519PubKey?.let(NearSealedKey::today),
         quoteVerification = quoteVerification, gpuQuoteVerification = null, modelQuoteVerification = modelQuoteVerification,
         fetchedAt = Instant.now(), providerID = "p",
     )

@@ -2,21 +2,20 @@
 // nobody else. iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationClient
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.ComposeManagerEvidence
-import ai.teemoon.nearai.DeploymentProvenance
-import ai.teemoon.nearai.GpuEvidence
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.MeasuredDeployment
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.SigningAlgorithm
-import ai.teemoon.nearai.SigningIdentity
-import ai.teemoon.nearai.VerifiedAttestation
-import ai.teemoon.nearai.crypto.Entropy
-import ai.teemoon.nearai.verifier.RuntimeMeasurements
-import ai.teemoon.nearai.verifier.TcbStatus
+import ai.near.inference.AttestationClient
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
+import ai.near.inference.DeploymentProvenance
+import ai.near.inference.GpuEvidence
+import ai.near.inference.HttpHeaders
+import ai.near.inference.MeasuredDeployment
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.SigningAlgorithm
+import ai.near.inference.SigningIdentity
+import ai.near.inference.VerifiedAttestation
+import ai.near.inference.crypto.Entropy
+import ai.near.inference.verifier.RuntimeMeasurements
+import ai.near.inference.verifier.TcbStatus
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -31,7 +30,7 @@ internal fun verifiedReport(signer: SigningIdentity, report: AttestationReport =
                             signingPublicKey: String? = null,
                             /** What its boot log named. */
                             measured: RuntimeMeasurements = RuntimeMeasurements()): VerifiedAttestation =
-    VerifiedAttestation.verified(null, report, signer, TcbStatus.UP_TO_DATE, emptyList(), MeasuredDeployment.of(null, ComposeManagerEvidence.NOT_PROVIDED, "", measured),
+    VerifiedAttestation.verified(null, report, signer, TcbStatus.UP_TO_DATE, emptyList(), MeasuredDeployment.of(null, "", measured),
         DeploymentProvenance.NOT_CHECKED, if (gateway) null else GpuEvidence.NOT_PROVIDED, signingPublicKey, null, report.modelName, report.instanceId, gateway)
 
 /**
@@ -86,7 +85,7 @@ class ReceiptSignersTest {
         return SignatureVerdictTest.evaluated(capture.sig, context.attestation, capture.exchange, ReceiptSigners(known.model, known.gateway, fleet.reports.ecdsaSigners(context)))
     }
 
-    // protects: a reply signed with an enclave's ECDSA key is verified against that enclave's own report, asked for once a record (D19)
+    // protects: a reply signed with an enclave's ECDSA key is verified against that enclave's own report, asked for once a record
     @Test fun theEnclavesEcdsaKeysAreAskedForOnceAndOnlyFromTheVerifiedGateway() = runBlocking {
         val fleet = EcdsaFleet(address) { null }; val context = context(fleet); fleet.near.asks.clear()
         repeat(2) {

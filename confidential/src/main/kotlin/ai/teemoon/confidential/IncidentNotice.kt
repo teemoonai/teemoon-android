@@ -1,15 +1,15 @@
-// android leads (1.1.2 trust UI, the maintainer's picks 3A / Q1, 2026-11-26): iOS ports this file from the commit that adds it.
+// Android leads (1.1.2 trust UI): iOS ports this file from the commit that adds it.
 package ai.teemoon.confidential
 
 import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * What the screens may show of a provider incident ([IncidentWarning]): the trust screen's orange card (3A), the chat's band under
- * the title, the everyday rung's warning slot (1B) and the expert view's "incidents" row (Q1). Data only: the summary is the audits
+ * What the screens may show of a provider incident ([IncidentWarning]): the trust screen's orange card, the chat's band under
+ * the title, the everyday rung's warning slot and the expert view's "incidents" row. Data only: the summary is the audits
  * index's own sentence, verbatim; the link is the incident's own page in the audits repo (no host beyond the index's).
  *
- * AN OPEN INCIDENT WARNS (the maintainer 2026-11-25: open → everyday; audit's correction 2026-11-26 of 459e5e12, which held it from every
+ * AN OPEN INCIDENT WARNS (open → everyday; a correction of 459e5e12, which held it from every
  * view): only its date phrase was unapproved, never the warning. An open record ([Notice.open]: no `window.to`, or a status other
  * than closed) shows on every view with its own phrase, "since <first day>" ([IncidentNoticeCopy.title]), and stays everyday while
  * it is open ([IncidentWarning.level]).
@@ -25,7 +25,7 @@ object IncidentNotice {
         val summary: String?,
         /** The incident page: what "what happened" opens. */
         val url: String,
-        /** EVERYDAY: card, band and the warning slot; EXPERT_ONLY: the expert view's incidents row alone (Q1). */
+        /** EVERYDAY: card, band and the warning slot; EXPERT_ONLY: the expert view's incidents row alone. */
         val level: IncidentWarning.Level,
     ) {
         val everyday: Boolean get() = level == IncidentWarning.Level.EVERYDAY
@@ -99,8 +99,8 @@ object IncidentDates {
 }
 
 /**
- * New incident wording for the 1.1.2 trust UI. approved: the maintainer 2026-11-27, typed in android ("go on the strings, orange for both"; review entry trust-ui-strings-112 with his edits). Nothing here may say or imply that
- * a chat without a mark wasn't exposed (audit condition 3; IncidentNoticeCopyTest runs the exposure guard over every string).
+ * New incident wording for the 1.1.2 trust UI. Approved wording, orange for both. Nothing here may say or imply that
+ * a chat without a mark wasn't exposed (a missing mark is no proof; IncidentNoticeCopyTest runs the exposure guard over every string).
  */
 object IncidentNoticeCopy {
     fun title(dates: String) = "near.ai incident, $dates"
@@ -110,7 +110,7 @@ object IncidentNoticeCopy {
     fun title(n: IncidentNotice.Notice) = if (n.open) titleOpen(n.dates) else title(n.dates)
     const val EXPERT_SECTION = "incidents"
     const val SHOW_AFFECTED = "show chats that may have been exposed"
-    /** The incident card's X, its accessibility label (backlog #60, iOS IncidentNoticeCopy.dismiss (iOS v1.3.0)): the one new string. */
+    /** The incident card's X, its accessibility label (iOS IncidentNoticeCopy.dismiss (iOS v1.3.2)): the one new string. */
     const val DISMISS = "dismiss"
 
     const val SAMPLE_DATES = "6–8 november"
@@ -118,17 +118,17 @@ object IncidentNoticeCopy {
 }
 
 /**
- * The one-time incident sheet (1.1.2, the maintainer's pick "B + lock tweak", 2026-11-27 in pm: the planning notes).
- * Approved: the maintainer 2026-11-27 in pm ("Approve"), the planning notes. A change here is a new go.
+ * The one-time incident sheet.
+ * Approved wording. A change here needs a new approval.
  * Everything else on the sheet is already approved: the index's summary verbatim, "what happened" (the divider's link)
  * and "show chats that may have been exposed" ([IncidentNoticeCopy.SHOW_AFFECTED]).
  */
 object IncidentSheetCopy {
-    // approved: the maintainer 2026-11-27 in pm, incident-exposure-filter.md:44; [dates] the window with short months, "6–8 nov"
+    // approved wording; [dates] the window with short months, "6–8 nov"
     fun title(dates: String) = "near.ai had a security incident, $dates"
-    // approved: the maintainer 2026-11-27 in pm, incident-exposure-filter.md:44; an open incident (IncidentNotice.isOpen), [from] its first day, "6 nov"
+    // approved wording; an open incident (IncidentNotice.isOpen), [from] its first day, "6 nov"
     fun titleOpen(from: String) = "near.ai has a security incident that began $from"
-    // approved: the maintainer 2026-11-27 in pm, incident-exposure-filter.md:44
+    // approved wording
     const val GOT_IT = "got it"
 
     /** The sheet's title: the open form while the incident is open (no end, or not closed), else the dated one. */

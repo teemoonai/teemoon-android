@@ -1,6 +1,6 @@
-// The reasoning design (the maintainer 2026-11-13, card composer-reasoning-chip, the approved preview JWAYcGCPNbRKdJEKe9eNpi;
-// docs/REASONING_LEVEL.md upstream (iOS v1.3.0) for the levels). Ahead of iOS's spec: pm asked Android to set the detail
-// (2026-11-13), iOS to match it or flag a difference.
+// The reasoning design (the approved composer chip preview;
+// docs/REASONING_LEVEL.md upstream (iOS v1.3.2) for the levels). Ahead of iOS's spec: Android sets the detail
+// first, iOS to match it or flag a difference.
 //
 // Developer mode only, everywhere: with it off no reasoning text appears on the chip, in the where sheet or on model
 // info. With it on, for a model that takes a level, the chip reads "<model> <level>", the where sheet pins a bar that
@@ -23,14 +23,14 @@ data class ReasoningUi(
     /** [model] heads the levels page; the bar itself doesn't name it (the sheet names it right above). */
     data class Bar(val title: String, val model: String, val value: String) {
         /**
-         * What the row draws under its title and at its end: one line, "reasoning … <level>" (the maintainer 2026-11-13: naming the
+         * What the row draws under its title and at its end: one line, "reasoning … <level>" (naming the
          * model there was redundant), at any size where it fits; the level goes under the title only where it doesn't
-         * (the maintainer, "Do 1 and 3").
+         *.
          */
         data class Layout(val subtitle: String?, val value: String?)
         fun trailing(oneLineFits: Boolean): Layout = if (oneLineFits) Layout(null, value) else Layout(value, null)
     }
-    /** [enabled] false after a refusal: nothing is sent, so no level is picked and none can be (iOS parity, pm 2026-11-13). */
+    /** [enabled] false after a refusal: nothing is sent, so no level is picked and none can be (iOS parity). */
     data class Level(val level: String, val label: String, val picked: Boolean, val enabled: Boolean = true)
 
     companion object {
@@ -50,7 +50,7 @@ data class ReasoningUi(
 
         /**
          * Model info's capability chips: with developer mode off, none that names reasoning ("reasoning", "reasoning
-         * (required)") — no reasoning information anywhere outside developer mode (the maintainer 2026-11-13, "Yes yes").
+         * (required)") — no reasoning information anywhere outside developer mode.
          */
         fun modelInfoFeatures(developerMode: Boolean, features: List<String>): List<String> =
             if (developerMode) features else features.filterNot { it == "reasoning" || it.startsWith("reasoning (") }

@@ -7,7 +7,7 @@ import org.junit.Test
 class GatedSendTest {
     /**
      * "send anyway" sends the message the question was asked about. It read the composer at the tap, so a draft typed
-     * while the question was up went instead (review ios-state-machines, Tier 3) — and the picked images never went at all.
+     * while the question was up went instead (ios-state-machines, Tier 3) — and the picked images never went at all.
      */
     @Test fun sendAnywaySendsTheGatedMessageNotTheDraftTypedSince() {
         val gated = GatedSend("is this sealed?", listOf("photo"))

@@ -1,13 +1,13 @@
-// design: Android leads (1.2.0 themes, the maintainer pm 2026-11-29 "Lets include themes in 1.2"). 1.2.0 ships teemoon (the
-//         default: today's 1.2.0 look, unchanged) and six animals: mochi and nap cat from pm's set
-//         (private notes), then pond, slow sloth, axolotl and shiba from the cute themes of round 2 (the maintainer
-//         2026-12-01, "Add to 1.2.0"). Scope decision 2026-12-02 (themes-1.1.md:504, the maintainer: "i want to keep them around just
-//         not in this build. I want some consistency for 1.2 and having only cute animals helps"): blue, mono, coconut can,
+// design: Android leads (1.2.0 themes). 1.2.0 ships teemoon (the
+//         default: today's 1.2.0 look, unchanged) and six animals: mochi and nap cat from the first set
+//         then pond, slow sloth, axolotl and shiba from the cute themes of round 2
+//         (added by choice). Scope: only the cute animals ship, for consistency;
+//         blue, mono, coconut can,
 //         little bao, momo, onigiri and boba were kept for later, outside the store build; cloud sheep joined them
-//         2026-12-03 (the maintainer: "i think we can get rid of the sheep if its not cute ... with the body its the odd man
-//         out"). All eight were deleted 2026-12-09 (the maintainer: "Delete them"; the tag archive/hidden-themes holds them): a saved
+//         not being cute and the odd one out with its body.
+//         All eight were later deleted (the tag archive/hidden-themes holds them): a saved
 //         one reads as ThemeMigration.hidden says. Butter tin was removed 2026-12-01
-//         (themes-1.1.md:492). Values are pm's artifacts as read into
+//         too. Values are the design artifacts as read into
 //         the private theme notes (THEME_VALUES.md, 1.2.0); where one failed its contrast floor it is re-solved at the same OKLCH hue, both values beside it. Every pair is held by ThemeContrastTest.
 //         Derived roles (the dark sheet ladder, ink3, the fill, the platter) follow ThemeColors' rules, written out here
 //         as values so iOS ports data, not a derivation.
@@ -26,7 +26,7 @@ object Themes {
     internal val CUTE_SHAPE = ThemeShape(bubbleRadius = 22.dp, panelRadius = 26.dp, outlineWidth = 2.dp, bubble = BubbleStyle.OUTLINE, send = SendShape.RINGED)
 
     /**
-     * teemoon: the 1.2.0 design system's pair (design/120-look; the split accent, the maintainer's "C", pm 2026-11-29) — exactly
+     * teemoon: the 1.2.0 design system's pair (design/120-look; the split accent) — exactly
      * [TeemoonPalette.dark] / [TeemoonPalette.light] of orange and [LightStyle.LIFT]. ThemeEngineTest holds the equality,
      * which is what keeps every default golden byte-identical.
      */
@@ -49,19 +49,19 @@ object Themes {
             ok = Palette.positiveText.light, warning = Palette.warningText.light, danger = Color(0xFFD70015), blue = Color(0xFF1A5FD0), gray = Color(0xFF7A818C),
         ),
         lightStyle = LightStyle.LIFT,
-        // the full moon B3, rising behind the composer (the maintainer 2026-12-03 via pm: "ok lets do b3"; the art's disc is r11 of a 32
+        // the full moon B3, rising behind the composer (the art's disc is r11 of a 32
         // box, so its opaque art spans 5/32..27/32 of the box). It peeks like the animals, deeper: [peek] 0.534 of the box above
         // the edge puts 0.45 of the disc below it (27/32 − 0.45 × 22/32), a moonrise (motion/PeekDepthTest.theMoonRisesHalfHidden).
         // The kit carries it since 0.2.4 (seat "peek", hides 0.45). The glow: dark only.
-        // At the mock's size (pm 2026-12-03, "B3 means the mock's size"): a 76dp box (its disc ≈ 52dp), in a chat and on the
-        // empty chat alike, keyboard down and up (pm 2026-12-05, one size everywhere: natural(); kit 0.2.7's mascotSlots
+        // At the mock's size: a 76dp box (its disc ≈ 52dp), in a chat and on the
+        // empty chat alike, keyboard down and up (one size everywhere: natural(); kit 0.2.7's mascotSlots
         // {peek 76, empty 76}; the 118dp empty slot is gone).
         character = ThemeCharacter(R.drawable.jump_moon, JumpReaction.TIP_AND_DROP, size = 76.dp, seat = CharacterSeat.PEEK, peek = 0.534f,
             glow = CharacterGlow(Color(0xFFEEF0F2), centerX = 0.5f, centerY = 0.5f, radius = 11f / 32f, blur = 1.5f / 32f, opacity = 0.32f)),
     )
 
     /**
-     * mochi: the bunny, milk white and strawberry pink (pm's "Cute themes"). Display: Mochiy Pop One; body: M PLUS Rounded
+     * mochi: the bunny, milk white and strawberry pink. Display: Mochiy Pop One; body: M PLUS Rounded
      * 1c. A sticker title; bubbles, composer and send outlined 2dp in the outline colour; dots 2dp every 22dp; the bunny
      * peeks over the composer.
      */
@@ -84,7 +84,7 @@ object Themes {
             separator = Color(0xFFD8CCC9), outline = Color(0xFF3B2A24),
             ink = Color(0xFF3B2A24), ink2 = Color(0xFF7A5E58), ink3 = Color(0xFF927974), fill = Color(0xFFF3E8E6),
             accentFill = Color(0xFFFF8FA3), onAccent = Color(0xFF3B2A24), accentText = Color(0xFFB4235A), accentOnFill = Color(0xFFB4235A), link = Color(0xFFB4235A),
-            // the title re-solved at its hue (OKLCH 9.3°, lightness 0.724 → 0.572): pm's #FF6F8E read 2.46:1 on the ground
+            // the title re-solved at its hue (OKLCH 9.3°, lightness 0.724 → 0.572): the first #FF6F8E read 2.46:1 on the ground
             // #FFF4F2 and 2.65:1 on white (the sticker's own stroke); #C93D61 reads 4.50 / 4.86
             title = Color(0xFFC93D61), placeholder = Color(0xFFAA8B85),
             ok = Palette.positiveText.light, warning = Palette.warningText.light, danger = Color(0xFFD70015), blue = Color(0xFF1A5FD0), gray = Color(0xFF7A818C),
@@ -93,16 +93,16 @@ object Themes {
         type = ThemeType(display = ThemeFonts.mochiyPopOne, body = ThemeFonts.mPlusRounded1c),
         shape = ThemeShape(bubbleRadius = 22.dp, panelRadius = 26.dp, outlineWidth = 2.dp, bubble = BubbleStyle.OUTLINE, send = SendShape.RINGED),
         title = TitleStyle.STICKER,
-        // the dots at the highest alpha where every text role still reads over a dot (kit 0.1.3, pm 2026-11-30): 0x38 → 0x26, 0x29 → 0x27
+        // the dots at the highest alpha where every text role still reads over a dot (kit 0.1.3): 0x38 → 0x26, 0x29 → 0x27
         // dark's dots 0x27 → 0x24 (kit 0.1.6, iOS): the title over them read 4.38:1, now 4.50 (ThemeContrastTest, "title over the pattern")
         background = ThemeBackground(pattern = ThemePattern(PatternKind.DOTS, light = Color(0x26FF8FA3), dark = Color(0x24FF9DB0), size = 2.dp, spacing = 22.dp)),
         // the mascot is the jump character: its slots make it peek at 62 and stand at 96 on the empty chat
-        // peek 0.767, not the shared 0.78: kit 0.2.4's seat rule on Android's own drawing (ink 0.002..0.983) hides 22% of it (pm 2026-12-03, (a))
+        // peek 0.767, not the shared 0.78: kit 0.2.4's seat rule on Android's own drawing (ink 0.002..0.983) hides 22% of it ((a))
         character = ThemeCharacter(R.drawable.mascot_mochi, JumpReaction.SQUISH_HOP, mascot = MascotSlots(), seat = CharacterSeat.PEEK, peek = 0.767f),
     )
 
 
-    /** nap cat: a sleepy cream cat on sage green (pm's "Cute themes"). Mochi's type, shape and sticker title; dots 2dp every 24dp; the cat (its "z"s are paths) peeks over the composer. */
+    /** nap cat: a sleepy cream cat on sage green. Mochi's type, shape and sticker title; dots 2dp every 24dp; the cat (its "z"s are paths) peeks over the composer. */
     val NAP_CAT = ThemeSpec(
         id = ThemeId.NAP_CAT, identity = Color(0xFFA8C686),
         dark = ThemeColors(
@@ -118,7 +118,7 @@ object Themes {
             ground = Color(0xFFF4F6EE), panel = Color(0xFFE2EAD5), card = Color(0xFFFFFFFF), raised = Color(0xFFFFFFFF), bubble = Color(0xFFE2EAD5), separator = Color(0xFFCDCFC6), outline = Color(0xFF2F3328),
             ink = Color(0xFF2F3328), ink2 = Color(0xFF5D6552), ink3 = Color(0xFF7B8271), fill = Color(0xFFE8EAE2),
             accentFill = Color(0xFFA8C686), onAccent = Color(0xFF2F3328), accentText = Color(0xFF4D6B2A), accentOnFill = Color(0xFF4D6B2A), link = Color(0xFF4D6B2A), title = Color(0xFF3B5C0E), placeholder = Color(0xFF8C9581),
-            // the title re-solved at its hue (OKLCH 131.1°, lightness 0.698 → 0.534): pm's #7FAF4E read 2.37:1 on the ground #F4F6EE
+            // the title re-solved at its hue (OKLCH 131.1°, lightness 0.698 → 0.534): the first #7FAF4E read 2.37:1 on the ground #F4F6EE
             // and 2.58:1 on white (the sticker's stroke); #4F7C13 read 4.56 / 4.97; kit 0.2.6 (iOS, the chat title's pill) darkens it to #3B5C0E, same hue
             ok = Palette.positiveText.light, warning = Palette.warningText.light, danger = Color(0xFFD70015), blue = Color(0xFF1A5FD0), gray = Color(0xFF7A818C),
             raisedEdge = Color(0xFF7B8271), platter = Color(0xFFFFFFFF), alertMessage = Color(0xFF5D6552),
@@ -126,16 +126,16 @@ object Themes {
         type = ThemeType(display = ThemeFonts.mochiyPopOne, body = ThemeFonts.mPlusRounded1c),
         shape = ThemeShape(bubbleRadius = 22.dp, panelRadius = 26.dp, outlineWidth = 2.dp, bubble = BubbleStyle.OUTLINE, send = SendShape.RINGED),
         title = TitleStyle.STICKER,
-        // the dots at the highest alpha where every text role still reads over a dot (kit 0.1.3, pm 2026-11-30): light 0x29 → 0x1D; dark already passed
+        // the dots at the highest alpha where every text role still reads over a dot (kit 0.1.3): light 0x29 → 0x1D; dark already passed
         background = ThemeBackground(pattern = ThemePattern(PatternKind.DOTS, light = Color(0x1D7FAF4E), dark = Color(0x1FB5D394), size = 2.dp, spacing = 24.dp)),
         // the mascot is the jump character: its slots make it peek at 62 and stand at 96 on the empty chat
-        // peek 0.771: the kit 0.2.4 seat rule on Android's drawing (ink 0.053..0.973) hides 22% of it (pm 2026-12-03, (a))
+        // peek 0.771: the kit 0.2.4 seat rule on Android's drawing (ink 0.053..0.973) hides 22% of it ((a))
         character = ThemeCharacter(R.drawable.mascot_nap_cat, JumpReaction.WAKE_HOP_PAT, mascot = MascotSlots(), seat = CharacterSeat.PEEK, peek = 0.771f),
     )
 
     /**
-     * pond: a cheerful frog in matcha and lily-pad greens (pm's cute themes round 2, cute-themes-v3; the maintainer 2026-12-01 "Add to 1.2.0", the name a WORDING GO,
-     * themes-1.1.md lines 475–476). Mochi's type, shape and sticker title; dots 3dp every 28dp. The mock's
+     * pond: a cheerful frog in matcha and lily-pad greens (cute themes round 2; the name is approved).
+     * Mochi's type, shape and sticker title; dots 3dp every 28dp. The mock's
      * values, re-solved where a rule failed (lightness only, at the role's OKLCH hue): light accentText #1E7A42 → #1D7941; light link #1E7A42 → #1D7941; light title #3DB36A → #058243 → #046132 (kit 0.2.6, the title pill); light danger #D70015 → #D30E19 (hue kept); light ok #147A3A → #137939 (hue kept); dark danger #FF453A → #FE7D6E (hue kept). Derived roles as the other cute
      * themes': dark sheet ladder panel / raised / raised + 10% ink, the dark fill ground + 23% ink2, light fill ground − 12, ink3
      * the lightest 3:1 step from ink2 toward the ground, the placeholder ink2 dimmed to ~3.1:1 on the composer.
@@ -165,8 +165,8 @@ object Themes {
     )
 
     /**
-     * slow sloth: a smiling sloth in canopy teal and cocoa (pm's cute themes round 2, cute-themes-v3; the maintainer 2026-12-01 "Add to 1.2.0", the name a WORDING GO,
-     * themes-1.1.md lines 475–476). Mochi's type, shape and sticker title; dots 2dp every 24dp. The mock's
+     * slow sloth: a smiling sloth in canopy teal and cocoa (cute themes round 2; the name is approved).
+     * Mochi's type, shape and sticker title; dots 2dp every 24dp. The mock's
      * values, re-solved where a rule failed (lightness only, at the role's OKLCH hue): light title #3FAE92 → #028068 → #01604E (kit 0.2.6, the title pill); light danger #D70015 → #D30E19 (hue kept); light ok #147A3A → #137939 (hue kept); dark danger #FF453A → #FD796A (hue kept). Derived roles as the other cute
      * themes': dark sheet ladder panel / raised / raised + 10% ink, the dark fill ground + 23% ink2, light fill ground − 12, ink3
      * the lightest 3:1 step from ink2 toward the ground, the placeholder ink2 dimmed to ~3.1:1 on the composer.
@@ -196,8 +196,8 @@ object Themes {
     )
 
     /**
-     * axolotl: a pink axolotl with feathery gills, in sakura pink over pond bubbles (pm's cute themes round 2, cute-themes-v3; the maintainer 2026-12-01 "Add to 1.2.0", the name a WORDING GO,
-     * themes-1.1.md lines 475–476). Mochi's type, shape and sticker title; dots 3dp every 26dp. The mock's
+     * axolotl: a pink axolotl with feathery gills, in sakura pink over pond bubbles (cute themes round 2; the name is approved).
+     * Mochi's type, shape and sticker title; dots 3dp every 26dp. The mock's
      * values, re-solved where a rule failed (lightness only, at the role's OKLCH hue): light title #FF6FA8 → #C63A78; light danger #D70015 → #D10817 (hue kept); light ok #147A3A → #117838 (hue kept); dark danger #FF453A → #FD6254 (hue kept). Derived roles as the other cute
      * themes': dark sheet ladder panel / raised / raised + 10% ink, the dark fill ground + 23% ink2, light fill ground − 12, ink3
      * the lightest 3:1 step from ink2 toward the ground, the placeholder ink2 dimmed to ~3.1:1 on the composer.
@@ -227,8 +227,8 @@ object Themes {
     )
 
     /**
-     * shiba: a toasty shiba in biscuit orange and cream (pm's cute themes round 2, cute-themes-v3; the maintainer 2026-12-01 "Add to 1.2.0", the name a WORDING GO,
-     * themes-1.1.md lines 475–476). Mochi's type, shape and sticker title; dots 2dp every 24dp. The mock's
+     * shiba: a toasty shiba in biscuit orange and cream (cute themes round 2; the name is approved).
+     * Mochi's type, shape and sticker title; dots 2dp every 24dp. The mock's
      * values, re-solved where a rule failed (lightness only, at the role's OKLCH hue): light title #E58A3A → #AC5D07; light danger #D70015 → #D00516 (hue kept); light ok #147A3A → #0E7737 (hue kept); dark danger #FF453A → #FF6D5E (hue kept). Derived roles as the other cute
      * themes': dark sheet ladder panel / raised / raised + 10% ink, the dark fill ground + 23% ink2, light fill ground − 12, ink3
      * the lightest 3:1 step from ink2 toward the ground, the placeholder ink2 dimmed to ~3.1:1 on the composer.
@@ -255,15 +255,15 @@ object Themes {
         title = TitleStyle.STICKER,
         background = ThemeBackground(pattern = ThemePattern(PatternKind.DOTS, light = Color(0x29E58A3A), dark = Color(0x1FF4AE6B), size = 2.dp, spacing = 24.dp)),
         character = ThemeCharacter(R.drawable.jump_shiba, JumpReaction.EAR_FLICK_HOP, part = R.drawable.jump_shiba_ears, mascot = MascotSlots(), seat = CharacterSeat.PEEK,
-            peek = 0.793f),   // the kit 0.2.4 seat rule on Android's drawing (ink 0.134..0.979) hides 22% of it (pm 2026-12-03, (a))
+            peek = 0.793f),   // the kit 0.2.4 seat rule on Android's drawing (ink 0.134..0.979) hides 22% of it ((a))
     )
 
     /**
-     * The themes 1.2.0 ships and the app offers, in card order (the maintainer 2026-12-02, the planning notes:504: "I want some
-     * consistency for 1.2 and having only cute animals helps"): teemoon and the six animals, in the kit's order. The
-     * appearance grid, the theme row and TalkBack's next / previous read this. Cloud sheep left them 2026-12-03 (the maintainer in
-     * pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man out"); it and the other
-     * themes kept for later were deleted 2026-12-09 (the maintainer: "Delete them"), so every theme defined is offered.
+     * The themes 1.2.0 ships and the app offers, in card order (for
+     * consistency, only cute animals): teemoon and the six animals, in the kit's order. The
+     * appearance grid, the theme row and TalkBack's next / previous read this. Cloud sheep left them as the odd one
+     * out (with its body, it was not cute); it and the other
+     * themes kept for later were deleted, so every theme defined is offered.
      */
     val all: List<ThemeSpec> by lazy { listOf(TEEMOON, MOCHI, NAP_CAT, POND, SLOW_SLOTH, AXOLOTL, SHIBA) }
 
@@ -281,11 +281,11 @@ object ThemeMigration {
 
     /**
      * A hidden or removed theme's stored id → the shown theme it reads as (ThemeId.from; the counterpart of iOS
-     * ThemeMigration.hidden). Hidden 2026-12-02 (the maintainer, the planning notes:504, "i want to keep them around just not
-     * in this build") and deleted 2026-12-09 (the maintainer: "Delete them"): blue, mono, the coconut can, little bao, onigiri and
-     * boba read as teemoon; momo, the other peach-pink animal, as mochi. Butter tin, removed 2026-12-01 (themes-1.1.md:492)
-     * and read as blue until blue was hidden, now reads as teemoon directly. Cloud sheep, kept for later 2026-12-03 (the maintainer in
-     * pm: "i think we can get rid of the sheep if its not cute ... with the body its the odd man out"), reads as teemoon: no
+     * ThemeMigration.hidden). Hidden first, to keep
+     * them out of the build, and later deleted: blue, mono, the coconut can, little bao, onigiri and
+     * boba read as teemoon; momo, the other peach-pink animal, as mochi. Butter tin, removed earlier
+     * and read as blue until blue was hidden, now reads as teemoon directly. Cloud sheep, not cute and the
+     * odd one out with its body, reads as teemoon: no
      * shown animal is near its lavender, and the default is the neutral landing. These ids are the only trace of the deleted
      * themes left in the app, and they stay: a saved one must still read as something the user chose to keep, never fall
      * through (HiddenThemeMigrationTest).
@@ -297,11 +297,11 @@ object ThemeMigration {
     )
 
     /**
-     * The 1.1.x tint → the theme an upgrade settles on (pm DECISION 2026-11-29: "a saved tint maps to the nearest theme on
-     * upgrade"). Decided by [nearest] over the seven themes of pm's set; a tint whose theme is now hidden goes where that
+     * The 1.1.x tint → the theme an upgrade settles on (a saved tint maps to the nearest theme on
+     * upgrade). Decided by [nearest] over the seven themes of the first set; a tint whose theme is now hidden goes where that
      * theme's saved choices go ([hidden]): blue, teal and mint (blue), yellow (the coconut can), gray and monochrome (mono)
-     * read as teemoon, as does indigo (butter tin, then blue; pm 2026-12-02), and purple (cloud sheep until it was kept for
-     * later, the maintainer 2026-12-03 in pm: "with the body its the odd man out"). Explicit, so no build lands a store user on a
+     * read as teemoon, as does indigo (butter tin, then blue), and purple (cloud sheep until it was dropped
+     * as the odd one out). Explicit, so no build lands a store user on a
      * theme it does not offer.
      */
     val tints: Map<AppTintColor, ThemeId> = mapOf(

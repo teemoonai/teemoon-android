@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.0) — the where-sheet filter over the kit's `wherefilter` class (0.7.0): every
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.2) — the where-sheet filter over the kit's `wherefilter` class (0.7.0): every
 // scenario × tab/filter cell iOS generated must come out of WhereFilter field for field (count, control, ready, recents,
 // get with its trailing text, the empty line).
 package ai.teemoon.providers
@@ -108,7 +108,7 @@ class WhereFilterKitTest {
     }
 
     /**
-     * IMAGES.md §4b (the maintainer 2026-11-12, "check how much memory is needed and how much is available at run time"):
+     * IMAGES.md §4b (memory needed and memory available are both checked at run time):
      * at the image turn, in order — killed before, or the ceiling under the need: the permanent line, even when free
      * memory is short too (never "close some apps" on a phone that can never fit it); free now under the need: "now";
      * else run.
@@ -124,8 +124,8 @@ class WhereFilterKitTest {
     }
 
     /**
-     * The memory an image turn needs, per image path (phoneImages.imageNeedMB.<model>.android, the maintainer's D,
-     * 2026-11-12): the worst availMem drop of the device pass (docs/bench/2026-11-12-images) on the path this phone takes —
+     * The memory an image turn needs, per image path (phoneImages.imageNeedMB.<model>.android,
+     * option D): the worst availMem drop of the device pass (docs/bench/2026-11-12-images) on the path this phone takes —
      * the NPU bundle that reads images, else the GPU on a Tensor or Snapdragon 8, else the CPU. A path the model has no
      * bundle for is absent.
      */

@@ -1,9 +1,9 @@
-// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.0; PendingSearchRetry: the offer card's re-ask, here from every route)
-//        ANDROID LEADS (1.2.1): a Brave key Brave accepted in Settings › search re-asks the question the keyless
+// ports: teemoonTests/UnconfiguredSearchTests.swift (iOS v1.3.2; PendingSearchRetry: the offer card's re-ask, here from every route)
+//        ANDROID LEADS (issue, 1.2.1): a Brave key Brave accepted in Settings › search re-asks the question the keyless
 //        offer was raised for, once, as the offer card does. iOS has the same gap (pendingSearchRetry is set only by the card).
-//        teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.0; iOS fix/121-search-retry-place: the place rule and the
+//        teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.2; iOS fix/121-search-retry-place: the place rule and the
 //        endpoint pin — theSamePlaceAtAnotherEndpointIsNeverDue, theSameEndpointRespelledIsStillDue; the pin is
-//        ProviderStore.endpointKey, the whole address, so a path-only change refuses — 2026-12-16)
+//        ProviderStore.endpointKey, the whole address, so a path-only change refuses)
 //        teemoon/Chat/ChatViewModel.swift, the Settings close path (no sha: iOS fix/121-search-off-stays-off has not
 //        landed): SearchOffStaysOffFromSettingsTest — an unchanged stored key is never checked, switched on or re-asked for
 package ai.teemoon.app
@@ -94,7 +94,7 @@ class SearchKeyRetryRuleTest {
         assertTrue(!askable(latest = null))
     }
 
-    /** 1.2.1 audit F1: only the place and the model the question was asked of; no place at all is a different place. */
+    /** Only the place and the model the question was asked of; no place at all is a different place. */
     @Test fun stillAskableOnlyOfThePlaceAndModelItWasAskedOf() {
         fun askable(place: String?, model: String?) =
             SearchKeyRetry.stillAskable(asked, threadID = "t1", threadExists = true, latestQuestionID = "q1", currentPlaceID = place, currentModel = model, currentEndpoint = "https://a.example/v1")
@@ -109,7 +109,7 @@ class SearchKeyRetryRuleTest {
         SearchKeyRetry.stillAskable(asked, threadID = "t1", threadExists = true, latestQuestionID = "q1", currentPlaceID = "p1", currentModel = "m1", currentEndpoint = endpoint)
 
     /**
-     * 2026-12-16: and only at the address it was asked at. The scheme, the host and the port, changed one at a time,
+     * And only at the address it was asked at. The scheme, the host and the port, changed one at a time,
      * are each another endpoint — and so is anything that is not the address as saved: a lookalike host, a userinfo
      * prefix, a query, no scheme, nothing, the on-device place.
      */
@@ -125,7 +125,7 @@ class SearchKeyRetryRuleTest {
     }
 
     /**
-     * The path is part of the address (iOS ProviderStore.endpointKey, 2026-12-16): two servers can share a host and
+     * The path is part of the address (iOS ProviderStore.endpointKey): two servers can share a host and
      * differ only by path, so "/v2" on the same host is a server the question was never asked of. Refusing costs one
      * re-ask by hand; sending leaks the question.
      */
@@ -185,7 +185,7 @@ class SearchKeyCheckHandsOnTheKeyTest {
 }
 
 /**
- * end to end through the chat's view model, offline: the keyless tool raises the offer (it never touches
+ * End to end through the chat's view model, offline: the keyless tool raises the offer (it never touches
  * the network without a key), the Settings route accepts a key, the user comes back, and the question is asked again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -218,7 +218,7 @@ class SearchKeyRetryFromSettingsTest {
          */
         private var clockMs = 1_766_000_000_000L
         val vm = ChatViewModel(threadId = "t1", provider = { Provider.fireworks }, credential = { "sk-test" }, groundingKey = { key },
-            searchRetry = retry, makeTransport = { _, _, _, _, _, _, _ -> transport }, now = { clockMs++ })
+            searchRetry = retry, makeTransport = { _, _, _, _ -> transport }, now = { clockMs++ })
         /** Settings › search: the key is stored (grounding on) and, only when Brave accepted it, the retry armed. */
         fun settingsSaves(k: String, braveAccepted: Boolean) { key = k.ifBlank { null }; if (braveAccepted) retry.keyAccepted(k) }
         /** Back on the chat (the settings sheet closed): AppState.returnedToChat with the open chats. */
@@ -282,7 +282,7 @@ class SearchKeyRetryFromSettingsTest {
             }
         }
         val vm = ChatViewModel(threadId = "t1", provider = { Provider.fireworks }, credential = { "sk-test" }, groundingKey = { key }, searchRetry = retry,
-            makeTransport = { _, _, _, _, _, _, _ -> wire }, now = { clockMs++ })
+            makeTransport = { _, _, _, _ -> wire }, now = { clockMs++ })
         vm.send("what's the weather in lisbon?"); advanceUntilIdle()
         val reply = vm.state.value.messages.last().id
         vm.thinkHarder(reply); testScheduler.runCurrent(); vm.stop(); testScheduler.runCurrent()
@@ -324,7 +324,7 @@ class SearchKeyRetryFromSettingsTest {
 }
 
 /**
- * 1.2.1 audit of record, the privacy bug (review decision 2026-12-16, both platforms): coming back from Settings may
+ * 1.2.1, a privacy bug (decided for both platforms): coming back from Settings may
  * check the key with Brave, turn search on and re-ask ONLY when the Brave key was added or changed during that visit.
  * A stored key the user switched off stays off: no Brave request, no re-ask, and the offer stays pending.
  *
@@ -356,7 +356,7 @@ class SearchOffStaysOffFromSettingsTest {
         val braveRequests = mutableListOf<String>()
         val vm = ChatViewModel(threadId = "t1", provider = { Provider.fireworks }, credential = { "sk-test" },
             groundingKey = { storedKey.takeIf { searchOn } },   // AppState.groundingKey: the toggle AND a key
-            searchRetry = retry, makeTransport = { _, _, _, _, _, _, _ -> transport })
+            searchRetry = retry, makeTransport = { _, _, _, _ -> transport })
 
         /** AppState.setBraveKey: stores (or clears) the key and turns search on with it. */
         private fun setBraveKey(k: String): String? { storedKey = k.trim().ifEmpty { null }; searchOn = storedKey != null; return null }
@@ -401,7 +401,7 @@ class SearchOffStaysOffFromSettingsTest {
         assertEquals(emptyList<String>(), h.braveRequests); assertEquals(false, h.searchOn); assertEquals(1, h.transport.calls)
     }
 
-    /** still holds: the key CHANGED during the visit, with search off — checked once, search on, re-asked once, then never. */
+    /** The re-ask still holds: the key CHANGED during the visit, with search off — checked once, search on, re-asked once, then never. */
     @Test fun aKeyChangedDuringTheVisitReAsksOnce() = runTest(dispatcher) {
         val h = Harness(storedKey = "stored", searchOn = false, scope = this); h.askWithSearchUnavailable()
         val visit = h.openSearchSettings()
@@ -419,7 +419,7 @@ class SearchOffStaysOffFromSettingsTest {
         assertEquals("an unchanged key was checked again", listOf("new"), h.braveRequests)
     }
 
-    /** as filed: no key at all, one added in Settings — re-asked once, then never. */
+    /** As filed: no key at all, one added in Settings — re-asked once, then never. */
     @Test fun aKeyNewlyAddedInSettingsReAsksOnce() = runTest(dispatcher) {
         val h = Harness(storedKey = null, searchOn = false, scope = this); h.askWithSearchUnavailable()
         h.openSearchSettings().commit("good"); advanceUntilIdle()
@@ -437,10 +437,10 @@ class SearchOffStaysOffFromSettingsTest {
 }
 
 /**
- * 1.2.1 audit L2 (privacy): the offer CARD's key re-asked the latest question at whatever place was current when the key
+ * 1.2.1, privacy: the offer CARD's key re-asked the latest question at whatever place was current when the key
  * was typed. Ask on the device, switch to a cloud setup, then paste the key into the old card: the question, its photos
  * and the chat history went to the cloud. The card's retry is pinned to the place, model and address the offer was raised
- * for, as the Settings route's is (audit F1); a different place now is not re-asked, and the question stays, "not sent".
+ * for, as the Settings route's is; a different place now is not re-asked, and the question stays, "not sent".
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OfferCardRetryPlaceTest {
@@ -465,7 +465,7 @@ class OfferCardRetryPlaceTest {
         val transport = FakeSearchTurns()
         var clockMs = 1_766_000_000_000L
         val vm = ChatViewModel(threadId = "t1", provider = current, credential = { "sk-test" }, groundingKey = key,
-            searchRetry = SearchKeyRetry(), makeTransport = { p, _, _, _, _, _, _ -> transport.sentTo += p.id; transport }, now = { clockMs++ })
+            searchRetry = SearchKeyRetry(), makeTransport = { permit, _, _, _ -> val p = permit.place; transport.sentTo += p.id; transport }, now = { clockMs++ })
         vm.send("what's the weather in lisbon?"); advanceUntilIdle()
         assertEquals("the keyless on-device turn raised no offer", 1, vm.state.value.offers.size)
         return vm to transport
@@ -494,7 +494,7 @@ class OfferCardRetryPlaceTest {
         val ended = meanwhile.mapValues { (_, happens) ->
             var key: String? = null; val saved = ArrayList<String>(); val brave = kotlinx.coroutines.CompletableDeferred<KeyCheckResult>(); val transport = FakeSearchTurns(); var clockMs = 1_766_000_000_000L
             val vm = ChatViewModel(threadId = "t1", provider = { onDevice }, credential = { "sk-test" }, groundingKey = { key }, onBraveKey = { key = it; saved += it }, checkSearchKey = { brave.await() },
-                searchRetry = SearchKeyRetry(), makeTransport = { p, _, _, _, _, _, _ -> transport.sentTo += p.id; transport }, now = { clockMs++ })
+                searchRetry = SearchKeyRetry(), makeTransport = { permit, _, _, _ -> val p = permit.place; transport.sentTo += p.id; transport }, now = { clockMs++ })
             vm.send("what's the weather in lisbon?"); advanceUntilIdle()
             vm.pasteSearchKey(vm.state.value.offers.keys.single(), "good"); testScheduler.runCurrent()
             happens(vm, transport); val before = transport.sentTo.size

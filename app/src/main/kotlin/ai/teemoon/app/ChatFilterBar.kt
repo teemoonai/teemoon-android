@@ -1,6 +1,6 @@
-// ports: teemoon/Chat/ChatFilter.swift (iOS v1.3.0; ChatFilterBar.link, emptyResult); teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.0; ChatFilterQualifier: the link, the result block; iOS merge 4631e8f7)
-// android leads (1.2.0 chat filter, the maintainer's pick B, "i like B", 2026-12-01 in pm; the variants at
-// the planning notes): iOS ports this file and ChatFilterBarTest from the commit that adds it.
+// ports: teemoon/Chat/ChatFilter.swift (iOS v1.3.2; ChatFilterBar.link, emptyResult); teemoon/Views/Chat/ChatsListView.swift (iOS v1.3.2; ChatFilterQualifier: the link, the result block; iOS merge 4631e8f7)
+// Android leads (1.2.0 chat filter): iOS ports this file
+// and ChatFilterBarTest from the commit that adds it.
 package ai.teemoon.app
 
 import ai.teemoon.chat.ChatFilter
@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.dp
  * here is a new go.
  */
 object ChatFilterCopy {
-    // approved: the maintainer 2026-12-01, in pm ("Yes, both as written"; the planning notes, WORDING GO 2026-12-01, both apps)
+    // approved wording, both apps
     /** The filter button's TalkBack name. */
     const val BUTTON = "filter chats"
-    // approved: the maintainer 2026-12-01, in pm ("Yes, both as written"; the planning notes, WORDING GO 2026-12-01, both apps)
+    // approved wording, both apps
     /** The token's remove action, as TalkBack offers it. */
     const val CLEAR = "remove filter"
 }
@@ -75,7 +75,7 @@ data class ChatFilterBar(val filters: List<ChatFilter>, val activeId: String?) {
     val buttonTinted: Boolean = active != null
     val token: ChatFilter? get() = active
     val qualifier: String? get() = active?.qualifier
-    /** Ends the qualifier, at any count (iOS ChatFilterBar.link (iOS v1.3.0)); none without a qualifier. */
+    /** Ends the qualifier, at any count (iOS ChatFilterBar.link (iOS v1.3.2)); none without a qualifier. */
     val link: ai.teemoon.chat.Link? get() = if (active?.qualifier == null) null else active.link
     /** The active filter keeps none of [threads]: its qualifier and link are the result, never "no results" (iOS emptyResult). */
     fun emptyResult(threads: List<ai.teemoon.chat.ThreadEntity>): Boolean = active?.qualifier != null && ChatFilters.apply(threads, active).isEmpty()
@@ -86,13 +86,13 @@ data class ChatFilterBar(val filters: List<ChatFilter>, val activeId: String?) {
 }
 
 /**
- * How the chats list is entered (Q1): the incident sheet's and the expert row's "show chats that may have been exposed" open it on
+ * How the chats list is entered: the incident sheet's and the expert row's "show chats that may have been exposed" open it on
  * the exposure filter; any other way opens it on all. MainActivity holds one; leaving the list resets it.
  */
 class ChatsListEntry {
     var initialFilter by mutableStateOf<String?>(null)
         private set
-    /** Each way in counts, so the expanded-width sidebar (always on screen, #35) re-opens filtered on every one. */
+    /** Each way in counts, so the expanded-width sidebar (always on screen) re-opens filtered on every one. */
     var opens by androidx.compose.runtime.mutableIntStateOf(0)
         private set
     fun showExposed() { initialFilter = ExposureFilter.CHAT_FILTER_ID; opens++ }

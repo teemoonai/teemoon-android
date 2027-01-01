@@ -1,7 +1,7 @@
 // ports: teemoonTests/KeyServerRequestTests.swift @ iOS port pending (1.2.2) (everyAutodetectedProvidersChatGoesToItsOwnAddress)
 //
 // protects: "a key goes only to its own provider's address, over https, with no redirect to another host, and never before the user has
-// confirmed a row whose provider was a question or a hint" (the maintainer's rules, 2026-12-22). "autodetect keys" the whole way over
+// confirmed a row whose provider was a question or a hint" (rules). "autodetect keys" the whole way over
 // real sockets: the paste, the check, the save and the first message of the setup it saved. Every request is carried to a server on
 // loopback; what is asserted is the address it was made for. Nothing live is asked.
 package ai.teemoon.inference

@@ -76,8 +76,8 @@ object BackendLadder {
      */
     /**
      * The order for an image turn on the general file: the GPU then the CPU where the GPU reads images right
-     * ([readsImagesOnGpu]), else the CPU alone. The Pixel 10's PowerVR leads with the GPU here though its text does not (the
-     * maintainer 2026-11-12, on the measurement): Pixel 10 Pro, E2B, three cached GPU runs against the CPU, every answer right —
+     * ([readsImagesOnGpu]), else the CPU alone. The Pixel 10's PowerVR leads with the GPU here though its text does not (by
+     * measurement): Pixel 10 Pro, E2B, three cached GPU runs against the CPU, every answer right —
      * first token 0.72 / 1.50 / 4.15 s for 1 / 4 / 10 pictures against 2.09 / 6.31 / 14.37 s, no slowdown from run to run.
      * Its text on the general file stays on the CPU ([order]): the cached-kernel halving of 10-26 was text decode.
      */
@@ -88,9 +88,9 @@ object BackendLadder {
     }
 
     /**
-     * A GPU whose image turns are right: a Google Tensor's or a Snapdragon 8-series' (the maintainer 2026-11-12, "use the
-     * data you gathered to come up with a rule"; docs/bench/2026-11-12-images). Those named all 10 pictures right
-     * (Snapdragon 8 Elite and 8 Elite Gen 5; Tensor G2, G4, G5); two mid-range GPUs named them WRONG with no error — the
+     * A GPU whose image turns are right: a Google Tensor's or a Snapdragon 8-series' (a rule
+     * drawn from the measurements in docs/bench/2026-11-12-images). Those named all 10 pictures right
+     * (Snapdragon 8 Elite and 8 Elite Gen 5; Tensor G2, G4 and G5); two mid-range GPUs named them WRONG with no error — the
      * Galaxy A25's Mali-G68 (Exynos 1280) 2 of 10, the Moto g54's (Dimensity 7020) 0 of 10, gibberish even for one — and
      * the CPU named every one right on every phone. A wrong answer that looks right is the failure this app cannot ship,
      * so every other chip's image turns run on the CPU: slower (14–54 s for 10 pictures), never wrong that way.
@@ -112,7 +112,7 @@ object BackendLadder {
         // E2B file: LiteRT's cached GPU kernels decode at HALF speed (5-6 tok/s against 10-13 on a fresh compile;
         // deleting only *_mldrift_program_cache.bin restores it), and GPU loads take 13.7 s cached / 56.5 s cold. The
         // CPU rung loads in 5.3 / 13.2 s and decodes at ~13.5 tok/s; Google AI Edge Gallery offers this phone the CPU
-        // alone for the file. the maintainer 2026-10-26: the CPU. The cost is prefill (~120 tok/s at 4 threads against the GPU's
+        // alone for the file, so: the CPU. The cost is prefill (~120 tok/s at 4 threads against the GPU's
         // 600+), paid on long histories — on this phone the general file only serves image turns (text runs the NPU
         // bundle), and cpuThreads is tuned for it. Mali (Pixel 8a, 6a) keeps the GPU: no slowdown there.
         if (isPowerVr(socModel)) return listOf(BackendKind.CPU)
@@ -137,7 +137,7 @@ object BackendLadder {
      * Pixel 10 Pro, general Gemma 4 E2B, CPU at 4 threads, 2026-10-26 (GalleryParityBenchTest t11, medians of 3), a long
      * reply took 7.8 s at 4096 against 10.4 s at 8192, prefill 180 tok/s against 124, and 180 MB less. The cost is half
      * the history and a search payload sized to it (BraveWebSearchTool's budget, ~1,500 tokens instead of ~4,200).
-     * the maintainer 2026-10-26 ("processor only"): the CPU rung alone — the Pixel 10's image turns and any CPU fallback. GPU
+     * Processor only: the CPU rung alone — the Pixel 10's image turns and any CPU fallback. GPU
      * phones keep 8192 until an A/B there says otherwise; the NPU bundle's window is compiled in and never asked here.
      */
     fun contextTokens(kind: BackendKind, requested: Int): Int =

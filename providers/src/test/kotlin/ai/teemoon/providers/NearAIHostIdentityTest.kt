@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.3.0; NearAIHostIdentityTests: the host rule behind every E2EE claim)
+// ports: teemoonTests/ProviderTests.swift (iOS v1.3.2; NearAIHostIdentityTests: the host rule behind every E2EE claim)
 package ai.teemoon.providers
 
 import org.junit.Assert.assertEquals

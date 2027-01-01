@@ -60,7 +60,7 @@
      "base": "https://api.anthropic.com/v1"
     }
    ],
-   "source": "docs.anthropic.com (API overview: base https://api.anthropic.com/v1, x-api-key); no longer a preset since ",
+   "source": "docs.anthropic.com (API overview: base https://api.anthropic.com/v1, x-api-key); no longer a preset",
    "wire": "anthropic"
   },
   {
@@ -228,7 +228,7 @@
      "base": "https://api.perplexity.ai/v1"
     }
    ],
-   "source": "models.dev 8cab8af1 (MIT); address: docs.perplexity.ai gives https://api.perplexity.ai/v1, and asked without a key on 2026-12-23 it answered 401 JSON there and 404 without the /v1",
+   "source": "models.dev 8cab8af1 (MIT); address: docs.perplexity.ai gives https://api.perplexity.ai/v1, and without a key it answered (2026-12-23) 401 JSON there and 404 without the /v1",
    "wire": "openai"
   },
   {
@@ -345,7 +345,7 @@
     {
      "prefix": "b10_",
      "body": "any",
-     "source": "starting list, the maintainer's call, 2026-12-22; no separate source named"
+     "source": "starting list; no separate source named"
     }
    ],
    "addresses": [
@@ -1507,7 +1507,7 @@
    "label": "replicate",
    "why": "no_chat_api",
    "body": "alnum",
-   "source": "starting list, the maintainer's call, 2026-12-22; no separate source named"
+   "source": "starting list; no separate source named"
   },
   {
    "prefix": "ghp_",
@@ -1552,7 +1552,7 @@
   },
   {
    "what": "opencode",
-   "why": "its address is disputed; the maintainer's call, 2026-12-22"
+   "why": "its address is disputed"
   },
   {
    "what": "baidu qianfan",

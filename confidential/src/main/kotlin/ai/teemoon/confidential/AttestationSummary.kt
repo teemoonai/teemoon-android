@@ -1,11 +1,11 @@
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.0; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.0; listedInconclusive: nrasState, nrasDetail, the expert row)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.0; 1.1.1 audit A10: gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.0; 1.1.1 audit A9: headerSubtitle, the key rows and the private pillar line)
-// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.0; 1.1.1 audit A7: listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS v1.3.0), the code pillar's verified line (iOS v1.3.0; everything but StepState, its own file;
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; deadlinePassed threads into listedEnclaves (Android: session.tierGaveUp))
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; listedInconclusive: nrasState, nrasDetail, the expert row)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; gpuRowDetail keeps NVIDIA's reason beside a listed enclave's line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; headerSubtitle, the key rows and the private pillar line)
+// ports: teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2; listedEnclaves), then teemoon/Confidential/AttestationSummary.swift (iOS v1.3.2), the code pillar's verified line (iOS v1.3.2; everything but StepState, its own file;
 //        runResult / verificationRun are the VerificationRun.swift extension, in VerificationRun.kt)
-// 1.2.0, Android ahead of iOS (pm 2026-12-02): headerTitle, headerSubtitle and dcapEvidence deleted (unrendered, claimed while
-//        degraded); timestampText says "checked", shareText says "(VERIFIED)" only on everyCheckPassed (WORDING GO 2026-12-02). iOS is making the same change.
+// 1.2.0, Android ahead of iOS: headerTitle, headerSubtitle and dcapEvidence deleted (unrendered, claimed while
+//        degraded); timestampText says "checked", shareText says "(VERIFIED)" only on everyCheckPassed (approved wording). iOS is making the same change.
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.Provider
@@ -79,13 +79,15 @@ data class AttestationSummary(
     val gatewayTrustResponseCount: Int = 0,
     /** The open chat's own replies ([ConfidentialSession.replySignatures]); the counts above are the whole session's. */
     val openChatSignatures: StepState? = null,
+    /** [SignatureHold.replies] while the open place is held, else 0: then the mismatches are these, whatever the record's count says. */
+    val heldReplies: Int = 0,
     /** Image-provenance result for the manifest (null = pending / not checked). */
     val imageProvenance: ManifestProvenance? = null,
     /** Real DCAP verification result for the record's quotes (null = pending). */
     val dcapVerification: RecordDcapVerification? = null,
     /** NVIDIA NRAS outcome for the record's GPU evidence (null = pending). */
     val nrasVerification: NrasVerification? = null,
-    /** Trust scope for each listed enclave (null = pending or no list; 1.1.1 audit A4). */
+    /** Trust scope for each listed enclave (null = pending or no list). */
     val listedTrustScopes: List<NearTrustScope>? = null,
     /** TLS-attestation outcome — HTTPS terminates in the model TEE (null = pending). */
     val tlsAttestation: TlsAttestation? = null,
@@ -142,7 +144,7 @@ data class AttestationSummary(
         get() {
             if (state == AttestationState.VERIFYING && timedOut) return HeaderSeverity.ADVISORY
             return when (state) {
-                // a known mismatch blocks a model near.ai no longer attests: never neutral (iOS headerSeverity, round 5 of backlog #108)
+                // a known mismatch blocks a model near.ai no longer attests: never neutral (iOS headerSeverity)
                 AttestationState.NONE -> if (degradeIsHardFailure) HeaderSeverity.FAILED else HeaderSeverity.NEUTRAL
                 AttestationState.VERIFYING -> HeaderSeverity.NEUTRAL
                 // A degrade is orange (advisory) only when it's operational/transient.
@@ -158,7 +160,7 @@ data class AttestationSummary(
             }
         }
 
-    // headerTitle / headerSubtitle are gone (1.2.0, pm 2026-12-02): unrendered on Android (the hero reads TrustVerdict), they
+    // headerTitle / headerSubtitle are gone: unrendered on Android (the hero reads TrustVerdict), they
     // said "verified hardware" / "tamper-proof hardware verified, but E2EE is unavailable." while DEGRADED, including the
     // Intel PCS outage (DcapVerification.Unchecked). False-claim text waiting to be wired up. DegradedClaimsTest holds the rule.
 
@@ -201,7 +203,7 @@ data class AttestationSummary(
             // Hide row entirely for non-attestation providers.
             if (state == AttestationState.NONE) return null
             // No Ed25519 key means E2EE is unavailable → show as failed.
-            if (attestation?.modelEd25519PubKey == null) {
+            if (attestation?.sealedKey == null) {
                 return if (state == AttestationState.VERIFYING) null else false
             }
             // After a request: reflect actual E2EE result.
@@ -217,20 +219,22 @@ data class AttestationSummary(
             return false
         }
 
+    private val keyName: String get() = keyName(attestation?.encryption)
+
     val e2eeFailDetail: String
         get() {
-            if (attestation?.modelEd25519PubKey == null) return "Ed25519 encryption key unavailable"
+            if (attestation?.sealedKey == null) return "Ed25519 encryption key unavailable"
             if (lastRequestUsedE2EE == false) return lastE2EEFailReason ?: "Encryption failed on last request"
             val mqv = attestation.modelQuoteVerification
             if (mqv != null) {
                 // an AMD guest's report is never called a TDX quote (1.2.2)
                 if (attestation.modelSnp != null) {
                     if (!mqv.isVerified) return "Model SEV-SNP report verification failed"
-                    if (attestation.e2eeKeyBoundToModelTEE == false) return "Ed25519 key not found in model SEV-SNP report_data"
+                    if (attestation.e2eeKeyBoundToModelTEE == false) return "$keyName key not found in model SEV-SNP report_data"
                 }
                 if (!mqv.signatureValid) return "Model TDX signature verification failed"
                 if (!mqv.certChainValid) return mqv.certChainError ?: "Model cert chain invalid"
-                if (attestation.e2eeKeyBoundToModelTEE == false) return "Ed25519 key not found in model TDX report_data"
+                if (attestation.e2eeKeyBoundToModelTEE == false) return "$keyName key not found in model TDX report_data"
             }
             if (attestation.modelQuoteVerification == null) return "Model TEE attestation unavailable"
             return "Encryption target is unverified"
@@ -258,11 +262,11 @@ data class AttestationSummary(
     val modelOnSevSnp: Boolean get() = attestation?.modelSnp != null
 
     /**
-     * Rule A's stated limit (1.2.2, the maintainer's decision 2026-12-17), or null: the model's AMD SEV-SNP enclaves passed every check
+     * Rule A's stated limit, or null: the model's AMD SEV-SNP enclaves passed every check
      * and their signed launch names no key service ([AttestationRecord.keyServiceUnnamed]). The expert view shows it as its own row;
      * the everyday view does not, and reads verified. Never set while the connection is degraded.
      */
-    val keyServiceLimit: String? get() = if (state != AttestationState.DEGRADED && attestation?.keyServiceUnnamed == true) KeyCustodyCopy.keyServiceLimit else null
+    val keyServiceLimit: String? get() = if (state != AttestationState.DEGRADED && attestation?.keyServiceUnnamed == true && attestation.encryption != NearEncryption.POST_QUANTUM) KeyCustodyCopy.keyServiceLimit else null
 
     /**
      * The record's hardware verdicts with every AMD slot taken out (1.2.2): the Intel row, its count and its export line speak for
@@ -294,13 +298,13 @@ data class AttestationSummary(
                 auths.isEmpty() -> null
                 auths.any { it is SnpAuth.Failed } -> StepState.STUCK
                 // a check that couldn't be done (AMD not answering, the verifier failing here, a stale list, AMD's collateral unusable):
-                // the orange couldn't-check state, not a failure's red (security review of #137, 2026-12-19). It blocks all the same.
+                // the orange couldn't-check state, not a failure's red. It blocks all the same.
                 auths.any { it is SnpAuth.Unreachable || it is SnpAuth.Busy || it is SnpAuth.Fault || it is SnpAuth.RevocationUnchecked || it is SnpAuth.CollateralUnusable } -> StepState.UNCHECKED
                 else -> StepState.DONE
             }
         }
 
-    /** [snpState]'s line. The failure lines are the shared ones ([ListedEnclaveReason]); all approved, final (the maintainer's decision 2026-12-17). */
+    /** [snpState]'s line. The failure lines are the shared ones ([ListedEnclaveReason]); all approved, final. */
     val snpDetail: String
         get() = when (snpState) {
             StepState.STUCK -> {
@@ -317,7 +321,7 @@ data class AttestationSummary(
                 snpAuths.any { it is SnpAuth.RevocationUnchecked } -> ListedEnclaveReason.AMD_CRL_STALE
                 snpAuths.any { it is SnpAuth.CollateralUnusable } -> ListedEnclaveReason.AMD_COLLATERAL_UNUSABLE
                 snpAuths.any { it is SnpAuth.Fault && it.engineUnavailable } -> ListedEnclaveReason.ENGINE_UNAVAILABLE
-                // AMD reached but busy (#155): its own line, never "couldn't reach". After the engine that cannot run on this phone:
+                // AMD reached but busy: its own line, never "couldn't reach". After the engine that cannot run on this phone:
                 // that one does not clear by waiting, so naming AMD's busy ahead of it would ask for a retry that cannot help.
                 snpAuths.any { it is SnpAuth.Busy } -> ListedEnclaveReason.AMD_BUSY
                 snpAuths.any { it is SnpAuth.Fault } -> ListedEnclaveReason.AMD_LOCAL_FAULT
@@ -333,7 +337,7 @@ data class AttestationSummary(
     /** The model's key came with no Intel TDX quote (1.2.2, [AttestationRecord.modelQuoteAbsent]): its step failed, it is not pending. */
     val modelQuoteAbsent: Boolean get() = attestation?.modelQuoteAbsent == true
 
-    /** The key matches report_data but the quote's signature or chain failed (T6): not bound, and said so. */
+    /** The key matches report_data but the quote's signature or chain failed: not bound, and said so. */
     val keyInUnverifiedQuote: Boolean
         get() = attestation?.e2eeKeyInModelReportData == true && attestation.modelQuoteVerification?.isVerified == false
 
@@ -415,12 +419,12 @@ data class AttestationSummary(
         }
 
     /**
-     * The expert card's GPU row is NVIDIA's result in every state; never the GPU node's Intel TDX line (A2, the maintainer
-     * 2026-11-08; iOS). It said "TDX quote verified on device" once NVIDIA had passed.
+     * The expert card's GPU row is NVIDIA's result in every state; never the GPU node's Intel TDX line (iOS
+     * 123d0b28). It said "TDX quote verified on device" once NVIDIA had passed.
      */
     val gpuRowDetail: String
         get() {
-            // A listed enclave's rejection or couldn't-check keeps NVIDIA's own reason here, and only here (1.1.1 audit A10, iOS)
+            // A listed enclave's rejection or couldn't-check keeps NVIDIA's own reason here, and only here (iOS)
             (nrasVerification as? NrasVerification.ListedFailed)?.let { return "$nrasDetail ${it.nvidia}" }
             (nrasVerification as? NrasVerification.ListedInconclusive)?.let { return "$nrasDetail ${if (it.nvidia == NrasVerification.EVIDENCE_ABSENT) NO_NVIDIA_EVIDENCE else it.nvidia}" }
             return nrasDetail
@@ -521,7 +525,7 @@ data class AttestationSummary(
             val v = intelDcap ?: return if (state == AttestationState.VERIFYING) StepState.LIVE else StepState.PENDING
             return when {
                 // every hard failure a check that couldn't be done (the verifier on this phone, Intel's list outside its window): the orange
-                // couldn't-check state, still blocking (security review of #137, 2026-12-19); any evidence among them is red
+                // couldn't-check state, still blocking; any evidence among them is red
                 v.hasHardFailure && v.couldntCheck != null -> StepState.UNCHECKED
                 v.hasHardFailure -> StepState.STUCK
                 // Intel couldn't be asked: the orange "couldn't check", not a failure's red (trust-unchecked-glyph)
@@ -558,7 +562,7 @@ data class AttestationSummary(
             return when (nrasVerification) {
                 is NrasVerification.Verified -> StepState.DONE
                 // Both are unverified (the session degrades either way), but only a rejection is red: NVIDIA
-                // unreachable is the orange "couldn't check", as Intel's is (trust-unchecked-glyph, pm 2026-11-06).
+                // unreachable is the orange "couldn't check", as Intel's is (trust-unchecked-glyph).
                 is NrasVerification.Failed -> if (nrasVerification.couldntCheck) StepState.UNCHECKED else StepState.STUCK
                 is NrasVerification.ListedFailed -> StepState.STUCK
                 is NrasVerification.Inconclusive, is NrasVerification.ListedInconclusive -> StepState.UNCHECKED
@@ -626,7 +630,7 @@ data class AttestationSummary(
 
     /**
      * "checked just now" / "checked 3 mins ago" / "checked 14:02", with a stale note after a failed refresh. When the record
-     * was FETCHED, never a verdict: it read "verified …" in every state, degraded included (WORDING GO 2026-12-02, the planning notes).
+     * was FETCHED, never a verdict: it read "verified …" in every state, degraded included (WORDING GO).
      */
     fun timestampText(now: Instant = Instant.now()): String {
         val attestation = attestation ?: return "No attestation data"
@@ -706,7 +710,7 @@ data class AttestationSummary(
             val st = pillarState(checks)
             val line = when (st) {
                 PillarState.VERIFIED ->
-                    // the two SEV-SNP lines name both chip makers as "Intel TDX and AMD SEV-SNP" (the maintainer's decision 2026-12-17)
+                    // the two SEV-SNP lines name both chip makers as "Intel TDX and AMD SEV-SNP"
                     if (modelOnSevSnp && hasNVIDIA) "Genuine Intel TDX, AMD SEV-SNP + $gpuName secure hardware, confirmed by Intel, AMD and NVIDIA."
                     else if (modelOnSevSnp) "Genuine Intel TDX and AMD SEV-SNP secure hardware, confirmed against Intel and AMD."
                     else if (hasNVIDIA) "Genuine Intel TDX + $gpuName secure hardware, confirmed by Intel and NVIDIA."
@@ -725,7 +729,7 @@ data class AttestationSummary(
             )
             val st = pillarState(checks)
             val line = when (st) {
-                // the maintainer approved these words 2026-10-30 (review page: trust-code-claim); iOS. Must not claim the running manager: the phone
+                // Approved wording; iOS. Must not claim the running manager: the phone
                 // checks the compose's default image, not the digest compose-manager logged starting (1.2).
                 PillarState.VERIFIED -> "Every image the measured launch config names traces to near.ai’s published source."
                 PillarState.ATTENTION -> "Some running code could not be traced to near.ai’s published source."
@@ -742,14 +746,14 @@ data class AttestationSummary(
                 boolRow("Model TEE verified", modelTdxValid,
                     if (modelTdxValid == false) (if (modelOnSevSnp) "Model SEV-SNP report verification failed" else "Model TDX signature verification failed") else "The model runs inside its own attested enclave"),
                 boolRow("Encryption key bound to TEE", e2eeKeyBound,
-                    if (e2eeKeyBound == false) (if (modelOnSevSnp) "Ed25519 key not in model SEV-SNP report_data" else "Ed25519 key not in model TDX report_data") else "The key is in that enclave's hardware quote"),
+                    if (e2eeKeyBound == false) (if (modelOnSevSnp) "$keyName key not in model SEV-SNP report_data" else "$keyName key not in model TDX report_data") else "The key is in that enclave's hardware quote"),
                 boolRow("Signing key bound to hardware", keyBoundToHardware,
                     if (keyBoundToHardware == false) (if (attestation?.gpuSnp != null) "Address not in SEV-SNP report_data" else "Address not in TDX report_data") else "The response-signing key is in that enclave's hardware quote"),
                 stepRow("Response signatures", responseSigState, responseSigDetail),
             )
             val st = pillarState(checks)
             val line = when (st) {
-                PillarState.VERIFIED -> "Messages are end-to-end encrypted to this enclave's key. near.ai's key service can give that key to other enclaves; teemoon checks the ones near.ai lists."
+                PillarState.VERIFIED -> if (attestation?.encryption == NearEncryption.POST_QUANTUM) KeyCustodyCopy.POST_QUANTUM else "Messages are end-to-end encrypted to this enclave's key. near.ai's key service can give that key to other enclaves; teemoon checks the ones near.ai lists."
                 PillarState.ATTENTION -> privacyAttentionLine
                 PillarState.CHECKING -> "Establishing the encrypted channel to the model enclave…"
             }
@@ -769,7 +773,7 @@ data class AttestationSummary(
     /** Plain-language reason the privacy pillar is degraded, reusing the existing E2EE fail detail where it's meaningful. */
     private val privacyAttentionLine: String
         get() {
-            if (attestation?.modelEd25519PubKey == null) {
+            if (attestation?.sealedKey == null) {
                 return "Encryption to the model is unavailable right now — messages go to near.ai's gateway over ordinary TLS, not sealed to the model."
             }
             if (lastRequestUsedE2EE == false && lastE2EEFailReason != null) return lastE2EEFailReason
@@ -896,7 +900,7 @@ data class AttestationSummary(
         if (attestation.composeHash.isNotEmpty()) lines.add("Compose hash (mr_config): ${attestation.composeHash}")
         attestation.gpuNodeComposeHash?.takeIf { it.isNotEmpty() }?.let { lines.add("GPU TEE compose hash:     $it") }
         attestation.modelFileHash?.takeIf { it.isNotEmpty() }?.let { lines.add("Model YAML SHA256:        $it") }
-        attestation.modelEd25519PubKey?.let { lines.add("Model Ed25519 pubkey:     ${it.toHex()}") }
+        attestation.sealedKey?.let { lines.add(if (it.encryption == NearEncryption.POST_QUANTUM) "Model X-Wing key digest:  ${it.id}" else "Model Ed25519 pubkey:     ${it.id}") }
         attestation.signingAddress?.takeIf { it.isNotEmpty() }?.let { lines.add("Gateway signing address:  $it") }
         attestation.gpuSigningAddress?.takeIf { it.isNotEmpty() }?.let { lines.add("GPU signing address:      $it") }
         lines.add("")
@@ -907,17 +911,18 @@ data class AttestationSummary(
     companion object {
         /**
          * The summary of [session] as the trust screen builds it (trustSnapshot), in one place, so a test reaches the same
-         * states the app can produce rather than a hand-set combination (audit correction, pm 2026-12-02).
+         * states the app can produce rather than a hand-set combination (audit correction).
          */
         fun of(session: ConfidentialSession, provider: Provider?, timedOut: Boolean = false,
                auditState: EverydayAuditState? = null, leaksExposure: String? = null, openChat: String? = null) = AttestationSummary(
             attestation = session.attestation, state = session.attestationState, timedOut = timedOut, provider = provider,
             lastRequestUsedE2EE = session.lastRequestUsedE2EE, lastE2EEFailReason = session.lastE2EEFailReason,
-            verifiedResponseCount = session.verifiedResponseCount, mismatchedResponseCount = session.effectiveMismatchCount,
+            verifiedResponseCount = session.verifiedResponseCount, mismatchedResponseCount = session.signatureHold?.replies ?: session.effectiveMismatchCount,
+            heldReplies = session.signatureHold?.replies ?: 0,
             gatewayTrustResponseCount = session.gatewayTrustResponseCount, openChatSignatures = session.replySignatures(openChat), attestationFetchFailed = session.attestationFetchFailed,
             imageProvenance = session.imageProvenance, dcapVerification = session.dcapVerification, nrasVerification = session.gpuAttestation,
             listedTrustScopes = session.listedNearScopes, tlsAttestation = session.tlsAttestation, modelLayerVerification = session.modelLayerVerification,
-            // `|| knownMismatchStands`: a standing block the record can't speak for is the hero's and the lock's too (iOS TrustHero, round 5)
+            // `|| knownMismatchStands`: a standing block the record can't speak for is the hero's and the lock's too (iOS TrustHero)
             degradeIsHardFailure = session.degradeIsHardFailure || session.knownMismatchStands, couldntCheck = session.blockFraming == BlockFraming.COULDNT_CHECK, e2eeIntact = session.e2eeBindingIntact, provenanceUnchecked = session.provenanceUnchecked,
             deadlinePassed = session.tierGaveUp, auditState = auditState, leaksExposure = leaksExposure)
 
@@ -938,8 +943,9 @@ data class AttestationSummary(
             return shown.joinToString("; ") + more
         }
 
-        /** The actual E2EE cipher suite (matches near.ai's published v2 protocol). */
-        const val CIPHER_SUITE_LABEL = "X25519 ECDH · HKDF-SHA256 · XChaCha20-Poly1305 (Ed25519→X25519)"
+        fun keyName(encryption: NearEncryption?): String = if (encryption == NearEncryption.POST_QUANTUM) "X-Wing" else "Ed25519"
+        fun cipherSuite(encryption: NearEncryption?): String =
+            if (encryption == NearEncryption.POST_QUANTUM) "X-Wing (ML-KEM-768 + X25519) · HKDF-SHA256 · AES-256-GCM" else "X25519 ECDH · HKDF-SHA256 · XChaCha20-Poly1305 (Ed25519→X25519)"
 
         /** `Date.formatted(date: .abbreviated, time: .shortened)` — the device's locale and zone. */
         val mediumDateShortTime: DateTimeFormatter
@@ -953,7 +959,7 @@ data class AttestationSummary(
 
 /** DRAFT words (2026-12-24): the same step when the reason is teemoon's reading of the file, which asking again doesn't change; iOS port pending (1.2.2). */
 const val PROVENANCE_UNREAD_STEP = "couldn't check the running code — one of its launch files is written in a form teemoon doesn't read."
-/** trust-provenance-unchecked (the maintainer 2026-11-06): the step, in place of the spinner, when GitHub didn't answer. */
+/** trust-provenance-unchecked: the step, in place of the spinner, when GitHub didn't answer. */
 const val PROVENANCE_UNCHECKED_STEP = "couldn't check the running code right now — github didn't answer. teemoon will try again."
-/** "1 image", "2 images": a count with its noun, never "image(s)" (pm, 2026-11-06). */
+/** "1 image", "2 images": a count with its noun, never "image(s)". */
 internal fun counted(n: Int, noun: String): String = "$n $noun${if (n == 1) "" else "s"}"

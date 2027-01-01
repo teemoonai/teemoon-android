@@ -1,4 +1,4 @@
-//  (the maintainer 2026-12-12: near.ai verification took 5-10 s before a shared photo could go), then the SDK move
+// near.ai verification took 5-10 s before a shared photo could go; then the SDK move
 // (docs/SDK_ADOPTION.md, section 3.1, 2026-12-22): what a check starts when. iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
@@ -48,7 +48,7 @@ class AttestLatencyTest {
         assertNotNull(record.modelEd25519PubKey)
     }
 
-    // protects: NVIDIA starts the moment the list lands (the maintainer's call 2026-12-22): before the entries' own checks and the gateway have ended
+    // protects: NVIDIA starts the moment the list lands: before the entries' own checks and the gateway have ended
     @Test fun nvidiasEvidenceIsAnnouncedWhenTheListLands() = runBlocking {
         val announced = CompletableDeferred<Pair<List<String>, String>>()
         val near = NearKit.Near { ask, _ -> if (ask.leg == "gateway") announced.await(); NearKit.answers(ask) }

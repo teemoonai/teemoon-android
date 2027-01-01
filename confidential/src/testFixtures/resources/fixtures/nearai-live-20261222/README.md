@@ -13,8 +13,10 @@ Public attestation data, asked without a key on 2026-12-22 between 06:08 and 06:
 
 Trimmed, so an answer here is not byte for byte the one served:
 
-- removed, because nothing in the app reads them: `ohttp_key_config`, `ohttp_attestation`, the top-level `event_log`,
-  `info.app_cert`, `compose_manager_attestation.event_log`, and `all_attestations` (on a direct answer it repeated the answer);
+- removed, because nothing in the app reads them: `ohttp_key_config`, `ohttp_attestation`, `info.app_cert`,
+  `compose_manager_attestation.event_log`, and `all_attestations` (on a direct answer it repeated the answer);
+- removed too: the top-level `event_log`. The app reads it since 1.3.1, so these answers carry one copy of the boot log, `info.tcb_info`'s; the two copies
+  are held by `BootLogListsTest`;
 - `nvidia_payload` is cut to its `arch`: NVIDIA's service is not replayed;
 - a value of 1.5 kB or more that occurs in several answers (a measured compose, a boot log, an action log) is stored once under
   `shared` and put back by the loader.

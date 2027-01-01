@@ -1,4 +1,4 @@
-// android-only: the typing lag on the maintainer's Pixel (2026-11-06). The session lives on the main thread, and the 1.1.0
+// android-only: the typing lag on a Pixel. The session lives on the main thread, and the 1.1.0
 // compose-file work ran there: every one of ~47 fetches read and decoded the whole provenance cache file, and a miss
 // hashed the body, parsed its service names and rewrote the file — 47 disk reads per verification, which a phone deep
 // in swap turns into a frozen keyboard for the first minutes after a cold start.
@@ -23,7 +23,7 @@ class ProvenanceOffMainTest {
         override fun save(cache: Map<String, List<String>>) { threads += Thread.currentThread().name; map = cache }
     }
 
-    /** A commit as the log writes one: compose-file fetches take only 40 lowercase hex (1.1.1 audit B15). */
+    /** A commit as the log writes one: compose-file fetches take only 40 lowercase hex. */
     private val C1 = "c1".repeat(20)
     private val body = "services:\n  web:\n    image: nginx\n".toByteArray()
     private val sha = java.security.MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }

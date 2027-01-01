@@ -1,5 +1,5 @@
 // protects: a start script in near.ai's measured manifest is said on the trust screen and in the copied report, and nothing beside it claims
-// more than the images; a manifest without one, or with an empty or blank one, reads exactly as before (the maintainer's call, 2026-12-23).
+// more than the images; a manifest without one, or with an empty or blank one, reads exactly as before.
 // iOS port pending (1.2.2).
 package ai.teemoon.confidential
 

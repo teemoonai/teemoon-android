@@ -1,4 +1,4 @@
-// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.0) — the where sheet's filtered state built from real setups: the kit
+// spec: teemoon-ios docs/IMAGES.md §4e (iOS v1.3.2) — the where sheet's filtered state built from real setups: the kit
 // (WhereFilterKitTest) holds the rules over abstract rows; this holds the mapping from providers, presets, keys and
 // saved lists onto them, which is where the sheet's numbers come from.
 package ai.teemoon.providers
@@ -67,7 +67,7 @@ class WhereFilterSheetTest {
         assertEquals(false, "preset:brave answers" in rows)
     }
 
-    /** protects: the all tab offers the user's own cloud setups too, after the known providers (the maintainer, 2026-12-26: switch any time). */
+    /** protects: the all tab offers the user's own cloud setups too, after the known providers (switch any time). */
     @Test fun theAllTabOffersOnesOwnCloudSetups() {
         val rows = get(sheet(listOf(mine), null, emptySet(), lists = mapOf("mine" to mapOf(emptySet<Filter>() to 9)))).map { it.first }
         assertEquals(listOf("browse:mine", "key"), rows.takeLast(2)); assertEquals(1, rows.count { it == "browse:mine" })
@@ -98,7 +98,7 @@ class WhereFilterSheetTest {
         assertNull(s.count)
     }
     /**
-     * Phone models read images in 1.1.0 (the maintainer 2026-11-12), where this phone's memory fits them (run time, the
+     * Phone models read images in 1.1.0, where this phone's memory fits them (run time, the
      * same day): the phone tab under reads images offers both downloads on a phone that fits both, and "no model on
      * this phone reads images yet." does not show. A phone that can't fit one: aPhoneModelThatNeverFits….
      */
@@ -109,7 +109,7 @@ class WhereFilterSheetTest {
     }
 
     /**
-     * IMAGES.md §4b (the maintainer 2026-11-12, run time): a phone model this phone can never fit is listed under reads
+     * IMAGES.md §4b (run time): a phone model this phone can never fit is listed under reads
      * images in its place with the permanent caption, not counted; a download that would never fit is not offered.
      */
     @Test fun aPhoneModelThatNeverFitsIsListedRefusedNotCountedAndNotOffered() {

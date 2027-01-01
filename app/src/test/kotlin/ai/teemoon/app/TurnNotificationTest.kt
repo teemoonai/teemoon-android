@@ -96,7 +96,7 @@ class TurnNotificationTest {
     }
 
     /**
-     * A1 (review sweep 2026-11-06): view models are per chat, so two chats can answer at once. The first to end stopped the
+     * A1 (sweep): view models are per chat, so two chats can answer at once. The first to end stopped the
      * service and dropped the ongoing notification while the other was still streaming. Only the last one does.
      */
     @Test fun onlyTheLastTurnInFlightEndsTheService() {
@@ -117,7 +117,7 @@ class TurnNotificationTest {
     }
 
     /**
-     * android-reply-ready-per-chat (the maintainer 2026-11-06): one result per chat, each opening its own. Two chats finishing
+     * android-reply-ready-per-chat: one result per chat, each opening its own. Two chats finishing
      * while away were one notification, the second replacing the first, its tap opening the second chat only.
      */
     @Test fun eachChatsResultHasItsOwnNotificationAndTapTarget() {

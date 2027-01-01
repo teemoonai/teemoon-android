@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// the maintainer 2026-10-25 (via review, the same on iOS): a long line in a reply's code block WRAPS. The renderer's default laid
+// The same on iOS: a long line in a reply's code block WRAPS. The renderer's default laid
 // the line out at its full width inside a sideways scroller, so on a phone the end of
 // `val counts = wordCounts("the cat and the hat")` was cut at the screen's edge with nothing to say so.
 

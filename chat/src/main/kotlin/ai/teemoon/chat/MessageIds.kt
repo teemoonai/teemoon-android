@@ -22,7 +22,7 @@ object MessageIds {
     fun reply(stamp: Long): String = "a-$stamp"
 
     /**
-     * A Think Harder reply's id (#65 lows4): "a-<s>-r<question id, base64url>". The re-asked question keeps its own id, so the
+     * A Think Harder reply's id (lows4): "a-<s>-r<question id, base64url>". The re-asked question keeps its own id, so the
      * shared stamp says nothing about it; the live turn record covered only the live reply, and after a relaunch the stored
      * reply paired by position — a hold sorting between a sealed question (its time kept) and its reply read as answered by
      * it. The id carries the pairing instead of a new column (no store migration). base64url holds no colon, so the id is
@@ -36,8 +36,8 @@ object MessageIds {
         replyId.takeIf { it.startsWith("a-") }?.removePrefix("a-")?.substringBefore(REASKED)?.toLongOrNull()
 
     /**
-     * The question id a send wrote beside [replyId] (#65 lows2): a send's question and reply share one stamp, so "a-<s>" pairs
-     * with "m-<s>"; a Think Harder reply names the question it re-asked ([reaskReply], #65 lows4). Null for any other id
+     * The question id a send wrote beside [replyId] (lows2): a send's question and reply share one stamp, so "a-<s>" pairs
+     * with "m-<s>"; a Think Harder reply names the question it re-asked ([reaskReply], lows4). Null for any other id
      * (an import's key, a reply written before lows4 by Think Harder: those pair by position).
      */
     fun questionOfReply(replyId: String): String? {

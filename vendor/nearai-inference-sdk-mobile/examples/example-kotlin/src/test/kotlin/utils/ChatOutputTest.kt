@@ -1,5 +1,5 @@
 // Ported from nearai/inference-sdk examples/example-js/tests/chat-output.test.ts (MIT, Copyright (c) 2026 NEAR AI).
-package ai.teemoon.nearai.examples.utils
+package ai.near.inference.examples.utils
 
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking

@@ -1,12 +1,13 @@
 // docs/SDK_ADOPTION.md, step 8 (android leads, 2026-12-22; iOS port pending (1.2.2)): what a near.ai message goes out on, over a real TLS server.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.testing.LocalTestServer
-import ai.teemoon.nearai.testing.TestCertificate
+import ai.near.inference.testing.LocalTestServer
+import ai.near.inference.testing.TestCertificate
 import ai.teemoon.providers.TeemoonHttp
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.AfterClass
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -37,6 +38,29 @@ class NearWireTest {
         r.status to r.body.toList().joinToString("") { String(it) }
     }
 
+    // protects: a post-quantum message, which carries no client key, gets the same last look on its connection, each by its own sealed bytes
+    @Test fun aPostQuantumMessageGetsTheLastLookToo() = LocalTestServer(a).use { s ->
+        fun post(sealed: String, lastWord: () -> Unit) = runBlocking { wire.post(s.url("/ok"), mapOf("X-Key-Mode" to "ephemeral", "X-Model-Pub-Key" to "03"), sealed.toByteArray(), pinA, 5.seconds, lastWord).status }
+        assertEquals(200, post("one") { asked++ })
+        assertEquals(1, asked)
+        val refused = runCatching { post("two") { throw java.io.IOException("the gate says no") } }.exceptionOrNull()
+        assertEquals("the gate says no", refused?.message)
+        assertEquals("nothing of the refused one was written", listOf("one"), s.requests.map { String(it.body) })
+        assertEquals(E2EEError.EncryptionFailed, runCatching { runBlocking { wire.post(s.url("/ok"), emptyMap(), body, pinA, 5.seconds) {} } }.exceptionOrNull())
+    }
+
+    // protects: a sealed request the last look can't name is refused, never passed without its pin check and last word
+    @Test fun aSealedRequestNobodyExpectedIsNotSent() = LocalTestServer(a).use { s ->
+        val trust = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()).apply { init(TestCertificate.trustRoots(a, b)) }
+        val client = TeemoonHttp.builder().addNetworkInterceptor(NearWire.Departures())
+            .sslSocketFactory(javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }.socketFactory, trust.trustManagers.first() as javax.net.ssl.X509TrustManager).build()
+        fun sent(header: String?) = runCatching { client.newCall(okhttp3.Request.Builder().url(s.url("/ok")).apply { header?.let { header(it, "x") } }
+            .post(body.toRequestBody(null)).build()).execute().use { it.code } }
+        assertEquals(200, sent(null).getOrThrow())
+        for (header in listOf("X-Key-Mode", "X-Client-Pub-Key")) assertEquals(header, "a sealed request nobody expected: not sent", sent(header).exceptionOrNull()?.message)
+        assertEquals("only the unsealed one was written", 1, s.requests.size)
+    }
+
     @Test fun aPinnedMessageIsWrittenOnceAndAnswered() = LocalTestServer(a).use { s ->
         assertEquals(200 to "ok", post(s.url("/ok"), pinA))
         assertEquals("asked on the connection, before the first byte", 1, asked)
@@ -60,7 +84,7 @@ class NearWireTest {
         }
     }
 
-    // protects: no redirect on a near.ai send (D12; the maintainer's call, 2026-12-22): a 3xx, to the same origin or another, is the answer
+    // protects: no redirect on a near.ai send: a 3xx, to the same origin or another, is the answer
     @Test fun noRedirectIsFollowed() {
         LocalTestServer(a).use { s ->
             for (code in listOf(301, 302, 303, 307, 308)) for (pin in listOf(pinA, null)) {
@@ -91,13 +115,14 @@ class NearWireTest {
 
     /** protects: a connection that never stood reads as the time-out it is: the SDK cancels the dial at its limit, and OkHttp's own word for that, "Canceled", is a stop's. */
     @Test fun aDialThatRanOutOfTimeIsATimeOut() {
-        val ended = ai.teemoon.nearai.NearAIException(ai.teemoon.nearai.ErrorCode.API_TRANSPORT_FAILED, mapOf("reason" to "connect_timeout"), isRetryable = true, cause = java.io.IOException("Canceled"))
+        val ended = ai.near.inference.NearAIException(ai.near.inference.ErrorCode.API_TRANSPORT_FAILED, mapOf("reason" to "connect_timeout"), isRetryable = true, cause = java.io.IOException("Canceled"))
         assertTrue(NearWire.io(ended) is java.net.SocketTimeoutException)
-        val nvidia = ai.teemoon.nearai.NearAIException(ai.teemoon.nearai.ErrorCode.GPU_NRAS_REQUEST_FAILED, mapOf("collateral" to "verdict", "reason" to "unreachable"), isRetryable = true, cause = ended)
+        val nvidia = ai.near.inference.NearAIException(ai.near.inference.ErrorCode.GPU_NRAS_REQUEST_FAILED, mapOf("collateral" to "verdict", "reason" to "unreachable"), isRetryable = true, cause = ended)
         assertEquals(NrasOutcome.Unreachable(TransportStatus.Transport("timedOut")), NearSdkNvidia.refused(nvidia))
         // and over a real socket: a server that takes the connection and never speaks TLS
+        // its address, not "localhost": where that is ::1 too, nothing listens there and the refusal hides the time-out
         java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress()).use { silent ->
-            val e = runCatching { runBlocking { wire.post("https://localhost:${silent.localPort}/ok", mapOf("X-Client-Pub-Key" to "t"), body, pinA, 1.seconds) { asked++ } } }.exceptionOrNull()
+            val e = runCatching { runBlocking { wire.post("https://127.0.0.1:${silent.localPort}/ok", mapOf("X-Client-Pub-Key" to "t"), body, pinA, 1.seconds) { asked++ } } }.exceptionOrNull()
             assertTrue("$e", e is java.net.SocketTimeoutException); assertEquals(0, asked)
         }
     }

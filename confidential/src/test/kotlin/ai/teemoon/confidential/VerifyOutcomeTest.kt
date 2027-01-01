@@ -1,4 +1,4 @@
-// ports: teemoonTests/VerifyOutcomeTests.swift (iOS, not in its public tree; part 2: a typed outcome per catalogue row, driven by the fixtures the
+// ports: teemoonTests/VerifyOutcomeTests.swift (iOS, not in its public tree; a typed outcome per catalogue row, driven by the fixtures the
 //        verifier tests already use; the reason strings frozen by hand from the Android verifiers as they stood on 41a3fc30)
 //
 // The DCAP, NRAS and TLS-probe verifiers answer with a typed outcome per catalogue row (docs/VERIFY_FAILURES.md 31-39, 47-69)
@@ -147,7 +147,7 @@ class DcapRowTest {
 
     private fun record(quoteHex: String = KitFixtures.quoteHex, parse: TdxVerificationResult? = null, advertised: String? = null) = AttestationRecord(
         composeHash = "", mrtd = "", osImageHash = "", intelQuote = quoteHex, composeManifest = null, gpuArch = null, gpuNodeComposeHash = null,
-        modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = null,
+        modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = null,
         quoteVerification = parse, gpuQuoteVerification = null, modelQuoteVerification = null,
         fetchedAt = Instant.ofEpochSecond(KitFixtures.nowSecs), providerID = "p", gatewayAdvertisedReportData = advertised)
 
@@ -233,7 +233,7 @@ class DcapRowTest {
 
     /**
      * quotes.json's first negative: the real quote two years after its collateral. dcap.wasm refuses it for the PCK CRL's window
-     * (CrlExpired): revocation couldn't be checked, its own row (security review of, 2026-12-19), still a failed DCAP outcome,
+     * (CrlExpired): revocation couldn't be checked, its own row, still a failed DCAP outcome,
      * which is what the kit pins ("dcapOutcome": "failed").
      */
     @Test fun row36_anExpiredIntelListIsRevocationUnchecked() = runBlocking {
@@ -311,7 +311,7 @@ class NrasRowTest {
         // since the SDK of 2026-12-24 a token that can't be read is "invalid_signature", in near.ai's JavaScript spelling: row 55's words; it blocks as before
         assertEquals(NrasOutcome.Signature, service("""[["JWT","not-a-token"],{}]""").check(NrasKit.nvidiaPayload, NrasKit.requestNonce))
         for (reason in listOf("invalid_claims", "nonce_mismatch", "unsupported_algorithm")) assertEquals(NrasOutcome.Token(NrasOutcome.TokenProblem.UNRECOGNIZED),
-            NearSdkNvidia.refused(ai.teemoon.nearai.NearAIException.detail(ai.teemoon.nearai.ErrorCode.GPU_JWT_VERIFICATION_FAILED, "reason", reason)))
+            NearSdkNvidia.refused(ai.near.inference.NearAIException.detail(ai.near.inference.ErrorCode.GPU_JWT_VERIFICATION_FAILED, "reason", reason)))
         // The captured token checked 10 minutes after its window closed.
         val token = Json.parseToJsonElement(NrasKit.nrasResponse).jsonArray[0].jsonArray[1].jsonPrimitive.content
         val exp = Json.parseToJsonElement(String(java.util.Base64.getUrlDecoder().decode(token.split('.')[1]))).jsonObject["exp"]!!.jsonPrimitive.content.toDouble()

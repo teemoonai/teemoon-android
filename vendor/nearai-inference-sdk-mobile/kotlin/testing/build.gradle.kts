@@ -4,7 +4,7 @@ plugins {
     kotlin("jvm")
 }
 
-group = "ai.teemoon.nearai"
+group = "ai.near"
 version = "0.0.0"
 base { archivesName.set("inference-sdk-testing") }
 
@@ -19,7 +19,7 @@ java {
 }
 
 kotlin {
-    // Every public declaration says so, and its type (the maintainer's call, 2026-12-22).
+    // Every public declaration says so, and its type.
     explicitApi()
     // The public API is written to api/ and compared in CI: ./gradlew checkKotlinAbi; after an intended change, updateKotlinAbi.
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
@@ -27,12 +27,10 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         // The SDK's clock is opt-in for apps (SdkClockApi); this module is why it is visible at all: it supplies FixedClock.
-        optIn.add("ai.teemoon.nearai.SdkClockApi")
+        optIn.add("ai.near.inference.SdkClockApi")
     }
 }
 
-// The maintainers' own tests, where their folder is.
-sourceSets.test { kotlin.srcDir(rootDir.parentFile.resolve("workbench/kotlin/testing")) }
 
 tasks.test {
     useJUnitPlatform()

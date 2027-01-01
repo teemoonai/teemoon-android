@@ -1,5 +1,5 @@
-// The theme layout sweep's engine (the maintainer, 2026-11-30: "the scroll to last button interferes with cat. Can you just
-// run through the themes programmatically to find these kinds of bugs and fix rather than me"). One case is one screen in
+// The theme layout sweep's engine (the scroll-to-last button once interfered with the cat; this
+// runs through the themes programmatically to find such bugs). One case is one screen in
 // one state, drawn in one theme, mode and font scale; what it collects comes from the semantics tree (bounds, text
 // layouts, test tags) and from the rendered frame (the background's pattern in the window's insets). Robolectric with
 // native graphics, in the motion package so it runs in testDebugMotionCheck's JVM, never beside Paparazzi: the jump button
@@ -71,7 +71,7 @@ object SweepAllow {
         "theme.pattern" to "the dot and stripe patterns sit behind all text; ThemeContrastTest holds every text pair over them",
         "palm" to "the coconut can's palm is a background silhouette behind the transcript; ThemeContrastTest holds the text over it",
     )
-    /** A hint, not content, with its own floor of 3:1 (the composer's placeholder; the maintainer 2026-11-30). */
+    /** A hint, not content, with its own floor of 3:1 (the composer's placeholder). */
     val hintFloor = mapOf("composer.placeholder" to "the composer's placeholder: ~3:1 by design (ThemeColors.placeholder), dimmer than ink2")
 
     /** Text not on screen to read at rest: a swipe row's action sits behind the row until it is swiped. */
@@ -150,7 +150,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         // transcript rows are drawn only between the title block and the composer block: past either they are under a solid ground
         val mascotNode = nodes.firstOrNull { it.tag() == "theme.mascot" }
         val bandTop = titleBar?.bottom ?: root.top
-        // the transcript runs on behind the character's strip down to the composer's edge fade (the maintainer 2026-12-01: the fade is
+        // the transcript runs on behind the character's strip down to the composer's edge fade (the fade is
         // at the composer's top, as on iOS); the character is drawn in front of it
         val bandBottom = panel?.let { p -> p.top - 4f } ?: root.bottom
         fun visible(n: SemanticsNode, r: Rect): Rect? {
@@ -163,8 +163,8 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         // ── decoration ──
         val decorations = ArrayList<Pair<String, Rect>>()
         mascotNode?.let { m ->
-            // a stander is drawn whole, in front of the composer (the maintainer 2026-12-01): all of it counts; a peeker's part below
-            // the composer's top edge is behind the opaque composer (the maintainer's pick 2026-12-01), so only the part above counts
+            // a stander is drawn whole, in front of the composer: all of it counts; a peeker's part below
+            // the composer's top edge is behind the opaque composer, so only the part above counts
             val surface = panel
             val r = m.unclipped().let { u -> if (surface != null) Rect(u.left, u.top, u.right, minOf(u.bottom, surface.top)) else u }
             if (r.height > 0f) decorations += "mascot" to r
@@ -226,7 +226,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
             }
         }
 
-        // ── the art: never a placeholder or a stock fallback (2026-11-30) ──
+        // ── the art: never a placeholder or a stock fallback ──
         for (n in nodes) {
             val res = n.config.getOrNull(ai.teemoon.app.ThemeArtRes) ?: continue
             val name = runCatching { androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.getResourceEntryName(res) }.getOrDefault("?")
@@ -267,7 +267,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
             val gap = chevron.left - end
             if (gap < 2f) out += Finding(FindingKind.TITLE, case, "the title's end is ${fmt(gap)} dp from the chevron (needs 2)")
         }
-        // the title's slot (the maintainer's iPhone, mochi dark, 2026-11-30: a long sticker title ran under the settings button and off
+        // the title's slot (seen on an iPhone, mochi dark: a long sticker title ran under the settings button and off
         // screen): the drawn title, and the whole title block, never meet either title-bar control's 48dp touch target, and
         // stay inside the window
         val root = rule.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().unclipped()
@@ -285,7 +285,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
                 if (i.width > 0.5f && i.height > 0.5f) out += Finding(FindingKind.TITLE, case, "$what meets the ${name ?: "control"}'s touch target by ${fmt(i.width)} dp")
             }
         }
-        // the merge check is for a white edge on a dark ground (the smear on the maintainer's iPhone); a ground-coloured edge cuts the
+        // the merge check is for a white edge on a dark ground (the smear on iPhone); a ground-coloured edge cuts the
         // letters apart rather than joining them, and light's white edge running round the word is the picked sticker look
         if (sticker && dark && ai.teemoon.app.StickerEdge.of(dark).edge == ai.teemoon.app.StickerEdge.Edge.WHITE) {
             val px = with(r.layoutInput.density) { r.layoutInput.style.fontSize.toPx() }
@@ -331,7 +331,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
 
     /**
      * A sheet or page (the chats list, settings, appearance, where, rename): its grouped ground [ground] and the theme's tiled
-     * pattern under the status and navigation bars (2026-11-30: every view is themed); on a trust screen ([trust]) the
+     * pattern under the status and navigation bars (every view is themed); on a trust screen ([trust]) the
      * ground and NO pattern (trust surfaces take the theme's colours only).
      */
     fun pageBackground(case: String, theme: ThemeSpec, dark: Boolean, frame: Bitmap, boxes: List<Box>, ground: Color, trust: Boolean): List<Finding> {
@@ -388,7 +388,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * A floating search field must not sit over row text it leaves readable-through (2026-11-30, the iOS chats list):
+     * A floating search field must not sit over row text it leaves readable-through (the iOS chats list):
      * where the pill overlaps a list row's text, the pill's backing must be solid there — every probe in the overlap the
      * pill's own colour, read at its padding edge.
      */
@@ -413,7 +413,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
      * With the keyboard up the theme's character (the jump character on the composer's corner, `chat.jumpCharacter`, being
      * built on feat/120-jump-characters) is present, on screen and at least 48dp each way, in every theme. Until the
      * branches meet the tag is absent here: the check reads the mascot instead and records PENDING, which never fails.
-     * And it never grows (the maintainer 2026-12-02: "Why is the character bigger when the keyboard is visible"): the drawing, and the
+     * And it never grows: the drawing, and the
      * part of it above the edge, are at most the theme's own size ([ThemeSpec.character]'s, the size it rests at with the
      * room for it); only the target may be larger than the drawing.
      */
@@ -442,7 +442,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * Text contrast on the rendered pixels (2026-11-30, the coconut dark sources sheet on a test phone): every visible
+     * Text contrast on the rendered pixels (the coconut dark sources sheet on iPhone): every visible
      * text node in [scope] — a tag's subtree, or every root but the first (a dialog: the send gate) — measured by
      * RenderedContrast on its own window's capture. Fails under 4.5:1, or 3:1 for WCAG's large text.
      */
@@ -511,7 +511,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
                 if (hint) {
                     val ink2 = ai.teemoon.app.RenderedContrast.ratio(ai.teemoon.app.RenderedContrast.luminance(ink2Argb), ai.teemoon.app.RenderedContrast.luminance(m.ground))
                     if (m.ratio >= ink2) out += Finding(FindingKind.CONTRAST_RENDERED, case, "the placeholder reads ${"%.2f".format(m.ratio)}:1, not dimmer than ink2 (${"%.2f".format(ink2)}:1) on ${ai.teemoon.app.RenderedContrast.hex(m.ground)}")
-                    // ~3.1 on the bare composer (2026-11-30); 3.4 leaves room for the rendered glyph's antialiasing
+                    // ~3.1 on the bare composer; 3.4 leaves room for the rendered glyph's antialiasing
                     if (m.ratio > 3.4) out += Finding(FindingKind.CONTRAST_RENDERED, case, "the placeholder reads ${"%.2f".format(m.ratio)}:1, over its ~3.1 hint on ${ai.teemoon.app.RenderedContrast.hex(m.ground)}")
                 }
                 if (m.ratio < floor) out += Finding(FindingKind.CONTRAST_RENDERED, case, "\"${n.config.getOrNull(SemanticsProperties.Text)?.joinToString()?.take(32)}\" reads ${"%.2f".format(m.ratio)}:1 " +
@@ -522,7 +522,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * The gaps between turns (the maintainer's iPhone, mochi dark, 2026-11-30: huge gaps between the turns): user bubble → reply and
+     * The gaps between turns (iPhone, mochi dark: huge gaps between the turns): user bubble → reply and
      * reply → the next bubble, each the default theme's token ±4dp — [userToReply] (the turn gap plus the bubble's 20dp
      * tail) and [replyToUser] (the turn gap). Only pairs wholly inside the transcript's band are measured.
      */
@@ -550,8 +550,8 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * The jump character's idle and beckon (the maintainer 2026-12-02 via review: "Original idle everywhere" + "Keep the original face",
-     * superseding 2026-12-01's still bottom; no chevron by the character, 2026-12-01). In both places the first version's idle
+     * The jump character's idle and beckon (the original idle everywhere and the original face,
+     * with no still bottom and no chevron by the character). In both places the first version's idle
      * runs (the idle flag, and the bob takes more than two values over ~1.2 s) and the drawable is the theme's own in every
      * frame. [scrolledUp]: the beckon is MOVING and adds motion only (every pose is rest moved up); else it is NONE and the
      * pose is rest. In both, no chevron: no badge key on the art, no node tagged chevron or badge, no plain jump button.
@@ -585,8 +585,8 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
     }
 
     /**
-     * The maintainer 2026-12-01 ("some of the character like the moon are covered by the composer"), then his pick ("animals PEEK,
-     * objects stand WHOLE"), by the theme's seat (ThemeCharacter.seat). No ancestor clips the drawing. A stander is in front
+     * A character must not be half covered by accident: animals PEEK,
+     * objects stand WHOLE, by the theme's seat (ThemeCharacter.seat). No ancestor clips the drawing. A stander is in front
      * of the composer (after it in the tree), its foot on the panel's top edge, and stays on or above the edge at every
      * frame. A peeker is beneath it (before it in the tree), MascotPlacement.PEEK of it above the edge: its visible part is
      * unclipped above the edge, and its hidden part only under the composer (inside the panel) at every frame. The target is
@@ -619,7 +619,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
         if (t.left > shownPart.left + 0.6f || t.right < shownPart.right - 0.6f || t.top > shownPart.top + 0.6f || t.bottom < shownPart.bottom - 0.6f)
             out += Finding(FindingKind.TARGET, case, "the character's target does not cover all of it above the edge")
         if (abs(t.bottom - p.top) > 0.6f) out += Finding(FindingKind.TARGET, case, "the character's target ends ${fmt(t.bottom - p.top)} dp off the panel's top edge")
-        // every frame (2026-12-01, after the bunny's ears clipped on iOS): the box through the idle's top (the bob at
+        // every frame (after the bunny's ears clipped on iOS): the box through the idle's top (the bob at
         // −2×BOB), every frame of the beckon's hops over that top, and every pose of the theme's reaction with and without the
         // bob, stays in the window, on or above the panel's top, clear of the controls
         val kind = theme.character?.reaction
@@ -698,7 +698,7 @@ class SweepCollector(private val rule: ComposeContentTestRule) {
 
     /**
      * A sheet's close and back controls on the rendered pixels (WCAG 1.4.11, non-text 3:1; iOS: pond dark at AX3 read 1.65:1
-     * beside the close glyph, 2026-12-02). Every control in [frame] named as [circleWords] / [pillWords] says, three colours:
+     * beside the close glyph). Every control in [frame] named as [circleWords] / [pillWords] says, three colours:
      * the glyph (RenderedContrast's ink pick inside the glyph's box), the disc (the commonest colour inside the control's
      * capsule, the glyph's box left out; the ground itself where a flat shape draws none) and the sheet's ground (the commonest
      * colour in a band 14-18dp out, clear of Lift's shadow), judged by SheetControlSurface.problem: the glyph 3:1 on its disc,

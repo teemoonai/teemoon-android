@@ -26,7 +26,7 @@ class NoTestDoubleInMainTest {
      * Named, with the reason, never by weakening the pattern; [everyKnownSeamIsStillLive] fails on an entry that no longer matches.
      * nearScopeOverride is NOT a production name: it is the read enclave's scope as the send-gate kit's vectors state it (iOS sets trustScope),
      * set by SendGateRuleTest for every vector and by six other suites. Removing it means building the read scope from real reports for each
-     * vector; that was left out of the listed-scopes change and is flagged to review as an open audit item. Remove this entry with it.
+     * vector; that was left out of the listed-scopes change and is an open audit item. Remove this entry with it.
      */
     private val knownSeams = mapOf("ConfidentialSession.kt" to setOf("nearScopeOverride"))
 
@@ -56,7 +56,7 @@ class NoTestDoubleInMainTest {
     }
 
     /**
-     * The one named exception, nearScopeOverride, is only ever SET by tests (2026-11-21; its removal is planned, not yet in a release:
+     * The one named exception, nearScopeOverride, is only ever SET by tests (its removal is planned, not yet in a release:
      * rebuilding every SendGateRuleTest vector's read scope from real reports). No main source in any module assigns it; the
      * declaration's own "= null" initialiser is the only allowed match.
      */

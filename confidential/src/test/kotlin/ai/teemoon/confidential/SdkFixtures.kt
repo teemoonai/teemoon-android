@@ -2,19 +2,17 @@
 
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.NearAIHosts
-import ai.teemoon.nearai.SdkClockApi
-import ai.teemoon.nearai.SdkEnvironment
-import ai.teemoon.nearai.VerifiedCaches
-import ai.teemoon.nearai.testing.FixedClock
-import ai.teemoon.nearai.verifier.VerifierEngine
+import ai.near.inference.SdkClockApi
+import ai.near.inference.SdkEnvironment
+import ai.near.inference.testing.FixedClock
+import ai.near.inference.verifier.VerifierEngine
 import java.time.Instant
 import java.util.Collections
-import ai.teemoon.nearai.HttpHeaders
-import ai.teemoon.nearai.HttpTransport
-import ai.teemoon.nearai.TransportRequest
-import ai.teemoon.nearai.TransportResponse
-import ai.teemoon.nearai.TransportStreamingResponse
+import ai.near.inference.HttpHeaders
+import ai.near.inference.HttpTransport
+import ai.near.inference.TransportRequest
+import ai.near.inference.TransportResponse
+import ai.near.inference.TransportStreamingResponse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
@@ -37,9 +35,7 @@ class TestSdk(client: CollateralHttpClient, at: Long, private val shelf: KeptDoc
     val env: () -> SdkEnvironment get() = hardware.environment
 
     fun launch(): NearSdkHardware {
-        val caches = VerifiedCaches(clock)
-        val env = { SdkEnvironment(answers, clock = clock, caches = caches, verifierLimits = NearSdkVerifiers.LIMITS, verifierEngine = engine()) }
-        return NearSdkHardware(env, { log += it }, shelf = shelf).also { hardware = it }
+        return NearSdkHardware(underClock(answers, clock, engine), { log += it }, shelf = shelf).also { hardware = it }
     }
     fun setTime(at: Long) = clock.setWallClock(Instant.ofEpochSecond(at))
 }
@@ -58,7 +54,7 @@ fun answering(answer: (ByteArray) -> DcapVerifiedQuote): TdxQuoteCheck = TdxQuot
 /** AMD's key server with the day's fixtures ([AmdFixtures]). */
 class KdsFixtures(private val crl: () -> ByteArray = { AmdFixtures.crl }, private val chain: () -> ByteArray = { AmdFixtures.chain },
                   private val vcek: (String) -> ByteArray = AmdFixtures::vcek) : CollateralHttpClient {
-    override suspend fun get(url: String): Pair<ByteArray, Map<String, String>> = when (val path = url.removePrefix(NearAIHosts.AMD_KDS)) {
+    override suspend fun get(url: String): Pair<ByteArray, Map<String, String>> = when (val path = url.removePrefix(DocumentService.AMD_KDS)) {
         NearSdkAmd.CRL_PATH -> crl()
         NearSdkAmd.CHAIN_PATH -> chain()
         else -> vcek(path.removePrefix("/vcek/v1/Turin/").substringBefore('?'))
@@ -92,7 +88,7 @@ class NrasService(http: NrasHttpClient, keys: NrasKeySource, now: () -> Double =
         override suspend fun stream(request: TransportRequest): TransportStreamingResponse = error("nothing here streams")
         override suspend fun send(request: TransportRequest): TransportResponse = try { TransportResponse(200, HttpHeaders(),
             if (request.method == "POST") http.post(request.url, request.body!!) else keys.jwks(refresh = keysAsked++ > 0)) } catch (e: HttpStatusException) { TransportResponse(e.status, HttpHeaders(), ByteArray(0)) }
-    }, clock = clock, caches = VerifiedCaches(clock)), log)
+    }, clock), log)
     suspend fun check(payloadJson: String, expectedNonceHex: String?): NrasOutcome = nvidia.check(payloadJson, expectedNonceHex)
     suspend fun verify(payloadJson: String, expectedNonceHex: String?): NrasVerification = check(payloadJson, expectedNonceHex).verification
 }

@@ -49,10 +49,10 @@ android {
         // teemoon-ios a411f18; drift 0 since 2026-10-02, kit 0.5.0) — and versionCode is that release's iOS build
         // number × 100 + the beta number, 99 for the release itself. 1.0.4 is iOS build 38: 1.0.4-beta.1 → 3801, beta.2 → 3802,
         // 1.0.4 → 3899, and iOS's next build starts above both, so Play's codes only ever rise.
-        versionCode = 3923   // 1.3.1 (3923); 1.3.0 (3922); 1.2.1 (3921); 1.2.0 (renamed from 1.1.2): light mode that follows the phone (Lift), jump to the latest message, the key-rejected and stale-answer send asks, near.ai's 6–8 nov incident warning and the exposed-chats filter (3920); 1.1.1: every enclave near.ai lists is checked (C3a) and the trust screens say who holds the key (key-custody copy v2), a model key with no quote blocks (iOS 1.1.1 quick patch) (3919); 1.1.0: import chats from near.ai private chat (IMPORT_NEAR.md draft 8), a chat named once by its first question, the sources chip under a reply that thinks (iOS) (3918); 1.0.6 (internal track, then production): the near.ai signature verifier (ed25519 against the quote-bound key, gateway at most GatewayTrustOnly, NRAS JWT checked, TCB allow-list) and the 1.0.6 performance work — kept on-device conversation, shared connection pool, late reply-signature check, day-resolved {{datetime}} with the minute on the turn, Fireworks session affinity, streamed markdown recomposing only the typed block, Think Harder on the newest reply (high effort, 8192 out), low effort by default, per-turn "[Sent at …]" notes and {{date}}, a 600 s header wait (iOS 1.0.6 build 45) (3917); 1.0.5: saved Fireworks setups on kimi-k2p6 move to kimi-k3 with a notice (3916, iOS); the developer card shows decode and prefill for on-device turns, no drafter asked of the 8 Elite NPU (3914); 1.0.4 on LiteRT-LM 0.18.0 / LiteRT 2.3.0 (3913); 1.0.4 with the 2026-10-13/14 audit fixes: key hygiene, notification channels, clipboard expiry, seeding gate (3912); 3911 1.0.4 pinned dark and running LiteRT as iOS does (thinking off, 4800 cap), search payload sized to the bundle's window (3911); 3910 the first verified rebuild; 3908 the Play review build; 3899 the first 1.0.4
+        versionCode = 3924   // 1.3.2 (3924); 1.3.1 (3923); 1.3.0 (3922); 1.2.1 (3921); 1.2.0 (renamed from 1.1.2): light mode that follows the phone (Lift), jump to the latest message, the key-rejected and stale-answer send asks, near.ai's 6–8 nov incident warning and the exposed-chats filter (3920); 1.1.1: every enclave near.ai lists is checked and the trust screens say who holds the key (key-custody copy v2), a model key with no quote blocks (iOS 1.1.1 quick patch) (3919); 1.1.0: import chats from near.ai private chat (IMPORT_NEAR.md draft 8), a chat named once by its first question, the sources chip under a reply that thinks (iOS) (3918); 1.0.6 (internal track, then production): the near.ai signature verifier (ed25519 against the quote-bound key, gateway at most GatewayTrustOnly, NRAS JWT checked, TCB allow-list) and the 1.0.6 performance work — kept on-device conversation, shared connection pool, late reply-signature check, day-resolved {{datetime}} with the minute on the turn, Fireworks session affinity, streamed markdown recomposing only the typed block, Think Harder on the newest reply (high effort, 8192 out), low effort by default, per-turn "[Sent at …]" notes and {{date}}, a 600 s header wait (iOS 1.0.6 build 45) (3917); 1.0.5: saved Fireworks setups on kimi-k2p6 move to kimi-k3 with a notice (3916, iOS); the developer card shows decode and prefill for on-device turns, no drafter asked of the 8 Elite NPU (3914); 1.0.4 on LiteRT-LM 0.18.0 / LiteRT 2.3.0 (3913); 1.0.4 with the 2026-10-13/14 audit fixes: key hygiene, notification channels, clipboard expiry, seeding gate (3912); 3911 1.0.4 pinned dark and running LiteRT as iOS does (thinking off, 4800 cap), search payload sized to the bundle's window (3911); 3910 the first verified rebuild; 3908 the Play review build; 3899 the first 1.0.4
         // 1.3.0: the version this line ships (called 1.2.2 until 2026-12-27; the dev app's version line reads "1.3.0 beta"). versionCode
         // is set at the cut, and it only counts up.
-        versionName = "1.3.1"
+        versionName = "1.3.2"
         testInstrumentationRunner = "ai.teemoon.app.TeemoonTestRunner"   // arms UiTestSeeding (UiTestSeeding.armed)
     }
     // The one emulator job (CONTRIBUTING.md): `./gradlew pixelDebugAndroidTest` runs the device suites on a
@@ -120,7 +120,7 @@ android {
             storeFile = file(releaseProps.getProperty("appSigningStoreFile")); storePassword = releaseProps.getProperty("appSigningPassword")
             keyAlias = releaseProps.getProperty("appSigningKeyAlias"); keyPassword = releaseProps.getProperty("appSigningPassword")
         }
-        // The dev app's OWN key (the maintainer's calls, 2026-12-17 and 2026-12-18): ai.teemoon.dev stops carrying the
+        // The dev app's OWN key: ai.teemoon.dev stops carrying the
         // app-signing key, so the key that signs what users install is no longer needed to put a build on the dev phone.
         // `-Pteemoon.signWith=dev`, with `-Pteemoon.devId=true`. Path, password and alias come from OUTSIDE the repo
         // (devKey above: $TEEMOON_DEV_KEYSTORE / _PASSWORD / _ALIAS, else ~/.teemoon-dev/keystore.properties or
@@ -149,8 +149,8 @@ android {
         getByName("debug") {
             if (devId) { applicationIdSuffix = ".dev"; manifestPlaceholders["appLabel"] = "teemoon dev" }
             if (e2eId) { applicationIdSuffix = ".e2e"; manifestPlaceholders["appLabel"] = "teemoon e2e" }
-            // A DEBUG dev build is signed with the dev key when asked (`-Pteemoon.devId=true -Pteemoon.signWith=dev`; the
-            // maintainer's call, 2026-12-19): the phone's dev app carries the dev key, and a debug-key build of its id can only
+            // A DEBUG dev build is signed with the dev key when asked (`-Pteemoon.devId=true -Pteemoon.signWith=dev`):
+            // the phone's dev app carries the dev key, and a debug-key build of its id can only
             // replace it through an uninstall, which loses its data, so checkSigningDebugApk refuses one. The androidTest APK
             // takes the same key. The checks on signWith=dev (a dev id, a dev keystore named) are the release block's, below.
             if (devId && project.findProperty("teemoon.signWith") == "dev") signingConfigs.findByName("dev")?.let { signingConfig = it }
@@ -160,7 +160,7 @@ android {
             // nothing is minified today; the rules are here so that turning R8 on later cannot strip the verifier's engine
             proguardFiles("proguard-rules.pro")
             val signWith = project.findProperty("teemoon.signWith")
-            // The two keys never cross (the maintainer's call, 2026-12-18), refused here at configuration and checked again on
+            // The two keys never cross, refused here at configuration and checked again on
             // the packaged file (checkSigning<Variant>Apk/Bundle below, tools/check_signing.py):
             //  - the dev key signs the dev app and nothing else, and a build asked for under it is never handed over unsigned;
             //  - the app key (and the upload key) never signs ai.teemoon.dev. The one-build exception that moved the old dev
@@ -198,7 +198,7 @@ android {
     }
     // buildConfig: BuildConfig.DEBUG gates DebugDiagnostics (StrictMode, JankStats) to debug builds.
     buildFeatures { compose = true; buildConfig = true; aidl = true }
-    // The isolated image decoder's Wuffs (IMAGES.md §2, the maintainer 2026-10-25). Both versions pinned: the reproducible build
+    // The isolated image decoder's Wuffs (IMAGES.md §2). Both versions pinned: the reproducible build
     // depends on the same NDK and CMake on every machine that builds a release.
     ndkVersion = "27.2.12479018"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
@@ -262,7 +262,7 @@ abstract class CheckReleaseSeeds : DefaultTask() {
 }
 
 /**
- * VerifierTiming's fixtures (2026-12-19): upstream's offline SNP report and CRL and TDX quote and collateral, copied from the
+ * VerifierTiming's fixtures: upstream's offline SNP report and CRL and TDX quote and collateral, copied from the
  * vendored SDK (unedited) into assets/verifier-timing/ of the seeding variants (debug and the measured build types) only.
  */
 abstract class VerifierTimingFixtures : DefaultTask() {
@@ -279,10 +279,10 @@ abstract class VerifierTimingFixtures : DefaultTask() {
 /*
  * near.ai's verifier assets are in the packaged app, at their pins (design docs/JSENGINE_VERIFIER_DESIGN.md §6). The modules run
  * in Jetpack JavaScriptEngine; what the app must carry is data: the two pinned modules, the pinned glue (verifier-glue.js) and the
- * six self-test requests, as Java resources under ai/teemoon/nearai/verifier/. A build missing one, or carrying one off its pin,
+ * six self-test requests, as Java resources under ai/near/inference/verifier/. A build missing one, or carrying one off its pin,
  * would be couldn't-check on every phone, so it does not ship. tools/check_verifier_assets.py reads the FINAL APK / AAB of EVERY
  * variant and reads the pins from the SDK's own sources (VerifierModule.kt, VerifierGlue.kt): one source. Like CheckReleaseSeeds it
- * only reads and declares no outputs; python3 is all it needs. (Until 's engine change this place held check_verifier_classes
+ * only reads and declares no outputs; python3 is all it needs. (Until the engine change this place held check_verifier_classes
  * and check_verifier_profile, for the bytecode Chicory generated; no code is generated now.)
  */
 abstract class CheckVerifierAssets : DefaultTask() {
@@ -329,21 +329,21 @@ fun Task.checkedBy(check: TaskProvider<*>) {
 val benchmarkBuildTypes = setOf("benchmark", "nonMinifiedRelease", "benchmarkRelease")
 // `-Pteemoon.devVersionCode=<n>`: the dev app's own build number, one higher for every dev build that is handed out (2026-12-27): Android refuses the
 // same or a lower one as an update. The dev app only, and above the last one handed out before this switch; the store's stays the one above.
-val lastDevVersionCode = 392101
+val lastDevVersionCode = 392301
 val devVersionCode: Int? = (project.findProperty("teemoon.devVersionCode") as String?)?.let { given ->
     if (project.findProperty("teemoon.devId") != "true") throw GradleException("-Pteemoon.devVersionCode is for the dev app only: add -Pteemoon.devId=true")
     given.toIntOrNull()?.takeIf { it > lastDevVersionCode && it <= 2_100_000_000 }
         ?: throw GradleException("-Pteemoon.devVersionCode=$given: the dev app's build number is a whole number above $lastDevVersionCode")
 }
 
-// `-Pteemoon.playId=true`: teemoon play (the maintainer 2026-12-15: "a new build ... separate from my dev build thats empty and
-// lets me play w onboarding"), a FOURTH app, ai.teemoon.app.play, labelled teemoon play with its own icon, beside the store
+// `-Pteemoon.playId=true`: teemoon play (an empty build, separate from the dev one, for trying
+// onboarding), a FOURTH app, ai.teemoon.app.play, labelled teemoon play with its own icon, beside the store
 // app (ai.teemoon) and the dev one. Its own id is its own data: its own data directory, keystore entries and FileProvider
 // authority (`${applicationId}.files`); the app declares no other authority or account type. It alone compiles settings › start
 // over (src/playOnly, behind the seam in src/playOn); every other build compiles src/playOff's no-op instead, so the store's
 // dex holds none of it (PlayBuildGuardTest; tools/check_play_build.py on the APK). iOS makes it a build configuration that
 // defines PLAY; a property, as for the store and the dev id, keeps every task name and REPRODUCIBLE.md's recipe as they are
-// (docs/ANDROID_NATIVE.md). Debug and release take it, as the dev id: the id is the brief's whole, not a suffix of ai.teemoon.
+// (docs/ANDROID_NATIVE.md). Debug and release take it, as the dev id: the id is the whole one, not a suffix of ai.teemoon.
 val playId = project.findProperty("teemoon.playId") == "true"
 val playBuildTypes = setOf("debug", "release")
 if (playId && (project.findProperty("teemoon.devId") == "true" || project.findProperty("teemoon.e2eId") == "true"))
@@ -355,7 +355,7 @@ if (playId && (project.findProperty("teemoon.devId") == "true" || project.findPr
 data class DevKey(val store: String, val password: String, val alias: String)
 
 /*
- * Which key signed the packaged release, against the id it installs as (the maintainer's call, 2026-12-18): the app key
+ * Which key signed the packaged release, against the id it installs as: the app key
  * and the upload key never sign ai.teemoon.dev, the dev key never signs anything else. The configuration already refuses
  * the flags that would ask for that (buildTypes.release above); this reads the FINAL file, as the seed check does, so a
  * dev keystore that is secretly the app keystore, or a signing config set some other way, is caught too. The keystores'
@@ -394,7 +394,7 @@ abstract class CheckSigning : DefaultTask() {
         val args = ArrayList<String>()
         for (k in keys.get()) {
             val (role, store, alias, password) = k.split("\u0000")
-            // Headless builds (the maintainer's call, 2026-12-19): the app keystore's password lives in the OS keychain and
+            // Headless builds: the app keystore's password lives in the OS keychain and
             // needs a person, so a dev-key build with no one at the desk cannot open it. A named keystore whose password is
             // not here is checked by its role's COMMITTED pin (check_signing.py --pin-checked, which fails a role with no
             // pin and prints which key it pin-checked); never skipped silently. A keystore with a password is still read,
@@ -458,8 +458,8 @@ androidComponents {
         val showsSha = variant.buildType == "debug" || project.findProperty("teemoon.devId") == "true" || playId
         variant.buildConfigFields?.put("DEV_SHA", com.android.build.api.variant.BuildConfigField("String",
             if (showsSha) "\"$devSha\"" else "null", "the settings version line's sha; null in a store build"))
-        // DEV_BUILD_TIME: when the dev app (`-Pteemoon.devId=true`, ai.teemoon.dev) was built, for its version line's date
-        // (the maintainer's call 2026-12-18). ONLY there: no other variant has the field at all — the store's
+        // DEV_BUILD_TIME: when the dev app (`-Pteemoon.devId=true`, ai.teemoon.dev) was built, for its version line's date.
+        // ONLY there: no other variant has the field at all — the store's
         // release must stay byte-identical across rebuilds of a tag, and a plain debug build stays up to date between runs of
         // the test loop. VersionLine reads it through DevBuildStamp, which src/buildStampOff makes null everywhere else.
         // The value is a ValueSource wired lazily into the field, so it is read when BuildConfig is generated, not frozen in a
@@ -471,7 +471,7 @@ androidComponents {
         variant.sources.kotlin?.addStaticSourceDirectory(if (stamped) "src/buildStamp/kotlin" else "src/buildStampOff/kotlin")
         // UI-test seeding (UiTestSeeding, LaunchSeeding) compiles only into the variants that can arm it: debug, and the
         // measured build types above. Every other one — the store's `release` — takes the no-op LaunchSeeding, so a store
-        // launch never reads a seed extra and its dex holds none of their keys (2026-12-06, after seed_near_key_check
+        // launch never reads a seed extra and its dex holds none of their keys (since seed_near_key_check
         // made seeding a trust surface; tools/check_release_seeds.py reads it from the APK / AAB). iOS compiles its
         // --uitesting hooks out under DEBUG the same way. A source directory per variant, not per build type, so the
         // Baseline Profile plugin's build types get the real one too (they have no source set of their own here).
@@ -521,8 +521,8 @@ androidComponents {
             val cap = variant.name.replaceFirstChar { it.uppercase() }
             val fixtures = tasks.register<VerifierTimingFixtures>("verifierTimingFixtures$cap") {
                 val sdk = rootProject.layout.projectDirectory.dir("vendor/nearai-inference-sdk-mobile")
-                files.from(sdk.file("test-fixtures/turin-with-chain.scale"), sdk.file("verifier-fixtures/rs/src/dstack/fixtures/turin.crl"),
-                    sdk.file("verifier-fixtures/go/internal/dcap/testdata/tdx_quote"), sdk.file("verifier-fixtures/go/internal/dcap/testdata/tdx_quote_collateral.json"))
+                files.from(sdk.file("test-fixtures/turin-with-chain.scale"), sdk.file("rs/src/dstack/fixtures/turin.crl"),
+                    sdk.file("go/internal/dcap/testdata/tdx_quote"), sdk.file("go/internal/dcap/testdata/tdx_quote_collateral.json"))
                 outputDir.set(layout.buildDirectory.dir("generated/verifierTiming/${variant.name}"))
             }
             variant.sources.assets?.addGeneratedSourceDirectory(fixtures, VerifierTimingFixtures::outputDir)
@@ -548,7 +548,7 @@ androidComponents {
                 tasks.matching { it.name == lifecycle }.configureEach { dependsOn(check) }
             }
         }
-        // The dev build's own pages (src/devTools: the dev backup and restore, the maintainer's call, 2026-12-17) compile only
+        // The dev build's own pages (src/devTools: the dev backup and restore) compile only
         // into debug and into a release made with `-Pteemoon.devId=true` — the dev phone's build. Every other variant, the
         // store's `release` (Play bundle and GitHub APK alike) and the measured build types, takes src/devToolsOff's empty
         // list: "no conversation export" stays true of everything that ships. A source tree without src/devTools (the public
@@ -624,7 +624,7 @@ androidComponents {
 // Beside it, src/main/baselineProfiles/verifier-baseline-prof.txt (hand-written; main's own profile folder, so every variant,
 // `benchmark` included, merges it): the vendored SDK's engine and verifiers, its Android adapter, teemoon's NearSdk* glue and
 // kotlinx.serialization's JSON (each call's request and reply), by wildcard rules. The journeys that record the generated profile
-// never run a verify. Since 's JavaScriptEngine change the modules' hot code is V8's, in WebView's sandbox process, and needs no
+// never run a verify. Since the JavaScriptEngine change the modules' hot code is V8's, in WebView's sandbox process, and needs no
 // rule here: the Chicory runtime, parser and translated-class rules went with Chicory, and with them CheckVerifierProfile. The Pixel
 // timing (VerifierTiming, P1) is the proof that the Kotlin side is not the cost.
 baselineProfile {
@@ -638,13 +638,12 @@ baselineProfile {
 android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/chat/schemas")
 // SendGlideJankTest replays the recorded near.ai record and compose files (fixtures/nearai-trust/, the confidential JVM suite's own)
 android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/confidential/src/test/resources")
-// JsEngineVerifierDeviceTest: the SDK's test modules, the 38 cross-check requests (written by :nearai-verifier) and their
+// JsEngineVerifierDeviceTest: the SDK's test modules, the 40 cross-check requests (written by :nearai-verifier) and their
 // pinned reply hashes, for the glue and the engine on the real WebView sandbox
-android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-modules")
-android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/verifier-fixtures/requests")
-android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/verifier-fixtures/high-level")
+android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/wasm-modules")
+android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/nearai-verifier/cross-check")
 // NvidiaTokenDeviceTest: NVIDIA's own answer and keys, as the SDK recorded them (nvidia-nras/)
-android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/verifier-fixtures/recorded")
+android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/recorded")
 android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/nearai-verifier/build/cross-check/requests")
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(":nearai-verifier:crossCheckRequests") }
 // ...and their raw replies: the SDK's engine is opaque to the app, so the instrumented tests (and nothing else here) compile as the
@@ -655,13 +654,14 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { it.
 // E2eeDeviceTest (docs/SDK_ADOPTION.md, step 7): the SDK's own vector tests of its primitives, run on the phone as the SDK wrote them. They
 // read its internals, so the instrumented tests are its friend too; only their test library's imports are pointed at ours.
 val copySdkVectorTests = tasks.register<Sync>("copySdkVectorTests") {
-    from("$rootDir/vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/test/kotlin/ai/teemoon/nearai") { include("CryptoTest.kt") }
-    filter { it.replace("import kotlin.test.", "import ai.teemoon.app.sdkvectors.").replace("import ai.teemoon.nearai.TestFiles", "import ai.teemoon.app.sdkvectors.TestFiles") }
+    from("$rootDir/vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/test/kotlin/ai/near/inference") { include("CryptoTest.kt") }
+    filter { it.replace("import kotlin.test.", "import ai.teemoon.app.sdkvectors.") }
     into(layout.buildDirectory.dir("generated/sdkVectorTests"))
 }
 android.sourceSets.getByName("androidTest").kotlin.directories.add("build/generated/sdkVectorTests")
+android.sourceSets.getByName("androidTest").resources.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/vectors")
 // PinnedSendDeviceTest (docs/SDK_ADOPTION.md, step 8): the keys of its TLS server. Android has no keytool, so this machine makes them, as the
-// SDK's ci/make-conformance-keys.sh does: valid two days, so made for every build of the test APK, and never committed.
+// SDK's kotlin/scripts/make-conformance-keys.sh does: valid two days, so made for every build of the test APK, and never committed.
 val pinnedSendKeys = tasks.register("pinnedSendKeys") {
     val out = layout.buildDirectory.dir("generated/pinnedSendKeys/pinned-send"); val keytool = File(System.getProperty("java.home"), "bin/keytool").path
     outputs.dir(out); outputs.upToDateWhen { false }
@@ -680,10 +680,10 @@ evaluationDependsOn(":nearai-sdk")
 val sdkJar = project(":nearai-sdk").tasks.named<Jar>("jar").flatMap { it.archiveFile }
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { it.name.endsWith("AndroidTestKotlin") }.configureEach { dependsOn(copySdkVectorTests); friendPaths.from(sdkJar) }
 android.sourceSets.getByName("benchmark").baselineProfiles.directories.add("src/main/generated/baselineProfiles")
-// A release never ships near.ai's verifier untested (round 4): its SDK suite on this build of it (the real glue and modules
+// A release never ships near.ai's verifier untested: its SDK suite on this build of it (the real glue and modules
 // under node) and the Android API scan at this app's minSdk (:nearai-verifier:test depends on it) run before any release APK or bundle.
 tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach { dependsOn(":nearai-verifier:test", ":nearai-sdk:test", ":nearai-sdk-okhttp:test") }
-// The store this build is for (the maintainer 2026-11-01: the rating prompt in 1.1, the APK free of Google Play libraries). `-Pteemoon.store=play`
+// The store this build is for (the rating prompt in 1.1, the APK free of Google Play libraries). `-Pteemoon.store=play`
 // is the Play bundle, with Play In-App Review (src/store-play + src/play-review). Anything else, the default, is the
 // GitHub APK and every local build: src/store-github's no-op and no Google Play library on the classpath at all. A
 // property, not product flavours, so every task name, output path and REPRODUCIBLE.md's recipe stay as they were.
@@ -736,8 +736,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.core)
-    implementation(libs.compose.material3.adaptive.layout)   // : ListDetailPaneScaffold at expanded width (docs/ANDROID_NATIVE.md)
-    implementation(libs.androidx.window)   // : WindowInfoTracker, the FoldingFeature the split sits on
+    implementation(libs.compose.material3.adaptive.layout)   // ListDetailPaneScaffold at expanded width (docs/ANDROID_NATIVE.md)
+    implementation(libs.androidx.window)   // WindowInfoTracker, the FoldingFeature the split sits on
     implementation(libs.androidx.profileinstaller)   // installs the Baseline Profile where Play does not
     "baselineProfile"(project(":macrobenchmark"))
     implementation(libs.androidx.metrics.performance)   // JankStats; debug builds only at runtime (DebugDiagnostics)
@@ -748,6 +748,7 @@ dependencies {
     androidTestImplementation(libs.play.review)
     testImplementation(libs.junit)
     testImplementation(testFixtures(project(":confidential")))
+    testImplementation(testFixtures(project(":inference")))
     androidTestImplementation(project(":nearai-sdk-okhttp"))   // PinnedSendDeviceTest: the transport itself against its contract
     androidTestImplementation(testFixtures(project(":confidential")))   // SdkAnswers: the device suites' scripted Intel and AMD
     // :nearai-verifier-android pins JavaScriptEngine's Guava strictly (31.1-android, for what ships). The JVM unit tests' own tools
@@ -811,7 +812,7 @@ val behaviorLedger = tasks.register<Exec>("behaviorLedger") {
 tasks.named("check") { dependsOn(behaviorLedger) }
 
 /*
- * ROBOLECTRIC, offline and pinned (approved via 2026-11-14; pins are option B until full dependency
+ * ROBOLECTRIC, offline and pinned (pins are option B until full dependency
  * verification lands after 1.1.0). Robolectric fetches its Android runtime jar from Maven at test time unless told
  * otherwise: Gradle resolves it here instead and the tests run with robolectric.offline, so `./gradlew test` makes no
  * network call. verifyRobolectricPins fails the unit run when any artifact Robolectric brings (its whole subgraph on the
@@ -883,7 +884,7 @@ tasks.withType<Test>().configureEach {
 }
 
 /*
- * WHAT DRAWS THE GOLDENS, PINNED (the maintainer's call, 2026-12-17: the cloud records and verifies the Paparazzi goldens; the Mac
+ * WHAT DRAWS THE GOLDENS, PINNED (the cloud records and verifies the Paparazzi goldens; the Mac
  * no longer records). Two clean cloud runs must give identical goldens, so gradle/paparazzi-pins.txt names what draws them: the
  * JDK the unit tests run on (vendor and exact runtime version), the host (Paparazzi loads layoutlib's native renderer for the
  * host's OS), and the layoutlib jars Paparazzi resolves, by sha256. The runtime jar carries the renderer and every system font a
@@ -924,23 +925,38 @@ tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach
  * from the debug unit test's classes, and `test` (what merge_on_green and CONTRIBUTING.md run) depends on it.
  *
  * It shares the unit task's compiled classes and classpath, NOT the unit task: run it on its own filter with
- *   ./gradlew --no-daemon --max-workers=4 :app:testDebugMotionCheck --tests 'ai.teemoon.app.motion.ThemeRowTest'
+ *   ./gradlew --no-daemon --max-workers=4 :app:testDebugMotionCheck --tests 'ai.teemoon.app.motion.TurnEndsScreenTest'
  * and no unit test runs. (Until fix/120-test-order the inputs were `files(unit.map { … })`: a value mapped from a task
  * provider carries that task as its producer, so every motion run, filtered or not, first ran the whole unfiltered
  * testDebugUnitTest, 1,800+ tests. The unit task's FileCollections, read here off the realised task, carry only what
  * builds them: the Kotlin/Java test compiles, the resources, the R jar.)
  */
+val sqliteForJvm: Configuration = configurations.create("sqliteForJvm") { isCanBeConsumed = false; isTransitive = false }
+dependencies { "sqliteForJvm"("androidx.sqlite:sqlite-bundled-jvm:${libs.androidx.sqlite.bundled.get().version}") }
 val motionCheck = tasks.register<Test>("testDebugMotionCheck") {
     group = "verification"
     description = "The motion check (Robolectric), apart from Paparazzi's JVM"
     val unit = tasks.named<Test>("testDebugUnitTest").get()   // this block runs only when the motion task is realised
     testClassesDirs = unit.testClassesDirs
-    classpath = unit.classpath
-    include("ai/teemoon/app/motion/**")
+    classpath = sqliteForJvm + unit.classpath
+    include("ai/teemoon/app/motion/**", "ai/teemoon/app/dev*/**", "ai/teemoon/app/*JourneysTest*")
+    maxParallelForks = (gradle.startParameter.maxWorkerCount / 2).coerceIn(1, 2)
+    setForkEvery(4)
+    jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
     dependsOn(unit.dependsOn)
     useJUnit()
 }
-tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach { exclude("ai/teemoon/app/motion/**") }
+tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach { exclude("ai/teemoon/app/motion/**", "ai/teemoon/app/dev*/**", "ai/teemoon/app/*JourneysTest*") }
+val besideTheSnapshots = fileTree("src") { include("test*/kotlin/**/*.kt", "sharedTest/kotlin/**/*.kt"); exclude("**/motion/**", "**/app/dev*/**", "*/kotlin/ai/teemoon/app/*JourneysTest.kt") }
+val startsRobolectric = Regex("""^@.*(RobolectricTestRunner|MainThreadDiskRunner|AndroidJUnit4)|^class .*: Journey\(""")
+tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach {
+    val sources = besideTheSnapshots
+    val starts = startsRobolectric
+    doFirst("keep Robolectric out of the snapshots' process") {
+        val stray = sources.files.filter { f -> f.readLines().let { lines -> lines.any { "@Test" in it } && lines.any { starts.containsMatchIn(it) } } }.map { it.name }
+        check(stray.isEmpty()) { "Robolectric tests go in ai.teemoon.app.motion, or every snapshot test after them fails: $stray" }
+    }
+}
 tasks.matching { it.name == "test" }.configureEach { dependsOn(motionCheck) }
 
 /*

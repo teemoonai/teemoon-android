@@ -1,10 +1,10 @@
-// ports: teemoonTests/ThinkHarderTests.swift (iOS v1.3.0), ChatView.canThinkHarder (iOS v1.3.0; itReasksTheQuestionTheReplyAnswered,
+// ports: teemoonTests/ThinkHarderTests.swift (iOS v1.3.2), ChatView.canThinkHarder (iOS v1.3.2; itReasksTheQuestionTheReplyAnswered,
 //        itAsksForHighEffortAndRoomToThink — in :inference's ReasoningEffortTest — and
 //        thinkHarderRestampsTheQuestionAndARetryDoesNot), over the view model rather than SwiftData.
 //        + android-only: the newest-finished-reply gate (iOS ConversationView.thinkHarderAction, UI-tested there), and
 //        every user turn's note built from its stored time, byte-identical turn to turn (iOS PromptPrefixStabilityTests).
 //
-// "Think Harder" in the newest reply's long-press menu (the maintainer, 2026-10-19: "A only", newest only, re-stamp): the same
+// "Think Harder" in the newest reply's long-press menu (newest only, re-stamp): the same
 // question again, same provider and model, at high effort with room to think, in place of that reply.
 package ai.teemoon.app
 
@@ -46,7 +46,7 @@ class ThinkHarderTest {
     private val efforts = ArrayList<ReasoningEffort?>()
     private fun vm(wire: Wire, place: Provider = Provider.fireworks, control: ((Provider) -> ai.teemoon.inference.ReasoningControl)? = null) = ChatViewModel(provider = { place },
         reasoningControl = control ?: { ai.teemoon.inference.ReasoningControl.resolve(it, null, null) }, systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { clock },
-        makeTransport = { _, _, _, _, _, effort, _ -> efforts += effort; wire })
+        makeTransport = { _, _, effort, _ -> efforts += effort; wire })
     private fun ChatViewModel.texts() = state.value.messages.map { it.role to it.text }
 
     @Test fun itReasksTheQuestionTheReplyAnswered() = runTest(dispatcher) {
@@ -99,7 +99,7 @@ class ThinkHarderTest {
                 return TurnResult(content = "answer $asked")
             }
         }
-        val vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock++ }, makeTransport = { _, _, _, _, _, effort, _ -> efforts += effort; stuck })
+        val vm = ChatViewModel(provider = { Provider.fireworks }, now = { clock++ }, makeTransport = { _, _, effort, _ -> efforts += effort; stuck })
         vm.send("q1"); advanceUntilIdle(); val reply = vm.state.value.messages.last().id
         vm.thinkHarder(reply); testScheduler.runCurrent(); vm.stop(); testScheduler.runCurrent()
         assertTrue("the control: nothing waits yet", vm.canThinkHarder(reply))

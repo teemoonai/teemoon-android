@@ -1,7 +1,7 @@
 // ports: teemoonTests/KeyProvidersTests.swift @ iOS port pending (1.2.2) (AddServerKeysTests, KeyedListWire)
 //
 // protects: "a key goes only to its own provider's address, and never before the user has confirmed a row whose provider was a
-// question or a hint" (the maintainer's rules, 2026-12-22). What is pinned is mostly where a key is NOT sent: never a second host, never
+// question or a hint" (rules). What is pinned is mostly where a key is NOT sent: never a second host, never
 // a region nobody picked, never a pasted address before the save tap, never a key that can't chat. The real ServerApi asks; only its
 // fetch is answered here. The same over sockets: inference AutodetectWireTest.
 package ai.teemoon.providers
@@ -123,7 +123,7 @@ class AddServerKeysTest {
         assertEquals(listOf("proxy.example.com", "https://proxy.example.com/v1/chat/completions", "first-model"), store.only.let { listOf(it.name, it.endpoint, it.model) })
     }
 
-    // protects: "the near.ai API key never goes to a near.ai server that this app hasn't verified yet" (the maintainer's rule, 2026-12-22): a near.ai
+    // protects: "the near.ai API key never goes to a near.ai server that this app hasn't verified yet" (rule): a near.ai
     // address in the text that is not the preset's had its open model list asked with the key, outside the gateway pin
     @Test fun aKeyForNearAtAnotherOfItsAddressesIsAskedAboutOnlyByNearsOwnCheck() = runBlocking {
         for ((address, check) in listOf("https://other.near.ai/v1/messages" to "messages https://other.near.ai/v1/messages", "https://glm.completions.near.ai/v1" to "report https://glm.completions.near.ai/v1/attestation/report"))
@@ -382,7 +382,7 @@ class AddServerKeysTest {
         assertEquals("the key is sent once", 1, google.asked.count { it.keyed })
     }
 
-    /** protects: the key works when its list comes back and the same request with no key is refused: any 4xx but 408 and 429. Everything else proves nothing (the maintainer, 2026-12-27). */
+    /** protects: the key works when its list comes back and the same request with no key is refused: any 4xx but 408 and 429. Everything else proves nothing. */
     @Test fun aRefusalWithNoKeyIsAny4xxButATimeoutOrABusyServer() = runBlocking {
         fun said(name: String, keyless: Int?) = runBlocking { val m = model(Wire { if (it.keyed) 200 to list else keyless?.let { c -> c to "{}" } ?: throw java.net.SocketTimeoutException("slow") }); m.paste("$name=$key\n"); m.checkAll(); m.rows[0].check }
         for (name in listOf("GEMINI_API_KEY", "MISTRAL_API_KEY")) {

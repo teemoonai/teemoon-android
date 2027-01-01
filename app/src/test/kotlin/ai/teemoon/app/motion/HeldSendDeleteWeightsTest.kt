@@ -87,7 +87,7 @@ class HeldSendDeleteWeightsTest {
     }
 
     /**
-     * the review's parity round, 6 (the F3 prefs-reset gap): the prefs file is reset — or found corrupt and read as empty — while a
+     * The prefs-reset gap: the prefs file is reset — or found corrupt and read as empty — while a
      * phone-only mark was in it. The marker file says a key was written: the key reads as unreadable (fail closed), never as
      * "nothing held". Delete all chats clears both.
      */
@@ -103,7 +103,7 @@ class HeldSendDeleteWeightsTest {
     }
 
     /**
-     * The first-run redesign off, as the app ships (the maintainer's call, 2026-12-22): the app's own AppState holds nothing,
+     * The first-run redesign off, as the app ships: the app's own AppState holds nothing,
      * and a hold an earlier beta left on the key is not sent when its model lands — it ends, and reads as not sent.
      */
     @Test fun theShippedAppNeverSendsAnEarlierBetasHold() {

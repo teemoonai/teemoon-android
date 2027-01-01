@@ -1,5 +1,5 @@
-// ports: teemoon/Inference/LLMError.swift (iOS v1.3.0; the error, its fields, providerMessage, groundingMessage),
-//        teemoon/Inference/StreamDebugHelpers.swift (iOS v1.3.0; apiErrorMessage + ProblemDetails; the pretty-printers are ToolCallDebugFormat)
+// ports: teemoon/Inference/LLMError.swift (iOS v1.3.2; the error, its fields, providerMessage, groundingMessage),
+//        teemoon/Inference/StreamDebugHelpers.swift (iOS v1.3.2; apiErrorMessage + ProblemDetails; the pretty-printers are ToolCallDebugFormat)
 package ai.teemoon.inference
 
 import kotlinx.serialization.json.Json
@@ -31,6 +31,8 @@ class LlmError(
 ) : Exception(userMessage, underlyingError) {
 
     /** The same failure under another line; everything the card's details show stays. */
+    fun because(cause: Throwable) = LlmError(source, userMessage, httpStatus, url, requestHeaders, requestBodyJson, messageHistory, responseBody, cause, retryAfter)
+
     fun saying(line: String) = LlmError(source, line, httpStatus, url, requestHeaders, requestBodyJson, messageHistory, responseBody, underlyingError ?: this, retryAfter)
 
     /**

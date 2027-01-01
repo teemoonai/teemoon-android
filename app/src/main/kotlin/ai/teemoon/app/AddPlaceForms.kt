@@ -1,6 +1,6 @@
 // android-first: iOS port pending (1.2.2)
 //
-// The three add forms (1.2.2, the maintainer's call, 2026-12-22): a known provider's key, a computer, a custom server. Each asks
+// The three add forms: a known provider's key, a computer, a custom server. Each asks
 // for one thing first; the rest is under "advanced", which never hides the host a key goes to or the http warning. Layout only:
 // which form, what each line says and what can be tapped are AddEditProviderModel's (AddFormsTest), every new word is
 // FirstRunScreensCopy's, every duration OnboardingMotion's. Editing a saved setup is AddEditProviderScreen's full form.

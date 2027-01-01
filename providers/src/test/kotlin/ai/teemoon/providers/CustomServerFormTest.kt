@@ -1,6 +1,6 @@
 // android-first: iOS port pending (1.2.2)
 //
-// Anthropic is not a listed provider, and the custom server form takes either API without asking (the maintainer's call, 2026-12-22).
+// Anthropic is not a listed provider, and the custom server form takes either API without asking.
 // The form's rules, over a fake wire; what goes out on a real one is inference's CustomServerApiWireTest.
 package ai.teemoon.providers
 
@@ -98,8 +98,8 @@ class CustomServerFormTest {
     }
 
     /**
-     * protects: "none may lose its key or model, or silently change the API it sends with" (the maintainer's rules for this change,
-     * 2026-12-22), for every shape a 1.2.1 or 1.2.2 beta install can hold besides the beta's preset above: a custom server at Anthropic's
+     * protects: "none may lose its key or model, or silently change the API it sends with" (the rules for this change)
+     * for every shape a 1.2.1 or 1.2.2 beta install can hold besides the beta's preset above: a custom server at Anthropic's
      * address, 1.2.1's `api.anthropic.com/v1/chat/completions` (chat completions with Bearer, which the beta's host rule had turned
      * into Messages), a config with no `apiChoice`, and one whose word this build does not know. Read from disk, then opened and saved
      * unchanged in the form.
@@ -199,7 +199,7 @@ class CustomServerFormTest {
     }
 
     /**
-     * protects: hand check g (the 1.2.2 emulator run, 2026-12-22): a custom server whose model list is open to anyone said
+     * protects: (from the 1.2.2 emulator run) a custom server whose model list is open to anyone said
      * "connected." for the key `bad` and saved it; the first send met a 401. After an accepted list the form POSTs `{}` once to the
      * setup's own chat path with the headers a send carries: a 401 refuses the key, anything else but a 403 is as before (KeyCheckAtTheSendAddressTest).
      * Never for a known provider, never without a key.
@@ -254,7 +254,7 @@ class CustomServerFormTest {
      * A key, address or choice changed while the save's check is out is not what was checked; a form that was left saves nothing.
      *
      * protects: rule B, "the check, the saved setup and the first send all use the same API", and rule C, "after leaving by back, swipe or
-     * save, a check that answers late saves nothing" (the maintainer's rules, 2026-12-22; the independent review of that change). A path
+     * save, a check that answers late saves nothing" (rules; the independent review of that change). A path
      * typed onto the same base while the check was out (`/v1` to `/v1/messages`) saved a Messages setup on a chat-completions check, and
      * a form left and shown again before its check answered saved behind the back that left it.
      */
@@ -273,7 +273,7 @@ class CustomServerFormTest {
     }
 
     /**
-     * protects: rule B, "the check, the saved setup and the first send all use the same API" (the maintainer's rules, 2026-12-22; the
+     * protects: rule B, "the check, the saved setup and the first send all use the same API" (the
      * independent review of that change). "connect" answering for `/v1` after the address became `/v1/messages` (one base) filled the
      * form with that answer's header and called it connected.
      */
@@ -307,7 +307,7 @@ class CustomServerFormTest {
         assertEquals(listOf(EndpointModelCatalog.Source.ANTHROPIC, EndpointModelCatalog.Source.GENERIC), asked)
     }
 
-    /** protects: the form guesses no model (the maintainer, 2026-12-26): save waits for a pick and no line says so; a setup saved with none can still be edited. */
+    /** protects: the form guesses no model: save waits for a pick and no line says so; a setup saved with none can still be edited. */
     @Test fun aServerWithSeveralModelsWaitsForAPick() = runBlocking {
         val several = EndpointModelCatalog.ProbeResult.Connected(listOf("m1", "m2").map { KnownModel(it, it, "", "") })
         val f = form { ServerApi.Answer(WireFormat.OPENAI_CHAT, null, several) }; f.endpointEdited("api.example.com/v1"); f.enterKey("server-key"); f.probe(userInitiated = true)

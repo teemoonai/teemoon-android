@@ -1,4 +1,4 @@
-// ports: teemoonTests/GatewayPinTests.swift (iOS v1.3.0; aRefusedSealedSendIsNotShownSealedAndKeepsTheModelArmed), on Android's path:
+// ports: teemoonTests/GatewayPinTests.swift (iOS v1.3.2; aRefusedSealedSendIsNotShownSealedAndKeepsTheModelArmed), on Android's path:
 //        ChatViewModel.send → GenerationEngine → OpenAiTransport, pinned over a stand-in for the network.
 //
 // In the motion JVM (testDebugMotionCheck), as RequestBytesVs111Test: it builds real OkHttp clients, and OkHttp's Android platform
@@ -60,7 +60,7 @@ class RefusedSealedSendTest {
         var armedAtRefusal: Set<String>? = null
         val stub = ai.teemoon.confidential.StubWire(okhttp3.OkHttpClient.Builder().addInterceptor(okhttp3.Interceptor {
             attempts[0]++; armedAtRefusal = sealed.ids; throw ai.teemoon.confidential.GatewayPinRefused() }).build())
-        val vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { _, endpoint, model, context, _, _, _ ->
+        val vm = ChatViewModel(provider = { near }, credential = { "sk-test" }, session = session, makeTransport = { permit, _, _, _ -> val endpoint = permit.place.chatCompletionsUrl; val model = permit.place.model; val context = permit.seal?.context;
             ai.teemoon.inference.OpenAiTransport(endpoint, model, "sk-test", teeContext = context?.withPeer(ai.teemoon.confidential.ModelEnclave().peer()), nearWire = stub.wire)
         }).also { vms += it }
         vm.send("hello"); advanceUntilIdle()

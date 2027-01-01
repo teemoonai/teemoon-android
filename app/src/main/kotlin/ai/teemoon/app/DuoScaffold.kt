@@ -1,10 +1,10 @@
-// design: #35 A2, "the sidebar idiom" (docs/design/35-unfolded-videos/A2/README.md on design/35-unfolded-variants (iOS v1.3.0);
-// The maintainer "Accept a2", 2026-12-15) — ANDROID LEADS; iOS builds the same spec as a NavigationSplitView (ports.json).
+// design: A2, "the sidebar idiom" (docs/design/35-unfolded-videos/A2/README.md on design/35-unfolded-variants (iOS v1.3.2)) —
+// ANDROID LEADS; iOS builds the same spec as a NavigationSplitView (ports.json).
 //
 // The expanded-width composables: the split (ListDetailPaneScaffold, our fold driving a single-pane directive), the
 // sidebar toggle and compose glyphs and the where popover (V2's surfaces are DuoSurfaces.kt). The pure half is DuoLayout.kt.
 //
-// THE POPOVER (AND #35 V2's INSPECTOR, COLUMNS AND ATTACH CARD, DuoSurfaces.kt) ARE DRAWN IN THE ROOT'S OWN WINDOW, as every sheet here is (IosSheet): a `Popup` or `Dialog`
+// THE POPOVER (AND V2's INSPECTOR, COLUMNS AND ATTACH CARD, DuoSurfaces.kt) ARE DRAWN IN THE ROOT'S OWN WINDOW, as every sheet here is (IosSheet): a `Popup` or `Dialog`
 // window would be the one surface the root's predictive back, its accessibility rule (the chat under a dialog is scenery)
 // and the Paparazzi goldens cannot reach. The popover dims nothing and swallows nothing: a tap outside it closes it and
 // still lands where it fell (the list stays usable; A2 README 7).
@@ -64,8 +64,8 @@ import androidx.compose.ui.unit.min
 import kotlin.math.roundToInt
 
 /**
- * The sidebar toggle at expanded width, in place of the ≡ (the list is on screen; A2 README 1). Where it sits (pm call 6,
- * 2026-12-18): at the top band's LEADING EDGE — the sidebar's header while the list shows; folded, the chat bar's leading
+ * The sidebar toggle at expanded width, in place of the ≡ (the list is on screen; A2 README 1). Where it sits:
+ * at the top band's LEADING EDGE — the sidebar's header while the list shows; folded, the chat bar's leading
  * group, with compose ([onNew]) beside it, since the sidebar's compose went with the list. Settings is the chat bar's
  * trailing item in both states, on the band's line; nothing floats on its own.
  */
@@ -90,7 +90,7 @@ internal val LocalWhereAnchor = staticCompositionLocalOf<WhereChipAnchor?> { nul
  * The chrome's hairline glyphs for the split, 1.5 dp round strokes to sit with LightGlyphs. Material Symbols'
  * left_panel_close / left_panel_open are in the extended set, not core (A2 README, Android), so they are drawn here at the
  * chrome's weight; the compose glyph is iOS's square.and.pencil at the same weight (the header compose button is an
- * iOS-shaped choice the maintainer accepted; docs/ANDROID_NATIVE.md).
+ * iOS-shaped choice accepted on purpose; docs/ANDROID_NATIVE.md).
  */
 internal object SidebarGlyphs {
     const val HIDE = "hide chats"
@@ -140,9 +140,9 @@ internal fun rememberSidebarToggle(fold: SidebarFold, forceFold: Boolean, onNew:
  */
 @Composable
 internal fun DuoPanes(fold: SidebarFold, split: DuoLayout.Split, list: @Composable () -> Unit, chat: @Composable () -> Unit, modifier: Modifier = Modifier,
-                      /** Compose: the sidebar header's, and the chat bar's while the list is folded (pm call 6). */
+                      /** Compose: the sidebar header's, and the chat bar's while the list is folded. */
                       onNew: (() -> Unit)? = null,
-                      /** #35 V2: the inspector's presentation fold (DuoLayout.inspectorFoldsSidebar), over [fold]; never saved. */
+                      /** The inspector's presentation fold (DuoLayout.inspectorFoldsSidebar), over [fold]; never saved. */
                       forceFold: Boolean = false,
                       /** "show chats" while [forceFold] holds: the root closes the inspector, and the list comes back. */
                       onForcedShow: (() -> Unit)? = null,
@@ -164,10 +164,10 @@ internal fun DuoPanes(fold: SidebarFold, split: DuoLayout.Split, list: @Composab
             listPane = {
                 AnimatedPane(Modifier.preferredWidth(split.list).testTag("duo.list")) {
                     Box(Modifier.fillMaxSize()) {
-                        // the sidebar reads the toggle too: shown, it is the header's leading item (pm call 6)
+                        // the sidebar reads the toggle too: shown, it is the header's leading item
                         CompositionLocalProvider(LocalSidebarToggle provides toggle) { list() }
                         // the hairline between the panes, on the list's trailing edge: only while the sidebar's own tone is less
-                        // than a visible step off the chat's (#35 sidebar tone, 2026-12-20: PaneTone never leaves it so; Apple drops it)
+                        // than a visible step off the chat's (sidebar tone: PaneTone never leaves it so; Apple drops it)
                         if (PaneTone.hairline(TeemoonColors.background, TeemoonColors.palette.pane().background))
                             Box(Modifier.align(Alignment.CenterEnd).width(0.5.dp).fillMaxHeight().background(TeemoonColors.separator))
                     }
@@ -188,13 +188,13 @@ internal fun DuoPanes(fold: SidebarFold, split: DuoLayout.Split, list: @Composab
 private fun Dp.coerceAtLeastZero(): Dp = if (this < 0.dp) 0.dp else this
 
 /**
- * The popover off the composer chip (#35 V2: browse models, a small picker; A2's where popover until 2026-12-19): rises from the chip (its leading edge 8 dp left of the chip's, its foot 8 dp above it), the design's
+ * The popover off the composer chip (V2: browse models, a small picker; A2's where popover until): rises from the chip (its leading edge 8 dp left of the chip's, its foot 8 dp above it), the design's
  * 400 × 460 dp or shorter when the chip sits higher, kept 8 dp inside the window. No scrim: a tap outside closes it and
  * reaches what it fell on. No X (the where sheet's close is dropped in the popover; A2 README, "fights the where sheet").
  */
 @Composable
 internal fun WherePopover(visible: Boolean, anchor: Rect?, onDismiss: () -> Unit,
-                          /** #35 unfolded variants (debug only) reuse the popover for the model picker: its pane title and size. */
+                          /** Unfolded variants (debug only) reuse the popover for the model picker: its pane title and size. */
                           title: String = "where", width: Dp = DuoLayout.POPOVER_WIDTH, heightMax: Dp = DuoLayout.POPOVER_MAX_HEIGHT,
                           content: @Composable () -> Unit) {
     if (!visible) return

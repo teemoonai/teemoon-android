@@ -2,7 +2,7 @@ package ai.teemoon.app
 
 // spec: docs/IMPORT_NEAR.md draft 8 §4 and §7 tests 4 and 7 (teemoon-ios 9ad6ebd), the halves the JVM cannot settle:
 // the real Room store (one transaction per chat, rolled back whole), and the 64 MiB cap and the 5,000-chat file on a
-// device's heap — "Android proves the 64 MiB cap on a device; if it can't hold, review settles a lower Android cap". The
+// device's heap — "Android proves the 64 MiB cap on a device; if it can't hold, a lower Android cap is settled". The
 // recipes come from cases.json and are written to a file, then streamed, as a picked file is.
 
 import ai.teemoon.chat.ChatDatabase

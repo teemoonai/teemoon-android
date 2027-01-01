@@ -1,8 +1,8 @@
-// android-only: iOS port pending (1.2.2) (an Anthropic key is recognised like the others, the maintainer's call, 2026-12-20)
+// android-only: iOS port pending (1.2.2) (an Anthropic key is recognised like the others)
 //
 // An entry of the shared table since 2026-12-23 (keyproviders.json, `onlyItsPrefixes`): sk-ant- and ANTHROPIC_API_KEY / ANTHROPIC_KEY /
 // CLAUDE_API_KEY name it, and a bare sk- under one of those names is a mismatch. A detected Anthropic key
-// is saved as a custom server there, in no list (the maintainer's call, 2026-12-22), and is checked on the Messages models list (x-api-key + anthropic-version, as
+// is saved as a custom server there, in no list, and is checked on the Messages models list (x-api-key + anthropic-version, as
 // AnthropicAdapter sends it); detection itself sends nothing.
 package ai.teemoon.providers
 
@@ -85,7 +85,7 @@ class AnthropicKeyDetectTest {
 
     /**
      * protects: rule A, "a pasted sk-ant- key or ANTHROPIC_API_KEY is still recognised, and is saved as a custom server at Anthropic's
-     * address, labelled anthropic" (the maintainer's rules, 2026-12-22; the independent review of that change). Anthropic's address has
+     * address, labelled anthropic" (rules; the independent review of that change). Anthropic's address has
      * no compiled model, and "autodetect keys" saved the setup with none: at first run the save ended in a chat whose place had no
      * model to send to. The key's own list names the model it starts with; a key that replaces a saved one brings none, so the
      * setup keeps the model it was running (ProviderHealing.addProvider).
@@ -134,7 +134,7 @@ class AnthropicKeyDetectTest {
 
     // keypaste 0.2.0: an Anthropic key is never asked about and never reaches near.ai's attestation check, whatever name it
     // was pasted under. Its "change" list is anthropic and "another openai-compatible server" (an endpoint the user types)
-    // only — never near.ai, another named provider or the web-search key (security review M1, the maintainer's call, 2026-12-20).
+    // only — never near.ai, another named provider or the web-search key.
     @Test fun skAntIsAnthropicNeverNearAI() = runBlocking {
         for (k in listOf(ANT, "sk-ant-", "  $ANT\n")) {
             assertEquals(k, KeyPrefix.Guess.Server(anthropic), KeyPrefix.guess(k))
@@ -174,7 +174,7 @@ class AnthropicKeyDetectTest {
         assertEquals(KeyPaste.Found.Verdict.Mismatch(KeyPrefix.Guess.AskSK), bad.verdict)
     }
 
-    // ---- security review, round 2 (the maintainer's call, 2026-12-20) ----
+    // ---- from the security review ----
 
     /** M1: a definite prefix is never offered another named provider or the web-search key by hand. */
     @Test fun aDefinitePrefixChangesOnlyToItsOwnServiceOrATypedEndpoint() {

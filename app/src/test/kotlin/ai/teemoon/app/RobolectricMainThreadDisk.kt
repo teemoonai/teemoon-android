@@ -55,7 +55,7 @@ class MainThreadDiskRunner(testClass: Class<*>) : RobolectricTestRunner(testClas
 
     override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration {
         val builder = InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
-        builder.addInstrumentedPackage("ai.teemoon.")
+        builder.addInstrumentedPackage("ai.teemoon.").addInstrumentedPackage("ai.near.")
         // A test's own file work (a fixture written in @Before) is the test thread's, which only Robolectric makes the
         // main thread; on a device it is the instrumentation thread. The guard's own classes are left alone too.
         val tests = """ai\.teemoon\..*(Test|Tests|TestKt)(\$.*)?|ai\.teemoon\.app\.(DiskCalls|DiskAwareContextImpl|MainThreadDisk|ComposeDispatcherRelease).*"""

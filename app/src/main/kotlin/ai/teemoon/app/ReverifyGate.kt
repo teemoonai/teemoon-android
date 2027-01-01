@@ -5,7 +5,7 @@ package ai.teemoon.app
 /**
  * The gates the user raises (a send, retry or think harder the gate stopped) and what a Re-verify does when its wait
  * ends. It acts only for the gate it was tapped on: a newer gate raised meanwhile decides, or its message would go
- * twice — the re-verify sending the composer, then the newer alert's "send anyway" (iOS's 1.0.6 finding, pm 2026-11-07).
+ * twice — the re-verify sending the composer, then the newer alert's "send anyway" (iOS's 1.0.6 finding).
  */
 class ReverifyGate {
     private var epoch = 0

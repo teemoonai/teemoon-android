@@ -1,4 +1,4 @@
-// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.0; theTitleHoldsBackgroundTimeWhileItRuns,
+// ports: teemoonTests/ChatTitleRequestTests.swift (iOS v1.3.2; theTitleHoldsBackgroundTimeWhileItRuns,
 //        aTitleLostToTheNetworkIsAskedOnceMoreWhenTheAppIsActiveAgain, aTitleThatFailedForAnotherReasonIsNotAskedAgainOnActivate)
 //
 // fix/120-bg-title: iOS found the near.ai chats with no title (2026-12-08) — the reply finished in the background,
@@ -63,7 +63,7 @@ class ChatTitleBackgroundTest {
         val dao = FakeChatDao(); dao.threads += ThreadEntity(id = "t", title = null, timestamp = 0)
         val clock = java.util.concurrent.atomic.AtomicLong(1_756_900_000_000L)
         val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { Provider.fireworks }, now = { clock.addAndGet(1_000) },
-            makeTransport = { _, _, _, _, _, _, _ -> Turn() }, generatedTitlesEnabled = { true }, makeTitleTransport = { _, _ -> title })
+            makeTransport = { _, _, _, _ -> Turn() }, generatedTitlesEnabled = { true }, makeTitleTransport = { _ -> title })
         val events = ArrayList<String>()
         vm.onTurn = { inFlight, _, _ -> events += if (inFlight) "turn-start" else "turn-end" }
         vm.onTitleWork = { holding -> events += if (holding) "title-hold" else "title-release" }

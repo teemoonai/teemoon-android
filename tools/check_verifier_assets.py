@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""near.ai's verifier assets are in a packaged APK or AAB, at their pins (#137, docs/JSENGINE_VERIFIER_DESIGN.md section 6).
+"""near.ai's verifier assets are in a packaged APK or AAB, at their pins (docs/JSENGINE_VERIFIER_DESIGN.md section 6).
 
-The modules run in Jetpack JavaScriptEngine. What the app must carry, as Java resources under ai/teemoon/nearai/verifier/, is:
+The modules run in Jetpack JavaScriptEngine. What the app must carry, as Java resources under ai/near/inference/verifier/, is:
 the two pinned modules, the pinned glue (verifier-glue.js) and the six engine self-test requests (self-test/*.json). A build
 missing one, or carrying one off its pin, is couldn't-check on every phone, so it fails here. The pins are read from the SDK's own
 sources (VerifierModule.kt and VerifierGlue.kt under --sdk): one source.
@@ -16,12 +16,12 @@ import re
 import sys
 import zipfile
 
-PACKAGE = "ai/teemoon/nearai/verifier/"
+PACKAGE = "ai/near/inference/verifier/"
 
 
 def pins(sdk):
     """{resource path under PACKAGE: sha256} from the SDK's sources."""
-    src = pathlib.Path(sdk) / "ai/teemoon/nearai/verifier"
+    src = pathlib.Path(sdk) / "ai/near/inference/verifier"
     module = (src / "VerifierModule.kt").read_text()
     glue = (src / "VerifierGlue.kt").read_text()
     found = {}

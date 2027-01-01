@@ -68,7 +68,7 @@ fun MarkdownBody(markdown: String, streaming: Boolean, fade: RevealFade? = null)
     val body = t.bodyLarge
     fun heading(scale: Float) = body.copy(fontSize = body.fontSize * scale, lineHeight = body.fontSize * scale * 1.2f, fontWeight = FontWeight.SemiBold)
     val mono = body.copy(fontFamily = FontFamily.Monospace, fontSize = body.fontSize * 0.882f, lineHeight = body.fontSize * 0.882f * 1.39f)
-    // links: the accent, underlined (TeemoonColors.link, pm 2026-11-29); iOS's Textual draws its own blue, light was #3366FF.
+    // links: the accent, underlined (TeemoonColors.link); iOS's Textual draws its own blue, light was #3366FF.
     // Read by the renderer's own text (MarkdownInk below), never here.
     // UIKIT_TRANSCRIPT constraint 10: nothing in the render path may resolve after the first measure. The renderer's
     // String entry parses in a coroutine and paints an EMPTY document first, so every streamed chunk measured the reply
@@ -88,14 +88,14 @@ fun MarkdownBody(markdown: String, streaming: Boolean, fade: RevealFade? = null)
         markdownComponents(
             heading1 = { m -> com.mikepenz.markdown.compose.elements.MarkdownHeader(m.content, m.node, m.typography.h1) },
             heading2 = { m -> com.mikepenz.markdown.compose.elements.MarkdownHeader(m.content, m.node, m.typography.h2) },
-            // CODE WRAPS (the maintainer 2026-10-25 via pm, the same on iOS): the renderer's default scrolled a long line sideways
+            // CODE WRAPS (the same on iOS): the renderer's default scrolled a long line sideways
             // inside the vertically scrolling transcript, with nothing to say it was cut — "counts=wordCounts("the cat and t".
             // A sideways scroller in a vertical one is fiddly on a phone; wrapping hides nothing, and copy keeps the lines.
             // Plain soft wrap, no hanging indent.
             codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, _, style -> WrappedCode(code, style) } },
             codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, _, style -> WrappedCode(code, style) } },
             // The bullet and the number sit on the item's first baseline, not its top: beside a CJK line (taller
-            // ascent in the fallback font) a top-aligned "•" rode high (pm 2026-11-28, the reply-line-clip probe).
+            // ascent in the fallback font) a top-aligned "•" rode high (the reply-line-clip probe).
             unorderedList = { com.mikepenz.markdown.compose.elements.MarkdownBulletList(it.content, it.node, style = it.typography.bullet,
                 depth = it.listDepth, markerModifier = { Modifier.alignBy(FirstBaseline) }, listModifier = { Modifier.alignBy(FirstBaseline) }) },
             orderedList = { com.mikepenz.markdown.compose.elements.MarkdownOrderedList(it.content, it.node, style = it.typography.ordered,

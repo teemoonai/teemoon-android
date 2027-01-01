@@ -1,6 +1,6 @@
 // android-only: what one tap chose, held across a wait and compared when the wait ends. iOS port pending (1.2.2).
 //
-// The rule (the maintainer's call, 2026-12-22): a tap sends one message, as it was at the tap, to the place chosen at the tap.
+// The rule: a tap sends one message, as it was at the tap, to the place chosen at the tap.
 // Every send that starts later than its tap (the refetch before the ask, a re-verify, a home model's image recheck, the key
 // card's save) re-entered the screen's send, which reads the composer and the place as they are THEN: a draft went to a place
 // picked meanwhile, in plain to a plain-TLS one, or left half typed. One comparison for all of them, here, so it is tested on the

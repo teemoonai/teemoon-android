@@ -1,4 +1,4 @@
-// ports: teemoonTests/LocalModelDownloaderTests.swift (iOS v1.3.0; the CellularDownloadGate suite;
+// ports: teemoonTests/LocalModelDownloaderTests.swift (iOS v1.3.2; the CellularDownloadGate suite;
 //        the isMobileData case lives in app/ with the observer it tests)
 package ai.teemoon.providers
 

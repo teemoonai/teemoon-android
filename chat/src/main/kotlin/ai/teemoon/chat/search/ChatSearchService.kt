@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Search/ChatSearchService.swift (iOS v1.3.0)
+// ports: teemoon/Chat/Search/ChatSearchService.swift (iOS v1.3.2)
 //
 // The app's single entry point to the chat search index: owns it, hardens it,
 // reconciles it at launch, and takes the incremental hooks from the sites
@@ -48,8 +48,8 @@ class ChatSearchService(
     }
 
     /**
-     * Converges the index onto the store. Safe to call on every launch. It takes its turn in the hook queue (A8, pm
-     * sweep 2026-11-06): outside it, a delete that landed while it read the store applied first, and then the snapshot
+     * Converges the index onto the store. Safe to call on every launch. It takes its turn in the hook queue:
+     * outside it, a delete that landed while it read the store applied first, and then the snapshot
      * it had read put the message back — searchable until the next launch.
      */
     suspend fun reconcile(source: ChatSearchSource) { enqueue { reconcileNow(source) }.join() }
@@ -62,7 +62,7 @@ class ChatSearchService(
             if (!stats.isConverged) log("chat index converged: +${stats.inserted} -${stats.removed}")
         } catch (e: Exception) {
             // Leave isReady false: the list falls back to the in-memory filter rather than showing a confidently empty result.
-            // The class only (1.1.1 audit B12): a message or a stack can quote what the store was reading, and this line
+            // The class only: a message or a stack can quote what the store was reading, and this line
             // reaches the system log. ChatSearchIndex's own failure line and search()'s do the same.
             log("chat index reconcile failed: ${e.javaClass.simpleName}")
         }

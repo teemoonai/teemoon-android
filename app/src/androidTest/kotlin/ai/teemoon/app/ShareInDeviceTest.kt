@@ -1,6 +1,6 @@
 package ai.teemoon.app
 
-// android-only: share to teemoon on a device (the maintainer 2026-11-14, as other chat apps do it, in 1.1.0): another app's
+// android-only: share to teemoon on a device (as other chat apps do it, in 1.1.0): another app's
 // share sheet starts teemoon, which opens a NEW chat with the photos in the composer's strip, the text or link in the
 // field with the caret after it, and the keyboard up — and never sends. MainActivity is a standard activity, so a
 // share always creates one (onCreate): with the process cold, and with teemoon already open behind it.

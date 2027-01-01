@@ -6,6 +6,7 @@
 package ai.teemoon.inference
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.E2EEError
 import ai.teemoon.confidential.E2EEV4
 import ai.teemoon.confidential.ModelEnclave
@@ -94,7 +95,7 @@ class TurnEndsTest {
         } } }
         val base = "http://127.0.0.1:${server.localPort}/v1"
         val record = AttestationRecord(composeHash = "t", mrtd = "t", osImageHash = "t", intelQuote = "", composeManifest = null, gpuArch = null,
-            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = enclave.edPub,
+            gpuNodeComposeHash = null, modelFileHash = null, signingAddress = null, gpuSigningAddress = null, sealedKey = NearSealedKey.today(enclave.edPub),
             quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p", attestedModelName = "m")
         var shown = ""; var over: Long? = null
         val transport = OpenAiTransport("$base/chat/completions", "m", "k", client = OkHttpClient.Builder().readTimeout(600, TimeUnit.SECONDS).build(),
@@ -215,7 +216,7 @@ class TurnEndsTest {
     @Test fun aChangedSetupIsAskedForNoSignature() = runBlocking {
         val enclave = ModelEnclave(); val exchange = SignedExchange(listOf("{}".toByteArray()), "said")
         val record = AttestationRecord(composeHash = "t", mrtd = "t", osImageHash = "t", intelQuote = "", composeManifest = null, gpuArch = null, gpuNodeComposeHash = null, modelFileHash = null,
-            signingAddress = null, gpuSigningAddress = null, modelEd25519PubKey = enclave.edPub, quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p")
+            signingAddress = null, gpuSigningAddress = null, sealedKey = NearSealedKey.today(enclave.edPub), quoteVerification = null, gpuQuoteVerification = null, modelQuoteVerification = null, fetchedAt = Instant.now(), providerID = "p")
         for (changesAfter in 0..2) {
             var asked = 0
             SealedReplyReads.whileStands({ true }) { TEESignatureVerifier.verify("id", record, exchange, { _, _ -> asked++; 404 to ByteArray(0) }, sleepMs = {}, setupStands = { asked < changesAfter }) }

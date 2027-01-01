@@ -1,6 +1,6 @@
-// ports: teemoon/Settings/AppSettings.swift (iOS v1.3.0; appFontSize's default (iOS v1.3.0); searchKeyTurnedOff (iOS v1.3.0)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.0),
-//        teemoon/Settings/AppSettings.swift (iOS v1.3.0; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.0)
-//        teemoon/Settings/Appearance.swift (iOS v1.3.0; the four appearance enums only)
+// ports: teemoon/Settings/AppSettings.swift (iOS v1.3.2; appFontSize's default (iOS v1.3.2); searchKeyTurnedOff (iOS v1.3.2)), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.2),
+//        teemoon/Settings/AppSettings.swift (iOS v1.3.2; generatedTitlesEnabled, default on), teemoon/Settings/UserDefaultsKeys.swift (iOS v1.3.2)
+//        teemoon/Settings/Appearance.swift (iOS v1.3.2; the four appearance enums only)
 // The mode (AppAppearanceMode, settleAppearanceDefault): Android leads in 1.1.2, iOS ports from this commit; key and
 // values are iOS's `appColorScheme` (reverted there in 941da701 for 1.1.0).
 //
@@ -59,9 +59,9 @@ enum class AppFontWidth { COMPRESSED, CONDENSED, EXPANDED, STANDARD }
  */
 enum class AppFontSize(val stored: String) { XSMALL("xsmall"), SMALL("small"), MEDIUM("medium"), SYSTEM("large"), XLARGE("xlarge") }
 /**
- * Settings → appearance → mode (the maintainer 2026-10-30, "Your rec"), in iOS AppColorScheme's order. [AUTOMATIC] follows the
- * phone: the default for a new install. [stored] is the value written; [label] the row's word (theme-strings, approved
- * 2026-10-30: "automatic · dark · light").
+ * Settings → appearance → mode, in iOS AppColorScheme's order. [AUTOMATIC] follows the
+ * phone: the default for a new install. [stored] is the value written; [label] the row's word (approved words:
+ * "automatic · dark · light").
  */
 enum class AppAppearanceMode(val stored: String) {
     AUTOMATIC("automatic"), DARK("dark"), LIGHT("light");
@@ -98,14 +98,14 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
         get() = fontDesign(prefs.getString(UserDefaultsKey.APP_FONT_DESIGN))
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_DESIGN, value.name.lowercase()); appearanceChanges.value++ }
     var appFontSize: AppFontSize
-        // an install that never chose gets the phone's size (the maintainer, 2026-10-30); a stored choice is kept
+        // an install that never chose gets the phone's size; a stored choice is kept
         get() = prefs.getString(UserDefaultsKey.APP_FONT_SIZE)?.let { v -> AppFontSize.entries.firstOrNull { it.stored.equals(v, true) } } ?: AppFontSize.SYSTEM
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_SIZE, value.stored); appearanceChanges.value++ }
     var appFontWidth: AppFontWidth
         get() = fontWidth(prefs.getString(UserDefaultsKey.APP_FONT_WIDTH))
         set(value) { prefs.putString(UserDefaultsKey.APP_FONT_WIDTH, value.name.lowercase()); appearanceChanges.value++ }
     /**
-     * The theme (1.2.0; theme cards replace the colour picker, pm DECISION 2026-11-29). Unset, it is the nearest theme to
+     * The theme (1.2.0; theme cards replace the colour picker, DECISION). Unset, it is the nearest theme to
      * the tint a 1.1.x install saved (ThemeMigration), else the default. An unreadable stored value reads the same way and
      * stays stored. A prefs key only: no Room, nothing a migration can lose.
      */
@@ -127,7 +127,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
         set(value) { prefs.putString(UserDefaultsKey.APP_COLOR_SCHEME, value.stored); appearanceChanges.value++ }
 
     /**
-     * Settles the mode once, on the first launch that knows about it (the maintainer 2026-10-30, "Your rec"): an install that has
+     * Settles the mode once, on the first launch that knows about it: an install that has
      * run teemoon before ([isUpgrade]) keeps dark until the user changes settings → appearance → mode; a new install takes
      * automatic. Written, so the answer never flips later; a stored mode is never touched. iOS's counterpart,
      * settleColorSchemeDefault (75682e84), asks `systemPromptVersion` the same question; Android cannot, because
@@ -136,7 +136,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
      */
     fun settleAppearanceDefault(isUpgrade: Boolean) {
         if (prefs.getString(UserDefaultsKey.APP_COLOR_SCHEME) != null) return
-        // An upgrade from a dark-only build keeps dark until changed (the maintainer 2026-10-30; was the always-true UPGRADES_KEEP_DARK).
+        // An upgrade from a dark-only build keeps dark until changed (was the always-true UPGRADES_KEEP_DARK).
         appAppearanceMode = if (isUpgrade) AppAppearanceMode.DARK else AppAppearanceMode.AUTOMATIC
     }
 
@@ -201,7 +201,7 @@ class AppSettings(private val prefs: Prefs, private val log: (String) -> Unit = 
     }
 
     /**
-     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.3.0)). Not the same as keyless: there is no
+     * A key is stored but the web chip is off (iOS searchKeyTurnedOff (iOS v1.3.2)). Not the same as keyless: there is no
      * offer to trigger, so an on-device turn sends no tool at all.
      */
     fun searchKeyTurnedOff(hasStoredKey: Boolean): Boolean = !braveGroundingEnabled && hasStoredKey

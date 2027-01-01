@@ -1,11 +1,11 @@
-// ports: teemoonTests/SendChoicesTests.swift (iOS v1.3.0; 1.1.2: no provenance choices, questions or pending kind; thePendingAndListAsks)
-// ports: teemoonTests/SendChoicesTests.swift (iOS v1.3.0)
+// ports: teemoonTests/SendChoicesTests.swift (iOS v1.3.2; 1.1.2: no provenance choices, questions or pending kind; thePendingAndListAsks)
+// ports: teemoonTests/SendChoicesTests.swift (iOS v1.3.2)
 //
-// The E2EE send confirmation and the mobile-data question are action sheets (2026-10-25: HIG puts choices in an
+// The E2EE send confirmation and the mobile-data question are action sheets (HIG puts choices in an
 // action sheet, not an alert; Android draws them as bottom sheets). Same order on both platforms, the way out last; a
-// hard break never offers send. 2026-10-30 (the maintainer, via review): on iOS 26.5 the E2EE sheet is a popover and iOS hid its
+// hard break never offers send. 2026-10-30: on iOS 26.5 the E2EE sheet is a popover and iOS hid its
 // role-.cancel button, leaving an unlabelled tap outside as the only safe exit. It now ends in a plain "don't send"
-// that keeps the draft, "send without encryption" is red, and the soft-degrade body is the maintainer's text, exact.
+// that keeps the draft, "send without encryption" is red, and the soft-degrade body is approved text, exact.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -20,8 +20,8 @@ class SendChoicesTest {
     }
 
     /**
-     * The maintainer, 2026-12-04 ("Remove it"; iOS theNoKeyAskOffersNoPlainSend): an attested near.ai model with no verified enclave key can never
-     * send (mustRefuseUnsealedSend), so its ask offers retry check or don't send, like the list-failed ask. Its title and body are unchanged.
+     * iOS theNoKeyAskOffersNoPlainSend: an attested near.ai model with no verified enclave key can never
+     * send (SendGate's NoSeal), so its ask offers retry check or don't send, like the list-failed ask. Its title and body are unchanged.
      */
     @Test fun theNoKeyAskOffersNoPlainSend() {
         val ask = E2EEAsk.make(hardFailure = false, pendingAsk = null, softButSealed = false, cause = "couldn't reach the attestation server.")
@@ -64,7 +64,7 @@ class SendChoicesTest {
 }
 
 /**
- * near.ai's tier list never came within the deadline (iOS verify-deadline, 2026-11-14, DRAFT words): the send asks
+ * near.ai's tier list never came within the deadline (iOS verify-deadline, DRAFT words): the send asks
  * "couldn't check near.ai's hardware", the body is the tier reason, and the way out is "don't send" — no "wait",
  * since nothing reloads the list. "still checking" stays only while a check is pending.
  */
@@ -78,7 +78,7 @@ class TierGaveUpAskTest {
     }
 
     /**
-     * 1.1.1 audit integ read, item 6 (iOS SendChoices.swift (iOS v1.3.0) E2EEAsk.make), as 1.1.2 orders it (iOS): the gate test that pins
+     * 1.1.1 audit integ read, item 6 (iOS SendChoices.swift (iOS v1.3.2) E2EEAsk.make), as 1.1.2 orders it (iOS): the gate test that pins
      * which ask wins when several conditions hold at once. The failed list FIRST (nothing may send), THEN tier-unchecked (needs softButSealed and
      * no pending ask), THEN still-checking, else the hard/unavailable sheet. tierGaveUp is Android's deadlinePassed.
      */
@@ -126,7 +126,7 @@ class TierGaveUpAskTest {
         assertEquals(listOf("send anyway", "don't send"), t.sendChoices.map { it.label })
     }
 
-    /** Item 1 (iOS TierDowngradeTests (iOS v1.3.0)): the downgrade sheet is [send without encryption (red) | don't send], in the approved words. */
+    /** Item 1 (iOS TierDowngradeTests (iOS v1.3.2)): the downgrade sheet is [send without encryption (red) | don't send], in the approved words. */
     @Test fun theTierDowngradeSheetIsSendWithoutEncryptionThenDontSend() {
         val ask = E2EEAsk.tierDowngrade(ai.teemoon.confidential.TierDowngradeAsk(
             ai.teemoon.confidential.TierDowngrade.title("glm 5.3"), ai.teemoon.confidential.TierDowngrade.message("glm 5.3")))

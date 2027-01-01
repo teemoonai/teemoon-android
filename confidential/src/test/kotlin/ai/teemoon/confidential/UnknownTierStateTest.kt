@@ -1,8 +1,8 @@
-// ports: teemoonTests/UnknownTierStateTests.swift (iOS v1.3.0; everyVerdictVerifiedButTheTierUnknownReadsVerifying)
+// ports: teemoonTests/UnknownTierStateTests.swift (iOS v1.3.2; everyVerdictVerifiedButTheTierUnknownReadsVerifying)
 //
 // With the near.ai tier still unknown, a session whose every verdict verified must not read OK: the chip would say
 // "end-to-end encrypted" while the tier could still resolve to third-party (and the send go out plain). It reads
-// VERIFYING until the tier is known attested (chip-verifying-until-tier-known, the maintainer 2026-11-07).
+// VERIFYING until the tier is known attested (chip-verifying-until-tier-known).
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.EndpointDirectory

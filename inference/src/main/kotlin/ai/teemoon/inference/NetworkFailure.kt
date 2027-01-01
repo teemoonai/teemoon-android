@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LLMError.swift (iOS v1.3.0; NetworkFailure), teemoon/Inference/ChatGeneration.swift (iOS v1.3.0; cardMessage)
+// ports: teemoon/Inference/LLMError.swift (iOS v1.3.2; NetworkFailure), teemoon/Inference/ChatGeneration.swift (iOS v1.3.2; cardMessage)
 package ai.teemoon.inference
 
 import java.io.EOFException
@@ -13,10 +13,10 @@ import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
- * A transport failure as the error card's line. The words are conformance/errorcopy.json (the maintainer approved
- * error-card-lowercase and network-error-copy on the review page, 2026-10-28); ConformanceErrorCopyTest holds them to
+ * A transport failure as the error card's line. The words are conformance/errorcopy.json (approved
+ * wording); ConformanceErrorCopyTest holds them to
  * every row, which iOS runs too. Before this a timeout read "An unexpected error occurred with Fireworks. timeout":
- * OkHttp's text through the catch-all, the card the maintainer saw on image turns (cfcab84).
+ * OkHttp's text through the catch-all, the card seen on image turns (cfcab84).
  */
 enum class NetworkFailure {
     TIMED_OUT, STALLED, OFFLINE, DROPPED, UNREACHABLE, UNREACHABLE_HOME, INSECURE, INSECURE_AFTER_A_SEND, OTHER;
@@ -29,7 +29,7 @@ enum class NetworkFailure {
         UNREACHABLE -> "can't reach $provider. check your connection and try again."
         UNREACHABLE_HOME -> "can't reach $provider. is it on and on this network?"
         INSECURE -> "couldn't open a secure connection to $provider, so nothing was sent."
-        // DRAFT (2026-12-24, the words of INSECURE without its claim): the wording waits for the maintainer; iOS port pending (1.2.2)
+        // DRAFT (the words of INSECURE without its claim): the wording waits for approval; iOS port pending (1.2.2)
         INSECURE_AFTER_A_SEND -> "couldn't open a secure connection to $provider. try again."
         OTHER -> "something went wrong talking to $provider. the details are below."
     }

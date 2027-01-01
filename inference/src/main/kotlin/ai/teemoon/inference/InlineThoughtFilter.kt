@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.0; InlineThoughtFilter)
+// ports: teemoon/Inference/LiteRTTransport.swift (iOS v1.3.2; InlineThoughtFilter)
 package ai.teemoon.inference
 
 /**
  * Holds back an inline `<|channel>…<channel|>` thought as it streams, a marker split across chunks included, and
- * releases only the text outside it. The Tensor NPU bundle writes Gemma's thought inline; the maintainer, 2026-10-22: it is
+ * releases only the text outside it. The Tensor NPU bundle writes Gemma's thought inline; it is
  * handled like cloud reasoning — the "thinking…" timer runs, the thought never reaches the screen or the saved reply.
  * ThinkingContentParser's opener check looked only at the START of the text, so "Sure. <|cha" could flash; this looks
  * at every tail.

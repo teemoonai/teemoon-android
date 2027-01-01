@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * 1.1.1 audit B19: the screenshot tests' seams (LocalTranscriptChrome and its two checks in ChatScreen, LocalMoonDate in
+ * The screenshot tests' seams (LocalTranscriptChrome and its two checks in ChatScreen, LocalMoonDate in
  * DesignKit, ThreadsScreen's initialHits) read through [screenshotSeam]. In a release build it is null whatever was
  * supplied, so the seam cannot change a frame and the chrome checks, which only run on a pinned value, cannot throw.
  */

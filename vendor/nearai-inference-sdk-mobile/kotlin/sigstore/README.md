@@ -1,6 +1,6 @@
 # Sigstore bundle verification for Kotlin
 
-**Unofficial, and not affiliated with the Sigstore project, GitHub or NEAR AI. No third party has reviewed its security.**
+The module the SDK checks build proofs with. It is not affiliated with the Sigstore project or GitHub.
 Verification only, and offline: it signs nothing and has no network code. It reads bundles v0.3 from Sigstore's
 public instance, or another with the same rules, about **two** things and no other:
 
@@ -11,7 +11,7 @@ Either must be in a transparency log, and dated by someone the trusted root name
 `hashedrekord` 0.0.1), or by a timestamp authority (an RFC 3161 timestamp over the signature), as every Rekor v2 entry is
 (`hashedrekord` 0.0.2).
 
-It is the Kotlin counterpart of `swift/Packages/SigstoreBundleVerification`, with the same answers.
+The Swift SDK's `SigstoreBundleVerification` is its counterpart and gives the same answers.
 
 ## Use
 
@@ -43,8 +43,8 @@ try {
 
 A policy always names one signer and one token issuer, character for character. There are no patterns, and no policy for anyone.
 
-- **Signers with an email address are refused** (`CERTIFICATE_INVALID`): the name must be a URI. `sigstore-go` accepts them. The two jobs this is
-  written for, near.ai's, never meet one.
+- **Signers with an email address are refused** (`CERTIFICATE_INVALID`): the name must be a URI. `sigstore-go` accepts them. The SDK never
+  meets one.
 - A reusable GitHub workflow signs under one name for every repository that calls it, so a policy of that name accepts them all.
   Use `gitHubWorkflow(repository, workflow, signerIdentity = …)`, or compare `VerifiedBundle.source`.
 
@@ -68,9 +68,10 @@ println("built by ${verified.certificateIdentity}" + if (isStale) ", as far as t
   under a root that is new. A question is written to the store before it is asked. What the store can't keep is not asked.
 - **A check never waits longer than eight seconds** for all of it. A slower update goes on, for a minute at most, and serves the next check.
 - **It uses the best root at hand**: the updated one, or the one the module carries (`TrustedRoot.builtInJson`) when that is newer or there is no other. TUF's versions say which is newer: of the root
-  metadata, then of the targets. A root whose signing keys were withdrawn is not used, as long as the store keeps what it was given: whoever can write
+  metadata, then of the targets. When newer root metadata has replaced the keys that name the root, and what comes after could not be fetched yet, there is none to use, unless
+  the module's own is as new: `withRoot` throws `TRUSTED_ROOT_WITHDRAWN`, never goes back to the older one, and asks again after a minute. This holds as long as the store keeps what it was given: whoever can write
   to it can make the keeper forget the withdrawal.
-- **`isStale`** says that the root is known to be behind: its signatures have run out and nobody could be reached, or a newer one was withdrawn and the module's own took its place. It is no error.
+- **`isStale`** says that the root is known to be behind: its signatures have run out and nobody could be reached, or a key that vouched for its freshness was replaced. It is no error.
   `sigstore-go` refuses there.
 - **`isStoreFailing`** says that the store can't be read or written, hangs, or has lost what it was given. Then there are no updates, because a question that can't be written down is not asked. A store that hangs
   costs a check five seconds, and is then left alone for a minute.
@@ -108,12 +109,12 @@ val root = try {
 ## Not here
 
 A bundle `sigstore-go` or `cosign` accepts may be refused here, with a typed reason (`BUNDLE_UNSUPPORTED`). The last column is what the
-four Sigstore packages of near.ai's SDKs do: sigstore-go 1.4.2, sigstore-browser 0.3.1 (JS), sigstore 4.5 (Python), sigstore-verify 0.11 (Rust).
+Sigstore packages of the other SDKs here do: sigstore-go 1.4.2, sigstore-browser 0.3.1 (JS), sigstore 4.5 (Python), sigstore-verify 0.11 (Rust).
 
 | | Those four |
 | --- | --- |
-| bundles v0.1 and v0.2 | read them; near.ai's JS asks for v0.3 alone where it verifies a file |
-| a public key in place of the certificate | sigstore-go can, but not as near.ai calls it; the others need a certificate |
+| bundles v0.1 and v0.2 | read them; the JavaScript SDK asks for v0.3 alone where it verifies a file |
+| a public key in place of the certificate | sigstore-go can, but not as the Go SDK calls it; the others need a certificate |
 | signing | Go and Python can |
 | several log entries or signatures, signing keys other than ECDSA P-256, name constraints, email identities | sigstore-go reads them, all but several signatures |
 
@@ -140,23 +141,21 @@ Left to the caller:
 - **The source, unless the policy is a GitHub workflow's.** Then it is only what the certificate says of the run, or null.
 - **Which attestation is wanted.** An old one stays valid. Give `ref` or `commit` to ask for one build.
 
-The exact rules are in the code, at each check, and in `workbench/docs/HIGH_LEVEL_DESIGN.md`, section 2.9, "The accepted Sigstore set".
-"Upstream" in a comment is NEAR AI's inference SDK, whose Go code (over `sigstore-go`) decides what a right answer is.
+The exact rules are in the code, at each check.
+"Upstream" in a comment is the Go SDK, whose code (over `sigstore-go`) decides what a right answer is.
 
 ## The shared reader
 
-Nothing here imports the SDK. `shared/GoJson.kt` and `shared/RawJson.kt` are the SDK's JSON reader, the same files but for the
-package's name, and `shared/Excerpts.kt` holds a few of its functions word for word (hex, hashes). The reader is most of the SDK's
-wire format, so it doesn't belong to a Sigstore module, and a third module for it would be one more thing to publish. A test of the
-SDK (`SigstoreModuleTest`) fails when a copy differs: change the SDK's file, then copy it here.
+Nothing here imports the SDK. The JSON reader and a few helpers (hex, hashes) are the SDK's files, which this module's build compiles
+again under the package `ai.near.sigstore.shared` (`build.gradle.kts`). A third module for them would be public API and one more thing
+to publish.
 
 ## Tests
 
 `./gradlew :sigstore:test`. The bundles, each wrong in one way, and the expected reasons are the shared cases that `sigstore-go`
-under near.ai's options, the Swift package and this module all answer. They are the repository's, outside this folder: to move the
-module, take `verifier-fixtures/derived`, `test-fixtures/provenance`, `verifier-fixtures/high-level/cases` and the Swift package's
-`Fixtures/signers` along and point `fixtures.root` at them.
+under the Go SDK's options, the Swift SDK and this module all answer. They are the repository's, outside this folder: to move the
+module, take `test-fixtures/provenance` and `test-fixtures/mobile` along and point `fixtures.root` at them.
 
 ## Licence
 
-MIT (`LICENSE`); `NOTICE` names what it is ported from. It uses Bouncy Castle for ECDSA and kotlinx-coroutines (Apache License 2.0) for the updater.
+MIT ([`LICENSE`](../LICENSE)); [`THIRD_PARTY_NOTICES`](../THIRD_PARTY_NOTICES) names what it is ported from. It uses Bouncy Castle for ECDSA and kotlinx-coroutines (Apache License 2.0) for the updater.

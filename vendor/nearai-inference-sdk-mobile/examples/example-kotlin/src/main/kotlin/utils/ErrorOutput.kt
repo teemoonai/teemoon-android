@@ -1,7 +1,7 @@
-package ai.teemoon.nearai.examples.utils
+package ai.near.inference.examples.utils
 
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.NearAIException
+import ai.near.inference.ErrorCode
+import ai.near.inference.NearAIException
 import java.io.IOException
 
 /**

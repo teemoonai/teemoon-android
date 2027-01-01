@@ -1,5 +1,5 @@
-// Android-only (no Swift source): the "couldn't save chat" line's retry, at the UI level (4a; the maintainer's
-// call, 2026-12-19). A send whose phone-only mark can't be saved is refused before its turn: the question goes back to the
+// Android-only (no Swift source): the "couldn't save chat" line's retry, at the UI level
+// A send whose phone-only mark can't be saved is refused before its turn: the question goes back to the
 // composer and the line shows. Its "retry" sends what is in the composer to where the question was meant to go — its phone
 // model, on the phone route — never to the active place; with that model not usable, the control is off, with its reason.
 // Robolectric, so it lives in the motion package (its own JVM, never beside Paparazzi).
@@ -71,7 +71,7 @@ class NoticeRetryTest {
         lateinit var vm: ChatViewModel
         rule.runOnUiThread {
             vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { active },
-                makeTransport = { p, _, _, _, _, _, _ -> transport(p) }, heldSends = machine,
+                makeTransport = { permit, _, _, _ -> val p = permit.place; transport(p) }, heldSends = machine,
                 phonePlace = { id -> if (id == gemmaModel.id && ready) phone else null }, phoneCanRun = { true }).apply { restore(emptyList()) }
         }
         rule.setContent {

@@ -1,8 +1,8 @@
-// design: Android leads (1.2.0 quick theme switch). The maintainer 2026-12-03 in pm: "i like the idea of selecting creature sitting on
-//         the composer but the animations aren't delightful", then "row" (pm's row picker v3, the spec copy
-//         the planning notes; decision log the planning notes). It replaces the
-//         Animal Crossing wheel (ThemeWheel.kt, 2026-12-02). Then, testing the dev install 2026-12-03 18:45: "Long press on
-//         character should show the row of characters". iOS builds the same row in parallel and settles its own motion.
+// design: Android leads (1.2.0 quick theme switch). A creature sitting on
+//         the composer is selected from a row (row picker v3).
+//         It replaces the
+//         Animal Crossing wheel (ThemeWheel.kt). Then, a long press on
+//         a character shows the row of characters. iOS builds the same row in parallel and settles its own motion.
 //
 // A long press (HOLD_MS) on the jump character: it crouches, and every theme's character pops up from behind the composer
 // across its top edge, in equal slots, each at its own seat depth (the animals 22% hidden, the moon 45%), in a wave out
@@ -14,14 +14,14 @@
 // row bobs out of phase. Reduce Motion: fades only. TalkBack keeps the
 // character's next / previous theme actions (JumpCharacterTarget).
 //
-// The STICKY row (#13, 2026-12-12; since the maintainer's call of 2026-12-20 a tap always jumps to the latest, so only
+// The STICKY row (a tap always jumps to the latest, so only
 // TalkBack opens it, by activating the character where the jump is not offered): this row in place, with the same motion
 // and look, and it stays up (a sticky session, ThemeRowSession.sticky). It closes on a tap on a theme (saved, the same close
 // as a lift), a tap on the character again (in its slot: it keeps nothing), or a tap anywhere outside the row. The outside
 // tap is the row's: ThemeRowHost lays a catcher over the whole app while the sticky row is up, so the tap only closes it
 // and never reaches a link, a button or the composer under it (variant D's rule, without D's scrim: still no scrim, blur
 // or zoom). System Back closes it too. TalkBack: the row is a pane ("theme"), each slot an item named as the theme cards name it. No words of its own: the label is the theme's approved
-// name (ThemeId.label). No paws (the maintainer 2026-12-03: "i think it looks better without paws but still behind composer").
+// name (ThemeId.label). No paws (it looks better without paws, still behind the composer).
 //
 // The mock's numbers (its CSS keyframes and curves) are ThemeRowMotion's; its 44px character in a 46.7px slot is FILL.
 //
@@ -126,7 +126,7 @@ object ThemeRowGeometry {
     fun sparkleColor(t: ThemeSpec, dark: Boolean): Color = (if (dark) t.dark else t.light).accentText
     /** A character fills this share of its slot's width (the mock: 44px in a 46.7px slot), never more than its size in the chat. */
     const val FILL = 0.94f
-    /** The finger travels this far from the press before the row follows it: a held finger's jitter never picks a slot (iOS JumpPress.slop, 10 pt; pm 2026-12-03). */
+    /** The finger travels this far from the press before the row follows it: a held finger's jitter never picks a slot (iOS JumpPress.slop, 10 pt). */
     val SLOP = 10.dp
     /** The slot under the finger hops this high and grows to [HOVER_SCALE] (about its foot). */
     val HOP = 16.dp
@@ -151,7 +151,7 @@ object ThemeRowGeometry {
     fun slot(x: Float, left: Float, width: Float, count: Int): Int =
         floor((x - left) / (width / count)).toInt().coerceIn(0, count - 1)
 
-    /** The held finger is away once it is more than this above the row's top: the start shows again (pm 2026-12-06, iOS's spec). */
+    /** The held finger is away once it is more than this above the row's top: the start shows again (iOS's spec). */
     val CANCEL_ABOVE = 60.dp
     /**
      * The row's top: a [size] character standing whole on the panel's top [edge] (the tallest seat; a peeker shows less), and
@@ -163,8 +163,8 @@ object ThemeRowGeometry {
     /**
      * The press that opened the row, still down at [p] (root px): the slot under its x, at ANY height from [cancelAbove]
      * over [rowTop] down to the screen's bottom (over the composer, the keyboard, the nav bar); null — away: the start shows
-     * again until the finger comes back — once it is higher than that, or off either side of the [windowWidth]-wide window. The maintainer 2026-12-06 via pm: "if i
-     * long press i have to also shift up to see the selections bounce": a thumb held low, or slid down so it no longer
+     * again until the finger comes back — once it is higher than that, or off either side of the [windowWidth]-wide window. Without this, with a
+     * long press the thumb also had to shift up to see the selection bounce: a thumb held low, or slid down so it no longer
      * covers the row, must keep picking by x alone.
      */
     fun slotAt(p: Offset, panel: Rect, rowTop: Float, cancelAbove: Float, windowWidth: Float, count: Int): Int? =
@@ -185,7 +185,7 @@ object ThemeRowGeometry {
     /** The label's bottom: [gap] above the top of the hovered character (at [restFoot], hopped [hop], grown to [HOVER_SCALE]). */
     fun labelBottom(restFoot: Float, size: Float, hop: Float, gap: Float): Float = restFoot - hop - size * HOVER_SCALE - gap
     /**
-     * A tap's slot on the sticky row (#13): the slot under [p] (root px) when it is on the row's band — over the [panel]'s
+     * A tap's slot on the sticky row: the slot under [p] (root px) when it is on the row's band — over the [panel]'s
      * width, from its top edge up to a [size] character hopped [hop] and grown to [HOVER_SCALE] — else null (outside: the tap
      * closes the row). Below the edge is the composer, never the row.
      */
@@ -213,8 +213,8 @@ object ThemeRowGeometry {
 /** The row's motion: the mock's keyframes, ms and curves (CSS cubic-bezier). Reduce Motion fades in [FADE_IN_MS] and out in [FADE_OUT_MS]. */
 object ThemeRowMotion {
     /**
-     * The long press that opens the row: 0.2 s (iOS, variant/row-hold-0.2: the maintainer 2026-12-07 felt the mock's 260 ms
-     * as long). A tap stays a tap (released before it), and a move past the touch slop before it is a scroll, never the row.
+     * The long press that opens the row: 0.2 s (iOS, variant/row-hold-0.2: the mock's 260 ms felt
+     * long). A tap stays a tap (released before it), and a move past the touch slop before it is a scroll, never the row.
      */
     const val HOLD_MS = 200
     /** The character crouches before the others come. */
@@ -349,7 +349,7 @@ class ThemeRowAnchor {
 
 /**
  * One long press's row: the slot it began on ([start]), the slot under the finger ([hover]), and how it ended. [settledFor]
- * opens it already settled (a snapshot, a still), with nothing to animate. [sticky]: a tap's row (#13), with no finger on
+ * opens it already settled (a snapshot, a still), with nothing to animate. [sticky]: a tap's row, with no finger on
  * it: it stays up until [pick] or [dismiss].
  */
 @Stable
@@ -391,7 +391,7 @@ class ThemeRowSession(val start: Int, val count: Int, private val downX: Float, 
     /** The lift keeps a slot other than the one it began on; on the start it changes nothing. */
     val commits: Boolean get() = hover != start
     /**
-     * A tap on slot [i] of the sticky row (#13): another theme is picked (the close plays for it); the start — the character
+     * A tap on slot [i] of the sticky row: another theme is picked (the close plays for it); the start — the character
      * again, in its slot — keeps nothing and closes, as a lift on the start does.
      */
     fun pick(i: Int) {
@@ -403,7 +403,7 @@ class ThemeRowSession(val start: Int, val count: Int, private val downX: Float, 
     fun dismiss() { if (phase == Phase.OPEN) { hover = start; phase = Phase.CANCELLED } }
 
     companion object {
-        /** A row already up with [hover] under the finger: the snapshots' and the stills'; [sticky], a tap's row (#13). */
+        /** A row already up with [hover] under the finger: the snapshots' and the stills'; [sticky], a tap's row. */
         fun settled(start: Int, count: Int, hover: Int, sticky: Boolean = false) =
             ThemeRowSession(start, count, 0f, 0f, settledFor = true, sticky = sticky).also { it.hover = hover; it.moved = true }
     }
@@ -473,10 +473,10 @@ fun ThemeRowHost(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInRoot() }) {
         Box(Modifier.fillMaxSize().drawWithContent { ThemeRowHostDraws.draws++; drawContent() }) { content() }
         val s = switcher?.row
-        // system Back while the sticky row is up (pm 2026-12-12, Android convention): it closes the row, keeps nothing and
+        // system Back while the sticky row is up (Android convention): it closes the row, keeps nothing and
         // goes no further (no navigation under it); with the row shut, Back is the app's again
         BackHandler(enabled = s != null && s.sticky && s.phase == ThemeRowSession.Phase.OPEN) { switcher?.closeRow() }
-        // the sticky row's catcher (#13): over the whole app while a tap's row is up. Every touch is the row's: a tap on a
+        // the sticky row's catcher: over the whole app while a tap's row is up. Every touch is the row's: a tap on a
         // character picks it (the character itself, in its slot, keeps nothing), anything else only closes the row; nothing
         // under it sees the down, a move or the up (the outside tap is swallowed: no link, button or composer fires). No
         // drawing: no scrim, blur or zoom.
@@ -790,7 +790,7 @@ private fun ThemeRow(s: ThemeRowSession, switcher: ThemeSwitcher) {
         if (switcher.row === s) switcher.row = null
     }
 
-    // TalkBack (#13): the tap's row is a pane, announced as it opens and as it closes (the title goes as the close begins)
+    // TalkBack: the tap's row is a pane, announced as it opens and as it closes (the title goes as the close begins)
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInRoot(); widthPx.floatValue = it.size.width.toFloat() }.testTag("themeRow")
         .semantics { if (s.sticky && s.phase == ThemeRowSession.Phase.OPEN) paneTitle = ThemeCopy.THEME }) {
         // the characters: each a bitmap rasterised once (RowArt) in its own layer, and per frame only that layer's
@@ -858,7 +858,7 @@ private fun ThemeRow(s: ThemeRowSession, switcher: ThemeSwitcher) {
             }
         }.testTag("themeRow.slot.${all[i].id.stored}").semantics {
             if (MotionReadout.on) frame()?.let { themeRowSlotPose = pose(i, it) }
-            // the tap's row (#13): each theme an item, named as the theme cards name it, the current one selected
+            // the tap's row: each theme an item, named as the theme cards name it, the current one selected
             if (s.sticky) { contentDescription = ThemeCopy.a11y(all[i].name); role = Role.Button; selected = i == s.start
                 onClick { switcher.pickFromRow(i); true } }
         })

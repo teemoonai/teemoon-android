@@ -65,7 +65,7 @@ import java.io.File
  * first token (0.14 s vs 0.40 s) and load (1.1 s vs 7.4 s).
  *
  * On the Pixels the NPU is the fast path, and decode follows: the Tensor G6 decodes 34 tok/s on its NPU against 20 on
- * the GPU, the G5 17 against 14. The Tensor GPUs are a third (G6) to a half (G5) of the Snapdragon GPUs' prefill and
+ * the GPU, the G5 17 against 14. The Tensor GPUs are a third (on G6) to a half (on G5) of the Snapdragon GPUs' prefill and
  * decode. The CPU lands at ~20 tok/s on all four phones — the same unexplained gap to the card's 46.9. Both Pixels
  * stayed at thermal 0–1; their CPU's second round dropped to ~13–15 each time.
  */

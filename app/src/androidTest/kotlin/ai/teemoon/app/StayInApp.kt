@@ -1,8 +1,8 @@
 package ai.teemoon.app
 
-// android-only: device tests never leave the app on a physical phone (the maintainer's Pixel, 2026-11-30 and 2026-12-06: a system
-// back from the chats list, a home press and links opened in his browser surfaced his own apps under a running suite, and
-// a journey's failure screenshot caught his chat). On a phone a test leaves only through the app's own controls. A test
+// android-only: device tests never leave the app on a physical phone (seen on a Pixel: a system
+// back from the chats list, a home press and links opened in the browser surfaced other apps under a running suite, and
+// a journey's failure screenshot caught a private chat). On a phone a test leaves only through the app's own controls. A test
 // whose subject IS leaving — system back past a screen, home, a link opening the browser — calls [assumeEmulator] first:
 // on the AVD it runs, on a phone JUnit reports it skipped.
 

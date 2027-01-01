@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.0), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
-//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.3.0) — REBUILD in Compose.
+// ports: teemoon/Views/Where/WhereSheetView.swift (iOS v1.3.2), WhereSheetView+FirstRun.swift, +Ready.swift, +Recents.swift,
+//        +Status.swift, +Actions.swift, WhereGetSection.swift, WhereRow.swift (iOS v1.3.2) — REBUILD in Compose.
 //        Not carried: the model-detail sheet. Keys, web search and developer mode live where iOS keeps them — the edit
 //        screen and settings — not on this sheet. A ready-now row's destructive action is a trailing swipe AND a long-press
 //        menu item, the same action from both, as `.swipeActions` + `.contextMenu` both call rowDestructiveActions.
@@ -89,8 +89,8 @@ fun downloadSizeLabel(sizeMB: Int) = "${sizeMB / 1000}.${(sizeMB % 1000) / 100} 
 enum class FirstRunPush { COMPUTER, CLOUD_KEY }
 
 /**
- * The first run's download pill is the theme's primary pill (the maintainer 2026-11-29 on q10, "shouldnt this be part of the theme?
- * tint color?"; pm decision): the accent fill under the on-accent label and glyph ([TintFill.ink]), as the "choose where"
+ * The first run's download pill is the theme's primary pill (part of the theme's
+ * tint colour): the accent fill under the on-accent label and glyph ([TintFill.ink]), as the "choose where"
  * chip one tap back. It was a fixed orange under white (iOS): #FF7A1A, 2.61:1, then #C2410C; now accent.fill under its ink.
  */
 object FirstRunPill {
@@ -147,7 +147,7 @@ fun WhereSheet(
     /** Developer mode's reasoning bar for the selected model (ReasoningUi.bar), pinned to the sheet's bottom; null: none. */
     reasoningBar: ReasoningUi.Bar? = null,
     onOpenReasoning: () -> Unit = {},
-    /** #35 (A2): false in the expanded-width popover, which a tap outside dismisses — no X (DuoScaffold.kt WherePopover). */
+    /** False in the expanded-width popover, which a tap outside dismisses — no X (DuoScaffold.kt WherePopover). */
     showClose: Boolean = true,
     // The Where sheet proper
     policyFor: (WhereLocality?) -> WhereGetPolicy = { f -> WhereGetPolicy(f, providers, true, emptyMap(), { "" }, { "" }) },
@@ -407,7 +407,7 @@ fun WhereSheet(
         // device file landing over an existing place shows on that place's row and its get row steps aside), narrowed
         // by the filter. A filter that leaves get empty drops the section; the empty line above says so. So does a tab
         // with nothing left to offer, filter or not (iOS's getSectionIsEmpty): the phone tab with both models already
-        // downloaded drew "get" over an empty group (backlog #43, WhereGetSectionEmptyTest).
+        // downloaded drew "get" over an empty group (WhereGetSectionEmptyTest).
         val getRows = sheet.get
         if (getRows == null || getRows.isNotEmpty()) SectionHeader("get")
         if (getRows == null) {
@@ -427,7 +427,7 @@ fun WhereSheet(
             }
         } }
         // the section's footer (iOS's getSectionBody footer): it leaves with the section, so the phone tab's memory line
-        // never sits under "ready now" when there is nothing left to download (backlog #43)
+        // never sits under "ready now" when there is nothing left to download
         if (getRows?.isNotEmpty() == true) policy.getFooter(openToGet = false, memoryFigure = LocalMemory.weightsHeadroomFigure(availableMB)).takeIf { it.isNotEmpty() }?.let { Caption(it) }
         }
 
@@ -448,7 +448,7 @@ fun WhereSheet(
 /**
  * The where sheet's three alerts, as data (AlertSpec). They were Material AlertDialogs; AlertFor draws them with the same
  * labels in Material's stacked order ("delete" above "keep"), neither delete red (they were not), and an outside tap or
- * back doing what "keep" / "ok" does (pm 2026-12-09, match iOS).
+ * back doing what "keep" / "ok" does (match iOS).
  */
 internal object WhereAlerts {
     fun deleteFromServer(modelID: String, providerName: String, onDelete: () -> Unit, onKeep: () -> Unit) = AlertSpec("delete $modelID from that machine?",
@@ -489,7 +489,7 @@ private fun WhereRowView(
     title: String, caption: String?, locality: WhereLocality? = null, captionWarns: Boolean = false, trailingText: String? = null,
     progress: Double? = null, onCancel: () -> Unit = {}, isSelected: Boolean = false, e2ee: Boolean = false,
     onClick: () -> Unit, menu: List<Pair<String, () -> Unit>> = emptyList(), titleColor: Color = TeemoonColors.label,
-    /** WhereRow.glyph / glyphTint: the leading glyph, plain ink for every row (the maintainer 2026-11-29: row icons are plain ink; iOS drew machines and clouds in the accent). */
+    /** WhereRow.glyph / glyphTint: the leading glyph, plain ink for every row (row icons are plain ink; iOS drew machines and clouds in the accent). */
     glyph: ImageVector? = null, glyphTint: Color? = null,
     /** WhereRow.trailingGlyph: a chevron where the row navigates, a download circle where it fetches. */
     chevron: Boolean = false, download: Boolean = false,
@@ -500,7 +500,7 @@ private fun WhereRowView(
     modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
-    // a row's leading glyph is plain ink, never the tint (the maintainer 2026-11-29, "row icons are plain ink"; design-system draft R2).
+    // a row's leading glyph is plain ink, never the tint (design-system draft R2).
     // HOME and CLOUD drew the tint and PHONE the secondary ink until then.
     val tint = glyphTint ?: rowIconTint()
     val body: @Composable () -> Unit = { WhereRowBody(title, caption, captionWarns, trailingText, progress, onCancel, isSelected, e2ee, onClick, menu, titleColor, glyph, tint, chevron, download, leadingGlyph, locality, open, { open = it }, modifier) }
@@ -609,12 +609,12 @@ private fun PresetRow(preset: Provider, providers: List<Provider>, hasKey: (Prov
 }
 
 /**
- * The where sheet's reasoning bar (the maintainer 2026-11-13, card composer-reasoning-chip): one inset row, "reasoning", the level
+ * The where sheet's reasoning bar (card composer-reasoning-chip): one inset row, "reasoning", the level
  * and a chevron; it pushes to the levels, which the model's name heads. The list scrolls under it at both sheet heights.
  */
 @Composable
 fun ReasoningBar(bar: ReasoningUi.Bar, onOpen: () -> Unit) = androidx.compose.foundation.layout.BoxWithConstraints {
-    // drawn flat on the sheet's band (GroupedPage's footer), no card: part of the frame, not another row (the maintainer, "Do 1 and 3");
+    // drawn flat on the sheet's band (GroupedPage's footer), no card: part of the frame, not another row;
     // InsetRow's own 16 are the side insets, as iOS's. One line wherever "reasoning", the level and the chevron fit; the
     // level goes under the title only where they don't.
     val style = MaterialTheme.typography.bodyLarge

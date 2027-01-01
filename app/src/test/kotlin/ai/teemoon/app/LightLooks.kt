@@ -1,4 +1,4 @@
-// Lift (1.1.2 light, the maintainer 2026-11-25): every screen that has dark goldens is drawn light too, and at the largest text
+// Lift (1.1.2 light): every screen that has dark goldens is drawn light too, and at the largest text
 // size in light. A snapshot class is `abstract class XLooks(light, lightScale)` with `class XSnapshotTest` (dark, the
 // golden it always had: [lookOf] hands its config back untouched), `class XLightSnapshotTest` and, where the screen has
 // no largest-text golden of its own, `class XLightLargestTextSnapshotTest`.

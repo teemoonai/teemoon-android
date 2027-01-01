@@ -1,7 +1,7 @@
 // ports: teemoonTests/HeldSendTests.swift @ iOS port pending (1.2.2) (the formal check's rules, on the view model)
 //
-// The maintainer's formal check of the iOS held send (2026-12-18) found sequences the round-3 port let through. Each test here replays
-// one on the view model and the app's one machine, red on the round-3 code:
+// A formal check of the iOS held send found sequences the earlier port let through. Each test here replays
+// one on the view model and the app's one machine, red on the earlier code:
 //   1. never off the phone: a release goes to the held phone model only, re-checked where the turn reads its provider;
 //   2. released at most once, and any turn that asks the held question — the user's own retry of it too — ends the hold;
 //   3. a cancelled, deleted or failed download ends that model's holds: never sent later, shown as not sent with a retry;
@@ -113,9 +113,9 @@ class HeldSendRulesTest {
                    phonePlace: (String) -> Provider? = { id -> if (id == gemma) phone else null }, phoneCanRun: ((String) -> Boolean)? = null,
                    session: ai.teemoon.confidential.ConfidentialSession? = null, isDeleted: () -> Boolean = { false }) =
         ChatViewModel(repo = ChatRepository(dao), threadId = thread, provider = { place.current },
-            makeTransport = { p, _, _, _, _, _, _ -> wire.transport(p) }, heldSends = machine, anyTurnLive = anyTurnLive, phonePlace = phonePlace,
+            makeTransport = { permit, _, _, _ -> val p = permit.place; wire.transport(p) }, heldSends = machine, anyTurnLive = anyTurnLive, phonePlace = phonePlace,
             phoneCanRun = phoneCanRun ?: { true }, session = session, isDeleted = isDeleted,
-            makeTitleTransport = { p, _ -> wire.titles += p.id; if (titles) wire.titleTransport() else null },
+            makeTitleTransport = { permit -> val p = permit.place; wire.titles += p.id; if (titles) wire.titleTransport() else null },
             now = now ?: ticking(), groundingKey = groundingKey,
             imageBytes = if (images) ({ ByteArray(4) }) else ({ null }))
 
@@ -270,7 +270,7 @@ class HeldSendRulesTest {
         other.hold("q", "elsewhere", gemma)
         other.forget(setOf("elsewhere"))
         assertTrue("a chat deleted from the list drops its hold", other.all.isEmpty())
-        // a read prunes nothing (the maintainer's design call, 2026-12-19): the store no longer having the held message drops
+        // a read prunes nothing (design call): the store no longer having the held message drops
         // its hold at the launch sweep (or when its delete is durable), never at a chat's read
         val restored = HeldSendMachine(Storage()).apply { hold("q-gone", "t2", gemma) }
         val vm2 = vm(dao("t2"), restored, wire, place, thread = "t2")
@@ -298,8 +298,8 @@ class HeldSendRulesTest {
         val dao = dao(); val storage = Storage(); val machine = HeldSendMachine(storage); val wire = Wire(); val place = Place(phone)
         var titles = 0
         val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place.current },
-            makeTransport = { p, _, _, _, _, _, _ -> wire.transport(p) }, heldSends = machine,
-            makeTitleTransport = { _, _ -> titles += 1; null })
+            makeTransport = { permit, _, _, _ -> val p = permit.place; wire.transport(p) }, heldSends = machine,
+            makeTitleTransport = { _ -> titles += 1; null })
         vm.hold("private question", gemma); advanceUntilIdle()
         place.current = Provider.fireworks
         vm.retryDroppedTitle(); advanceUntilIdle()
@@ -362,7 +362,7 @@ class HeldSendRulesTest {
         assertEquals(listOf(phone.id to "held question"), wire.sent)
     }
 
-    /** Item 3, rule 1 strict (the maintainer's call, 2026-12-18): a released turn runs with no tools — no web search, no Brave. */
+    /** Item 3, rule 1 strict: a released turn runs with no tools — no web search, no Brave. */
     @Test fun review3_aReleasedTurnCarriesNoTools() = runTest(dispatcher) {
         val machine = HeldSendMachine(Storage()); val wire = Wire(); val place = Place(phone)
         val vm = vm(dao(), machine, wire, place, groundingKey = { "a-brave-key" })
@@ -375,7 +375,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * Item 4, rule 1 strict (the maintainer's call, 2026-12-18): an ordinary send to another place while a question is held for the phone leaves
+     * Item 4, rule 1 strict: an ordinary send to another place while a question is held for the phone leaves
      * the held question out of the wire history, and the waiting line hides while that place is active.
      */
     @Test fun review4_aSendToAnotherPlaceCarriesNoHeldQuestion() = runTest(dispatcher) {
@@ -434,7 +434,7 @@ class HeldSendRulesTest {
         assertNull(machine.ended("t"))
     }
 
-    // The security review of the phone-only round (2026-12-18). Rule (the maintainer's call, 2026-12-18): a question held for the phone
+    // The security review of the phone-only round. Rule: a question held for the phone
     // stays on the phone until a phone turn answers it — never on a cloud or home-server wire, by any path. Each red on the phone-only round.
 
     /** F1: in a new chat, the title request took the chat's first user message — the held one — to the cloud. */
@@ -560,7 +560,7 @@ class HeldSendRulesTest {
                     assertNotNull("$prep keeps the hold", machine.held("t")); assertTrue(wire.sent.isEmpty())
                 }
                 else -> {
-                    // no alert (2026-12-18, as iOS): its "send anyway" would be the ordinary retry of the newest question
+                    // no alert (as iOS): its "send anyway" would be the ordinary retry of the newest question
                     assertEquals("$prep ends the hold (gated)", true, machine.ended("t")?.gated); assertNull(machine.held("t")); assertTrue(wire.sent.isEmpty())
                 }
             }
@@ -591,7 +591,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * F5 (security review of the phone-only round, reopened: the maintainer's call, 2026-12-18): Q1 held for phone model A, then Q2
+     * F5 (security review of the phone-only round, reopened): Q1 held for phone model A, then Q2
      * for phone model B, made Q1 wait for B (a joined hold takes the newer model). Each held question waits for, and is
      * released to, the model it was asked of; one chat may hold for two models.
      */
@@ -621,7 +621,7 @@ class HeldSendRulesTest {
         assertNull(machine.held("t"))
     }
 
-    // The maintainer's calls of 2026-12-18 for both apps (the iOS review found them). Each red on the phone-model round.
+    // Rules for both apps (the iOS review found them). Each was red before them.
 
     /** (1) The user's own retry of a phone-only question goes only to the phone model it was asked of, with no tools. */
     @Test fun review9_aUsersRetryOfAPhoneOnlyQuestionGoesOnlyToItsPhoneModel() = runTest(dispatcher) {
@@ -668,7 +668,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * (2) A completed release answers every question of its released hold (the maintainer's call, 2026-12-18: the phone had
+     * (2) A completed release answers every question of its released hold (the phone had
      * them all as its context), and nothing else: a phone-only question from outside the hold stays phone-only.
      */
     @Test fun review9_onlyTheAnsweredQuestionLeavesThePhoneOnlySet() = runTest(dispatcher) {
@@ -714,7 +714,7 @@ class HeldSendRulesTest {
         assertEquals("B still waits", 1, machine.held("t", modelB.id)?.messageIDs?.size)
     }
 
-    // The maintainer's calls on the round's open points (2026-12-18). (c) and (d) red on the own-retry round.
+    // The open points, decided. (c) and (d) were red before.
 
     /** (d) A cloud turn leaves the phone hold waiting (it was: any turn ended every hold); the model lands, it goes there. */
     @Test fun review10_aCloudTurnLeavesThePhoneHoldWaiting() = runTest(dispatcher) {
@@ -787,7 +787,7 @@ class HeldSendRulesTest {
         assertTrue(machine.phoneOnly("t").isEmpty())
     }
 
-    // The iOS review's parity checks (the maintainer, 2026-12-18).
+    // The iOS review's parity checks.
 
     /**
      * M1: a phone turn that went out and was cut off, then a cloud send after it: the phone-only question is not held and
@@ -869,7 +869,7 @@ class HeldSendRulesTest {
         assertEquals("retry on ${HeldSendMachine.shortName(modelB.displayName)}", vm.retryLabel(q2))
     }
 
-    // The send-path review of the not-sent round (2026-12-18). Rule (the maintainer's call, 2026-12-18): a question held for the phone
+    // The send-path review of the not-sent round. Rule: a question held for the phone
     // stays on the phone until a phone turn completes an answer to it; never in any non-phone request; no tools on its turns
     // or on a phone turn while one is unanswered in its history. Each red on the not-sent round.
 
@@ -933,7 +933,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * Item 2 (the maintainer's call, 2026-12-18, as iOS has it): a phone turn whose history carried an unanswered phone-only
+     * Item 2 (as iOS has it): a phone turn whose history carried an unanswered phone-only
      * question writes a phone-only reply, which clears with that question.
      */
     @Test fun sp2_aPhoneReplyOverAnUnansweredPhoneOnlyQuestionIsPhoneOnlyUntilItIsAnswered() = runTest(dispatcher) {
@@ -1045,7 +1045,7 @@ class HeldSendRulesTest {
         assertTrue(vm.notSent().isEmpty())
     }
 
-    // the review's parity round (iOS has these), 2026-12-18
+    // Parity (iOS has these)
 
     /** (1) A phone reply withheld from cloud requests is marked on its row: "kept on this phone" (the row model, keptOnPhone). */
     @Test fun parity1_aWithheldPhoneReplyIsMarkedKeptOnThisPhone() = runTest(dispatcher) {
@@ -1109,7 +1109,7 @@ class HeldSendRulesTest {
             wire.transcripts.last().any { it.first == "assistant" || it.second.contains("held private question") })
     }
 
-    // the review's simplifications to match iOS (the maintainer's calls, 2026-12-18)
+    // Simplifications to match iOS
 
     /**
      * A: a release a trust gate ends raises no alert — its "send anyway" was the ordinary retry, which asks the newest question
@@ -1229,7 +1229,7 @@ class HeldSendRulesTest {
         assertEquals(before, vm.state.value.messages)
     }
 
-    // the review's per-chat audit (iOS found per-turn values shared across chats), 2026-12-18
+    // Per chat (iOS found per-turn values shared across chats)
 
     /** A release never starts while another chat's stopped turn is still finishing (isStreaming alone missed it). */
     @Test fun perChat_noReleaseBesideAnotherChatsStoppingTurn() = runTest(dispatcher) {
@@ -1281,7 +1281,7 @@ class HeldSendRulesTest {
     private fun ai.teemoon.confidential.ConfidentialSession.bookkeeping() = Triple(lastRequestUsedE2EE, lastSealedE2EEVersion, lastE2EEFailReason)
 
     /**
-     * F1 + the review's refinement (as iOS, 2026-12-18): leaving the chat declines its ask, and a decline nobody tapped moves nothing
+     * A refinement (as iOS): leaving the chat declines its ask, and a decline nobody tapped moves nothing
      * into the composer — the question stays in its chat, unsent, with the ordinary "not sent · retry", never shown sealed.
      * Its retry, confirmed and sent sealed, is sealed.
      */
@@ -1309,7 +1309,7 @@ class HeldSendRulesTest {
         assertTrue("sent sealed: sealed", vm.state.value.messages.first { it.role == "user" }.isE2EE)
     }
 
-    /** the review's refinement: an ask that comes up after the chat was left is declined untapped too: the question stays, with retry. */
+    /** A refinement: an ask that comes up after the chat was left is declined untapped too: the question stays, with retry. */
     @Test fun f1_aLateAskInALeftChatKeepsTheQuestionThere() = runTest(dispatcher) {
         val wire = Wire(); val place = Place(near())
         val vm = vm(dao(), HeldSendMachine(Storage()), wire, place, session = nearSession(backgroundScope, place))
@@ -1327,7 +1327,7 @@ class HeldSendRulesTest {
         assertTrue(wire.sent.isEmpty())
     }
 
-    /** the review's refinement: deleting a chat with an open ask drops it — nothing to the composer, nothing sent; nor after a confirm. */
+    /** A refinement: deleting a chat with an open ask drops it — nothing to the composer, nothing sent; nor after a confirm. */
     @Test fun f1_deletingAChatWithAnOpenAskSendsAndReturnsNothing() = runTest(dispatcher) {
         val wire = Wire(); val place = Place(near())
         val vm = vm(dao(), HeldSendMachine(Storage()), wire, place, session = nearSession(backgroundScope, place))
@@ -1408,7 +1408,7 @@ class HeldSendRulesTest {
         a.send("a's question"); advanceUntilIdle()
         assertTrue("the control: a asks", a.state.value.hardwareConfirmRequested)
         a.answerStillChecking(sendIt = true); advanceUntilIdle()
-        assertEquals("the busy card", BUSY_NOTHING_SENT, a.state.value.lastError?.userMessage)
+        assertEquals("the busy card", SendRefusalCopy.ENGINE_BUSY, a.state.value.lastError?.userMessage)
         assertNull("a refusal keeps the question in its chat: nothing to the composer", a.state.value.returnedQuestion)
         assertEquals("the unsent row stays", "a's question", a.state.value.messages.last { it.role == "user" }.text)
         assertEquals("the retry is the new question, not the older one", "a's question", a.retryTarget()?.text)
@@ -1466,7 +1466,7 @@ class HeldSendRulesTest {
         assertTrue("no row line", vm.notSent().isEmpty())
     }
 
-    // the review's parity round (iOS rounds 14–16), 2026-12-18
+    // Parity with iOS
 
     /** 1: an ask that can't be seen — a sheet, dialog or menu over the chat, the app in the background — is declined untapped. */
     @Test fun p1_aCoveredChatDeclinesItsAskToTheUnsentRow() = runTest(dispatcher) {
@@ -1676,7 +1676,7 @@ class HeldSendRulesTest {
         wire.gates.clear()
     }
 
-    /** the review's decision: a sealed Think Harder stopped after text keeps its gate row, visible, reading "stopped". */
+    /** Decided: a sealed Think Harder stopped after text keeps its gate row, visible, reading "stopped". */
     @Test fun r18_aStoppedSealedThinkHarderKeepsItsRowVisible() = runTest(dispatcher) {
         val dao = dao(); val wire = Wire(); val clock = longArrayOf(1_000_000L)
         val vm = sealedChat(dao, wire, clock)
@@ -1736,7 +1736,7 @@ class HeldSendRulesTest {
         }
         val wire = Wire(); val place = Place(near()); wire.sealedPlaces += place.current!!.id
         val vm = ChatViewModel(repo = ChatRepository(failing), threadId = "t", provider = { place.current },
-            makeTransport = { p, _, _, _, _, _, _ -> wire.transport(p) }, heldSends = HeldSendMachine(Storage()), session = nearSession(backgroundScope, place))
+            makeTransport = { permit, _, _, _ -> val p = permit.place; wire.transport(p) }, heldSends = HeldSendMachine(Storage()), session = nearSession(backgroundScope, place))
         vm.send("hi"); advanceUntilIdle()
         if (vm.state.value.hardwareConfirmRequested) { vm.answerStillChecking(sendIt = true); advanceUntilIdle() }
         assertTrue("nothing sent: ${wire.sent}", wire.sent.isEmpty())
@@ -2168,7 +2168,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows: a message stamped far ahead of the wall clock (a clock set a day forward, then fixed) no longer drags every
+     * A message stamped far ahead of the wall clock (a clock set a day forward, then fixed) no longer drags every
      * later stamp ahead of real time — the next send is stamped now — and a send's time still never goes back relative
      * to the previous send, and no two share a millisecond (a question's id is its millisecond).
      */
@@ -2207,7 +2207,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows2, LOW-1: the clock steps back, then a release is stopped mid-answer on the phone. Its reply was stamped with the
+     * The clock steps back, then a release is stopped mid-answer on the phone. Its reply was stamped with the
      * raw (stepped-back) clock while its question kept its time: after a relaunch it sorted BEFORE its own question, outside
      * leaveOut's window, and the next cloud send carried the partial phone reply. The reply is stamped after its question,
      * and a held question's replies leave the cloud history by id.
@@ -2258,7 +2258,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows2, LOW-2: a cloud reply that lands after a held question (the clock corrected mid-turn) sorts between the held
+     * A cloud reply that lands after a held question (the clock corrected mid-turn) sorts between the held
      * question and nothing — by position it read as the held question's answer. Replies pair with their questions by id: the
      * held question is still unanswered (released again), and removing or retrying it never takes the cloud's reply.
      */
@@ -2300,7 +2300,7 @@ class HeldSendRulesTest {
         assertTrue("the held question was asked on the phone", c.wire.sent.any { it.first == phone.id && it.second?.contains("held private question") == true })
     }
 
-    /** lows2, NIT: a hold whose millisecond is already a row's id (a send's stamp ran ahead of its time) takes the next free one. */
+    /** A hold whose millisecond is already a row's id (a send's stamp ran ahead of its time) takes the next free one. */
     @Test fun lows2_aHoldNeverOverwritesARowThatHasItsId() = runTest(dispatcher) {
         val dao = dao(); val wire = Wire(); val place = Place(phone)
         var clock = 2_000_000L
@@ -2314,7 +2314,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows3, item 1: a Think Harder reply's id is its turn's stamp, and a stamp can run ahead of the wall clock (another
+     * A Think Harder reply's id is its turn's stamp, and a stamp can run ahead of the wall clock (another
      * chat's send took the stamps before the clock stepped back). A hold landing on that millisecond took m-<N> beside the
      * Think Harder reply a-<N>, and the pair by id read the cloud reply as the held question's answer: it was never released.
      */
@@ -2343,7 +2343,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows3, item 1, the re-ask half: a Think Harder's stamp landing on a held question's millisecond (stamps ran ahead to
+     * The re-ask half: a Think Harder's stamp landing on a held question's millisecond (stamps ran ahead to
      * just below it) wrote a-<N> beside the held m-<N>: the free-id loop, skipped for a re-ask, now runs against both ids.
      */
     @Test fun lows3_aThinkHarderReplyNeverTakesAHeldQuestionsMillisecond() = runTest(dispatcher) {
@@ -2372,7 +2372,7 @@ class HeldSendRulesTest {
         assertEquals("still unanswered: released", ai.teemoon.chat.MessageIds.question(h), relaunched.takeHeldRelease(gemma) { true }?.messageID)
     }
 
-    /** lows3, item 2: Think Harder asks the question its reply is paired with by id, not the question just before it. */
+    /** Think Harder asks the question its reply is paired with by id, not the question just before it. */
     @Test fun lows3_thinkHarderAsksTheRepliesOwnQuestionNotTheOneBeforeIt() = runTest(dispatcher) {
         val c = lows2Chat(); val (vm, held) = c.cloudReplyAfterAHeldQuestion()
         val reply = vm.state.value.messages.last()
@@ -2385,7 +2385,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows3, item 3: a live Think Harder reply has a turn record (the question it re-asked), so the pairing never falls back
+     * A live Think Harder reply has a turn record (the question it re-asked), so the pairing never falls back
      * to position: in memory the re-asked question keeps its place (only its time moves), and by position the new reply read
      * as the held question's answer — the held question was never released.
      */
@@ -2402,7 +2402,7 @@ class HeldSendRulesTest {
     }
 
     /**
-     * lows4, item 1: a STORED Think Harder reply pairs by id after a relaunch. The live turn record covers only the live reply;
+     * A STORED Think Harder reply pairs by id after a relaunch. The live turn record covers only the live reply;
      * a relaunch read the stored row by position. A reply stamped over an hour ahead (the clock ran ahead, then was corrected),
      * a hold after the correction sorting before it: by position the reply read as the held question's answer.
      */
@@ -2505,7 +2505,7 @@ class HeldSendRulesTest {
         assertTrue(wire.sent.isEmpty())
     }
 
-    // The formal model's rule (the maintainer's call, 2026-12-18): "a turn on the hold's own phone model, in its chat, that
+    // The formal model's rule: "a turn on the hold's own phone model, in its chat, that
     // completes an answer ends that hold". Android has it since rule 2 as iOS has it (HeldSendMachine.turnCompleted).
 
     /** A completed ordinary turn on gemma in the chat, its context carrying the held question, ends the hold: no release asks it again. */
@@ -2547,7 +2547,7 @@ class HeldSendRulesTest {
         assertEquals(listOf("in d", "held in c"), wire.sent.map { it.second?.substringBefore('\n') })
     }
 
-    // Own-turn keeps the mark (the maintainer's call, 2026-12-18, the formal model's HsEnd; as iOS)
+    // Own-turn keeps the mark (the formal model's HsEnd; as iOS)
 
     /**
      * A completed ordinary turn on the hold's own model, its sent history carrying the held question, ends the hold — and the
@@ -2607,7 +2607,7 @@ class HeldSendRulesTest {
         assertFalse(vm.heldReleasing())
     }
 
-    // write-failed latches (the maintainer's call, 2026-12-18, as iOS round 24)
+    // write-failed latches (as iOS round 24)
 
     private class LatchStorage : HeldSendMachine.Storage {
         var v: String? = null; var failing = false; var latch: String? = null

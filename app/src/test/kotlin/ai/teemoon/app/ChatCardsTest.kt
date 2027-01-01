@@ -1,5 +1,5 @@
-// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.3.0; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
-//        teemoonTests/TurnPhasesTests.swift (iOS v1.3.0; theCardsTimingRowEndsWithEffortAndCache),
+// ports: teemoonTests/DebugCopyRedactionTests.swift (iOS v1.3.2; errorCardCopy/requestCardCopy — the header/url tests are in PresentationLogicTest),
+//        teemoonTests/TurnPhasesTests.swift (iOS v1.3.2; theCardsTimingRowEndsWithEffortAndCache),
 //        plus Kotlin-self pins for consoleAction, webSearchChipState, the activity label and the path crumb (no Swift tests exist)
 package ai.teemoon.app
 
@@ -127,7 +127,7 @@ class ChatCardsTest {
     }
 
     /**
-     * The maintainer's iPhone, 2026-11-30 ("gen 0.0s · 11tok · 4114tok/s"): a reply read in one gulp has a generation window that rounds
+     * Seen on an iPhone ("gen 0.0s · 11tok · 4114tok/s"): a reply read in one gulp has a generation window that rounds
      * to nothing, and dividing by it printed a speed nobody got. Under 0.1 s the speed is unknown, and an unknown is left out,
      * as the chain leaves out every other figure it does not have. The turn's card and the title's row share this formatter.
      */
@@ -143,7 +143,7 @@ class ChatCardsTest {
         assertEquals("0.7s · ttft 0.5s · gen 0.2s · 11tok · 55tok/s", measured.timingLine)
     }
 
-    /** the maintainer (card-one-line, iOS): effort and cache go on the timing row; the copied text keeps its own lines. */
+    /** iOS: effort and cache go on the timing row; the copied text keeps its own lines. */
     @Test fun theCardsTimingRowEndsWithEffortAndCache() {
         val info = LastRequestDebugInfo(providerName = "fireworks", url = "https://api.fireworks.ai/inference/v1/chat/completions", requestHeaders = null,
             requestBodyJson = """{"reasoning_effort":"low"}""", responseBody = null, toolCalls = emptyList(), threadID = "t",

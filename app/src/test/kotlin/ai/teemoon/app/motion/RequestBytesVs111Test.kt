@@ -1,5 +1,5 @@
-// android-only: the request BYTES 1.1.2 sends equal 1.1.1's (release, 2026-11-28: "a unit test showing the serialized
-// requests are byte-identical to 1.1.1's … sealed and plain bodies vs v1.1.1-3919, with a mutant that goes red").
+// android-only: the request BYTES 1.1.2 sends equal 1.1.1's
+// (sealed and plain bodies against v1.1.1-3919, with a mutant that goes red).
 // It stands in for the release's device cache gate under "gates follow the diff": that gate runs only when the bytes
 // change, and this is how a diff shows whether they do.
 //
@@ -151,7 +151,7 @@ class RequestBytesVs111Test {
             systemPrompt = { AppSettings.DEFAULT_SYSTEM_PROMPT }, now = { c.clock },
             reasoningControl = { ReasoningControl.resolve(it, null, null) },
             // AppState.transportFor's cloud branch, argument for argument; the client is the only addition.
-            makeTransport = { _, endpoint, model, context, _, effort, affinityID ->
+            makeTransport = { permit, _, effort, affinityID -> val endpoint = permit.place.chatCompletionsUrl; val model = permit.place.model; val context = permit.seal?.context;
                 OpenAiTransport(endpoint, model, apiKey = FAKE_KEY, authHeaderName = place.authHeaderName,
                     client = client, nearWire = ai.teemoon.confidential.StubWire(client).wire, teeContext = context?.let { TeeContext(it.baseUrl, it.model, it.apiKey, it.attestation, it.gpuNodeUrl, server.enclave.peer()) }, extraParams = place.extraParams, providerName = place.name,
                     effort = effort?.let { ReasoningEffort.For(it, place) }, affinityID = affinityID)
@@ -213,7 +213,7 @@ class RequestBytesVs111Test {
             send(c, "what happened in the news today?", 1); cases["fireworks-search-on-1-first"] = plain(c, 0)
             send(c, "and yesterday?", 2); cases["fireworks-search-on-2-second"] = plain(c, 1)
         }
-        // A turn that searches: round 1 is answered with a web_search call, round 2 carries the call and its result.
+        // A turn that searches: the first request is answered with a web_search call, the second carries the call and its result.
         run {
             val c = chat(Provider.fireworks, Server { n -> if (n == 1) Reply.Search("why is the sky blue") else Reply.Text("answer $n") })
             send(c, "why is the sky blue?", 2)

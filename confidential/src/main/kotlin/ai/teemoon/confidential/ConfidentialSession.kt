@@ -1,72 +1,72 @@
-// ports: teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.0; 1.2.1 audit FIX 2: chatPathTrace; android-only chatPathWalking, audit F2)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.0; backlog #11: adopt() clears a recorded unsealed turn's block and reason, never a turn in flight)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; backlog #11: readNodeUnreachedAsks; a read report that never came degrades softly, reads "couldn't reach the attestation server.", binds nothing and blocks)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, +Verifiers.swift, ConfidentialSession.swift (iOS v1.3.0; backlog #52:
-//        refreshOnReturn; the TLS probe started beside the fetch, taken at adopt for its own attempt)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS port pending (1.2.2); backlog #78 cause 2: the directory reload on a user re-verify or a
+// ports: teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; 1.2.1 audit FIX 2: chatPathTrace; android-only chatPathWalking)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; adopt() clears a recorded unsealed turn's block and reason, never a turn in flight)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; readNodeUnreachedAsks; a read report that never came degrades softly, reads "couldn't reach the attestation server.", binds nothing and blocks)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, +Verifiers.swift, ConfidentialSession.swift (iOS v1.3.2)
+//        (refreshOnReturn; the TLS probe started beside the fetch, taken at adopt for its own attempt)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS port pending (1.2.2); the directory reload on a user re-verify or a
 //        record with no GPU-node report; cause 4: a failed latest fetch is asked again on return)
-// ports: teemoon/Confidential/ConfidentialSession.swift (iOS port pending (1.2.2); backlog #78 cause 3: reverifying; a re-verify
+// ports: teemoon/Confidential/ConfidentialSession.swift (iOS port pending (1.2.2); reverifying; a re-verify
 //        waits for its own fetch, a switch's included, bounded by that fetch's timeouts: reverifyOutcome)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS port pending (1.2.2); backlog #120: adopt() takes a failed reply off the lock,
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS port pending (1.2.2); adopt() takes a failed reply off the lock,
 //        clearedMismatchCount, sessionMismatchTotal; a switch zeroes both)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.0; kit sendgate 0.9.1: refetchBeforeAsk, the composer's refetch before its confirm/block ask; here refetchFailedBeforeAsk)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS v1.3.0; 1.1.2, kit sendgate 0.9.0 sendRefetch: sendRefetches; an unavailable failure is asked again at once, only keyRejected waits out the interval; e2eeKey ends when the fetch fails).
-// backlog #108 round 4 (1.2.2, kit sendgate 0.9.11): follows the iOS repo, an earlier commit AS handoff/108/108-android.md DESCRIBES IT; the Swift was not read here. The known mismatch is
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; kit sendgate 0.9.1: refetchBeforeAsk, the composer's refetch before its confirm/block ask; here refetchFailedBeforeAsk)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift, ConfidentialSession.swift (iOS v1.3.2; 1.1.2, kit sendgate 0.9.0 sendRefetch: sendRefetches; an unavailable failure is asked again at once, only keyRejected waits out the interval; e2eeKey ends when the fetch fails).
+// 1.2.2 (kit sendgate 0.9.11): follows the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift was not read here. The known mismatch is
 //        stored and loaded before the first gate read (KnownMismatches.kt), blocks with no record, ends only on evidence as strong as the finding, is worded by the log that found it,
-//        and outranks the tier-downgrade ask; android-only: noteFetched and the adopt-time settle (Android audit round 3, L2 and L4). No port sha is claimed (ports.json note).
-// backlog #108 round 3 (1.2.2, kit sendgate 0.9.10): follows teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift at the iOS repo, an earlier commit AS handoff/108/108-android.md
+//        and outranks the tier-downgrade ask; android-only: noteFetched and the adopt-time settle (Android and L4). No port sha is claimed (ports.json note).
+// 1.2.2 (kit sendgate 0.9.10): follows teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE
 //        DESCRIBES THEM; the Swift was not read here. blockFraming (failed / unconfirmed / checking), the one value every surface words a block from; a running-file or recipe
 //        mismatch already found stays a hard block across a refresh until a fresh comparison matches (knownRunning, the recipe's kept mismatch). No port sha is claimed (ports.json note).
-// backlog #108 (1.2.2, kit sendgate 0.9.9): follows teemoon/Confidential/ConfidentialSession+Verdict.swift at the iOS repo, an earlier commit AS handoff/108-android.md DESCRIBES IT; the Swift
+// 1.2.2 (kit sendgate 0.9.9): follows teemoon/Confidential/ConfidentialSession+Verdict.swift at the iOS repo, an earlier commit AS ITS ANDROID HANDOFF NOTE DESCRIBES IT; the Swift
 //        was not read here. blockIsUnconfirmedEvidence: degradeIsHardFailure with an unbound log's running mismatch counted, and false without it; the compose pass fetches a
 //        not-bound log's files too. No port sha is claimed: ports.json carries this as a note until the Swift at 901bed6 is read and the pair is bumped.
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.2 final wording: an unnamed or unlisted read enclave reads ReadEnclaveReason.NOT_LISTED; readScopeReason's boot absent is NearTrustScope.hardBreakReason)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.2: instance ids from the replayed boot log; an unnamed or unlisted read enclave reads its line before the listed lines)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift (iOS v1.3.0; 1.1.2: the read enclave's listed copy reads its own line for every check)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.2: the read enclave must be one near.ai lists, else block)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.2: every reason line about the read enclave's listed copy is the read enclave's own, one rule: readScopeReason)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.2: the read enclave's own boot log absent blocks; listedScopeBroken drops its own boot-absent clause)
-// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.0; 1.1.2: retryVerification rides a refetch already in flight)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.2: a listed copy of the read enclave with no boot log names the read enclave's boot line)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift, KeyCustodyCopy.swift, ModelCandidates.swift (iOS v1.3.0; 1.1.2: the send gate is the near.ai SDK's rule; provenance, the running comparison's outages, cap and budget are information only)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.1 audit integ read item 8: e2eeDegradedReason: the stale-unrefreshable record is named right after the missing-attestation guard, before every other cause)
-// ports: teemoon/Confidential/RunningPairCheck.swift + TrustScope.swift (iOS v1.3.0; 1.1.1 audit cut review item 3: verifyComposeFiles gives each action log one FetchBudget)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; 1.1.1 audit integ read item 5: verifyDCAP never throws: a verifier that throws leaves every quote, the listed ones too, unchecked)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.1 audit integ read item 3: e2eeDegradedReason: teemoon-fault lines (GPU, TLS), no-evidence, listed verdicts, the GPU own, the TLS own, in iOS order)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; a listed NVIDIA couldn't-check is ListedInconclusive)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; pm 2026-11-20: a listed enclave's unchecked DCAP reads the A7 unfinished line; an unchecked read leg keeps the Intel line)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; 1.1.1 audit A10: a listed NVIDIA rejection is ListedFailed(nvidia))
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.1 audit A8: enclaveListFailedAsks)
-// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; 1.1.1 audit A10: a listed enclave's NVIDIA rejection is recorded as the A10 line)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.1 audit A10: e2eeDegradedReason names a listed enclave's DCAP, NVIDIA, action-log, boot-log and list failures; the read enclave keeps its own lines)
-// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; 1.1.1: a model key with no readable quote is a hard failure; its reason is the unbound-key line)
-//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.0; e2eeKey and attestationOutcome poll to their deadline)
-//        teemoon/Confidential/ConfidentialSession.swift, +Verdict.swift, +Refresh.swift (iOS v1.3.0; S30: sendPending, pendingKind,
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2 final wording: an unnamed or unlisted read enclave reads ReadEnclaveReason.NOT_LISTED; readScopeReason's boot absent is NearTrustScope.hardBreakReason)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: instance ids from the replayed boot log; an unnamed or unlisted read enclave reads its line before the listed lines)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift (iOS v1.3.2; 1.1.2: the read enclave's listed copy reads its own line for every check)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: the read enclave must be one near.ai lists, else block)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: every reason line about the read enclave's listed copy is the read enclave's own, one rule: readScopeReason)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: the read enclave's own boot log absent blocks; listedScopeBroken drops its own boot-absent clause)
+// ports: teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; 1.1.2: retryVerification rides a refetch already in flight)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.2: a listed copy of the read enclave with no boot log names the read enclave's boot line)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift, KeyCustodyCopy.swift, ModelCandidates.swift (iOS v1.3.2; 1.1.2: the send gate is the near.ai SDK's rule; provenance, the running comparison's outages, cap and budget are information only)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.1 audit integ read item 8: e2eeDegradedReason: the stale-unrefreshable record is named right after the missing-attestation guard, before every other cause)
+// ports: teemoon/Confidential/RunningPairCheck.swift + TrustScope.swift (iOS v1.3.2; 1.1.1 audit cut review item 3: verifyComposeFiles gives each action log one FetchBudget)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; 1.1.1 audit integ read item 5: verifyDCAP never throws: a verifier that throws leaves every quote, the listed ones too, unchecked)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.1 audit integ read item 3: e2eeDegradedReason: teemoon-fault lines (GPU, TLS), no-evidence, listed verdicts, the GPU own, the TLS own, in iOS order)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; a listed NVIDIA couldn't-check is ListedInconclusive)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; a listed enclave's unchecked DCAP reads the A7 unfinished line; an unchecked read leg keeps the Intel line)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; a listed NVIDIA rejection is ListedFailed(nvidia))
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; enclaveListFailedAsks)
+// ports: teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; a listed enclave's NVIDIA rejection is recorded as the A10 line)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; e2eeDegradedReason names a listed enclave's DCAP, NVIDIA, action-log, boot-log and list failures; the read enclave keeps its own lines)
+// ports: teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; 1.1.1: a model key with no readable quote is a hard failure; its reason is the unbound-key line)
+//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; e2eeKey and attestationOutcome poll to their deadline)
+//        teemoon/Confidential/ConfidentialSession.swift, +Verdict.swift, +Refresh.swift (iOS v1.3.2; S30: sendPending, pendingKind,
 //        provenancePending, staleRefetchPending, provenanceUncheckedAsks, chipState, the pending confirm reasons)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0)
-//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.0; adopt: the record and its verifiers in one step)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; a sealed session reads VERIFYING until provenance settles)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; provenanceSettled, with a run token)
-//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.0; verdictsPending / settleVerifiers / abandonTurn; prepareTurn settles)
-//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.0; verdictsPending is attested-only)
-//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.0; clearDerivedState drops the verifier handles)
-//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.0; directHostMissing; a failed fetch retried once a minute)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; e2eeDegradedReason names the directory)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; an inconclusive pass keeps the last verdict)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2)
+//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; adopt: the record and its verifiers in one step)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; a sealed session reads VERIFYING until provenance settles)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; provenanceSettled, with a run token)
+//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; verdictsPending / settleVerifiers / abandonTurn; prepareTurn settles)
+//        teemoon/Confidential/ConfidentialSession.swift (iOS v1.3.2; verdictsPending is attested-only)
+//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; clearDerivedState drops the verifier handles)
+//        teemoon/Confidential/ConfidentialSession+Refresh.swift (iOS v1.3.2; directHostMissing; a failed fetch retried once a minute)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; e2eeDegradedReason names the directory)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; an inconclusive pass keeps the last verdict)
 //        TEEContext / prepareTurn / finishTurn / canSeal are here since the E2EE row landed; NOT here:
 //        the Xcode-preview / -DesignTour process flags. The UITEST_SEED_ATTESTATION door is read here, through the
 //        constructor's [TrustSeedSource] (seededDegraded for "degraded", plantsPendingVerifier for "verifyingPending",
 //        f2fb40b); its only writer is UiTestTrustSeeds in app/src/seeding (1.2.0 audit, 2026-12-08: no settable field ships).
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; 1.1.1 audit A3: verifyGpu checks every listed enclave's GPU evidence)
-//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.0; 1.1.1 audit A5: the listed scopes resolve their chat path against record.gpuNodeHost)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift (iOS v1.3.0; 1.1.1 audit A4: listedNearScopes, listedScopeBroken, listedScopeEvidenceAbsent)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; C3a: candidatesBroken degrades and is hard; modelCandidatesListFailed asks)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; incidentWarning, incidentKnownImages: ConfidentialSessionIncidentWarning.kt; state only, nothing renders it)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; + d2d70d45: sendPolicy's downgrade guard first; rememberConfirmation accepts it; hasConfirmed false while owed; see TierDowngrade.kt)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; iOS release/1.1.1; in 1.2.0: rule 7, attestationState and e2eeDegradedReason read gatewayUnchecked)
-//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.0; gatewayEvidenceBroken); ConfidentialSession.swift, +Refresh.swift (iOS v1.3.0; recordNeedsRefetch, gatewayPinRefused)
-//        teemoon/Confidential/ConfidentialSession.swift, +Refresh.swift, +Verifiers.swift, TrustVerdict.swift (iOS v1.3.0; backlog #10 part 2: verifyValues per context,
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; verifyGpu checks every listed enclave's GPU evidence)
+//        teemoon/Confidential/ConfidentialSession+Verifiers.swift (iOS v1.3.2; the listed scopes resolve their chat path against record.gpuNodeHost)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift, +Verifiers.swift, ConfidentialSession.swift (iOS v1.3.2; listedNearScopes, listedScopeBroken, listedScopeEvidenceAbsent)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; C3a: candidatesBroken degrades and is hard; modelCandidatesListFailed asks)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; incidentWarning, incidentKnownImages: ConfidentialSessionIncidentWarning.kt; state only, nothing renders it)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; + d2d70d45: sendPolicy's downgrade guard first; rememberConfirmation accepts it; hasConfirmed false while owed; see TierDowngrade.kt)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; iOS release/1.1.1; in 1.2.0: rule 7, attestationState and e2eeDegradedReason read gatewayUnchecked)
+//        teemoon/Confidential/ConfidentialSession+Verdict.swift (iOS v1.3.2; gatewayEvidenceBroken); ConfidentialSession.swift, +Refresh.swift (iOS v1.3.2; recordNeedsRefetch, gatewayPinRefused)
+//        teemoon/Confidential/ConfidentialSession.swift, +Refresh.swift, +Verifiers.swift, TrustVerdict.swift (iOS v1.3.2; verifyValues per context,
 //        each verifier's typed outcome beside its verdict, the fetch's leg log, rememberIfPassing; display only, the verdict section never reads them)
 package ai.teemoon.confidential
 
@@ -120,6 +120,8 @@ class ConfidentialSession(
     private val trustSeeds: TrustSeedSource = TrustSeedSource.None,
     /** The re-verify card's last passing records (docs/REVERIFY.md); null when not wired (tests, previews). Display only. */
     private val lastPassingStore: LastPassingStore? = null,
+    /** Places held after a wrong reply signature; the transport's own gate reads the same ones. */
+    val signatureHolds: SignatureHolds = SignatureHolds.shared,
 ) {
     private val baseServices = services
 
@@ -144,7 +146,7 @@ class ConfidentialSession(
         /** near.ai's live /endpoints directory — `EndpointDirectory.shared.directBase(forModel:)`. */
         val directBase: suspend (model: String) -> String? = { NearAIModelCatalog.endpointDirectory.directBase(it) },
         /**
-         * Backlog #78: near.ai's directory asked again now (`EndpointDirectory.reload`), before a user re-verify's fetch or one that
+         * near.ai's directory asked again now (`EndpointDirectory.reload`), before a user re-verify's fetch or one that
          * replaces a record with no GPU-node report. Null: not wired (tests, previews); the app passes the shared directory's.
          */
         val reloadDirectory: (suspend () -> Unit)? = null,
@@ -169,7 +171,7 @@ class ConfidentialSession(
         /** `TLSAttestationVerifier.verify(directBaseURL:)`. */
         val verifyTls: (suspend (directBaseUrl: String) -> TlsAttestation)? = null,
         /**
-         * The typed seams (backlog #10 part 2, iOS `check`): `DCAPService.check(record:)`, `NRASService.check`, `TLSAttestationVerifier.check`.
+         * The typed seams (part 2, iOS `check`): `DCAPService.check(record:)`, `NRASService.check`, `TLSAttestationVerifier.check`.
          * When set they replace the matching `verify*` seam; the session reads each one's `verification` for the verdict, exactly the
          * verdict `verify*` gives, and keeps the outcome in [verifyValues] for display only.
          */
@@ -182,7 +184,7 @@ class ConfidentialSession(
         val skipLiveAttestation: Boolean = false,
         val now: () -> Instant = { Instant.now() },
         /**
-         * The boot clock a record's age is also read on (docs/SDK_ADOPTION.md section 4, N1), in ms: a wall clock set back must not make
+         * The boot clock a record's age is also read on (docs/SDK_ADOPTION.md section 4), in ms: a wall clock set back must not make
          * an old record young. AppState passes SystemClock.elapsedRealtime, which counts deep sleep; the default does not, and the wall
          * clock covers that. Either past the age is past it ([recordExpired]).
          */
@@ -207,8 +209,8 @@ class ConfidentialSession(
         /** The compose-file publish window's clock, in ms (android-only; a test holds it still). */
         val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000 },
         /**
-         * Where the known mismatches outlive the process (backlog #108 round 4, kit sendgate 0.9.11 `relaunched`; Android audit round 3,
-         * M1): AppState passes a [FileKnownMismatchStore]. Null: memory only, as before round 4 (tests, previews).
+         * Where the known mismatches outlive the process (kit sendgate 0.9.11 `relaunched`):
+         * AppState passes a [FileKnownMismatchStore]. Null: memory only, as before (tests, previews).
          */
         val knownMismatches: KnownMismatchStore? = null,
         /**
@@ -217,7 +219,7 @@ class ConfidentialSession(
          */
         val savedDirectBase: suspend (model: String) -> String? = { null },
         /**
-         * Android-only (#137, 2026-12-19): loads near.ai's verifier modules ahead of their first verify, when a refresh for a near.ai
+         * Android-only: loads near.ai's verifier modules ahead of their first verify, when a refresh for a near.ai
          * setup starts its fetch. AppState passes [NearSdkVerifiers.warmUp], which verifies nothing (it only reads, pin-checks and
          * parses the modules, as the first verify would). Null: not wired (tests, previews).
          */
@@ -252,23 +254,22 @@ class ConfidentialSession(
     /** Backing storage; the public accessor applies the read gate. */
     private var attestationStored: AttestationRecord? = null
 
-    /** The boot clock when the held record was fetched (its age on the wall clock at adoption taken off), and which record that is. */
-    private var agedFrom: Pair<String, Long>? = null
     private fun stampAge(value: AttestationRecord?) {
-        val key = value?.let(::recordKeyOf)
-        if (key == agedFrom?.first) return   // the same fetch, stored again: its age goes on
-        agedFrom = key?.let { it to services.bootClockMs() - (services.now().toEpochMilli() - value.fetchedAt.toEpochMilli()).coerceAtLeast(0) }
+        if (value == null || value.askedAtBootMs != null) return
+        val sameFetch = attestationStored?.takeIf { recordKeyOf(it) == recordKeyOf(value) }
+        value.askedAtBootMs = sameFetch?.askedAtBootMs
+            ?: (services.bootClockMs() - (services.now().toEpochMilli() - value.fetchedAt.toEpochMilli()).coerceAtLeast(0))
     }
 
-    /** [record] is past [ATTESTATION_MAX_AGE_SECONDS], on the wall clock or, for the held record, on the boot clock. */
+    /** [record] is past [ATTESTATION_MAX_AGE_SECONDS], on the wall clock or on the boot clock. */
     fun recordExpired(record: AttestationRecord): Boolean =
         services.now().epochSecond - record.fetchedAt.epochSecond > ATTESTATION_MAX_AGE_SECONDS ||
-            agedFrom?.takeIf { it.first == recordKeyOf(record) }?.let { services.bootClockMs() - it.second > (ATTESTATION_MAX_AGE_SECONDS + 1) * 1000 } == true
+            record.askedAtBootMs?.let { services.bootClockMs() - it > (ATTESTATION_MAX_AGE_SECONDS + 1) * 1000 } == true
 
-    /** The held record is past its age: read again at the last gate and between a turn's rounds (N1). False with no record. */
+    /** The held record is past its age: read again at the last gate and between a turn's rounds. False with no record. */
     val heldRecordExpired: Boolean get() = attestation?.let(::recordExpired) == true
 
-    /** A send refused the held record's gateway pin since it was adopted: no later round of a running turn is sealed to it (N3). */
+    /** A send refused the held record's gateway pin since it was adopted: no later round of a running turn is sealed to it. */
     val heldRecordPinRefused: Boolean get() = attestation?.let { pinRefusedRecordKey == recordKeyOf(it) } == true
 
     /**
@@ -377,7 +378,7 @@ class ConfidentialSession(
         set(value) { field = value; touch() }
     /**
      * Replies whose signature check failed under the record in use: the lock and the hero read this ([effectiveMismatchCount]).
-     * Only [adopt] and a provider or model switch may zero it; a later reply that checks out must not (backlog #120).
+     * Only [adopt] and a provider or model switch may zero it; a later reply that checks out must not.
      */
     var mismatchedResponseCount = 0
         set(value) { field = value; touch() }
@@ -399,11 +400,11 @@ class ConfidentialSession(
     /**
      * No image could be checked: the record's provenance pass settled inconclusive (GitHub 403/429, the network) with no
      * earlier verdict for this record to keep. The seal is fine — the chip and the send are unchanged; the trust screen
-     * says so (trust-provenance-unchecked, the maintainer 2026-11-06).
+     * says so (trust-provenance-unchecked).
      */
     var provenanceUnchecked: Boolean = false
         set(value) { field = value; touch() }
-    /** What [imageProvenance] was computed for: an inconclusive re-check keeps it only for the same record (T2). */
+    /** What [imageProvenance] was computed for: an inconclusive re-check keeps it only for the same record. */
     private var provenanceKey: String? = null
     /**
      * Verdict of the model-layer (inner) compose hash check (null = not attempted). HASH_MISMATCH degrades; FETCH_FAILED and TOO_LARGE are
@@ -421,7 +422,7 @@ class ConfidentialSession(
      * large to read, or matched under a log weaker than the one that found it.
      */
     val recipeMismatchCarried: Boolean get() { ensureKnownLoaded(); return knownRecipe != null && recipePass != ModelLayerVerification.HASH_MISMATCH }
-    /** How the trust sheet's recipe card words a mismatch: by the one framing value, a known mismatch as its own row (round 4). */
+    /** How the trust sheet's recipe card words a mismatch: by the one framing value, a known mismatch as its own row. */
     val recipeRow: RecipeRow get() = RecipeRow(blockFraming, recipeMismatchCarried)
 
     /**
@@ -433,8 +434,8 @@ class ConfidentialSession(
     val modelComposeIntegrityFailed: Boolean get() = modelLayerVerification == ModelLayerVerification.HASH_MISMATCH
 
     /**
-     * The recipe was found not to hash to the action log's pin, for this provider and model: it stands across a refresh (round 3) and a
-     * restart (round 4, persisted with [knownRunning]). [KnownRecipe.bound]: found under a log (a) bound.
+     * The recipe was found not to hash to the action log's pin, for this provider and model: it stands across a refresh and a
+     * restart (persisted with [knownRunning]). [KnownRecipe.bound]: found under a log (a) bound.
      */
     private var knownRecipe: KnownRecipe? = null
 
@@ -480,13 +481,13 @@ class ConfidentialSession(
     /**
      * The record the session's own DCAP pass answered for ([verifyDcap]); null when the verdict was written directly (a test, a seed) or
      * there is none. Between a refreshed record's adoption and Intel's answer for it the verdict in hand is the record's before it: nothing
-     * about the NEW record's log is settled from that (Android audit round 3, L4).
+     * about the NEW record's log is settled from that (Android).
      */
     private var dcapRecord: AttestationRecord? = null
     private val dcapIsForRecord: Boolean get() = dcapRecord == null || dcapRecord === attestation
 
     /**
-     * The 1.1.0 near.ai trust scope over the GPU node's report (NearTrustScope, pm 2026-11-04): null without one. (a) or
+     * The 1.1.0 near.ai trust scope over the GPU node's report (NearTrustScope): null without one. (a) or
      * (b) mismatch is a hard break and degrades like a DCAP hard failure; not bound / absent is soft, shown, never a
      * degrade. Kept for the record and DCAP verdict it was computed from: the getters below read it on every frame.
      *
@@ -608,7 +609,7 @@ class ConfidentialSession(
     }
 
     /**
-     * Fail closed across a refresh (backlog #108 round 3, pm 2026-12-16 after the iOS and Android audits; kit sendgate 0.9.10 `known` +
+     * Fail closed across a refresh (kit sendgate 0.9.10 `known` +
      * `after`, formal KnownMismatchSurvivesRefresh): the running files found NOT to hash to what an action log pins for them, on the read
      * enclave or a listed one, for this provider and model. A mismatch already found stays a hard block when the record is refreshed. Only a
      * fresh comparison that matches ends it ([KnownMismatches.stillKnown]): the file now hashes to its pin, or the logs no longer name it and everything they
@@ -620,13 +621,13 @@ class ConfidentialSession(
      * comparison was still out or had failed, and the next sealed send went out. Whoever serves an unbound log chooses when it changes.
      */
     private var knownRunning: Set<KnownFile> = emptySet()
-    /** [KnownMismatches.overflow] for this provider and model: files found past the bound, never dropped (round 5, M1). */
+    /** [KnownMismatches.overflow] for this provider and model: files found past the bound, never dropped. */
     private var knownOverflow: Boolean? = null
     /** The derived scopes [knownRunning] was last settled against: one pass per change, not one per read. */
     private var knownSettledFor: DerivedScopes? = null
     /**
      * The provider id and model [knownRunning] and [knownRecipe] are about ("<id>|<model>"), and whether the store was read for it. Round 4
-     * (kit sendgate 0.9.11 `relaunched`; Android audit round 3, M1): both are written to [Services.knownMismatches] on every change and
+     * (kit sendgate 0.9.11 `relaunched`; Android): both are written to [Services.knownMismatches] on every change and
      * read back before the first gate read after launch ([ensureKnownLoaded]), so a process death no longer ends the block.
      */
     private var knownContext: String? = null
@@ -663,7 +664,7 @@ class ConfidentialSession(
 
     /**
      * A provider or model switch: what was known is about the context being left. It leaves MEMORY and stays in the store (kit sendgate
-     * 0.9.13 unboundCasesRule, round 5 M1, `switch/away-and-back-restores`: "a provider or model switch no longer deletes a known mismatch.
+     * 0.9.13 unboundCasesRule, `switch/away-and-back-restores`: "a provider or model switch no longer deletes a known mismatch.
      * Entries stay stored per (provider id, model); switching away and back restores the block, and only a matching comparison in that
      * context ends it"). The next read loads the new context's. Until 0.9.13 the switch saved the empty set for the context it left (0.9.10
      * "A provider or model switch drops it"), so picking another model and coming back was a way past the block.
@@ -676,7 +677,7 @@ class ConfidentialSession(
     /**
      * [knownRunning], settled against the comparison under the current record ([KnownMismatches.stillKnown]). With no record, or while
      * Intel's answer for it is still out, nothing was compared afresh, so nothing ends the block and what is known stands. The same while
-     * the verdict in hand is the record's before this one (Android audit round 3, L4: the refreshed log was settled under the old verdict,
+     * the verdict in hand is the record's before this one (the refreshed log was settled under the old verdict,
      * so a block could end before Intel answered for the new record).
      */
     private fun knownRunningNow(): Set<KnownFile> {
@@ -739,7 +740,7 @@ class ConfidentialSession(
         }
 
     /**
-     * Android audit round 3, L2: a digest the pass has fetched but not yet published (the [COMPOSE_PUBLISH_MS] window) was lost when a
+     * A digest the pass has fetched but not yet published (the [COMPOSE_PUBLISH_MS] window) was lost when a
      * refresh landed first — the fetcher had found the mismatch, the session never learned it, and a refreshed log naming another file
      * sent. A fetched digest that isn't what [scope]'s log pins for the file is known from the moment it is fetched, before the pass asks
      * whether it still speaks for the record. Exactly the rows the scope would show as a mismatch once published ([ComposeFiles.pairs]).
@@ -755,7 +756,7 @@ class ConfidentialSession(
     }
     private var composeFilesJob: Job? = null
     /**
-     * (c)'s pass for the current record may still set a chat path (android-only, 1.2.1 audit F2). Not [composeFilesRunning]: the pass's last
+     * (c)'s pass for the current record may still set a chat path (android-only). Not [composeFilesRunning]: the pass's last
      * publish is read while its job is still active, and nothing is touched after it, so the job's own state would read "in flight" for good.
      * The running pass's token, from its start until just before its last publish, or its end; a cancelled pass never clears a newer one's.
      */
@@ -764,7 +765,7 @@ class ConfidentialSession(
     /** Something this attempt still waits on may trace the chat path: Intel's verdict (a) binds on, or (c)'s fetches. Display only, never the gate. */
     val chatPathWalking: Boolean get() = dcapPending || composeWalkRunning || scopesPending
     /**
-     * The read enclave's chat-path trace (iOS ConfidentialSession.chatPathTrace (iOS v1.3.0)). No scope: no node report or quote, so it is never
+     * The read enclave's chat-path trace (iOS ConfidentialSession.chatPathTrace (iOS v1.3.2)). No scope: no node report or quote, so it is never
      * traced (iOS: no scope and no task; Android derives the scope with the record, so there is no "scope still fetched" state).
      */
     val chatPathTrace: PathTrace
@@ -787,8 +788,8 @@ class ConfidentialSession(
 
     /**
      * The scopes whose log names files to fetch and hash-check, with the same index as [boundScopesIndexed] (one [FetchBudget] per log):
-     * every bound one, and since 1.2.2 every other one whose log names a file (backlog #108, kit sendgate 0.9.9 unboundRunningRule; iOS
-     * TrustScope.running (iOS v1.3.0) checks the pairs whatever `bound` is). 1.2.1 passed over a log that wasn't bound, so a running file that
+     * every bound one, and since 1.2.2 every other one whose log names a file (kit sendgate 0.9.9 unboundRunningRule; iOS
+     * TrustScope.running (iOS v1.3.2) checks the pairs whatever `bound` is). 1.2.1 passed over a log that wasn't bound, so a running file that
      * doesn't hash to what an unbound log says ran was never fetched, never found, and the send went out.
      */
     private fun comparedScopesIndexed(): List<IndexedValue<NearTrustScope>> =
@@ -798,7 +799,7 @@ class ConfidentialSession(
 
     /**
      * Fetches (c)'s pairs once (a) has its verdict, for the read enclave and every listed one (A4). A log (a) bound, and a log no hardware
-     * confirms (backlog #108): the whole files' names and the pairs, with the same cap and the same budget. Only a bound log names anything
+     * confirms: the whole files' names and the pairs, with the same cap and the same budget. Only a bound log names anything
      * as running on the sheet, and only a bound log's bodies are read for the chat path.
      */
     private fun verifyComposeFiles() {
@@ -844,7 +845,7 @@ class ConfidentialSession(
                 if ((commit to file) in composeFileFetches || (commit to file) in landed) return true
                 val budget = budgets.getOrPut(logAt) { FetchBudget() }
                 val got = ProvenanceService.default.fetchComposeFile(commit, file, budget)
-                // before the record check (audit L2): a mismatch this fetch found is known even if a refresh has landed meanwhile
+                // before the record check: a mismatch this fetch found is known even if a refresh has landed meanwhile
                 noteFetched(epoch, sc, commit, file, got)
                 if (!isActive || attestation !== att) return false
                 if (got == ComposeFileFetch.Failed && budget.spent()) { overBudget += commit to file; return true }
@@ -861,7 +862,7 @@ class ConfidentialSession(
             if (!publish()) return@launch
             // The chat path and the answering proxy read the running revisions' bodies (iOS), the read enclave's and every bound listed
             // one's (A5: a list entry carries no host, so each resolves its path against the host the app connects to, att.gpuNodeHost).
-            // Bound only, as before backlog #108: no path is walked from a log no hardware confirms, so no body is read for one.
+            // Bound only, as before: no path is walked from a log no hardware confirms, so no body is read for one.
             val bodies = HashMap<DeployLog.Source, String>()
             var any = false
             for ((at, sc) in boundScopesIndexed()) for (src in sc.runningServices.mapNotNull(ChatPath::sourceOf).distinct()) {
@@ -872,7 +873,7 @@ class ConfidentialSession(
             // A file no log had budget left for: couldn't-check, so it reads inconclusive, not as still running.
             overBudget.filter { it !in composeFileFetches && it !in landed }.forEach { landed[it] = ComposeFileFetch.Failed }
             if (landed.isEmpty() && !any) return@launch
-            // The walk has answered (audit F2): what this publish derives is read with nothing in flight, so a path still null — every body's
+            // The walk has answered: what this publish derives is read with nothing in flight, so a path still null — every body's
             // fetch failed — is untraceable, not pending. Before the publish: no change follows it.
             if (composeWalk === pass) composeWalk = null
             endedOnPublish = publish(if (any) bodies else null)
@@ -896,7 +897,7 @@ class ConfidentialSession(
     }
 
     /**
-     * The read enclave's trust scope on each enclave near.ai listed, in list order (iOS listedTrustScopes, 1.1.1 audit A4): every
+     * The read enclave's trust scope on each enclave near.ai listed, in list order (iOS listedTrustScopes): every
      * listed enclave holds the sealed key. Null until the DCAP pass has answered for every listed quote and its compose manager's,
      * and when there is no list. Derived and published with [nearScope], from the same inputs.
      */
@@ -917,9 +918,9 @@ class ConfidentialSession(
     private val nearScopeBroken: Boolean get() = nearScope?.severity == NearTrustScope.Severity.HARD
 
     /**
-     * [nearScopeBroken] || [listedScopeBroken], with the unconfirmed evidence counted or left out (backlog #108, kit sendgate 0.9.9): a running
+     * [nearScopeBroken] || [listedScopeBroken], with the unconfirmed evidence counted or left out (kit sendgate 0.9.9): a running
      * file that doesn't match a log no hardware confirms, on the read enclave or on ANY listed one. Round 3 (kit 0.9.10
-     * listed/other-unbound-mismatch, Android audit L4): another listed enclave's unbound mismatch is unconfirmed too — until then it was
+     * listed/other-unbound-mismatch): another listed enclave's unbound mismatch is unconfirmed too — until then it was
      * counted as a failure, with "an enclave near.ai lists for this model failed verification." and the verification-failed ask, though no
      * hardware confirms that enclave's log either.
      */
@@ -972,7 +973,7 @@ class ConfidentialSession(
     private var nrasJob: Job? = null
     private var tlsJob: Job? = null
     /**
-     * The model node's TLS probe, started beside the record fetch (backlog #52, iOS TLSHeadStart (iOS v1.3.0)): [adopt] hands it to
+     * The model node's TLS probe, started beside the record fetch (iOS TLSHeadStart (iOS v1.3.2)): [adopt] hands it to
      * [verifyTls] for its own (context, attempt) only; until then [tlsJob] is unset and the gate reads nothing of it.
      */
     internal val tlsHeadStart = TlsHeadStart(scope)
@@ -989,13 +990,15 @@ class ConfidentialSession(
         // a tier list that lands from anywhere (the catalogue, the heal, the keyless load below) re-reads the verdict
         val me = java.lang.ref.WeakReference(this)
         NearAIModelCatalog.onTiersRecorded { me.get()?.let { s -> s.scope.launch { s.touch() } } }
+        // a hold changed: the chip and the question read it again, and a place newly held is checked at once
+        signatureHolds.onChange { held -> me.get()?.let { s -> s.scope.launch { s.touch(); if (held != null && held.equals(s.activeProviderSource()?.model, ignoreCase = true)) s.runSignatureCheck() } } }
         refreshAttestation()
     }
 
-    // MARK: Verdict deadline (teemoon-ios VerdictDeadline.swift (iOS v1.3.0), the tier half)
+    // MARK: Verdict deadline (teemoon-ios VerdictDeadline.swift (iOS v1.3.2), the tier half)
     // The model: TLA+ TeemoonTrust, TierTimeout with fairness (liveness: TeemoonTrust_tier.cfg; safety:
-    // TeemoonTrust_tier_safety.cfg); MAPPING's TierResolve row is the keyless fetch. The maintainer 2026-11-14: the 20 s caps the
-    // tier ONLY — every other leg keeps its own bounded timeout (iOS's commit also caps them; not ported, by that call).
+    // TeemoonTrust_tier_safety.cfg); MAPPING's TierResolve row is the keyless fetch. The 20 s caps the
+    // tier ONLY — every other leg keeps its own bounded timeout (iOS's commit also caps them; deliberately not ported).
 
     /** The model whose tier is being watched, and the one still unknown at the deadline (can't check, soft). */
     private var tierModel: String? = null
@@ -1083,7 +1086,7 @@ class ConfidentialSession(
         if (ProviderCapability.ATTESTATION !in provider.capabilities) return null
         val record = attestation ?: return null
         // near.ai only: the transport arms the model through this when it seals a request (iOS)
-        return TeeContext.from(provider, apiKey ?: credentialFor(provider), record, warn)?.also { if (provider.isNearAI) { it.sealedModels = sealedModels; it.setupID = provider.id } }
+        return TeeContext.from(provider, apiKey ?: credentialFor(provider), record, warn)?.also { if (provider.isNearAI) { it.sealedModels = sealedModels; it.setupID = provider.id; it.staleKeys = staleKeys } }
     }
 
     /**
@@ -1095,7 +1098,7 @@ class ConfidentialSession(
     private fun currentPeerExists(): Boolean {
         // TeeContext.from's own conditions, and the model key's conversion, without making the peer: the chip, the alert
         // and the composer read canSeal on every recomposition, and each read drew a fresh random client key.
-        // A SEND still derives its own peer in prepareTurn (pm 2026-11-14: one peer per send, never per record).
+        // A SEND still derives its own peer in prepareTurn (one peer per send, never per record).
         val provider = activeProviderSource() ?: return false
         if (ProviderCapability.ATTESTATION !in provider.capabilities || provider.openAIBaseUrl == null) return false
         return attestation?.modelKeyUsable == true
@@ -1109,7 +1112,7 @@ class ConfidentialSession(
     suspend fun prepareTurn(place: Provider? = null): TeeContext? {
         // The turn was composed for [place]; a switch since then must not open a request on the provider now selected
         // (T3, 2026-11-06: the gate read the new provider while the turn went to the old one). No context: an
-        // attested place then refuses before the wire (ChatViewModel.mustRefuseUnsealedSend).
+        // attested place then refuses before the wire (SendGate, NoSeal).
         if (place != null && !ownsTurn(place)) { warn("[turn] ${place.id} is no longer selected — opening nothing"); return null }
         refreshAttestationIfStale()
         val provider = activeProviderSource()
@@ -1119,7 +1122,7 @@ class ConfidentialSession(
             // so a send in that window went out on an unsettled gate — on the
             // phone, every other message to a host whose TLS check fails
             // (iOS, 2026-09-09). Settle first; the caller re-reads `sendPolicy`.
-            // Only with a key: without one nothing can be sealed, the send can only be refused (mustRefuseUnsealedSend), and no
+            // Only with a key: without one nothing can be sealed, the send can only be refused (SendGate, NoSeal), and no
             // verdict changes that. The settle ran all the same, 15 s more while near.ai's tier list had not been seen (a fresh
             // install), and the refusal came 30 s after the tap (1.2.2; iOS port pending (1.2.2)). Nothing suspends from here to the
             // context below, and the session runs on one thread: a key that lands after the wait is not this turn's.
@@ -1149,8 +1152,8 @@ class ConfidentialSession(
     val firstCheckEndedWithNoRecord: Boolean get() = awaitsFirstRecord && !(attestationFetchInFlight && attestationJob?.isCancelled == false)
 
     /**
-     * What a send waits for in [prepareTurn] (S30, the maintainer 2026-11-07: "the user feels like the e2ee is theater if
-     * status show verifying and the message still goes out"; iOS): a hardware verdict, a stale record's refetch or the
+     * What a send waits for in [prepareTurn] (end-to-end encryption looks like theater if
+     * the status shows verifying and the message still goes out; iOS): a hardware verdict, a stale record's refetch or the
      * near.ai tier. It asks "still checking near.ai's hardware" at the settle timeout. Image provenance and (c) never hold a send
      * (1.1.2, iOS). TLA+ NothingPendingAtSend.
      */
@@ -1175,15 +1178,17 @@ class ConfidentialSession(
             return recordNeedsRefetch(record)
         }
 
-    /** The record whose gateway pin a send refused (C1b): refetched before the next send, never a hard verdict. */
+    /** The record whose gateway pin a send refused: refetched before the next send, never a hard verdict. */
     private var pinRefusedRecordKey: String? = null
 
     /** Past [ATTESTATION_MAX_AGE_SECONDS], or the record whose gateway pin a send refused (near.ai renewed its key). */
-    fun recordNeedsRefetch(record: AttestationRecord): Boolean = recordExpired(record) || pinRefusedRecordKey == recordKeyOf(record)
+    fun recordNeedsRefetch(record: AttestationRecord): Boolean = recordExpired(record) || pinRefusedRecordKey == recordKeyOf(record) || staleKeys.holdsEveryKeyOf(record)
+
+    val staleKeys = StaleKeys()
 
     /**
      * "Send anyway" was given for the held record after it passed its age ([confirmationKey] keeps that answer apart): the last gate and the
-     * later rounds of a turn that passed the gate on it do not refuse for its age again (N1). Read it with the gate, never after a wait.
+     * later rounds of a turn that passed the gate on it do not refuse for its age again. Read it with the gate, never after a wait.
      */
     fun ageAccepted(pending: Boolean): Boolean = heldRecordExpired && hasConfirmed(pending)
 
@@ -1233,7 +1238,7 @@ class ConfidentialSession(
 
     /**
      * The hardware kind of pending: a DCAP (which carries the trust scope's (a) and (b)), GPU (NRAS) or TLS verdict not in
-     * yet, a stale record's refetch, or the near.ai tier still unknown (S30). Image provenance and (c) never count (1.1.2).
+     * yet, a stale record's refetch, or the near.ai tier still unknown. Image provenance and (c) never count (1.1.2).
      */
     val verdictsPending: Boolean
         get() {
@@ -1393,6 +1398,7 @@ class ConfidentialSession(
         // its message count or its verified responses (T3, 2026-11-06).
         if (place != null && !ownsTurn(place)) { warn("[turn] ${place.id} finished after a switch — not booked"); return }
         recordRequestOutcome(isE2EEActive, error, requestHeaders, sentOn)
+        attestation?.takeIf(staleKeys::holdsAny)?.let { refreshAttestation(keepExisting = true) }
         // After the outcome, before anything reads the turn's E2EE flag: a refused pin sent nothing (1.2.0, iOS).
         if (error?.gatewayPinRefused == true) gatewayPinRefused(place, requestBytesWritten = error.requestBytesWritten)
         verification?.let { recordVerification(it) }
@@ -1407,10 +1413,10 @@ class ConfidentialSession(
      * The limit is elapsed time, not the wall clock's: a clock set back during the wait made it that much longer (1.2.2;
      * iOS port pending (1.2.2)). Elapsed time stops while the phone sleeps, as the fetch it waits for does.
      */
-    suspend fun e2eeKey(waitingUpToMs: Long): ByteArray? {
+    suspend fun e2eeKey(waitingUpToMs: Long): NearSealedKey? {
         // Poll, never `attestationJob?.join()`: a hung fetch would outlast the deadline (iOS; found here).
         withTimeoutOrNull(waitingUpToMs) {
-            while (attestation?.modelEd25519PubKey == null) {
+            while (attestation?.sealedKey == null) {
                 // A fetch that failed brings no key: the ask is due now (iOS, sendgate.json `sendRefetchRule`).
                 if (attestationFetchFailed && !attestationFetchInFlight) break
                 // the key comes with the record (2026-12-22): one that has none, and no check running, has none to wait for
@@ -1418,7 +1424,7 @@ class ConfidentialSession(
                 delay(250)
             }
         }
-        return attestation?.modelEd25519PubKey
+        return attestation?.sealedKey
     }
 
     /**
@@ -1429,7 +1435,7 @@ class ConfidentialSession(
         // elapsed time, as [e2eeKey]'s: a clock set back never makes the wait longer
         withTimeoutOrNull(waitingUpToMs) {
             while (true) {
-                // Not while a fetch is in flight (backlog #78, iOS port pending (1.2.2); formal ReverifyReadsItsOwnFetch): a re-verify keeps
+                // Not while a fetch is in flight (iOS port pending (1.2.2); formal ReverifyReadsItsOwnFetch): a re-verify keeps
                 // the old record on screen, so "a record is there" answered at once with the verdict the re-verify was meant to replace.
                 if (attestationFetchInFlight && attestationJob?.isCancelled == false) { delay(250); continue }
                 if (attestation != null || attestationFetchFailed) break
@@ -1439,7 +1445,7 @@ class ConfidentialSession(
     }
 
     /**
-     * A user re-verify's wait (backlog #78, iOS port pending (1.2.2); pm 2026-12-15, iOS leads logic): until no fetch is in
+     * A user re-verify's wait (iOS port pending (1.2.2); iOS leads logic): until no fetch is in
      * flight, the one the re-verify started or the one that replaced it (a switch's fetch included), with no deadline of its own. The fetch
      * is what bounds it: every leg has its own timeout and retry budget (AttestationService: 15 s calls, 3 tries, the model leg's wait), about
      * a minute when near.ai is down, and [reverifying] shows the progress meanwhile. A cap here (Android's 10 s) answered a re-verify still
@@ -1462,6 +1468,8 @@ class ConfidentialSession(
         // attestation pipeline (gateway + racing model fetch, Intel PCS,
         // GitHub, NVIDIA) would hang the sandbox, and a near.ai outage during a
         // tour run stamped "(refresh failed)" onto the verified-ladder screenshot.
+        // back at a place held while another was open: its check was still to be made
+        if (signatureHold?.phase == SignatureHold.Phase.DUE) scope.launch { kotlinx.coroutines.yield(); runSignatureCheck() }
         if (services.skipLiveAttestation) return
         // The DEBUG door iOS has (UITEST_SEED_ATTESTATION=degraded): no fetch, the record stays empty and the fetch
         // reads as failed, so the state is DEGRADED (soft) and the first send asks. Only the seeding build's
@@ -1474,21 +1482,21 @@ class ConfidentialSession(
                 tlsJob = scope.launch { delay(600_000) }
             touch(); return
         }
-        // #131 (display only): what had failed before this fetch, read before the failed-fetch flags are cleared below. A refresh that
+        // Display only: what had failed before this fetch, read before the failed-fetch flags are cleared below. A refresh that
         // replaces a fetch in flight keeps the one before it: mid-fetch the flags are already clear and would read as "nothing had failed".
         if (!attestationFetchInFlight) failedBeforeFetch = checkFailure()
         if (userReverify && !(userReverifyPending && attestationFetchInFlight)) reverifyBefore = failedBeforeFetch
         attestationJob?.cancel()
         againJob?.cancel(); againJob = null; endJob?.cancel(); returnedMeanwhile = false; againTries = 0
         tlsHeadStart.cancel()   // the replaced fetch's probe answers nobody (iOS: start() cancels it, or take() for another attempt)
-        // a re-verify in progress carries to the fetch that replaces its own (backlog #78); set again only if a fetch starts below
+        // a re-verify in progress carries to the fetch that replaces its own; set again only if a fetch starts below
         val carriesReverify = userReverify || (userReverifyPending && attestationFetchInFlight)
         userReverifyPending = false
         attestationFetchInFlight = false
         attestationAttempt += 1
         attestationFetchFailed = false
         attestationKeyRejected = false
-        // One refresh's answer, not the session's: a later refresh that fails must read DEGRADED, not NONE (T5).
+        // One refresh's answer, not the session's: a later refresh that fails must read DEGRADED, not NONE.
         noConfidentialEndpoint = false
         // A genuine provider *or model* switch must reset every piece of
         // attestation-derived state — otherwise the previous model's name,
@@ -1504,7 +1512,7 @@ class ConfidentialSession(
         provider?.let(::watchTier)
         val context = provider?.let { "${it.id}|${it.model}" }
         warn("[refresh] context ${attestedContext ?: "nil"} -> ${context ?: "nil"} keepExisting=$keepExisting")
-        // Backlog #78 (iOS port pending (1.2.2)): near.ai's directory is asked again, inside its hour's cache, before a user re-verify
+        // iOS port pending (1.2.2): near.ai's directory is asked again, inside its hour's cache, before a user re-verify
         // and before a refetch that replaces a record whose GPU-node leg gave no report. That record is the sign of a stale host: the
         // directory had moved the model, the GPU leg kept asking the old host, and "couldn't reach the attestation server" survived
         // every re-verify until a relaunch. Read before the switch clear below: on a switch nothing of this context is replaced.
@@ -1512,11 +1520,13 @@ class ConfidentialSession(
         val reloadDirectory = userReverify || (replacing != null && replacing.gpuNodeReport == null)
         // the check before this one ended for want of the directory: it is asked now, not a minute after it failed
         val directoryNow = context == attestedContext && directoryUnreached
-        // The first refresh after launch is not a switch: what the store holds for this provider and model stays (round 4, audit M1).
+        // The first refresh after launch is not a switch: what the store holds for this provider and model stays.
         // Leaving a context drops what was known about it, from memory and from the store.
         ensureKnownLoaded()
         val launch = attestedContext == null && (knownContext == null || knownContext == context)
         if (context != attestedContext) clearDerivedState(resetCounts = true, keepKnown = launch)
+        // another place was opened: a "send" not yet taken stays behind
+        if (attestedContext != context) signatureHolds.revokeReleases()
         attestedContext = context
         // what is known is the new context's from here on, read before anything asks the gate about it
         if (knownContext != context) { knownLoaded = false; knownContext = null; knownRunning = emptySet(); knownRecipe = null; knownOverflow = null; knownSettledFor = null }
@@ -1553,7 +1563,7 @@ class ConfidentialSession(
                 // The saved copy starts the check, and the directory is asked beside it (docs/SDK_ADOPTION.md, section 3.1). A stale copy can
                 // only mis-aim the node's own report and the TLS probe, never a key: the key comes from the gateway's list. When the directory
                 // names another host, those two run again there; after the adopt, one refetch does it.
-                // The reload first (backlog #78): its own 60 s floor after a failed fetch holds; a failed reload keeps the last good map.
+                // The reload first: its own 60 s floor after a failed fetch holds; a failed reload keeps the last good map.
                 val saved = services.savedDirectBase(provider.model)
                 if (!isActive || attestedContext != context) return@launch
                 suspend fun directory(): String? = CheckTimes.timed("near.ai's directory") {
@@ -1561,7 +1571,7 @@ class ConfidentialSession(
                 val moved = if (saved == null) null else async { try { directory()?.takeIf { it != saved } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { warn("[refresh] the directory: $e"); null } }
                 // No saved copy (a first check): the gateway's report and the list need no direct host, so they are asked for beside the directory
                 // and only the node's own legs wait for it. A model it lists no host for ends below as before, and what was asked is dropped. Not when
-                // the directory is asked again first ([reloadDirectory]): that check replaces a record, and its order stays (backlog #78).
+                // the directory is asked again first ([reloadDirectory]): that check replaces a record, and its order stays.
                 val asked = if (saved == null && !reloadDirectory) CompletableDeferred<String?>() else null
                 val early = asked?.let { host -> async { runCatching { fetchRecord(base, apiKey, provider, "", legLog, linksFor(gpu, null) { host.await() }) } } }
                 var gpuNodeUrl = saved ?: try { directory().also { asked?.complete(it) } } catch (e: Throwable) { early?.cancel(); throw e }
@@ -1594,8 +1604,8 @@ class ConfidentialSession(
                     return@launch
                 }
                 noConfidentialEndpoint = false
-                // Beside the fetch, not after it (backlog #52): the probe needs only the direct host, the one this record is fetched
-                // from (T4). `adopt` takes it for this attempt; a fetch that adopts nothing cancels it (finally, below). A probe that
+                // Beside the fetch, not after it: the probe needs only the direct host, the one this record is fetched
+                // from. `adopt` takes it for this attempt; a fetch that adopts nothing cancels it (finally, below). A probe that
                 // finished early is read in the step right after adopt, as a fast probe always could be.
                 // Either seam starts it: the app sets only the typed one (checkTls), so a head start keyed on verifyTls alone never ran there.
                 fun probe(host: String) = tlsSeam()?.let { seam -> tlsHeadStart.start(context, attempt) { probeTls(seam, host) } }
@@ -1641,7 +1651,7 @@ class ConfidentialSession(
             }
           } finally {
             if (attestationAttempt == attempt) {
-                // #131 (display only): a user re-verify whose fetch ran to its end, record or failure, is an attempt with a time. Set before
+                // Display only: a user re-verify whose fetch ran to its end, record or failure, is an attempt with a time. Set before
                 // the in-flight flag's touch, so the snapshot that first reads "not re-verifying" already has it. A cancelled fetch isn't one.
                 // A later fetch nobody asked for (a return, staleness) that ran to its end replaces it: the line speaks of the latest check.
                 if (isActive) lastReverify = if (userReverifyPending) ReverifyAttempt(services.now(), reverifyBefore) else null
@@ -1662,7 +1672,9 @@ class ConfidentialSession(
 
     private suspend fun fetchRecord(base: String, apiKey: String, provider: Provider, node: String, legLog: FetchLegLog, links: FetchLinks): AttestationRecord {
         val fetch = services.fetchRecord ?: throw IllegalStateException("AttestationService is not ported — no record can be fetched; failing closed")
+        val askedAtBootMs = services.bootClockMs()
         return CheckTimes.timed("the record fetched and checked") { withContext(legLog + links + front) { fetch(base, apiKey, provider.model, provider.id, node) } }
+            .also { it.askedAtBootMs = askedAtBootMs }
     }
 
     /**
@@ -1680,8 +1692,8 @@ class ConfidentialSession(
         composeFilesJob?.cancel(); composeFilesJob = null; composeWalk = null; composeFileFetches = emptyMap(); composeBodies = emptyMap()
         scopesJob?.cancel(); derivedScopes = null; readScopes = null
         // a known mismatch is about one provider and model: a switch takes it out of memory and leaves it stored, so coming back restores
-        // it (kit sendgate 0.9.13, round 5 M1; until then the switch deleted it).
-        // [keepKnown]: the first refresh after launch, which is no switch — what was stored for this context still stands (round 4).
+        // it (kit sendgate 0.9.13; until then the switch deleted it).
+        // [keepKnown]: the first refresh after launch, which is no switch — what was stored for this context still stands.
         if (keepKnown) knownSettledFor = null else dropKnown()
         nrasJob?.cancel(); nrasJob = null
         tlsJob?.cancel(); tlsJob = null
@@ -1702,7 +1714,7 @@ class ConfidentialSession(
         lastSealedE2EEVersion = null
         lastE2EEFailReason = null
         if (resetCounts) {
-            // a re-verify attempt is this provider and model's (#131): a switch shows none
+            // a re-verify attempt is this provider and model's: a switch shows none
             lastReverify = null; reverifyBefore = null; failedBeforeFetch = null
             verifiedResponseCount = 0
             mismatchedResponseCount = 0
@@ -1718,13 +1730,13 @@ class ConfidentialSession(
      * generation to keep the Ed25519 key fresh.
      */
     /**
-     * The trust sheet's re-verify (backlog #78, iOS port pending (1.2.2)): the same refresh as before, keeping the record on screen,
+     * The trust sheet's re-verify (iOS port pending (1.2.2)): the same refresh as before, keeping the record on screen,
      * but a USER re-verify: near.ai's directory is asked again before the host is resolved ([Services.reloadDirectory]).
      */
     fun reverify() = refreshAttestation(keepExisting = true, userReverify = true)
 
     /**
-     * A user re-verify ([reverify], [retryVerification]) asked, and a fetch is still in flight (backlog #78, iOS port pending (1.2.2);
+     * A user re-verify ([reverify], [retryVerification]) asked, and a fetch is still in flight (iOS port pending (1.2.2);
      * TLA+ TeemoonTrust ReverifyDone is guarded on ~fetching). The trust page's re-verify shows the small progress indicator and
      * is disabled, the title lock breathes as it does while verifying. Display only: no gate reads it, so the send block is the same
      * with it on or off. A refresh that replaces the re-verify's fetch (staleness, a return) carries it: the re-verify is done when NO
@@ -1750,17 +1762,17 @@ class ConfidentialSession(
      */
     fun retryVerification() {
         val context = activeProviderSource()?.let { "${it.id}|${it.model}" }
-        // Joined, not restarted: the retry waits for this fetch (reverifyOutcome), so it shows as the re-verify it is (backlog #78)
+        // Joined, not restarted: the retry waits for this fetch (reverifyOutcome), so it shows as the re-verify it is
         if (attestationFetchInFlight && attestationJob?.isCancelled == false && context == attestedContext) {
-            if (!userReverifyPending) reverifyBefore = failedBeforeFetch   // #131: what had failed before the fetch the retry joins
+            if (!userReverifyPending) reverifyBefore = failedBeforeFetch   // what had failed before the fetch the retry joins
             userReverifyPending = true; touch(); return
         }
-        // a user's retry is a user re-verify (backlog #78): the directory is asked again first
+        // a user's retry is a user re-verify: the directory is asked again first
         refreshAttestation(keepExisting = true, userReverify = true)
     }
 
     /**
-     * The composer's confirm/block ask (sendgate.json `sendRefetchRule` 0.9.1; iOS ConfidentialSession.refetchBeforeAsk (iOS v1.3.0)): when
+     * The composer's confirm/block ask (sendgate.json `sendRefetchRule` 0.9.1; iOS ConfidentialSession.refetchBeforeAsk (iOS v1.3.2)): when
      * [sendRefetches] says so, ask near.ai once and wait for that answer, a record or a failure, or a switch, up to [waitingUpToMs]. True:
      * the caller re-reads the gate, once (TLA+ KeyRejectedFirstSend). Before it a CONFIRM or BLOCK never reached [prepareTurn], so
      * the first send after a key saved offline asked from the offline answer (after-112 B_nearai routes 1 and 2, 2026-11-27).
@@ -1790,7 +1802,7 @@ class ConfidentialSession(
      * failed as unavailable is asked for again, so the header stops reading the offline answer without a manual re-verify. The send
      * path already refetches before it asks (sendgate 0.9.1 sendRefetchRule); this is the display's half. Only a failed fetch with
      * nothing in flight acts, through [returnRefetches]: near.ai's rejection of the key still waits out its interval, and a latest
-     * fetch that passed is left alone. A record cached beside the failure no longer stops it (backlog #78). Event-driven, never a
+     * fetch that passed is left alone. A record cached beside the failure no longer stops it. Event-driven, never a
      * polling loop.
      *
      * Android leads this: iOS release/1.1.2 has no foreground or connectivity refetch (teemoonApp's scenePhase only warms the
@@ -1800,7 +1812,7 @@ class ConfidentialSession(
         if (attestationFetchInFlight && attestationJob?.isCancelled == false || endJob?.isActive == true) { returnedMeanwhile = true; return }
         // a record that came while a service did not (Intel, AMD, NVIDIA, near.ai's list, the node): the check is made again, unless one is waiting out a busy service
         if (!attestationFetchFailed) { if (againJob?.isActive != true && unreached() != null) checkAgain(); return }
-        // Backlog #78 (iOS port pending (1.2.2); formal RefetchAfterFailedFetch): a failed latest fetch is asked again whether or not a
+        // iOS port pending (1.2.2); formal RefetchAfterFailedFetch: a failed latest fetch is asked again whether or not a
         // record is cached. refreshAttestationIfStale read only staleness once a record existed, so a refetch that failed beside a
         // record still in its age was never asked again and "couldn't reach the attestation server" stood until a relaunch.
         if (returnRefetchRule) refreshAttestation(keepExisting = true)
@@ -1812,7 +1824,7 @@ class ConfidentialSession(
             secondsSinceAttempt = attestationAttemptedAt?.let { services.now().epochSecond - it.epochSecond })
 
     /**
-     * A return to the foreground or a share arriving (backlog #52, iOS ConfidentialSession+Refresh.refreshOnReturn (iOS v1.3.0)): the
+     * A return to the foreground or a share arriving (iOS ConfidentialSession+Refresh.refreshOnReturn (iOS v1.3.2)): the
      * refetch the next send's [prepareTurn] would start, started now. A record over [ATTESTATION_MAX_AGE_SECONDS] old, or one with no
      * key, is asked for again ([refreshAttestationIfStale]'s rule); with no record only [refetchUnavailable]'s failed-fetch rule acts.
      * Once per return, never on a timer; a fetch in flight is never doubled. The gate is unchanged: the send still waits on the same
@@ -1820,7 +1832,7 @@ class ConfidentialSession(
      */
     fun refreshOnReturn() {
         if (attestationFetchInFlight && attestationJob?.isCancelled == false) return
-        // a failed latest fetch first, record or not (backlog #78): its rule, including a rejected key's interval, is refetchUnavailable's
+        // a failed latest fetch first, record or not: its rule, including a rejected key's interval, is refetchUnavailable's
         if (attestationFetchFailed || attestation == null || unreached() != null) { refetchUnavailable(); return }
         refreshAttestationIfStale()
     }
@@ -1838,9 +1850,9 @@ class ConfidentialSession(
         // Never start over a refetch that is still out: one slower than the gap between two sends would never land (security review, 2026-12-23).
         if (attestationFetchInFlight && attestationJob?.isCancelled == false) return
         val age = services.now().epochSecond - record.fetchedAt.epochSecond
-        val keyMissing = record.modelEd25519PubKey == null
+        val keyMissing = record.sealedKey == null
         if (recordNeedsRefetch(record) || keyMissing) {
-            warn("Attestation refetch: ${if (keyMissing) "Ed25519 key missing" else "stale (${age}s old)"}")
+            warn("Attestation refetch: ${if (keyMissing) "encryption key missing" else "stale (${age}s old)"}")
             refreshAttestation(keepExisting = true)
         }
     }
@@ -1862,7 +1874,7 @@ class ConfidentialSession(
         // A recipe mismatch is evidence: it stands across a refresh (audit LOW, iOS audit relayed by release 2026-12-09). Reset to null,
         // the next sealed send went out while the recipe was fetched again (provenance never holds a send), and a transient re-fetch
         // left it green.
-        // Round 3 (backlog #108, kit sendgate 0.9.10 `known: recipe`; pm 2026-12-16): it stands for this provider and model whatever the
+        // Round 3 (kit sendgate 0.9.10 `known: recipe`): it stands for this provider and model whatever the
         // refreshed record names — until then a record naming the recipe at another commit, or another node's manifests, was "a new
         // identity judged afresh" and dropped the block while its own fetch was out or failed. Only a fresh comparison that MATCHES ends
         // it (ModelLayerFetch.Verified below; until then a verified re-fetch of the same file was ignored too). A fetch failure, a fetch
@@ -1946,7 +1958,7 @@ class ConfidentialSession(
                         layerVerification = ModelLayerVerification.FETCH_FAILED
                         recipe = RecipeDigests(pinned = sha, fetched = null, commit = commit, path = path)
                     }
-                    // over 512 KB: reached, not read. Its own outcome (kit sendgate 0.9.11 `recipe: tooLarge`, audit L6): never a
+                    // over 512 KB: reached, not read. Its own outcome (kit sendgate 0.9.11 `recipe: tooLarge`): never a
                     // mismatch, never "transient", and it never ends a known mismatch
                     ModelLayerFetch.TooLarge -> {
                         layerVerification = ModelLayerVerification.TOO_LARGE
@@ -1976,7 +1988,7 @@ class ConfidentialSession(
                 return@launch
             }
             // A pass over no near.ai image vouches for nothing: read it as ProvenanceService's own fail-closed answer
-            // for a manifest with none (pm, T2 2026-11-06).
+            // for a manifest with none.
             imageProvenance = if (result is ManifestProvenance.AllVerified && result.verified.isEmpty())
                 ManifestProvenance.Incomplete(emptyList(), emptyList(), result.thirdParty) else result
           } finally {
@@ -2001,13 +2013,13 @@ class ConfidentialSession(
      * record they belong to: written before it, they took the held record's place while that one was still read ([knownRunningNow] below).
      */
     private fun adopt(record: AttestationRecord, provider: Provider, directBase: String?, gpu: GpuAnswers<GpuAnswer>?, derived: DerivedScopes?) = oneStep {
-        // An unsealed turn's block belongs to the record it went out under; the new record's verdicts gate new sends (backlog #11, iOS).
+        // An unsealed turn's block belongs to the record it went out under; the new record's verdicts gate new sends (iOS).
         // Its reply keeps its own mark (Message.isE2EE). Never clear `true`: a turn may be in flight.
         if (lastRequestUsedE2EE == false) {
             lastRequestUsedE2EE = null
             lastE2EEFailReason = null
         }
-        // A failed reply reddens the record it was checked under; this record's own verdicts colour the lock from here (backlog #120,
+        // A failed reply reddens the record it was checked under; this record's own verdicts colour the lock from here (
         // iOS TLA+ TeemoonTrust ReplyMismatchOnItsRecordOnly). Until 1.2.2 only a provider or model switch zeroed the count, so one
         // reply that failed its signature check kept "a reply didn't check out" on every chat with that model for the life of the
         // process: a re-verify fetched and checked a new record and the lock stayed red, and only a relaunch brought it back.
@@ -2016,7 +2028,7 @@ class ConfidentialSession(
         // read the count, before or after.
         clearedMismatchCount += mismatchedResponseCount
         mismatchedResponseCount = 0
-        // Android audit round 3, L4: what is known is settled against the record and the verdict it was found under, BEFORE the new record
+        // What is known is settled against the record and the verdict it was found under, BEFORE the new record
         // is in place. It was settled in verifyDcap, after `attestation = record`, with the old record's verdict still in hand: a refreshed
         // log naming only files whose digests were already held and matching dropped the block before Intel had answered for it.
         knownRunningNow(); settleKnownRecipe()
@@ -2110,11 +2122,11 @@ class ConfidentialSession(
             var outcome: RecordDcapOutcome? = null
             val service: suspend (AttestationRecord) -> RecordDcapVerification =
                 if (typed != null) { r -> front.leg({ o -> o.legs.any { it.second is DcapOutcome.CollateralOutage } }) { typed(r) }.also { outcome = it }.verification } else legacy!!
-            // A verifier that throws still answers (pm sweep 2026-11-06): no verdict read pending forever. Fail-closed,
+            // A verifier that throws still answers (sweep): no verdict read pending forever. Fail-closed,
             // as an unreachable collateral already is.
             val result = try { CheckTimes.timed("the quotes' checks after the adopt") { service(record) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 // our bug is not evidence: couldn't check, soft (near-send-gate-rule reverses trust-verifier-error's "hard")
-                // 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.0): DCAPService.verify never throws, a quote it can't
+                // 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.2): DCAPService.verify never throws, a quote it can't
                 // check is unchecked): EVERY quote of the record is unchecked, the listed enclaves' too, so the listed state reads "couldn't finish"
                 // at once and never "checking" until the verdict deadline.
                 warn("[dcap] verifier threw: $e"); couldntCheckEveryQuote(record)
@@ -2133,7 +2145,7 @@ class ConfidentialSession(
             }
             if (result.hasHardFailure) warn(result.couldntCheck?.let { "[dcap] couldn't check ${it.joinToString { k -> k.name.lowercase() }}: sending stays blocked" } ?: "[dcap] hard failure — degrading session")
             // the manager quote's verdict is what (a) waited on: the log's compose files can be compared now, off the gate (1.1.2), whatever
-            // that verdict made of the log (backlog #108: a log no hardware confirms is compared too)
+            // that verdict made of the log (a log no hardware confirms is compared too)
             verifyComposeFiles()
             touch()
         }
@@ -2166,7 +2178,7 @@ class ConfidentialSession(
         // A model node that answered with no nvidia_payload couldn't be checked (S37 B4): soft, never verified, about this record
         val payload = record.nvidiaPayload?.takeIf { it.isNotEmpty() }
         val modelAbsent = payload == null && (record.modelIntelQuote?.isNotEmpty() == true || record.modelSnp != null)
-        // Every enclave near.ai lists holds the sealed key, so each one's GPU evidence is checked like the model leg's (1.1.1 audit A3).
+        // Every enclave near.ai lists holds the sealed key, so each one's GPU evidence is checked like the model leg's.
         val listed = record.modelCandidates?.enclaves?.map { it.nvidiaPayload to record.isReadInstance(it.instanceID) } ?: emptyList()
         val listNonce = record.modelCandidates?.nonce
         if (payload == null && listed.isEmpty()) {
@@ -2251,11 +2263,11 @@ class ConfidentialSession(
             if (!isActive) return@launch
             // An SEV-SNP guest answered the probe: near.ai balances a host across guests, so it must be one the record lists and
             // teemoon verified. No such entry, or no list: the probe fails (1.2.2). And it must name the key service the list names,
-            // none included (rule A, the maintainer's decision 2026-12-17): named on the probe's guest and not the list, or the reverse, fails.
+            // none included (rule A): named on the probe's guest and not the list, or the reverse, fails.
             val settled = probe?.takeIf { it.snp && it.outcome == TlsProbeOutcome.Verified }?.let { p ->
                 val listed = attestation?.modelCandidates?.enclaves.orEmpty()
                 val id = p.snpInstanceId?.takeIf { it.isNotBlank() }
-                // unmatched because a listed entry's check couldn't finish (round 4): that cause, not "unlisted". The probe fails either way
+                // unmatched because a listed entry's check couldn't finish: that cause, not "unlisted". The probe fails either way
                 if (id == null || listed.none { it.instanceID == id && it.result == ModelCandidates.Result.Clean })
                     p.copy(outcome = attestation?.listUncheckedWhy?.let { TlsProbeOutcome.Snp(it) } ?: TlsProbeOutcome.SnpUnlisted)
                 else if (!ModelCandidates.sameKeyServiceAsList(listed.first(), p.snpKeyProviderId)) p.copy(outcome = TlsProbeOutcome.Snp(ModelCandidates.Why.KEY_PROVIDER_DIFFERS))
@@ -2280,7 +2292,7 @@ class ConfidentialSession(
         val p = provider ?: return
         if (record.providerID != p.id) return
         val host = p.openAIBaseUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() } ?: return
-        // held (audit L4): nothing reads the file yet, so nothing is written — not even the mark below
+        // held: nothing reads the file yet, so nothing is written — not even the mark below
         val store = lastPassingStore?.takeIf { it.recording } ?: return
         val mark = "${record.fetchedAt.epochSecond}.${record.fetchedAt.nano}|${record.gatewayNonce ?: ""}"
         if (lastPassingMark == mark) return
@@ -2288,15 +2300,15 @@ class ConfidentialSession(
         val entry = LastPassing.of(record, verifyValues, dcapVerification, services.now().toEpochMilli() / 1000.0)
         val model = p.model
         // off the main thread: a small file, written once per passing record
-        // under the ticket of now: a delete-all or a provider removal before it runs voids it (audit L4)
+        // under the ticket of now: a delete-all or a provider removal before it runs voids it
         val ticket = store.ticket()
         scope.launch(kotlinx.coroutines.Dispatchers.Default) { store.record(entry, host, model, ticket) }
     }
 
     /**
-     * The TLS seam the session probes through: the typed one (backlog #10 part 2) when set — it answers the same verdict
+     * The TLS seam the session probes through: the typed one (part 2) when set — it answers the same verdict
      * (`verification`) and keeps its probe values beside it, for display only — else the legacy one, which keeps none. Null when
-     * neither is set. One choice for both the head start (backlog #52) and [verifyTls], so both probe the same way.
+     * neither is set. One choice for both the head start and [verifyTls], so both probe the same way.
      */
     private fun tlsSeam(): (suspend (String) -> TlsProbeRun)? {
         services.checkTls?.let { typed -> return { url -> typed(url).let { TlsProbeRun(it.verification, it) } } }
@@ -2322,6 +2334,45 @@ class ConfidentialSession(
     // MARK: What the session means (ConfidentialSession+Verdict.swift)
 
     /** Title / ladder mismatch count. */
+    /** The open place's hold after a wrong reply signature; null when it has none, or the place is not near.ai's. */
+    val signatureHold: SignatureHold? get() = activeProviderSource()?.takeIf { it.isNearAI }?.let { signatureHolds.hold(it.model) }
+
+    /** The hold while it has something to ask: not once "send" was tapped and the turn hasn't taken it yet. */
+    val signatureCard: SignatureHold? get() = signatureHold?.takeIf { activeProviderSource()?.let { p -> !signatureHolds.hasRelease(p.model) } == true }
+
+    /** "don't send" or "retry check" on any question: an unused "send" goes with it. */
+    fun revokeSignatureRelease() { signatureHolds.revokeReleases() }
+
+    /** The card's "send". */
+    fun releaseSignatureHold() { activeProviderSource()?.let { signatureHolds.release(it.model) }; touch() }
+
+    fun checkSignatureAgain() { scope.launch { runSignatureCheck() } }
+
+    /** Makes the check for the open place, when it is held and wants one: at once after the mismatch, on return to the place, and on "check again". */
+    private suspend fun runSignatureCheck() {
+        val provider = activeProviderSource() ?: return
+        if (!provider.isNearAI || !signatureHolds.checkStarted(provider.model)) return
+        // no longer attested (near.ai moved the model): nothing to check, and the card offers another model
+        if (ProviderCapability.ATTESTATION !in provider.capabilities) { signatureHolds.checkEnded(provider.model, SignatureHold.Check.UNFINISHED); touch(); return }
+        touch()
+        val heldAt = services.now()
+        refreshAttestation()
+        attestationJob?.join()
+        settleVerifiers(verifierSettleTimeoutMs)
+        // by model, not by setup: another setup of the held model opened meanwhile is still this place
+        if (activeProviderSource()?.let { it.isNearAI && it.model.equals(provider.model, ignoreCase = true) } != true) signatureHolds.checkAbandoned(provider.model)
+        // a record asked for after the mismatch, never the one in hand
+        else signatureHolds.checkEnded(provider.model, SignatureHold.check(
+            askedAfter = attestation?.let { !it.fetchedAt.isBefore(heldAt) } == true,
+            fetchFailed = attestationFetchFailed || attestationKeyRejected,
+            hardFailure = degradeIsHardFailure, pending = sendPending,
+            policy = sendPolicy, sealable = currentTeeContext()?.e2eePeer != null))
+        touch()
+    }
+
+    /** The policy the composer asks with while the open place is held: a held place raises its card before anything else. */
+    val composerPolicy: TrustSendPolicy get() = if (signatureCard != null) TrustSendPolicy.BLOCK else sendPolicyAfterConfirmations
+
     val effectiveMismatchCount: Int get() = trustSeeds.verdict?.mismatchCount?.takeIf { it > 0 } ?: mismatchedResponseCount
 
     /**
@@ -2351,7 +2402,7 @@ class ConfidentialSession(
             // Fail-closed: if the manifest we were shown does not match what the
             // enclave actually booted, the code identity is broken regardless of E2EE.
             if (attestation.codeIdentityVerified == false) return AttestationState.DEGRADED
-            // The gateway's quote doesn't cover the key it serves, or its boot log contradicts its quote (C1, C2).
+            // The gateway's quote doesn't cover the key it serves, or its boot log contradicts its quote.
             if (attestation.gatewayEvidenceBroken) return AttestationState.DEGRADED
             // Fail-closed: the running recipe (inner compose) did not match the hash
             // the signed action log pinned. A transient fetch failure deliberately
@@ -2364,7 +2415,7 @@ class ConfidentialSession(
             if (dcapVerification?.hasHardFailure == true) return AttestationState.DEGRADED
             // Fail-closed: the action log or the boot log does not bind to the model's hardware (NearTrustScope (a)/(b)).
             if (nearScopeBroken || listedScopeBroken) return AttestationState.DEGRADED
-            // Fail-closed across a refresh (round 3): a running file already found not to match, until a fresh comparison matches.
+            // Fail-closed across a refresh: a running file already found not to match, until a fresh comparison matches.
             if (knownRunningMismatch) return AttestationState.DEGRADED
             // Fail-closed: a quote that does not echo our request nonce may be a replay.
             if (attestation.nonceEchoed == false) return AttestationState.DEGRADED
@@ -2387,7 +2438,7 @@ class ConfidentialSession(
             if (gatewayUnchecked) return AttestationState.DEGRADED
             // C3a: the list of enclaves holding the key never came, came empty or over the cap: no sealed send ([sendPolicy]).
             if (attestation.modelCandidatesListFailed) return AttestationState.DEGRADED
-            // The read node's report never came: nothing names the read enclave, so no sealed send ([sendPolicy]; backlog #11, iOS).
+            // The read node's report never came: nothing names the read enclave, so no sealed send ([sendPolicy]; iOS).
             if (attestation.readReportUnreached) return AttestationState.DEGRADED
             // 1.1.2: near.ai rejected the key the record was asked with: soft, and no send ([keyRejectedAsks]).
             if (attestation.keyRejected) return AttestationState.DEGRADED
@@ -2397,10 +2448,9 @@ class ConfidentialSession(
             // model quote read as OK (green chip) because e2eeKeyBoundToModelTEE
             // returns null — not false — when the length is wrong.
             // A record past its age whose refetch failed is no longer vouched for: soft, never green forever
-            // (trust-stale-record, the maintainer 2026-11-06).
+            // (trust-stale-record).
             if (recordStaleUnconfirmed) return AttestationState.DEGRADED
-            val key = attestation.modelEd25519PubKey
-            if (key != null && key.size != 32) return AttestationState.DEGRADED
+            val key = attestation.sealedKey
             if (key != null) {
                 // After a request: reflect actual result.
                 if (lastRequestUsedE2EE == false) return AttestationState.DEGRADED
@@ -2413,8 +2463,8 @@ class ConfidentialSession(
                     // "confirmed by Intel and NVIDIA" before either had answered. Same send gate: prepareTurn settles.
                     if (verdictsPending) return AttestationState.VERIFYING
                     // The near.ai tier is still unknown: it could resolve to third-party and the send go plain, so never
-                    // "verified" yet (iOS; chip-verifying-until-tier-known, the maintainer 2026-11-07). verdictsPending
-                    // holds the send (S30). A belt: no state reaches it with the tier UNKNOWN — still unknown, verdictsPending
+                    // "verified" yet (iOS; chip-verifying-until-tier-known). verdictsPending
+                    // holds the send. A belt: no state reaches it with the tier UNKNOWN — still unknown, verdictsPending
                     // returned VERIFYING above; given up, tierGaveUp returned DEGRADED earlier — so it is an equivalent mutant
                     // (audit, 05c07fa), kept as iOS keeps it; the invariant is held by TierDeadlineTest.
                     if (activeProviderSource()?.let { NearAIModelCatalog.confidentiality(it.model) } == NearAIModelCatalog.Confidentiality.UNKNOWN)
@@ -2439,7 +2489,7 @@ class ConfidentialSession(
     val e2eeDegradedReason: String? get() = e2eeDegradedBlock?.line
 
     /**
-     * [e2eeDegradedReason] with its failed check's kind, both chosen at the same place (security review of #137, 2026-12-19): the kind
+     * [e2eeDegradedReason] with its failed check's kind, both chosen at the same place: the kind
      * travels beside the line, so no surface reads a kind back off the copy ([FailedCheck.ofLine] is the kit vectors' map, not the
      * gate's). [checkFailure] returns this.
      */
@@ -2486,21 +2536,21 @@ class ConfidentialSession(
     /** What stands against the send, in the order it is named. Lazy: only as far as it is read. */
     private fun causes(attestation: AttestationRecord): Sequence<CheckFailure> = sequence {
             fun f(check: FailedCheck, line: String) = CheckFailure(check, line)
-            // 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.0): recordIsStaleAndUnrefreshable, right after the
+            // 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.2): recordIsStaleAndUnrefreshable, right after the
             // missing-attestation guard): a record past its age whose refetch failed is named before any other cause. attestationState and
             // sendPolicy still read recordStaleUnconfirmed where they did; only the reason's place moved.
             if (recordStaleUnconfirmed) yield(f(FailedCheck.NEAR_UNREACHABLE, FailedCheck.UNREACHED_LINE))
             // An SEV-SNP read leg names its own cause before the Intel lines below: its verdict is AMD's, never "intel dcap" (1.2.2)
             attestation.snpLegFailure?.let { yield(it) }
-            // an SEV-SNP guest answered the probe and there is no list to find it on (round 4): the list didn't load, not "not listed".
+            // an SEV-SNP guest answered the probe and there is no list to find it on: the list didn't load, not "not listed".
             // Read from the verdict, as every gate reads the probe
             if (attestation.modelCandidatesListFailed && (tlsAttestation as? TlsAttestation.Failed)?.reason == ReadEnclaveReason.TLS_SNP_UNLISTED)
                 yield(f(FailedCheck.LIST_NOT_LOADED, ListedEnclaveReason.LIST_FAILED))
             else snpTlsFailure?.let { yield(it) }
             dcapVerification?.takeIf { it.hasHardFailure }?.let { dcap ->
-                // a check that couldn't be done is said as that, never as a quote that failed (#137 round 2): the verifier failing on this
-                // phone, a revocation list outside its window, AMD's collateral unusable, alone or together (security review of #137,
-                // 2026-12-19: a listed enclave's stale AMD list read "an enclave failed"). Any evidence among them keeps evidence's line.
+                // a check that couldn't be done is said as that, never as a quote that failed: the verifier failing on this
+                // phone, a revocation list outside its window, AMD's collateral unusable, alone or together (once
+                // a listed enclave's stale AMD list read "an enclave failed"). Any evidence among them keeps evidence's line.
                 val unfinished = dcap.couldntCheckLine
                 if (unfinished != null) yield(f(FailedCheck.CHECK_UNFINISHED, unfinished)) else {
                     fun DcapVerification?.isEvidence() = this?.isHardFailure == true && (this as? DcapVerification.Failed)?.couldntCheck == null
@@ -2544,7 +2594,7 @@ class ConfidentialSession(
                 val own = if (i < listedIDs.size && attestation.isReadInstance(listedIDs[i])) sc.hardBreak(countUnconfirmedRunning = false) else null
                 (own ?: sc.listedHardBreak(countUnconfirmedRunning = false))?.let { yield(it) }
             }
-            // before (a) binds the log it may not be called signed (near-trust-scope v4): then it is the unconfirmed line (backlog #108),
+            // before (a) binds the log it may not be called signed (near-trust-scope v4): then it is the unconfirmed line,
             // which [blockFraming] returned above when it is the block's only evidence, and which never stands in for other evidence's line
             if (modelComposeIntegrityFailed && !modelRecipeUnconfirmed) yield(f(FailedCheck.CODE_MISMATCH, NearTrustScope.RECIPE_UNVERIFIED))
             if (attestation.nonceEchoed == false) yield(f(FailedCheck.NONCE, ReadEnclaveReason.NONCE))
@@ -2563,10 +2613,10 @@ class ConfidentialSession(
                 if (dcapVerification?.uncheckedReason == VERIFIER_ERROR) yield(f(FailedCheck.CHECK_UNFINISHED, VERIFIER_BROKE))
                 yield(f(FailedCheck.CHECK_UNFINISHED, INTEL_UNREACHABLE))
             }
-            // 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.0) e2eeDegradedReason): iOS's order, so the text and
+            // 1.1.1 audit integ read, item 3 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.2) e2eeDegradedReason): iOS's order, so the text and
             // the confirmation key's reason half agree when a listed GPU verdict and a read-leg fault coincide: teemoon's own fault on the GPU leg,
             // then on the TLS leg, then no GPU evidence sent, then the listed verdicts, then the GPU's own, then the TLS leg's own.
-            // teemoon's own fault is never called an outage (pm, 2026-11-06): the approved fault line, as the row says
+            // teemoon's own fault is never called an outage: the approved fault line, as the row says
             val gpu = gpuAttestation; val tls = tlsAttestation
             if (gpu is NrasVerification.Inconclusive && gpu.reason == NrasVerification.TEEMOON_FAULT) yield(f(FailedCheck.CHECK_UNFINISHED, VERIFIER_ERROR))
             // A1: the probe is of the model node's certificate, never the chat's connection (iOS)
@@ -2584,16 +2634,16 @@ class ConfidentialSession(
                 else f(FailedCheck.CHECK_UNFINISHED, "teemoon couldn't check the model node's tls certificate (unreachable)."))
             // the sender's own words: the sender's failure, whatever they say
             if (lastRequestUsedE2EE == false) lastE2EEFailReason?.let { yield(f(FailedCheck.SEND_FAILED, it)) }
-            val key = attestation.modelEd25519PubKey
+            val key = attestation.sealedKey
             // the list is where the key comes from (2026-12-22): without it, that is what is missing
             if (key == null && attestation.modelCandidatesListFailed) yield(f(FailedCheck.LIST_NOT_LOADED, ListedEnclaveReason.LIST_FAILED))
-            if (key == null || key.size != 32) yield(f(FailedCheck.KEY_UNAVAILABLE, "the model's encryption key is unavailable."))
+            if (key == null || !attestation.modelKeyUsable) yield(f(FailedCheck.KEY_UNAVAILABLE, "the model's encryption key is unavailable."))
             // a key with no quote the parser could read is unproven, evidence (iOS release/1.1.1-patch e2f62bcc, a pick of 05a4d9a0): the same line as an unbound key
             val mqv = attestation.modelQuoteVerification
             if (mqv == null) yield(f(FailedCheck.KEY_NOT_BOUND, ReadEnclaveReason.KEY_NOT_BOUND)) else if (!mqv.isVerified && attestation.modelSnp?.unfinished != true) yield(f(FailedCheck.READ_QUOTE, ReadEnclaveReason.QUOTE_FAILED))
             // with an AMD leg nobody could check only what its report carries speaks against the key
             if (attestation.e2eeKeyBoundToModelTEE == false && (attestation.modelSnp?.unfinished != true || attestation.e2eeKeyInModelReportData == false)) yield(f(FailedCheck.KEY_NOT_BOUND, ReadEnclaveReason.KEY_NOT_BOUND))
-            // LAST: GPU/TLS hard failures and a missing key name themselves first (pm 2026-11-14, iOS verify-deadline)
+            // LAST: GPU/TLS hard failures and a missing key name themselves first (iOS verify-deadline)
             if (attestation.modelCandidatesListFailed) yield(f(FailedCheck.LIST_NOT_LOADED, ListedEnclaveReason.LIST_FAILED))
             // the read node's leg never answered: what that leg kept names the kind
             if (attestation.readReportUnreached) yield(f(FailedCheck.ofGpuLeg(attestation.gpuNodeFailure), FailedCheck.UNREACHED_LINE))
@@ -2609,13 +2659,13 @@ class ConfidentialSession(
 
     /**
      * near.ai's enclave list failed, came empty or over the cap: no sealed send, the ask offers re-verify or don't send (1.1.2, iOS
-     * b6159eb0; 1.1.1 audit A8 before it). near.ai controls the list and is the party checked, so a hard break or a tier flip to plain
+     * b6159eb0). near.ai controls the list and is the party checked, so a hard break or a tier flip to plain
      * keeps its own ask, and nothing here is "send anyway".
      */
     val enclaveListFailedAsks: Boolean
         get() = attestation?.modelCandidatesListFailed == true && !degradeIsHardFailure && !sealedModelWentPlain
 
-    /** The read node's report never came beside a loaded list: no send, the ask offers re-verify or don't send (backlog #11, iOS). */
+    /** The read node's report never came beside a loaded list: no send, the ask offers re-verify or don't send (iOS). */
     val readNodeUnreachedAsks: Boolean
         get() = attestation?.readReportUnreached == true && !degradeIsHardFailure && !sealedModelWentPlain
 
@@ -2653,8 +2703,7 @@ class ConfidentialSession(
             if (att.codeIdentityVerified == false) return false
             if (att.nonceEchoed == false) return false
             if (att.candidatesBroken || att.readInstanceBroken || att.snpLegBroken || att.readReportUnreached) return false
-            val key = att.modelEd25519PubKey ?: return false
-            if (key.size != 32) return false
+            if (att.sealedKey == null) return false
             if (att.modelQuoteVerification?.isVerified != true) return false
             if (att.e2eeKeyBoundToModelTEE == false) return false
             if (gpuAttestation?.isHardFailure == true || gpuAttestation is NrasVerification.Inconclusive || gpuAttestation is NrasVerification.ListedInconclusive) return false
@@ -2673,9 +2722,9 @@ class ConfidentialSession(
     val degradeIsHardFailure: Boolean get() = hardFailure(countUnconfirmed = true)
 
     /**
-     * How a hard block is worded, the ONE value every surface reads (backlog #108 round 3, kit sendgate 0.9.10 unboundCasesRule `ask`; iOS
+     * How a hard block is worded, the ONE value every surface reads (kit sendgate 0.9.10 unboundCasesRule `ask`; iOS
      * ConfidentialSession.blockFraming): the ask (app E2EEAsk.make), the title chip and the hero (TrustVerdict.Input.blockFraming), the
-     * refusal after prepare (app postPrepareRefusal), the trust sheet's recipe row and [e2eeDegradedReason]. null: no hard block.
+     * refusal after prepare (app SendRefusalCopy.blocked), the trust sheet's recipe row and [e2eeDegradedReason]. null: no hard block.
      *
      * The send is blocked all the same ([degradeIsHardFailure], [sendPolicy]); this only chooses the words.
      * - FAILED outranks the others: any other evidence beside the unconfirmed one (TLS, NVIDIA, the nonce, a listed entry, a turn sent
@@ -2689,7 +2738,7 @@ class ConfidentialSession(
      * A seeded verdict names no cause: FAILED when it is hard.
      *
      * Until round 3 this was blockIsUnconfirmedEvidence, read by the ask alone: the chip and the refusal after prepare said "verification
-     * failed" on an unconfirmed block (Android audit M1), and a block found while the scope was in flight claimed the log was unconfirmed.
+     * failed" on an unconfirmed block (Android), and a block found while the scope was in flight claimed the log was unconfirmed.
      */
     val blockFraming: BlockFraming?
         get() {
@@ -2738,7 +2787,7 @@ class ConfidentialSession(
         // tamper/MITM with a no-bypass block.
         gpuAttestation?.let { if (it.isHardFailure && (countCouldntCheck || !it.blocksUnchecked)) return true }
         tlsAttestation?.let { if (it.isHardFailure && (countCouldntCheck || !it.unfinished(att))) return true }
-        if (att.modelEd25519PubKey != null) {
+        if (att.sealedKey != null) {
             // Plaintext went out unsealed, or the key isn't bound to a verified
             // model TEE — both are hard breaks of the E2EE guarantee.
             if (lastRequestUsedE2EE == false) return true
@@ -2765,7 +2814,7 @@ class ConfidentialSession(
             // Item 1 (iOS): the capability guard is exactly where a demoted model falls out of the gate, so this comes first.
             // Round 4 (kit sendgate 0.9.11 tier-downgrade/known-mismatch): a standing block outranks the tier-downgrade ask. Until then a
             // tier list that demoted the model turned a known mismatch's block into "send without encryption".
-            // Block first (round 5 M4; iOS sendPolicy, `standingBlock`; kit 0.9.13 tier-downgrade/known-mismatch,
+            // Block first (iOS sendPolicy, `standingBlock`; kit 0.9.13 tier-downgrade/known-mismatch,
             // tier-downgrade/never-sealed-known-mismatch, no-record/*): a known mismatch for this provider and model blocks every send,
             // plain included, with or without a record, whether or not the model is still attested or was ever sealed. Never move this
             // down. Until then a demoted model never sent to sealed fell out of the gate at the capability guard, and a model with no
@@ -2776,7 +2825,7 @@ class ConfidentialSession(
             if (keyRejectedAsks) return TrustSendPolicy.BLOCK
             val policy = TrustVerdict.sendPolicy(requiresConfirmation = requiresE2EEConfirmation, hardFailure = degradeIsHardFailure)
             // near.ai controls the list and is the party checked: a list that didn't load is never "send anyway" (the SDK's rule, 1.1.2).
-            // The same for a read node that never answered: nothing names the enclave the send would reach (backlog #11, iOS).
+            // The same for a read node that never answered: nothing names the enclave the send would reach (iOS).
             return if (policy == TrustSendPolicy.CONFIRM && (enclaveListFailedAsks || readNodeUnreachedAsks)) TrustSendPolicy.BLOCK else policy
         }
 
@@ -2787,16 +2836,16 @@ class ConfidentialSession(
 
     /**
      * A soft state in which the send would still go out sealed — the same peer the send seals to: the "still checking
-     * near.ai's hardware" confirm, never "send without encryption" (near-send-gate-rule, the maintainer 2026-11-06). The
+     * near.ai's hardware" confirm, never "send without encryption" (near-send-gate-rule). The
      * predicate is the send's own, not [e2eeBindingIntact].
      */
     val softButSealed: Boolean
         get() = !degradeIsHardFailure && currentPeerExists()
 
     /**
-     * The sent-before-confirmed mark for a reply sent sealed NOW (MessageEntity.sentBeforeConfirmed, the maintainer approved
-     * 2026-11-06): "pending|<recordKey>" while anything is still pending for this record ([sendPending], S30); "unconfirmed|<recordKey>" when a check
-     * ended without an answer and the user sent anyway (2026-12-24: such a reply had no mark); else null.
+     * The sent-before-confirmed mark for a reply sent sealed NOW (MessageEntity.sentBeforeConfirmed)
+     * "pending|<recordKey>" while anything is still pending for this record ([sendPending]); "unconfirmed|<recordKey>" when a check
+     * ended without an answer and the user sent anyway (such a reply had no mark); else null.
      * recordKey = "<fetchedAt epoch ms>|<gatewayNonce ?: gpuNonce, lowercase hex>". Resolved per record later (phase 3).
      */
     fun sentBeforeConfirmedMark(sealed: Boolean): String? {
@@ -2863,14 +2912,14 @@ class ConfidentialSession(
         // Past its hour a record is another thing to answer for: never let a "send anyway" given before cover it. Until 2026-12-23 the answer to
         // the fresh record's still-checking ask was found again while its refetch was out, and the send left unasked, sealed to the old record.
         val record = "${att.fetchedAt.toEpochMilli()}|${att.gatewayNonce ?: att.gpuNonce ?: ""}${if (recordExpired(att)) "|past its hour" else ""}"
-        // F4 strict (iOS, sendgate.json 0.5.15; the maintainer 2026-11-07): a couldn't-check already known (policy
+        // F4 strict (iOS, sendgate.json 0.5.15): a couldn't-check already known (policy
         // confirm) is what the ask answers, even while other checks run — one answer covers the record. "pending" only when
         // nothing is known yet.
         val reason = if (pending && sendPolicy != TrustSendPolicy.CONFIRM) "pending" else e2eeDegradedReason ?: ""
         return "$record|$reason"
     }
     fun hasConfirmed(pending: Boolean): Boolean {
-        // 1.1.1 audit B1 read (iOS): the tier-downgrade ask is answered only by its own "send without encryption"
+        // iOS: the tier-downgrade ask is answered only by its own "send without encryption"
         // (SealedModels.accept). A tier flip clears neither the record nor confirmedDegrades, so an earlier "send anyway" on the
         // held record must never count; what kept it shut was only that the key's reason half moves.
         if (sealedModelWentPlain) return false
@@ -2921,7 +2970,7 @@ class ConfidentialSession(
         /** (c)'s landed files are published at each stage's end and at most this often between (android-only, the send glide). */
         internal const val COMPOSE_PUBLISH_MS = 250L
         /**
-         * How long an unknown near.ai tier may hold the verdict (the maintainer 2026-11-14, "Yes", the same on both apps): past it
+         * How long an unknown near.ai tier may hold the verdict (the same on both apps): past it
          * the state settles to the soft degrade, where the send asks, instead of "verifying" forever.
          */
         const val TIER_DEADLINE_MS = 20_000L
@@ -2937,42 +2986,42 @@ class ConfidentialSession(
         const val GITHUB_WAITS_MS = 5_000L
         /** Approved 2026-12-26, the iPhone's words: a new install, and near.ai's directory doesn't answer. */
         const val NO_ADDRESS = "near.ai's address list didn't answer, so teemoon couldn't reach this model's secure enclave."
-        /** The degrade reason, and the ask's body, when the tier list never came (iOS VerdictDeadline.tierReason; the maintainer approved the verify card 2026-11-14). */
+        /** The degrade reason, and the ask's body, when the tier list never came (iOS VerdictDeadline.tierReason; the verify card). */
         const val TIER_REASON = "near.ai's model list didn't load, so teemoon couldn't confirm this model runs on its own hardware."
 
         /** Maximum age before the Ed25519 key is considered stale and refetched. */
         /**
          * How long a record is used without a new check: an hour, on the wall clock and the boot clock ([recordExpired]), as near.ai's own SDK
-         * keeps one (docs/SDK_ADOPTION.md, D4; the maintainer's call, 2026-12-22; it was 10 minutes; iOS port pending (1.2.2)). Longer than
+         * keeps one (docs/SDK_ADOPTION.md, D4; it was 10 minutes; iOS port pending (1.2.2)). Longer than
          * 10 minutes only because the age is read again at the last gate and before every later round.
          */
         const val ATTESTATION_MAX_AGE_SECONDS: Long = 3_600
         /**
-         * A verifier that threw (trust-verifier-error, the maintainer 2026-11-06): its reason line. The raw exception goes to
+         * A verifier that threw (trust-verifier-error): its reason line. The raw exception goes to
          * the log only — it is our failure, not evidence, and it names nothing the reader can check.
          */
         const val VERIFIER_ERROR = "this check failed inside teemoon, so it proves nothing."
-        /** The hero's cause when the DCAP verifier threw (after "sending is blocked."), the maintainer 2026-11-06. */
+        /** The hero's cause when the DCAP verifier threw (after "sending is blocked."). */
         const val VERIFIER_BROKE = "a hardware check broke inside teemoon."
         /**
-         * DRAFT for the maintainer's sign-off (#137 round 2; the wording follows iOS's draft, SNPDraftCopy on the iOS branch, iOS port
+         * DRAFT, not yet approved (the wording follows iOS's draft, SNPDraftCopy on the iOS branch, iOS port
          * pending (1.2.2)): near.ai's verifier could not check an Intel quote on this phone. It blocks; it says nothing about the hardware.
          */
         const val DCAP_LOCAL_FAULT = "couldn't check this Intel hardware quote on this phone."
         /** [DCAP_LOCAL_FAULT] as a quote's reason (the DCAP row and failureReason), without its full stop. */
         const val DCAP_LOCAL_FAULT_REASON = "couldn't check this Intel hardware quote on this phone"
         /**
-         * DRAFT for the maintainer's sign-off (security review of #137, 2026-12-19; iOS port pending (1.2.2)): Intel's revocation list in
+         * DRAFT, not yet approved (iOS port pending (1.2.2)): Intel's revocation list in
          * the collateral this phone fetched was outside its window (CrlExpired). The phone's date and time are the likely cause, as for
          * AMD's ([ListedEnclaveReason.AMD_CRL_STALE]). It blocks; it says nothing about the hardware.
          */
         const val INTEL_CRL_STALE = "couldn't check Intel's revocation list (check this phone's date and time)."
-        /** near-send-gate-words (the maintainer 2026-11-06): the cause when Intel couldn't be asked about a quote. */
+        /** near-send-gate-words: the cause when Intel couldn't be asked about a quote. */
         const val INTEL_UNREACHABLE = "teemoon couldn't reach Intel to check the hardware."
         const val ATTESTATION_RETRY_INTERVAL_SECONDS: Long = 60
 
         /**
-         * sendgate.json `sendRefetch` (kit 0.9.0; iOS ConfidentialSession.sendRefetches (iOS v1.3.0)): whether a send with no record asks
+         * sendgate.json `sendRefetch` (kit 0.9.0; iOS ConfidentialSession.sendRefetches (iOS v1.3.2)): whether a send with no record asks
          * near.ai again before it asks the user. [secondsSinceAttempt] null: never attempted.
          */
         fun sendRefetches(hasRecord: Boolean, lastFetchFailed: Boolean, keyRejected: Boolean, secondsSinceAttempt: Long?): Boolean {
@@ -2984,7 +3033,7 @@ class ConfidentialSession(
         }
 
         /**
-         * Whether a return (to the foreground, or of the network) asks near.ai again after a failed fetch (backlog #78, iOS
+         * Whether a return (to the foreground, or of the network) asks near.ai again after a failed fetch (iOS
          * formal Return, RefetchAfterFailedFetch). [sendRefetches]'s rule without its record clause: a failed latest
          * fetch is asked again beside a cached record too. near.ai's rejection of the key still waits out
          * [ATTESTATION_RETRY_INTERVAL_SECONDS] (the same key gets the same answer); an unreachable answer is asked again at once.

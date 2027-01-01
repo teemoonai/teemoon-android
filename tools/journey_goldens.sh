@@ -36,7 +36,7 @@ adb shell rm -rf "$remote" >/dev/null 2>&1 || true
 # ONE CLASS PER GRADLE CALL, as tools/device.sh does. A comma list in the runner argument ran only the first
 # class: GroundedTurnTest's golden was never verified from 2026-09-16 until 2026-09-22, and drifted 14% unseen.
 # Pin ANDROID_SERIAL when a phone is plugged in too — a connected run targets every attached device.
-classes=(ai.teemoon.app.UserJourneysTest ai.teemoon.app.GroundedTurnTest)
+classes=(ai.teemoon.app.ChatJourneysTest ai.teemoon.app.FirstRunJourneysTest ai.teemoon.app.HomeServerJourneysTest ai.teemoon.app.PhoneModelJourneysTest ai.teemoon.app.PlacesJourneysTest ai.teemoon.app.SettingsJourneysTest ai.teemoon.app.TrustJourneysTest ai.teemoon.app.WebSearchJourneysTest ai.teemoon.app.GroundedTurnTest)
 status=0
 # NO HIDDEN CRASHES: Gradle's status alone passed a class whose instrumentation crashed part-way when the result
 # still read failures="0" — the journeys after the crash never ran, so none failed. Each class's result directory and
@@ -53,7 +53,7 @@ for cls in "${classes[@]}"; do
   set +e; ./gradlew -q :app:connectedDebugAndroidTest "${args[@]}" 2>&1 | tee "$log"; s=${PIPESTATUS[0]}; set -e
   adb shell pm grant "$app_id" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
   [ $s -ne 0 ] && { echo "$cls FAILED"; status=$s; }
-  set +e; python3 -I tools/check_instrumentation.py "$results" --source "app/src/androidTest/kotlin/ai/teemoon/app/${cls##*.}.kt" --log "$log"; c=$?; set -e
+  set +e; python3 -I tools/check_instrumentation.py "$results" --source "$(ls app/src/{androidTest,sharedTest}/kotlin/ai/teemoon/app/${cls##*.}.kt 2>/dev/null)" --log "$log"; c=$?; set -e
   if [ $c -ne 0 ]; then echo "$cls CRASHED (instrumentation did not run to completion)"; if [ $status -eq 0 ]; then status=1; fi; fi
 done
 case "$mode" in

@@ -1,4 +1,4 @@
-// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.3.0; 13 of 13 — the refresh/refreshAll four landed with
+// ports: teemoonTests/LiveCatalogStoreTests.swift (iOS v1.3.2; 13 of 13 — the refresh/refreshAll four landed with
 //        the store's fetch wiring, 2026-09-22), plus two Android-only cases on the read-back host rule.
 package ai.teemoon.providers
 
@@ -79,7 +79,7 @@ class LiveCatalogStoreTest {
     }
 
     /**
-     * The maintainer's Pixel, 2026-11-11 ("around 600ms lag on every click", new in 1.1): allModels — reached from the
+     * Seen on a Pixel (around 600 ms of lag on every click, new in 1.1): allModels — reached from the
      * chat's composition through AppState.canSeeImages — listed the directory and read and decoded EVERY saved list on
      * every call, keeping nothing it read. The directory is read once per store; what this store records later it holds
      * in memory as it writes. A list another store writes afterwards is therefore not read — the app has one store.
@@ -368,7 +368,7 @@ class LiveCatalogStoreTest {
     }
 
     /**
-     * review sweep 2026-11-06 (Android-only): a list that throws (not a cancel) left its in-flight entry behind, so every
+     * Android-only: a list that throws (not a cancel) left its in-flight entry behind, so every
      * later refresh of that server awaited a fetch that would never finish. A throw ends the fetch like a failure.
      */
     @Test fun aListThatThrowsDoesNotWedgeTheNextRefresh() = runTest {

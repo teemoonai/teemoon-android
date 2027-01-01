@@ -1,6 +1,6 @@
-// ports: teemoonTests/ProviderTests.swift (iOS v1.3.0; the suites not already in ProviderTest/ProviderHealingTest/
+// ports: teemoonTests/ProviderTests.swift (iOS v1.3.2; the suites not already in ProviderTest/ProviderHealingTest/
 //        NearAIModelCatalogTest: sameEndpoint, openAIBaseURL, isValid, console recovery, codable, equatable, deprecation),
-//        teemoonTests/teemoonTests.swift (iOS v1.3.0; the two endpoint-scheme tests; splitEndpoint is EndpointScheme.split)
+//        teemoonTests/teemoonTests.swift (iOS v1.3.2; the two endpoint-scheme tests; splitEndpoint is EndpointScheme.split)
 package ai.teemoon.providers
 
 import kotlinx.serialization.json.Json
@@ -83,8 +83,8 @@ class ProviderValidityTest {
 
     @Test fun capabilities_trueForNearAI() {
         assertTrue(ProviderCapability.ATTESTATION in p("near.ai", "https://cloud-api.near.ai/v1", "z-ai/glm-5.3-flash").capabilities)
-        // An id no rule names claims no e2ee until the catalogue says own fleet (iOS, audit gardener ), but its
-        // send still goes through the attested gate, never plain without asking (iOS, the review's option A, 2026-10-31).
+        // An id no rule names claims no e2ee until the catalogue says own fleet (iOS, audit gardener), but its
+        // send still goes through the attested gate, never plain without asking (iOS, option A).
         val unlisted = p("near.ai", "https://cloud-api.near.ai/v1", "test")
         assertFalse(unlisted.claimsEndToEndEncryption)
         assertTrue(ProviderCapability.ATTESTATION in unlisted.capabilities)

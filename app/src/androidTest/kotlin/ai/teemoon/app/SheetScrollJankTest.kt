@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
-// android-only: a sheet's list under flings (perf/120-sheet-scroll, the maintainer on the Pixel, build 32b9b10f, via 2026-12-09:
-// "scroll performance is slow on sheets now"). Two sheets, each in dark and in light (the app's own appearance setting, so
+// android-only: a sheet's list under flings (perf/120-sheet-scroll, on a Pixel, build 32b9b10f,
+// scrolling sheets was slow). Two sheets, each in dark and in light (the app's own appearance setting, so
 // light draws Lift's rows with their shadow and hairline):
 //   - the where sheet at its full height: a fireworks setup with 16 equipped models makes it long enough to fling;
 //   - the model browser (fireworks' "browse"): 120 models in six vendor groups.
@@ -9,7 +9,7 @@ package ai.teemoon.app
 // the activity's window collects every frame from the first fling to the last one's settle; logcat (tag teemoon,
 // "[sheetscroll]") and sheetscroll/<scenario>.txt get the frame count, p50 / p90 / p99 / max, frames over one refresh and
 // jank (JankStats' heuristic: over twice the refresh interval), and p50/p99 per stage.
-// THE BAR (2026-12-09): each scenario's p90 within +10% of 4d7bec30's, the build before the continuous corner, and its jank
+// THE BAR: each scenario's p90 within +10% of 4d7bec30's, the build before the continuous corner, and its jank
 // no more than 1.5x 4d7bec30's (LIMITS; 4d7bec30 on the Pixel 10 Pro, 2026-12-09 18:15). One refresh at 120 Hz (8.3 ms) was
 // the first bar; 4d7bec30 itself reads p90 11.5-12.6 ms, so it measured the sheets, not this regression.
 //

@@ -68,7 +68,7 @@ class GoldenRule : TestRule {
 
     /**
      * The device's own status bar, at least [STATUS_BAR_PX]: 68dp (179px) on the Pixel 10 Pro (136px on the teemoon AVD), where a 90px band left
-     * the notification icons in the compared rows — and in the saved images (2026-11-06).
+     * the notification icons in the compared rows — and in the saved images.
      */
     private val statusBarPx by lazy {
         val res = android.content.res.Resources.getSystem()
@@ -82,7 +82,7 @@ class GoldenRule : TestRule {
     }
 
     /**
-     * Every saved image has its status bar blanked: on the owner's phone it carries his notifications and VPN key, and
+     * Every saved image has its status bar blanked: on a real phone it carries the user's notifications and VPN key, and
      * goldens are committed (and may reach the public repo). Nothing compared lives there.
      */
     private fun save(b: Bitmap, f: File) {

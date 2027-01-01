@@ -1,11 +1,11 @@
-// protects (security review of the engine plan, 2026-12-20): Jetpack JavaScriptEngine is the verifier's engine and nothing
+// protects (security review of the engine plan): Jetpack JavaScriptEngine is the verifier's engine and nothing
 // else's. The app has one JavaScriptSandbox process; anything else evaluated in it would share the process that computes the trust
 // verdict, and a heap-limit hit by anyone kills it for everyone. Future skills run in WebView renderers, never here. The rule, in
-// SECURITY.md: no class outside the verifier engine package (`ai.teemoon.nearai.verifier.android`) references
+// SECURITY.md: no class outside the verifier engine package (`ai.near.inference.verifier.android`) references
 // `androidx.javascriptengine`, and no module but :nearai-verifier-android (and the vendored SDK adapter it builds) declares it, by name
-// or through a version-catalog alias. And the SDK's own way in (round 3 of the review): the engine's seam (SandboxConnector,
-// PendingSandbox, Sandbox, SandboxIsolate), its test hooks (EngineHooks, callUnpinned, withHooks; round 4) and the adapter's
-// AndroidSandboxConnector are named by no class outside `ai.teemoon.nearai.verifier`, and only AppState names AndroidVerifierEngine. Kotlin's `internal` already stops Kotlin callers; this scan stops Java ones too.
+// or through a version-catalog alias. And the SDK's own way in (from a security review): the engine's seam (SandboxConnector,
+// PendingSandbox, Sandbox, SandboxIsolate), its test hooks (EngineHooks, callUnpinned, withHooks) and the adapter's
+// AndroidSandboxConnector are named by no class outside `ai.near.inference.verifier`, and only AppState names AndroidVerifierEngine. Kotlin's `internal` already stops Kotlin callers; this scan stops Java ones too.
 package ai.teemoon.app
 
 import org.junit.Assert.assertEquals
@@ -19,7 +19,7 @@ class JsEngineConfinementTest {
     private val needleSlash = listOf("androidx", "javascriptengine").joinToString("/")
     private val needleDot = listOf("androidx", "javascriptengine").joinToString(".")
 
-    private val allowedPackage = "ai/teemoon/nearai/verifier/android/"
+    private val allowedPackage = "ai/near/inference/verifier/android/"
 
     private val repo = File("..").canonicalFile
 
@@ -90,11 +90,11 @@ class JsEngineConfinementTest {
 
     // The seam's classes, the engine's test hooks and the adapter's connector, as a class file names them (a class reference, a
     // descriptor, a nested class); and the engine's test-only entries, as a member reference names them (Kotlin mangles an internal
-    // member's name: callUnpinned$<module>). Round 4 (N2) added PendingSandbox, EngineHooks, callUnpinned and withHooks.
+    // member's name: callUnpinned$<module>). Round 4 added PendingSandbox, EngineHooks, callUnpinned and withHooks.
     private val seamName = Regex(
-        """ai/teemoon/nearai/verifier/(SandboxConnector|PendingSandbox|Sandbox|SandboxIsolate|EngineHooks|android/AndroidSandboxConnector)([;$]|$)""" +
+        """ai/near/inference/verifier/(SandboxConnector|PendingSandbox|Sandbox|SandboxIsolate|EngineHooks|android/AndroidSandboxConnector)([;$]|$)""" +
             """|^(callUnpinned|withHooks)(\$|$)""")
-    private val engineEntry = Regex("""ai/teemoon/nearai/verifier/android/AndroidVerifierEngine([;$]|$)""")
+    private val engineEntry = Regex("""ai/near/inference/verifier/android/AndroidVerifierEngine([;$]|$)""")
 
     /** The seam names a constant-pool string holds, as the patterns above capture them (a class's or a member's name). */
     private fun seamHits(constant: String): Set<String> =
@@ -102,7 +102,7 @@ class JsEngineConfinementTest {
 
     /**
      * What the scan must find inside the engine package, so that it is known to catch each outside: the seam's classes, the
-     * engine's test hooks and its test-only entries (security review of, round 4, N2).
+     * engine's test hooks and its test-only entries (from a security review).
      */
     private val seamNeedles = setOf("SandboxConnector", "PendingSandbox", "Sandbox", "SandboxIsolate", "EngineHooks", "callUnpinned", "withHooks")
 
@@ -113,12 +113,12 @@ class JsEngineConfinementTest {
         val needlesSeenInside = mutableSetOf<String>()
         for ((name, bytes) in projectClasses()) {
             val strings = utf8Constants(bytes)
-            val inside = name.startsWith("ai/teemoon/nearai/verifier/")
+            val inside = name.startsWith("ai/near/inference/verifier/")
             strings.firstOrNull { seamHits(it).isNotEmpty() }?.let { hit -> if (inside) seamSeenInside = true else seamOffenders += "$name -> $hit" }
             if (inside) strings.forEach { needlesSeenInside += seamHits(it) }
             if (!inside && strings.any { engineEntry.containsMatchIn(it) }) entryUsers += name
         }
-        assertEquals("only ai.teemoon.nearai.verifier may name the engine's seam or AndroidSandboxConnector", emptyList<String>(), seamOffenders)
+        assertEquals("only ai.near.inference.verifier may name the engine's seam or AndroidSandboxConnector", emptyList<String>(), seamOffenders)
         // a scan that never saw the seam would pass: the engine and the adapter name it
         assertTrue("the seam was found inside the engine package", seamSeenInside)
         assertEquals("what the scan catches inside the engine package", seamNeedles, needlesSeenInside - "android/AndroidSandboxConnector")

@@ -1,9 +1,9 @@
-// spec: teemoon-ios docs/IMAGES.md §4b (iOS v1.3.0; phone image memory, decided at run time; the maintainer 2026-11-12)
+// spec: teemoon-ios docs/IMAGES.md §4b (iOS v1.3.2; phone image memory, decided at run time)
 package ai.teemoon.providers
 
 /**
- * Whether this phone can run an image turn on a phone model, decided at run time from memory (the maintainer
- * 2026-11-12: "i dont like statically fixing requirements when it can be done dynamically"): the model's measured need,
+ * Whether this phone can run an image turn on a phone model, decided at run time from memory (a
+ * fixed requirement is avoided where it can be worked out on the phone): the model's measured need,
  * this phone's ceiling — the most the app could ever have — and what is free now. Replaces the fixed RAM floor.
  */
 object PhoneImageMemory {

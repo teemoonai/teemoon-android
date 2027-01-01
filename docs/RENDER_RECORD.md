@@ -8,8 +8,8 @@ number whether or not anyone wrote it down, which no source-reading check can se
 
 `RenderRecorder` (`app/src/main/kotlin/ai/teemoon/app/RenderRecord.kt`) records, per element, the values Compose
 actually resolved — type, spacing, colour token, size. It is inert in production: nothing in the app installs a
-recorder, so a call site is a null check and nothing else. `RenderRecordTest` installs one under Paparazzi and writes
-each screen's record to `app/build/renderRecord/` on every `./gradlew test`.
+recorder, so a call site is a null check and nothing else. The test that wrote
+each screen's record to `app/build/renderRecord/` (`RenderRecordTest`) was removed on 2026-12-31 and is in the git history.
 
 ## The join: rendered text, not a hand-assigned role
 

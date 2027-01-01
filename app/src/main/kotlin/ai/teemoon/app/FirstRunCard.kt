@@ -8,15 +8,15 @@ import ai.teemoon.providers.WhereGetPolicy
 import java.util.Locale
 
 /**
- * THE switch for the larger first-run redesign (#65): the empty chat's setup card, its download card, and holding a message
- * until a download finishes. Off since 1.2.2 (the maintainer's call, 2026-12-22: the 1.2.1 first-run flow, with its screens
- * improved); the code and its tests stay for a later release. Compile-time: off, no card is drawn, no message can become
+ * THE switch for the larger first-run redesign: the empty chat's setup card, its download card, and holding a message
+ * until a download finishes. Off since 1.2.2 (the 1.2.1 first-run flow, with its screens
+ * improved, is used instead); the code and its tests stay for a later release. Compile-time: off, no card is drawn, no message can become
  * held, and one an earlier beta held is never sent by itself (HeldSendMachine.mayHold).
  */
 object FirstRunRedesign { const val ON = false }
 
 /**
- * What the empty chat shows (#65 1a, 4a): the setup card, the download card, or nothing (the moon). The composable
+ * What the empty chat shows: the setup card, the download card, or nothing (the moon). The composable
  * draws this; it does not decide. See FirstRunCardTest. Copy is DRAFT, iOS's word for word ([FirstRunCopy]).
  */
 object FirstRunCard {
@@ -86,7 +86,7 @@ object FirstRunCard {
             mayNotFit = WhereGetPolicy.recommendedPhoneModel(catalog = catalog, totalBytes = totalBytes) == null))
     }
 
-    /** F2's key panel (#65 keys) never stacks under the setup card: an empty chat with the card up shows the card. */
+    /** F2's key panel (keys) never stacks under the setup card: an empty chat with the card up shows the card. */
     fun keyPanelShows(card: State, inThread: Boolean): Boolean = inThread || card == State.Hidden
 
     sealed interface Tap {

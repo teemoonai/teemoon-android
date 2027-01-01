@@ -1,10 +1,10 @@
-// An optional transport on OkHttp, for apps that already ship it (the maintainer's call, 2026-12-22). The SDK's default stays
+// An optional transport on OkHttp, for apps that already ship it. The SDK's default stays
 // UrlConnectionTransport, which needs no dependency; nothing in :sdk, :testing or the AAR depends on this module.
 plugins {
     kotlin("jvm")
 }
 
-group = "ai.teemoon.nearai"
+group = "ai.near"
 version = "0.0.0"
 base { archivesName.set("inference-sdk-okhttp") }
 
@@ -28,7 +28,7 @@ java {
 }
 
 kotlin {
-    // Every public declaration says so, and its type (the maintainer's call, 2026-12-22).
+    // Every public declaration says so, and its type.
     explicitApi()
     // The public API is written to api/ and compared in CI: ./gradlew :okhttp:checkKotlinAbi; after an intended change, :okhttp:updateKotlinAbi.
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)

@@ -1,4 +1,4 @@
-// android-only: the settings page's version line (backlog #64, the beta line #138; iOS port pending (1.2.2))
+// android-only: the settings page's version line (the beta line; iOS port pending (1.2.2))
 package ai.teemoon.app
 
 import android.content.Context
@@ -9,11 +9,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * The quiet line at the foot of settings that says which build this is (backlog #64: there was no way to tell which dev
+ * The quiet line at the foot of settings that says which build this is (there was no way to tell which dev
  * build was on the Pixel). Copying it (long press) copies the same string.
  *
  * A store build reads "teemoon 1.2.2 (3921)". A build that carries a commit ([BuildConfig.DEV_SHA]: debug, and the dev app
- * ai.teemoon.dev) reads "teemoon 1.2.2 beta · Dec 18, 08:10 · ba6e646" (the maintainer's call, 2026-12-18: "(73) · dev
+ * ai.teemoon.dev) reads "teemoon 1.2.2 beta · Dec 18, 08:10 · ba6e646" ("(73) · dev
  * e79066555" did not say which build it was). "beta" stands for the build number and "dev": versionName is the release this
  * line will ship, and versionCode only moves at the cut. The date and time are when the build was made
  * ([DevBuildStamp.builtAt], the dev app only), in the phone's own zone, locale and 12/24-hour setting.

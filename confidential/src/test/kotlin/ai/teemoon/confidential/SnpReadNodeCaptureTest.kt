@@ -1,7 +1,7 @@
 // protects: the read enclave of an SEV-SNP deployment never passes on evidence teemoon has not checked. The direct host's
 // three legs for DeepSeek-V4.1-Flash-1214-abliterated, captured keyless 2026-12-17T10:08Z with one nonce, byte for byte
 // (public attestation data). They pin (1) what AMD's report binds on each leg, (2) that as served each leg is genuine and
-// clean though its signed launch names no key service (rule A, the maintainer's decision 2026-12-17), and (3) that with no AMD
+// clean though its signed launch names no key service (rule A), and (3) that with no AMD
 // check wired the legs are not read and block. SnpReadLegTest runs the whole fleet, with and without a key service named.
 // iOS port pending (1.2.2).
 package ai.teemoon.confidential
@@ -64,7 +64,7 @@ class SnpReadNodeCaptureTest {
         assertEquals(setOf("1ca6cfaea46cc0f621f76fb00fa6f0aefe9a84fb", "de7ffef4ca1de93708b4009d2e0ec417896d49c2"), instances)
     }
 
-    /** As served, checked as the fetch checks a leg: AMD vouches for each, every binding holds, and each is clean (rule A, the maintainer's decision 2026-12-17). */
+    /** As served, checked as the fetch checks a leg: AMD vouches for each, every binding holds, and each is clean (rule A). */
     @Test fun asServedEachReadLegIsGenuineAndClean() = runTest {
         val amd = AmdFixtures.check
         val bound = mapOf(
@@ -86,7 +86,7 @@ class SnpReadNodeCaptureTest {
         val model = AttestationService.snpLeg(leg("model"), bound.getValue("model"), nonce, amd, capturedAt)!!
         val node = AttestationService.snpLeg(leg("gpu"), bound.getValue("gpu"), nonce, amd, capturedAt)!!
         val c = LiveDsv41.snpAbliterated
-        val record = AttestationRecord.preview.copy(model = this@SnpReadNodeCaptureTest.model, modelEd25519PubKey = bound.getValue("model"), modelIntelQuote = "", gpuIntelQuote = "",
+        val record = AttestationRecord.preview.copy(model = this@SnpReadNodeCaptureTest.model, sealedKey = NearSealedKey.today(bound.getValue("model")), modelIntelQuote = "", gpuIntelQuote = "",
             modelQuoteVerification = model.verification, gpuQuoteVerification = node.verification, modelSnp = model, gpuSnp = node, gpuNodeReport = leg("gpu"),
             modelNonce = nonce, gpuNonce = nonce, modelCandidates = ModelCandidates.enclaves(c.body, c.nonce, c.key, AttestationService.snpAnswers(c.body, amd, AmdFixtures.CAPTURED_AT)))
         assertNull(record.snpLegFinding)
@@ -102,7 +102,7 @@ class SnpReadNodeCaptureTest {
         val node = AttestationService.fetchGpuData("https://direct.invalid/v1", model, { _, _ -> 200 to bytes("gpu") }, { null })!!
         assertNull(node.quoteVerification)
         val c = LiveDsv41.snpAbliterated
-        val record = AttestationRecord.preview.copy(model = model, modelEd25519PubKey = modelLeg.ed25519PubKey, modelQuoteVerification = null,
+        val record = AttestationRecord.preview.copy(model = model, sealedKey = NearSealedKey.today(modelLeg.ed25519PubKey), modelQuoteVerification = null,
             modelIntelQuote = "", gpuNodeReport = node.report, gpuQuoteVerification = node.quoteVerification, gpuIntelQuote = node.intelQuote,
             modelCandidates = ModelCandidates.enclaves(c.body, c.nonce, c.key))
         assertNull(record.readInstanceID)

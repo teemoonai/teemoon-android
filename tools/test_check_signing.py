@@ -3,7 +3,7 @@
 
     python3 -I tools/test_check_signing.py     (or: python3 -I -m pytest tools/test_check_signing.py)
 
-The rule (the maintainer's call, 2026-12-18): the app key never signs anything installed as ai.teemoon.dev, and the dev
+The rule: the app key never signs anything installed as ai.teemoon.dev, and the dev
 key never signs anything else. The pure verdict is checked on fingerprints; the artifact reader on real signatures (an
 APK signed by apksigner, a bundle by jarsigner) made from throwaway keys. The signature cases need the SDK's apksigner
 and the JDK's keytool / jarsigner and are skipped, saying so, where those are missing.

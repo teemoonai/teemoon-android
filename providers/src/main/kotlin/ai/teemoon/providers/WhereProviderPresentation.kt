@@ -1,7 +1,7 @@
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; adds presetCaption)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; browseModels only: the saved live list)
-// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.0; offersLoader, liveModelsLoader)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; chipLabel, modelLabel(catalogName:): the chip names the model as its /models did)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; adds presetCaption)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; browseModels only: the saved live list)
+// ports: teemoon/Presentation/WhereProviderPresentation.swift (iOS v1.3.2; offersLoader, liveModelsLoader)
 package ai.teemoon.providers
 
 
@@ -21,10 +21,10 @@ object WhereProviderPresentation {
      * in which case the name IS the label and is not repeated.
      */
     /**
-     * The model chip's words: the saved catalogue's name for the model (iOS UI audit #5 — the chip read
+     * The model chip's words: the saved catalogue's name for the model (iOS's chip once read
      * "glm-5p3-flash"), else [modelLabel]. The name is whatever the server's own /models answered, as the store
      * saved it; teemoon ships no table of names. The store is passed in (iOS: `LiveCatalogStore.shared`), as for
-     * [browseModels]. Android's chip read the raw id tail until backlog #45.
+     * [browseModels]. Android's chip read the raw id tail at first.
      */
     fun chipLabel(forProvider: Provider, store: LiveCatalogStore): String {
         val saved = store.allModels(forProvider.endpoint)
@@ -87,7 +87,7 @@ object WhereProviderPresentation {
 
     /**
      * near.ai runs some models in enclaves and proxies others: the tag is news there, noise elsewhere.
-     * near.ai's per-model tiers, only where the route can seal: never over the Messages wire (iOS port pending (1.2.2), backlog #23).
+     * near.ai's per-model tiers, only where the route can seal: never over the Messages wire (iOS port pending (1.2.2)).
      * THE ONE RULE for a saved setup and for the provider editor's endpoint field alike ([AddEditProviderModel.showsInlineTiers]): the
      * editor read the host alone and drew "end-to-end encrypted" badges for `cloud-api.near.ai/v1/messages` (1.2.2 security review).
      */

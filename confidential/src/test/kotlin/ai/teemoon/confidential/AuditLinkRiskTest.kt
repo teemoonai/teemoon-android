@@ -1,5 +1,5 @@
-// the review's audit-index sweep, 2026-11-06: each risk as a test that fails while the risk is real. The fixes change
-// what the ladder shows, so they wait for the review's review page; until then the failing cases are @Ignore'd with the reason.
+// Each risk as a test that fails while the risk is real. The fixes change
+// what the ladder shows, so they wait for approval; until then the failing cases are @Ignore'd with the reason.
 package ai.teemoon.confidential
 
 import org.junit.Assert.assertEquals
@@ -37,7 +37,7 @@ class AuditLinkRiskTest {
         assertNull(model(failed, ModelLayerVerification.VERIFIED).configAuditURL)
     }
 
-    /** (e) The reviewer's deployed-state is matched as written: "ON" sank a live finding to latent. */
+    /** (e) The reviewed deployed-state is matched as written: "ON" sank a live finding to latent. */
     @Test fun aFindingMarkedOnInAnyCaseIsLive() {
         val f = NodeFinding(id = "f", severity = "high", deployed = "ON", qualifier = null, title = "prompt logged", source = "sglang", url = "https://x")
         assertEquals(listOf("f"), splitNodeFindings(listOf(f)).live.map { it.id })

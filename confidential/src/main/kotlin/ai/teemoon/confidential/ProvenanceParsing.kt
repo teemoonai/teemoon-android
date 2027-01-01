@@ -1,8 +1,8 @@
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; the pure manifest parsers only: imageRefs,
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; the pure manifest parsers only: imageRefs,
 //        tagPinnedImageRefs, fullImageRef, dockerfileBaseImage, hasInEnclaveEngineBuild, githubRepo,
 //        isNearAIImage. The GitHub-attestation fetch, verifyManifests and the caches are NOT here.)
-// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.0; fallbackRepos, githubRepos(forImage:))
-//        + a5a3f6d3 (1.1.1 audit C5: repoAliases gains compose-manager-otelcol; internal so the alias tests pin it)
+// ports: teemoon/Confidential/ProvenanceService.swift (iOS v1.3.2; fallbackRepos, githubRepos(forImage:))
+//        + a5a3f6d3 (repoAliases gains compose-manager-otelcol; internal so the alias tests pin it)
 package ai.teemoon.confidential
 
 import kotlinx.serialization.json.JsonArray

@@ -3,8 +3,8 @@ package ai.teemoon.app
 import ai.teemoon.confidential.OkHttpTlsProbe
 import ai.teemoon.confidential.TlsAttestationVerifier
 import ai.teemoon.confidential.TlsProbeResult
-import ai.teemoon.nearai.testing.LocalTestServer
-import ai.teemoon.nearai.testing.TestCertificate
+import ai.near.inference.testing.LocalTestServer
+import ai.near.inference.testing.TestCertificate
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers

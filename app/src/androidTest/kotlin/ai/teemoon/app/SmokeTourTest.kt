@@ -1,7 +1,7 @@
 package ai.teemoon.app
 
-// The device smoke tour, run before every dev install while the UI iterates (the maintainer 2026-11-30: "Is there a general way to smoke
-// test via simulator?"). Two tours, one light and one dark (2026-12-12: the per-theme tours cost ~45 min for one real catch
+// The device smoke tour, run before every dev install while the UI iterates (a general way to smoke
+// test on an emulator). Two tours, one light and one dark (the per-theme tours cost ~45 min for one real catch
 // in 30 days; iOS trims the same): each is teemoon at font 1.0, then the theme-specific guards in every other theme (below), then
 // teemoon at font scale 2.0. A pass: the empty chat with the keyboard down
 // and up (a theme's hero art, the coconut can's hidden theme art, shows and gives way), a new chat with the keyboard up and send
@@ -94,14 +94,14 @@ class SmokeTourTest {
         fontScaleWas?.let { shell("settings put system font_scale $it"); fontScaleWas = null }
     }
 
-    // MARK: one tour per mode (2026-12-12; the per-theme tours, one test per theme, are gone)
+    // MARK: one tour per mode (the per-theme tours, one test per theme, are gone)
 
     @Test fun light() = tour(AppAppearanceMode.LIGHT)
     @Test fun dark() = tour(AppAppearanceMode.DARK)
 
     /**
      * One mode's tour: teemoon at the phone's font scale with every other theme's guards, then teemoon at the largest text
-     * (system font scale 2.0, put back after; the chat filter's menu and token at the largest text in both modes, 2026-12-01,
+     * (system font scale 2.0, put back after; the chat filter's menu and token at the largest text in both modes,
      * and the end rule held where the reply overflows). Both passes and every theme's guards run even when one fails, so the
      * sheets have every shot they can; the test fails at the end with each one's reason.
      */
@@ -185,7 +185,7 @@ class SmokeTourTest {
 
         // 3. the reply, then the generated title in the header
         compose.onAllNodes(hasTestTag("chat.send"))[0].performClick()
-        // mid-stream: is the reply themed while it streams? (the maintainer saw iPhone's coconut reply stream as plain text, 2026-11-30)
+        // mid-stream: is the reply themed while it streams? (saw iPhone's coconut reply stream as plain text)
         waitFor("the stream to be held mid-reply", 30_000) { s.streamHeld && exists("Paragraph 1:") }
         hideKeyboard()
         val streaming = node(hasText("Paragraph 0:", substring = true))
@@ -198,9 +198,9 @@ class SmokeTourTest {
         hideKeyboard()
         waitFor("the generated title in the header", 15_000) { headerShows("lisbon weekend plan") }
         step("reply-title")
-        // 3b. in a chat too, the keyboard never changes the character's frame (the maintainer on 2959b997: "Character shrinks when
-        // keyboard showing"; 2026-12-03), and the chat's frame is the empty chat's (2026-12-05, one size everywhere,
-        // after the maintainer: "the moon icon (and perhaps others) is still oversized when the keyboard is showing")
+        // 3b. in a chat too, the keyboard never changes the character's frame (on 2959b997 the character shrank with the
+        // keyboard up), and the chat's frame is the empty chat's (one size everywhere:
+        // a larger one looked oversized with the keyboard up)
         waitFor("the keyboard down", 5_000) { !imeVisible() }; settle(700)
         val chatDown = characterFrame(theme)
         sameCharacterFrame("${theme.stored} $label empty chat vs chat, keyboard down", emptyDown, chatDown)
@@ -209,7 +209,7 @@ class SmokeTourTest {
         val tapped = android.os.SystemClock.uptimeMillis()
         tapComposer()
         waitFor("the keyboard", 5_000) { imeVisible() }
-        // still up 1 s after the tap (2026-12-05): on e9fb2c08 it showed and the app's own insets controller put it away
+        // still up 1 s after the tap: on e9fb2c08 it showed and the app's own insets controller put it away
         // ~50 ms later, in a chat with a reply, light and dark, every theme on the Pixel (fix/120-ime-dark). Up once is not up.
         Thread.sleep((tapped + 1_000 - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0))
         check(imeVisible()) { "the keyboard went away within 1 s of tapping the composer in a chat with a reply" }
@@ -302,13 +302,13 @@ class SmokeTourTest {
         else if (tagExists("chat.jumpCharacter")) jumpCharacterChecks(theme, label)
         else log("${theme.stored} $label jump character checks: no chat.jumpCharacter in this build, skipped")
 
-        // 5c'''. the theme-specific guards in every other theme, switched to for the step and back (2026-12-12)
+        // 5c'''. the theme-specific guards in every other theme, switched to for the step and back
         if (guardFailures != null && covers("chat", "where")) {
             for (t in Themes.all.map { it.id }.filter { it != theme }) themeGuards(t, label, guardFailures)
             switchTheme(theme)
         }
 
-        // 5d. the jump character's theme row (ThemeRow.kt, the maintainer's pick 2026-12-03): long-press it, slide along the row to a
+        // 5d. the jump character's theme row (ThemeRow.kt): long-press it, slide along the row to a
         // slot, lift (kept); then open it, read the seven in order, slide away and back to the start, lift (nothing changes)
         if (!covers("row")) log("${theme.stored} $label theme row: row is not selected, skipped")
         else if (tagExists("chat.jumpCharacter")) {
@@ -362,7 +362,7 @@ class SmokeTourTest {
             } else log("${theme.stored} $label theme row under Reduce Motion: a phone, not an emulator; skipped (no system setting is changed on a phone)")
         } else log("${theme.stored} $label jump character: no chat.jumpCharacter in this build, step skipped")
 
-        // 6. the sources sheet (2026-11-30: the coconut dark sources sheet's text was near-invisible on a test phone): a
+        // 6. the sources sheet (the coconut dark sources sheet's text was near-invisible on iPhone): a
         // grounded turn against the fake's own search (one source), the "1 source" chip under the reply, the sheet it opens
         val g = FakeSseServer(delayMs = 4, lines = 3, toolRound = true, titleReply = "Lisbon Weekend Plan!")
         server?.close(); server = g
@@ -385,7 +385,7 @@ class SmokeTourTest {
         tapUntil("close", "the chat, sources closed") { !tagExists("chat.sourcesSheet") }
         }
 
-        // 7. the chats list's filter (1.2.0, the maintainer's pick B, 2026-12-01): a seeded near.ai incident that ended yesterday and five chats,
+        // 7. the chats list's filter (1.2.0, B): a seeded near.ai incident that ended yesterday and five chats,
         // three sealed inside it (seed_incident). The filter button beside "+", its menu, the token in search; the token clears it.
         if (!covers("threads")) return
         launch(g, theme, mode, UiTestSeeding.EXTRA_INCIDENT to true)
@@ -437,9 +437,8 @@ class SmokeTourTest {
     }
 
     /**
-     * The jump character on the device (the maintainer 2026-12-01): "i dont think they should animate when its already at the bottom",
-     * "there's also a chevron visible on the android next to the character that shouldnt be there", "some of the character
-     * like the moon are covered by the composer"; then (2026-12-02 via review) "Original idle everywhere" + "Keep the original face".
+     * The jump character on the device. It once animated by itself at the bottom, showed a chevron beside it and was partly
+     * covered by the composer (the moon); the original idle and face were then kept everywhere.
      * At the bottom: the first version's idle is on (Reduce Motion: off, and the bob holds 0), no beckon, the pose at rest, the
      * drawing the theme's own (an auto-advancing test clock freezes infinite animations, so the idle flag is read, not the
      * bob's values; the JVM motion check steps them); no chevron
@@ -536,7 +535,7 @@ class SmokeTourTest {
             whole = Rect(c.positionInRoot(), c.size.toSize()); shown = a.boundsInRoot; edge = panel.boundsInRoot.top
         }
         check(kotlin.math.abs(whole.top - shown.top) < 1f && kotlin.math.abs(whole.bottom - shown.bottom) < 1f && kotlin.math.abs(whole.left - shown.left) < 1f && kotlin.math.abs(whole.right - shown.right) < 1f) { "the character is clipped: $shown of $whole" }
-        // The seat is theme data (164484bc, the maintainer's pick 2026-12-01: "animals PEEK, objects stand WHOLE"). A stander's foot is on
+        // The seat is theme data (164484bc). A stander's foot is on
         // the edge and it draws in front of the composer; a peeker shows JumpCharacterGeometry.fraction of it above the edge, its
         // foot the rest of its height below, drawn BEFORE (behind) the opaque composer, which covers that part.
         val seat = Themes.of(theme).character?.seat ?: CharacterSeat.STAND
@@ -549,13 +548,13 @@ class SmokeTourTest {
             // its hidden part only under the composer: inside the panel's box, never past its sides or its foot
             val p = panel.boundsInRoot
             check(whole.left >= p.left - 1f && whole.right <= p.right + 1f && whole.bottom <= p.bottom + 1f) { "the peeker's hidden part (${whole.left}, $edge, ${whole.right}, ${whole.bottom}) is not wholly under the composer $p" }
-            // the depth is the ART's (the maintainer 2026-12-03 via review: "without paws but still behind composer", the first mochi's
+            // the depth is the ART's (without paws, still behind the composer, the first mochi's
             // depth): 0.22 ± 0.02 of the drawing's opaque art below the edge, its bounds rastered from the drawable (and its
             // part) as Image draws it, Fit in the square box; motion/PeekDepthTest holds the same on the JVM
             val (artT, artB) = artRows(character!!.drawable, character.part)
             val artTop = whole.top + artT * whole.height; val artBottom = whole.top + artB * whole.height
             val hidden = (artBottom - edge) / (artBottom - artTop)
-            // teemoon's full moon rises deeper, a moonrise (the maintainer 2026-12-03 via review, "ok lets do b3"): 0.45 ± 0.03
+            // teemoon's full moon rises deeper, a moonrise: 0.45 ± 0.03
             val (want, tol) = if (theme == ThemeId.TEEMOON) 0.45f to 0.03f else 0.22f to 0.02f
             check(kotlin.math.abs(hidden - want) <= tol) { "the peeker hides ${"%.3f".format(hidden)} of its art below the composer's top edge (wants $want ± $tol)" }
         }
@@ -576,7 +575,7 @@ class SmokeTourTest {
             check(kotlin.math.abs(edgeNow - edge) < 1f && targetNow == target) { "the composer moved while the character was read (edge ${edge / d} → ${edgeNow / d} dp, target $target → $targetNow, $tag $r)" }
             error("the character over $tag: $tag $r px, the target $target, the visible drawing $visible, the composer's top edge $edge, density $d")
         }
-        // the last bubble clear of the character (the maintainer 2026-12-03, the review's call: the last reply slid under the character with the
+        // the last bubble clear of the character (the last reply slid under the character with the
         // keyboard up): at rest at the chat's end, and with the keyboard up; motion/LastBubbleClearTest holds it on the JVM
         lastBubbleClear("${theme.stored} $label at rest") { art() }
         tapComposer()
@@ -890,7 +889,7 @@ class SmokeTourTest {
             for ((k, v) in extras) when (v) { is Boolean -> putExtra(k, v); else -> putExtra(k, v.toString()) }
         }
         scenario?.close(); scenario = ActivityScenario.launch(intent)
-        // The first frame within 2 s of the look change (2026-12-05): on e9fb2c08 the activity relaunched for dark went RESUMED
+        // The first frame within 2 s of the look change: on e9fb2c08 the activity relaunched for dark went RESUMED
         // and "Displayed", then drew nothing for 20 s, every theme on the Pixel (a composition inside the title pill's measure,
         // fix/120-ime-dark). The 20 s wait it had read that as a slow start; a blank screen is a failure of its own.
         val shown = android.os.SystemClock.uptimeMillis()
@@ -920,8 +919,8 @@ class SmokeTourTest {
     }
 
     /**
-     * One frame for the character everywhere (2026-12-05): the same size and the same place on the composer's corner with the
-     * keyboard down and up (2026-12-03), on an empty chat and in a chat. Within 1 px (the idle's bob is drawn, not laid out).
+     * One frame for the character everywhere: the same size and the same place on the composer's corner with the
+     * keyboard down and up, on an empty chat and in a chat. Within 1 px (the idle's bob is drawn, not laid out).
      */
     private fun sameCharacterFrame(where: String, a: androidx.compose.ui.geometry.Rect?, b: androidx.compose.ui.geometry.Rect?) {
         if (a == null && b == null) { log("$where: no character drawn, frame check skipped"); return }
@@ -931,7 +930,7 @@ class SmokeTourTest {
     }
 
     /**
-     * The end of a chat (the maintainer 2026-12-03 on the iPhone: "Is there too much vertical padding at the end?"; the review's rule for both
+     * The end of a chat (there looked to be too much padding at the end on an iPhone; the rule for both
      * apps): the last line's bottom to the composer's top edge is the character's visible height above the composer + 12dp, or
      * 16dp with none, within 4dp on a device. Read from positionInRoot and the laid-out size, never the clipped boundsInRoot.
      *
@@ -967,7 +966,7 @@ class SmokeTourTest {
     }
 
     /**
-     * The composer edge (the maintainer 2026-12-04, via review; iOS tests 7c709b1f, fix 6aa2bc9f): text is fully sharp down to the composer's top
+     * The composer edge (iOS tests 7c709b1f, fix 6aa2bc9f): text is fully sharp down to the composer's top
      * with no band above it, and runs on faint and blurred (7 dp under the ground's wash, 2026-12-05) in the margin under the panel. Every theme, light and dark, keyboard down
      * and up (the tour's passes). Two reads:
      *  - the band's START, from the transcript's own `chat.edgeBlurStart` marker (a 1 dp node the host lays at the band's top): it
@@ -1124,7 +1123,7 @@ class SmokeTourTest {
     private fun log(s: String) {
         Log.w("teemoon", "[smoke] $s")
         ins.sendStatus(2, android.os.Bundle().apply { putString("smoke", s) })
-        // kept beside the shots, so tools/smoke_tour.sh pulls it (2026-12-04: every theme's one-exchange end gap was only
+        // kept beside the shots, so tools/smoke_tour.sh pulls it (every theme's one-exchange end gap was only
         // in logcat, which the tour does not keep)
         runCatching { File(ctx.getExternalFilesDir(null), "smoke").apply { mkdirs() }.resolve("log.txt").appendText("$s\n") }
     }

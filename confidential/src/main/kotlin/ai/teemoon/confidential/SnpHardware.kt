@@ -1,6 +1,6 @@
-// android leads (1.2.2, the maintainer's calls 2026-12-17): AMD's key server, and one answer per SNP report. iOS port pending (1.2.2).
+// android leads (1.2.2, s): AMD's key server, and one answer per SNP report. iOS port pending (1.2.2).
 //
-// SWITCHED ON (the maintainer's call, 2026-12-17): the app may contact AMD's Key Distribution Service, kdsintf.amd.com, for a chip's
+// SWITCHED ON: the app may contact AMD's Key Distribution Service, kdsintf.amd.com, for a chip's
 // certificate (VCEK), AMD's signing chain and the revocation list. The host is in ports.json behaviorLedger.networkDestinations.allowed.
 // It plays the part Intel's PCS plays for a TDX quote. The requests carry no key and nothing of the user's: a chip id and firmware
 // levels read from the report (`/vcek/v1/Turin/<chip>?…SPL=`), and two fixed paths (`/vcek/v1/Turin/cert_chain`, `/vcek/v1/Turin/crl`).
@@ -11,7 +11,7 @@
 // Reference, read and cross-checked, not a dependency: near.ai inference-sdk v0.5.0 rs/src/snp_collateral.rs.
 //
 // The report's signature, AMD's chain and the CRL are checked by near.ai's own verifier, `snp-tdx-verifier.wasm`, which pins ARK-Turin
-// inside the module (#137, 2026-12-19). Since 2026-12-22 (docs/SDK_ADOPTION.md step 4) the download, the 429 rule and what is kept are
+// inside the module. Since 2026-12-22 (docs/SDK_ADOPTION.md step 4) the download, the 429 rule and what is kept are
 // near.ai's shared SDK's too ([NearSdkAmd] in NearSdk.kt); teemoon's own client for AMD is gone. This file is the answer and the seam.
 package ai.teemoon.confidential
 
@@ -37,22 +37,22 @@ sealed interface SnpAuth {
      */
     data class Busy(val reason: String) : SnpAuth
     /**
-     * near.ai's verifier could not run on this phone (#137 round 2): it could not load or did not link, its pin was refused, the call
+     * near.ai's verifier could not run on this phone: it could not load or did not link, its pin was refused, the call
      * was cancelled, ran out of time or memory, trapped, or broke the calling convention. Not evidence against the enclave, and not a
      * pass: nothing in the report was checked, so it blocks, said as a fault here. A stale AMD revocation list is not this
      * ([RevocationUnchecked]).
      */
     data class Fault(val reason: String, val engineUnavailable: Boolean = false) : SnpAuth
     /**
-     * AMD's revocation list was outside its window even after it was fetched again (round 4, L5): revocation could not be checked. The
+     * AMD's revocation list was outside its window even after it was fetched again: revocation could not be checked. The
      * phone's clock may be wrong, or AMD may be serving a stale list; nothing says the enclave is bad, and nothing is a pass. It blocks,
      * under its own line ([ListedEnclaveReason.AMD_CRL_STALE]).
      */
     data class RevocationUnchecked(val reason: String) : SnpAuth
     /**
      * AMD's revocation list, or a VCEK or chain this phone fetched from AMD, could not be used: it did not parse, it failed a check
-     * of its own (security review of #137, 2026-12-19; [NearSdkAmd.refused]), or AMD's answer was over
-     * the SDK's 1 MiB (round 4 of the security review of #155). What AMD served, not the enclave: nothing
+     * of its own ([NearSdkAmd.refused]), or AMD's answer was over
+     * the SDK's 1 MiB. What AMD served, not the enclave: nothing
      * in the report was checked, so it blocks, under its own line ([ListedEnclaveReason.AMD_COLLATERAL_UNUSABLE]). Nothing is kept.
      */
     data class CollateralUnusable(val reason: String) : SnpAuth

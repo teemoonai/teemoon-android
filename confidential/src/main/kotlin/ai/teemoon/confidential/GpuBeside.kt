@@ -1,18 +1,18 @@
 // android leads (docs/SDK_ADOPTION.md, section 15.3, 2026-12-24); iOS port pending (1.2.2).
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.AttestationReport
-import ai.teemoon.nearai.ClientBinding
-import ai.teemoon.nearai.ErrorCode
-import ai.teemoon.nearai.GpuEvidence
-import ai.teemoon.nearai.NearAIException
-import ai.teemoon.nearai.VerifiedAttestation
+import ai.near.inference.AttestationReport
+import ai.near.inference.ClientBinding
+import ai.near.inference.ErrorCode
+import ai.near.inference.GpuEvidence
+import ai.near.inference.NearAIException
+import ai.near.inference.VerifiedAttestation
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * A listed report's GPU evidence, which NVIDIA is asked about beside the report's own checks (the maintainer's decision 1, 2026-12-22: the record is
+ * A listed report's GPU evidence, which NVIDIA is asked about beside the report's own checks (the record is
  * adopted before NVIDIA answers, so that "send anyway" can seal when NVIDIA is down). near.ai's SDK is handed the report without it. What the SDK
  * would have checked of it is teemoon's: that it is there at all is the app's own line, that it names this request's nonce is [requireThisRequests].
  *
@@ -66,7 +66,8 @@ internal object GpuBeside {
 
     fun without(report: AttestationReport) = AttestationReport(vmConfig = report.vmConfig, composeManagerAttestation = report.composeManagerAttestation, nonce = report.nonce, signer = report.signer,
         dstackAttestation = report.dstackAttestation, intelQuote = report.intelQuote, eventLog = report.eventLog, appCompose = report.appCompose, reportedQuoteData = report.reportedQuoteData,
-        signingPublicKey = report.signingPublicKey, nvidiaPayload = null, spkiFingerprint = report.spkiFingerprint, modelName = report.modelName, keyMode = report.keyMode, instanceId = report.instanceId)
+        signingPublicKey = report.signingPublicKey, nvidiaPayload = null, spkiFingerprint = report.spkiFingerprint, modelName = report.modelName, keyMode = report.keyMode, instanceId = report.instanceId,
+        encryptionPublicKey = report.encryptionPublicKey)
 
     /** Nothing the SDK returned may say anything of a GPU it was not shown: whatever else it says is a refusal. */
     fun requireNotVouchedFor(verified: VerifiedAttestation) {

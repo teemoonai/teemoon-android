@@ -416,7 +416,7 @@ class TitlesJourneyTest {
     // MARK: 5. the developer card
 
     /**
-     * The title request is ONE row inside the turn's card ("title request · 0.5s · 11tok"; 2026-11-30, "Bug debug shows twice"),
+     * The title request is ONE row inside the turn's card ("title request · 0.5s · 11tok"),
      * never a second card, and only once the request has its answer.
      */
     @Test fun developerModeShowsTheTitleRequestAsARowInTheTurnsCard() {
@@ -470,8 +470,8 @@ class TitlesJourneyTest {
     }
 
     /**
-     * 1.2.0 generates no title for an on-device chat (the maintainer, in review and ios, 2026-12-10: "No on-device titles in 1.2.0 … Both apps,
-     * for parity"): after the reply, with the chat open, and after leaving it for a new chat, nothing is asked and the chat keeps
+     * 1.2.0 generates no title for an on-device chat (deliberately, on both apps,
+     * for parity): after the reply, with the chat open, and after leaving it for a new chat, nothing is asked and the chat keeps
      * its first-words title.
      */
     @Test fun anOnDeviceChatGetsNoTitleOpenOrLeft() {

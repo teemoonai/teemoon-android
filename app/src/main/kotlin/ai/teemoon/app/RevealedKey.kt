@@ -21,7 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.first
 
 /**
- * A page that can show a key in full ("autodetect keys", the key form) calls this once (the maintainer's call, 2026-12-23): the key is masked
+ * A page that can show a key in full ("autodetect keys", the key form) calls this once: the key is masked
  * again when the app leaves the foreground, and the window is kept out of screenshots, recordings and the recents thumbnail while a key is
  * [revealed], never longer. True once the key may be drawn whole: the flag goes on first, and the key a frame after it, or the system could
  * capture the key's first frame before it knew. The flag comes off only once the masked page has been drawn in the

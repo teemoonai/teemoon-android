@@ -1,11 +1,12 @@
 package ai.teemoon.app
 
-// protects: rule A's stated limit (the maintainer's decision, 2026-12-17). An AMD SEV-SNP fleet that passes every check and whose
+// protects: rule A's stated limit. An AMD SEV-SNP fleet that passes every check and whose
 // signed launch names no key service reads verified, and the expert chain says, in the approved words and on its own row, that
 // teemoon can't confirm which key service gave the enclave its key. The row never shows for a fleet that names its key service,
 // for an Intel TDX model, or while the connection is degraded. iOS port pending (1.2.2).
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.AttestationState
 import ai.teemoon.confidential.AttestationSummary
 import ai.teemoon.confidential.SnpLaunch
@@ -18,7 +19,7 @@ import org.junit.Test
 class TrustChainKeyServiceLimitTest {
     private val key = ByteArray(32) { 7 }
     private fun leg(keyProviderId: String?) = SnpLeg(ai.teemoon.confidential.SnpProofStandIn.VERIFIED, null, key + ByteArray(32), SnpLaunch("c".repeat(64), null, "1".repeat(40), "0".repeat(64), keyProviderId))
-    private fun record(keyProviderId: String?) = leg(keyProviderId).let { AttestationRecord.preview.copy(modelEd25519PubKey = key, modelIntelQuote = "", modelSnp = it, modelQuoteVerification = it.verification) }
+    private fun record(keyProviderId: String?) = leg(keyProviderId).let { AttestationRecord.preview.copy(sealedKey = NearSealedKey.today(key), modelIntelQuote = "", modelSnp = it, modelQuoteVerification = it.verification) }
     private fun chain(record: AttestationRecord, state: AttestationState = AttestationState.OK) =
         TrustChain.expert(record, state, AttestationSummary(record, state, true, null, null, null, 0, 0, false), null, "m")
 

@@ -1,4 +1,4 @@
-// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.3.0; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoon/Chat/Import/ChatImportWriter.swift (iOS v1.3.2; titleSource: aa379d46), with the dry run of cdea210c — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 package ai.teemoon.chat.imports
 
 import ai.teemoon.chat.AttachmentEntity
@@ -92,7 +92,7 @@ class ChatImportWriter(
         val threadId = "${chat.source}:${chat.sourceId}"
         // §2: re-import is a no-op. A chat already here — from an earlier import, or earlier in this same file — is
         // skipped WHOLE: nothing merged, nothing changed, and nothing read from it counted. A chat the user deleted is
-        // not here, so it comes back with the same keys and content (the maintainer, 2026-10-25).
+        // not here, so it comes back with the same keys and content.
         if (store.hasThread(threadId) || (dryRun && threadId in counted)) return before.copy(chatsAlreadyHere = before.chatsAlreadyHere + 1)
         var s = before.copy(itemsSkipped = before.itemsSkipped + chat.itemsSkipped, mayBeIncomplete = before.mayBeIncomplete || chat.mayBeIncomplete)
         var last = 0L
@@ -167,7 +167,7 @@ class ChatImportWriter(
 
     companion object {
         /**
-         * §8, the maintainer's wording to come. Stored in the chat, so changing them changes the expected results in cases.json
+         * §8, final wording to come. Stored in the chat, so changing them changes the expected results in cases.json
          * (not the fixture files). The named form is tolerated, never produced by a real export.
          */
         const val IMAGE_PLACEHOLDER = "[image not imported]"

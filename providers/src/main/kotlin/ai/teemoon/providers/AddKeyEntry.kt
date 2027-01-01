@@ -3,7 +3,7 @@
 package ai.teemoon.providers
 
 /**
- * The one "add a key" field (#65 C1/C2/C3): the provider is guessed from the key's prefix on the phone, never by
+ * The one "add a key" field (C1/C2/C3): the provider is guessed from the key's prefix on the phone, never by
  * sending the key anywhere. sk- and BSA ask instead of guessing. A new key drops an earlier "change".
  */
 class AddKeyEntry {
@@ -79,8 +79,8 @@ class AddKeyEntry {
     /**
      * What "change" offers. A definite prefix (sk-or-v1-, xai-, nvapi-, fw_) offers only its own service and another
      * server whose address the user types: never another named provider or the web-search key, or a hand "change" sent an
-     * sk-ant- key to near.ai's attestation check, another provider's key probe or the Brave key (security review M1, the
-     * maintainer's call, 2026-12-20). A bare sk- or BSA, which asks, keeps every service.
+     * sk-ant- key to near.ai's attestation check, another provider's key probe or the Brave key.
+     * A bare sk- or BSA, which asks, keeps every service.
      */
     val changeChoices: List<Choice>
         get() = when (val g = KeyPrefix.guess(trimmedKey)) {
@@ -95,7 +95,7 @@ class AddKeyEntry {
     }
 }
 
-/** The add-a-cloud-key picker's search (#65 A1/A2): the offered presets that match, then custom, always last. */
+/** The add-a-cloud-key picker's search (A1/A2): the offered presets that match, then custom, always last. */
 object CloudProviderSearch {
     sealed interface Row {
         data class Preset(val provider: Provider) : Row

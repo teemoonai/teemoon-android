@@ -1,5 +1,5 @@
-// protects: a deleted, edited or re-keyed place gets nothing more, and a request is never sealed past a check that changed (the maintainer's
-// calls, 2026-12-22): a provider that refuses the effort field answers HTTP 400 and the turn is sent once more without it, up to a second
+// protects: a deleted, edited or re-keyed place gets nothing more, and a request is never sealed past a check that changed
+// a provider that refuses the effort field answers HTTP 400 and the turn is sent once more without it, up to a second
 // later, and that second request went out on what was read before the first (docs/SDK_ADOPTION.md, section 4, row 7b). The real transport over a
 // scripted network; iOS port pending (1.2.2).
 //
@@ -7,10 +7,11 @@
 package ai.teemoon.app.motion
 
 import androidx.lifecycle.viewModelScope
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.app.ChatTitlesThisLaunch
 import ai.teemoon.app.ChatViewModel
 import ai.teemoon.app.FakeChatDao
-import ai.teemoon.app.ROUND_STOPPED
+import ai.teemoon.app.SendRefusalCopy
 import ai.teemoon.app.ReplyMarkerCopy
 import ai.teemoon.app.TurnWarnings
 import ai.teemoon.chat.ChatRepository
@@ -124,14 +125,14 @@ class EffortResendGateTest {
             Case("another key", true, 1, ReplyMarkerCopy.CUT_SHORT) { it.key = 2 },
             Case("a check failed", true, 1, null) { it.session!!.dcapVerification = RecordDcapVerification(upToDate, DcapVerification.Failed("signature invalid")) },
             Case("near.ai's next record, passing", true, 2, null) { pass(it.session!!, rotated) },
-            Case("near.ai's next record, no key", true, 1, ROUND_STOPPED) { pass(it.session!!, rotated.copy(modelEd25519PubKey = null)) })
+            Case("near.ai's next record, no key", true, 1, SendRefusalCopy.CHECKS_CHANGED_MID_TURN) { pass(it.session!!, rotated.copy(sealedKey = null)) })
         for (c in cases) {
             ReasoningEffort.forgetRefusals()
             val at = "${c.what}, ${if (c.near) "near.ai" else "plain"}"; val place = if (c.near) near else plain
             val setup = Setup(if (c.near) verified() else null); val net = Net { c.change(setup) }
             val dao = FakeChatDao().apply { threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
             val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { place }, credential = { "sk-test" }, session = setup.session, generatedTitlesEnabled = { false },
-                keyRevision = { setup.key }, placeStands = { setup.stands }, makeTransport = { p, _, _, tee, _, _, _ -> net.transport(p, tee) }).also { vms += it }
+                keyRevision = { setup.key }, placeStands = { setup.stands }, makeTransport = { permit, _, _, _ -> val p = permit.place; val tee = permit.seal?.context; net.transport(p, tee) }).also { vms += it }
             vm.send("hello"); settled { !vm.state.value.isStreaming }
             assertEquals(at, c.requests, net.sealedWith.size)
             if (c.requests == 1) {
@@ -147,7 +148,8 @@ class EffortResendGateTest {
     /** The title request has the same second, and is nobody's but the turn's place's. */
     @Test fun theTitlesSecondRequestReadsEverythingAgain() = runTest(dispatcher) {
         for ((what, change) in mapOf<String, (Setup) -> Unit>("nothing changed" to {}, "deleted or moved" to { it.stands = false }, "another key" to { it.key = 2 },
-            "a check failed" to { it.session!!.dcapVerification = RecordDcapVerification(upToDate, DcapVerification.Failed("signature invalid")) })) {
+            "a check failed" to { it.session!!.dcapVerification = RecordDcapVerification(upToDate, DcapVerification.Failed("signature invalid")) },
+            "near.ai's next record, passing" to { pass(it.session!!, rotated) })) {
             ReasoningEffort.forgetRefusals(); ChatTitlesThisLaunch.reset()
             val setup = Setup(verified()); val net = Net { change(setup) }
             val dao = FakeChatDao().apply { threads += ThreadEntity(id = "t", title = null, timestamp = 0) }
@@ -158,10 +160,11 @@ class EffortResendGateTest {
             }
             var working = false; var worked = false
             val vm = ChatViewModel(repo = ChatRepository(dao), threadId = "t", provider = { near }, credential = { "sk-test" }, session = setup.session, generatedTitlesEnabled = { true },
-                keyRevision = { setup.key }, placeStands = { setup.stands }, makeTransport = { _, _, _, _, _, _, _ -> answered },
-                makeTitleTransport = { p, tee -> net.transport(p, tee) }).also { vms += it; it.onTitleWork = { on -> working = on; if (on) worked = true } }
+                keyRevision = { setup.key }, placeStands = { setup.stands }, makeTransport = { _, _, _, _ -> answered },
+                makeTitleTransport = { permit -> val p = permit.place; val tee = permit.seal?.context; net.transport(p, tee) }).also { vms += it; it.onTitleWork = { on -> working = on; if (on) worked = true } }
             vm.send("hello"); settled { worked && !working }
-            assertEquals("$what ${vm.state.value.titleRequestDebugInfo?.responseBody}", if (what == "nothing changed") 2 else 1, net.sealedWith.size)
+            assertEquals("$what ${vm.state.value.titleRequestDebugInfo?.responseBody}", if (what == "nothing changed" || what.endsWith("passing")) 2 else 1, net.sealedWith.size)
+            if (net.sealedWith.size == 2) assertTrue("$what: sealed to the record the gate read last", net.sealedWith[1] === setup.session!!.attestation)
         }
     }
 }

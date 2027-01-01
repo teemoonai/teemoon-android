@@ -6,7 +6,7 @@
 #   tools/device.sh                       — every suite
 #   tools/device.sh --record              — every suite, each @Test recorded (screenrecord; ≤3 min per test);
 #                                           with Class#method, that one test
-#   tools/device.sh FollowContractTest UserJourneysTest     (or: tools/device.sh suite FollowContractTest …)
+#   tools/device.sh FollowContractTest ChatJourneysTest     (or: tools/device.sh suite FollowContractTest …)
 #   tools/device.sh --release JumpCharacterJankTest
 #                                         — against the release configuration: the `benchmark` build type (not debuggable,
 #                                           debug-signed so the test APK can instrument it) through -Pteemoon.testRelease=true
@@ -15,9 +15,9 @@
 # not sit in a foreground tool call — the emulator does not survive the kill.
 #
 # fast: device tests in ONE instrumentation run: install once, then `am instrument` with every class / Class#method at once.
-#   tools/device.sh fast UserJourneysTest#connectAComputerFromWhereAndChatOnIt KeyCacheCleanupTest
+#   tools/device.sh fast FirstRunJourneysTest#connectAComputerFromWhereAndChatOnIt KeyCacheCleanupTest
 #   tools/device.sh fast --no-install ClipboardClearTest      (the APKs on the device are current)
-#   EXTRA="-e goldens record" tools/device.sh fast UserJourneysTest
+#   EXTRA="-e goldens record" tools/device.sh fast SettingsJourneysTest
 # Results: build/device-fast/summary.txt and build/device-fast/run.log.
 # Why it exists: suite mode runs one Gradle call per class or method, and each call configures the build and reinstalls
 # both APKs — a nine-journey subset spent more time in Gradle than in tests (2026-10-13). The "one class per Gradle call"
@@ -37,7 +37,7 @@ if [ $mode = suite ]; then
   for a in "$@"; do case "$a" in --record) record=1 ;; --release) release=1 ;; *) classes+=("$a") ;; esac; done
   variant=debug; task=connectedDebugAndroidTest; flavorArgs=""
   if [ $release -eq 1 ]; then variant=benchmark; task=connectedBenchmarkAndroidTest; flavorArgs="-Pteemoon.testRelease=true"; fi
-  [ ${#classes[@]} -eq 0 ] && classes=(UserJourneysTest GroundedTurnTest ScreenInvariantsTest MainThreadNetworkTest FollowContractTest WhereSheetContractTest PlacesKeysContractTest TurnServiceRaceTest TurnChannelsTest ForegroundTimeLimitTest KeyCacheCleanupTest ClipboardClearTest SeedGateTest CleartextGateDeviceTest DownloadServiceTest LeaveFormMidSlideTest)
+  [ ${#classes[@]} -eq 0 ] && classes=(ChatJourneysTest FirstRunJourneysTest HomeServerJourneysTest PhoneModelJourneysTest PlacesJourneysTest SettingsJourneysTest TrustJourneysTest WebSearchJourneysTest GroundedTurnTest ScreenInvariantsTest MainThreadNetworkTest FollowContractTest WhereSheetContractTest PlacesKeysContractTest TurnServiceRaceTest TurnChannelsTest ForegroundTimeLimitTest KeyCacheCleanupTest ClipboardClearTest SeedGateTest CleartextGateDeviceTest DownloadServiceTest LeaveFormMidSlideTest)
   out=build/device-suite; mkdir -p "$out"; summary="$out/summary.txt"; : > "$summary"; failed=0
   results=app/build/outputs/androidTest-results/connected/$variant
 else
@@ -53,7 +53,7 @@ fi
 # HOST file before the run, only when none exists, and put back from it on exit, pass, fail or interrupt; a file left by a
 # dead run is restored first. app/build.gradle.kts's testOptions.animationsDisabled makes AGP start each instrumentation
 # with --no-window-animation, which zeroes the scales for the run and relies on the run ending cleanly to put them back
-# (the maintainer's Pixel read 0/0/0 on 2026-12-08 after a USB drop mid-tour). The end check fails the run, loudly, when they differ.
+# (a Pixel read 0/0/0 after a USB drop mid-tour). The end check fails the run, loudly, when they differ.
 # Every adb call here and in phone_settings.sh names the device when a serial is set, and Gradle gets the same one.
 if [ -n "${ANDROID_SERIAL:-}" ]; then export ANDROID_SERIAL; adb() { command adb -s "$ANDROID_SERIAL" "$@"; }; fi
 source tools/phone_settings.sh
@@ -104,7 +104,7 @@ PY
     # NO HIDDEN CRASHES: a crashed or restarted instrumentation can leave failures="0" behind — the tests after the crash
     # never ran, so none failed. The checker holds the XML to the class's @Test count and the run's own words.
     local cls="${1%%#*}"; local -a margs=(); [ "$1" != "$cls" ] && margs=(--method "${1#*#}")
-    python3 -I tools/check_instrumentation.py "$results" --source "app/src/androidTest/kotlin/ai/teemoon/app/$cls.kt" ${margs[@]+"${margs[@]}"} \
+    python3 -I tools/check_instrumentation.py "$results" --source "$(ls app/src/{androidTest,sharedTest}/kotlin/ai/teemoon/app/$cls.kt 2>/dev/null)" ${margs[@]+"${margs[@]}"} \
       --log "$log" --gradle-status "$gradle_status" | sed 's/^/    /' | tee -a "$summary"
     local crash=${PIPESTATUS[0]}
     grep -q 'failures="0"' "$f" && grep -q 'errors="0"' "$f" && [ "$crash" -eq 0 ]
@@ -113,7 +113,7 @@ PY
     if [ $record -eq 1 ]; then
       # Class#method records that one test; a class records each of its tests
       if [ "$c" != "${c%%#*}" ]; then methods="${c#*#}"; c="${c%%#*}"
-      else methods=$(grep -o '@Test fun [A-Za-z0-9_]*' "app/src/androidTest/kotlin/ai/teemoon/app/$c.kt" | awk '{print $3}'); fi
+      else methods=$(grep -o '@Test fun [A-Za-z0-9_]*' "$(ls app/src/{androidTest,sharedTest}/kotlin/ai/teemoon/app/$c.kt 2>/dev/null)" | awk '{print $3}'); fi
       for m in $methods; do
         adb shell rm -f /sdcard/rec.mp4; adb shell "screenrecord --time-limit 180 /sdcard/rec.mp4" >/dev/null 2>&1 &
         rec=$!; sleep 1

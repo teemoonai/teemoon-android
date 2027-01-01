@@ -1,5 +1,5 @@
-// protects: the gate is read last thing before the request, and what the request is sealed with is what the gate read (the
-// maintainer's call, 2026-12-22). The gate is read on the main thread; the body is built and sealed on an IO thread after it. A
+// protects: the gate is read last thing before the request, and what the request is sealed with is what the gate read.
+// The gate is read on the main thread; the body is built and sealed on an IO thread after it. A
 // send whose gate stopped holding in between is refused where it is sealed, before the call exists (TeeContext.refusalAtSeal);
 // once a request of the turn has left, only a hard failure stops the next one.
 package ai.teemoon.inference

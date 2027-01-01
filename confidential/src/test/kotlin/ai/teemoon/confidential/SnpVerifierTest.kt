@@ -1,6 +1,6 @@
 // protects: an AMD SEV-SNP enclave is believed only when AMD's pinned root vouches for the chip that signed its report, the
 // report binds the signing key and this session's nonce, and its launch recomputes to the OS image and compose it names
-// (the maintainer's report 2026-12-17: DeepSeek-V4.1-Flash-1214 is served from SEV-SNP guests).
+// (report: DeepSeek-V4.1-Flash-1214 is served from SEV-SNP guests).
 //
 // Fixtures: the gateway's keyless answers of 2026-12-17 (QuotelessEnclaveTest's captures), AMD KDS's Turin chain, CRL and
 // the four chips' VCEKs fetched the same day, and near.ai inference-sdk v0.5.0's own vector (rs/src/dstack/fixtures:
@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.security.MessageDigest
-import ai.teemoon.nearai.verifier.SnpCollateral as SdkSnpCollateral
+import ai.near.inference.verifier.SnpCollateral as SdkSnpCollateral
 
 internal object AmdFixtures {
     /** 2026-12-17T09:08:00Z, when the lists were captured: inside every certificate's and the CRL's validity. */
@@ -68,7 +68,7 @@ class SnpVerifierTest {
     private fun SnpEvidence.served(report: ByteArray = reportBytes, chain: List<ByteArray> = certChain) = SnpEvidence.decode(SnpSynth.encode(with(report = report, chain = chain)))
 
     /**
-     * ARK-Turin is AMD's root, and the trust anchor. Until the app pinned it by its bytes; it is now pinned inside near.ai's module,
+     * ARK-Turin is AMD's root, and the trust anchor. Before the SDK adoption the app pinned it by its bytes; it is now pinned inside near.ai's module,
      * whose own hash the loader pins: the module carries exactly the root (and the ASK) AMD serves.
      */
     @Test fun thePinnedRootAndAskAreTheOnesAmdServesAndNearAisModuleCarriesThem() {
@@ -76,8 +76,8 @@ class SnpVerifierTest {
         val (ask, ark) = AmdFixtures.pemDer(AmdFixtures.chain)
         // near.ai inference-sdk v0.5.0 rs/src/snp/turin-ark.der and turin-ask.der
         assertEquals("KDS serves the ASK, then the ARK", listOf(ASK_TURIN_SHA256, ARK_TURIN_SHA256), listOf(sha(ask), sha(ark)))
-        val module = ai.teemoon.nearai.verifier.VerifierModule.SNP_TDX_VERIFIER
-        val shipped = NearSdkVerifiers::class.java.getResourceAsStream("/ai/teemoon/nearai/verifier/${module.fileName}")!!.readBytes()
+        val module = ai.near.inference.verifier.VerifierModule.SNP_TDX_VERIFIER
+        val shipped = NearSdkVerifiers::class.java.getResourceAsStream("/ai/near/inference/verifier/${module.fileName}")!!.readBytes()
         assertEquals("the module the app ships is the pinned one", module.pinnedSha256, sha(shipped))
         assertEquals("8530ddabda45fe16136783576d2510f93042fba938acda8abfbb640ad6842bc3", module.pinnedSha256)
         assertTrue("near.ai's module embeds ARK-Turin", indexOf(shipped, ark) >= 0)
@@ -162,7 +162,7 @@ class SnpVerifierTest {
     }
 
     /**
-     * Round 2 (L3), through near.ai's module itself, past teemoon's own report policy (which refuses a VLEK report first): a VCEK
+     * Through near.ai's module itself, past teemoon's own report policy (which refuses a VLEK report first): a VCEK
      * certified for another TCB than the report states, and a report signed by a VLEK (a cloud provider's key), are refused.
      */
     @Test fun nearAisModuleRefusesAVcekForAnotherTcbAndAVlekReport() {
@@ -177,12 +177,12 @@ class SnpVerifierTest {
         // SIGNING_KEY 1 (VLEK) in the key-info field: refused by the module (teemoon's own parse refuses it too, before; theReportsOwnPolicyIsEnforced)
         val vlek = evidence.served(report = evidence.reportBytes.copyOf().also { it[0x48] = (it[0x48].toInt() or 0x04).toByte() })
         val refused = runCatching { NearSdkVerifiers.snpTdx().verifySnpReport(NearSdkSnp.report(vlek), AmdFixtures.collateral(evidence), at, NearSdk.APP_TCB) }
-        assertTrue("near.ai's module refuses a VLEK report: $refused", refused.exceptionOrNull() is ai.teemoon.nearai.verifier.VerifierException)
+        assertTrue("near.ai's module refuses a VLEK report: $refused", refused.exceptionOrNull() is ai.near.inference.verifier.VerifierException)
         assertTrue(AmdFixtures.verify(vlek, at, AmdFixtures.collateral(evidence)) is SnpAuth.Failed)
     }
 
     /**
-     * Round 2 (L5): the bytes teemoon parsed must be the report inside the attestation the module read, by hash, not only the three fields
+     * The bytes teemoon parsed must be the report inside the attestation the module read, by hash, not only the three fields
      * the claims carry. A report differing in a byte outside report_data, HOST_DATA and MEASUREMENT (here its signature) fails too.
      */
     @Test fun theParsedReportIsTheExactReportTheModuleRead() {

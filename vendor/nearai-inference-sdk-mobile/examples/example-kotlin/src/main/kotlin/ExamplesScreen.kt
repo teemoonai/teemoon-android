@@ -1,6 +1,6 @@
-package ai.teemoon.nearai.examples
+package ai.near.inference.examples
 
-import ai.teemoon.nearai.examples.utils.parseEnvironment
+import ai.near.inference.examples.utils.parseEnvironment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth

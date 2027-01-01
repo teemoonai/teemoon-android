@@ -1,4 +1,4 @@
-// ports: teemoonTests/GenerationTransportTests.swift (iOS v1.3.0; the "Generation loop" suite;
+// ports: teemoonTests/GenerationTransportTests.swift (iOS v1.3.2; the "Generation loop" suite;
 //        LiteRTContextBudgetTests belongs to the on-device transport)
 package ai.teemoon.inference
 
@@ -246,7 +246,7 @@ class GenerationEngineTest {
     /**
      * The containment warning carries COUNTS ONLY, as iOS's log line does (GenerationEngine.swift: fragments and
      * chars): the removed fragments are the model's text, which can echo the user's question, and a warning is
-     * logged. Audit gardener, 2026-10-25.
+     * logged.
      */
     @Test fun theContainmentWarningCarriesCountsNotTheRemovedText() = runTest {
         val events = RecordingEvents()

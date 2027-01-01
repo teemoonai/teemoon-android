@@ -1,4 +1,4 @@
-// ports: teemoonTests/AttestationEvidenceTests.swift (iOS v1.3.0; dcapEvidenceReflectsTcbStatus dropped in 1.2.0 with dcapEvidence: unrendered,
+// ports: teemoonTests/AttestationEvidenceTests.swift (iOS v1.3.2; dcapEvidenceReflectsTcbStatus dropped in 1.2.0 with dcapEvidence: unrendered,
 //        it read "verified · TCB up to date" over a quote Intel couldn't check; DegradedClaimsTest)
 package ai.teemoon.confidential
 
@@ -58,12 +58,10 @@ class AttestationEvidenceTest {
         assertNull(summary().responseSigEvidence)  // no responses yet
     }
 
+    // protects: the suite named for a chat is the one its key is of
     @Test fun cipherSuiteMatchesNearAIProtocol() {
-        // near.ai's documented v2 scheme — X25519 ECDH → HKDF-SHA256 → XChaCha20-Poly1305.
-        val s = AttestationSummary.CIPHER_SUITE_LABEL
-        assertTrue(s.contains("X25519 ECDH"))
-        assertTrue(s.contains("HKDF-SHA256"))
-        assertTrue(s.contains("XChaCha20-Poly1305"))
+        assertEquals("X25519 ECDH · HKDF-SHA256 · XChaCha20-Poly1305 (Ed25519→X25519)", AttestationSummary.cipherSuite(NearEncryption.TODAY))
+        assertEquals("X-Wing (ML-KEM-768 + X25519) · HKDF-SHA256 · AES-256-GCM", AttestationSummary.cipherSuite(NearEncryption.POST_QUANTUM))
     }
 
     @Test fun nonceEvidenceReflectsFreshness() {
@@ -78,7 +76,7 @@ class AttestationEvidenceTest {
         val b = ref("nearaidev/mesh", 'b').copy(sourceRepo = "https://github.com/nearai/dstack")
         val s = summary(imageProvenance = ManifestProvenance.AllVerified(listOf(a, b), emptyList()))
         assertEquals("2 images → nearai/dstack, nearai/private-ml-sdk", s.provenanceEvidence)
-        // one is "1 image", never "image(s)" (2026-11-06)
+        // one is "1 image", never "image(s)"
         assertEquals("1 image", counted(1, "image")); assertEquals("3 third-party sidecars", counted(3, "third-party sidecar"))
     }
 

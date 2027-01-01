@@ -1,4 +1,4 @@
-//  lows2: a send's question and reply share one stamp, so a reply names its question by id (MessageIds.questionOfReply).
+// A send's question and reply share one stamp, so a reply names its question by id (MessageIds.questionOfReply).
 package ai.teemoon.chat
 
 import org.junit.Assert.assertEquals

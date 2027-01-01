@@ -24,7 +24,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * DECISION 2026-12-02, the maintainer (the planning notes, "DECISION 2026-12-02"): the provenance asks say "verified
+ * Decided: the provenance asks say "verified
  * hardware key" only when DCAP verified, otherwise "the model's hardware key". The audit found the LOW at shipped 1.1.1:
  * Intel unreachable + image provenance pending → "your message would still be sealed to the model's verified hardware key…".
  *

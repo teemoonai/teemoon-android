@@ -1,10 +1,10 @@
-// ports: teemoonTests/LiteRTConversationReuseTests.swift (iOS v1.3.0; anInlineThoughtIsStrippedFromTheReply,
+// ports: teemoonTests/LiteRTConversationReuseTests.swift (iOS v1.3.2; anInlineThoughtIsStrippedFromTheReply,
 //        anInlineThoughtNeverReachesAPartial)
 //        + Android-only, through the transport over a scripted engine: Think Harder's ThinkingConfig and cap, the
 //        "thinking" header, a capped turn marked truncated, and the audit's sentinel (3917.8) — the thought is in no
 //        partial, not the reply, not reasoning, not the card's body or headers, not the log.
 //
-// the maintainer, 2026-10-22: Gemma's thinking is handled like cloud reasoning — the "thinking…" timer, then the answer; the
+// Gemma's thinking is handled like cloud reasoning — the "thinking…" timer, then the answer; the
 // thought is never shown or stored. The GPU bundle sends it in Message.channels["thought"], which the factory never
 // reads; the Tensor NPU bundle writes it INLINE as `<|channel>thought…<channel|>` (Pixel 10 Pro, 2026-10-22).
 package ai.teemoon.inference

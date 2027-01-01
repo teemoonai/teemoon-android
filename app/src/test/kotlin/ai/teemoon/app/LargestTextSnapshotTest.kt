@@ -1,7 +1,7 @@
 // The settings root and places & keys at the phone's largest font size (200%, Android 14+), after iOS's AX fix for
-// the "places & keys" row broke it at default size on a test phone (2026-10-31): every label is still drawn and
+// the "places & keys" row broke it at default size on an iPhone: every label is still drawn and
 // no row balloons, at a Pixel 10 Pro's 412 dp width. At default size both are 3917's pixels (SettingsScreensSnapshotTest, PlacesKeysSnapshotTest).
-// The import page's start, file card, progress and done at the same size (2026-11-01).
+// The import page's start, file card, progress and done at the same size.
 package ai.teemoon.app
 
 import ai.teemoon.providers.EndpointDirectory
@@ -27,7 +27,7 @@ abstract class LargestTextLooks(private val light: Boolean, private val lightSca
     }
 
     /**
-     * text-size-system (2026-11-06: iOS found its chat-list rows on fixed sizes): the chat list — searching, so a
+     * text-size-system (iOS found its chat-list rows on fixed sizes): the chat list — searching, so a
      * title match and a snippet are both drawn — and the chat with its composer, at 200%, to show they grow.
      */
     @Test fun chatsList_largestText() {

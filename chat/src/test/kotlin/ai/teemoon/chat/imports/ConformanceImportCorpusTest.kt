@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImportCorpusTests.swift (iOS v1.3.0), (37 cases: the image shapes and the ~10 MB recipe) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
+// ports: teemoonTests/ImportCorpusTests.swift (iOS v1.3.2), (37 cases: the image shapes and the ~10 MB recipe) — written to docs/IMPORT_NEAR.md draft 8 and held to the shared corpus
 // spec: docs/IMPORT_NEAR.md draft 8 §7 tests 1, 5, 6 and 10 (teemoon-ios 8d0b76c, sha256 86fdcb37…ff7b): every case in
 // conformance/import/near/cases.json, vendored byte for byte under conformance/vendor/import/near/. The expected
 // results are iOS's reference_import.py output; Android never certifies its importer against vectors it wrote.
@@ -96,7 +96,7 @@ class ConformanceImportCorpusTest {
 
     // 1
     @Test fun theManifestAndEveryFileAreTheSpecsBytes() {
-        assertEquals("38022da54369439bac3a393de4b3deb3ffb80ebbde9bb39f74d47430dab8ddd7", sha256(manifestBytes))
+        assertEquals("8556f1499d64b8ce4a8da0f4c604aca7c5041467c7714fb4e0ce3be100a33490", sha256(manifestBytes))
         assertEquals("near", Json.parseToJsonElement(manifestBytes.decodeToString()).jsonObject.str("source"))
         assertEquals("6b20405d85fb80d3d9106614b9a9146ebd0b2a10d03c445f508cc9c0fbe63e6f", sha256(ImportTestSupport.full))
         assertEquals("6d2f62d1185eaae15f089a63a5331e47d43816aadff2df9f8573407344d03a03", sha256(ImportTestSupport.single))

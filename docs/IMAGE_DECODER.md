@@ -1,8 +1,8 @@
 # The image decoder: provenance
 
 teemoon 1.1.0 decodes images that come from outside the app: `data:` images in a near.ai Private Chat export, photos
-from the system photo picker and the camera. The maintainer, 2026-10-25: "Security is important as we are now allowing large
-binary inputs. I dont want parsing errors to throw access to process." This page records what decodes them, where it
+from the system photo picker and the camera. Large binary inputs are now allowed in, so a parsing error must not give
+access to the app's process. This page records what decodes them, where it
 came from, and why we believe a malformed image cannot reach the app.
 
 ## Two walls
@@ -13,7 +13,7 @@ came from, and why we believe a malformed image cannot reach the app.
    through another (`IImageDecodeService.aidl`). If the decoder crashes, hangs (15 s) or is exploited, that process
    ends, and the app stores a placeholder (`IsolatedImageDecoder`, `ImageDecodeServiceTest.theAppSurvivesTheDecoderDying`).
 2. **Language.** Inside that process the decoder is **Wuffs**, which is memory-safe by construction, for JPEG, PNG, GIF
-   and BMP. One exception, the maintainer's decision of 2026-11-11 ("any images copied to clipboard should work"): a **picked or
+   and BMP. One exception, so that any image copied to the clipboard works: a **picked or
    pasted WebP, HEIC/HEIF, AVIF or TIFF** (iOS S42) is decoded by Android's `ImageDecoder` (libwebp, the platform HEIF codec) **inside the same
    isolated process** (`ImageDecodeService.platformFrame`), after the 20 MiB byte cap, with the pixel caps checked from its
    header before a pixel is allocated, the decoder's own detected type required to be the sniffed family (a lying
@@ -34,7 +34,7 @@ came from, and why we believe a malformed image cannot reach the app.
 | Version | tag `v0.4.0-alpha.9`, commit `3387e19512ba52957f29fa3a357f11360b415b08` (2024-09-14); `WUFFS_VERSION_STRING` "0.4.0-alpha.9+3837.20240914" |
 | Form | source, the upstream single-file C release `release/c/wuffs-v0.4.c`, vendored unmodified at `app/src/main/cpp/third_party/wuffs/` |
 | sha256 | `wuffs-v0.4.c` 51d2f73b757adfab105386fd3641aebd69dabc3a19126d5e060b6996ede94714 (3,289,964 bytes); `LICENSE` f8ac2c75e7f629a87565c80d61ff9fe5aa15cdea0bda997d52a4dc13fdbd19cb (Apache-2.0) |
-| Fetched | 2026-10-25 from raw.githubusercontent.com at that commit, on the maintainer's yes; the same pin as teemoon-ios |
+| Fetched | 2026-10-25 from raw.githubusercontent.com at that commit, with approval; the same pin as teemoon-ios |
 | Built | NDK r27c (27.2.12479018), CMake 3.22.1, both pinned in `app/build.gradle.kts`; `app/src/main/cpp/CMakeLists.txt` with deterministic flags (no build id, source paths mapped to `.`), so the reproducible build still matches |
 | Modules compiled | base, adler32, crc32, deflate, zlib, png, jpeg, lzw, gif, bmp (bmp since 2026-11-11, picked or pasted only) (`WUFFS_CONFIG__MODULES` in `wuffs_jni.c`); nothing else is linked |
 | Glue | `app/src/main/cpp/wuffs_jni.c`: two JNI calls, `probe` (the header only) and `decodeRgba` (the first frame, premultiplied RGBA). It checks the pixel and work-buffer caps before it allocates. |

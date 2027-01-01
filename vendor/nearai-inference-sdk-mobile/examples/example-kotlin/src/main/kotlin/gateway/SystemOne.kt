@@ -1,13 +1,13 @@
-package ai.teemoon.nearai.examples.gateway
+package ai.near.inference.examples.gateway
 
-import ai.teemoon.nearai.JsonNode
-import ai.teemoon.nearai.SystemOneDecisionQuestion
-import ai.teemoon.nearai.SystemOneImageAsset
-import ai.teemoon.nearai.android.InferenceClient
-import ai.teemoon.nearai.examples.utils.Terminal
-import ai.teemoon.nearai.examples.utils.apiKey
-import ai.teemoon.nearai.examples.utils.baseUrl
-import ai.teemoon.nearai.examples.utils.signingAlgorithm
+import ai.near.inference.JsonNode
+import ai.near.inference.SystemOneDecisionQuestion
+import ai.near.inference.SystemOneImageAsset
+import ai.near.inference.android.InferenceClient
+import ai.near.inference.examples.utils.Terminal
+import ai.near.inference.examples.utils.apiKey
+import ai.near.inference.examples.utils.baseUrl
+import ai.near.inference.examples.utils.signingAlgorithm
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
@@ -56,7 +56,7 @@ suspend fun Terminal.systemOne() = withTimeout(120.seconds) {
         // sent and received. Wait before acting on answers.
         val receipt = client.verifyResponse(decision)
         println("Verified ${receipt.signatureKind} receipt ${decision.decisionId}.")
-        for ((name, answer) in decision.answers) println("$name: $answer")
+        for ((name, answer) in decision.json["answers"]?.objectValue.orEmpty().toSortedMap()) println("$name: $answer")
         println("usage: ${decision.inputTokens} input tokens, ${decision.outputTokens} output tokens")
     }
 }

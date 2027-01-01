@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/MessageImages.swift (iOS v1.3.0; ZoomableImage: the double tap and the zoom bounds)
-// android-only: the viewer's "save" (review item android-viewer-save-zoom, the maintainer 2026-11-07)
+// ports: teemoon/Views/Chat/MessageImages.swift (iOS v1.3.2; ZoomableImage: the double tap and the zoom bounds)
+// android-only: the viewer's "save" (review item android-viewer-save-zoom)
 package ai.teemoon.app.imaging
 
 /** iOS ZoomableImage: a pinch stays within 1× and 6×; a double tap goes to 2.5×, or back to 1× from any zoom. */
@@ -18,7 +18,7 @@ object ViewerZoom {
 data class ImageSave(val displayName: String, val mimeType: String, val relativePath: String) {
     companion object {
         const val RELATIVE_PATH = "Pictures/teemoon"
-        /** A brief toast once the gallery took the image (the maintainer 2026-11-07); a failed save shows nothing new. */
+        /** A brief toast once the gallery took the image; a failed save shows nothing new. */
         fun toastAfter(saved: Boolean): String? = if (saved) ImageCopy.SAVED else null
         fun of(id: String, mime: String) = ImageSave("teemoon-" + id.replace(Regex("[^A-Za-z0-9_-]"), "-") + "." + when (mime) { "image/png" -> "png"; "image/gif" -> "gif"; else -> "jpg" }, mime, RELATIVE_PATH)
     }

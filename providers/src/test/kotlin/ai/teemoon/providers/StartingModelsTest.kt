@@ -1,4 +1,4 @@
-// protects: the model each provider starts with, the same on both phones (the maintainer, 2026-12-27): near.ai DeepSeek V4.1 Flash 1214, fireworks
+// protects: the model each provider starts with, the same on both phones: near.ai DeepSeek V4.1 Flash 1214, fireworks
 // Kimi K3, nvidia Nemotron 3.5 Lightning; grok, anthropic and openrouter by their rule on the live list. By every way a setup starts, and never
 // over a setup already saved.
 package ai.teemoon.providers
@@ -31,7 +31,7 @@ class StartingModelsTest {
     /** The iPhone's table, byte for byte: its models are the presets' own, its rules the providers', its lists give the same model. */
     @Test fun theTableBothPhonesReadIsHeld() {
         val bytes = StartingModelsTest::class.java.getResourceAsStream("/startingmodels.json")!!.readBytes()
-        assertEquals("648688b90e2e63b1e019b8e5ad9ec714835e2a9e54befe409b09a95da8c0d7f6", java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
+        assertEquals("ac5fcb58b570790935370303f34abbb62f02a495bb430905399cb657c6f9a95d", java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
         val kit = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
         fun JsonObject.s(k: String) = this[k]?.jsonPrimitive?.contentOrNull
         val rows = kit["providers"]!!.jsonArray.map { it.jsonObject }.associateBy { it.s("provider")!! }; assertEquals(setOf("near.ai", "fireworks", "nvidia"), rows.keys)

@@ -1,4 +1,4 @@
-// ports: teemoonTests/EndpointProbeTests.swift (iOS v1.3.0), + the two key-check cases (iOS v1.3.0)
+// ports: teemoonTests/EndpointProbeTests.swift (iOS v1.3.2), + the two key-check cases (iOS v1.3.2)
 package ai.teemoon.providers
 
 import kotlinx.coroutines.test.runTest
@@ -204,7 +204,7 @@ class EndpointProbeTest {
         )
     }
 
-    /** protects: a cloud server's first model is the user's pick, never the first of several (the maintainer, 2026-12-26); a computer still starts on it. */
+    /** protects: a cloud server's first model is the user's pick, never the first of several; a computer still starts on it. */
     @Test fun aCloudServersFirstModelIsNeverGuessed() = runTest {
         suspend fun model(of: List<String>, guesses: Boolean, current: String = "", rule: ModelDefaultRule? = null) = EndpointProbe.run(request(userInitiated = true, currentModel = current, rule = rule, guesses = guesses),
             catalog(listed = EndpointModelCatalog.ProbeResult.Connected(of.map { KnownModel(it, it, "", "") }))).selectedModel

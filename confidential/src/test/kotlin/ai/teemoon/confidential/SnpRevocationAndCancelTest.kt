@@ -1,9 +1,9 @@
-// protects (round 4): AMD's revocation list still outside its window after a fresh fetch is its own outcome (revocation unchecked,
+// protects: AMD's revocation list still outside its window after a fresh fetch is its own outcome (revocation unchecked,
 // blocking, a draft line that points at the phone's date and time); verify_deployment
 // runs interruptibly in the fetch's suspend path; and a cancelled coroutine's SDK call surfaces as a cancellation, not as a verdict.
 package ai.teemoon.confidential
 
-import ai.teemoon.nearai.verifier.VerifierException
+import ai.near.inference.verifier.VerifierException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

@@ -1,16 +1,16 @@
-// ports: teemoon/Confidential/ChatPath.swift (iOS v1.3.0; 1.2.1 audit FIX 2: PathTrace pending / untraceable / traced)
-//        before: (iOS v1.3.0; backlog #7, kit exposurescope 0.3.0: a pd router's engines are hops, named on its command
+// ports: teemoon/Confidential/ChatPath.swift (iOS v1.3.2; 1.2.1 audit FIX 2: PathTrace pending / untraceable / traced)
+//        before: (iOS v1.3.2; kit exposurescope 0.3.0: a pd router's engines are hops, named on its command
 //        line and matched against its own file's services too; nginx's server_name as nginx reads it — quoted regex, wildcards, precedence,
 //        comments and quoted text not syntax; the unattributed-ingress reason; and what 1913a690 already had that Android lacked: Hop.named /
-//        namedImages, Nginx.locations / otherLocationProxies and resolve's other-location check. Ported from the full file, pm's input/121-ios7 full/)
-//        before: (iOS v1.3.0; routers followed breadth-first to the engine, depth 4)
+//        namedImages, Nginx.locations / otherLocationProxies and resolve's other-location check. Ported from the full file)
+//        before: (iOS v1.3.2; routers followed breadth-first to the engine, depth 4)
 //        android leads (security review, 2026-12-23); iOS port pending (1.2.2): nginx's configuration is read by NginxText, and which config a service
 //        mounts by [ingress]; the Nginx object ported from iOS is gone.
 package ai.teemoon.confidential
 
 /**
- * Where a record's chat-path trace stands (iOS PathTrace, ChatPath.swift (iOS v1.3.0); 1.2.1 audit FIX 2). [Pending] only while this attempt
- * will still walk it; a record it can't be walked from is [Untraceable], never pending, and a path-scoped finding then applies (pm 2026-12-16).
+ * Where a record's chat-path trace stands (iOS PathTrace, ChatPath.swift (iOS v1.3.2); 1.2.1 audit FIX 2). [Pending] only while this attempt
+ * will still walk it; a record it can't be walked from is [Untraceable], never pending, and a path-scoped finding then applies.
  */
 sealed interface PathTrace {
     data object Pending : PathTrace

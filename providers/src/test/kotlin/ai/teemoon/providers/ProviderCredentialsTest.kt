@@ -1,4 +1,4 @@
-// ports: teemoonTests/ProviderCredentialTests.swift (iOS v1.3.0; "Provider credentials" 8 of 16 — the upsert, heal and
+// ports: teemoonTests/ProviderCredentialTests.swift (iOS v1.3.2; "Provider credentials" 8 of 16 — the upsert, heal and
 //        connect tests exercise ProviderStore, a human row; "Keys are per server" all 8; "Auto-label healing" is ProviderStore's)
 package ai.teemoon.providers
 
@@ -79,7 +79,7 @@ class ProviderCredentialsTest {
         s.credentials.setCredential("sk-secret-2", p.id); s.credentials.setCredential("   ", p.id); assertEquals("", s.credentials.credential(p))
     }
 
-    /** hasCredentialFollowsTheStoredKeyAndTheRequiresFlag (ProviderCredentialTests (iOS v1.3.0)). */
+    /** hasCredentialFollowsTheStoredKeyAndTheRequiresFlag (ProviderCredentialTests (iOS v1.3.2)). */
     @Test fun hasCredentialFollowsTheStoredKeyAndTheRequiresFlag() {
         val s = store(); val p = provider(); s.add(p)
         assertFalse(s.credentials.hasCredential(p))
@@ -242,7 +242,7 @@ class ProviderCredentialsTest {
     }
 
     /**
-     * The maintainer's Pixel, 2026-11-11 (the image flow's "around 600ms lag on every click"): Perfetto put 213
+     * Seen on a Pixel (the image flow lagged around 600 ms on every click): Perfetto put 213
      * main-thread binder calls to keystore2 in 9 s — the where sheet read every provider's key as it drew (whether there is
      * one, and the key itself to find its saved list). What drawing needs is kept per provider — yes/no and the list's
      * scope, never the key (as KeyPresence, 2026-11-07) — read once, and moved by a save or a delete.

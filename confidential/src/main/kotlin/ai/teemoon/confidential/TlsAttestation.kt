@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.3.0; the TLSAttestation value type only)
+// ports: teemoon/Confidential/TLSAttestationVerifier.swift (iOS v1.3.2; the TLSAttestation value type only)
 package ai.teemoon.confidential
 
 /** TLS-attestation outcome — whether HTTPS terminates in the model TEE. */

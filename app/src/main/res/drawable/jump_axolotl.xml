@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- axolotl's axolotl (1.2.0 cute themes; the maintainer 2026-12-01 in pm, "Add to 1.2.0", themes-1.1.md lines 475-476). Converted by
-     hand-rolled script from the mock's M.axolotl SVG (the planning notes, viewBox
+<!-- axolotl's axolotl (1.2.0 cute themes). Converted by
+     hand-rolled script from the mock's M.axolotl SVG (viewBox
      0 0 100 100). The sticker is geometry, as the shipped mascots draw it: a shadow 1.5 down (black .16) and a white
      edge 2.5 out round every element, then the art. The outer group fits the drawing to its box: never past
-     an edge (no clip at any frame), its lowest point on the box's foot. Then lifted 7.0 (the maintainer 2026-12-03 via pm: "without paws but
-     still behind composer", the first mochi's depth): a peeker shows MascotPlacement.PEEK of its box above the composer's
+     an edge (no clip at any frame), its lowest point on the box's foot. Then lifted 7.0 (without paws but
+     still behind the composer, the first mochi's depth): a peeker shows MascotPlacement.PEEK of its box above the composer's
      edge, and this drawing's opaque art spans only 0.390..0.980 of the box, so at the foot it hid 0.335 of the ART below the
      edge; lifted, it hides 0.22 (motion/PeekDepthTest measures it from the raster). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">

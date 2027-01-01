@@ -1,12 +1,12 @@
-// android-only: the viewer's "share" for the current page's image (iOS ImageViewer's ShareLink, MessageImages.swift (iOS v1.3.0)).
+// android-only: the viewer's "share" for the current page's image (iOS ImageViewer's ShareLink, MessageImages.swift (iOS v1.3.2)).
 package ai.teemoon.app.imaging
 
 /**
  * What the share sheet is handed for one image. A content URI as EXTRA_STREAM alone gave a sheet with no preview (the
- * maintainer's Pixel, 2026-11-07): the Sharesheet previews it only when the intent also carries the URI as ClipData
+ * seen on a Pixel): the Sharesheet previews it only when the intent also carries the URI as ClipData
  * whose description names the image's MIME type, with a read grant (FileProvider, so nothing leaves our files but this
  * one). It is the plain system sheet on every Android: copy and save are the long-press menu's (ImageContextMenu), not
- * the sheet's (the maintainer 2026-11-12: "copy and share dont belong in the share view").
+ * the sheet's.
  */
 data class ImageShare(val action: String, val type: String, val stream: String, val clip: String?, val grantRead: Boolean,
                       val clipMimeTypes: List<String> = emptyList()) {
@@ -28,7 +28,7 @@ fun ImageShare.chooser(): android.content.Intent {
 }
 
 /**
- * The viewer's "copy" (review item android-viewer-copy, the maintainer 2026-11-07): AOSP's chooser offers Copy only
+ * The viewer's "copy" (review item android-viewer-copy): AOSP's chooser offers Copy only
  * for text, so an image is copied here. The clip is the image's content URI under its own MIME type; the clipboard
  * grants the pasting app read access to it, and nothing else of ours.
  */

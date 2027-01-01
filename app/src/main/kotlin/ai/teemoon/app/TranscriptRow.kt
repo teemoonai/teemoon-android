@@ -194,7 +194,7 @@ internal fun TranscriptRow(
             // "retry on gemma" on a phone-only question: the retry goes to that phone model only (HeldSendMachine.Copy.retryOn)
             retryLabel = if (userRetry || notSent) vm.retryLabel(m.id) else "retry",
             images = m.images, onOpenImage = { i -> actions.view(m.images, i) }, imageActions = imageActions, onMenu = actions.copyMenu) }
-            // M1: the not-sent note under the question (HeldSendMachine.Copy, PENDING the maintainer's wording), and its "remove"
+            // M1: the not-sent note under the question (HeldSendMachine.Copy, PENDING ing), and its "remove"
             if (notSent) NotSentNote(vm.notSentLine(m.id), onRemove = if (vm.canRemove()) ({ actions.removeQuestion(m.id) }) else null)
             // a phone-only question a completed phone turn carried: kept on the phone, no retry (own-turn keeps the mark)
             else if (keptOnPhone) KeptOnPhoneNote()
@@ -235,7 +235,7 @@ internal fun TranscriptRow(
             // opacity only, so the row keeps its size and nothing below it moves.
             val dim by animateFloatAsState(if (dimmed) 0.45f else 1f, Motion.change(), label = "superseded-dim")
             // the reply and its marker lines in ONE column: AnimatedContent lays its content in a Box, and as siblings
-            // here the marker drew over the reply's first line (the maintainer's Pixel, 2026-11-07)
+            // here the marker drew over the reply's first line (Pixel)
             ReplyWithMarkers(reply = {
             Box(Modifier.graphicsLayer { alpha = dim }) { AssistantMessageView(messageId = m.id, content = m.text, generatingTimeMs = m.generatingTimeMs, isLLMRunning = m.streaming, streaming = m.streaming, sources = m.sources,
                 thinkingElapsedMs = live?.takeIf { m.streaming }?.let { l -> l.turnStartedAtMs?.let { l.chipClockMs - it } },
@@ -256,7 +256,7 @@ internal fun TranscriptRow(
                 marker = m.marker.takeUnless { m.streaming || (failedInCard && ReplyMarkerCopy.offersRetry(it, m.text)) },
                 onRetry = m.marker?.takeIf { ReplyMarkerCopy.offersRetry(it, m.text) && offersMarkerRetry }?.let { { actions.retry() } })
             }
-            // pm's parity round (iOS has it): a phone reply withheld from cloud requests says so, under it
+            // As iOS: a phone reply withheld from cloud requests says so, under it
             if (keptOnPhone && !m.streaming) KeptOnPhoneNote()
         }
     }
@@ -273,7 +273,7 @@ internal fun TranscriptRow(
     }
 }
 
-/** Under a phone reply no cloud or home-server request carries (ChatViewModel.keptOnPhone). Words PENDING the maintainer. */
+/** Under a phone reply no cloud or home-server request carries (ChatViewModel.keptOnPhone). Words PENDING approval. */
 @Composable
 internal fun KeptOnPhoneNote() {
     Text(ai.teemoon.chat.HeldSendMachine.Copy.KEPT_ON_PHONE, style = MaterialTheme.typography.bodySmall, color = TeemoonColors.secondaryLabel,
@@ -282,8 +282,8 @@ internal fun KeptOnPhoneNote() {
 
 /**
  * Under a not-sent question (ChatViewModel.notSent): its line — "not sent", or that this phone can't run its model (item 6) —
- * and "remove" (the maintainer's call, 2026-12-18), which the screen confirms before the question and its own replies go.
- * Words PENDING the maintainer (HeldSendMachine.Copy).
+ * and "remove", which the screen confirms before the question and its own replies go.
+ * Words PENDING approval (HeldSendMachine.Copy).
  */
 @Composable
 internal fun NotSentNote(line: String, onRemove: (() -> Unit)?) {

@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Chat/WebSearchOffer.swift (iOS v1.3.0),
-//        teemoon/Views/Settings/SearchSettingsView.swift (iOS v1.3.0; KeyCheckCopy only)
+// ports: teemoon/Views/Chat/WebSearchOffer.swift (iOS v1.3.2),
+//        teemoon/Views/Settings/SearchSettingsView.swift (iOS v1.3.2; KeyCheckCopy only)
 package ai.teemoon.app
 
 import ai.teemoon.inference.BraveWebSearchTool
@@ -44,7 +44,7 @@ object KeyCheckCopy {
 }
 
 /**
- * The offer's corners as iOS draws them (pm 2026-12-09, match iOS; teemoon-ios 424e4640 WebSearchOffer.swift): the card a
+ * The offer's corners as iOS draws them (match iOS; teemoon-ios 424e4640 WebSearchOffer.swift): the card a
  * 16 pt continuous rectangle (:289), the paste row 10 pt continuous (:149). The card was Material's Card at its default shape,
  * a circular 12. Only the shapes: the colours stay as they were (iOS's differ: see the commit). RadiiIosTest holds them.
  */
@@ -120,7 +120,7 @@ internal fun WebSearchOffer(
 fun maskedKey(key: String): String = ai.teemoon.providers.KeyMask.masked(key)
 
 /**
- * One key check at a time, each answering for its own key (pm sweep 2026-11-06). The card's state read the key field
+ * One key check at a time, each answering for its own key (sweep). The card's state read the key field
  * 1.7 s after key A's VALID — by then key B, pasted meanwhile and never accepted by Brave, was the one saved — and a
  * second VALID handed a key over twice. A check that a newer one superseded writes nothing; an accepted key is handed
  * over once, and only if it is still the one on the card after the pause.

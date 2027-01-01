@@ -1,7 +1,7 @@
-// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.3.0), ChatsSettingsView.swift (iOS v1.3.0), AppearanceSettingsView.swift (iOS v1.3.0),
-//        ChatsSettingsView.swift (iOS v1.3.0; the 'generate chat titles' row and footer; the maintainer, 2026-11-30)
-//        SearchSettingsView.swift (iOS v1.3.0; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
-//        CreditsView.swift (iOS v1.3.0; the list names Android's dependencies) — REBUILD in Compose
+// ports: teemoon/Views/Settings/SettingsView.swift (iOS v1.3.2), ChatsSettingsView.swift (iOS v1.3.2), AppearanceSettingsView.swift (iOS v1.3.2),
+//        ChatsSettingsView.swift (iOS v1.3.2; the 'generate chat titles' row and footer)
+//        SearchSettingsView.swift (iOS v1.3.2; SearchSetupSections, BuiltInGroundingSection, KeyField, KeyCheckCopy.icon/tint),
+//        CreditsView.swift (iOS v1.3.2; the list names Android's dependencies) — REBUILD in Compose
 //        teemoon/Chat/ChatViewModel.swift, the Settings close path (no sha: iOS fix/121-search-off-stays-off has not landed):
 //        SearchKeyVisit — only a Brave key added or changed during the Settings visit is saved, checked and re-asked for
 package ai.teemoon.app
@@ -96,14 +96,14 @@ val CREDITS: List<Dependency> = listOf(
 // MARK: - Screens
 
 // The settings screens are insetGrouped lists (iOS Form): a back pill, section footnotes, raised groups.
-// #35 V2: a page the two-column settings list opens directly draws no "‹" (LocalSettingsColumnRoot): the list is its way back
+// A page the two-column settings list opens directly draws no "‹" (LocalSettingsColumnRoot): the list is its way back
 @Composable private fun Header(title: String, onBack: () -> Unit) = NavBar(title, leading = { if (!LocalSettingsColumnRoot.current) BackButton(onBack) })
 @Composable private fun Section(title: String, first: Boolean = false) = SectionLabel(title, first = first)
 @Composable private fun Footer(text: String) = GroupFooter(text)
 /** One nav row as its own group; rows that belong together use [Group]. */
 @Composable private fun NavRow(label: String, trailing: String? = null, onClick: () -> Unit) = InsetGroup { NavItem(label, trailing, divider = false, onClick = onClick) }
 @Composable private fun NavItem(label: String, trailing: String? = null, divider: Boolean = true, glyph: ImageVector? = null, leading: (@Composable () -> Unit)? = null, selected: Boolean = false, onClick: () -> Unit) {
-    // #35 V2: the two-column list marks the open page's row with the sidebar's selection look (SidebarSelection)
+    // The two-column list marks the open page's row with the sidebar's selection look (SidebarSelection)
     val look = if (selected) SidebarSelection.of(TeemoonColors.palette) else null
     // two lines, not one: at font 2.0 "places & keys" beside its "2 setups" truncated to "places & k…" (the theme sweep, 2026-11-30)
     InsetRow(label, modifier = if (look != null) Modifier.background(look.fill).semantics { this.selected = true } else Modifier, onClick = onClick, chevron = look == null, divider = divider, titleMaxLines = 2,
@@ -117,7 +117,7 @@ val CREDITS: List<Dependency> = listOf(
 
 /** The settings root's words that a decision changed. */
 object SettingsCopy {
-    /** The maintainer 2026-11-13 (card settings-chip-footer): the model chip sits in the message box since the one-panel composer. */
+    /** The model chip sits in the message box since the one-panel composer. */
     const val PLACES_FOOTER = "manage hosts and keys here. to switch model mid-chat, tap the model chip in the message box."
 }
 
@@ -128,9 +128,9 @@ fun SettingsRootScreen(managedCount: Int, developerMode: Boolean, onSetDeveloper
     versionLine: String? = null, onCopyVersion: (String) -> Unit = {}, haptics: Boolean = true,
     /** A dev build's own pages (DevPages.all: label and open), under developer mode; a store build has none. */
     devPages: List<Pair<String, () -> Unit>> = emptyList(),
-    /** #35 V2: the two-column list's open category (DuoLayout.settingsCategory); null on a phone, where the list is a page. */
+    /** The two-column list's open category (DuoLayout.settingsCategory); null on a phone, where the list is a page. */
     selected: String? = null) {
-    // teemoon play (#65): its section's page opens in place of the root, back returns to it. Every other build's PlayBuild
+    // teemoon play: its section's page opens in place of the root, back returns to it. Every other build's PlayBuild
     // draws no section, so this stays false there and the root is what it was.
     var playPage by rememberSaveable { mutableStateOf(false) }
     if (playPage) { PlayBuild.SettingsPage(onBack = { playPage = false }); return }
@@ -162,7 +162,7 @@ private fun SettingsRoot(managedCount: Int, developerMode: Boolean, onSetDevelop
 }
 
 /**
- * The version line at the foot of settings (backlog #64): caption, centred, the theme's secondary ink. A long press copies
+ * The version line at the foot of settings: caption, centred, the theme's secondary ink. A long press copies
  * it the way every copy here does (Clipboard.copy; Android 13+ confirms with the system's own clipboard overlay). No network.
  */
 @Composable
@@ -174,12 +174,12 @@ internal fun VersionFooter(line: String, onCopy: (String) -> Unit, haptics: Bool
 
 /** The appearance page's words that a decision set. */
 object AppearanceCopy {
-    /** theme-strings, approved on the review page 2026-10-30 22:45Z ("mode"; the values are AppAppearanceMode.label). */
+    /** Approved wording ("mode"; the values are AppAppearanceMode.label). */
     const val MODE = "mode"
 }
 
 /**
- * AppearanceSettingsView: the theme grid first (the maintainer 2026-12-01, his pick "A"), then mode, then the font group: design and
+ * AppearanceSettingsView: the theme grid first (by choice), then mode, then the font group: design and
  * width as inline menus, size to its own page.
  */
 @Composable
@@ -220,7 +220,7 @@ fun AppearanceSettingsScreen(settings: AppSettings, onBack: () -> Unit,
 
 /**
  * A row whose value is picked from a menu — the inline Picker of a SwiftUI Form. Its value and chevrons are plain
- * secondary, like a pushed row's value (review item appearance-plain-values, the maintainer 2026-11-07); tertiary when
+ * secondary, like a pushed row's value (review item appearance-plain-values); tertiary when
  * the row is off.
  */
 @Composable
@@ -259,31 +259,31 @@ fun ChatsSettingsScreen(
     /** Opens the import page (iOS ChatsSettingsView's NavigationLink to NearImportView, cdea210c). */
     onImport: () -> Unit = {},
     onOpenSystemPrompt: () -> Unit = {},
-) = Page(header = { Header("chats", onBack) }) {   // the first row has no label above it: Form's ~35pt inset, not the label-first 0 (the maintainer's Pixel, 2026-11-07)
+) = Page(header = { Header("chats", onBack) }) {   // the first row has no label above it: Form's ~35pt inset, not the label-first 0 (Pixel)
     var haptics by remember { mutableStateOf(settings.shouldPlayHaptics) }
     var titles by remember { mutableStateOf(settings.generatedTitlesEnabled) }
     var confirm by remember { mutableStateOf(false) }
-    // UI audit #10: a row with its value that opens its own screen — the whole prompt filled this screen and pushed
+    // A row with its value that opens its own screen — the whole prompt filled this screen and pushed
     // "import chats" to the bottom.
     NavRow("system prompt", trailing = SystemPromptCopy.rowValue(settings.systemPrompt), onClick = onOpenSystemPrompt)
     Gap()
     ToggleRow("haptics", haptics, onSet = { haptics = it; settings.shouldPlayHaptics = it })
     Gap()
-    // iOS ChatsSettingsView (iOS v1.3.0): its own section under haptics, with the footer. Final wording (the maintainer, 2026-11-30): TitleCopy.
+    // iOS ChatsSettingsView (iOS v1.3.2): its own section under haptics, with the footer. Final wording: TitleCopy.
     Box(Modifier.testTag("chats.generatedTitles")) { ToggleRow(TitleCopy.SETTING, titles, onSet = { titles = it; settings.generatedTitlesEnabled = it }) }
     Footer(TitleCopy.FOOTER)
     Gap()
-    // iOS ChatsSettingsView (iOS v1.3.0): a row that pushes the import page, where the steps, the file and its progress are.
+    // iOS ChatsSettingsView (iOS v1.3.2): a row that pushes the import page, where the steps, the file and its progress are.
     Group { InsetRow(ImportCopy.PAGE_TITLE, onClick = onImport, chevron = true, modifier = Modifier.testTag("chats.import")) }
-    // the footer alone: "how to export" and its sheet went with import-page-strings v5 (pm default, the maintainer approved
-    // 2026-11-01) — the import page itself names the export path
+    // the footer alone: "how to export" and its sheet went with the approved
+    // import page wording — the import page itself names the export path
     Footer(ImportCopy.FOOTER)
     Gap()
     Group { InsetRow("delete all chats", onClick = { confirm = true }, titleColor = DestructiveInk.of(TeemoonColors.palette)) }
     if (confirm) AlertFor(deleteAllChatsAlert(onDelete = { confirm = false; onDeleteAllChats() }, onCancel = { confirm = false }))
 }
 
-/** The system prompt row's words (UI audit #10, the same on iOS). */
+/** The system prompt row's words (UI audit, the same on iOS). */
 
 object SystemPromptCopy {
     const val RESET = "reset to default"
@@ -292,7 +292,7 @@ object SystemPromptCopy {
     fun canReset(prompt: String) = prompt != AppSettings.DEFAULT_SYSTEM_PROMPT
 }
 
-/** UI audit #10: the system prompt's own screen — the editor, what {{date}} does, and "reset to default". */
+/** The system prompt's own screen — the editor, what {{date}} does, and "reset to default". */
 @Composable
 fun SystemPromptScreen(settings: AppSettings, onBack: () -> Unit) = Page(header = { Header("system prompt", onBack) }) {   // starts with its field, no label: Form's inset
     var prompt by remember { mutableStateOf(settings.systemPrompt) }
@@ -318,7 +318,7 @@ fun SearchSettingsScreen(
     onSaveKey: (String) -> String?,
     onSetEnabled: (Boolean) -> Unit,
     onCopySensitive: (String) -> Unit,
-    /** Brave answered VALID for this key: it re-asks the question a keyless reply offered search for (AppState.braveKeyAccepted, #67). */
+    /** Brave answered VALID for this key: it re-asks the question a keyless reply offered search for (AppState.braveKeyAccepted). */
     onKeyAccepted: (String) -> Unit = {},
     check: suspend (String) -> BraveWebSearchTool.KeyCheckResult = { BraveWebSearchTool.checkKey(it) },
     onBack: () -> Unit,
@@ -371,7 +371,7 @@ fun SearchSettingsScreen(
 }
 
 /**
- * The search settings' key check (pm sweep 2026-11-06): each commit is one run; an edit ends it. The result was kept
+ * The search settings' key check (sweep): each commit is one run; an edit ends it. The result was kept
  * while the key was edited or emptied, and a VALID that arrived after an edit turned search on for a key Brave had not
  * accepted. Only the current run's answer shows, and only it enables search.
  */
@@ -410,7 +410,7 @@ internal class SearchKeyCheck(
  * `onSubmit`), so a commit is not evidence the user typed anything — only [commit]'s argument says what the key is now.
  * The save is synchronous (the page may be leaving); the check with Brave runs on [launch].
  *
- * THE RULE (pm decision 2026-12-16, both platforms; 1.2.1 audit of record on the #67 fix): the key is saved, checked
+ * THE RULE (decision, both platforms; 1.2.1 audit of record on the fix): the key is saved, checked
  * with Brave, search turned on and the pending offer's question re-asked ONLY when the key was added or changed during
  * this visit. A commit of the key the visit already holds does nothing at all. Before this, entering and leaving the
  * field with a stored key and search switched off re-saved it (setBraveKey turns search on), sent it to Brave, and
@@ -462,7 +462,7 @@ fun CreditsScreen(onBack: () -> Unit) = Page(header = { Header("credits", onBack
 
 /**
  * "delete all chats"'s confirm, as data (AlertSpec): a title alone, "delete" (red) above "cancel"; outside tap or back
- * cancels (pm 2026-12-09, match iOS: AlertFor, was Material's, whose delete wore colorScheme.error).
+ * cancels (match iOS: AlertFor, was Material's, whose delete wore colorScheme.error).
  */
 internal fun deleteAllChatsAlert(onDelete: () -> Unit, onCancel: () -> Unit) =
     AlertSpec("are you sure?", "", listOf("delete" to onDelete, "cancel" to onCancel), onDismiss = onCancel, destructive = setOf("delete"))

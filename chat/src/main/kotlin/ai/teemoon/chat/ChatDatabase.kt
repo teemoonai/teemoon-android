@@ -67,7 +67,7 @@ abstract class ChatDatabase : RoomDatabase() {
         }
 
         /**
-         * DELETED TEXT MUST NOT STAY READABLE (the maintainer, 2026-10-19: "yes residue fix"; measured: a deleted chat's text was
+         * DELETED TEXT MUST NOT STAY READABLE (measured: a deleted chat's text was
          * still in teemoon-chat.db and its -wal, DeletedTextResidueTest). With [secureDelete] the delete zeroes the pages
          * it frees; the WAL still holds them as they were, so it is checkpointed and truncated after every chat delete,
          * and after delete all the file is VACUUMed down to what is left.
@@ -102,7 +102,7 @@ abstract class ChatDatabase : RoomDatabase() {
         }
 
         /**
-         * 1 → 2 (1.1.0, IMAGES.md §1, the maintainer approved 2026-10-25): images. It ONLY creates the attachments table and its
+         * 1 → 2 (1.1.0, IMAGES.md §1): images. It ONLY creates the attachments table and its
          * index; threads and messages are not touched, so every chat opens as it was. The SQL is Room's own for
          * [AttachmentEntity] (schemas/…/2.json); ChatMigrationTest opens a version-1 store under it and checks every
          * row. A 1.0.6 build opening a version-2 store fails its migration and crashes — never a wipe.
@@ -115,22 +115,22 @@ abstract class ChatDatabase : RoomDatabase() {
         }
 
         /**
-         * 2 → 3 (1.1.0, the maintainer approved 2026-11-06): two nullable columns, `messages.status` (G3) and
-         * `messages.sentBeforeConfirmed` (sent-before-confirmed-mark). Nothing is rewritten:
+         * 2 → 3: two nullable columns, `messages.status` and
+         * `messages.sentBeforeConfirmed`. Nothing is rewritten:
          * every existing row reads null, which means complete. ChatMigrationTest opens version-2 and version-1 stores
          * under it and checks every row. A 1.1.0 build before this one opening a version-3 store fails and crashes — never a wipe.
          */
         val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `messages` ADD COLUMN `status` TEXT")
-                // the sent-before-confirmed mark (the maintainer's typed yes, 2026-11-06), folded in while v3 is unshipped
+                // the sent-before-confirmed mark (typed yes), folded in while v3 is unshipped
                 db.execSQL("ALTER TABLE `messages` ADD COLUMN `sentBeforeConfirmed` TEXT")
             }
         }
 
         /**
-         * 3 → 4 (1.2.0 generated titles, iOS's lightweight V3 → V4; the maintainer approved 2026-11-30, pm
-         * private notes): one nullable column, `threads.titleSource` (`generated` / `manual` / `imported`). Nothing is
+         * 3 → 4 (1.2.0 generated titles, iOS's lightweight V3 → V4):
+         * one nullable column, `threads.titleSource` (`generated` / `manual` / `imported`). Nothing is
          * rewritten and nothing is backfilled: every existing row reads null, and a title with no source reads as imported
          * (ChatTitleWrite.effectiveSource). ChatMigrationTest (device) and ChatMigrationV4Test (JVM) open a version-3 store under
          * it and check every row. A build before this one opening a version-4 store fails its migration and crashes — never a wipe.

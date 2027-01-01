@@ -1,6 +1,6 @@
 // ports: teemoonTests/KeyPasteConformanceTests.swift @ iOS port pending (1.3) (onboarding, the iOS play line)
 //
-// protects: "all 278 cases run from the vendored fixture" (the maintainer's call, 2026-12-22): which provider a pasted key is named for
+// protects: "all 278 cases run from the vendored fixture": which provider a pasted key is named for
 // decides where it is sent, and conformance/vendor/keypaste.json, byte for byte iOS's, is the one definition of that. A decoy secret
 // (AWS_*, a github token) must never come back: the screen says how many other lines it ignored, and names a github token without
 // holding it.
@@ -56,7 +56,7 @@ class KeyPasteKitTest {
     @Test fun theKitIsTheSharedFileByteForByte() {
         // Corrected here on 2026-12-23, for the iPhone to take back (conformance/tools/keypaste/generate.py writes these bytes); the stamp alone can't hold a vendored copy.
         val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        assertEquals("bc5781c294c246aa8d7dddbe968ef13c41266c43bd2eecdd1e462b11d7efa439", sha)
+        assertEquals("c6e4ab7c79a1f8d11dad90041c2e042d8752b9b9e14908be3f5a71c9d27caba5", sha)
         assertEquals("keypaste", kit.s("fixtureClass"))
         assertEquals("0.5.0", kit.s("kitVersion"))
     }

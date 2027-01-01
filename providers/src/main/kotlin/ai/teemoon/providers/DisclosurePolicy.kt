@@ -1,4 +1,4 @@
-// ports: teemoon/Confidential/DisclosurePolicy.swift (iOS v1.3.0) — the time slice (docs/DISCLOSURE.md; the maintainer 2026-11-12)
+// ports: teemoon/Confidential/DisclosurePolicy.swift (iOS v1.3.2) — the time slice (docs/DISCLOSURE.md)
 package ai.teemoon.providers
 
 import java.time.Instant
@@ -9,8 +9,8 @@ import java.util.Locale
 
 /**
  * What a request says about the person, per destination tier (docs/DISCLOSURE.md, conformance/disclosure.json, which
- * iOS runs too). Callers ask the policy how an item renders; they never branch on the tier themselves. The maintainer
- * 2026-11-12 (1.1.0): the prompt's time stops leaking the time zone and the language — a destination that could log it
+ * iOS runs too). Callers ask the policy how an item renders; they never branch on the tier themselves. From
+ * 1.1.0 the prompt's time stops leaking the time zone and the language — a destination that could log it
  * (a plain-TLS cloud) gets UTC; this phone, a home machine and a request sealed end to end get local time with the
  * zone named once; every name is English whatever the phone's language.
  */

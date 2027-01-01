@@ -1,5 +1,5 @@
-//  round 4 (kit sendgate 0.9.11; Android audit round 3: M1, L2, L3, L4, L7). Android's counterpart of iOS's round 4 tests, written from
-// handoff/108/108-android.md: the Swift was not read here. android-only where it says so (the publish window and the adopt-time settle: iOS has neither).
+// kit sendgate 0.9.11. Android's counterpart of iOS's round 4 tests, written from
+// the Android handoff note: the Swift was not read here. android-only where it says so (the publish window and the adopt-time settle: iOS has neither).
 package ai.teemoon.confidential
 
 import ai.teemoon.providers.EndpointDirectory
@@ -17,7 +17,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * protects: one unbound-log rule on both platforms (the ), round 4. The kit's rows are SendGateRuleTest's; these are the
+ * protects: one unbound-log rule on both platforms. The kit's rows are SendGateRuleTest's; these are the
  * cells and the windows a row can't reach: what a relaunch finds before any record, what a switch leaves in the store, the two ways a
  * known mismatch ends and the binding each needs, a mismatch fetched but not yet published, and a refresh settled before Intel answers.
  * Every session goes through adopt(), the refresh itself; the fetcher is UnboundRunningEvidence's and no request leaves the JVM.
@@ -60,9 +60,9 @@ class KnownMismatchSessionTest {
     private val contextKey = "${provider.id}|${provider.model}"
 
     /**
-     * Android audit round 3, M1: the known mismatch lived in memory only, so a process death ended the block. After a restart the first
+     * The known mismatch lived in memory only, so a process death ended the block. After a restart the first
      * gate read already blocks — with no record yet, and with near.ai unreachable — and never asks "send anyway". A provider or model
-     * switch leaves it in the store (kit sendgate 0.9.13, round 5 M1), so the next launch still knows it. Rewritten for 0.9.13: it ended
+     * switch leaves it in the store (kit sendgate 0.9.13), so the next launch still knows it. Rewritten for 0.9.13: it ended
      * with "a switch drops it from the store too, so the next launch knows nothing" (…AndASwitchDropsItFromTheStore).
      */
     @Test fun aKnownMismatchBlocksAfterARestartBeforeAnyRecordAndASwitchLeavesItInTheStore() {
@@ -110,7 +110,7 @@ class KnownMismatchSessionTest {
     /**
      * The first refresh after launch is not a switch: refreshAttestation's context goes from none to this provider and model, and what
      * the store holds for it must stand. A real switch (another model) takes the context that is left out of memory and leaves it stored,
-     * and switching back restores it (kit sendgate 0.9.13 `switch/away-and-back-restores`, round 5 M1). Rewritten for 0.9.13: it was
+     * and switching back restores it (kit sendgate 0.9.13 `switch/away-and-back-restores`). Rewritten for 0.9.13: it was
      * …AndARealSwitchDropsIt, which pinned the earlier call that a switch away and back ends the block.
      */
     @Test fun theFirstRefreshAfterLaunchKeepsWhatTheStoreHoldsAndASwitchAwayAndBackRestoresIt() {
@@ -194,7 +194,7 @@ class KnownMismatchSessionTest {
     }
 
     /**
-     * Android audit round 3, L2 (android-only: iOS notes a landed mismatch in the same turn that writes the rows). The pass publishes what
+     * android-only (iOS notes a landed mismatch in the same turn that writes the rows). The pass publishes what
      * it fetched at most every 250 ms. A mismatching digest fetched inside that window was lost when a refresh adopted a record whose log
      * names another file: the fetcher had found it, the session never knew, and the send went out.
      */
@@ -219,7 +219,7 @@ class KnownMismatchSessionTest {
     /**
      * Kit 0.9.11 "rows past the cap neither end nor create a block", through the session's own pass: the oldest of eleven files doesn't
      * hash to its pin. Its whole file is fetched (every whole file is, for its service names), but its pair is past the 10-source cap and
-     * is not compared, so nothing blocks and nothing is known — the fetch-time note (audit L2) notes only what the scope would show.
+     * is not compared, so nothing blocks and nothing is known — the fetch-time note notes only what the scope would show.
      */
     @Test fun aMismatchingFilePastTheCapCreatesNoBlock() {
         val stage = Stage()
@@ -238,7 +238,7 @@ class KnownMismatchSessionTest {
     }
 
     /**
-     * Android audit round 3, L4 (android-only: on iOS the known set changes only in the comparison task, which awaits the read scope).
+     * android-only (on iOS the known set changes only in the comparison task, which awaits the read scope).
      * adopt put the new record in place and only then settled what was known, with the OLD record's verdict from Intel still in hand. A
      * refreshed log naming only files whose digests were already held and matching ended the block before Intel had answered for it; until
      * that answer the state read "verifying", whose timeout offers "send anyway", where the kit's in-flight rows want a block.

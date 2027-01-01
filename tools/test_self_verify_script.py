@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ports: tools/test_self_verify_script.py (iOS v1.3.0; iOS). It runs the KOTLIN generator's script through
+# ports: tools/test_self_verify_script.py (iOS v1.3.2; iOS). It runs the KOTLIN generator's script through
 #        tools/render_self_verify.py:   python3 tools/test_self_verify_script.py
 #        android leads since 2026-12-23 (no key on a report request, the start script, the compose reader, the launcher's index held to the app's rules): iOS port pending (1.2.2)
 """The self-verify script, RUN — not read.
@@ -71,6 +71,7 @@ SESSION = f'''SESSION = {{
     "compose_hash":            "{GATEWAY_SHA}",
     "gpu_node_compose_hash":   "{MODEL_SHA}",
     "model_ed25519_pubkey":    "{ED25519}",
+    "model_pq_key":            None,
     "mrtd":                    "{MRTD}",
     "os_image_hash":           "{OS_IMAGE}",
 }}
@@ -177,8 +178,8 @@ def run(service, *, api_key=None, session=SESSION, full=False):
     # faking a certificate. Denying it `cryptography` sends it down its own
     # documented skip path, which keeps this suite hermetic and exercises that
     # path. The binding itself is covered by a keyed manual run (verified
-    # 2026-08-22: "live TLS key (same connection) matches the attested
-    # fingerprint") and by `--full`.
+    # on 2026-08-22, which reported that the live TLS key of the same connection matches the attested
+    # fingerprint) and by `--full`.
     denied = types.ModuleType("cryptography")
     denied.__getattr__ = lambda name: (_ for _ in ()).throw(ImportError(name))
     saved_crypto = sys.modules.get("cryptography")
@@ -393,6 +394,22 @@ class SelfVerifyReadsCompose(unittest.TestCase):
         except ValueError as e:
             return str(e)
 
+    def test_a_post_quantum_key_counts_only_inside_its_hardware_report(self):
+        namespace = {"__name__": "post_quantum"}
+        exec(compile(render(SESSION), "teemoon_verify.py", "exec"), namespace)
+        pq_key = namespace["pq_key"]
+        for name in ("glm53flash", "dsv41_1214"):
+            recorded = json.loads((pathlib.Path(__file__).resolve().parent.parent / "confidential/src/testFixtures/resources/fixtures/nearai-live-20270101" / f"nearai_live_{name}_post_quantum_20270101.json").read_text())
+            entries, nonce = recorded["report"]["model_attestations"], recorded["nonce"]
+            keys = [pq_key(e, nonce) for e in entries]
+            self.assertTrue(all(keys))
+            self.assertEqual(len(set(keys)), len(entries))
+            self.assertTrue(all(len(k) == 130 for k in keys))
+            self.assertIsNone(pq_key(entries[0], "00" * 32))
+            self.assertIsNone(pq_key({**entries[0], "model_name": "another"}, nonce))
+            self.assertIsNone(pq_key({**entries[0], "encryption_public_key": "07" * 1216}, nonce))
+            self.assertIsNone(pq_key({}, nonce))
+
     def test_a_merge_written_as_a_pair_in_brackets_hides_no_image(self):
         # `<<: [image: x]` is a list of one mapping, and Docker merges it into the service
         good = "services:\n  a:\n    image: nearaidev/a@sha256:" + "ab" * 32 + "\n  b:\n"
@@ -436,7 +453,7 @@ class SelfVerifyReadsCompose(unittest.TestCase):
 
 #: The Compose file names the launcher's linux/amd64 CHILD; near.ai attests the OCI INDEX that lists it. The index,
 #: protects: one script in both apps, the one the iPhone's suite tests too. A change goes into both, with this value.
-SHARED_SHA256 = "48a727e64432eea6fcd86afbe700937734b98b9097e7547c941d35890e792601"
+SHARED_SHA256 = "3f98e8bd3c44921e2dc4f0366c0a02730887ca9596c4a6d3c9c3e353a06dbe4c"
 #: GitHub's answer for it and the rules' cases are the ones the app's own lookup is tested with (LauncherIndexRulesTest).
 TRUST = (pathlib.Path(__file__).resolve().parent.parent / "confidential" / "src" / "test" / "resources" / "fixtures"
          / "nearai-trust")
@@ -772,6 +789,7 @@ def recorded_session(gateway, node, **more):
         "gateway_signing_address": gateway["signing_address"], "gpu_signing_address": node["signing_address"],
         "compose_hash": gateway["info"]["compose_hash"], "gpu_node_compose_hash": node["info"]["compose_hash"],
         "model_ed25519_pubkey": node["signing_public_key"], "mrtd": gateway["info"]["tcb_info"]["mrtd"],
+        "model_pq_key":            None,
         "os_image_hash": gateway["info"]["os_image_hash"], **more}) + "\n"
 
 
@@ -844,6 +862,11 @@ class SelfVerifyOverTheWire(unittest.TestCase):
             (folder / "pip").mkdir()
             (folder / "pip" / "__init__.py").write_text("")
             (folder / "pip" / "__main__.py").write_text("import os, sys; open(os.environ['GIVEN_TO_PIP'], 'w').write(' '.join(sys.argv[1:]))\n")
+            # external: Debian's Python has no ensurepip, so `-m venv` fails there; this stand-in links the running Python
+            (folder / "venv").mkdir()
+            (folder / "venv" / "__init__.py").write_text("")
+            (folder / "venv" / "__main__.py").write_text("import os, sys; at = os.path.join(sys.argv[1], 'bin'); os.makedirs(at)\n"
+                                                         "os.symlink(sys.executable, os.path.join(at, 'python3'))\n")
             git.write_text("#!/bin/sh\necho \"$@\" >> \"$GIVEN_TO_GIT.said\"\n[ \"$1\" = init ] || exit 0\nfor repo; do :; done\nmkdir -p \"$repo/py\"\n"
                            "echo \"${API_KEY}${NEARAI_CLOUD_API_KEY}\" > \"$GIVEN_TO_GIT\"\n"
                            "for v in model tls chat encrypted_chat; do echo '" + verifier + "' > \"$repo/py/${v}_verifier.py\"; done\n")

@@ -12,6 +12,7 @@ import ai.teemoon.confidential.E2EEV4Session
 import ai.teemoon.confidential.E2EEV4
 import ai.teemoon.confidential.E2EESuite
 import ai.teemoon.confidential.ModelEnclave
+import ai.teemoon.confidential.AttestationSummary
 import ai.teemoon.confidential.Ed25519ToX25519
 import ai.teemoon.confidential.GatewayTLSBinding
 import ai.teemoon.confidential.ModelCandidates
@@ -22,8 +23,9 @@ import ai.teemoon.confidential.SnpAuth
 import ai.teemoon.confidential.TlsAttestation
 import ai.teemoon.confidential.TrustSendPolicy
 import ai.teemoon.confidential.TrustVerdict
+import ai.teemoon.confidential.NearEncryption
 import ai.teemoon.confidential.XChaChaPoly
-import ai.teemoon.nearai.verifier.VerifierModule
+import ai.near.inference.verifier.VerifierModule
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
@@ -193,7 +195,7 @@ class DocsClaimsTest {
         "crypto/Aead.kt" to ("class XChaCha20Poly1305" to "XChaCha20-Poly1305"), "crypto/Curve25519.kt" to ("Bytes.sha512(seed)" to "SHA-512"),
         "crypto/Hkdf.kt" to ("HKDF" to "HKDF-SHA256"), "receipts/ResponseSignature.kt" to ("Ed25519.verify(" to "Ed25519"),
         "crypto/Secp256k1.kt" to ("getByName(\"secp256k1\")" to "ECDSA secp256k1"), "crypto/Secp256k1.kt#2" to ("object Keccak256" to "Keccak-256"))
-    private val SDK_SOURCES = "vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/main/kotlin/ai/teemoon/nearai"
+    private val SDK_SOURCES = "vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/main/kotlin/ai/near/inference"
 
     private val CHAT_URL = "https://cloud-api.near.ai/v1/chat/completions"
     private val CHAT = """{"messages":"hi","model":"m","stream":true}""".toByteArray()
@@ -226,14 +228,14 @@ class DocsClaimsTest {
         }
         // what near.ai's shared SDK runs for the app, by the file that runs it (docs/SDK_ADOPTION.md); each must still hold its marker
         for ((file, runs) in sdkRuns) { val (marker, name) = runs; assertTrue("$file: $marker", File(repo, "$SDK_SOURCES/${file.substringBefore('#')}").readText().contains(marker)); found += name }
+        val sealsFirst = NearEncryption.entries.first()
+        found += sealsFirst.signatureName.uppercase()
+        found += AttestationSummary.cipherSuite(sealsFirst).substringAfter("(").substringBefore(" +")
         assertTrue("the Keystore AES key is 256-bit", mainSource("providers", "providers/Keystore.kt").contains(".setKeySize(256)"))
         assertEquals("README algorithm list vs the primitives the code names", found.toSortedSet(), named.toSortedSet())
     }
 
-    @Test fun `AES-GCM is named for key storage, where it runs, not for the seal`() {
-        // A model key of the Ed25519 suite (XChaCha20-Poly1305) is the only one sealed to; AES-GCM is the SDK's ECDSA suite's, which no
-        // production send selects. AES-GCM runs in the Keystore wrap of the saved API keys.
-        assertTrue(mainSource("confidential", "confidential/E2EESeal.kt").contains("verified.signingAlgorithm == SigningAlgorithm.ED25519"))
+    @Test fun `AES-GCM is named for key storage, where it runs`() {
         assertTrue(readme.contains("AES-256-GCM in the Android Keystore"))
     }
 
@@ -256,7 +258,7 @@ class DocsClaimsTest {
     // -- other numbers and hosts the docs state -------------------------------------------------------------------------------------
 
     @Test fun `the AMD key server the docs name is the one the app asks`() {
-        val host = ai.teemoon.nearai.NearAIHosts.AMD_KDS.removePrefix("https://")
+        val host = ai.teemoon.confidential.DocumentService.AMD_KDS.removePrefix("https://")
         assertTrue(security.contains("AMD's key server ($host)"))
         // said by the release that began asking it; a later release's section needn't say it again
         assertTrue(doc("CHANGELOG.md").contains("AMD's key server ($host)"))
@@ -273,7 +275,8 @@ class DocsClaimsTest {
         val gate = mainSource("app", "app/imaging/ImageGate.kt")
         listOf("WEBP", "HEIF", "AVIF", "TIFF").forEach { assertTrue("ImageGate reads $it", gate.contains("$it(setOf(")) }
         assertTrue(readme.contains("JPEG, PNG, GIF and BMP by the memory-safe Wuffs"))
-        assertTrue("README must say WebP, HEIC, AVIF and TIFF go through Android's decoder", readme.contains("WebP, HEIC, AVIF and TIFF images by Android's own decoder"))
+        assertTrue("README must say WebP goes through Android's decoder", readme.contains("WebP by Android's own decoder"))
+        listOf("HEIC", "AVIF", "TIFF").forEach { assertFalse("the isolated process can't open $it, so the README doesn't name it", readme.contains(it)) }
     }
 
     @Test fun `the enclave list cap the docs state is the code's`() {
@@ -294,7 +297,7 @@ class DocsClaimsTest {
         assertTrue("near.ai's own non-enclave models and other providers are plain TLS",
             bullet.contains("other cloud providers, and near.ai models outside enclaves, use ordinary TLS. they can read your messages."))
         assertTrue("the README keeps the shared-key limit",
-            bullet.contains("a model's enclaves share one key. teemoon can only check the enclaves near.ai lists."))
+            bullet.contains("each enclave has its own key, and teemoon can only check the enclaves near.ai lists. if near.ai offers no post-quantum key for a model, its enclaves share one key, and that chat's encryption is not post-quantum."))
     }
 
     // -- the security review of 2026-12-20 -----------------------------------------------------------------------------------------
@@ -317,21 +320,21 @@ class DocsClaimsTest {
      */
     @Test fun `every file and line the unpinned-requests list cites holds what it is cited for`() {
         val expected = mapOf(
-            "inference/OpenAiTransport.kt:169" to "val gatewayPin", "inference/OpenAiTransport.kt:170" to "private val nearWire",
-            "inference/OpenAiTransport.kt:589" to "wire.post(endpoint, headers, bodyToSend, gatewayPin", "inference/OpenAiTransport.kt:619" to "(nearWire ?: sharedNearWire).get(",
-            "inference/OpenAiTransport.kt:610-615" to "fun fetchSignature",
-            "inference/OpenAiTransport.kt:328" to "CredentialHeaders.attach(headers, apiKey", "inference/OpenAiTransport.kt:324" to "AnthropicMessagesRequest.headers(apiKey",
-            "inference/OpenAiTransport.kt:596" to "callClient.newCall(request)",
+            "inference/OpenAiTransport.kt:173" to "val gatewayPin", "inference/OpenAiTransport.kt:174" to "private val nearWire",
+            "inference/OpenAiTransport.kt:612" to "wire.post(endpoint, headers, bodyToSend, gatewayPin", "inference/OpenAiTransport.kt:645" to "(nearWire ?: sharedNearWire).get(",
+            "inference/OpenAiTransport.kt:640-645" to "fun fetchSignature",
+            "inference/OpenAiTransport.kt:339" to "CredentialHeaders.attach(headers, apiKey", "inference/OpenAiTransport.kt:335" to "AnthropicMessagesRequest.headers(apiKey",
+            "inference/OpenAiTransport.kt:619" to "callClient.newCall(request)",
             "confidential/GatewayTLS.kt:129-133" to "GatewayTLSBinding.Bound",
-            "confidential/AttestationService.kt:475" to "attestationUrl(nodeUrl, nonce), emptyMap()", "confidential/AttestationService.kt:466" to "suspend fun fetchGpuData",
-            "confidential/NearReports.kt:151" to "client(NearSdk.Leg.GATEWAY, null, baseUrl", "confidential/NearReports.kt:254-270" to "PinnedTransport(over, pin)",
-            "confidential/NearReports.kt:183-190" to "toVerifiedGateway",
-            "app/ChatViewModel.kt:1899" to "s.sendPolicy == TrustSendPolicy.ALLOW", "app/ChatViewModel.kt:1937" to "make(place, clear.tee)",
+            "confidential/AttestationService.kt:478" to "attestationUrl(nodeUrl, nonce), emptyMap()", "confidential/AttestationService.kt:469" to "suspend fun fetchGpuData",
+            "confidential/NearReports.kt:164" to "client(NearSdk.Leg.GATEWAY, null, baseUrl", "confidential/NearReports.kt:286-299" to "PinnedTransport(over, pin)",
+            "confidential/NearReports.kt:196-203" to "toVerifiedGateway",
+            "confidential/SendGate.kt:181" to "s.sendPolicy != TrustSendPolicy.ALLOW", "app/ChatViewModel.kt:1786" to "make(first)",
             "providers/AddEditProviderModel.kt:1082" to "/attestation/report", "providers/NearKeyWire.kt:33" to "val noKeyToNear",
             "providers/NearAIModelCatalog.kt:361" to "fun fetchLive", "providers/ModelCatalog.kt:407" to "NearAIModelCatalog.fetchLive",
             "providers/EndpointDirectory.kt:187-203" to "fun confidentialHost",
             "providers/TeemoonHttp.kt:77-80" to "val keyStaysOnOrigin", "providers/TeemoonHttp.kt:115" to "addNetworkInterceptor(keyStaysOnOrigin)",
-            "app/TrustPresentation.kt:237" to "GATEWAY_LIMIT_BODY",
+            "app/TrustPresentation.kt:248" to "GATEWAY_LIMIT_BODY",
         )
         val section = native.substringAfter("**What the gateway pin does not cover**").substringBefore("\n## ")
         var file: String? = null

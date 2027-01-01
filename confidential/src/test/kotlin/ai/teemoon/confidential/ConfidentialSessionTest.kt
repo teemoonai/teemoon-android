@@ -1,14 +1,14 @@
-// ports: teemoonTests/AppStateTests.swift (iOS v1.3.0; the "ConfidentialSession" suite)
-//        teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.0; the "Send-policy choke-point" suite)
-//        teemoonTests/LocalProviderTests.swift (iOS v1.3.0; registeringAndActivatingALocalProviderIsSafe)
-//        teemoonTests/AppStateTests.swift (iOS v1.3.0; prepareTurnWaitsForAnInFlightVerdictBeforeTheGateIsRead,
+// ports: teemoonTests/AppStateTests.swift (iOS v1.3.2; the "ConfidentialSession" suite)
+//        teemoonTests/E2EESecurityExploitTests.swift (iOS v1.3.2; the "Send-policy choke-point" suite)
+//        teemoonTests/LocalProviderTests.swift (iOS v1.3.2; registeringAndActivatingALocalProviderIsSafe)
+//        teemoonTests/AppStateTests.swift (iOS v1.3.2; prepareTurnWaitsForAnInFlightVerdictBeforeTheGateIsRead,
 //        prepareTurnReportsAVerdictStillPendingAtTheDeadline, aRefusalBeforeTheWireDoesNotReadAsAnUnsealedRequest —
 //        their ChatViewModel.postPrepareRefusal halves are ChatViewModelTest's, the function lives in app/)
-//        teemoonTests/AppStateTests.swift (iOS v1.3.0; aPlainTLSProviderNeverWaitsOnAnotherSessionsVerifiers,
+//        teemoonTests/AppStateTests.swift (iOS v1.3.2; aPlainTLSProviderNeverWaitsOnAnotherSessionsVerifiers,
 //        aSwitchDropsCancelledVerifierHandles)
-//        teemoonTests/AppStateTests.swift (iOS v1.3.0; MissingDirectHostReasonTests: theReasonNamesTheDirectoryNotTheServer,
+//        teemoonTests/AppStateTests.swift (iOS v1.3.2; MissingDirectHostReasonTests: theReasonNamesTheDirectoryNotTheServer,
 //        aFailedFetchIsRetriedAfterTheInterval)
-//        ConfidentialSession+Verifiers.swift (iOS v1.3.0) has no iOS test for the kept verdict; aSealedSessionIsVerifyingUntilProvenanceSettles pins it
+//        ConfidentialSession+Verifiers.swift (iOS v1.3.2) has no iOS test for the kept verdict; aSealedSessionIsVerifyingUntilProvenanceSettles pins it
 //        NOT ported: liveFetchSkipsPreviewAndDesignTourNotOrdinaryLaunches (Xcode process flags),
 //        canSeal_tracksTheDerivedPeer (TEEContext / E2EEPeer — the E2EE row), chatViewModelDelegatesToTheSession
 //        (the app's ViewModel is a human row).
@@ -131,7 +131,7 @@ class ConfidentialSessionTest {
      * hard-block-capable verdicts before the caller re-reads the policy.
      */
     /**
-     * THE GATE MATRIX (AppStateTests (iOS v1.3.0), iOS): every kind of provider crossed with every prior state the
+     * THE GATE MATRIX (AppStateTests (iOS v1.3.2), iOS): every kind of provider crossed with every prior state the
      * session can be in when a send starts. A gate change that widens — like build 34's pending-verdict refusal, which
      * reached plain-TLS providers through a cancelled near.ai probe — has to fail a cell here before it reaches a phone.
      * The refusal column is ChatViewModel's (app/), pinned over the same outcomes in ChatViewModelTest.
@@ -232,7 +232,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * Only the compose manager's quote couldn't be checked (security review of, 2026-12-19; iOS fell to a soft send-anyway): the
+     * Only the compose manager's quote couldn't be checked (iOS fell to a soft send-anyway): the
      * verifier failing on this phone, or Intel's revocation list outside its window. The send blocks with no ask, the line names the check
      * that couldn't be done (never the action log as broken), and the failed check's kind is "unfinished". Every other quote verified.
      */
@@ -394,7 +394,7 @@ class ConfidentialSessionTest {
      * The pre-launch window: a record is adopted and its verifiers launched in ONE continuation (refreshAttestation:
      * `attestation = record` then verifyDcap/verifyGpu/verifyTls, no suspension between), so no observer sees the
      * record without its pending verdicts. Before the record lands there is nothing to seal with: prepareTurn's
-     * context has no peer, which ChatViewModel's mustRefuseUnsealedSend refuses (TrustPresentationTest) — and the
+     * context has no peer, which the send gate refuses (TrustPresentationTest) — and the
      * wait for it is bounded (below).
      */
     @Test fun noObserverSeesARecordBeforeItsVerifiersAreInFlight() = runTest {
@@ -694,7 +694,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T5 (review sweep 2026-11-06): "no confidential endpoint" is one refresh's answer, not the session's. It was cleared
+     * T5 (sweep): "no confidential endpoint" is one refresh's answer, not the session's. It was cleared
      * only on a switch, so a later refresh of the same model that FAILED (here the directory lookup throws) still read
      * NONE — "ordinary model, nothing to verify" — where DEGRADED was meant.
      */
@@ -711,7 +711,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * review sweep 2026-11-06 (Android-only): a verifier that throws must answer. With no catch the job ended with no
+     * Android-only: a verifier that throws must answer. With no catch the job ended with no
      * verdict, so the check read pending forever (sends refused as "still running") — or the throw reached the scope.
      * DCAP answers Failed (fail-closed, as an unreachable collateral already does); NRAS and TLS answer Inconclusive.
      */
@@ -726,20 +726,20 @@ class ConfidentialSessionTest {
         assertFalse(s.verdictsPending)
         assertTrue(s.gpuAttestation is NrasVerification.Inconclusive)
         assertTrue(s.tlsAttestation is TlsAttestation.Inconclusive)
-        // near-send-gate-rule (the maintainer 2026-11-06) reverses trust-verifier-error's "DCAP hard": our bug is not evidence, so
+        // near-send-gate-rule reverses trust-verifier-error's "DCAP hard": our bug is not evidence, so
         // every throw is couldn't-check and the send asks; one fixed reason, the raw message log-only
         assertTrue(s.dcapVerification?.hasUnchecked == true && s.dcapVerification?.hasHardFailure == false)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
         assertEquals(ConfidentialSession.VERIFIER_ERROR, (s.gpuAttestation as NrasVerification.Inconclusive).reason)
         assertEquals(ConfidentialSession.VERIFIER_ERROR, (s.tlsAttestation as TlsAttestation.Inconclusive).reason)
         assertFalse(s.dcapVerification.toString().contains("parser bug"))
-        // trust-hardware-fail-lines 1 (the maintainer 2026-11-06): our bug is not the hardware's — the hero's cause says so
+        // trust-hardware-fail-lines 1: our bug is not the hardware's — the hero's cause says so
         assertEquals(ConfidentialSession.VERIFIER_BROKE, s.e2eeDegradedReason)
         assertEquals("a hardware check broke inside teemoon.", ConfidentialSession.VERIFIER_BROKE)
     }
 
     /**
-     * 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.0): DCAPService.verify never throws, each quote that
+     * 1.1.1 audit integ read, item 5 (iOS ConfidentialSession+Verifiers.swift (iOS v1.3.2): DCAPService.verify never throws, each quote that
      * can't be checked is unchecked): a verifier that throws leaves every listed quote unchecked at once, so the listed state reads
      * "couldn't finish" and not "checking" until the verdict deadline.
      */
@@ -757,7 +757,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * trust-stale-record (the maintainer 2026-11-06): a record past ATTESTATION_MAX_AGE_SECONDS whose refetch failed is no longer
+     * trust-stale-record: a record past ATTESTATION_MAX_AGE_SECONDS whose refetch failed is no longer
      * vouched for — SOFT degraded with the existing "couldn't reach the attestation server.", never green forever.
      * Younger, or with the refetch still to come, it stands.
      */
@@ -778,7 +778,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.0) e2eeDegradedReason): a stale record whose refetch failed is
+     * 1.1.1 audit integ read item 8 (iOS ConfidentialSession+Verdict.swift (iOS v1.3.2) e2eeDegradedReason): a stale record whose refetch failed is
      * named right after the missing-attestation guard, before every other cause, so a key fault beside it still reads "couldn't reach the attestation
      * server." (iOS recordIsStaleAndUnrefreshable). The confirmation key's reason half is that text; attestationState and sendPolicy do not move.
      */
@@ -787,7 +787,7 @@ class ConfidentialSessionTest {
         val store = storeMatchingPreviewRecord()
         val s = session(this, store, ConfidentialSession.Services(skipLiveAttestation = true, now = { now }))
         s.lastRequestUsedE2EE = true
-        s.attestation = AttestationRecord.preview.copy(modelEd25519PubKey = null, fetchedAt = now.minusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 1))
+        s.attestation = AttestationRecord.preview.copy(sealedKey = null, fetchedAt = now.minusSeconds(ConfidentialSession.ATTESTATION_MAX_AGE_SECONDS + 1))
         s.attestationFetchFailed = true
         assertEquals(AttestationState.DEGRADED, s.attestationState)
         assertEquals(TrustSendPolicy.CONFIRM, s.sendPolicy)
@@ -803,7 +803,7 @@ class ConfidentialSessionTest {
         s.gpuAttestation = NrasVerification.Verified; s.tlsAttestation = TlsAttestation.NotPerformed; assertEquals(before + 3, s.changes.value)
         s.beginRequest(expectingE2EE = true); assertTrue(s.changes.value >= before + 4)
         s.finishTurn(isE2EEActive = true, error = null, verification = ResponseVerification.Verified("0xabc")); assertTrue(s.changes.value >= before + 6)
-        // review sweep 2026-11-06: a failed fetch is a mutation too — the chip moves to DEGRADED on it, and with no bump
+        // A failed fetch is a mutation too — the chip moves to DEGRADED on it, and with no bump
         // the screen kept the last state until something else changed.
         val atFail = s.changes.value
         s.attestationFetchFailed = true; assertEquals(atFail + 1, s.changes.value)
@@ -923,7 +923,7 @@ class ConfidentialSessionTest {
         assertEquals(AttestationState.DEGRADED, s.attestationState)   // fail-closed
         assertTrue(s.degradeIsHardFailure)                            // RED, not advisory
         assertTrue(s.requiresE2EEConfirmation)                        // send actually gated
-        // no read scope here, so no hardware confirms the log whose pin the recipe missed: the unconfirmed line (1.2.2,, as iOS
+        // no read scope here, so no hardware confirms the log whose pin the recipe missed: the unconfirmed line (1.2.2, as iOS
         // 901bed6; it was "the running recipe doesn't match the action log, …"). Against a bound log it is NearTrustScope.RECIPE_UNVERIFIED.
         assertEquals(TrustScopeText.UnboundRunning.REASON, s.e2eeDegradedReason)
 
@@ -959,10 +959,10 @@ class ConfidentialSessionTest {
      * Each refresh's provenance pass reset the verdict to null and, provenance never gating, the next sealed send went out while the
      * recipe was fetched again; a re-fetch that then failed transiently left it green.
      *
-     * Rewritten for round 3 (kit sendgate 0.9.10 `known: recipe`; 2026-12-16): it was aRecipeMismatchSurvivesARefreshOfTheSameIdentity
-     * and ended "a new identity (another recipe) is judged afresh", which is the hole round 3 closes — a refreshed record naming another
+     * Rewritten later (kit sendgate 0.9.10 `known: recipe`): it was aRecipeMismatchSurvivesARefreshOfTheSameIdentity
+     * and ended "a new identity (another recipe) is judged afresh", which is the hole the rewrite closes — a refreshed record naming another
      * recipe dropped the block while its own fetch failed. Now nothing but a comparison that matches ends it.
-     * protects: one unbound-log rule on both platforms (the )
+     * protects: one unbound-log rule on both platforms
      */
     @Test fun aRecipeMismatchSurvivesARefreshUntilAFreshComparisonMatches() = runTest {
         var calls = 0
@@ -1062,7 +1062,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T1 (review sweep 2026-11-06): a hard-block-capable verdict that has not answered is not a pass. With a sealed record
+     * T1 (sweep): a hard-block-capable verdict that has not answered is not a pass. With a sealed record
      * and DCAP, NRAS or TLS still in flight, the chip is VERIFYING, not OK — OK said "end-to-end encrypted" and
      * "confirmed by Intel and NVIDIA" before either had answered. The send gate is unchanged: prepareTurn settles.
      */
@@ -1083,7 +1083,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T2 (review sweep 2026-11-06; iOS provenanceKey, with its T2 commit): an inconclusive re-check keeps the last verdict
+     * T2 (sweep; iOS provenanceKey, with its T2 commit): an inconclusive re-check keeps the last verdict
      * only for the same record. A re-verify that lands on another node must not show the old node's digests.
      */
     @Test fun anInconclusiveRecheckOnAnotherNodeKeepsNothing() = runTest {
@@ -1116,7 +1116,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T2 (2026-11-06): a pass over zero images vouches for nothing. ProvenanceService never returns one (no near.ai
+     * A pass over zero images vouches for nothing. ProvenanceService never returns one (no near.ai
      * image is Incomplete, fail-closed), but whatever reaches the session reads it the same way, never as a pass.
      */
     @Test fun aPassOverNoImagesIsNotAPass() = runTest {
@@ -1133,7 +1133,7 @@ class ConfidentialSessionTest {
      * T2b (iOS ProvenanceCarryOverTests.aRateLimitedFirstPassDoesNotReadVerified): the FIRST provenance pass on a
      * record is inconclusive (GitHub 403/429, the network). There is no earlier verdict to keep, so provenance stays
      * null but settled, and the state fell through to OK — a green hero while no image was checked. Approved fix
-     * (trust-provenance-unchecked, the maintainer 2026-11-06): the session says so; the chip is unchanged. 1.1.2 (iOS
+     * (trust-provenance-unchecked): the session says so; the chip is unchanged. 1.1.2 (iOS
      * anInconclusiveProvenanceLookupNeverAsks): it is information only, so the send no longer asks (S30 had it ask).
      */
     @Test fun aRateLimitedFirstPassDoesNotReadVerified() = runTest {
@@ -1146,7 +1146,7 @@ class ConfidentialSessionTest {
         s.verifyImageProvenance(record); advanceUntilIdle()
         assertTrue("precondition: a pass ran, settled with no verdict", s.provenanceSettled && s.imageProvenance == null)
         assertNotEquals("precondition: the code identity holds", false, record.codeIdentityVerified)
-        // trust-provenance-unchecked (the maintainer 2026-11-06): the seal is fine, so the chip and the send are unchanged; the
+        // trust-provenance-unchecked: the seal is fine, so the chip and the send are unchanged; the
         // session says no image was checked, and the trust screen shows it (TrustPresentationTest).
         assertTrue("no image was checked: said so", s.provenanceUnchecked)
         assertEquals("an inconclusive lookup asked", TrustSendPolicy.ALLOW, s.sendPolicy)
@@ -1175,7 +1175,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * the review's ruling on the NVIDIA/TLS split (2026-11-06, honesty, no new words): a check that stopped on teemoon's own
+     * The NVIDIA/TLS split (honesty, no new words): a check that stopped on teemoon's own
      * fault never names an outage as the reason — the hero says the approved fault line, as the row does. An outage
      * keeps its own words.
      */
@@ -1421,7 +1421,7 @@ class ConfidentialSessionTest {
             composeHash = "abc", mrtd = "def", osImageHash = "ghi", intelQuote = "",
             composeManifest = null, gpuArch = null, gpuNodeComposeHash = null, modelFileHash = null,
             signingAddress = null, gpuSigningAddress = null,
-            modelEd25519PubKey = ByteArray(31) { 0xAB.toByte() },   // wrong length
+            sealedKey = NearSealedKey.today(ByteArray(31) { 0xAB.toByte() }),   // wrong length
             quoteVerification = null, gpuQuoteVerification = null,
             modelQuoteVerification = verification(ByteArray(64)),
             fetchedAt = Instant.now(), providerID = provider.id, model = provider.model)
@@ -1542,7 +1542,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T4 (review sweep 2026-11-06): the TLS check asked the directory a second time. A lookup that answered for the fetch
+     * T4 (sweep): the TLS check asked the directory a second time. A lookup that answered for the fetch
      * and not for the check wrote NotPerformed ("no direct host — not applicable"): the TLS section vanished and the
      * chip went green with the connection never checked. The check now probes the host the record was fetched from.
      */
@@ -1585,7 +1585,7 @@ class ConfidentialSessionTest {
     }
 
     /**
-     * T3 (review sweep 2026-11-06): a turn's outcome belongs to the place it was sent to. Switching mid-stream from A to B
+     * T3 (sweep): a turn's outcome belongs to the place it was sent to. Switching mid-stream from A to B
      * gave B "E2EE used", its counts and its verified responses — evidence B never earned.
      */
     @Test fun aTurnFinishingAfterASwitchCreditsNothingToTheNewProvider() = runTest {
@@ -1724,7 +1724,7 @@ class ConfidentialSessionTest {
         return kotlinx.serialization.json.JsonObject(entry + ("compose_manager_attestation" to edited))
     }
 
-    /** A plain 40-hex commit for a short test tag: 1.1.1 audit B15 fetches only a plain commit and path (ComposeFiles.fetchable). */
+    /** A plain 40-hex commit for a short test tag: only a plain commit is fetched: it fetches only a plain commit and path (ComposeFiles.fetchable). */
     private fun hex40(tag: String) = java.security.MessageDigest.getInstance("SHA-1").digest(tag.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun runUp(i: Int) = kotlinx.serialization.json.buildJsonObject {
         put("action", kotlinx.serialization.json.JsonPrimitive("compose_up")); put("commit", kotlinx.serialization.json.JsonPrimitive(hex40("c$i")))
@@ -1793,7 +1793,7 @@ class ConfidentialSessionTest {
         }
     }
 
-    // ── The send glide (android-only, 2026-12-06). The maintainer saw a stutter on iOS as a send's scroll glide (ChatScreen, 0.40 s)
+    // ── The send glide (android-only). There was a stutter on iOS as a send's scroll glide (ChatScreen, 0.40 s)
     // overlapped the near.ai trust work prepareTurn starts; the session lives on the main thread. Two costs landed there: each
     // compose file a pass fetched was its own write, so its own change (up to ~99), and every read after a change re-derived
     // the trust scopes (fromDcap: tcb_info's parse, the boot-log SHA replay, the binding check, once per enclave). And the model

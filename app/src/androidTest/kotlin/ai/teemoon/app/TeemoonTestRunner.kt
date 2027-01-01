@@ -31,7 +31,7 @@ class TeemoonTestRunner : AndroidJUnitRunner() {
 
     /**
      * A main-thread disk read or write FAILS the run (1.2.2, MainThreadDiskGuard): the debug app's own policy
-     * (DebugDiagnostics) only logs, so the maintainer's phone never crashes on one; under instrumentation the policy is
+     * (DebugDiagnostics) only logs, so a developer's phone never crashes on one; under instrumentation the policy is
      * replaced, after the app's onCreate, by one whose listener throws on the main thread for anything not on
      * MainThreadDiskGuard.ALLOWED. The process dies with the violation's stack and the running test is reported failed.
      * `-e mainThreadDisk log` keeps the run going and only logs (tag MainThreadDisk), for triage.

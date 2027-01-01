@@ -12,8 +12,8 @@ engine for a report's own checks (`AttestationVerifier`, `IntelCpuVerifier`, `Am
 
 Design only. An implementer follows this top to bottom; section 10 is the order of work.
 
-**The maintainer's call, 2026-12-20:** Android runs near.ai's two pinned modules (`snp-tdx-verifier.wasm`
-`a0625d53…`, `dcap.wasm` `b562e68d…`; the hashes in `vendor/nearai-inference-sdk-mobile/wasm/SHA256SUMS`, unchanged) in
+Android runs near.ai's two pinned modules (`snp-tdx-verifier.wasm`
+`a0625d53…`, `dcap.wasm` `b562e68d…`; the hashes in `vendor/nearai-inference-sdk-mobile/kotlin/engine-glue/SHA256SUMS`, unchanged) in
 `androidx.javascriptengine:javascriptengine:1.0.0` (V8, in WebView's isolated sandbox process) instead of Chicory.
 
 Measured on a Pixel 10 Pro (Android 17, WebView 159), by the probe that led to the call: warm median 20 to 24 ms (SNP) and
@@ -48,7 +48,7 @@ interface WasmEngine {
 - **No new `VerifierException` subclass.** Every engine failure is one of the existing ones (`Unavailable` gains a typed
   `reason`, section 11), so `NearSdkVerifiers.classify` (exhaustive, reviewed) does not change, and every engine failure is already `SdkFailure.LOCAL_FAULT` →
   `DcapVerification.CouldntCheck.INTEL_LOCAL_FAULT` / `AMD_LOCAL_FAULT` → `FailedCheck.CHECK_UNFINISHED`, severity HARD, no
-  send-anyway (the couldn't-check binding,, 2026-12-19). No new trust copy.
+  send-anyway (the couldn't-check binding, 2026-12-19). No new trust copy.
 
 | What happened | Exception (existing) |
 | --- | --- |
@@ -67,7 +67,7 @@ One fixed file, `verifier-glue.js`, a Java resource beside the two `.wasm` files
 same bytes), about 340 lines, no dependencies, strict mode. The isolate has no web APIs: no `crypto`, `TextEncoder`,
 timers or console are assumed.
 
-**A platform-neutral glue** (security review of this plan, 2026-12-20): iOS runs the modules in WasmKit (in-process); Lockdown Mode doesn't affect it. The glue is platform-neutral so a later iOS engine could use it (the maintainer's call, 2026-12-20: iOS
+**A platform-neutral glue** (security review of this plan, 2026-12-20): iOS runs the modules in WasmKit (in-process); Lockdown Mode doesn't affect it. The glue is platform-neutral so a later iOS engine could use it (iOS
 stays on WasmKit for 1.2.2). So the glue names no platform: every byte input is an argument (an `ArrayBuffer`, a typed
 array, a base64 string, or a promise of one), and how a host produces it is the host's.
 
@@ -116,7 +116,7 @@ Rules for both shapes:
   all; DCAP: one of the six below, each `wasi_snapshot_preview1`, kind `function`); a module may import fewer of the six
   (the test modules do), never another. The exports must be `memory` plus `alloc`,`run` or `_start`. Otherwise
   `unexpected_imports` / `bad_exports`. **This is the deny list:** the import object holds exactly those six names, so any
-  other import cannot link. (Round 3 of the security review: this said "must equal the expected list exactly", which the
+  other import cannot link. (A security review: this said "must equal the expected list exactly", which the
   glue never checked; the rule above is what it does.)
 - Every pointer, length and count from the guest is read as unsigned (`>>> 0`) and bounds-checked against
   `memory.buffer.byteLength` before use. `memory.buffer` is re-read on every use: it is detached when the guest grows.
@@ -171,16 +171,16 @@ small `SandboxFacts` value (supported, package, version, feature set), so every 
 
 - **Deadline:** one wall-clock timer per `call()`, `limits.deadline` (15 s in the app, unchanged), started on entry, so it
   covers connect, isolate creation and the run. Every synchronous seam call (`createIsolate`, `provide`, `evaluate`'s hand-over:
-  binder calls into the sandbox process) runs on the engine's own thread and is waited for only until the deadline (round 4). A
+  binder calls into the sandbox process) runs on the engine's own thread and is waited for only until the deadline. A
   synchronous seam call that fails with what the seam cannot classify drops the sandbox (`FAULT`), so the next call reconnects
-  instead of failing on a dead one until a restart (round 4). At the deadline the engine forgets the isolate and the whole
+  instead of failing on a dead one until a restart. At the deadline the engine forgets the isolate and the whole
   sandbox under its lock, closes them (the sandbox, then the isolates: `JavaScriptSandbox.close()` ends its process) on a seam
   thread outside the lock, and the call throws `DeadlineExceeded` without waiting for those closes. A caller interrupt does the
   same and throws `Cancelled`. (Corrected after round 3 of the security review, 2026-12-20: this said the sandbox was closed only
   if the evaluation had not failed 1 s after `isolate.close()`. That guard could not fire: `JavaScriptIsolate.close()` fails
   pending futures on the client side at once, whether or not the guest stopped, so a runaway guest could keep the process busy.)
 - **What a kill costs past the deadline:** nothing. The caller does not wait for the closes, so it returns at its deadline
-  (plus scheduling), and no close runs under the engine lock. (Corrected after the round 4 re-review, F1, 2026-12-20: the
+  (plus scheduling), and no close runs under the engine lock. (Corrected after review: the
   closes ran on the caller's thread under the lock, said to add up to about 1 s. In JavaScriptEngine 1.0.0,
   `JavaScriptSandbox.createIsolate` holds the sandbox's `mLock` across its binder call and `close()` takes it;
   `provideNamedData` and `evaluateJavaScriptAsync` hold the isolate's `mLock`, which `JavaScriptIsolate.close()` takes. A
@@ -191,11 +191,11 @@ small `SandboxFacts` value (supported, package, version, feature set), so every 
   call), unbinds and resets the one-connection flag, lets the lock go, and only then tells each isolate under that isolate's
   `mLock` (`notifyIsolatesAboutClosure`, `maybeSetIsolateDead`). So the engine closes the sandbox before its isolates, and a
   stuck `provide` or `evaluate` hand-over blocks the close only after the connection is free. (Corrected after round 5 of the
-  security review, N1, 2026-12-20: the isolates were closed first, on the same thread, so an isolate's close waiting on a
+  a security review: the isolates were closed first, on the same thread, so an isolate's close waiting on a
   stuck `provide` kept the sandbox's close from starting, and every check was "already bound" until the binder call returned.)
   A later call waits on the engine lock at most for the call in front of it, which is itself bounded by its own deadline.
 - **The connect after a close:** the engine keeps every sandbox close still running, and a connect waits for them first
-  (round 5, N2: a kill does not wait for its close, so the next queued call connected while the close still held the
+  (a kill does not wait for its close, so the next queued call connected while the close still held the
   connection, and was refused "already bound", a `FAULT` after every kill instead of a reconnect). A close held by a stuck
   `createIsolate` is waited for until the call's deadline, then `Unavailable(FAULT)` without a connect asked of the platform.
   That fault clears when the stuck call returns or the sandbox process dies; otherwise at app restart. Every check in that time
@@ -391,7 +391,7 @@ one, say) is a second implementation of the same interface and must pass the sam
 it keeps today: the protocol, the policy after the SDK's answer, and `classify`.
 
 `vendor/` is not edited in place by rule, so steps 1 and 2 land in the SDK's own repository and are re-vendored. If the
-implementer cannot reach that repository, the maintainer decides whether the change is made under `vendor/` on the feature
+implementer cannot reach that repository, it is for the project owner to decide whether the change is made under `vendor/` on the feature
 branch and carried back; the implementer does not decide that alone.
 
 **Product effect to confirm before 1.2.2:** a phone whose WebView is disabled, missing or below the floor can no longer
@@ -413,8 +413,8 @@ anything from flags or settings: it runs wasm.
 | --- | --- | --- | --- |
 | No WebView package, or it is disabled | `getCurrentWebViewPackage()` is null | `WEBVIEW_MISSING` | no |
 | The sandbox service is missing (a provider without it, a stripped ROM, a work profile that blocks the bind) | `JavaScriptSandbox.isSupported()` false, or the bind is refused at its start, which the library delivers through the connect future: `RuntimeException("bindService() returned false …")` or the `SecurityException` bindService threw | `SANDBOX_MISSING` | no |
-| The sandbox dies after the bind started, while a connect (a call's own, or one kept for the next call) is in flight | the connect future fails `RuntimeException("JavaScriptSandbox internal error: onBindingDied()")`, `onServiceDisconnected()` or `onNullBinding()`, or with anything else. That connect is over; the next call asks for a new one. (Round 4 re-review, F2: this was labelled `SANDBOX_MISSING`.) | `FAULT` | yes |
-| The connect is slow | the connect passes the call's deadline: `DeadlineExceeded`, never `SANDBOX_MISSING`. The connect is never cancelled (a cancel unbinds without resetting the library's flag, which made every later connect fail until restart); the engine keeps it, and the next call waits on that same connect instead of asking for a second one, which the library refuses while the first is in flight (round 4 of the security review, 2026-12-20) | — (`DeadlineExceeded`) | yes |
+| The sandbox dies after the bind started, while a connect (a call's own, or one kept for the next call) is in flight | the connect future fails `RuntimeException("JavaScriptSandbox internal error: onBindingDied()")`, `onServiceDisconnected()` or `onNullBinding()`, or with anything else. That connect is over; the next call asks for a new one. (This was labelled `SANDBOX_MISSING`.) | `FAULT` | yes |
+| The connect is slow | the connect passes the call's deadline: `DeadlineExceeded`, never `SANDBOX_MISSING`. The connect is never cancelled (a cancel unbinds without resetting the library's flag, which made every later connect fail until restart); the engine keeps it, and the next call waits on that same connect instead of asking for a second one, which the library refuses while the first is in flight (from a security review) | — (`DeadlineExceeded`) | yes |
 | The library's one connection is still held | a close of a sandbox the engine dropped has not let it go by the call's deadline (section 3: a close held by a `createIsolate` stuck in its binder call; the engine then asks for no connect), or the connect fails `IllegalStateException` ("Binding to already bound service"): a close still letting go after its 1 s grace, or something outside the engine connected. The latter cannot happen in the app: `AndroidVerifierEngine.create` returns the process's one engine, which holds the one connection and serves every caller | `FAULT` | when the stuck call returns or the sandbox process dies; otherwise at app restart |
 | WebView too old | version below `MIN_WEBVIEW_MAJOR`, or a required feature not reported | `WEBVIEW_OLD` | no (an update fixes it) |
 | V8 without a JIT: GrapheneOS's per-app toggle, an enterprise or OEM policy, any future WebView hardening mode | **the wasm probe** below | `WASM_OFF` | no (the user's or admin's setting) |
@@ -443,14 +443,14 @@ restricted V8 there is.
 - Couldn't-check is the floor and stays the whole answer: near.ai is blocked on that phone, hard, with no send-anyway,
   until the setting changes. Nothing is sent to a model that was not verified.
 - Against keeping Chicory for this case:
-  - it keeps everything the maintainer's call removes (the runtime, the translator, the splitter, the ASM pins, the dex
+  - it keeps everything this decision removes (the runtime, the translator, the splitter, the ASM pins, the dex
     and profile checks), because the translated classes are what made Chicory fast enough;
   - it makes two engines on the trust path, and the second runs only on phones nobody on the team uses daily: the
     least-exercised path would serve the most security-minded users;
   - a fallback picked by "the first engine failed" is a path an attacker who can break the first engine gets to choose.
 - For keeping it: the people who turn WebView JIT off are close to teemoon's own audience, and for them near.ai stops
   working with a one-line explanation. That is a real cost, and it cannot be sized (no analytics).
-- The cheapest fallback, if the maintainer wants one after P5: Chicory's **interpreter** only (one runtime jar; no
+- The cheapest fallback, if one is wanted after P5: Chicory's **interpreter** only (one runtime jar; no
   translator, splitter or ASM). It needs a measured time under the 15 s deadline first (P6), and the same cross-check
   hashes. Not proposed for 1.2.2.
 
@@ -461,11 +461,11 @@ restricted V8 there is.
   Intel or AMD, so it is one kind for both). `SELF_TEST` and `FAULT` stay `INTEL_LOCAL_FAULT` / `AMD_LOCAL_FAULT` with
   today's lines.
 - `NearTrustScope.couldntCheckFailure` maps it to `FailedCheck.CHECK_UNFINISHED` with the proposed line
-  **"this phone's web engine can't run the check."** (the maintainer approves the words; one line for all four, because
+  **"this phone's web engine can't run the check."** (the words need approval; one line for all four, because
   the fix differs by phone and the app does not guess it). The typed reason is in the log line and on the developer-mode
   surface, where "wasm off" and "webview old" can be told apart.
 - It takes precedence over the per-vendor local-fault lines and never over evidence, as the existing couldn't-check kinds do.
-- **iOS does not reach this state** (the maintainer's call, 2026-12-20: iOS stays on WasmKit for 1.2.2; a draft of this
+- **iOS does not reach this state** (by decision: iOS stays on WasmKit for 1.2.2; a draft of this
   section said iOS would move to WKWebView and fail closed in Lockdown Mode). iOS runs the modules in WasmKit (in-process); Lockdown Mode doesn't affect it. The glue is platform-neutral so a later iOS engine could use it.
   So every cause in the table above is Android's, and `docs/ANDROID_NATIVE.md` lists them.
 

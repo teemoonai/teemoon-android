@@ -1,7 +1,7 @@
 // ports: teemoonTests/KeyProvidersTests.swift @ iOS port pending (1.2.2) (KeyProviderTableTests)
 // ports: teemoonTests/KeyServerRequestTests.swift @ iOS port pending (1.2.2) (KeyServerEditFormTests)
 //
-// protects: "a key goes only to its own provider's address, over https" (the maintainer's rules, 2026-12-22). The table says where a
+// protects: "a key goes only to its own provider's address, over https" (rules). The table says where a
 // pasted key is sent, so it is held to conformance/vendor/keyproviders.json (a source per entry), and each of its addresses to the
 // check, the chat and the edit form that use it.
 package ai.teemoon.providers
@@ -27,7 +27,7 @@ class KeyProviderTableTest {
 
     @Test fun theTableIsTheFixtures() {
         val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        assertEquals("the shared file, byte for byte", "f935b64d24dc163c0c4b824283269d303aebc44acc062d44987180541f6da6f5", sha)
+        assertEquals("the shared file, byte for byte", "70b9a99842ed7c6dd6ebb87eb1ffe707bf8a663699cb5a6dc9d7be44ec5fdc2a", sha)
         assertEquals("0.3.0", kit.s("kitVersion"))
         assertEquals(63, KeyProviderTable.servers.size)
         assertEquals(kit.s("openAIMarker"), KeyProviderTable.OPEN_AI_MARKER)

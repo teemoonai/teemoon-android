@@ -1,4 +1,4 @@
-// ports: teemoonTests/E2EELiveSmokeTests.swift (iOS v1.3.0; attestedEncryptedRoundTrip) + android-only: a report of
+// ports: teemoonTests/E2EELiveSmokeTests.swift (iOS v1.3.2; attestedEncryptedRoundTrip) + android-only: a report of
 //        every verifier the session runs, over the same record.
 //
 // LIVE. Costs one tiny request. Never part of the offline gate: it runs only
@@ -7,8 +7,10 @@
 //     TEEMOON_LIVE=1 ./gradlew :app:testDebugUnitTest --tests '*NearAILiveSmokeTest*' -i
 package ai.teemoon.app
 
+import ai.near.inference.verifier.TestEngines
 import ai.teemoon.confidential.AttestationService
 import ai.teemoon.confidential.NearSdkHardware
+import ai.teemoon.confidential.NearSdkVerifiers
 import ai.teemoon.confidential.ProvenanceService
 import ai.teemoon.confidential.TeeContext
 import ai.teemoon.confidential.TlsAttestationVerifier
@@ -47,16 +49,19 @@ class NearAILiveSmokeTest {
         // Keep the response tiny: extraParams flow into the request body (reasoning models spend budget on thinking first).
         // iOS caps at 512; GLM-5.2 spent all of that thinking on the first live run and the engine rightly withheld
         // the truncated scratchpad, so the Android smoke allows a little more room for the reasoning before "pong".
-        val provider = Provider.nearAI.copy(extraParams = mapOf("max_tokens" to "2048"))
+        val provider = Provider.nearAI.copy(model = System.getenv("TEEMOON_LIVE_MODEL") ?: Provider.nearAI.model, extraParams = mapOf("max_tokens" to "2048"))
         val baseUrl = provider.openAIBaseUrl!!
+        NearSdkVerifiers.engine = TestEngines.node()
         NearAIModelCatalog.resetTierCache()
         println("[live] model ${provider.model} attestable=${ProviderCapability.ATTESTATION in provider.capabilities} direct=${provider.directGPUNodeUrl}")
 
         // 1. Real attestation — must carry the model's Ed25519 key for E2EE.
-        val record = AttestationService.fetch(baseUrl, apiKey, provider.model, provider.id, provider.directGPUNodeUrl, log = log)
-        assertNotNull("attestation has no model Ed25519 key — E2EE unavailable server-side", record.modelEd25519PubKey)
+        val record = AttestationService.recordFetcher(log = log)(baseUrl, apiKey, provider.model, provider.id, provider.directGPUNodeUrl.orEmpty())
+        assertNotNull("attestation has no model key — E2EE unavailable server-side", record.sealedKey)
+        println("[live] encryption=${record.encryption} machine=${record.sealedMachine} machines=${record.modelCandidates?.enclaves?.size} distinctKeys=${record.modelCandidates?.enclaves?.mapNotNull { it.sealedKey }?.toSet()?.size}")
         println("[live] gateway quote signature=${record.quoteVerification?.signatureValid} chain=${record.quoteVerification?.certChainValid} nonceEchoed=${record.nonceEchoed} codeIdentity=${record.codeIdentityVerified}")
         println("[live] model quote verified=${record.modelQuoteVerification?.isVerified} keyBound=${record.e2eeKeyBoundToModelTEE} gpuArch=${record.gpuArch} signer=${record.signingAddress} gpuSigner=${record.gpuSigningAddress}")
+        println("[live] gateway=${record.gatewayCheck} model=${record.modelCheck} listed=${record.modelCandidates.toString().let { Regex("result=\\w+(\\(why=\\w+)?").findAll(it).map { r -> r.value }.toList() }}")
         assertTrue("the gateway quote must verify on device", record.quoteVerification?.isVerified == true)
 
         // 2. One encrypted completion through the production engine.

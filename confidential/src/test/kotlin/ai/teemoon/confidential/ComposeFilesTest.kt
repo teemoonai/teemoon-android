@@ -71,7 +71,7 @@ class ComposeFilesTest {
         assertEquals(NearTrustScope.Severity.NONE, scopeWith(failed).severity)
     }
 
-    /** Mutation : a newer whole-file up of a file whose revision no longer names a service retires that service's pair. */
+    /** Mutation 5: a newer whole-file up of a file whose revision no longer names a service retires that service's pair. */
     @Test fun aWholeFileUpThatDropsAServiceRetiresItsPair() {
         val actions = report.getValue("compose_manager_attestation").jsonObject.getValue("actions").jsonArray
         val canary = wantPairs.first { it.s("file").endsWith("Q8Canary.yaml") }

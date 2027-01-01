@@ -1,5 +1,5 @@
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.3.0)
-// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.3.0; presets matched by presetMatchKey; a probe's list is recorded)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.3.2)
+// ports: teemoon/Views/Settings/AddEditProviderModel.swift (iOS v1.3.2; presets matched by presetMatchKey; a probe's list is recorded)
 //
 // State and policy for the add/edit provider screen: the probe, preset
 // switching, the soft-gated save, and server-side model delete. The Compose
@@ -43,7 +43,7 @@ class AddEditProviderModel(
     }
 
     /**
-     * Which screen this form is (1.2.2, the maintainer's call, 2026-12-22). Adding asks for one thing first — a known provider's
+     * Which screen this form is. Adding asks for one thing first — a known provider's
      * key, a computer's address, a server's address — with the rest under "advanced". FULL is every field and action at once:
      * editing a saved setup, and the key-only scope. A custom server is edited in the form it was added in ([opensAsCustomServer]).
      */
@@ -148,7 +148,7 @@ class AddEditProviderModel(
     val canSaveUnchecked: Boolean get() = couldNotCheckKey && isValid && !missingRequiredKey && !keyRefused
     /** True while [saveChecked]'s key check is out: the save button waits. */
     var checkingKeyForSave = false
-    /** The save button is its own progress (#65 MOTION 3): save → checking → a drawn checkmark, then the screen dismisses. */
+    /** The save button is its own progress (MOTION 3): save → checking → a drawn checkmark, then the screen dismisses. */
     enum class SaveButton { SAVE, CHECKING, SAVED }
     val saveButton: SaveButton get() = if (savedByCheck) SaveButton.SAVED else if (checkingKeyForSave) SaveButton.CHECKING else SaveButton.SAVE
     /** Set when [saveChecked] saved: the button shows its checkmark for [DISMISS_AFTER_SAVED_MS] before the screen goes. */
@@ -292,7 +292,7 @@ class AddEditProviderModel(
     /**
      * Saved endpoints whose host+path contains the typed text; excludes an exact match. Only while adding: an edit that picked
      * another setup's saved address left two setups on one address, and its save wrote this form's key over that setup's
-     * (security review; the maintainer's call, 2026-12-22: the edit form offers none).
+     * (security review; the edit form offers none).
      */
     val endpointSuggestions: List<EndpointSuggestion>
         get() {
@@ -373,7 +373,7 @@ class AddEditProviderModel(
     /**
      * near.ai's tier badges and notes ("end-to-end encrypted"), by the Where sheet's own rule on the endpoint this form would save
      * ([WhereProviderPresentation.showsConfidentialityTags]): never while it is a Messages path, which seals nothing (1.2.2 security
-     * review, backlog #23). The host alone said yes to `cloud-api.near.ai/v1/messages`.
+     * review). The host alone said yes to `cloud-api.near.ai/v1/messages`.
      */
     val showsInlineTiers: Boolean get() = WhereProviderPresentation.showsConfidentialityTags(savedEndpoint)
 
@@ -502,8 +502,8 @@ class AddEditProviderModel(
     /**
      * The newest probe's number. A probe applies its answer only while it is still the newest AND the form still holds
      * the endpoint and key it asked with: an answer for the endpoint the user just edited away from filled the new
-     * endpoint's form with the old one's list and model, and save then paired them (pm's state-machine sweep,
-     * 2026-11-06, tier 3; iOS has the same race).
+     * endpoint's form with the old one's list and model, and save then paired them (iOS has
+     * the same race).
      */
     private var probeRun = 0
 
@@ -533,8 +533,8 @@ class AddEditProviderModel(
             // a key edit starts no probe of its own: a dropped answer must not leave "testing" spinning
             else if (run == probeRun && conn == ConnState.Testing) onAnimatedChange { conn = ConnState.Idle }
         } catch (e: kotlinx.coroutines.CancellationException) {
-            // cancelled (the screen's effect restarted, the form closed): the newest probe must not leave "testing" spinning
-            // (security review M3). A newer probe owns the row, so a superseded one leaves it alone.
+            // cancelled (the screen's effect restarted, the form closed): the newest probe must not leave "testing" spinning.
+            // A newer probe owns the row, so a superseded one leaves it alone.
             if (run == probeRun && conn == ConnState.Testing) onAnimatedChange { conn = ConnState.Idle }
             throw e
         } finally { if (current()) hasProbed = true }
@@ -685,7 +685,7 @@ class AddEditProviderModel(
         val provider = editingProvider
         if (provider == null) {
             // Fresh add: default to the first preset NOT already configured — each add is nearly always a different provider.
-            // #65 C1: "add a key" hands its key to the form it opens (a preset, or custom for "another openai-compatible server").
+            // "add a key" hands its key to the form it opens (a preset, or custom for "another openai-compatible server").
             initialPreset?.let { selectedPresetName = it.name; apply(it); initialKey?.let { k -> apiKey = k }; return }
             if (startsCustom) { scheme = customStart.defaultScheme; initialKey?.let { k -> apiKey = k }; return }
             if (selectedPresetName.isEmpty() && endpointHost.isEmpty()) {
@@ -728,30 +728,30 @@ class AddEditProviderModel(
     private var fixedKeyConfirmed: String? = null
 
     /**
-     * [save] behind ONE check of the key against the provider's own list (1.1.2, the maintainer 2026-11-26: "keys save unchecked"). A key
+     * [save] behind ONE check of the key against the provider's own list. A key
      * the form had already called "key rejected" saved anyway, and failed only at the first send as a developer card. A 401/403 keeps
      * the form open in the rejected state, the key unsaved. Offline, a timeout, a 5xx or a rate limit say nothing about the key:
-     * nothing is saved and the form asks ([couldNotCheckKey]: try again, or [saveWithoutChecking]) — 1.2.2, the maintainer's call,
-     * 2026-12-22; it used to save and say so in an alert afterwards.
+     * nothing is saved and the form asks ([couldNotCheckKey]: try again, or [saveWithoutChecking]) — 1.2.2;
+     * it used to save and say so in an alert afterwards.
      *
      * Each check asks a URL the app already asks, so there is no new destination:
      * - `{base}/models` (the generic probe; Fireworks' fallback): Fireworks, xAI, custom endpoints;
      * - OpenRouter: /auth/key, which its form's fetch already asks;
      * - near.ai: the attestation report for the setup's model ([nearAttestationReportURL]), asked of a gateway this app verified under an
-     *   hour ago, or verifies first ([NearKeyWire], the maintainer's rule, 2026-12-22); one that can't be verified gets no key.
-     * A 402 (no credit) saves WITH a warning ([KeySaveCopy.NO_CREDIT]; #66, onboarding map + pm scope change 2026-12-14). It used
+     *   hour ago, or verifies first ([NearKeyWire], rule); one that can't be verified gets no key.
+     * A 402 (no credit) saves WITH a warning ([KeySaveCopy.NO_CREDIT]; onboarding map + scope change). It used
      * to count as accepted silently — iOS's reading still — and the user met the 402 at the first send. Not a refusal: the key is
      * real and the user may be about to add credit. But messages WILL fail until they do (OpenRouter's docs: a zero balance still
      * allows free models, a negative one — the 402 — blocks everything), and the copy says so. Android-first; the iOS side is
-     * the coordinator's to file.
-     * Probed with a fake bearer, 2026-11-26 (coordinator; no real key): near.ai /v1/models 200 with a bad key and 200 with none;
+     * to be filed.
+     * Probed with a fake bearer, 2026-11-26 (no real key): near.ai /v1/models 200 with a bad key and 200 with none;
      * near.ai /v1/attestation/report?model=z-ai/glm-5.3-flash 401 with a bad key, 200 with none; Fireworks /inference/v1/models 401;
      * OpenRouter /auth/key 401; xAI /v1/models 400 with a bad key ("incorrect api key", read as UNAUTHORIZED), 401 with none;
      * NVIDIA /v1/models 200 with a bad key. So near.ai is checked on its report, never /models, and NVIDIA is NOT checked at all:
      * a /models check there passes every key and would claim a check that never happened. Do not add one.
      * Skipped: no key. A detected Ollama or LM Studio, whose lists carry no key, has a typed one tried where messages go
      * ([SaveKeyProbe.wireKeyCheck]), as every other server that is no known provider has. Saved with no check, which the
-     * form itself says ([notCheckedLine]; #66 — they used to save silently and fail at the first send): NVIDIA (above) and a
+     * form itself says ([notCheckedLine]; they used to save silently and fail at the first send): NVIDIA (above) and a
      * fixed model with no list (Brave Answers — its only check is a paid search, so save never makes one; a "test connection"
      * the user ran on this same key counts, [fixedKeyConfirmed]). No chat completion is ever sent as a check: it is billable.
      * A key or endpoint edited while the check was out saves nothing on the stale answer.
@@ -786,7 +786,7 @@ class AddEditProviderModel(
         if (key.isEmpty() && !(asksApi && resolvedApi == null)) return save()
         if (fixedModelID != null || hasNoKeyCheck) return save()
         val askedKey = apiKey; val before = conn; val askedChoice = apiChoice; val askedAddress = fullEndpoint; val visit = leaves
-        // The save button's own haptics speak for this check; the connection row's must stay silent (iOS merge fix, #65).
+        // The save button's own haptics speak for this check; the connection row's must stay silent (iOS merge fix).
         lastProbeWasAsked = false
         checkingKeyForSave = true
         onAnimatedChange { conn = ConnState.Testing }
@@ -799,7 +799,7 @@ class AddEditProviderModel(
             else if (asksApi) {
                 val asked = askForSave(base, key).also { answer = it }
                 val listVerdict = ServerApi.verdict(asked)
-                // #211 hand check g: an open list takes any key; the server's own chat path says whether this one is taken
+                // An open list takes any key; the server's own chat path says whether this one is taken
                 if (listVerdict == SaveKeyCheck.ACCEPTED && key.isNotEmpty() && SaveKeyProbe.checksWire(fullEndpointHost))
                     SaveKeyProbe.wireKeyCheck(base, asked.api ?: resolvedApi ?: Provider.WireFormat.OPENAI_CHAT, key, asked.authHeaderName, probeCatalog, refusedBefore = refusedBefore)
                 else listVerdict
@@ -839,24 +839,24 @@ class AddEditProviderModel(
             fullEndpointHost == "integrate.api.nvidia.com"
 
     /**
-     * The check itself is [SaveKeyProbe.check] (#65: the same check "add several keys" and the fix-it card ask). The wire
+     * The check itself is [SaveKeyProbe.check] (the same check "add several keys" and the fix-it card ask). The wire
      * is read from [savedEndpoint] (the path the setup saves with, Anthropic's host included): a Messages setup's key is
-     * checked as the Messages wire sends it (backlog #23), never as Bearer.
+     * checked as the Messages wire sends it, never as Bearer.
      */
     private suspend fun checkKeyForSave(base: String, key: String, refusedBefore: Boolean): SaveKeyCheck =
         SaveKeyProbe.check(base, fullEndpoint, model, key, authHeaderName.trim().ifEmpty { null }, probeCatalog, wireEndpoint = savedEndpoint, refusedBefore = refusedBefore)
 
-    // Connect a computer (#65 2a, 2c, 3a)
+    // Connect a computer (2a, 2c, 3a)
 
     /** Whether the latest probe was a tap (felt: one haptic, one announcement) or the form's own probe while typing settled (silent). */
     var lastProbeWasAsked = false; private set
-    /** "what's running on it?" (#65 2a). Ollama first: the common case, and its trap is said up front. */
+    /** "what's running on it?". Ollama first: the common case, and its trap is said up front. */
     var engine: ComputerEngine = ComputerEngine.OLLAMA; private set
     /** The person chose under "what's running on it?" themselves: what the check finds no longer moves the picker. */
     private var enginePicked = false
 
     /**
-     * #211: the picker said "ollama" while the note said "connected to lm studio". The check found which program answers; unless the
+     * The picker said "ollama" while the note said "connected to lm studio". The check found which program answers; unless the
      * person picked one, the picker says the same. The address asked and saved does not move: a port the old pick filled in is
      * written into the address before the pick changes.
      */
@@ -1057,9 +1057,9 @@ class AddEditProviderModel(
 
     /** The alert after a 402 at save. A key that couldn't be checked has no alert any more: the form asks (1.2.2). */
     object KeySaveCopy {
-        // Final wording (#66, the maintainer 2026-12-16; iOS): change only with his go. The alert's title after a 402 at save; the key WAS saved.
+        // Final wording (iOS): change only with a new approval. The alert's title after a 402 at save; the key WAS saved.
         const val NO_CREDIT_TITLE = "key saved, no credit"
-        // Final wording (#66, the maintainer 2026-12-16; iOS): change only with his go. No hedge: OpenRouter's docs say a zero balance still allows free
+        // Final wording (iOS): change only with a new approval. No hedge: OpenRouter's docs say a zero balance still allows free
         // models (50 a day) and a negative one blocks everything, so a 402 means messages will fail.
         const val NO_CREDIT = "this account is out of credit, so messages will fail until you add credit with the provider."
     }
@@ -1068,7 +1068,7 @@ class AddEditProviderModel(
         /** More letters than one edit types: a text put in whole. */
         private const val PASTED_AT_ONCE = 8
 
-        /** How long the save button's checkmark stays before the screen dismisses (#65 MOTION 3; iOS dismissAfterSaved 0.6 s). */
+        /** How long the save button's checkmark stays before the screen dismisses (MOTION 3; iOS dismissAfterSaved 0.6 s). */
         const val DISMISS_AFTER_SAVED_MS = 600L
 
         /**

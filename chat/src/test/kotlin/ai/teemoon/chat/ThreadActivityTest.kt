@@ -1,4 +1,4 @@
-// protects: the chats list sorts by last activity (1.2.2, the maintainer's call 2026-12-17) — a chat you send in, or that a
+// protects: the chats list sorts by last activity — a chat you send in, or that a
 // reply finishes in, moves to the top; opening, reading or renaming one doesn't; a store from before 1.2.2 is put in that
 // order once, at the first launch after the update, and nothing but the threads' time changes.
 package ai.teemoon.chat
@@ -26,7 +26,7 @@ class ThreadActivityTest {
         threads += ThreadEntity("new", "new chat", 5_000); messages += MessageEntity("n1", "new", "user", "hey", 5_000)
     }
 
-    // The iOS rule (the maintainer's call, 2026-12-17): a chat moves only when a reply completes or is cut off, never
+    // The iOS rule: a chat moves only when a reply completes or is cut off, never
     // when the question is sent. iOS port pending (1.2.2).
     @Test fun aSendDoesNotMoveAChatItsReplyEndingDoes() = runTest {
         val dao = store(); val repo = ChatRepository(dao)
@@ -41,7 +41,7 @@ class ThreadActivityTest {
         assertEquals(9_500L, dao.thread("old")!!.timestamp)
     }
 
-    // iOS moves a chat ONLY when a reply ends complete or cutOff (the maintainer's decision, 2026-12-17): a reply the user stopped,
+    // iOS moves a chat ONLY when a reply ends complete or cutOff: a reply the user stopped,
     // one that failed, one that could not be decrypted and one left interrupted are not activity. iOS port pending (1.2.2).
     @Test fun onlyAReplyThatEndsCompleteOrCutOffMovesItsChat() = runTest {
         val moves = setOf(ReplyStatus.COMPLETE, ReplyStatus.CUT_OFF)

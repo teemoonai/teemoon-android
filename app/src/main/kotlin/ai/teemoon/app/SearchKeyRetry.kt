@@ -1,8 +1,8 @@
-// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.0; iOS fix/121-search-retry-place: this class, its place rule and
-//        the endpoint pin — PendingSearchRetry.endpoint is ProviderStore.endpointKey, the whole address, pm 2026-12-16)
-//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.0; runPendingSearchRetryIfReady: the rule it applies, moved app-wide)
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.0; PendingSearchRetry, "consumed even keyless")
-//        ANDROID LEADS (issue #67, 1.2.1): iOS sets pendingSearchRetry only from the offer card's set-it-up, so a key added in
+// ports: teemoon/Inference/SearchKeyRetry.swift (iOS v1.3.2; iOS fix/121-search-retry-place: this class, its place rule and
+//        the endpoint pin — PendingSearchRetry.endpoint is ProviderStore.endpointKey, the whole address)
+//        teemoon/Views/Chat/ChatView.swift (iOS v1.3.2; runPendingSearchRetryIfReady: the rule it applies, moved app-wide)
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.2; PendingSearchRetry, "consumed even keyless")
+//        ANDROID LEADS (issue, 1.2.1): iOS sets pendingSearchRetry only from the offer card's set-it-up, so a key added in
 //        Settings › search never re-asks. iOS is to mirror this class; the receipt is the ports-map sha bump when it lands.
 package ai.teemoon.app
 
@@ -11,7 +11,7 @@ import ai.teemoon.providers.ProviderAccounts
 /**
  * The question a keyless reply raised the web-search offer for, re-asked ONCE when a key Brave accepted arrives by ANY
  * route — the offer card (which re-asks at once, through ChatViewModel.acceptSearchKey) or Settings › search (re-asked
- * when the user is back on the chat). Issue #67: a key added in Settings left the question unanswered until it was asked
+ * when the user is back on the chat). Without this a key added in Settings left the question unanswered until it was asked
  * again by hand.
  *
  * App-wide, not a chat's: Settings is a sheet over the chat, but the chat's view model is not what accepts the key, and
@@ -26,11 +26,11 @@ import ai.teemoon.providers.ProviderAccounts
  *    never fire on a later, unrelated visit.
  *  - settled (dismissed, answered through the card, its thread deleted) offers are no longer pending.
  *  - whether the question may still be asked is [stillAskable]: the chat's own check, at the moment it would re-ask.
- *  - asked again only of the place and model it was asked of (1.2.1 audit F1). The user's promise is that a question
+ *  - asked again only of the place and model it was asked of. The user's promise is that a question
  *    asked on the device stays on the device unless THEY send it elsewhere; a key accepted in Settings is not that. A
  *    place added, switched or given another model before the user is back refuses the retry, and a refused retry is
  *    consumed like any other: it is never sent anywhere, now or later.
- *  - and only at the address it was asked at (pm 2026-12-16): the edit form changes a place's address and keeps its id
+ *  - and only at the address it was asked at: the edit form changes a place's address and keeps its id
  *    and its model, so "the same place" by id was a server the question was never asked of. The address is the whole
  *    endpoint as the provider store keys it ([endpointOf]) — the path too; a different one refuses, and is consumed,
  *    like any other.
@@ -86,8 +86,8 @@ class SearchKeyRetry {
          * is never rewound — the retry drops everything after the question.
          *
          * And [currentPlaceID] / [currentModel] / [currentEndpoint] — the place a turn would go to now — are the place,
-         * model and address the question was asked of (audit F1). No current place, or any one different: refused. The retry sends the question, its
-         * photos (#70) and the chat's history, so "the same thread" was never enough to say where they may go.
+         * model and address the question was asked of. No current place, or any one different: refused. The retry sends the question, its
+         * photos and the chat's history, so "the same thread" was never enough to say where they may go.
          */
         fun stillAskable(pending: ChatGeneration.PendingSearchRetry, threadID: String?, threadExists: Boolean, latestQuestionID: String?,
                          currentPlaceID: String?, currentModel: String?, currentEndpoint: String?): Boolean =
@@ -108,7 +108,7 @@ class SearchKeyRetry {
          * ProviderStore.endpointKey) — the WHOLE endpoint, trimmed, lowercased, trailing slashes dropped. One spelling
          * on both platforms, and no second one here.
          *
-         * The path is part of it (pm 2026-12-16). Two servers can share a scheme, host and port and differ only by
+         * The path is part of it. Two servers can share a scheme, host and port and differ only by
          * path — a proxy's "/v1" and "/v2" — so a path-only edit is a server the question was never asked of. This
          * compared scheme, host and port as OkHttp parses them, and "/v2" passed as the same place. The costs are not
          * alike: refusing a respelling of one server (the default port written out, "/v1" against

@@ -1,4 +1,4 @@
-// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.3.0; aCleanMissIsNotAskedAgainWithinTheHour) and (the fetch suite and the four-answer 404) — the "ProvenanceService parsing" (the fetch/cache
+// ports: teemoonTests/ImageProvenanceTests.swift (iOS v1.3.2; aCleanMissIsNotAskedAgainWithinTheHour) and (the fetch suite and the four-answer 404) — the "ProvenanceService parsing" (the fetch/cache
 //        tests; the parser tests are ProvenanceParsingTest), "legacy cache upgrade" and "404 classification" suites.
 //        The stub GitHub is the ProvenanceHttp seam; the fixture body is the kit's positive attestation.
 package ai.teemoon.confidential
@@ -167,8 +167,8 @@ class ProvenanceServiceTest {
     // MARK: - 404 classification under rate pressure (live regression 2026-07-19)
 
     /**
-     * Round 5 L5 (kit sendgate 0.9.13 unboundCasesRule: "The recipe fetch has a deadline"; iOS ProvenanceService.modelLayerDeadline, 5 s):
-     * a slow or black-holed GitHub ends as a failed fetch, never a pass and never a mismatch. Until round 5 only the HTTP client's own
+     * Kit sendgate 0.9.13 unboundCasesRule ("The recipe fetch has a deadline"; iOS ProvenanceService.modelLayerDeadline, 5 s):
+     * a slow or black-holed GitHub ends as a failed fetch, never a pass and never a mismatch. Before, only the HTTP client's own
      * 30 s call timeout bounded it.
      */
     @Test fun theRecipeFetchGivesUpAfterItsDeadline() = runTest {
@@ -301,7 +301,7 @@ class ProvenanceServiceTest {
     }
 
     /**
-     * Docker Hub is approved for the launcher's index only (the maintainer 2026-10-30), and nothing but what the lookup
+     * Docker Hub is approved for the launcher's index only, and nothing but what the lookup
      * needs goes there: the token request carries no header at all, and every registry request exactly the bearer and
      * the index Accept (audit mutation pass on 05c07fa: an extra header on either survived every test). Walked through
      * the tag list too — prod and latest miss — so the list GET is held to the same rule.
@@ -410,7 +410,7 @@ class ProvenanceServiceTest {
 
     // --- 1.1.1 audit cut review item 3 (iOS RunningPairBudgetTests, 9d21baba): one GitHub budget per action log ---
 
-    /** A plain 40-hex commit for a short test tag: 1.1.1 audit B15 fetches only a plain commit and path (ComposeFiles.fetchable). */
+    /** A plain 40-hex commit for a short test tag: the app fetches only a plain commit and path (ComposeFiles.fetchable). */
     private fun hex40(tag: String) = java.security.MessageDigest.getInstance("SHA-1").digest(tag.toByteArray()).joinToString("") { "%02x".format(it) }
     private fun composePath(commit: String, file: String) = "/${MODEL_COMPOSE_REPO}/$commit/$file"
     private fun composeBody(path: String) = "# $path\nservices:\n  svc:\n    image: nearaidev/x@sha256:abc\n".toByteArray()
@@ -445,10 +445,10 @@ class ProvenanceServiceTest {
         assertTrue("every body was read past the budget", bodies.size < sources.size)
     }
 
-    // --- round 3 (2026-12-16, kit sendgate 0.9.10 unboundCasesRule): the compose files' size cap and the cache's bounds ---
+    // --- kit sendgate 0.9.10 (unboundCasesRule): the compose files' size cap and the cache's bounds ---
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 3 item 4: each compose-file body is asked for with
+     * protects: one unbound-log rule on both platforms, so each compose-file body is asked for with
      * `Range: bytes=0-524288`, and a body over 512 KB is not read: couldn't-check (it allows, and never accuses), never a digest, never kept.
      * A partial answer that is not the whole file is couldn't-check too: its hash is no file's. Whoever serves an unbound log names the files.
      */
@@ -488,8 +488,8 @@ class ProvenanceServiceTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 4 (kit sendgate 0.9.11 unboundCasesRule: "A 206 is the
-     * file only when Content-Range is 'bytes 0-(n-1)/n' for the n bytes received; ... 416 and a short 206 are couldn't-check"). Round 3
+     * protects: one unbound-log rule on both platforms (kit sendgate 0.9.11 unboundCasesRule: "A 206 is the
+     * file only when Content-Range is 'bytes 0-(n-1)/n' for the n bytes received; ... 416 and a short 206 are couldn't-check"). Earlier
      * compared only the total with the bytes received, so `bytes 0-3/n` beside n bytes read as the file. And the bytes hashed are the file's
      * own: the request says `Accept-Encoding: identity` (GitHub's Content-Range counts compressed bytes under gzip), and an answer that is
      * encoded all the same is couldn't-check, never hashed — its digest is no file's, and a mismatch from it would accuse near.ai.
@@ -525,7 +525,7 @@ class ProvenanceServiceTest {
     }
 
     /**
-     * Android audit round 3, L7 item 2: "old entries are dropped and never read" had no test. An outcome kept under the keys of before the
+     * "old entries are dropped and never read" had no test. An outcome kept under the keys of before the
      * entries carried a time (`composefile:`, `composefile2:`) is never read — the file is asked for again — and is gone at the next save.
      */
     @Test fun aComposeFileOutcomeKeptUnderAnOldKeyIsNeverReadAndIsDroppedAtTheNextSave() = runTest {
@@ -541,7 +541,7 @@ class ProvenanceServiceTest {
     }
 
     /**
-     * Android audit round 3, L5: every fetched body was kept in memory for the life of the process (about 920 MB in one pass at the worst).
+     * Every fetched body was kept in memory for the life of the process (about 920 MB in one pass at the worst).
      * They are bounded now: over the limit the ones put first go, never the one just put.
      */
     @Test fun theComposeBodiesHeldInMemoryAreBounded() {
@@ -559,7 +559,7 @@ class ProvenanceServiceTest {
     }
 
     /**
-     * protects: one unbound-log rule on both platforms (the ), round 3 item 4: a kept compose-file outcome expires after 30
+     * protects: one unbound-log rule on both platforms, so a kept compose-file outcome expires after 30
      * days (it is asked for again), and at most 2000 are kept, the oldest dropped first. Until then they were kept for good, unbounded.
      */
     @Test fun aKeptComposeFileOutcomeExpiresAfterThirtyDaysAndTheCacheIsCapped() = runTest {

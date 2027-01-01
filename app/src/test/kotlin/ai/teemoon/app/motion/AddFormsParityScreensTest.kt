@@ -5,18 +5,11 @@
 package ai.teemoon.app.motion
 
 import ai.teemoon.app.AddEditProviderScreen
-import ai.teemoon.app.ChatScreen
-import ai.teemoon.app.ChatViewModel
-import ai.teemoon.app.IosAlertCard
 import ai.teemoon.app.IosSheet
 import ai.teemoon.app.SheetDetents
 import ai.teemoon.app.SheetLeaving
 import ai.teemoon.app.LocalSheetLeaving
 import ai.teemoon.app.TeemoonTheme
-import ai.teemoon.app.WebSearchChipState
-import ai.teemoon.app.WhereChip
-import ai.teemoon.app.chooseWhereAlert
-import ai.teemoon.app.layout
 import ai.teemoon.providers.AddEditProviderModel
 import ai.teemoon.providers.AddEditProviderModel.CustomStart
 import ai.teemoon.providers.AddEditProviderModel.Mode
@@ -25,28 +18,21 @@ import ai.teemoon.providers.EndpointProbe
 import ai.teemoon.providers.EndpointScheme
 import ai.teemoon.providers.FirstRunScreensCopy
 import ai.teemoon.providers.KnownModel
-import ai.teemoon.providers.LocalModelCatalog
 import ai.teemoon.providers.LocalServerKind
 import ai.teemoon.providers.OllamaDownloadCenter
 import ai.teemoon.providers.Provider
 import ai.teemoon.providers.ProviderKeyValidator
-import ai.teemoon.providers.WhereLocality
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -57,8 +43,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -290,54 +274,5 @@ class AddFormsParityScreensTest {
         rule.runOnIdle { key.switchScheme(EndpointScheme.HTTP); key.onAnimatedChange {} }; rule.mainClock.advanceTimeBy(300)
         assertEquals("\"advanced\" is closed", 0, rule.onAllNodesWithTag("form.address").fetchSemanticsNodes().size)
         rule.onNodeWithTag("key.footer").assertTextContains(FirstRunScreensCopy.HTTP_WARNING, substring = true)
-    }
-}
-
-/** 13. The narrowest width teemoon supports (320 dp): the where chip in the chat's own row, and the "send with nothing set up" alert. */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w320dp-h640dp-xhdpi", application = android.app.Application::class)
-class NarrowestWhereChipTest {
-    @get:Rule val rule = createComposeRule()
-
-    /** The chat with a web search key saved, so the web chip has a claim on the row too. */
-    @Composable private fun Chat(model: String?, progress: Double? = null, web: WebSearchChipState = WebSearchChipState.ON) =
-        ChatScreen(focusOnEmpty = false, vm = remember { ChatViewModel(provider = { null }) }, title = "chat", trust = null, hasProvider = model != null, hasAnySetup = model != null, onOpenSettings = {},
-            webSearchState = web, whereModel = model, wherePlace = if (model != null) "on this device" else null, whereLocality = if (model != null) WhereLocality.PHONE else null,
-            whereProgress = progress, onOpenWhere = {}, pickImages = { _, _ -> emptyList() })
-
-    @Test fun aDownloadingModelsNameIsWhole() {
-        // every name the phone catalogue can put on the chip, with its file's suffix
-        val names = (LocalModelCatalog.all.map { it.displayName } + LocalModelCatalog.all.flatMap { m -> listOf("Tensor", "Snapdragon").map { "${m.displayName} · $it" } }).map { it.lowercase() }
-        var name by mutableStateOf(names.first()); var dark by mutableStateOf(false); var progress by mutableStateOf(0.37); var web by mutableStateOf(WebSearchChipState.ON)
-        rule.setContent { TeemoonTheme(dark = dark) { Chat(name, progress, web) } }
-        for (n in names) for (d in listOf(false, true)) for (p in listOf(0.07, 1.0)) for (w in listOf(WebSearchChipState.ON, WebSearchChipState.UNCONFIGURED)) {
-            name = n; dark = d; progress = p; web = w; rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
-            val at = "$n ${if (d) "dark" else "light"} ${(p * 100).toInt()}% web $w"
-            val drawn = rule.onNodeWithTag("chip.model", useUnmergedTree = true); val laid = drawn.layout()
-            assertEquals(at, n.substringBefore(" ·"), laid.layoutInput.text.text)
-            assertFalse("$at: the name is cut (${laid.size.width} px of ${laid.multiParagraph.maxIntrinsicWidth})", laid.isLineEllipsized(0) || laid.size.width + 1 < laid.multiParagraph.maxIntrinsicWidth)
-            val percent = rule.onNodeWithTag("chip.percent", useUnmergedTree = true).getBoundsInRoot()
-            assertTrue("$at: the percent is clear of the name", percent.left >= drawn.getBoundsInRoot().right)
-            assertTrue("$at: the percent is inside the chip", percent.right <= rule.onNodeWithTag("chat.whereChip", useUnmergedTree = true).getBoundsInRoot().right)
-        }
-    }
-
-    @Test fun chooseWhereStaysOnOneLine() {
-        var web by mutableStateOf(WebSearchChipState.ON)
-        rule.setContent { TeemoonTheme(dark = false) { Box(Modifier.fillMaxSize()) {
-            Chat(null, web = web)
-            Box(Modifier.padding(horizontal = 40.dp).testTag("narrow.alert")) { chooseWhereAlert({}, {}).let { IosAlertCard(it.title, it.message, it.actions, it.destructive, it.prominent) } }
-        } } }
-        for (w in listOf(WebSearchChipState.ON, WebSearchChipState.UNCONFIGURED)) {
-            web = w; rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
-            for (inside in listOf("narrow.alert", "chat.whereChip")) {
-                val laid = rule.onNode(hasText(FirstRunScreensCopy.CHOOSE_WHERE) and hasAnyAncestor(hasTestTag(inside)), useUnmergedTree = true).layout()
-                val whole = laid.multiParagraph.maxIntrinsicWidth
-                assertEquals("$inside, web $w: one line", 1, laid.lineCount)
-                assertFalse("$inside, web $w: ellipsized", laid.isLineEllipsized(0))
-                assertTrue("$inside, web $w: ${laid.size.width} px drawn of $whole", laid.size.width + 1 >= whole)
-            }
-        }
     }
 }

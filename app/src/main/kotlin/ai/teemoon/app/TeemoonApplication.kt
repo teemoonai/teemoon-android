@@ -1,4 +1,4 @@
-// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.0; LocalMemoryPressure — onTrimMemory in place of the memory-warning and
+// ports: teemoon/Inference/LocalRuntime.swift (iOS v1.3.2; LocalMemoryPressure — onTrimMemory in place of the memory-warning and
 //        did-enter-background notifications)
 package ai.teemoon.app
 
@@ -17,7 +17,7 @@ class TeemoonApplication : Application() {
         // The isolated image decoder runs in its own process with this Application too, and may touch nothing: no
         // preferences, no files, no clipboard (IMAGES.md §2). Everything below is the app's, so it starts only here.
         if (android.os.Process.isIsolated()) return
-        // teemoon play's start over (#65): a wipe the row asked for runs here, before anything opens a store or a preference
+        // teemoon play's start over: a wipe the row asked for runs here, before anything opens a store or a preference
         // file (iOS: before SwiftData opens). A no-op in every other build (src/playOff).
         PlayBuild.beforeStores(this)
         DebugDiagnostics.install(this)   // StrictMode + JankStats, debug builds only (returns at once otherwise)

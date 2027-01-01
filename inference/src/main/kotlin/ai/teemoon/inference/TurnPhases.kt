@@ -1,11 +1,11 @@
 package ai.teemoon.inference
 
-// ports: teemoon/Inference/TurnPhases.swift (iOS v1.3.0; the line and the cache share; Android wrote these first, iOS matched
+// ports: teemoon/Inference/TurnPhases.swift (iOS v1.3.2; the line and the cache share; Android wrote these first, iOS matched
 //        the kinds, and the labels here now follow iOS so the two cards read the same)
 //        + the cache line by host of 6fdcb43 (cacheReporting)
 // Where a send's time goes, for
-// every provider alike — "slow" is mostly reasoning and the search round trip, not the network (pm's Fireworks curl
-// runs, 2026-10-19: first token under 1 s everywhere, first ANSWER token 2.5-6.5 s). On the device only: the
+// every provider alike — "slow" is mostly reasoning and the search round trip, not the network (Fireworks curl
+// runs: first token under 1 s everywhere, first ANSWER token 2.5-6.5 s). On the device only: the
 // developer card prints these; nothing is sent anywhere.
 
 import java.time.Duration
@@ -22,7 +22,7 @@ data class TurnPhase(val kind: Kind, val at: Instant, val request: Int = 1, val 
         /**
          * Response headers arrived (network transports only). [tokens] the server's prompt count and [cachedTokens] the
          * part it served from cache, when it reports them: a minute-resolution {{datetime}} at the top of the system prompt
-         * moves the prefix every minute and the cache misses (pm, Fireworks: 3718 of 3847 cached, then 0 when only the minute changed).
+         * moves the prefix every minute and the cache misses (Fireworks: 3718 of 3847 cached, then 0 when only the minute changed).
          */
         RESPONSE,
         /** The first token of any kind — reasoning, if the model thinks first. */
@@ -39,7 +39,7 @@ data class TurnPhase(val kind: Kind, val at: Instant, val request: Int = 1, val 
 
     companion object {
         /**
-         * The card's phase line, offsets from [start] (the tap), the same line iOS prints (TurnPhases.swift (iOS v1.3.0)):
+         * The card's phase line, offsets from [start] (the tap), the same line iOS prints (TurnPhases.swift (iOS v1.3.2)):
          * `gate 0.80 · sent 0.81 · resp 1.20 · first 1.31 · tool 1.2s 14KB ~3.6k tok · answer 5.90 · done 7.30 · signed 9.50 · cache 92%`.
          * A thinking gap reads as first → answer; a request's own network cost as sent → resp. The cache share is summed
          * over every request in the send (each RESPONSE carries its usage).
@@ -93,7 +93,7 @@ data class TurnPhase(val kind: Kind, val at: Instant, val request: Int = 1, val 
         /**
          * near.ai plaintext sends `prompt_tokens_details: null` on a miss; the other three send their figure only when
          * there is one. near.ai E2EE sent null on a repeat of the same 5.8k-token prompt (2026-10-21), so it is "not
-         * reported" until the maintainer decides.
+         * reported" until that is decided.
          */
         fun cacheReporting(host: String?, onDevice: Boolean, isE2EE: Boolean = false): CacheReporting {
             val h = host?.lowercase()

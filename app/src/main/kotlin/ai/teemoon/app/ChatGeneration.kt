@@ -1,9 +1,9 @@
-// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.3.0; the per-turn state; generate()'s prologue and epilogue),
-//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.0; iOS fix/121-offline-brave-card, unmerged),
-//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.3.0; the callback folds; the model factory is GenerationEngine's transport seam),
-//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.3.0),
-//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.3.0; LastRequestDebugInfo; ToolCallRecord is in :inference)
-//        teemoon/Inference/GenerationTransport.swift (iOS v1.3.0) — PromptBudget lives in :inference (GenerationReport.kt)
+// ports: teemoon/Inference/ChatGeneration.swift (iOS v1.3.2; the per-turn state; generate()'s prologue and epilogue),
+//        teemoon/Inference/ChatGeneration+SearchOffer.swift (iOS v1.3.2; iOS fix/121-offline-brave-card, unmerged),
+//        teemoon/Inference/ChatGeneration+Stream.swift (iOS v1.3.2; the callback folds; the model factory is GenerationEngine's transport seam),
+//        teemoon/Inference/ChatGeneration+Transcript.swift (iOS v1.3.2),
+//        teemoon/Inference/LastRequestDebugInfo.swift (iOS v1.3.2; LastRequestDebugInfo; ToolCallRecord is in :inference)
+//        teemoon/Inference/GenerationTransport.swift (iOS v1.3.2) — PromptBudget lives in :inference (GenerationReport.kt)
 //
 // The generation STATE, pure. iOS keeps the stream loop in this class; here
 // the loop is GenerationEngine (so there is one loop to keep in step with the
@@ -62,7 +62,7 @@ data class LastRequestDebugInfo(
     /**
      * Tokens over the window the model was actually producing: thinking plus generation, never the network wait. Unknown (null,
      * so the card leaves it out) under [MIN_SPEED_WINDOW_S]: a reply read in one gulp has a window of a few milliseconds, and
-     * "gen 0.0s · 11tok · 4114tok/s" was a speed nobody got (the maintainer's iPhone, 2026-11-30, a title request).
+     * "gen 0.0s · 11tok · 4114tok/s" was a speed nobody got (iPhone, a title request).
      */
     val tokensPerSecond: Double?
         get() { val tokens = outputTokens ?: return null; val window = (thinkingTime ?: 0.0) + (generationTime ?: 0.0); return if (window >= MIN_SPEED_WINDOW_S) tokens / window else null }
@@ -93,7 +93,7 @@ data class LastRequestDebugInfo(
     /** The turn's reasoning level, "effort high" or "thinking on": the body that went out, or on device its header (iOS). */
     val effortLevel: String? get() = ai.teemoon.inference.ReasoningEffort.sentLevel(requestBodyJson) ?: requestHeaders?.get("thinking")?.let { "thinking $it" }
 
-    /** The card's row (the maintainer): the timing chain, then `effort low · cache 92%`. The copied text keeps its own lines. */
+    /** The card's row: the timing chain, then `effort low · cache 92%`. The copied text keeps its own lines. */
     val cardTimingLine: String?
         get() = listOfNotNull(timingLine, effortLevel, cacheLine).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
@@ -113,7 +113,7 @@ class ChatGeneration {
     @Volatile var running = false
     /**
      * Which turn is current: bumped by every [beginTurn]. A callback that outlives its turn's coroutine — an on-device
-     * tool runs inside LiteRT's loop, not the turn's job — compares the turn it was made for (pm sweep 2026-11-06, G1).
+     * tool runs inside LiteRT's loop, not the turn's job — compares the turn it was made for.
      */
     @Volatile var turn = 0L
     @Volatile var cancelled = false
@@ -139,8 +139,8 @@ class ChatGeneration {
     /** Offer cards outlive the turn that raised them: the answer stands; the card explains it. */
     val offerByMessageID = LinkedHashMap<String, String>()
     /**
-     * The place each offer card was raised at (audit L2): its question, the thread, and the place, model and address the
-     * turn went to. The card's key re-asks THERE or nowhere, as the Settings route does (audit F1).
+     * The place each offer card was raised at: its question, the thread, and the place, model and address the
+     * turn went to. The card's key re-asks THERE or nowhere, as the Settings route does.
      */
     val offerPinByMessageID = LinkedHashMap<String, PendingSearchRetry>()
     val declinedOfferThreadIDs = HashSet<String>()
@@ -152,14 +152,14 @@ class ChatGeneration {
 
     /**
      * The question a search offer was raised for, and the place it was asked of: [placeID] and [model] are the turn's own
-     * provider, read once at its send. A re-ask goes to that place and model or nowhere (1.2.1 audit F1): the retry
+     * provider, read once at its send. A re-ask goes to that place and model or nowhere: the retry
      * recorded only the thread and the question, and a question asked on the device was re-asked of a cloud setup added
      * in the same settings visit — the question, its photos and the chat history, with no tap. No defaults: a pending
      * retry without its place cannot be made.
      *
      * [endpoint] is the address that turn was sent to, as SearchKeyRetry.endpointOf reads it (the provider store's endpointKey:
      * the whole address, path included).
-     * The edit form changes a place's address and keeps its id and model (pm 2026-12-16): without it, the id and the
+     * The edit form changes a place's address and keeps its id and model: without it, the id and the
      * model still matched and the re-ask went to the new address.
      */
     data class PendingSearchRetry(val threadID: String, val userMessageID: String, val placeID: String, val model: String, val endpoint: String)
@@ -223,13 +223,13 @@ class ChatGeneration {
      * was declined stops paying for the schema while keyless; once a key
      * exists it attaches again. Built-in grounding never attaches it.
      *
-     * ON DEVICE the model pays for the schema in prefill, so (the maintainer, 2026-10-28; iOS): a key with the web chip
+     * ON DEVICE the model pays for the schema in prefill, so (iOS): a key with the web chip
      * off sends nothing, and keyless sends [WebSearchOfferTool], the offer trigger with `query` only. Cloud is unchanged.
      */
     fun makeGroundingTools(provider: Provider, groundingAPIKey: String?, threadID: String, localContextTokens: Int? = null, today: String? = null,
                            searchTurnedOff: Boolean = false,
                            /**
-                            * #65 4a rule 1 strict (the maintainer's call, 2026-12-18): a released held question runs with NO tools. It was
+                            * A released held question runs with NO tools. It was
                             * asked of the phone while it downloaded and goes by itself; a web search would carry it to Brave. So does
                             * any phone turn whose history holds a phone-only question not yet answered (HeldSendMachine.phoneOnly).
                             */
@@ -238,7 +238,7 @@ class ChatGeneration {
         val offerDeclined = synchronized(this) { threadID in declinedOfferThreadIDs }
         val keyless = groundingAPIKey.isNullOrEmpty()
         if (ProviderCapability.BUILT_IN_GROUNDING in provider.capabilities || !provider.modelSupportsTools
-            // keyless + offline (backlog #15, iOS fix/121-offline-brave-card 0df3d8d): the offer tool could only raise a
+            // keyless + offline (iOS fix/121-offline-brave-card 0df3d8d): the offer tool could only raise a
             // setup card for a key the phone cannot use; offline Gemma drew it under its answer. With a key, nothing changes.
             || (keyless && (offerDeclined || !isNetworkSatisfied()))
             || (provider.isLocal && searchTurnedOff)) return emptyList()
@@ -364,8 +364,8 @@ class ChatGeneration {
 
         /**
          * `{{date}}` (and the older `{{datetime}}`, same meaning) resolves to the DAY, never the minute: the system prompt
-         * opens every request, and a prefix that changes each minute misses every provider's prompt cache (pm,
-         * 2026-10-19: Fireworks cached 0 → 3718 of 3847 tokens on a repeat, and 0 again when only the minute changed).
+         * opens every request, and a prefix that changes each minute misses every provider's prompt cache (measured:
+         * Fireworks cached 0 → 3718 of 3847 tokens on a repeat, and 0 again when only the minute changed).
          * The minute rides on each user turn instead ([timeNote]). On device it is also what lets a kept Conversation
          * serve the next turn (ConversationReuse). What the day says is the destination's (DisclosurePolicy.dateLine,
          * iOS): local with the zone named once, or the UTC day — in English either way.

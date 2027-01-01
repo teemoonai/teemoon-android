@@ -1,4 +1,4 @@
-// ports: teemoon/Providers/HomeCapabilityRefresh.swift (iOS v1.3.0); recheckBeforeRefusing (iOS v1.3.0), unknown kind (iOS v1.3.0)
+// ports: teemoon/Providers/HomeCapabilityRefresh.swift (iOS v1.3.2); recheckBeforeRefusing (iOS v1.3.2), unknown kind (iOS v1.3.2)
 package ai.teemoon.providers
 
 /**
@@ -33,7 +33,7 @@ class HomeCapabilityRefresh(
     }
 
     /**
-     * Before a photo to a home Ollama model is refused (iOS; the maintainer 2026-11-12): unless the machine was
+     * Before a photo to a home Ollama model is refused (iOS): unless the machine was
      * read this hour, ask it about that one model — one /api/show, a short timeout — and keep the answer. True when it
      * reads images. Unreachable: false, and the refusal stands. Never at launch, never a cloud server or a machine known
      * not to be Ollama (an unknown kind is asked: a non-Ollama server just fails the /api/show).

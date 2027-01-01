@@ -5,6 +5,7 @@ package ai.teemoon.app
 // model's key step never speaks of a quote.
 
 import ai.teemoon.confidential.AttestationRecord
+import ai.teemoon.confidential.NearSealedKey
 import ai.teemoon.confidential.AttestationState
 import ai.teemoon.confidential.AttestationSummary
 import ai.teemoon.confidential.ConfidentialSession
@@ -88,7 +89,7 @@ class TrustPageErrorsScreenTest {
     }
 
     @Test fun anAmdModelsKeyStepNamesItsReport() {
-        val record = AttestationRecord.preview.copy(modelEd25519PubKey = null, modelIntelQuote = "", modelQuoteVerification = null,
+        val record = AttestationRecord.preview.copy(sealedKey = null, modelIntelQuote = "", modelQuoteVerification = null,
             modelSnp = SnpLeg(ai.teemoon.confidential.SnpAuth.Unreachable("x"), ai.teemoon.confidential.ModelCandidates.Why.HARDWARE_UNREACHABLE, null, null))
         val state = AttestationState.VERIFYING
         val step = TrustChain.expert(record, state, AttestationSummary(record, state, false, null, null, null, 0, 0, false), null, "m").single { it.id == "bound" }

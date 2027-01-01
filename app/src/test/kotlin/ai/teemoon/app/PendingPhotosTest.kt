@@ -1,5 +1,5 @@
-// Photos on their way into the composer (the maintainer 2026-11-14: "Claude disables the send button while image is
-// copying/rendering. Ive never seen that for ours"; the prototype approved, "Yes to androids", with the photo fading in).
+// Photos on their way into the composer (send is disabled while an image is
+// copying or rendering, as other apps do, with the photo fading in).
 // Between the pick and the thumbnail nothing knew a photo was coming: a send in that window went out without it, and
 // the photo then landed in the emptied composer. Now each photo on its way is a pending tile, send waits for all of
 // them, and a photo that can't be read takes its tile away and leaves the existing note.

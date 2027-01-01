@@ -96,7 +96,7 @@ class LiteRTTransportTest {
     }
 
     /**
-     * The opener arrives in PIECES on the device (Pixel 10 Pro, 2026-10-03: "<|channel>" on screen while gemma thought):
+     * The opener arrives in PIECES on the device (Pixel 10 Pro: "<|channel>" on screen while gemma thought):
      * before "thought" lands, "<|channel>" is not yet the full opener, so it parsed as answer text and streamed.
      * Every prefix of an opener is held back until it either completes or proves to be prose.
      */

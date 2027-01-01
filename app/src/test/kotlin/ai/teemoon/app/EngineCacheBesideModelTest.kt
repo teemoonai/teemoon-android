@@ -1,4 +1,4 @@
-// The 1.0.6 rule (2026-10-26, for the audit's disk gate): LiteRT's caches — the GPU's packed weights, XNNPack's,
+// The 1.0.6 rule (for the audit's disk gate): LiteRT's caches — the GPU's packed weights, XNNPack's,
 // and since 1.1.0 the vision encoder's compiled kernels (914 MB on the 8a) — sit BESIDE the model and go with it.
 // Android kept them in the app's cache directory since 1.0.6, so deleting a model left ~0.8–1.7 GB behind and the
 // size the Where sheet showed for a model left them out.
