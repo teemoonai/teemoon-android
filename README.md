@@ -67,7 +67,7 @@ for Gemma 4, teemoon picks the NPU, GPU or CPU on your phone: [speeds and suppor
 
 ## privacy and security
 
-- **end-to-end encryption:** [architecture](https://teemoon.ai/architecture). before you send to a near.ai enclave model, your phone checks the Intel or AMD hardware it runs on, and its NVIDIA chips through NVIDIA's service. then it encrypts your message to the enclave's key. if the hardware or key check fails, nothing is sent. if one can't finish, teemoon blocks or asks first.
+- **end-to-end encryption:** [architecture](https://teemoon.ai/architecture). before you send to a near.ai enclave model, your phone checks the Intel or AMD hardware it runs on, and its NVIDIA chips through NVIDIA's service. then it encrypts your message to the enclave's key, with post-quantum encryption whenever near.ai offers it. if the hardware or key check fails, nothing is sent. if one can't finish, teemoon blocks or asks first.
 
   <a href="https://teemoon.ai/architecture"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.png"><img alt="Android (Kotlin), what each check rests on. The Intel and AMD reports are checked by near.ai's verifier, which carries its own cryptography and runs in Android's JavaScript engine. The event log, the NVIDIA token (read by Nimbus) and the pinned connection rest on Java's own cryptography. Build proofs, OHTTP, and message encryption and receipts rest on Bouncy Castle, with some hashes and AES-GCM from Java. One small piece is written by teemoon. OHTTP is in the SDK and the app doesn't use it." src="assets/architecture-light.png" width="100%"></picture></a>
 
