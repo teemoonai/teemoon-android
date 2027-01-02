@@ -1,5 +1,5 @@
 // near.ai's own hardware verifiers, on the phone: the vendored SDK's Kotlin core, built here from
-// vendor/nearai-inference-sdk-mobile/kotlin/verifier. It packages near.ai's two upstream WebAssembly modules (snp-tdx-verifier.wasm,
+// vendor/inference-sdk/kotlin/verifier. It packages near.ai's two upstream WebAssembly modules (snp-tdx-verifier.wasm,
 // dcap.wasm), byte for byte what near.ai's SDKs ship, with the SDK's pinned JavaScript glue (verifier-glue.js) and the engine's
 // self-test requests. The modules run in V8: on the phone in Jetpack JavaScriptEngine (:nearai-verifier-android, the SDK's
 // android/ adapter), in this module's tests under `node` through the same engine (NodeEngine, the SDK's test fixtures). Design:
@@ -22,7 +22,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val sdk = rootProject.file("vendor/nearai-inference-sdk-mobile")
+val sdk = rootProject.file("vendor/inference-sdk")
 val pinFile = sdk.resolve("kotlin/engine-glue/SHA256SUMS")
 val shipped = layout.buildDirectory.dir("generated/modules")
 

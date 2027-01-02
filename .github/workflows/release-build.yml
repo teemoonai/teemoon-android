@@ -19,8 +19,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.ref || github.ref }}
+          submodules: true
       - name: The near.ai SDK is the commit it names
-        run: python3 -I tools/vendor_sdk.py check
+        run: python3 -I tools/sdk_import.py
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin

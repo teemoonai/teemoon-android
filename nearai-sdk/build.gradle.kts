@@ -1,4 +1,4 @@
-// near.ai's shared SDK, the high-level layer (ai.near.inference): the vendored vendor/nearai-inference-sdk-mobile/kotlin/sdk, compiled
+// near.ai's shared SDK, the high-level layer (ai.near.inference): the vendored vendor/inference-sdk/kotlin/sdk, compiled
 // here as it is, against this app's versions. It carries no module and no engine of its own (:nearai-verifier does), touches the network
 // only through the transport it is given. In the app one file of :confidential
 // (NearSdk.kt) and, from the seal's step on, OpenAiTransport name it. docs/SDK_ADOPTION.md.
@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
-val sdk = rootProject.file("vendor/nearai-inference-sdk-mobile")
+val sdk = rootProject.file("vendor/inference-sdk")
 
 dependencies {
     api(project(":nearai-verifier"))

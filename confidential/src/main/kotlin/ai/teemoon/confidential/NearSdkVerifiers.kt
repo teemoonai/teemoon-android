@@ -3,7 +3,7 @@
 // near.ai's two verifier modules, `dcap.wasm` (Intel TDX quotes; Phala's dcap-qvl as near.ai builds it) and `snp-tdx-verifier.wasm`
 // (AMD SEV-SNP reports and dstack deployments), byte for byte what near.ai's SDKs ship, run in V8 in Android's JavaScript sandbox
 // (Jetpack JavaScriptEngine, WebView's isolated process; docs/JSENGINE_VERIFIER_DESIGN.md) through the
-// vendored SDK's engine and verifiers (vendor/nearai-inference-sdk-mobile, built by :nearai-verifier and :nearai-verifier-android).
+// vendored SDK's engine and verifiers (vendor/inference-sdk, built by :nearai-verifier and :nearai-verifier-android).
 // AppState installs the engine ([NearSdkVerifiers.engine]). Since 2026-12-22 the quote and report checks themselves are the shared SDK's
 // (NearSdk.kt); here stay the engine, and the calls teemoon makes on a module directly (prepare, verify_deployment). What stays teemoon's: the protocol
 // (TLS key binding, E2EE, ephemeral model keys, receipts) and the policy checks after the SDK's answer: the TCB allow-list below, the

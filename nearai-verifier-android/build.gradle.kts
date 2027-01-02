@@ -1,4 +1,4 @@
-// The vendored SDK's Android adapter: vendor/nearai-inference-sdk-mobile/kotlin/android, compiled here as it is. It implements
+// The vendored SDK's Android adapter: vendor/inference-sdk/kotlin/android, compiled here as it is. It implements
 // the engine's seam (SandboxConnector, Sandbox, SandboxIsolate) with Jetpack JavaScriptEngine: V8 in WebView's isolated sandbox
 // process. Every decision is the SDK core's (JsSandboxEngine, in :nearai-verifier, tested on the JVM); this module only carries the
 // androidx dependency, so :nearai-verifier stays a JVM library for its tests and :confidential's. The SDK's ready-made client entry
@@ -13,7 +13,7 @@ android {
     compileSdk = 37
     defaultConfig {
         minSdk = 34
-        consumerProguardFiles(rootProject.file("vendor/nearai-inference-sdk-mobile/kotlin/android/consumer-rules.pro"))
+        consumerProguardFiles(rootProject.file("vendor/inference-sdk/kotlin/android/consumer-rules.pro"))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -22,10 +22,10 @@ android {
     }
 }
 
-the<com.android.build.api.dsl.LibraryExtension>().sourceSets.getByName("main").kotlin.directories.add(rootProject.file("vendor/nearai-inference-sdk-mobile/kotlin/android/src/main/kotlin/ai/near/inference/verifier").path)
+the<com.android.build.api.dsl.LibraryExtension>().sourceSets.getByName("main").kotlin.directories.add(rootProject.file("vendor/inference-sdk/kotlin/android/src/main/kotlin/ai/near/inference/verifier").path)
 
 // SandboxSeamDeviceTest (src/androidTest): the glue on the real sandbox through the internal seam, with the SDK's test modules
-the<com.android.build.api.dsl.LibraryExtension>().sourceSets.getByName("androidTest").assets.directories.add(rootProject.file("vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/wasm-modules").path)
+the<com.android.build.api.dsl.LibraryExtension>().sourceSets.getByName("androidTest").assets.directories.add(rootProject.file("vendor/inference-sdk/test-fixtures/mobile/wasm-modules").path)
 
 dependencies {
     api(project(":nearai-verifier"))

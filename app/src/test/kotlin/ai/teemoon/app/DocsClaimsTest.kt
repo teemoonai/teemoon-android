@@ -195,7 +195,7 @@ class DocsClaimsTest {
         "crypto/Aead.kt" to ("class XChaCha20Poly1305" to "XChaCha20-Poly1305"), "crypto/Curve25519.kt" to ("Bytes.sha512(seed)" to "SHA-512"),
         "crypto/Hkdf.kt" to ("HKDF" to "HKDF-SHA256"), "receipts/ResponseSignature.kt" to ("Ed25519.verify(" to "Ed25519"),
         "crypto/Secp256k1.kt" to ("getByName(\"secp256k1\")" to "ECDSA secp256k1"), "crypto/Secp256k1.kt#2" to ("object Keccak256" to "Keccak-256"))
-    private val SDK_SOURCES = "vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/main/kotlin/ai/near/inference"
+    private val SDK_SOURCES = "vendor/inference-sdk/kotlin/sdk/src/main/kotlin/ai/near/inference"
 
     private val CHAT_URL = "https://cloud-api.near.ai/v1/chat/completions"
     private val CHAT = """{"messages":"hi","model":"m","stream":true}""".toByteArray()

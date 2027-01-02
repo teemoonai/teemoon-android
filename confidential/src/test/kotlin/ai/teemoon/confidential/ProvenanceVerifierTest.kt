@@ -96,17 +96,17 @@ class ProvenanceVerifierTest {
 
     /** protects: the built-in root is the one near.ai's SDK carries, so both trust the same keys. */
     @Test fun theBuiltInRootIsTheSdks() =
-        assertEquals(File("../vendor/nearai-inference-sdk-mobile/test-fixtures/provenance/trusted-root.json").readText(), TrustedRoot.builtInJson.decodeToString())
+        assertEquals(File("../vendor/inference-sdk/test-fixtures/provenance/trusted-root.json").readText(), TrustedRoot.builtInJson.decodeToString())
 
+    private val sdkMade by lazy { Json.parseToJsonElement(File("../vendor/inference-sdk/test-fixtures/mobile/derived/provenance.json").readText()).jsonObject.mapValues { it.value.jsonPrimitive.content } }
     private val made = "https://github.com/example"; private val digest = "5f6d0f3b4c1e2a9d8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b"
-    private fun answered(bundle: String, root: File): String {
-        val r = ProvenanceVerifier(listOf(BuildIdentityPolicy(made)), KeysOf(TrustedRoot.fromJson(root.readBytes()))).now("""{"attestations":[{"bundle":$bundle}]}""".toByteArray(), digest)
+    private fun answered(bundle: String, root: String): String {
+        val r = ProvenanceVerifier(listOf(BuildIdentityPolicy(made)), KeysOf(TrustedRoot.fromJson(root.toByteArray()))).now("""{"attestations":[{"bundle":$bundle}]}""".toByteArray(), digest)
         return (r as? ImageProvenance.Unverified)?.reason?.let { it::class.simpleName } ?: "VERIFIED"
     }
 
     /** protects: what the reader is told of each of the SDK's made bundles, under its test root. Asked for near.ai's rule: any workflow of any repository of the organization. */
     @Test fun everyMadeBundleGivesItsReason() {
-        val folder = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/derived/provenance")
         val expected = mapOf(
         "VERIFIED" to """
             good good-slsa-v02 good-legacy-extensions good-no-eku wrong-workflow statement-type predicate-unknown
@@ -137,10 +137,10 @@ class ProvenanceVerifierTest {
             wrong-repository wrong-issuer identity-not-first-uri""",
         "DigestMismatch" to """
             good-two-subjects another-subject two-subjects-neither""").flatMap { (reason, names) -> names.trim().split(Regex("\\s+")).map { it to reason } }.toMap()
-        val bundles = (Json.parseToJsonElement(folder.resolve("index.json").readText()).jsonObject["bundles"] as JsonArray).map { it.jsonObject }
+        val bundles = (Json.parseToJsonElement(sdkMade.getValue("index.json")).jsonObject["bundles"] as JsonArray).map { it.jsonObject }
         assertEquals(expected.keys, bundles.map { it["name"]!!.jsonPrimitive.content }.toSet())
         for (b in bundles) { val name = b["name"]!!.jsonPrimitive.content
-            assertEquals(name, expected[name], answered(folder.resolve("$name.bundle.json").readText(), folder.resolve(b["trusted_root"]!!.jsonPrimitive.content))) }
+            assertEquals(name, expected[name], answered(sdkMade.getValue("$name.bundle.json"), sdkMade.getValue(b["trusted_root"]!!.jsonPrimitive.content))) }
     }
 
     /**
@@ -151,7 +151,7 @@ class ProvenanceVerifierTest {
         val folder = File("src/test/resources/fixtures/sigstore-timestamps")
         for ((name, expected) in listOf("good" to "VERIFIED", "good-v1" to "VERIFIED", "good-v1-without-any-time-of-the-entry" to "VERIFIED",
             "timestamp-of-a-stranger" to "SignatureInvalid", "timestamp-over-another-signature" to "SignatureInvalid"))
-            assertEquals(name, expected, answered(folder.resolve("$name.bundle.json").readText(), folder.resolve("trusted-root.json")))
+            assertEquals(name, expected, answered(folder.resolve("$name.bundle.json").readText(), folder.resolve("trusted-root.json").readText()))
     }
 
     /**
@@ -176,14 +176,13 @@ class ProvenanceVerifierTest {
      * organization is `good-signer-identity` above.
      */
     @Test fun aSharedWorkflowRunForAnotherRepositoryIsNoBuildOfIts() {
-        val bundle = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/provenance/reusable-workflow.bundle.json").readText()
+        val bundle = File("../vendor/inference-sdk/test-fixtures/provenance/reusable-workflow.bundle.json").readText()
         val r = SigstoreKit.verifier("https://github.com/github").now("""{"attestations":[{"bundle":$bundle}]}""".toByteArray(), "49a3aa6075e0f49f82843e74b5baa614ad2a588e6675612bf108a0a008c5ac25")
         assertEquals("a caller outside the organization", ImageProvenance.Unverified(ImageProvenance.Reason.IdentityNotTrusted("https://github.com/malancas/attest-demo")), r)
     }
 
     /** protects: a statement that names a second image proves the first alone; the module takes any of them. */
     @Test fun onlyTheFirstImageOfAStatementIsProved() {
-        val folder = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/derived/provenance")
-        assertEquals("DigestMismatch", answered(folder.resolve("good-two-subjects.bundle.json").readText(), folder.resolve("trusted-root.json")))
+        assertEquals("DigestMismatch", answered(sdkMade.getValue("good-two-subjects.bundle.json"), sdkMade.getValue("trusted-root.json")))
     }
 }

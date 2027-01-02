@@ -7,7 +7,7 @@
 <p align="center"><strong>private AI chat, your key.</strong></p>
 
 <p align="center">
-  <a href="https://play.google.com/store/apps/details?id=ai.teemoon">Google Play</a> · <a href="https://github.com/teemoonai/teemoon-android/releases/latest">apk</a> · <a href="https://teemoon.ai">teemoon.ai</a> · <a href="CHANGELOG.md">changelog</a> · <a href="https://github.com/teemoonai/audits/tree/main/client/teemoon-android">audit</a> · <a href="https://github.com/teemoonai/teemoon-ios">iOS</a>
+  <a href="https://play.google.com/store/apps/details?id=ai.teemoon">Google Play</a> · <a href="https://github.com/teemoonai/teemoon-android/releases/latest">apk</a> · <a href="https://teemoon.ai">teemoon.ai</a> · <a href="CHANGELOG.md">changelog</a> · <a href="https://github.com/teemoonai/audits/tree/main/client/teemoon-android">audit</a> · <a href="https://github.com/teemoonai/inference-sdk">SDK</a> · <a href="https://github.com/teemoonai/teemoon-ios">iOS</a>
 </p>
 
 <p align="center">
@@ -19,6 +19,8 @@
 </p>
 
 teemoon is a chat app for AI models. your phone talks directly to the model you pick: on the phone, on a computer you own, or in a cloud with your own key. there is no account and no teemoon server. your chat history stays on your phone.
+
+for near.ai, teemoon runs on our Kotlin SDK. it's public, in [our fork of near.ai's inference sdk](https://github.com/teemoonai/inference-sdk), with a Swift version for iPhone, under near.ai's MIT license. other apps can use it too.
 
 <p align="center">
   <img src="assets/readme-private-120.png" width="24%" alt="The “who can read this?” sheet for a chat on glm-5.3-flash on near.ai: an orange shield, “encrypted to glm-5.3-flash”, a note that a review of this exact build found FLUX images kept on the server's disk, the near.ai incident card for 6–8 November, and the start of the everyday proof: your message, sealed to glm-5.3-flash's enclave key using near.ai's encryption (v4).">
@@ -69,7 +71,7 @@ for Gemma 4, teemoon picks the NPU, GPU or CPU on your phone: [speeds and suppor
 
   <a href="https://teemoon.ai/architecture"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.png"><img alt="Android (Kotlin), what each check rests on. The Intel and AMD reports are checked by near.ai's verifier, which carries its own cryptography and runs in Android's JavaScript engine. The event log, the NVIDIA token (read by Nimbus) and the pinned connection rest on Java's own cryptography. Build proofs, OHTTP, and message encryption and receipts rest on Bouncy Castle, with some hashes and AES-GCM from Java. One small piece is written by teemoon. OHTTP is in the SDK and the app doesn't use it." src="assets/architecture-light.png" width="100%"></picture></a>
 
-  we wrote the swift and kotlin pieces for the [near.ai inference sdk](https://github.com/nearai/inference-sdk).
+  we wrote the swift and kotlin versions of near.ai's [inference sdk](https://github.com/nearai/inference-sdk). they are in [our fork](https://github.com/teemoonai/inference-sdk), not in near.ai's own repository, and each teemoon release names the exact commit it is built from.
 
   - other cloud providers, and near.ai models outside enclaves, use ordinary TLS. they can read your messages. the app labels them.
   - each enclave has its own key, and teemoon can only check the enclaves near.ai lists. if near.ai offers no post-quantum key for a model, its enclaves share one key, and that chat's encryption is not post-quantum.
@@ -83,6 +85,7 @@ for Gemma 4, teemoon picks the NPU, GPU or CPU on your phone: [speeds and suppor
 you need JDK 25 and the Android SDK (platform 37). no API keys.
 
 ```
+git submodule update --init            # near.ai's SDK, in vendor/inference-sdk
 ./gradlew :app:assembleDebug           # a debug build, beside the Play app
 ./gradlew test                         # the JVM suite, offline
 ./gradlew :app:verifyPaparazziDebug    # every screen against its snapshot

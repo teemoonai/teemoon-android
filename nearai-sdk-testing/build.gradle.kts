@@ -1,10 +1,10 @@
-// The shared SDK's test support (vendor/nearai-inference-sdk-mobile/kotlin/testing): FixtureTransport, FixedClock, the transport
+// The shared SDK's test support (vendor/inference-sdk/kotlin/testing): FixtureTransport, FixedClock, the transport
 // conformance checks and their local TLS server. On test classpaths only, never in the app.
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
-val sdk = rootProject.file("vendor/nearai-inference-sdk-mobile")
+val sdk = rootProject.file("vendor/inference-sdk")
 
 dependencies {
     api(project(":nearai-sdk"))

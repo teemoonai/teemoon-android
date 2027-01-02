@@ -11,7 +11,7 @@ import pathlib
 import struct
 import sys
 
-SDK = pathlib.Path(__file__).resolve().parents[2] / "vendor/nearai-inference-sdk-mobile"
+SDK = pathlib.Path(__file__).resolve().parents[2] / "vendor/inference-sdk"
 TEST = SDK / "test-fixtures"
 DERIVED = TEST / "mobile/derived"
 

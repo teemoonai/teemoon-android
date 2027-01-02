@@ -161,7 +161,7 @@ class JsEngineConfinementTest {
     }
 
     @Test fun onlyTheVerifierAdapterDeclaresTheDependency() {
-        val allowed = setOf("nearai-verifier-android/build.gradle.kts", "vendor/nearai-inference-sdk-mobile/kotlin/android/build.gradle.kts", "gradle/libs.versions.toml")
+        val allowed = setOf("nearai-verifier-android/build.gradle.kts", "vendor/inference-sdk/kotlin/android/build.gradle.kts", "gradle/libs.versions.toml")
         val accessors = catalogAccessors(File(repo, "gradle/libs.versions.toml").readText())
         // the catalog's real alias is found (a resolver that found nothing would make the accessor half of the scan pass vacuously)
         assertTrue("the catalog declares androidx.javascriptengine: $accessors", accessors.isNotEmpty())

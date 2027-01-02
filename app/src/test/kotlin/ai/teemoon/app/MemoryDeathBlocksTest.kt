@@ -23,9 +23,9 @@ import org.junit.Test
 import java.io.File
 
 class MemoryDeathBlocksTest {
-    private val fixtures = File("../vendor/nearai-inference-sdk-mobile/go/internal/dcap/testdata")
+    private val fixtures = File("../vendor/inference-sdk/go/internal/dcap/testdata")
     private val quote = File(fixtures, "tdx_quote").readBytes()
-    private val pcs = File("../vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/derived/intel-pcs")
+    private val pcs = File("../vendor/inference-sdk/test-fixtures/mobile/derived/intel-pcs")
     // inside the collateral's window, one second before the SDK's Fixtures.TDX_NOW (the CRL's nextUpdate is the second after it): the
     // engine's two DCAP self-test requests verify this same quote at TDX_NOW, so the real request is told apart by its time
     private val now = 1_752_919_233L

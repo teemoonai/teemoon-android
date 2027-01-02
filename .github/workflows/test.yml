@@ -52,6 +52,8 @@ jobs:
       GRADLE_OPTS: ${{ vars.LINUX_RUNNER && '-Dorg.gradle.jvmargs="-Xmx1536m -XX:+UseParallelGC" -Dkotlin.daemon.jvmargs=-Xmx512m -Dorg.gradle.workers.max=2' || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          submodules: true
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin

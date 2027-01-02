@@ -1,6 +1,6 @@
 // android leads (docs/SDK_ADOPTION.md, step 3, 2026-12-22); iOS port pending (1.2.2).
 //
-// The one adapter between teemoon and near.ai's shared SDK (ai.near.inference, vendor/nearai-inference-sdk-mobile, built by
+// The one adapter between teemoon and near.ai's shared SDK (ai.near.inference, vendor/inference-sdk, built by
 // :nearai-sdk). Beside NearSdkVerifiers.kt (the engine and the calls on the verifier modules themselves, gone in step 5) it is the only
 // file of this module that names the SDK: it builds the environment the SDK runs in, and it turns every error the SDK can throw into
 // one of the outcomes teemoon's gate already knows ([outcome]). The session, the gate, the asks and the copy know nothing of the SDK.

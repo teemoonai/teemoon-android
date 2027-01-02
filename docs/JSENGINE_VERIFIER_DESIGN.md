@@ -1,7 +1,7 @@
 # near.ai's verifier modules in Jetpack JavaScriptEngine (for 1.2.2)
 
 **Since the move onto the shared SDK (docs/SDK_ADOPTION.md, step 1, 2026-12-22)** the engine below lives in
-`vendor/nearai-inference-sdk-mobile/kotlin/verifier`, reviewed there, and the modules are newer: `snp-tdx-verifier.wasm`
+`vendor/inference-sdk/kotlin/verifier`, reviewed there, and the modules are newer: `snp-tdx-verifier.wasm`
 `8530ddab…` (was `a0625d53…`; `fbf7b94a…` until 2026-12-24) and `dcap.wasm` `754c9508…` (was `b562e68d…`; `4299183b…` until 2026-12-24, the same replies byte for byte). What changed for the app: `WasmEngine` is internal
 and the app holds an opaque `VerifierEngine`; `Unavailable(reason)` is split into `EngineUnavailable(reason)` (this phone cannot
 run it) and `Unavailable` (a fault that clears); a call that would start the engine on the main thread is refused
@@ -13,7 +13,7 @@ engine for a report's own checks (`AttestationVerifier`, `IntelCpuVerifier`, `Am
 Design only. An implementer follows this top to bottom; section 10 is the order of work.
 
 Android runs near.ai's two pinned modules (`snp-tdx-verifier.wasm`
-`a0625d53…`, `dcap.wasm` `b562e68d…`; the hashes in `vendor/nearai-inference-sdk-mobile/kotlin/engine-glue/SHA256SUMS`, unchanged) in
+`a0625d53…`, `dcap.wasm` `b562e68d…`; the hashes in `vendor/inference-sdk/kotlin/engine-glue/SHA256SUMS`, unchanged) in
 `androidx.javascriptengine:javascriptengine:1.0.0` (V8, in WebView's isolated sandbox process) instead of Chicory.
 
 Measured on a Pixel 10 Pro (Android 17, WebView 159), by the probe that led to the call: warm median 20 to 24 ms (SNP) and

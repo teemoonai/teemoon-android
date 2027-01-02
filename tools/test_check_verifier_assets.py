@@ -12,8 +12,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import check_verifier_assets as c  # noqa: E402
 
-SDK = ROOT / "vendor/nearai-inference-sdk-mobile/kotlin/verifier/src/main/kotlin"
-VENDOR = ROOT / "vendor/nearai-inference-sdk-mobile"
+SDK = ROOT / "vendor/inference-sdk/kotlin/verifier/src/main/kotlin"
+VENDOR = ROOT / "vendor/inference-sdk"
 FILES = {
     "snp-tdx-verifier.wasm": VENDOR / "go/internal/snp_tdx_verifier/snp-tdx-verifier.wasm",
     "dcap.wasm": VENDOR / "go/internal/dcap/dcap.wasm",

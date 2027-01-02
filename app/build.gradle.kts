@@ -49,10 +49,10 @@ android {
         // teemoon-ios a411f18; drift 0 since 2026-10-02, kit 0.5.0) — and versionCode is that release's iOS build
         // number × 100 + the beta number, 99 for the release itself. 1.0.4 is iOS build 38: 1.0.4-beta.1 → 3801, beta.2 → 3802,
         // 1.0.4 → 3899, and iOS's next build starts above both, so Play's codes only ever rise.
-        versionCode = 3924   // 1.3.2 (3924); 1.3.1 (3923); 1.3.0 (3922); 1.2.1 (3921); 1.2.0 (renamed from 1.1.2): light mode that follows the phone (Lift), jump to the latest message, the key-rejected and stale-answer send asks, near.ai's 6–8 nov incident warning and the exposed-chats filter (3920); 1.1.1: every enclave near.ai lists is checked and the trust screens say who holds the key (key-custody copy v2), a model key with no quote blocks (iOS 1.1.1 quick patch) (3919); 1.1.0: import chats from near.ai private chat (IMPORT_NEAR.md draft 8), a chat named once by its first question, the sources chip under a reply that thinks (iOS) (3918); 1.0.6 (internal track, then production): the near.ai signature verifier (ed25519 against the quote-bound key, gateway at most GatewayTrustOnly, NRAS JWT checked, TCB allow-list) and the 1.0.6 performance work — kept on-device conversation, shared connection pool, late reply-signature check, day-resolved {{datetime}} with the minute on the turn, Fireworks session affinity, streamed markdown recomposing only the typed block, Think Harder on the newest reply (high effort, 8192 out), low effort by default, per-turn "[Sent at …]" notes and {{date}}, a 600 s header wait (iOS 1.0.6 build 45) (3917); 1.0.5: saved Fireworks setups on kimi-k2p6 move to kimi-k3 with a notice (3916, iOS); the developer card shows decode and prefill for on-device turns, no drafter asked of the 8 Elite NPU (3914); 1.0.4 on LiteRT-LM 0.18.0 / LiteRT 2.3.0 (3913); 1.0.4 with the 2026-10-13/14 audit fixes: key hygiene, notification channels, clipboard expiry, seeding gate (3912); 3911 1.0.4 pinned dark and running LiteRT as iOS does (thinking off, 4800 cap), search payload sized to the bundle's window (3911); 3910 the first verified rebuild; 3908 the Play review build; 3899 the first 1.0.4
+        versionCode = 3925   // 1.3.3 (3925); 1.3.2 (3924); 1.3.1 (3923); 1.3.0 (3922); 1.2.1 (3921); 1.2.0 (renamed from 1.1.2): light mode that follows the phone (Lift), jump to the latest message, the key-rejected and stale-answer send asks, near.ai's 6–8 nov incident warning and the exposed-chats filter (3920); 1.1.1: every enclave near.ai lists is checked and the trust screens say who holds the key (key-custody copy v2), a model key with no quote blocks (iOS 1.1.1 quick patch) (3919); 1.1.0: import chats from near.ai private chat (IMPORT_NEAR.md draft 8), a chat named once by its first question, the sources chip under a reply that thinks (iOS) (3918); 1.0.6 (internal track, then production): the near.ai signature verifier (ed25519 against the quote-bound key, gateway at most GatewayTrustOnly, NRAS JWT checked, TCB allow-list) and the 1.0.6 performance work — kept on-device conversation, shared connection pool, late reply-signature check, day-resolved {{datetime}} with the minute on the turn, Fireworks session affinity, streamed markdown recomposing only the typed block, Think Harder on the newest reply (high effort, 8192 out), low effort by default, per-turn "[Sent at …]" notes and {{date}}, a 600 s header wait (iOS 1.0.6 build 45) (3917); 1.0.5: saved Fireworks setups on kimi-k2p6 move to kimi-k3 with a notice (3916, iOS); the developer card shows decode and prefill for on-device turns, no drafter asked of the 8 Elite NPU (3914); 1.0.4 on LiteRT-LM 0.18.0 / LiteRT 2.3.0 (3913); 1.0.4 with the 2026-10-13/14 audit fixes: key hygiene, notification channels, clipboard expiry, seeding gate (3912); 3911 1.0.4 pinned dark and running LiteRT as iOS does (thinking off, 4800 cap), search payload sized to the bundle's window (3911); 3910 the first verified rebuild; 3908 the Play review build; 3899 the first 1.0.4
         // 1.3.0: the version this line ships (called 1.2.2 until 2026-12-27; the dev app's version line reads "1.3.0 beta"). versionCode
         // is set at the cut, and it only counts up.
-        versionName = "1.3.2"
+        versionName = "1.3.3"
         testInstrumentationRunner = "ai.teemoon.app.TeemoonTestRunner"   // arms UiTestSeeding (UiTestSeeding.armed)
     }
     // The one emulator job (CONTRIBUTING.md): `./gradlew pixelDebugAndroidTest` runs the device suites on a
@@ -329,7 +329,7 @@ fun Task.checkedBy(check: TaskProvider<*>) {
 val benchmarkBuildTypes = setOf("benchmark", "nonMinifiedRelease", "benchmarkRelease")
 // `-Pteemoon.devVersionCode=<n>`: the dev app's own build number, one higher for every dev build that is handed out (2026-12-27): Android refuses the
 // same or a lower one as an update. The dev app only, and above the last one handed out before this switch; the store's stays the one above.
-val lastDevVersionCode = 392301
+val lastDevVersionCode = 392401
 val devVersionCode: Int? = (project.findProperty("teemoon.devVersionCode") as String?)?.let { given ->
     if (project.findProperty("teemoon.devId") != "true") throw GradleException("-Pteemoon.devVersionCode is for the dev app only: add -Pteemoon.devId=true")
     given.toIntOrNull()?.takeIf { it > lastDevVersionCode && it <= 2_100_000_000 }
@@ -437,6 +437,13 @@ val devSha: String by lazy {
             .standardOutput.asText.get().trim().ifEmpty { "unknown" }
     } catch (e: Exception) { "unknown" }
 }
+val checkSdkImport = tasks.register<Exec>("checkSdkImport") {
+    group = "verification"
+    description = "near.ai's SDK is checked out at the commit this one names"
+    workingDir = rootDir
+    commandLine("python3", "-I", "tools/sdk_import.py")
+}
+
 androidComponents {
     // The Baseline Profile plugin's own build types (copies of `release`, which the plugin creates in ITS finalizeDsl, so a
     // buildTypes block never sees them): the same id and key as `benchmark`. Without this, generating a profile on the
@@ -484,6 +491,10 @@ androidComponents {
             variant.applicationId.set("ai.teemoon.app.play")
             variant.manifestPlaceholders.put("appLabel", "teemoon play")
         }
+        if (variant.buildType == "release") {
+            val cap = variant.name.replaceFirstChar { it.uppercase() }
+            tasks.matching { it.name == "pre${cap}Build" }.configureEach { dependsOn(checkSdkImport) }
+        }
         // near.ai's verifier assets in the packaged app (CheckVerifierAssets above): every variant, one task per artifact, each a
         // dependency of its lifecycle task
         run {
@@ -495,7 +506,7 @@ androidComponents {
                     description = "tools/check_verifier_assets.py on the packaged ${variant.name} ${kind.lowercase()}"
                     packaged.from(artifact)
                     script.set(rootProject.layout.projectDirectory.file("tools/check_verifier_assets.py"))
-                    sdkSources.set(rootProject.layout.projectDirectory.dir("vendor/nearai-inference-sdk-mobile/kotlin/verifier/src/main/kotlin"))
+                    sdkSources.set(rootProject.layout.projectDirectory.dir("vendor/inference-sdk/kotlin/verifier/src/main/kotlin"))
                 }
                 val lifecycle = if (kind == "Bundle") "bundle$cap" else "assemble$cap"
                 tasks.matching { it.name == lifecycle }.configureEach { dependsOn(check) }
@@ -520,7 +531,7 @@ androidComponents {
             // VerifierTiming's offline fixtures, in the seeding variants' assets only: copied from the vendored SDK at build time
             val cap = variant.name.replaceFirstChar { it.uppercase() }
             val fixtures = tasks.register<VerifierTimingFixtures>("verifierTimingFixtures$cap") {
-                val sdk = rootProject.layout.projectDirectory.dir("vendor/nearai-inference-sdk-mobile")
+                val sdk = rootProject.layout.projectDirectory.dir("vendor/inference-sdk")
                 files.from(sdk.file("test-fixtures/turin-with-chain.scale"), sdk.file("rs/src/dstack/fixtures/turin.crl"),
                     sdk.file("go/internal/dcap/testdata/tdx_quote"), sdk.file("go/internal/dcap/testdata/tdx_quote_collateral.json"))
                 outputDir.set(layout.buildDirectory.dir("generated/verifierTiming/${variant.name}"))
@@ -640,10 +651,10 @@ android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/cha
 android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/confidential/src/test/resources")
 // JsEngineVerifierDeviceTest: the SDK's test modules, the 40 cross-check requests (written by :nearai-verifier) and their
 // pinned reply hashes, for the glue and the engine on the real WebView sandbox
-android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/wasm-modules")
+android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/inference-sdk/test-fixtures/mobile/wasm-modules")
 android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/nearai-verifier/cross-check")
 // NvidiaTokenDeviceTest: NVIDIA's own answer and keys, as the SDK recorded them (nvidia-nras/)
-android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/recorded")
+android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/vendor/inference-sdk/test-fixtures/mobile/recorded")
 android.sourceSets.getByName("androidTest").assets.directories.add("$rootDir/nearai-verifier/build/cross-check/requests")
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach { dependsOn(":nearai-verifier:crossCheckRequests") }
 // ...and their raw replies: the SDK's engine is opaque to the app, so the instrumented tests (and nothing else here) compile as the
@@ -654,12 +665,12 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { it.
 // E2eeDeviceTest (docs/SDK_ADOPTION.md, step 7): the SDK's own vector tests of its primitives, run on the phone as the SDK wrote them. They
 // read its internals, so the instrumented tests are its friend too; only their test library's imports are pointed at ours.
 val copySdkVectorTests = tasks.register<Sync>("copySdkVectorTests") {
-    from("$rootDir/vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/test/kotlin/ai/near/inference") { include("CryptoTest.kt") }
+    from("$rootDir/vendor/inference-sdk/kotlin/sdk/src/test/kotlin/ai/near/inference") { include("CryptoTest.kt") }
     filter { it.replace("import kotlin.test.", "import ai.teemoon.app.sdkvectors.") }
     into(layout.buildDirectory.dir("generated/sdkVectorTests"))
 }
 android.sourceSets.getByName("androidTest").kotlin.directories.add("build/generated/sdkVectorTests")
-android.sourceSets.getByName("androidTest").resources.directories.add("$rootDir/vendor/nearai-inference-sdk-mobile/test-fixtures/mobile/vectors")
+android.sourceSets.getByName("androidTest").resources.directories.add("$rootDir/vendor/inference-sdk/test-fixtures/mobile/vectors")
 // PinnedSendDeviceTest (docs/SDK_ADOPTION.md, step 8): the keys of its TLS server. Android has no keytool, so this machine makes them, as the
 // SDK's kotlin/scripts/make-conformance-keys.sh does: valid two days, so made for every build of the test APK, and never committed.
 val pinnedSendKeys = tasks.register("pinnedSendKeys") {

@@ -357,7 +357,7 @@ gate asks file size + 512, as iOS does.
 
 Android runs near.ai's two pinned wasm modules in Jetpack JavaScriptEngine: V8 in the WebView provider's isolated sandbox process,
 through a pinned JavaScript glue that hosts the same six WASI functions
-(`vendor/nearai-inference-sdk-mobile/kotlin/engine-glue/verifier-glue.js`). iOS runs the modules in WasmKit (in-process); Lockdown Mode
+(`vendor/inference-sdk/kotlin/engine-glue/verifier-glue.js`). iOS runs the modules in WasmKit (in-process); Lockdown Mode
 doesn't affect it. The glue is platform-neutral so a later iOS engine could use it (by decision: iOS stays on
 WasmKit for 1.3.0). So the engine is Android's own, and so is where it runs: the verifier's answer is computed outside teemoon's process, by engine code that is not in the APK and updates through Play; every new
 isolate must answer four pinned self-test requests byte for byte before it sees a real one (`SECURITY.md`, `docs/REPRODUCIBLE.md`).

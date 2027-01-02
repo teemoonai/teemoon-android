@@ -30,7 +30,7 @@ import java.util.Collections
 
 class SigstoreKeysTest {
     @get:Rule val tmp = TemporaryFolder()
-    private val sdk = File("../vendor/nearai-inference-sdk-mobile")
+    private val sdk = File("../vendor/inference-sdk")
     private val cdn = "https://tuf-repo-cdn.sigstore.dev/"
     private val day = 24 * 3600L
     private var now = Instant.ofEpochSecond(1_798_110_000)

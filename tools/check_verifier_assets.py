@@ -6,7 +6,7 @@ the two pinned modules, the pinned glue (verifier-glue.js) and the six engine se
 missing one, or carrying one off its pin, is couldn't-check on every phone, so it fails here. The pins are read from the SDK's own
 sources (VerifierModule.kt and VerifierGlue.kt under --sdk): one source.
 
-Usage: check_verifier_assets.py --sdk vendor/nearai-inference-sdk-mobile/kotlin/verifier/src/main/kotlin APP.apk|APP.aab [...]
+Usage: check_verifier_assets.py --sdk vendor/inference-sdk/kotlin/verifier/src/main/kotlin APP.apk|APP.aab [...]
 Exit 0 when every artifact carries every asset at its pin; 1 otherwise, naming each finding. Standard library only.
 """
 import argparse

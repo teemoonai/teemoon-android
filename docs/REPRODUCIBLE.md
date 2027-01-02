@@ -13,7 +13,7 @@ You need a JDK 25 (the build declares it as a Gradle toolchain and downloads one
 the Android SDK (`ANDROID_HOME` or `local.properties`), and Python 3. Then, for release `vX.Y.Z-NNNN`:
 
     git clone https://github.com/teemoonai/teemoon-android && cd teemoon-android
-    git checkout vX.Y.Z-NNNN
+    git checkout vX.Y.Z-NNNN && git submodule update --init
     ./gradlew :app:bundleRelease -Pteemoon.abi=arm64            # unsigned: you do not have the signing key
     curl -sLO https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
     echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  bundletool-all-1.18.3.jar" | sha256sum -c

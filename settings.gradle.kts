@@ -14,12 +14,14 @@ dependencyResolutionManagement {
 
 rootProject.name = "teemoon"
 
+require(file("vendor/inference-sdk/kotlin").isDirectory) { "vendor/inference-sdk is empty: run git submodule update --init" }
+
 include(":app", ":chat", ":providers", ":inference", ":confidential", ":conformance", ":ondevice")
 // Android-only, test-only: the JVM tests' "no live host" guard (netguard/; root build.gradle.kts).
 include(":netguard")
-// near.ai's verifier modules and the vendored SDK's Kotlin core (vendor/nearai-inference-sdk-mobile), built as one JVM library.
+// near.ai's verifier modules and the vendored SDK's Kotlin core (vendor/inference-sdk), built as one JVM library.
 include(":nearai-verifier")
-// The SDK's Android adapter (vendor/nearai-inference-sdk-mobile/kotlin/android): the engine's seam over Jetpack JavaScriptEngine.
+// The SDK's Android adapter (vendor/inference-sdk/kotlin/android): the engine's seam over Jetpack JavaScriptEngine.
 include(":nearai-verifier-android")
 // The same vendored SDK's high-level layer (kotlin/sdk), its OkHttp transport (kotlin/okhttp) and its test support (kotlin/testing,
 // on test classpaths only). docs/SDK_ADOPTION.md section 9.

@@ -61,14 +61,14 @@ class HostAllowListTest {
      * them, and teemoon doesn't run that check. Its Sigstore module, which teemoon does run, carries that root and knows GitHub's issuer the same way.
      * Allowed in these files only: the same host anywhere else fails.
      */
-    private val SDK_NAMES = "vendor/nearai-inference-sdk-mobile/kotlin/"
+    private val SDK_NAMES = "vendor/inference-sdk/kotlin/"
         .let { sdk -> setOf("fulcio.sigstore.dev", "ctfe.sigstore.dev", "rekor.sigstore.dev", "timestamp.sigstore.dev", "log2025-1.rekor.sigstore.dev",
             "token.actions.githubusercontent.com", "in-toto.io", "slsa.dev") to { file: String ->
             file.startsWith(sdk) && listOf("/sigstore/BuiltInRoot.kt", "/Provenance.kt", "/sigstore/VerificationPolicy.kt").any(file::endsWith) } }
 
     /** The app's modules, and near.ai's shared SDK as vendored, the parts that ship: it makes requests of its own (docs/SDK_ADOPTION.md step 4). */
     private val modules = listOf("app", "chat", "confidential", "inference", "providers", "ondevice")
-        .plus(listOf("sdk", "okhttp", "verifier", "android", "sigstore").map { "vendor/nearai-inference-sdk-mobile/kotlin/$it" })
+        .plus(listOf("sdk", "okhttp", "verifier", "android", "sigstore").map { "vendor/inference-sdk/kotlin/$it" })
 
     @Test fun everyHostTheCodeNamesIsOnTheList() {
         val found = hostsInCode()
@@ -96,7 +96,7 @@ class HostAllowListTest {
         val hosts = hostsInCode().filterKeys { it.endsWith("sigstore.dev") && it != "search.sigstore.dev" }
         assertTrue("$hosts", hosts.getValue("tuf-repo-cdn.sigstore.dev").map { it.substringAfterLast('/') } == listOf("TrustedRootUpdater.kt"))
         // allow(reads-source): the host is named by a constant of the vendored SDK that the app cannot read
-        val said = File("../vendor/nearai-inference-sdk-mobile/kotlin/sdk/src/main/kotlin/ai/near/inference/SigstoreRootUpdates.kt").readText()
+        val said = File("../vendor/inference-sdk/kotlin/sdk/src/main/kotlin/ai/near/inference/SigstoreRootUpdates.kt").readText()
         for (name in listOf("SECURITY.md", "docs/ANDROID_NATIVE.md")) assertTrue("$name doesn't name the server", "tuf-repo-cdn.sigstore.dev" in File("../$name").readText())
         assertTrue("\"tuf-repo-cdn.sigstore.dev\"" in said && "startsWith(\"https://\$HOST/\")" in said)
     }

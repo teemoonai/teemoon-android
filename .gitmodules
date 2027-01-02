@@ -1,0 +1,3 @@
+[submodule "vendor/inference-sdk"]
+	path = vendor/inference-sdk
+	url = https://github.com/teemoonai/inference-sdk.git

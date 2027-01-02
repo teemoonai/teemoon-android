@@ -2,6 +2,14 @@
 
 Every public release of teemoon for Android, newest first. Each GitHub release is the source of the Google Play build with the same number, rebuilt from its tag on a clean GitHub Actions runner; the reproducibility line says whether that rebuild matched the published APK. Full detail for 1.1.1 is in [docs/releases/1.1.1.md](docs/releases/1.1.1.md), and for 1.1.0 in [docs/releases/1.1.0.md](docs/releases/1.1.0.md).
 
+## 1.3.3 (3925) — 2027-01-02
+
+teemoon 1.3.3 builds its Kotlin SDK for near.ai from our public fork of near.ai's, [github.com/teemoonai/inference-sdk](https://github.com/teemoonai/inference-sdk). the app works the same as 1.3.2.
+
+### Changed
+
+- near.ai's SDK now comes from our public fork of near.ai's repository, [teemoonai/inference-sdk](https://github.com/teemoonai/inference-sdk), at one fixed commit, instead of a copy in this repository. Its code is the same as in 1.3.2.
+
 ## 1.3.2 (3924) — 2027-01-01
 
 teemoon 1.3.2 runs on the newest version of our Kotlin SDK for near.ai, now with post-quantum encryption. It strengthens blocks on failed near.ai signature checks.

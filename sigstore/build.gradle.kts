@@ -1,11 +1,11 @@
-// Sigstore bundles, verified offline (ai.near.sigstore): the vendored vendor/nearai-inference-sdk-mobile/kotlin/sigstore, compiled here as it is,
+// Sigstore bundles, verified offline (ai.near.sigstore): the vendored vendor/inference-sdk/kotlin/sigstore, compiled here as it is,
 // against this app's versions. It opens no connection of its own. In the app two files of :confidential name it: ProvenanceVerifier.kt, and SigstoreKeys.kt,
 // which gives it the file and the connection for Sigstore's current keys. Its own suite runs here too.
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
-val sdk = rootProject.file("vendor/nearai-inference-sdk-mobile")
+val sdk = rootProject.file("vendor/inference-sdk")
 
 dependencies {
     implementation(libs.bouncycastle)
